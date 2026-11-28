@@ -73,7 +73,13 @@ export type UnoModuleContractIssue =
   | "contract:invalid-id"
   | "contract:incompatible-version"
   | "contract:duplicate"
-  | "contract:missing-dependency";
+  | "contract:missing-dependency"
+  | "contract:dependency-cycle"
+  | "contract:too-many"
+  | "contract:not-frozen";
+
+/** The most contracts one build may establish. A limit, never a default. */
+export const UNO_MODULE_CONTRACT_LIMIT = 128;
 
 /** The contracts one build has established, keyed by capability id. */
 export type UnoModuleContractTable = ReadonlyMap<string, UnoModuleContract>;
@@ -94,17 +100,39 @@ export function collectUnoModuleContracts(
 ):
   | { readonly ok: true; readonly value: UnoModuleContractTable }
   | { readonly ok: false; readonly reason: UnoModuleContractIssue } {
+  if (contracts.length > UNO_MODULE_CONTRACT_LIMIT) return { ok: false, reason: "contract:too-many" };
   const table = new Map<string, UnoModuleContract>();
   for (const contract of contracts) {
     if (!isUnoContractId(contract.id)) return { ok: false, reason: "contract:invalid-id" };
     if (contract.contract !== UNO_MODULE_CONTRACT_VERSION) return { ok: false, reason: "contract:incompatible-version" };
     if (table.has(contract.id)) return { ok: false, reason: "contract:duplicate" };
+    // A descriptor is frozen on entry, so no later holder can widen a module's declared requirements after the table has
+    // answered for it. A mutable descriptor would make every decision below revisable.
+    if (!Object.isFrozen(contract)) return { ok: false, reason: "contract:not-frozen" };
     table.set(contract.id, contract);
   }
   for (const contract of table.values()) {
     for (const dependency of contract.requires ?? []) {
       if (!table.has(dependency)) return { ok: false, reason: "contract:missing-dependency" };
     }
+  }
+  // Cycle refusal: a dependency graph with a loop can never be fully enabled or fully removed, so it is refused here
+  // rather than discovered during a removal that has already started.
+  const settled = new Set<string>();
+  const visiting = new Set<string>();
+  const visit = (id: string): boolean => {
+    if (settled.has(id)) return true;
+    if (visiting.has(id)) return false;
+    visiting.add(id);
+    for (const dependency of table.get(id)?.requires ?? []) {
+      if (!visit(dependency)) return false;
+    }
+    visiting.delete(id);
+    settled.add(id);
+    return true;
+  };
+  for (const id of table.keys()) {
+    if (!visit(id)) return { ok: false, reason: "contract:dependency-cycle" };
   }
   return { ok: true, value: table };
 }

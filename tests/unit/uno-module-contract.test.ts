@@ -7,6 +7,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  UNO_MODULE_CONTRACT_LIMIT,
   UNO_MODULE_CONTRACT_VERSION,
   collectUnoModuleContracts,
   contractFor,
@@ -22,13 +23,15 @@ const context: UnoModuleReadContext = {
   requireAsset: () => undefined,
 };
 
-const contract = (overrides: Partial<UnoModuleContract> = {}): UnoModuleContract => ({
-  id: "content.notice",
-  contract: UNO_MODULE_CONTRACT_VERSION,
-  children: { kind: "none" },
-  readProps: (input) => (typeof input === "object" && input !== null ? (input as Record<string, unknown>) : null),
-  ...overrides,
-});
+const contract = (overrides: Partial<UnoModuleContract> = {}): UnoModuleContract =>
+  Object.freeze({
+    id: "content.notice",
+    contract: UNO_MODULE_CONTRACT_VERSION,
+    children: { kind: "none" as const },
+    readProps: (input: unknown) =>
+      typeof input === "object" && input !== null ? (input as Record<string, unknown>) : null,
+    ...overrides,
+  });
 
 describe("the module contract", () => {
   it("accepts dotted capability ids and nothing else", () => {
@@ -58,6 +61,23 @@ describe("the module contract", () => {
       ok: false,
       reason: "contract:missing-dependency",
     });
+  });
+
+  it("refuses a dependency cycle, an unfrozen descriptor and an unbounded table", () => {
+    expect(
+      collectUnoModuleContracts([
+        contract({ id: "content.a", requires: ["content.b"] }),
+        contract({ id: "content.b", requires: ["content.a"] }),
+      ]),
+    ).toEqual({ ok: false, reason: "contract:dependency-cycle" });
+
+    const mutable = { ...contract() };
+    expect(collectUnoModuleContracts([mutable])).toEqual({ ok: false, reason: "contract:not-frozen" });
+
+    const many = Array.from({ length: UNO_MODULE_CONTRACT_LIMIT + 1 }, (_unused, index) =>
+      contract({ id: `content.m${index}` }),
+    );
+    expect(collectUnoModuleContracts(many)).toEqual({ ok: false, reason: "contract:too-many" });
   });
 
   it("gives a module no authority: its reader returns props or nothing", () => {
