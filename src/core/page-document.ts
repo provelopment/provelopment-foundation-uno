@@ -44,6 +44,8 @@ import { classifyAuthorDestination } from "./safe-author-url";
 /** The only document version this build accepts. An unknown version refuses; it is never upgraded. */
 export const UNO_PAGE_DOCUMENT_VERSION = 1;
 
+import { readLayoutStackProps } from "./modules/builtin/layout-stack";
+
 /**
  * The exact module IDs that have a real renderer in this execution.
  *
@@ -1543,15 +1545,9 @@ function readContentActions(value: unknown, state: WalkState): UnoContentActionE
 
 /** The three optional-value helpers that keep `exactOptionalPropertyTypes` honest. */
 function optionalStackProps(gap: unknown, surface: unknown, position: unknown): UnoLayoutStackProps {
-  const resolvedSurface = optionalProseSurface(surface);
-  const resolvedPosition = optionalSectionPosition(position);
-  const props: { gap?: UnoStackGap; surface?: UnoSectionSurface; position?: UnoSectionPosition } = {};
-  if (gap !== undefined) {
-    if (gap !== "tight" && gap !== "normal" && gap !== "wide") throw new RefusedDocument("document:invalid-props");
-    props.gap = gap;
-  }
-  if (resolvedSurface !== undefined) props.surface = resolvedSurface;
-  if (resolvedPosition !== undefined) props.position = resolvedPosition;
+  // The stack capability owns this validation now; the reader only decides what a refusal means.
+  const props = readLayoutStackProps({ gap, surface, position });
+  if (props === null) throw new RefusedDocument("document:invalid-props");
   return props;
 }
 
