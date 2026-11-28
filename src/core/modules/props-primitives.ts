@@ -36,6 +36,16 @@ export function readOptionalSectionSurface(value: unknown): UnoPrimitiveRead<Uno
   return null;
 }
 
+/** The closed vertical-rhythm domain a stack may ask for. */
+export type UnoStackGap = "tight" | "normal" | "wide";
+
+/** `tight`, `normal` or `wide`, or absent. Anything else is refused. */
+export function readOptionalStackGap(value: unknown): UnoPrimitiveRead<UnoStackGap> {
+  if (value === undefined) return undefined;
+  if (value === "tight" || value === "normal" || value === "wide") return value;
+  return null;
+}
+
 /**
  * The closed key-set rule every capability's props obey: no undeclared key, and every required key present.
  * A key present with an `undefined` value still counts as present, because authored JSON cannot express `undefined`
