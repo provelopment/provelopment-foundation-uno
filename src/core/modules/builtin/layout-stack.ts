@@ -13,6 +13,7 @@
  * reader error and never decides what an invalid document means for the caller.
  */
 
+import { UNO_MODULE_CONTRACT_VERSION, type UnoModuleContract } from "../module-contract";
 import {
   hasExactlyKeys,
   readOptionalSectionPosition,
@@ -38,8 +39,17 @@ export interface UnoLayoutStackPropsShape {
  * can express and which must not be silently treated as absent.
  */
 export function readLayoutStackProps(
-  raw: Readonly<Record<string, unknown>>,
+  input: unknown,
 ): UnoLayoutStackPropsShape | null {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) return null;
+  const prototype = Object.getPrototypeOf(input);
+  if (prototype !== null && prototype !== Object.prototype) return null;
+  const raw: Record<string, unknown> = Object.create(null);
+  for (const key of Reflect.ownKeys(input)) {
+    const descriptor = Object.getOwnPropertyDescriptor(input, key);
+    if (typeof key !== "string" || !descriptor || !("value" in descriptor)) return null;
+    raw[key] = descriptor.value;
+  }
   if (!hasExactlyKeys(raw, [], ["gap", "surface", "position"])) return null;
 
   const gap = readOptionalStackGap(raw["gap"]);
@@ -63,6 +73,7 @@ export function readLayoutStackProps(
  */
 export const LAYOUT_STACK_CAPABILITY = Object.freeze({
   id: "layout.stack" as const,
+  contract: UNO_MODULE_CONTRACT_VERSION,
   children: Object.freeze({ kind: "required" as const }),
   readProps: readLayoutStackProps,
-});
+} satisfies UnoModuleContract<UnoLayoutStackPropsShape>);

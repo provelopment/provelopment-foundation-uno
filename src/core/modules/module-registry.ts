@@ -30,6 +30,7 @@ export type UnoModulePropsReader<Props = unknown> = (input: unknown) => Props | 
 
 /** One module descriptor. Everything about a module that the registry needs to know. */
 export interface UnoModuleDescriptor {
+  readonly pageContract?: import("./module-contract").UnoModuleContract;
   /** The approved capability id this module implements. */
   readonly id: CapabilityId;
   /** The registration version. Bumped only when the descriptor's own shape changes. */

@@ -18,6 +18,7 @@ import { isCapabilityId, type UnoModuleRegistry } from "../core/modules/module-r
 
 /** What one renderer receives: the descriptor that admitted it, and its validated props. */
 export interface UnoModuleRendererInput {
+  readonly section?: { readonly id: string; readonly children: ReactNode };
   readonly renderKey: string;
   readonly props: unknown;
 }
@@ -26,7 +27,7 @@ export interface UnoModuleRendererInput {
 export type UnoModuleRenderer = (input: UnoModuleRendererInput) => ReactNode;
 
 /** The host: render one module by id, or nothing. */
-export type UnoModuleHost = (id: string, input: unknown) => ReactNode | null;
+export type UnoModuleHost = (id: string, input: unknown, section?: UnoModuleRendererInput["section"]) => ReactNode | null;
 
 /**
  * Create a host bound to one registry and one binding table.
@@ -38,13 +39,13 @@ export function createUnoModuleHost(
   registry: UnoModuleRegistry,
   bindings: Readonly<Record<string, UnoModuleRenderer>>,
 ): UnoModuleHost {
-  return function renderModule(id, input) {
+  return function renderModule(id, input, section) {
     const descriptor = isCapabilityId(id) && registry.isEnabled(id) ? registry.get(id) : undefined;
     if (descriptor === undefined) return null;
-    const renderer = bindings[descriptor.renderKey];
+    const renderer = Object.hasOwn(bindings, descriptor.renderKey) ? bindings[descriptor.renderKey] : undefined;
     if (renderer === undefined) return null;
     const validated = registry.validate(descriptor.id, input);
     if (!validated.ok) return null;
-    return renderer({ renderKey: descriptor.renderKey, props: validated.props });
+    return renderer({ renderKey: descriptor.renderKey, props: validated.props, ...(section && { section }) });
   };
 }

@@ -9,33 +9,11 @@
  * an adapter does not know who calls it, and the serving path does not know how a module is built. Only this file
  * puts them together, so "which modules exist in this build" has exactly one answer a reviewer can read.
  */
-import {
-  UNO_ALL_CAPABILITIES,
-  createUnoModuleRegistry,
-  isCapabilityId,
-  type UnoModuleRegistry,
-} from "../core/modules/module-registry";
+import { isCapabilityId } from "../core/modules/module-registry";
+import { createPageRegistry, pageModuleRegistry } from "../core/modules/page-capabilities";
 
-/**
- * The registrations of the production composition.
- *
- * The 22 approved capabilities are registered with a render key equal to their own id, and no props reader: the
- * validated Page document remains the authority for built-in props, so a reader here would be a second, weaker
- * copy of rules the validator already enforces.
- */
-export function createUnoComposition(): UnoModuleRegistry {
-  const registry = createUnoModuleRegistry();
-  for (const id of UNO_ALL_CAPABILITIES) {
-    const registered = registry.register({ id, version: 1, renderKey: id });
-    // A duplicate or unknown registration can only mean the vocabulary itself is broken, which the type system and
-    // this loop together make impossible; throwing here would be a build-time defect, not a runtime condition.
-    if (!registered.ok) throw new Error(`uno-composition:${registered.reason}`);
-  }
-  return registry;
-}
-
-/** The production composition, built once per process. */
-export const unoComposition: UnoModuleRegistry = createUnoComposition();
+export const createUnoComposition = createPageRegistry;
+export const unoComposition = pageModuleRegistry;
 
 /** Collect every module id a validated section tree declares, in document order. */
 export function collectUnoModuleIds(sections: unknown, into: string[] = []): readonly string[] {

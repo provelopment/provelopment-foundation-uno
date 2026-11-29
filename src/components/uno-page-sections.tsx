@@ -25,6 +25,9 @@
  * name, Markdown pipeline, link resolver or Tailwind token is copied: Uno renders inert text, its own `--uno-*` palette,
  * its own same-document anchors and images served by its own bounded media route.
  */
+import { createUnoModuleHost } from "./uno-module-host";
+import { pageModuleBindings } from "./uno-page-module-bindings";
+import { isRegisteredPageId, pageModuleRegistry } from "../core/modules/page-capabilities";
 import Image from "next/image";
 
 import type { UnoPageMedia, UnoResolvedImage, UnoSectionMedia } from "../core/assets/uno-owned-media";
@@ -225,6 +228,8 @@ function prosePresentation(body: UnoContentProseBody): Record<string, string> {
   };
 }
 
+const renderRegistered = createUnoModuleHost(pageModuleRegistry, pageModuleBindings);
+
 function SectionNode({
   node,
   media,
@@ -239,23 +244,15 @@ function SectionNode({
 }) {
 
 
+  if (isRegisteredPageId(node.module)) {
+    const children = ("children" in node ? node.children : []).map((child) => (
+      <SectionNode key={child.id} media={media} node={child} routeHrefs={routeHrefs} contact={contact} />
+    ));
+    return renderRegistered(node.module, node.props, { id: node.id, children });
+  }
+
+  // The remaining established capabilities use their original renderers.
   switch (node.module) {
-    case "layout.stack": {
-      const gap = node.props.gap ?? "normal";
-      return (
-        <div
-          className="uno-json-stack"
-          data-uno-gap={gap}
-          data-uno-position={node.props.position}
-          data-uno-surface={node.props.surface}
-          id={node.id}
-        >
-          {node.children.map((child) => (
-            <SectionNode key={child.id} media={media} node={child} routeHrefs={routeHrefs} contact={contact} />
-          ))}
-        </div>
-      );
-    }
     case "layout.grid": {
       // `UNO-WO-122 / R04`: the native closed opt-in **text-only** cards grid. One native `<ul>` whose every direct `<li>` is one
       // card in the donor's own shipped treatment (`.uno-json-card`: bordered, padded, rounded), carrying its own meta line,
@@ -1197,7 +1194,7 @@ function SectionNode({
     }
     default: {
       // Exhaustive: every renderable literal is handled above, so `node` is `never` here.
-      const unreachable: never = node;
+      const unreachable: never = node.module;
       void unreachable;
       return null;
     }

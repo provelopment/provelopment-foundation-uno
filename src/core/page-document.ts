@@ -44,7 +44,7 @@ import { classifyAuthorDestination } from "./safe-author-url";
 /** The only document version this build accepts. An unknown version refuses; it is never upgraded. */
 export const UNO_PAGE_DOCUMENT_VERSION = 1;
 
-import { readLayoutStackProps } from "./modules/builtin/layout-stack";
+import { isRegisteredPageId, pageCapabilityFor, type PageCapabilityLookup } from "./modules/page-capabilities";
 
 /**
  * The exact module IDs that have a real renderer in this execution.
@@ -1041,7 +1041,6 @@ const APPLICATION_LINK_KEY_PATTERN = /^[a-z0-9]+(?:[.-][a-z0-9]+)*$/u;
  * watermark, image, video, gallery, carousel or the contact surface owns none.
  */
 const CHILD_BEARING_MODULES: readonly string[] = Object.freeze([
-  "layout.stack",
   "layout.grid",
   "layout.bento",
   "layout.layers",
@@ -1357,6 +1356,7 @@ class StrictJsonReader {
 
 /** The one mutable traversal state of a single validation. */
 interface WalkState {
+  readonly lookup: PageCapabilityLookup;
   readonly ids: Set<string>;
   readonly targets: string[];
   /** `UNO-WO-103 / R01`: every `linkId` actually used, checked against the document's own declarations. */
@@ -1542,21 +1542,6 @@ function readContentActions(value: unknown, state: WalkState): UnoContentActionE
 }
 
 
-
-/** The three optional-value helpers that keep `exactOptionalPropertyTypes` honest. */
-function optionalStackProps(gap: unknown, surface: unknown, position: unknown): UnoLayoutStackProps {
-  // The stack capability owns this validation now; the reader only decides what a refusal means.
-  const props = readLayoutStackProps({ gap, surface, position });
-  if (props === null) throw new RefusedDocument("document:invalid-props");
-  return props;
-}
-
-/** `UNO-WO-120 / R01`: the closed two-track section position, or its honest absence. */
-function optionalSectionPosition(value: unknown): UnoSectionPosition | undefined {
-  if (value === undefined) return undefined;
-  if (value === "start" || value === "end") return value;
-  throw new RefusedDocument("document:invalid-props");
-}
 
 function optionalGridSemantics(itemSemantics: unknown): UnoGridItemSemantics | undefined {
   if (itemSemantics === undefined) return undefined;
@@ -2662,7 +2647,13 @@ function readNode(value: unknown, depth: number, state: WalkState, seen: WeakSet
     throw new RefusedDocument("document:renderer-unavailable");
   }
 
-  const ownsChildren = CHILD_BEARING_MODULES.includes(moduleName) && !declaresOwnedContentGrid(record);
+  const migrated = isRegisteredPageId(moduleName);
+  const registered = migrated ? state.lookup(moduleName) : undefined;
+  if (migrated && registered?.id !== moduleName) {
+    throw new RefusedDocument("document:renderer-unavailable");
+  }
+  const ownsChildren = registered ? registered.children.kind === "required" :
+    CHILD_BEARING_MODULES.includes(moduleName) && !declaresOwnedContentGrid(record);
   const requiredKeys = ownsChildren ? ["id", "module", "props", "children"] : ["id", "module", "props"];
   if (!hasExactlyKeys(record, requiredKeys, [])) {
     throw new RefusedDocument(ownsChildren ? "document:invalid-children" : "document:invalid-section");
@@ -2671,13 +2662,20 @@ function readNode(value: unknown, depth: number, state: WalkState, seen: WeakSet
   const props = readPlainData(record["props"]);
   if (props === null) throw new RefusedDocument("document:invalid-props");
 
-  if (moduleName === "layout.stack") {
-    if (!hasExactlyKeys(props, [], ["gap", "surface", "position"])) throw new RefusedDocument("document:invalid-props");
-    const stackProps = optionalStackProps(props["gap"], props["surface"], props["position"]);
+  if (registered) {
+    const validated = registered.readProps(props, {
+      textLimit: UNO_PAGE_DOCUMENT_LIMITS.textCodePoints,
+      requireSectionTarget: (target) => state.targets.push(target),
+      requireApplicationLink: (link) => state.linkIds.push(link),
+      // Asset-bearing modules remain legacy until their reference collector is migrated.
+      requireAsset: () => { throw new RefusedDocument("document:invalid-props"); },
+    });
+    if (validated === null) throw new RefusedDocument("document:invalid-props");
     const children = readChildren(record["children"], depth + 1, state, seen);
-    return { id, module: "layout.stack", props: stackProps, children };
+    return { id, module: registered.id, props: validated, children };
   }
 
+  // Legacy dispatch: only capabilities not owned by the registration catalog reach here.
   if (moduleName === "layout.grid") {
     // `UNO-WO-125 / R02`: the native closed opt-in **features** representation is a separate, explicit shape too. Its absence
     // keeps both the ordinary native grid and the cards representation byte-identical.
@@ -3323,6 +3321,7 @@ function readOptions(value: unknown): { readonly reservedHome: boolean } {
 export function readUnoPageDocument(
   input: unknown,
   options: UnoPageDocumentOptions = {},
+  lookup: PageCapabilityLookup = pageCapabilityFor,
 ): UnoPageDocumentResult {
   try {
     const settings = readOptions(options);
@@ -3397,6 +3396,7 @@ export function readUnoPageDocument(
     }
 
     const state: WalkState = {
+      lookup,
       ids: new Set<string>(),
       linkIds: [],
       targets: [],

@@ -264,6 +264,7 @@ export const CORE_AUTHORED_FILES = Object.freeze([
   'src/core/modules/capability-registry.ts',
   'src/core/modules/module-contract.ts',
   'src/core/modules/module-registry.ts',
+  'src/core/modules/page-capabilities.ts',
   'src/core/modules/props-primitives.ts',
   'src/core/page-authoring-policy.ts',
   'src/core/page-content.ts',
@@ -1679,10 +1680,17 @@ test("the U04 slice declares exactly the twenty-two renderable IDs and implement
     "interaction.contact",
   ]);
 
-  for (const id of ids) {
-    assert.ok(renderer.includes(`case "${id}":`), `${id} has no renderer case`);
-  }
-  assert.equal((renderer.match(/case "[a-z]+\.[a-z]+":/gu) ?? []).length, 22, "the renderer must cover exactly twenty-two IDs");
+  // Compare multisets rather than membership: duplicates cannot compensate for missing paths.
+  const legacy = ids.filter((id) => id !== "layout.stack").sort();
+  const captures = (source, pattern) => [...source.matchAll(pattern)].map((match) => match[1]).sort();
+  assert.deepEqual(captures(renderer, /case\s+["']([^"']+)["']\s*:/gu), legacy);
+  assert.deepEqual(captures(contract, /moduleName\s*===\s*["']([^"']+)["']/gu), legacy);
+  const bindings = stripComments(doc("src/components/uno-page-module-bindings.tsx"));
+  assert.deepEqual(captures(bindings, /^\s*["']([^"']+)["']\s*:/gmu), ["layout.stack"]);
+  const catalog = stripComments(doc("src/core/modules/page-capabilities.ts"));
+  assert.match(catalog, /const implementations = Object\.freeze\(\[LAYOUT_STACK_CAPABILITY\] as const\)/u);
+  const stack = stripComments(doc("src/core/modules/builtin/layout-stack.ts"));
+  assert.deepEqual(captures(stack, /\bid:\s*"([^"]+)"/gu), ["layout.stack"]);
 
   // Every one of the 22 registry IDs stays immutable and the eleven unimplemented ones stay unrenderable.
   const registry = stripComments(doc("src/core/modules/capability-registry.ts"));

@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { readUnoPageDocument, type UnoPageDocument } from "../../src/core/page-document";
 import { UnoPageSections } from "../../src/components/uno-page-sections";
+import { unoComposition } from "../../src/composition/uno-composition";
 
 /** Render one document exactly as the page component would (no JSX in a `.ts` test file). */
 function render(document: UnoPageDocument): string {
@@ -67,6 +68,27 @@ function twoCardDocument(): UnoPageDocument {
 }
 
 describe("UnoPageSections — static server markup", () => {
+  it("dispatches authored stacks through the production registration, including below a legacy grid", () => {
+    const document = twoCardDocument();
+    const json = JSON.stringify(document);
+    expect(readUnoPageDocument(json)).toEqual({ accepted: true, document });
+    const markup = render(document);
+    expect(markup).toContain('<div class="uno-json-stack" data-uno-gap="tight" id="card-one">');
+    expect(markup.indexOf('id="card-one-title"')).toBeLessThan(markup.indexOf('id="card-one-body"'));
+    const invalid = json.replace('"gap":"tight"', '"gap":"tight","extra":true');
+    expect(readUnoPageDocument(invalid)).toEqual({ accepted: false, reason: "document:invalid-props" });
+    expect(render(JSON.parse(invalid))).toBe("");
+
+    const descriptor = unoComposition.get("layout.stack")!;
+    expect(unoComposition.remove("layout.stack").ok).toBe(true);
+    try {
+      expect(readUnoPageDocument(json)).toEqual({ accepted: false, reason: "document:renderer-unavailable" });
+      expect(render(document)).toBe(""); // No partial grid and no legacy fallback.
+    } finally {
+      expect(unoComposition.register(descriptor).ok).toBe(true);
+    }
+    expect(render(document)).toBe(markup);
+  });
   it("renders the card grid as two semantic articles with unique headings and bodies", () => {
     const markup = render(twoCardDocument());
     expect(markup.match(/<article /gu)?.length).toBe(2);
