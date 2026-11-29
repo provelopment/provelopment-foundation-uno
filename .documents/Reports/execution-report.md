@@ -2,10 +2,10 @@
 
 **Current state.** The module migration is complete, published and live. The governed-property architecture is integrated:
 `P1` built the fact contract and its scalar bridge, `P2` qualified fact identity across the whole EFS hierarchy, made
-governed facts authorable at all five tiers, and resolved them inside the published-Page lifecycle. The published head is
-whatever this increment's commit is; the last published head before it, `5e3c758`, was green on both hosted workflows on
-`ubuntu-24.04` and `windows-2025`, and the production installation at `https://uno.provelopment.com` serves its published
-Pages through the registry-only renderer.
+governed facts authorable at all five tiers, and resolved them inside the published-Page lifecycle. `750f7a8` is the
+published head: both hosted workflows are green at that exact head on `ubuntu-24.04` and `windows-2025`, and the production
+installation at `https://uno.provelopment.com` serves `/en-001` and `/en-001/about` with health `serving`, exactly as it did
+at `5e3c758`.
 
 
 **How to read this file.** It is a chronological record. The sections after the two "Migration" entries below are the
