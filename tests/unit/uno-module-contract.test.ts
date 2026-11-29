@@ -46,6 +46,9 @@ const context: UnoModuleReadContext = {
     readFamilyMarkdown: () => {
       throw new Error("no authored readers in this exercise");
     },
+    readMediaItems: () => {
+      throw new Error("no authored readers in this exercise");
+    },
     readOwnedAsset: () => {
       throw new Error("no authored readers in this exercise");
     },

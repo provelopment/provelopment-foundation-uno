@@ -28,17 +28,11 @@
 import { createUnoValidatedModuleHost } from "./uno-module-host";
 import { pageModuleBindings } from "./uno-page-module-bindings";
 import { isPageCapabilityId, pageCapabilityFor, type PageCapabilityId } from "../core/modules/page-capabilities";
-import { HEADING_TAGS, mediaOf, parseFamilyMarkdown, type UnoSectionContact } from "./uno-page-markup";
-import Image from "next/image";
-
-import type { UnoPageMedia, UnoResolvedImage } from "../core/assets/uno-owned-media";
-import { readUnoFamilyMarkdown, readUnoPageDocument, isUnoExternalVideoProps, type UnoPageDocument, type UnoSectionNode } from "../core/page-document";
-import { readUnoVideoEmbed } from "../core/video/uno-video-embeds";
-import { UnoFamilyMarkdown } from "./uno-family-markdown";
+import type { UnoSectionContact } from "./uno-page-markup";
+import type { UnoPageMedia } from "../core/assets/uno-owned-media";
+import { readUnoPageDocument, type UnoPageDocument, type UnoSectionNode } from "../core/page-document";
 import { unoContactCopy } from "../core/contact/uno-contact-copy";
-import { UnoCarouselIsland, UnoContactForm, UnoExternalVideoIsland, UnoModalIsland, UnoTabsIsland } from "./uno-interaction-island";
-
-
+import { UnoContactForm, UnoModalIsland, UnoTabsIsland } from "./uno-interaction-island";
 
 /** The readable label of each closed contact field. Fixed Uno chrome, never authored copy. */
 const CONTACT_FIELD_LABELS = Object.freeze({
@@ -63,88 +57,6 @@ export interface UnoPageSectionsProps {
   readonly contact?: UnoSectionContact;
 }
 
-
-/**
- * One resolved figure: a real owned image with its authored alternative and optional caption.
- *
- * `UNO-WO-120 / R01`: a caption the document declared as Markdown is drawn from the same accepted AST the rest of the family
- * uses, inside the same owning `figcaption`; a plain caption stays one escaped string. A caption that no longer parses renders
- * no caption text rather than half a sentence.
- */
-function MediaFigure({
-  id,
-  image,
-  alt,
-  caption,
-  markdown,
-}: {
-  readonly id: string;
-  readonly image: UnoResolvedImage;
-  readonly alt: string;
-  readonly caption: string | undefined;
-  readonly markdown?: true;
-}) {
-  const parsed = markdown === true && caption !== undefined ? readUnoFamilyMarkdown(caption) : null;
-  return (
-    <figure className="uno-json-media" id={id}>
-      <Image
-        alt={alt}
-        className="uno-json-media-image"
-        height={image.height}
-        src={image.src}
-        unoptimized
-        width={image.width}
-      />
-      {caption === undefined ? null : (
-        <figcaption className="uno-json-media-caption">
-          {parsed !== null && parsed.ok ? (
-            <UnoFamilyMarkdown blocks={parsed.blocks} className="uno-json-media-caption-body" />
-          ) : parsed === null ? (
-            caption
-          ) : null}
-        </figcaption>
-      )}
-    </figure>
-  );
-}
-
-/** One gallery or carousel item, rendered without an `id` so an item never duplicates a section anchor. */
-function MediaItemFigure({
-  image,
-  alt,
-  caption,
-  markdown,
-}: {
-  readonly image: UnoResolvedImage;
-  readonly alt: string;
-  readonly caption: string | undefined;
-  /**
-   * `UNO-WO-121 / R01`: true only for an item whose caption was declared as the donor's Markdown-capable form. The parsed AST
-   * is rendered when it is accepted, and the authored text is otherwise emitted as one escaped node — never a partial render.
-   */
-  readonly markdown?: boolean;
-}) {
-  const parsed = markdown === true ? parseFamilyMarkdown(caption) : null;
-  return (
-    <figure className="uno-json-media-item">
-      <Image
-        alt={alt}
-        className="uno-json-media-image"
-        height={image.height}
-        src={image.src}
-        unoptimized
-        width={image.width}
-      />
-      {caption === undefined ? null : parsed !== null ? (
-        <figcaption className="uno-json-media-caption">
-          <UnoFamilyMarkdown blocks={parsed} className="uno-json-media-caption-body" />
-        </figcaption>
-      ) : (
-        <figcaption className="uno-json-media-caption">{caption}</figcaption>
-      )}
-    </figure>
-  );
-}
 
 /** Render one validated section node, or nothing when the node is somehow not renderable. */
 
@@ -202,136 +114,6 @@ function SectionNode({
 
   // The remaining established capabilities use their original renderers.
   switch (node.module) {
-    case "media.image": {
-      const resolved = mediaOf(media, node.id).image;
-      // Serving already refused the Page when a declared asset was unreadable, so an unresolved image here means the
-      // document changed after acceptance; rendering nothing is the honest outcome.
-      if (resolved === undefined) return null;
-      return <MediaFigure alt={node.props.alt} caption={node.props.caption} id={node.id} image={resolved} markdown={node.props.markdown} />;
-    }
-    case "media.video": {
-      if (isUnoExternalVideoProps(node.props)) {
-        // The destination is constructed only by the pure provider policy. Acceptance already proved it valid, so a
-        // refusal here means the document changed after acceptance — render nothing rather than an unvalidated frame.
-        const embed = readUnoVideoEmbed({
-          provider: node.props.provider,
-          videoId: node.props.videoId,
-          ...(node.props.privacyHash === undefined ? {} : { vimeoHash: node.props.privacyHash }),
-        });
-        if (!embed.ok) return null;
-        return (
-          <figure className="uno-json-media uno-json-video-external" id={node.id}>
-            <UnoExternalVideoIsland
-              description={node.props.description}
-              embedUrl={embed.projection.embedUrl}
-              externalFallbackUrl={embed.projection.externalFallbackUrl}
-              id={node.id}
-              provider={embed.projection.provider}
-              providerLabel={embed.projection.providerLabel}
-              title={node.props.title}
-            />
-          </figure>
-        );
-      }
-      const resolved = mediaOf(media, node.id);
-      if (resolved.video === undefined || resolved.captions === undefined) return null;
-      return (
-        <figure className="uno-json-media uno-json-video" id={node.id}>
-          <video
-            aria-label={node.props.title}
-            className="uno-json-video-player"
-            controls
-            playsInline
-            poster={resolved.poster?.src}
-            preload="metadata"
-          >
-            <source src={resolved.video.src} type={resolved.video.type} />
-            {/* A required, owned caption track: the video is never published without one. */}
-            <track default kind="captions" label="Captions" src={resolved.captions.src} srcLang="en" />
-          </video>
-          {node.props.description === undefined ? null : (
-            <figcaption className="uno-json-media-caption">{node.props.description}</figcaption>
-          )}
-        </figure>
-      );
-    }
-    case "media.gallery": {
-      const resolved = mediaOf(media, node.id).items;
-      if (resolved === undefined || resolved.length !== node.props.items.length) return null;
-      // `UNO-WO-121 / R01`: the closed opt-in **list** representation. One ordered `<ul>` whose every direct `<li>` owns exactly
-      // one figure carrying that item's own image and caption, beneath only the authored heading and lede — no control, no
-      // invented heading, no invented text and no duplicated anchor.
-      if ("list" in node.props && node.props.list === true) {
-        const listProps = node.props;
-        const { heading, level, lede, ledeMarkdown, surface, columns } = listProps;
-        const Tag = level === undefined ? null : HEADING_TAGS[level];
-        const ledeParsed = ledeMarkdown === true ? parseFamilyMarkdown(lede) : null;
-        return (
-          <div className="uno-json-gallery-section" data-uno-surface={surface} id={node.id}>
-            {Tag === null || heading === undefined ? null : (
-              <Tag className="uno-json-heading" id={`${node.id}-heading`}>
-                {heading}
-              </Tag>
-            )}
-            {lede === undefined ? null : ledeParsed !== null ? (
-              <section className="uno-json-prose" id={`${node.id}-lede`}>
-                <UnoFamilyMarkdown blocks={ledeParsed} className="uno-json-gallery-lede" />
-              </section>
-            ) : (
-              <p className="uno-json-prose" id={`${node.id}-lede`}>
-                {lede}
-              </p>
-            )}
-            <ul className="uno-json-gallery-list" data-uno-columns={columns} id={`${node.id}-list`} role="list">
-              {listProps.items.map((item, index) => {
-                const image = resolved[index];
-                if (image === undefined) return null;
-                return (
-                  <li className="uno-json-gallery-entry" key={`${item.alt}:${index}`}>
-                    <MediaItemFigure
-                      alt={item.alt}
-                      caption={item.caption}
-                      image={image}
-                      markdown={item.markdown === true}
-                    />
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        );
-      }
-      return (
-        <div className="uno-json-gallery" data-uno-columns={node.props.columns} id={node.id}>
-          {node.props.items.map((item, index) => {
-            const image = resolved[index];
-            if (image === undefined) return null;
-            return (
-              <MediaItemFigure alt={item.alt} caption={item.caption} image={image} key={`${item.alt}:${index}`} />
-            );
-          })}
-        </div>
-      );
-    }
-    case "media.carousel": {
-      const resolved = mediaOf(media, node.id).items;
-      if (resolved === undefined || resolved.length !== node.props.items.length) return null;
-      // Every item is server-rendered here; the island only chooses which one is on stage and never sees a URL.
-      const figures = node.props.items.map((item, index) => {
-        const image = resolved[index];
-        if (image === undefined) return null;
-        return <MediaItemFigure alt={item.alt} caption={item.caption} image={image} key={`${item.alt}:${index}`} />;
-      });
-      return (
-        <UnoCarouselIsland
-          count={node.props.items.length}
-          id={node.id}
-          items={figures}
-          label={node.props.label}
-        />
-      );
-    }
-
     case "design.watermark": {
       // Decorative by contract: hidden from assistive technology, inert to pointer and focus, and never a replacement
       // for the content it sits behind.

@@ -18,7 +18,7 @@ import {
 } from "../../src/core/modules/page-capabilities";
 import { readUnoPageDocument, type UnoPageDocument } from "../../src/core/page-document";
 
-/** The twelve capabilities this migration moved onto the framework. */
+/** The sixteen capabilities this migration set moved onto the framework. */
 const MIGRATED = Object.freeze([
   "layout.stack",
   "layout.grid",
@@ -32,6 +32,20 @@ const MIGRATED = Object.freeze([
   "content.testimonials",
   "content.pricing",
   "content.timeline",
+  "media.image",
+  "media.video",
+  "media.gallery",
+  "media.carousel",
+]);
+
+/** The six capabilities that still own an explicit legacy branch, in dispatch order. */
+const LEGACY = Object.freeze([
+  "design.watermark",
+  "design.motion",
+  "interaction.tabs",
+  "interaction.accordion",
+  "interaction.modal",
+  "interaction.contact",
 ]);
 
 /** Render one document exactly as the page component would. */
@@ -54,6 +68,73 @@ describe("the migrated capability set", () => {
     }
     // The registry still holds all twenty-two: migrating an implementation never changes what a build enables.
     expect(pageModuleRegistry().enabled()).toHaveLength(22);
+    // The catalog and the legacy set partition the established vocabulary exactly.
+    expect([...MIGRATED, ...LEGACY].sort()).toHaveLength(22);
+    for (const id of LEGACY) {
+      expect(pageCapabilityFor(id), id).toBeUndefined();
+      expect(pageModuleBindings[id], id).toBeUndefined();
+    }
+  });
+
+  it("validates every media alternative and draws nothing without its server-resolved media", () => {
+    const document = page(
+      { id: "photo", module: "media.image", props: { asset: { zone: "page", path: "a.png" }, alt: "A photo." } },
+      {
+        id: "clip",
+        module: "media.video",
+        props: {
+          asset: { zone: "page", path: "a.mp4" },
+          captions: { zone: "page", path: "a.vtt" },
+          title: "A clip",
+        },
+      },
+      {
+        id: "embed",
+        module: "media.video",
+        props: { source: "external", provider: "youtube", videoId: "dQw4w9WgXcQ", title: "An embed" },
+      },
+      {
+        id: "gallery",
+        module: "media.gallery",
+        props: {
+          columns: 2,
+          items: [
+            { asset: { zone: "page", path: "a.png" }, alt: "One." },
+            { asset: { zone: "page", path: "b.png" }, alt: "Two." },
+          ],
+        },
+      },
+      {
+        id: "slides",
+        module: "media.carousel",
+        props: {
+          label: "Slides",
+          items: [
+            { asset: { zone: "page", path: "a.png" }, alt: "One." },
+            { asset: { zone: "page", path: "b.png" }, alt: "Two." },
+          ],
+        },
+      },
+    );
+    const accepted = readUnoPageDocument(document);
+    expect(accepted.accepted).toBe(true);
+    if (!accepted.accepted) return;
+    expect(accepted.document.sections.map((node) => node.module)).toEqual([
+      "media.image",
+      "media.video",
+      "media.video",
+      "media.gallery",
+      "media.carousel",
+    ]);
+    // No resolved media means no markup for an owned asset: a media binding never draws an unresolved asset or an
+    // unvalidated frame. The consent-gated embed is still drawn, because it owns no asset and needs no resolution.
+    const markup = render(document);
+    expect(markup).not.toContain("uno-json-media-image");
+    expect(markup).not.toContain("<video");
+    expect(markup).toContain('class="uno-video-consent"');
+    expect(markup).toContain("dQw4w9WgXcQ");
+    // Consent is a gate, not a comment: nothing is embedded before the visitor asks for it.
+    expect(markup).not.toContain("<iframe");
   });
 
   it("validates and renders one Page that uses every migrated content capability", () => {

@@ -12,7 +12,6 @@
  * WHAT THIS IS NOT. No routing, no publication, no media resolution and no client code: media arrives as an already
  * resolved server projection, and the only client island remains the single interaction island.
  */
-import Image from "next/image";
 
 import type { UnoPageMedia } from "../core/assets/uno-owned-media";
 import type {
@@ -21,6 +20,10 @@ import type {
   UnoLayoutGridPropsShape,
 } from "../core/modules/builtin/layout-grid";
 import type { UnoContentActionsProps } from "../core/modules/builtin/content-actions";
+import type { UnoMediaCarouselProps } from "../core/modules/builtin/media-carousel";
+import type { UnoMediaGalleryProps } from "../core/modules/builtin/media-gallery";
+import type { UnoMediaImageProps } from "../core/modules/builtin/media-image";
+import type { UnoMediaVideoAlternative } from "../core/modules/builtin/media-video";
 import type { UnoContentHeadingProps } from "../core/modules/builtin/content-heading";
 import type { UnoContentHeroProps } from "../core/modules/builtin/content-hero";
 import type { UnoContentPricingProps } from "../core/modules/builtin/content-pricing";
@@ -34,7 +37,11 @@ import type { UnoLayoutStackPropsShape } from "../core/modules/builtin/layout-st
 import type { UnoVerificationNoticeProps } from "../core/modules/builtin/verification-notice";
 import type { UnoModuleRenderer } from "./uno-module-host";
 import { HEADING_TAGS, mediaOf, parseFamilyMarkdown, type UnoSectionContact } from "./uno-page-markup";
-import { readUnoFamilyMarkdown } from "../core/page-document";
+import { isUnoExternalVideoProps, readUnoFamilyMarkdown } from "../core/page-document";
+import type { UnoResolvedImage } from "../core/assets/uno-owned-media";
+import Image from "next/image";
+import { readUnoVideoEmbed } from "../core/video/uno-video-embeds";
+import { UnoCarouselIsland, UnoExternalVideoIsland } from "./uno-interaction-island";
 import { UnoFamilyMarkdown } from "./uno-family-markdown";
 
 /**
@@ -786,6 +793,246 @@ const proseBinding: UnoModuleRenderer = ({ props, section, context }) => {
 };
 
 /**
+ * One resolved figure: a real owned image with its authored alternative and optional caption.
+ *
+ * A caption the document declared as Markdown is drawn from the same accepted AST the rest of the family uses, inside the
+ * same owning `figcaption`; a plain caption stays one escaped string. A caption that no longer parses renders no caption
+ * text rather than half a sentence.
+ */
+function MediaFigure({
+  id,
+  image,
+  alt,
+  caption,
+  markdown,
+}: {
+  readonly id: string;
+  readonly image: UnoResolvedImage;
+  readonly alt: string;
+  readonly caption: string | undefined;
+  readonly markdown?: true;
+}) {
+  const parsed = markdown === true && caption !== undefined ? readUnoFamilyMarkdown(caption) : null;
+  return (
+    <figure className="uno-json-media" id={id}>
+      <Image
+        alt={alt}
+        className="uno-json-media-image"
+        height={image.height}
+        src={image.src}
+        unoptimized
+        width={image.width}
+      />
+      {caption === undefined ? null : (
+        <figcaption className="uno-json-media-caption">
+          {parsed !== null && parsed.ok ? (
+            <UnoFamilyMarkdown blocks={parsed.blocks} className="uno-json-media-caption-body" />
+          ) : parsed === null ? (
+            caption
+          ) : null}
+        </figcaption>
+      )}
+    </figure>
+  );
+}
+
+/** One gallery or carousel item, rendered without an `id` so an item never duplicates a section anchor. */
+function MediaItemFigure({
+  image,
+  alt,
+  caption,
+  markdown,
+}: {
+  readonly image: UnoResolvedImage;
+  readonly alt: string;
+  readonly caption: string | undefined;
+  readonly markdown?: boolean;
+}) {
+  const parsed = markdown === true ? parseFamilyMarkdown(caption) : null;
+  return (
+    <figure className="uno-json-media-item">
+      <Image
+        alt={alt}
+        className="uno-json-media-image"
+        height={image.height}
+        src={image.src}
+        unoptimized
+        width={image.width}
+      />
+      {caption === undefined ? null : parsed !== null ? (
+        <figcaption className="uno-json-media-caption">
+          <UnoFamilyMarkdown blocks={parsed} className="uno-json-media-caption-body" />
+        </figcaption>
+      ) : (
+        <figcaption className="uno-json-media-caption">{caption}</figcaption>
+      )}
+    </figure>
+  );
+}
+
+/**
+ * `media.image`: one owned figure.
+ *
+ * Serving already refused the Page when a declared asset was unreadable, so an unresolved image here means the document
+ * changed after acceptance; rendering nothing is the honest outcome.
+ */
+const imageBinding: UnoModuleRenderer = ({ props, section, context }) => {
+  const { alt, caption, markdown } = props as UnoMediaImageProps;
+  const binding = context as UnoPageBindingContext | undefined;
+  if (section === undefined) return null;
+  const resolved = mediaOf(binding?.media, section.id).image;
+  if (resolved === undefined) return null;
+  return <MediaFigure alt={alt} caption={caption} id={section.id} image={resolved} markdown={markdown} />;
+};
+
+/**
+ * `media.gallery`: the ordinary native grid, or the opt-in ordered list beneath its authored heading and lede.
+ *
+ * The list is one `<ul>` whose every direct `<li>` owns exactly one figure carrying that item's own image and caption —
+ * no control, no invented heading, no invented text and no duplicated anchor.
+ */
+const galleryBinding: UnoModuleRenderer = ({ props, section, context }) => {
+  const gallery = props as UnoMediaGalleryProps;
+  const binding = context as UnoPageBindingContext | undefined;
+  if (section === undefined) return null;
+  const resolved = mediaOf(binding?.media, section.id).items;
+  if (resolved === undefined || resolved.length !== gallery.items.length) return null;
+  if ("list" in gallery && gallery.list === true) {
+    const { heading, level, lede, ledeMarkdown, surface, columns } = gallery;
+    const Tag = level === undefined ? null : HEADING_TAGS[level];
+    const ledeParsed = ledeMarkdown === true ? parseFamilyMarkdown(lede) : null;
+    return (
+      <div className="uno-json-gallery-section" data-uno-surface={surface} id={section.id}>
+        {Tag === null || heading === undefined ? null : (
+          <Tag className="uno-json-heading" id={`${section.id}-heading`}>
+            {heading}
+          </Tag>
+        )}
+        {lede === undefined ? null : ledeParsed !== null ? (
+          <section className="uno-json-prose" id={`${section.id}-lede`}>
+            <UnoFamilyMarkdown blocks={ledeParsed} className="uno-json-gallery-lede" />
+          </section>
+        ) : (
+          <p className="uno-json-prose" id={`${section.id}-lede`}>
+            {lede}
+          </p>
+        )}
+        <ul className="uno-json-gallery-list" data-uno-columns={columns} id={`${section.id}-list`} role="list">
+          {gallery.items.map((item, index) => {
+            const image = resolved[index];
+            if (image === undefined) return null;
+            return (
+              <li className="uno-json-gallery-entry" key={`${item.alt}:${index}`}>
+                <MediaItemFigure
+                  alt={item.alt}
+                  caption={item.caption}
+                  image={image}
+                  markdown={item.markdown === true}
+                />
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    );
+  }
+  return (
+    <div className="uno-json-gallery" data-uno-columns={gallery.columns} id={section.id}>
+      {gallery.items.map((item, index) => {
+        const image = resolved[index];
+        if (image === undefined) return null;
+        return (
+          <MediaItemFigure alt={item.alt} caption={item.caption} image={image} key={`${item.alt}:${index}`} />
+        );
+      })}
+    </div>
+  );
+};
+
+/**
+ * The bindings of this build, keyed by the capability id each descriptor carries.
+ *
+ * A binding is reached only for an id the live registry admits, so a key here is a rendering implementation waiting for
+ * its registration - never a way to render something the composition did not enable.
+ */
+/**
+ * `media.video`: the owned native player, or the consent-gated external embed.
+ *
+ * Native mode never publishes without its required caption track, and its `<track>` is the only cue source. External mode
+ * constructs its destination only through the pure provider policy; a refusal there means the document changed after
+ * acceptance, so nothing is rendered rather than an unvalidated frame.
+ */
+const videoBinding: UnoModuleRenderer = ({ props, section, context }) => {
+  const video = props as UnoMediaVideoAlternative;
+  const binding = context as UnoPageBindingContext | undefined;
+  if (section === undefined) return null;
+  if (isUnoExternalVideoProps(video)) {
+    const embed = readUnoVideoEmbed({
+      provider: video.provider,
+      videoId: video.videoId,
+      ...(video.privacyHash === undefined ? {} : { vimeoHash: video.privacyHash }),
+    });
+    if (!embed.ok) return null;
+    return (
+      <figure className="uno-json-media uno-json-video-external" id={section.id}>
+        <UnoExternalVideoIsland
+          description={video.description}
+          embedUrl={embed.projection.embedUrl}
+          externalFallbackUrl={embed.projection.externalFallbackUrl}
+          id={section.id}
+          provider={embed.projection.provider}
+          providerLabel={embed.projection.providerLabel}
+          title={video.title}
+        />
+      </figure>
+    );
+  }
+  const resolved = mediaOf(binding?.media, section.id);
+  if (resolved.video === undefined || resolved.captions === undefined) return null;
+  return (
+    <figure className="uno-json-media uno-json-video" id={section.id}>
+      <video
+        aria-label={video.title}
+        className="uno-json-video-player"
+        controls
+        playsInline
+        poster={resolved.poster?.src}
+        preload="metadata"
+      >
+        <source src={resolved.video.src} type={resolved.video.type} />
+        {/* A required, owned caption track: the video is never published without one. */}
+        <track default kind="captions" label="Captions" src={resolved.captions.src} srcLang="en" />
+      </video>
+      {video.description === undefined ? null : (
+        <figcaption className="uno-json-media-caption">{video.description}</figcaption>
+      )}
+    </figure>
+  );
+};
+
+/**
+ * `media.carousel`: every slide server-rendered, and the island only chooses which one is on stage.
+ *
+ * The island never sees a URL: each slide arrives as rendered markup, so the client boundary carries no asset address, no
+ * ownership decision and no provider policy.
+ */
+const carouselBinding: UnoModuleRenderer = ({ props, section, context }) => {
+  const carousel = props as UnoMediaCarouselProps;
+  const binding = context as UnoPageBindingContext | undefined;
+  if (section === undefined) return null;
+  const resolved = mediaOf(binding?.media, section.id).items;
+  if (resolved === undefined || resolved.length !== carousel.items.length) return null;
+  const figures = carousel.items.map((item, index) => {
+    const image = resolved[index];
+    if (image === undefined) return null;
+    return (
+      <MediaItemFigure alt={item.alt} caption={item.caption} image={image} key={`${item.alt}:${index}`} />
+    );
+  });
+  return <UnoCarouselIsland count={carousel.items.length} id={section.id} items={figures} label={carousel.label} />;
+};
+
+/**
  * The bindings of this build, keyed by the capability id each descriptor carries.
  *
  * A binding is reached only for an id the live registry admits, so a key here is a rendering implementation waiting for
@@ -804,5 +1051,9 @@ export const pageModuleBindings: Readonly<Record<string, UnoModuleRenderer>> = O
   "content.testimonials": testimonialsBinding,
   "content.pricing": pricingBinding,
   "content.timeline": timelineBinding,
+  "media.image": imageBinding,
+  "media.video": videoBinding,
+  "media.gallery": galleryBinding,
+  "media.carousel": carouselBinding,
   "extension.notice": noticeBinding,
 });

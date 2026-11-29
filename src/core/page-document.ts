@@ -36,7 +36,6 @@
  * remains a later U04 obligation.
  */
 import { readUnoOwnedAssetRef, type UnoOwnedAssetRef, type UnoOwnedMediaPurpose } from "./assets/uno-owned-media";
-import { isUnoVideoProvider, readUnoVideoEmbed, type UnoVideoProvider } from "./video/uno-video-embeds";
 import { isCapabilityId } from "./modules/capability-registry";
 import {
   UNO_APPLICATION_LINK_ID_PATTERN,
@@ -72,6 +71,7 @@ import {
   type UnoModuleAuthoredReaders,
   type UnoModuleContentAction,
   type UnoModuleHeroAction,
+  type UnoModuleMediaItem,
   type UnoModulePropsReading,
   type UnoModuleReadContext,
   type UnoModuleRefusal,
@@ -81,6 +81,10 @@ import type { UnoContentHeadingProps } from "./modules/builtin/content-heading";
 import type { UnoContentHeroProps } from "./modules/builtin/content-hero";
 import type { UnoContentPricingProps } from "./modules/builtin/content-pricing";
 import type { UnoContentProseProps } from "./modules/builtin/content-prose";
+import type { UnoMediaCarouselProps } from "./modules/builtin/media-carousel";
+import type { UnoMediaGalleryProps } from "./modules/builtin/media-gallery";
+import type { UnoMediaImageProps } from "./modules/builtin/media-image";
+import type { UnoMediaVideoAlternative } from "./modules/builtin/media-video";
 import type { UnoContentStatsProps } from "./modules/builtin/content-stats";
 import type { UnoContentTestimonialsProps } from "./modules/builtin/content-testimonials";
 import type { UnoContentTimelineProps } from "./modules/builtin/content-timeline";
@@ -387,126 +391,38 @@ export type { UnoLayoutLayersMode as UnoLayerMode } from "./modules/builtin/layo
 /** `layout.layers` props, owned by the capability implementation. The children supply the layers. */
 export type { UnoLayoutLayersProps } from "./modules/builtin/layout-layers";
 
-/** One authored media item: the owned asset, its alternative text and an optional caption. */
-export interface UnoMediaItem {
-  readonly asset: UnoOwnedAssetRef;
-  readonly alt: string;
-  readonly caption?: string;
-}
+/** One authored media item, in the one shape the module contract publishes. */
+export type UnoMediaItem = UnoModuleMediaItem;
 
-/**
- * `media.image` props: one owned raster, an authored alt (empty only when decorative) and an optional caption.
- *
- * `UNO-WO-120 / R01`: a caption may be the donor's Markdown form. `markdown` is only ever the literal `true`, is set by the
- * adapter from the donor's own Markdown-capable `caption`, and is read at the donor's 4,000 bound instead of the native
- * plain caption's 320 — the two forms are disjoint, so no native caption bound is loosened.
- *
- * `UNO-WO-120 / R03`: `alt` is a **required** native key and the node always carries it. The donor may omit its own `alt`
- * beside `decorative: true`; the adapter normalizes that source shape to the native `alt: ""` before strict reading, so the
- * native boundary itself never admits an omitted alternative.
- */
-export interface UnoMediaImageProps {
-  readonly asset: UnoOwnedAssetRef;
-  readonly alt: string;
-  readonly decorative?: boolean;
-  readonly caption?: string;
-  readonly markdown?: true;
-}
+/** `media.image` props, owned by the capability implementation. */
+export type { UnoMediaImageProps } from "./modules/builtin/media-image";
 
-/** `media.video` props: one owned video, its **required** owned caption track and an authored accessible name. */
-export interface UnoMediaVideoProps {
-  readonly asset: UnoOwnedAssetRef;
-  readonly captions: UnoOwnedAssetRef;
-  readonly title: string;
-  readonly poster?: UnoOwnedAssetRef;
-  readonly description?: string;
-}
+/** `media.video` props (native), owned by the capability implementation. */
+export type { UnoMediaVideoProps } from "./modules/builtin/media-video";
 
-/**
- * `media.video` props, external mode — the Owner-approved second alternative of the same module ID.
- *
- * It is discriminated by the `source` literal and is deliberately exclusive with native mode: it carries no `asset`,
- * `captions` or `poster`, because an external embed is **not** an owned asset, is never served from `/uno-media/...`,
- * owns no zone and grants no publication authority. `provider` is one of four exact lowercase literals and `videoId`
- * is the provider's own identifier. `privacyHash` exists for Vimeo's unlisted embeds only, and is never a secret or an
- * access grant. The validated destination is constructed exclusively by `src/core/video/uno-video-embeds.ts`.
- */
-export interface UnoExternalVideoProps {
-  readonly source: "external";
-  readonly provider: UnoVideoProvider;
-  readonly videoId: string;
-  readonly title: string;
-  readonly privacyHash?: string;
-  readonly description?: string;
-}
+/** `media.video` props (external), owned by the capability implementation. */
+export type { UnoExternalVideoProps } from "./modules/builtin/media-video";
 
-/** The closed `media.video` alternative set: an owned native player, or a consent-gated external embed. */
-export type UnoMediaVideoAlternative = UnoMediaVideoProps | UnoExternalVideoProps;
+/** The closed `media.video` alternative set, owned by the capability implementation. */
+export type { UnoMediaVideoAlternative } from "./modules/builtin/media-video";
 
-/**
- * Narrow a validated `media.video` alternative to external mode.
- *
- * External mode is identified by the presence of the own `source` key, which native mode never carries and which the
- * validator accepts only as the literal `"external"`. Callers therefore narrow on structure, never on a value they
- * would have to trust.
- */
-export function isUnoExternalVideoProps(props: UnoMediaVideoAlternative): props is UnoExternalVideoProps {
-  return Object.prototype.hasOwnProperty.call(props, "source");
-}
+/** The structural narrowing of a validated video alternative, owned by the capability implementation. */
+export { isUnoExternalVideoProps } from "./modules/builtin/media-video";
 
-/**
- * `media.gallery` props in its **ordinary** native form: 2–12 owned images at one of three closed column intents, each with
- * its own non-empty alternative and an optional plain caption.
- */
-export interface UnoMediaGalleryGridProps {
-  readonly columns: 2 | 3 | 4;
-  readonly items: readonly UnoMediaItem[];
-}
+/** `media.gallery` props (ordinary native grid), owned by the capability implementation. */
+export type { UnoMediaGalleryGridProps } from "./modules/builtin/media-gallery";
 
-/**
- * One item of the opt-in **list** Gallery (`UNO-WO-121 / R01`).
- *
- * It carries the same alternative-text contract `media.image` adopted after `UNO-WO-120 / R03`: `alt` is a **required** native
- * key, the literal `true` decorative flag needs it exactly empty, and a described figure needs it non-empty at the unchanged
- * 320 code points. A caption is optional and never invented; `markdown` declares the donor's Markdown-capable form and is read
- * at the same 4,000-point donor bound `media.image` uses, while an undeclared caption keeps the native 320 and its one shared
- * well-formedness decision.
- */
-export interface UnoMediaListItem {
-  readonly asset: UnoOwnedAssetRef;
-  readonly alt: string;
-  readonly decorative?: boolean;
-  readonly caption?: string;
-  readonly markdown?: true;
-}
+/** One item of the opt-in list Gallery, owned by the capability implementation. */
+export type { UnoMediaListItem } from "./modules/builtin/media-gallery";
 
-/**
- * `media.gallery` in its closed opt-in **list** representation (`UNO-WO-121 / R01`).
- *
- * The donor Gallery is one ordered list of one to twenty-four figures beneath an optional authored heading and Markdown lede,
- * inside a whole-section closed surface, with an optional column intent that otherwise defaults to three columns at a wide
- * viewport, two at an intermediate one and one at a narrow one. The representation is opt-in through the literal `list: true`,
- * so the ordinary native gallery keeps its exact previous shape, markup and acceptance, and `media.carousel` is untouched.
- */
-export interface UnoMediaGalleryListProps {
-  readonly list: true;
-  readonly items: readonly UnoMediaListItem[];
-  readonly columns?: 2 | 3 | 4;
-  readonly heading?: string;
-  readonly level?: 2 | 3 | 4 | 5 | 6;
-  readonly lede?: string;
-  readonly ledeMarkdown?: true;
-  readonly surface?: UnoSectionSurface;
-}
+/** `media.gallery` props (opt-in list), owned by the capability implementation. */
+export type { UnoMediaGalleryListProps } from "./modules/builtin/media-gallery";
 
-/** `media.gallery` props: the ordinary native grid, or the closed opt-in list representation. */
-export type UnoMediaGalleryProps = UnoMediaGalleryGridProps | UnoMediaGalleryListProps;
+/** `media.gallery` props, owned by the capability implementation. */
+export type { UnoMediaGalleryProps } from "./modules/builtin/media-gallery";
 
-/** `media.carousel` props: 2–8 owned images behind one authored group label. */
-export interface UnoMediaCarouselProps {
-  readonly label: string;
-  readonly items: readonly UnoMediaItem[];
-}
+/** `media.carousel` props, owned by the capability implementation. */
+export type { UnoMediaCarouselProps } from "./modules/builtin/media-carousel";
 
 /** The three closed watermark alignments. */
 export type UnoWatermarkAlign = "start" | "center" | "end";
@@ -1528,19 +1444,6 @@ function readOwnedAsset(value: unknown, purpose: UnoOwnedMediaPurpose): UnoOwned
   return decision.decision.ref;
 }
 
-/**
- * One optional `media.image` caption in its **native plain** form; an absent caption stays absent rather than becoming an
- * empty string.
- *
- * `UNO-WO-120 / R02`: this form keeps its 320-point bound and its newline and unsafe-text policies exactly, and now shares the
- * one well-formedness decision with the declared-Markdown form — an unpaired surrogate refuses here too instead of reaching a
- * visitor as a literal replacement character. Only this native `media.image` field gains the decision; no other plain field,
- * gallery item, carousel item or video caption changes.
- */
-function optionalMediaCaption(value: unknown): string | undefined {
-  if (value === undefined) return undefined;
-  return readMarkdownCapableText(value, UNO_PAGE_DOCUMENT_LIMITS.mediaCaptionCodePoints, true);
-}
 
 /** One optional media caption; an absent caption stays absent rather than becoming an empty string. */
 function readOptionalCaption(value: unknown): string | undefined {
@@ -1588,61 +1491,6 @@ function optionalGalleryColumns(value: unknown): 2 | 3 | 4 | undefined {
   throw new RefusedDocument("document:invalid-props");
 }
 
-/**
- * One bounded ordered item list for the opt-in list Gallery (`UNO-WO-121 / R01`).
- *
- * Every item repeats the `media.image` alternative contract after `UNO-WO-120 / R03` verbatim: `asset` and `alt` are both
- * required keys, the literal `true` decorative flag requires the alternative to be exactly empty, a described figure requires
- * a non-empty one, and the bound stays 320 code points. A caption is optional and never invented: an undeclared caption keeps
- * the native 320-point form and its shared well-formedness decision, while a caption declared as Markdown is read at the
- * donor's own 4,000-point bound — the same two forms `media.image` publishes, so no caption bound moves anywhere.
- */
-function readGalleryListItems(value: unknown): UnoMediaListItem[] {
-  if (!Array.isArray(value)) throw new RefusedDocument("document:invalid-props");
-  if (value.length < 1 || value.length > UNO_PAGE_DOCUMENT_LIMITS.galleryListItems) {
-    throw new RefusedDocument("document:invalid-props");
-  }
-  const items: UnoMediaListItem[] = [];
-  for (let index = 0; index < value.length; index += 1) {
-    if (!(index in value)) throw new RefusedDocument("document:invalid-props");
-    const item = readPlainData(value[index]);
-    if (item === null) throw new RefusedDocument("document:invalid-props");
-    if (!hasExactlyKeys(item, ["asset", "alt"], ["decorative", "caption", "markdown"])) {
-      throw new RefusedDocument("document:invalid-props");
-    }
-    const rawDecorative = item["decorative"];
-    if (rawDecorative !== undefined && typeof rawDecorative !== "boolean") {
-      throw new RefusedDocument("document:invalid-props");
-    }
-    const decorative = rawDecorative === true;
-    const asset = readOwnedAsset(item["asset"], "image");
-    const alt = readBoundedText(
-      item["alt"],
-      UNO_PAGE_DOCUMENT_LIMITS.mediaAltCodePoints,
-      "document:invalid-props",
-      decorative,
-      false,
-    );
-    if (decorative && alt.length !== 0) throw new RefusedDocument("document:invalid-props");
-    const markdown = optionalProseMarkdown(item["markdown"]);
-    let caption: string | undefined;
-    if (markdown === true) {
-      // A declared-Markdown caption with no caption at all is a crossed shape, exactly as `media.image` treats it.
-      if (item["caption"] === undefined) throw new RefusedDocument("document:invalid-props");
-      caption = requireFamilyMarkdown(item["caption"], UNO_PAGE_DOCUMENT_LIMITS.mediaCaptionMarkdownCodePoints);
-    } else {
-      caption = optionalMediaCaption(item["caption"]);
-    }
-    items.push({
-      asset,
-      alt,
-      ...(rawDecorative === undefined ? {} : { decorative: rawDecorative }),
-      ...(caption === undefined ? {} : { caption }),
-      ...(markdown === undefined ? {} : { markdown }),
-    });
-  }
-  return items;
-}
 
 /**
  * One positional panel-entry list for `interaction.tabs` and `interaction.accordion`.
@@ -1786,6 +1634,7 @@ function moduleAuthoredReaders(state: WalkState): UnoModuleAuthoredReaders {
     readFamilyMarkdown: (value, codePointLimit, allowNewlines = true) =>
       asModuleRead(() => requireFamilyMarkdown(value, codePointLimit, allowNewlines)),
     readOwnedAsset: (value, purpose) => asModuleRead(() => readOwnedAsset(value, purpose)),
+    readMediaItems: (value, min, max) => asModuleRead(() => readMediaItems(value, min, max)),
     readOutboundAction: (value) => asModuleRead(() => readCardAction(value)),
     readHeading: (props) => asModuleRead(() => readOptionalHeading(props as DataRecord, state)),
     claimHeadingLevel: (level) =>
@@ -1958,193 +1807,6 @@ function readNode(value: unknown, depth: number, state: WalkState, seen: WeakSet
   }
 
   // Legacy dispatch: only capabilities not owned by the registration catalog reach here.
-
-  if (moduleName === "media.image") {
-    // `UNO-WO-120 / R03`: the **native input boundary is unchanged** — both `asset` and `alt` are required keys, exactly as they
-    // were before the donor family was adopted. The donor's own optional boolean is a *source* shape: the adapter reads an
-    // omitted donor `alt` beside `decorative: true` and emits the native `alt: ""` before this reader ever sees it. A direct
-    // native object or raw JSON document that omits `alt` therefore refuses here even with the decorative flag, so adopting the
-    // donor capability never widened what a native document may say.
-    if (!hasExactlyKeys(props, ["asset", "alt"], ["decorative", "caption", "markdown"])) {
-      throw new RefusedDocument("document:invalid-props");
-    }
-    const rawDecorative = props["decorative"];
-    if (rawDecorative !== undefined && typeof rawDecorative !== "boolean") {
-      throw new RefusedDocument("document:invalid-props");
-    }
-    const decorative = rawDecorative === true;
-    const asset = readOwnedAsset(props["asset"], "image");
-    // A decorative image is announced as nothing, so its `alt` must be exactly empty; a meaningful one must say something.
-    // `UNO-WO-120 / R03`: this is the original native semantics, restored verbatim — the empty value is authored or normalized
-    // by the adapter, never borrowed from absence, and the 320-code-point bound is untouched.
-    const alt = readBoundedText(
-      props["alt"],
-      UNO_PAGE_DOCUMENT_LIMITS.mediaAltCodePoints,
-      "document:invalid-props",
-      decorative,
-      false,
-    );
-    if (decorative && alt.length !== 0) throw new RefusedDocument("document:invalid-props");
-    // `UNO-WO-120 / R01`: the two caption forms are disjoint. A declared Markdown caption is the donor's form and is read at
-    // the donor's bound; anything else keeps the native plain caption and its unchanged 320-point bound.
-    // `UNO-WO-120 / R02`: both forms share the one well-formedness decision, so no lone surrogate reaches a visitor as a
-    // literal replacement character through the unflagged form while the flagged one refuses it.
-    const markdown = optionalProseMarkdown(props["markdown"]);
-    if (markdown === true && props["caption"] === undefined) throw new RefusedDocument("document:invalid-props");
-    const caption =
-      markdown === true
-        ? requireFamilyMarkdown(props["caption"], UNO_PAGE_DOCUMENT_LIMITS.mediaCaptionMarkdownCodePoints)
-        : optionalMediaCaption(props["caption"]);
-    return {
-      id,
-      module: "media.image",
-      props: {
-        asset,
-        alt,
-        ...(rawDecorative === undefined ? {} : { decorative }),
-        ...(caption === undefined ? {} : { caption }),
-        ...(markdown === undefined ? {} : { markdown }),
-      },
-    };
-  }
-
-  if (moduleName === "media.video") {
-    // One strict discriminated union. `source` selects external mode; native mode is the absence of `source` and keeps
-    // its original shape. A mixed form is not repaired: it fails `hasExactlyKeys` in whichever branch it lands in.
-    if (Object.prototype.hasOwnProperty.call(props, "source")) {
-      if (!hasExactlyKeys(props, ["source", "provider", "videoId", "title"], ["privacyHash", "description"])) {
-        throw new RefusedDocument("document:invalid-props");
-      }
-      if (props["source"] !== "external") throw new RefusedDocument("document:invalid-props");
-      const provider = props["provider"];
-      if (!isUnoVideoProvider(provider)) throw new RefusedDocument("document:invalid-props");
-      const videoId = props["videoId"];
-      if (typeof videoId !== "string") throw new RefusedDocument("document:invalid-props");
-      const rawPrivacyHash = props["privacyHash"];
-      if (rawPrivacyHash !== undefined && typeof rawPrivacyHash !== "string") {
-        throw new RefusedDocument("document:invalid-props");
-      }
-      // The pure policy is the only place a provider destination is constructed. `privacyHash` is the authored name;
-      // the policy's `vimeoHash` is the same value under its own vocabulary.
-      const embed = readUnoVideoEmbed({
-        provider,
-        videoId,
-        ...(rawPrivacyHash === undefined ? {} : { vimeoHash: rawPrivacyHash }),
-      });
-      if (!embed.ok) throw new RefusedDocument("document:invalid-props");
-      const externalTitle = readBoundedText(
-        props["title"],
-        UNO_PAGE_DOCUMENT_LIMITS.labelCodePoints,
-        "document:invalid-props",
-        false,
-        false,
-      );
-      const externalDescription = optionalBoundedText(
-        props["description"],
-        UNO_PAGE_DOCUMENT_LIMITS.textCodePoints,
-        true,
-      );
-      return {
-        id,
-        module: "media.video",
-        props: {
-          source: "external",
-          provider,
-          videoId,
-          title: externalTitle,
-          ...(rawPrivacyHash === undefined ? {} : { privacyHash: rawPrivacyHash }),
-          ...(externalDescription === undefined ? {} : { description: externalDescription }),
-        },
-      };
-    }
-    if (!hasExactlyKeys(props, ["asset", "captions", "title"], ["poster", "description"])) {
-      throw new RefusedDocument("document:invalid-props");
-    }
-    // Video, caption track and poster are three strictly distinguished purposes: a `.vtt` can never become the video.
-    const asset = readOwnedAsset(props["asset"], "video");
-    const captions = readOwnedAsset(props["captions"], "captions");
-    const title = readBoundedText(
-      props["title"],
-      UNO_PAGE_DOCUMENT_LIMITS.labelCodePoints,
-      "document:invalid-props",
-      false,
-      false,
-    );
-    const poster = props["poster"] === undefined ? undefined : readOwnedAsset(props["poster"], "poster");
-    const description = optionalBoundedText(props["description"], UNO_PAGE_DOCUMENT_LIMITS.textCodePoints, true);
-    return {
-      id,
-      module: "media.video",
-      props: {
-        asset,
-        captions,
-        title,
-        ...(poster === undefined ? {} : { poster }),
-        ...(description === undefined ? {} : { description }),
-      },
-    };
-  }
-
-  if (moduleName === "media.gallery") {
-    // `UNO-WO-121 / R01`: the opt-in **list** representation is a separate, explicit shape. Its absence keeps the ordinary
-    // native gallery byte-identical — required `columns`, 2–12 described items, one plain caption each and the existing markup.
-    if (props["list"] === undefined) {
-      if (!hasExactlyKeys(props, ["columns", "items"], [])) throw new RefusedDocument("document:invalid-props");
-      const columns = props["columns"];
-      if (columns !== 2 && columns !== 3 && columns !== 4) throw new RefusedDocument("document:invalid-props");
-      const items = readMediaItems(props["items"], 2, UNO_PAGE_DOCUMENT_LIMITS.galleryItems);
-      return { id, module: "media.gallery", props: { columns, items } };
-    }
-    if (props["list"] !== true) throw new RefusedDocument("document:invalid-props");
-    if (
-      !hasExactlyKeys(
-        props,
-        ["list", "items"],
-        ["columns", "heading", "level", "lede", "ledeMarkdown", "surface"],
-      )
-    ) {
-      throw new RefusedDocument("document:invalid-props");
-    }
-    const columns = optionalGalleryColumns(props["columns"]);
-    // An authored heading carries its closed level and obeys the Page outline, exactly as `content.heading` does; a level with
-    // no heading, or a heading with no level, refuses rather than leaving the rank to guesswork.
-    const { heading, level } = readOptionalHeading(props, state);
-    const ledeMarkdown = optionalProseMarkdown(props["ledeMarkdown"]);
-    if (ledeMarkdown === true && props["lede"] === undefined) throw new RefusedDocument("document:invalid-props");
-    const lede =
-      ledeMarkdown === true
-        ? requireFamilyMarkdown(props["lede"], UNO_PAGE_DOCUMENT_LIMITS.textCodePoints)
-        : optionalMarkdownCapableText(props["lede"], UNO_PAGE_DOCUMENT_LIMITS.textCodePoints, false);
-    const surface = optionalSurface(props["surface"]);
-    const items = readGalleryListItems(props["items"]);
-    return {
-      id,
-      module: "media.gallery",
-      props: {
-        list: true,
-        items,
-        ...(columns === undefined ? {} : { columns }),
-        ...(heading === undefined ? {} : { heading }),
-        ...(level === undefined ? {} : { level }),
-        ...(lede === undefined ? {} : { lede }),
-        ...(ledeMarkdown === undefined ? {} : { ledeMarkdown }),
-        ...(surface === undefined ? {} : { surface }),
-      },
-    };
-  }
-
-  if (moduleName === "media.carousel") {
-    if (!hasExactlyKeys(props, ["label", "items"], [])) throw new RefusedDocument("document:invalid-props");
-    const label = readBoundedText(
-      props["label"],
-      UNO_PAGE_DOCUMENT_LIMITS.labelCodePoints,
-      "document:invalid-props",
-      false,
-      false,
-    );
-    const items = readMediaItems(props["items"], 2, UNO_PAGE_DOCUMENT_LIMITS.carouselItems);
-    return { id, module: "media.carousel", props: { label, items } };
-  }
 
   if (moduleName === "design.watermark") {
     if (!hasExactlyKeys(props, ["text"], ["align", "strength"])) throw new RefusedDocument("document:invalid-props");

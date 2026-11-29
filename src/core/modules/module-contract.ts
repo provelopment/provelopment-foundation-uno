@@ -79,6 +79,13 @@ export class UnoModuleRefusalSignal extends Error {
  */
 export type UnoModuleLimits = typeof UNO_PAGE_DOCUMENT_LIMITS;
 
+/** One authored media item: an owned image, its own alternative text and an optional plain caption. */
+export interface UnoModuleMediaItem {
+  readonly asset: UnoOwnedAssetRef;
+  readonly alt: string;
+  readonly caption?: string;
+}
+
 /** One authored hero action: a same-document fragment or one classified static outbound destination. */
 export type UnoModuleHeroAction =
   | { readonly label: string; readonly targetId: string; readonly variant?: UnoHeroActionVariant }
@@ -148,6 +155,14 @@ export interface UnoModuleAuthoredReaders {
   readonly readFamilyMarkdown: (value: unknown, codePointLimit: number, allowNewlines?: boolean) => string;
   /** One authored owned-asset reference for the given purpose. */
   readonly readOwnedAsset: (value: unknown, purpose: UnoOwnedMediaPurpose) => UnoOwnedAssetRef;
+  /**
+   * A bounded, ordered authored media item list: each item its own owned image, its own non-empty alternative and an
+   * optional plain caption.
+   *
+   * Every media capability that carries a *collection* of figures uses this one reader, so no item can inherit, borrow or
+   * silently reuse a neighbour's description, and the item contract has exactly one definition.
+   */
+  readonly readMediaItems: (value: unknown, min: number, max: number) => readonly UnoModuleMediaItem[];
   /** One authored static outbound action (`https`/`mailto` only). */
   readonly readOutboundAction: (value: unknown) => UnoModuleOutboundAction;
   /**
