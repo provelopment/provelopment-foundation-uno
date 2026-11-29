@@ -250,6 +250,8 @@ export const CORE_AUTHORED_FILES = Object.freeze([
   'src/core/deploy/uno-deploy-environment-names.ts',
   'src/core/efs/identity.ts',
   'src/core/efs/manifest-graph.ts',
+  'src/core/efs/property-facts-compat.ts',
+  'src/core/efs/property-facts.ts',
   'src/core/efs/properties.ts',
   'src/core/efs/uno-canonical-base.ts',
   'src/core/efs/uno-config.ts',

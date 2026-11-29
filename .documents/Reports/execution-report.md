@@ -1,10 +1,99 @@
-# Execution Report — U04 complete on evidence, awaiting independent acceptance
+# Execution Report — Foundation Uno
 
-**State:** `687d80b` is pushed and green on both hosts. This increment (the presentation shell and its derived navigation)
-is committed locally and unpushed; a further push needs separate Owner authorization. Nothing was released, deployed or
-published externally, and contact delivery remains OFF.
+**Current state.** The module migration is complete, published and live. `5e3c758` is the published head of `main`, the
+two hosted workflows are green at that exact head on `ubuntu-24.04` and `windows-2025`, and the production installation at
+`https://uno.provelopment.com` serves its published Pages through the registry-only renderer. `P1` (governed contact
+properties) is the increment this report ends with: it is local, verified, and published as its own commit.
 
-## Confirmed root cause of the hosted failure
+**How to read this file.** It is a chronological record. The sections after the two "Migration" entries below are the
+history of earlier increments, kept as written at the time — including their own then-current state lines, test counts
+and open questions. Where an older section disagrees with the state above, the state above is what is true, and the
+earlier section is a record of a superseded moment rather than a live claim.
+
+## Migration 07 — one module framework, published as `5e3c758`
+
+**Outcome.** The registry inversion finished as a single coherent framework, with no legacy dispatch and no competing
+operational authority left behind.
+
+- Removed `UNO_RENDERABLE_MODULES`: availability is `isCataloguedPageId(id) || ownedExtension`, so the catalog is the only
+  answer. The architecture guard derives the catalogued set from `PAGE_IMPLEMENTATIONS` plus each capability's declared
+  `id` and asserts it equals the twenty-two approved ids.
+- Removed the second renderer host and the descriptor `renderKey`, so bindings are keyed by the admitted id and there is
+  one host, one key and one props path (`contract.readProps`).
+- Retired the contract-table cluster (`collectUnoModuleContracts`, `UnoModuleContractTable`, `contractFor`,
+  `UNO_MODULE_CONTRACT_LIMIT`, `UnoModuleContract.requires`, the descriptor `validate` hook): nothing dispatched through
+  it, and each was a rival authority for a decision the registry or the contract already owns.
+- `unoPageModulesAdmitted` collapsed to one rule, so the serving gate and the reader agree by construction.
+- The intermittent image failure was a **measurement** race: the reading was taken after `waitUntil: "networkidle"`,
+  which proves requests settled, not that the browser decoded the figures. Both cards transactions now wait
+  deterministically with `decode()` under a bounded cap, scoped to the same selectors the verdict checks; a figure that
+  cannot decode still reaches the verdict as unloaded. The assertion was not weakened.
+- Hosted CI found a genuine defect the local sweep had missed: the deployment-readiness rule forbade any `process.env` in
+  `next.config.ts`, while the build-time extension seam needs Next's `env:` block. The rule was narrowed to the two named,
+  non-secret composition inputs, with a mutation probe proving a third environment read is still refused.
+
+**Verification at `5e3c758` (local, then hosted):** unit **1,554**; declared architecture **47**; boundaries 112 files /
+313 edges, **0 violations**; `tsc` clean; ESLint clean; `next build` clean; 22-module consent **997** (four consecutive
+runs); extension **26**; JSON slice, native cards, family closure, published HTTP **1,386**, multi-site **181**; distribution
+**195**; published baseline, trace and function inputs clean; readiness **133**. Hosted: both workflows green on both
+hosts, including the two clean-room installations.
+
+**Production.** `/api/uno-health` 200 `serving` with the canonical `/en-001`; `/` 200 with one `<h1>`; `/en-001` 200
+carrying `data-uno-document-version` and `uno-json-*` markup; sitemap and robots 200; an unpublished address a real 404.
+
+**Stated limitation, unchanged:** the agent holds no Vercel credentials, so the live deployment's exact commit is
+evidenced by the push, the green CI at that head, the documented Git-integration push-to-deploy, and the live behaviour —
+not by a deployment API read.
+
+
+## Migration P1 — governed contact properties (this increment)
+
+**Outcome.** The approved additive fact architecture exists as a typed, framework-free contract, with the scalar cascade
+reconciled to it through an explicit compatibility bridge rather than a rewrite that changes what installations publish.
+
+**Typed fact contracts** (`src/core/efs/property-facts.ts`, new). Two kinds (`phone`, `email`); a stable owner-scoped id
+`"<level>:<owner>#<ref>"` that embeds the declaring owner, so a descendant can never re-declare or hijack an ancestor's
+fact; canonical E.164 (`+`, 1–15 digits, non-zero leading) with an optional separate 1–8 digit extension and a bounded
+plain label (≤ 40 code points, no control characters); explicit `exposure` (`internal` default, `public`) with a separate
+named-surface grant (`publicContact`) that a public fact may or may not carry; declared bounds (≤ 8 per owner per kind, ≤ 8
+suppressions per owner, ≤ 8 effective phones, ≤ 8 effective emails, ≤ 5 levels). Refusals are one closed vocabulary:
+unreadable, invalid bag/key/declaration/ref/phone/extension/email/label/exposure/id/ancestry, `unauthorized-exposure`
+(a grant on a non-public fact), `duplicate` (repeated ref or suppression), `conflicting` (two declarations with the same
+canonical identity at one owner), `too-many-facts`, `too-many-suppressions`, `invalid-suppression`, `unknown-suppression`.
+
+**Additive inheritance** (`resolveUnoFactAncestry`). A contiguous five-level chain (a gap is `fact:invalid-ancestry`, the
+same positional rule the scalar contract uses). Per level: suppressions are applied to what was inherited — an id must
+name a fact an **ancestor** declared, and an unknown id is refused rather than ignored — then the level's own facts are
+added beside it. Facts keep their id, ref, owner and fields throughout; `status` is `declared` at the last level and
+`inherited` above it; order is deterministic and the result is deeply frozen. Nothing is merged, nothing is overwritten,
+and siblings are never combined. `suppressed` records every withdrawal with both owners. `inspectUnoPublicFacts` reports
+`none`, `one` or `many` and **never selects** among several public facts.
+
+**Compatibility** (`src/core/efs/property-facts-compat.ts`, new). `adoptUnoScalarProperties` restates a *scalar
+resolution* (never a pile of declarations) as governed facts, preserving the scalar origin as the owner, the grant as the
+grant and the scalar status verbatim; a `+`-prefixed display number is normalised once, here, by removing separators and
+re-applying the strict E.164 check, while a national number is reported as unadopted rather than given a country code the
+author never wrote. `src/core/efs/properties.ts`, the manifest graph and the Connect projection are untouched, so every
+currently valid authored value keeps its observable meaning.
+
+**Not treated as equivalent.** The suite proves the difference on the same authored data: a phone at the Entity and
+another at the Site yield one value under the scalar cascade and one adopted fact, but two facts — and `many` public —
+under the governed contract. Adoption restates a result precisely because converting declarations would silently change
+what an installation publishes.
+
+**Verification.** New `tests/unit/efs-property-facts.test.ts`: **39 cases** — canonicalisers, ids (build, parse, every
+level, malformed), bag refusals one per literal, hostile input (hole, accessor refused without invocation, non-plain
+prototype), additive inheritance, suppression (including self-level and descendant refusals), the eight-fact bound with
+the suppression that makes room again, public inspection (`none`/`one`/`many`, public-without-surface), the value
+projection, and the compatibility bridge including the non-equivalence proof. Whole tree after the increment: unit
+**1,593**; declared architecture **47**; boundaries 114 files / 320 edges, **0 violations**; `tsc` clean; ESLint clean.
+`src/core/efs/uno-presentation.ts` now exports `isUnoDisplayText` so the fact labels and the presentation contract share
+one definition of plain display text instead of drifting apart.
+
+**Deliberately not done** (next increment): manifest authoring of governed bags, the public-contact projection reading
+`inspectUnoPublicFacts`, a governed kind for `brand.name`/`contact.name`, and any Connect or delivery work.
+
+
 
 Both hosted jobs failed at `Run production HTTP and browser (U03 published Pages, restored afterwards)` with:
 

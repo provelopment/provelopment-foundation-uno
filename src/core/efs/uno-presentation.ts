@@ -124,8 +124,14 @@ function hasExactly(value: Record<string, unknown>, allowed: readonly string[], 
   return required.every((key) => Object.hasOwn(value, key));
 }
 
-/** One authored, displayable piece of text: no control characters, no surrounding blank, inside the declared limit. */
-function isDisplayText(value: unknown, limit: number): value is string {
+/**
+ * One authored, displayable piece of text: no control characters, no surrounding blank, inside the declared limit.
+ *
+ * Exported because it is the *one* definition of plain display text in the core: the presentation contract and the
+ * governed fact labels are different surfaces with the same rule, and a second copy would let them drift apart. Callers
+ * pass their own limit, so each contract keeps its own bound.
+ */
+export function isUnoDisplayText(value: unknown, limit: number): value is string {
   return typeof value === "string"
     && value.length > 0
     && value.length <= limit
@@ -157,7 +163,7 @@ function readItem(value: unknown): UnoPresentationNavigationItem | UnoPresentati
     if (entries.length > UNO_PRESENTATION_LIMITS.labelOverrides) return "presentation:label-invalid";
     for (const [localeTag, label] of entries) {
       if (!LOCALE.test(localeTag)) return "presentation:label-invalid";
-      if (!isDisplayText(label, UNO_PRESENTATION_LIMITS.labelLength)) return "presentation:label-invalid";
+      if (!isUnoDisplayText(label, UNO_PRESENTATION_LIMITS.labelLength)) return "presentation:label-invalid";
       overrides[localeTag] = label;
     }
   }
@@ -169,7 +175,7 @@ function readNavigation(value: unknown): UnoPresentationNavigation | UnoPresenta
   if (!isRecord(value)) return "presentation:navigation-invalid";
   if (!hasExactly(value, ["ariaLabel", "items"], ["items"])) return "presentation:navigation-invalid";
   const ariaLabel = value.ariaLabel === undefined ? "Primary" : value.ariaLabel;
-  if (!isDisplayText(ariaLabel, UNO_PRESENTATION_LIMITS.ariaLabelLength)) return "presentation:navigation-invalid";
+  if (!isUnoDisplayText(ariaLabel, UNO_PRESENTATION_LIMITS.ariaLabelLength)) return "presentation:navigation-invalid";
   if (!Array.isArray(value.items) || value.items.length === 0) return "presentation:navigation-invalid";
   if (value.items.length > UNO_PRESENTATION_LIMITS.items) return "presentation:navigation-invalid";
   const items: UnoPresentationNavigationItem[] = [];
@@ -188,7 +194,7 @@ function readNavigation(value: unknown): UnoPresentationNavigation | UnoPresenta
 function readBrand(value: unknown): UnoPresentationBrand | UnoPresentationRefusal | null {
   if (!isRecord(value)) return "presentation:text-invalid";
   if (!hasExactly(value, ["name", "homePage"], ["name"])) return "presentation:text-invalid";
-  if (!isDisplayText(value.name, UNO_PRESENTATION_LIMITS.nameLength)) return "presentation:text-invalid";
+  if (!isUnoDisplayText(value.name, UNO_PRESENTATION_LIMITS.nameLength)) return "presentation:text-invalid";
   let homePageId: string | null = null;
   if (value.homePage !== undefined) {
     if (typeof value.homePage !== "string" || !ID.test(value.homePage)) return "presentation:text-invalid";
