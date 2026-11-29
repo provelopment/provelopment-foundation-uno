@@ -1,0 +1,89 @@
+{
+  "entities": [
+    {
+      "id": "e_7a3knkx60eacyhca7a0cr1k6e1",
+      "facts": {
+        "phones": [
+          { "ref": "switchboard", "value": "+41441234567", "label": "Switchboard", "exposure": "internal" }
+        ],
+        "emails": [
+          { "ref": "hello", "value": "hello@example.com", "exposure": "public", "expose": ["publicContact"] }
+        ]
+      },
+      "facets": [
+        {
+          "id": "foundation",
+          "facts": {
+            "phones": [
+              { "ref": "reception", "value": "+41441234568", "label": "Reception", "exposure": "public", "expose": ["publicContact"] }
+            ]
+          },
+          "sites": [
+            {
+              "id": "main",
+              "locales": { "supportedLocales": ["en-001"], "defaultLocale": "en-001" },
+              "facts": {
+                "suppress": ["entity:e_7a3knkx60eacyhca7a0cr1k6e1/facet:foundation#reception"],
+                "phones": [
+                  { "ref": "out-of-hours", "value": "+41441234569", "label": "Out of hours", "exposure": "internal" }
+                ]
+              },
+              "pages": [
+                {
+                  "id": "home",
+                  "route": ["home"],
+                  "publication": "published",
+                  "facts": {
+                    "emails": [{ "ref": "home", "value": "home@example.com", "exposure": "internal" }]
+                  },
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "facts": {
+                        "phones": [
+                          { "ref": "local-line", "value": "+41441234570", "label": "Local line", "extension": "12", "exposure": "internal" }
+                        ]
+                      },
+                      "sources": [
+                        { "kind": "markdown", "path": "deployment/efs/content/home.en-001.md" }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "partner",
+          "sites": [
+            {
+              "id": "main",
+              "locales": { "supportedLocales": ["en-001"], "defaultLocale": "en-001" },
+              "facts": {
+                "phones": [
+                  { "ref": "desk", "value": "+41449998888", "label": "Partner desk", "exposure": "internal" }
+                ]
+              },
+              "pages": [
+                {
+                  "id": "home",
+                  "route": ["home"],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        { "kind": "markdown", "path": "deployment/efs/content/partner-home.en-001.md" }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

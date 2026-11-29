@@ -24,6 +24,7 @@
 import type { PageSourceKind, PageVisibility } from "../core/page-authoring-policy";
 import type { UnoPageDocument, UnoPageDocumentRefusal } from "../core/page-document";
 import { validateUnoManifestGraph, type UnoManifestGraph } from "../core/efs/manifest-graph";
+import { resolveUnoPageFacts, type UnoPageFactsResult } from "./resolve-uno-page-facts";
 import {
   matchUnoCandidateRoute,
   matchUnoSiteRouteCandidate,
@@ -145,11 +146,22 @@ export interface UnoPublishedPageDelivery {
 }
 
 /** The accepted, non-serving published-Page record. */
+/** One resolved fact outcome the plan can carry: nothing is never present, so only these two shapes appear. */
+export type UnoPublishedPageFacts = Exclude<UnoPageFactsResult, { readonly kind: "absent" }>;
+
 export interface UnoPublishedPageAccepted {
   readonly accepted: true;
   readonly identity: UnoPublishedPageIdentity;
   readonly document: UnoPublishedPageDocument;
   readonly delivery: UnoPublishedPageDelivery;
+  /**
+   * The governed contact facts of this Page's qualified branch, when the branch authored any.
+   *
+   * Authored facts carry **no** publication authority: this field is filled only after the Page's own `publication`
+   * declaration has already been accepted, and a refusal here is reported beside a Page that is still served. An
+   * installation that authors no contact properties has no such field at all, so its plan shape is unchanged.
+   */
+  readonly facts?: UnoPublishedPageFacts;
 }
 
 /** The refused plan: one closed literal and no partial record. */
@@ -331,6 +343,20 @@ function assembleAcceptedPage(
   if (page === undefined) return refusePublication("publication:page-missing");
   if (page.publication !== "published") return refusePublication("publication:not-published");
 
+  // The branch is the matched identity, not a search: this is the same Page the publication gate just accepted, so the
+  // facts belong to exactly the Page being served. Resolution happens *after* the gate, so an authored contact detail can
+  // never decide whether a Page is published; it can only be reported.
+  const facts = resolveUnoPageFacts({
+    graph,
+    identity: {
+      entityId: candidate.identity.entityId,
+      facetId: candidate.identity.facetId,
+      siteId: candidate.identity.siteId,
+      pageId: candidate.identity.pageId,
+      localeTag: candidate.identity.localeTag,
+    },
+  });
+
   const document: {
     kind: PageSourceKind;
     title: string;
@@ -356,7 +382,13 @@ function assembleAcceptedPage(
     languagePreferences[key] = localePolicy.languagePreferences[key] as string;
   }
 
-  return deepFreeze({
+  const accepted: {
+    accepted: true;
+    identity: UnoPublishedPageIdentity;
+    document: UnoPublishedPageDocument;
+    delivery: UnoPublishedPageDelivery;
+    facts?: UnoPublishedPageFacts;
+  } = {
     accepted: true as const,
     identity: {
       entityId: matchedCandidate.entityId,
@@ -387,7 +419,9 @@ function assembleAcceptedPage(
       defaultLocale: localePolicy.defaultLocale,
       languagePreferences,
     },
-  });
+  };
+  if (facts.kind !== "absent") accepted.facts = facts;
+  return deepFreeze(accepted);
 }
 
 

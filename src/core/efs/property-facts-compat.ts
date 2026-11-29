@@ -14,8 +14,9 @@
  * adopted fact (the nearest) and would yield two governed facts if both were authored as facts.
  *
  * WHAT IT ADOPTS. `contact.phone` and `contact.email`, the two facts the governed contract governs. Each becomes one
- * fact whose id is `<level>:<owner>#contact-phone` / `#contact-email`: the id embeds the owner the scalar cascade chose,
- * so qualification survives, and a later governed ancestry can suppress exactly that fact by name.
+ * fact whose id is the **fully qualified** branch the scalar cascade chose — `entity:<e>/facet:<f>/site:<s>#contact-phone`
+ * — because a Facet, Site, Page or locale id alone is only unique inside its parent. The caller supplies the branch it
+ * resolved, so qualification survives, and a later governed ancestry can suppress exactly that fact by name.
  *
  * WHAT IT DOES NOT ADOPT. `brand.name` and `contact.name` have no governed kind — they are labels, not contact facts, and
  * inventing a fact kind for them would be a vocabulary change this increment has not approved. This bridge therefore
@@ -35,13 +36,13 @@ import {
   isUnoFactEmail,
   unoFactId,
   type UnoFactExposure,
-  type UnoFactOwner,
+  type UnoFactPath,
   type UnoFactRefusal,
   type UnoFactSurface,
   type UnoResolvedFact,
   type UnoResolvedFacts,
 } from "./property-facts";
-import type { UnoPropertyKey, UnoPropertyOrigin, UnoResolvedProperties } from "./properties";
+import { UNO_PROPERTY_LEVELS, type UnoPropertyKey, type UnoPropertyOrigin, type UnoResolvedProperties } from "./properties";
 
 /** The scalar keys this bridge can restate as governed facts, with the stable `ref` each one adopts. */
 export const UNO_FACT_ADOPTED_PROPERTIES = Object.freeze({
@@ -111,16 +112,19 @@ function exposureOf(declaration: {
  * published: `inspectUnoPublicFacts` remains the only place that reports what a public surface could see, and it still
  * refuses to choose between several.
  */
-export function adoptUnoScalarProperties(resolved: UnoResolvedProperties): UnoFactAdoptionResult {
+export function adoptUnoScalarProperties(
+  resolved: UnoResolvedProperties,
+  branch: UnoFactPath,
+): UnoFactAdoptionResult {
   try {
-    return analyzeAdoption(resolved);
+    return analyzeAdoption(resolved, branch);
   } catch {
     return Object.freeze({ accepted: false, reason: "fact:unreadable" as const });
   }
 }
 
 /** The guarded adoption. Every failure returns before any fact set is produced. */
-function analyzeAdoption(resolved: UnoResolvedProperties): UnoFactAdoptionResult {
+function analyzeAdoption(resolved: UnoResolvedProperties, branch: UnoFactPath): UnoFactAdoptionResult {
   const properties = resolved?.properties;
   if (typeof properties !== "object" || properties === null) {
     return Object.freeze({ accepted: false, reason: "fact:invalid-bag" as const });
@@ -153,8 +157,16 @@ function analyzeAdoption(resolved: UnoResolvedProperties): UnoFactAdoptionResult
     }
 
     const ref = UNO_FACT_ADOPTED_PROPERTIES[propertyKey];
-    const owner: UnoFactOwner = Object.freeze({ level: declaration.origin.level, id: declaration.origin.id });
-    const id = unoFactId(owner, ref);
+    // The declaring tier must be the tier the scalar cascade named, at the depth the caller's branch reaches: a declared
+    // origin that is not on this branch would produce an id for somebody else's fact.
+    const depth = UNO_PROPERTY_LEVELS.indexOf(declaration.origin.level) + 1;
+    const owner = depth > 0 ? branch[depth - 1] : undefined;
+    if (owner === undefined || owner.id !== declaration.origin.id) {
+      unadopted.push(Object.freeze({ propertyKey, reason: "fact:invalid-id" as const }));
+      continue;
+    }
+    const path: UnoFactPath = Object.freeze(branch.slice(0, depth));
+    const id = unoFactId(path, ref);
     if (id === null) {
       unadopted.push(Object.freeze({ propertyKey, reason: "fact:invalid-id" as const }));
       continue;
@@ -171,6 +183,7 @@ function analyzeAdoption(resolved: UnoResolvedProperties): UnoFactAdoptionResult
       value,
       exposure: exposure.exposure,
       ...(exposure.expose === undefined ? {} : { expose: exposure.expose }),
+      path,
       owner,
     });
     (isPhone ? phones : emails).push(fact);

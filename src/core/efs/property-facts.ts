@@ -62,7 +62,8 @@ export { UNO_PROPERTY_LEVELS as UNO_FACT_LEVELS };
  *
  * `phones` is the approved ceiling of eight effective telephone facts; `emails` is this contract's own equal bound so a
  * fact set stays bounded in both kinds. The per-owner bounds bound the work one declaration can cause, and
- * `ancestryDepth` bounds the walk.
+ * `ancestryDepth` bounds the walk. `idLength` is the bound on a *qualified* fact id, which spells out every tier from the
+ * Entity down, so it is generous by construction rather than by accident.
  */
 export const UNO_FACT_LIMITS = Object.freeze({
   phones: 8,
@@ -72,7 +73,7 @@ export const UNO_FACT_LIMITS = Object.freeze({
   suppressionsPerOwner: 8,
   labelLength: 40,
   refLength: 32,
-  idLength: 120,
+  idLength: 384,
   extensionDigits: 8,
   e164Digits: 15,
   emailLength: 254,
@@ -175,14 +176,21 @@ export interface UnoResolvedFact {
   readonly label?: string;
   readonly exposure: UnoFactExposure;
   readonly expose?: readonly UnoFactSurface[];
+  /**
+   * The complete qualified branch that owns this fact: Entity, then every tier down to the one that declared it.
+   *
+   * This is the provenance a caller may rely on, because two branches may legitimately reuse the same Facet, Site, Page or
+   * locale id. `owner` is `path[path.length - 1]` — the declaring tier — and exists so a reader does not have to index.
+   */
+  readonly path: readonly UnoFactOwner[];
   readonly owner: UnoFactOwner;
 }
 
-/** One suppression that took effect, with the provenance of both sides. */
+/** One suppression that took effect, with the qualified provenance of both sides. */
 export interface UnoFactSuppression {
   readonly id: string;
-  readonly suppressedOwner: UnoFactOwner;
-  readonly by: UnoFactOwner;
+  readonly suppressedPath: readonly UnoFactOwner[];
+  readonly by: readonly UnoFactOwner[];
 }
 
 /** One resolved fact set. Order is deterministic: level order, then authored order within a level. */
@@ -298,36 +306,75 @@ function factOwnerIdIssue(level: UnoPropertyLevel, id: unknown): UnoFactRefusal 
   return isContentSlug(id) ? null : "fact:invalid-id";
 }
 
+/** One qualified branch: the Entity, then every tier down to the owner of the fact. */
+export type UnoFactPath = readonly UnoFactOwner[];
+
 /**
- * The stable id of one fact: `"<level>:<owner>#<ref>"`, or `null` when the parts are not admissible.
+ * Whether `candidate` is a well-formed branch: contiguous from `entity`, each id admissible for its own tier.
  *
- * The id is the *only* handle a descendant may use to name an inherited fact, so it is reconstructed from the authored
- * declaration alone — no registry, no counter, no clock and no hash of a value that may later be corrected.
+ * Branch identity matters because a Facet, Site, Page or locale id is only unique *inside its parent*. Two Sites named
+ * `main` under two Facets are two different owners, so an identity that stopped at the Site would merge them.
  */
-export function unoFactId(owner: UnoFactOwner, ref: string): string | null {
-  if (!(UNO_PROPERTY_LEVELS as readonly string[]).includes(owner.level)) return null;
+function factPathIssue(candidate: readonly UnoFactOwner[]): UnoFactRefusal | null {
+  if (candidate.length === 0 || candidate.length > UNO_PROPERTY_LEVELS.length) return "fact:invalid-id";
+  for (let index = 0; index < candidate.length; index += 1) {
+    const owner = candidate[index];
+    const expected = UNO_PROPERTY_LEVELS[index];
+    if (owner === undefined || expected === undefined) return "fact:invalid-id";
+    if (owner.level !== expected) return "fact:invalid-id";
+    if (factOwnerIdIssue(expected, owner.id) !== null) return "fact:invalid-id";
+  }
+  return null;
+}
+
+/** True when `prefix` is the branch `full` cut at some depth: the same tiers, the same ids, in the same order. */
+export function isUnoFactPathPrefix(prefix: readonly UnoFactOwner[], full: readonly UnoFactOwner[]): boolean {
+  if (prefix.length === 0 || prefix.length > full.length) return false;
+  for (let index = 0; index < prefix.length; index += 1) {
+    const left = prefix[index];
+    const right = full[index];
+    if (left === undefined || right === undefined) return false;
+    if (left.level !== right.level || left.id !== right.id) return false;
+  }
+  return true;
+}
+
+/**
+ * The stable id of one fact: `"<level>:<owner>/…/<level>:<owner>#<ref>"`, or `null` when the parts are not admissible.
+ *
+ * The id spells out the **whole** branch from the Entity down to the declaring tier, because that is the only ownership
+ * statement that is unique: a Page id is unique inside its Site, a Site id inside its Facet, and a Facet id inside the
+ * single Entity. Anything shorter would let two branches collide, and a descendant could suppress a stranger's fact.
+ *
+ * The id is reconstructed from the authored declaration alone — no registry, no counter, no clock and no hash of a value
+ * that may later be corrected — so the same declaration always has the same identity.
+ */
+export function unoFactId(path: UnoFactPath, ref: string): string | null {
   if (!isUnoFactRef(ref)) return null;
-  if (factOwnerIdIssue(owner.level, owner.id) !== null) return null;
-  const id = `${owner.level}:${owner.id}#${ref}`;
+  if (factPathIssue(path) !== null) return null;
+  const qualifier = path.map((owner) => `${owner.level}:${owner.id}`).join("/");
+  const id = `${qualifier}#${ref}`;
   return id.length <= UNO_FACT_LIMITS.idLength ? id : null;
 }
 
-/** The parts of one fact id, or `null` when it is not a well-formed id of an admissible owner. */
-export function parseUnoFactId(value: unknown): { readonly owner: UnoFactOwner; readonly ref: string } | null {
+/** The parts of one fact id, or `null` when it is not a well-formed qualified id of an admissible branch. */
+export function parseUnoFactId(value: unknown): { readonly path: UnoFactPath; readonly ref: string } | null {
   if (typeof value !== "string" || value.length > UNO_FACT_LIMITS.idLength) return null;
   const hash = value.indexOf("#");
   if (hash <= 0 || hash !== value.lastIndexOf("#")) return null;
   const ref = value.slice(hash + 1);
-  const ownerPart = value.slice(0, hash);
-  const colon = ownerPart.indexOf(":");
-  if (colon <= 0) return null;
-  const level = ownerPart.slice(0, colon);
-  const id = ownerPart.slice(colon + 1);
-  if (!(UNO_PROPERTY_LEVELS as readonly string[]).includes(level)) return null;
-  const typedLevel = level as UnoPropertyLevel;
-  if (factOwnerIdIssue(typedLevel, id) !== null) return null;
   if (!isUnoFactRef(ref)) return null;
-  return { owner: Object.freeze({ level: typedLevel, id }), ref };
+
+  const path: UnoFactOwner[] = [];
+  for (const segment of value.slice(0, hash).split("/")) {
+    const colon = segment.indexOf(":");
+    if (colon <= 0 || colon !== segment.lastIndexOf(":")) return null;
+    const level = segment.slice(0, colon);
+    if (!(UNO_PROPERTY_LEVELS as readonly string[]).includes(level)) return null;
+    path.push(Object.freeze({ level: level as UnoPropertyLevel, id: segment.slice(colon + 1) }) as UnoFactOwner);
+  }
+  if (factPathIssue(path) !== null) return null;
+  return { path: Object.freeze(path), ref };
 }
 
 /**
@@ -632,8 +679,8 @@ function analyzeFactBag(input: unknown): UnoFactBagResult {
  * The caller supplies a **contiguous** ancestry in the fixed order Entity → Facet → Site → Page → representation. The
  * walk never searches the manifest for a nearby identifier, never crosses a sibling Facet, Site, Page or representation
  * and never guesses a missing level. Per level, in order: the level's suppressions are applied to what it inherited, then
- * its own facts are added. A fact keeps its own id and its declaring owner forever — nothing is merged and nothing is
- * overwritten — and the accepted set is freshly owned, deterministic and deeply frozen.
+ * its own facts are added. A fact keeps its qualified id, its branch and its declaring owner forever — nothing is merged
+ * and nothing is overwritten — and the accepted set is freshly owned, deterministic and deeply frozen.
  */
 export function resolveUnoFactAncestry(ancestry: unknown): UnoFactResolutionResult {
   try {
@@ -688,17 +735,19 @@ function analyzeFactAncestry(input: unknown): UnoFactResolutionResult {
   const order: string[] = [];
   const suppressed: UnoFactSuppression[] = [];
 
-  /** Add one declaration at its owner. Returns a refusal, or `null` when it was added. */
+  /** Add one declaration at its owner's branch. Returns a refusal, or `null` when it was added. */
   const addFact = (
     kind: UnoFactKind,
-    owner: UnoFactOwner,
+    path: UnoFactPath,
     declaration: UnoPhoneFactDeclaration | UnoEmailFactDeclaration,
   ): UnoFactRefusal | null => {
-    const id = unoFactId(owner, declaration.ref);
+    const id = unoFactId(path, declaration.ref);
     if (id === null) return "fact:invalid-id";
     if (effective.has(id)) return "fact:duplicate";
     const extension = (declaration as UnoPhoneFactDeclaration).extension;
     const label = declaration.label;
+    const owner = path[path.length - 1];
+    if (owner === undefined) return "fact:invalid-id";
     const status: UnoResolvedFact["status"] =
       owner.level === lastOwner.level && owner.id === lastOwner.id ? "declared" : "inherited";
     effective.set(
@@ -713,6 +762,7 @@ function analyzeFactAncestry(input: unknown): UnoFactResolutionResult {
         ...(label === undefined ? {} : { label }),
         exposure: declaration.exposure,
         ...(declaration.expose === undefined ? {} : { expose: declaration.expose }),
+        path,
         owner,
       }),
     );
@@ -724,13 +774,16 @@ function analyzeFactAncestry(input: unknown): UnoFactResolutionResult {
     const owner = owners[index];
     const bag = bags[index];
     if (owner === undefined || bag === undefined) return refuseFactResolution("fact:invalid-ancestry");
+    // The branch that owns anything declared at this level: the Entity, every ancestor, and this tier.
+    const path: UnoFactPath = Object.freeze(owners.slice(0, index + 1));
 
     for (const id of bag.suppress ?? []) {
       const target = parseUnoFactId(id);
       if (target === null) return refuseFactResolution("fact:invalid-suppression");
-      // A suppression may only name a fact an **ancestor** declared. A level cannot suppress its own declaration, and it
-      // cannot reach sideways to a level its chain does not contain.
-      if (UNO_PROPERTY_LEVELS.indexOf(target.owner.level) >= index) {
+      // A suppression may only name a fact an **ancestor** declared, and only in this branch. The qualifier makes that
+      // exact: a sibling branch's identically named Facet, Site, Page or locale is a different path and cannot be named,
+      // and a level can never suppress its own declaration.
+      if (target.path.length > index || !isUnoFactPathPrefix(target.path, path)) {
         return refuseFactResolution("fact:invalid-suppression");
       }
       const existing = effective.get(id);
@@ -738,24 +791,33 @@ function analyzeFactAncestry(input: unknown): UnoFactResolutionResult {
       // fact published under the belief that it had been withdrawn.
       if (existing === undefined) return refuseFactResolution("fact:unknown-suppression");
       effective.delete(id);
-      suppressed.push(Object.freeze({ id, suppressedOwner: existing.owner, by: owner }));
+      suppressed.push(Object.freeze({ id, suppressedPath: existing.path, by: path }));
     }
 
     for (const declaration of bag.phones ?? []) {
-      const issue = addFact("phone", owner, declaration);
+      const issue = addFact("phone", path, declaration);
       if (issue !== null) return refuseFactResolution(issue);
     }
     for (const declaration of bag.emails ?? []) {
-      const issue = addFact("email", owner, declaration);
+      const issue = addFact("email", path, declaration);
       if (issue !== null) return refuseFactResolution(issue);
     }
   }
 
   const phones: UnoResolvedFact[] = [];
   const emails: UnoResolvedFact[] = [];
+  // Effective uniqueness over the **whole** inherited set, not merely inside one authored list. Two facts that resolve
+  // to the same canonical identity are one contact detail declared twice by different owners, and no reader could say
+  // which one an author meant. The remedy is a suppression of the inherited fact, not a silent choice between them.
+  const seenPhones = new Set<string>();
+  const seenEmails = new Set<string>();
   for (const id of order) {
     const fact = effective.get(id);
     if (fact === undefined) continue;
+    const seen = fact.kind === "phone" ? seenPhones : seenEmails;
+    const identity = factIdentity(fact.kind, fact);
+    if (seen.has(identity)) return refuseFactResolution("fact:conflicting");
+    seen.add(identity);
     (fact.kind === "phone" ? phones : emails).push(fact);
   }
   if (phones.length > UNO_FACT_LIMITS.phones || emails.length > UNO_FACT_LIMITS.emails) {

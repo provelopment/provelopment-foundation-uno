@@ -34,6 +34,17 @@ const ENTITY = `${ENTITY_ID_PREFIX}00000000000000000000000000`;
 /** A site-shaped owner id: the content slug grammar. */
 const SITE = "en-001";
 
+/** The branch of a Fact/Site/Page chain, spelled once so every expectation is qualified identically. */
+const ENTITY_BRANCH = `entity:${ENTITY}`;
+const FACET_BRANCH = `${ENTITY_BRANCH}/facet:acme`;
+const SITE_BRANCH = `${FACET_BRANCH}/site:${SITE}`;
+const PAGE_BRANCH = `${SITE_BRANCH}/page:contact`;
+
+/** The owner objects the same branch is built from. */
+const ENTITY_PATH = [{ level: "entity", id: ENTITY }] as const;
+const FACET_PATH = [...ENTITY_PATH, { level: "facet", id: "acme" }] as const;
+const SITE_PATH = [...FACET_PATH, { level: "site", id: SITE }] as const;
+
 /** One accepted phone declaration. */
 const PHONE = { ref: "main", value: "+41441234567" } as const;
 
@@ -127,24 +138,50 @@ describe("the fact canonicalisers", () => {
     }
   });
 
-  it("builds a stable owner-scoped id and parses it back at every level", () => {
-    const id = unoFactId({ level: "site", id: SITE }, "reception");
-    expect(id).toBe(`site:${SITE}#reception`);
-    expect(parseUnoFactId(id)).toEqual({ owner: { level: "site", id: SITE }, ref: "reception" });
-    for (const [level, owner] of [
-      ["entity", ENTITY],
-      ["facet", "acme"],
-      ["site", SITE],
-      ["page", "about"],
-      ["representation", "en-001"],
+  it("builds a stable, fully qualified id and parses it back at every depth", () => {
+    const id = unoFactId(SITE_PATH, "reception");
+    expect(id).toBe(`${SITE_BRANCH}#reception`);
+    expect(parseUnoFactId(id)).toEqual({ path: SITE_PATH.map((owner) => ({ ...owner })), ref: "reception" });
+
+    // Every depth qualifies with the branch above it, and the same ref at a deeper tier is a different fact.
+    for (const [path, expected] of [
+      [ENTITY_PATH, `${ENTITY_BRANCH}#main`],
+      [FACET_PATH, `${FACET_BRANCH}#main`],
+      [SITE_PATH, `${SITE_BRANCH}#main`],
+      [
+        [...SITE_PATH, { level: "page", id: "about" }],
+        `${SITE_BRANCH}/page:about#main`,
+      ],
+      [
+        [...SITE_PATH, { level: "page", id: "about" }, { level: "representation", id: "en-001" }],
+        `${SITE_BRANCH}/page:about/representation:en-001#main`,
+      ],
     ] as const) {
-      const levelId = unoFactId({ level, id: owner }, "main");
-      expect(levelId, level).not.toBeNull();
-      expect(parseUnoFactId(levelId)?.owner).toEqual({ level, id: owner });
+      const levelId = unoFactId(path, "main");
+      expect(levelId, expected).toBe(expected);
+      expect(parseUnoFactId(levelId)?.path).toEqual(path.map((owner) => ({ ...owner })));
     }
-    // An inadmissible owner or ref yields no id at all rather than a repaired one.
-    expect(unoFactId({ level: "site", id: "Not A Slug" }, "main")).toBeNull();
-    expect(unoFactId({ level: "site", id: SITE }, "Main")).toBeNull();
+
+    // An inadmissible branch or ref yields no id at all rather than a repaired one.
+    expect(unoFactId([{ level: "entity", id: ENTITY }, { level: "site", id: SITE }], "main")).toBeNull();
+    expect(unoFactId([{ level: "site", id: "Not A Slug" }], "main")).toBeNull();
+    expect(unoFactId(SITE_PATH, "Main")).toBeNull();
+    expect(unoFactId([], "main")).toBeNull();
+  });
+
+  it("refuses to treat two branches with the same child ids as one owner", () => {
+    // `main` is a legal Site id under both Facets, so only the qualified branch can tell these facts apart.
+    const first = unoFactId(
+      [{ level: "entity", id: ENTITY }, { level: "facet", id: "one" }, { level: "site", id: "main" }],
+      "reception",
+    );
+    const second = unoFactId(
+      [{ level: "entity", id: ENTITY }, { level: "facet", id: "two" }, { level: "site", id: "main" }],
+      "reception",
+    );
+    expect(first).toBe(`${ENTITY_BRANCH}/facet:one/site:main#reception`);
+    expect(second).toBe(`${ENTITY_BRANCH}/facet:two/site:main#reception`);
+    expect(first).not.toBe(second);
   });
 
   it("refuses a malformed fact id instead of guessing its parts", () => {
@@ -159,6 +196,13 @@ describe("the fact canonicalisers", () => {
       "site:#main",
       "site:en-001#Main",
       `site:${"a".repeat(200)}#main`,
+      // A branch must start at the Entity and be contiguous: a Facet without its Entity, a Site before its Facet and a
+      // repeated tier are all malformed rather than silently repaired.
+      "facet:acme/site:en-001#main",
+      `entity:${ENTITY}/site:en-001#main`,
+      `entity:${ENTITY}/facet:acme/facet:acme#main`,
+      `entity:${ENTITY}/facet:NotASlug#main`,
+      `entity:${ENTITY}//facet:acme#main`,
       12,
       null,
     ]) {
@@ -346,7 +390,7 @@ describe("additive fact resolution", () => {
     ]);
     expect(facts.phones.map((fact) => fact.id)).toEqual([
       `entity:${ENTITY}#main`,
-      `site:${SITE}#reception`,
+      `${SITE_BRANCH}#reception`,
     ]);
     expect(facts.phones.map((fact) => fact.status)).toEqual(["inherited", "declared"]);
     // Nothing is merged: two facts stay two facts, each with its own owner.
@@ -366,9 +410,13 @@ describe("additive fact resolution", () => {
     expect(facts.phones.map((fact) => fact.id)).toEqual([`entity:${ENTITY}#main`]);
     expect(facts.suppressed).toEqual([
       {
-        id: `entity:${ENTITY}#switch`,
-        suppressedOwner: { level: "entity", id: ENTITY },
-        by: { level: "site", id: SITE },
+        id: `${ENTITY_BRANCH}#switch`,
+        suppressedPath: [{ level: "entity", id: ENTITY }],
+        by: [
+          { level: "entity", id: ENTITY },
+          { level: "facet", id: "acme" },
+          { level: "site", id: SITE },
+        ],
       },
     ]);
   });
@@ -392,7 +440,7 @@ describe("additive fact resolution", () => {
         },
       },
     ]);
-    expect(facts.phones.map((fact) => fact.id)).toEqual([`site:${SITE}#main`]);
+    expect(facts.phones.map((fact) => fact.id)).toEqual([`${SITE_BRANCH}#main`]);
     expect(facts.phones[0]?.status).toBe("declared");
     expect(inspectUnoPublicFacts(facts, "phone").state).toBe("one");
   });
@@ -407,10 +455,10 @@ describe("additive fact resolution", () => {
     ]);
     expect(facts.emails.map((fact) => fact.id)).toEqual([
       `entity:${ENTITY}#main`,
-      "facet:acme#main",
-      `site:${SITE}#main`,
-      "page:contact#main",
-      "representation:en-001#main",
+      `${FACET_BRANCH}#main`,
+      `${SITE_BRANCH}#main`,
+      `${PAGE_BRANCH}#main`,
+      `${PAGE_BRANCH}/representation:en-001#main`,
     ]);
     expect(facts.emails.map((fact) => fact.status)).toEqual([
       "inherited",
@@ -427,14 +475,14 @@ describe("additive fact resolution", () => {
       [
         { level: "entity", id: ENTITY },
         { level: "facet", id: "acme" },
-        { level: "site", id: SITE, facts: { suppress: [`site:${SITE}#main`], phones: [PHONE] } },
+        { level: "site", id: SITE, facts: { suppress: [`${SITE_BRANCH}#main`], phones: [PHONE] } },
       ],
       "fact:invalid-suppression",
     );
     // Nor can it name a fact from a level at or below its own: a descendant does not exist yet, so the reference is
     // structurally invalid rather than merely unknown.
     expectResolutionRefusal(
-      [{ level: "entity", id: ENTITY, facts: { suppress: [`site:${SITE}#main`] } }],
+      [{ level: "entity", id: ENTITY, facts: { suppress: [`${SITE_BRANCH}#main`] } }],
       "fact:invalid-suppression",
     );
     // A suppression of a fact nobody declared is refused: silently doing nothing would leave it published.
@@ -591,7 +639,7 @@ describe("public fact inspection", () => {
     const ambiguous = inspectUnoPublicFacts(many, "phone");
     expect(ambiguous.state).toBe("many");
     if (ambiguous.state !== "many") return;
-    expect(ambiguous.facts.map((fact) => fact.id)).toEqual([`entity:${ENTITY}#main`, "facet:acme#second"]);
+    expect(ambiguous.facts.map((fact) => fact.id)).toEqual([`entity:${ENTITY}#main`, `${FACET_BRANCH}#second`]);
   });
 
   it("answers none for a malformed set rather than throwing", () => {
@@ -608,14 +656,14 @@ describe("the value projection", () => {
         level: "facet",
         id: "acme",
         facts: {
-          phones: [{ ref: "second", value: PHONE.value }],
+          phones: [{ ref: "second", value: "+41449999999" }],
           emails: [{ ref: "main", value: "a@example.com" }],
         },
       },
     ]);
-    // Two facts carrying the same number stay two entries: the projection never merges them.
+    // Two facts stay two entries, in resolution order: the projection never merges them.
     expect(projectUnoFactValues(facts)).toEqual({
-      phones: [PHONE.value, PHONE.value],
+      phones: [PHONE.value, "+41449999999"],
       emails: ["a@example.com"],
     });
     expect(Object.isFrozen(projectUnoFactValues(facts))).toBe(true);
@@ -664,23 +712,28 @@ describe("scalar compatibility", () => {
       "contact.email": { value: "hello@example.com", public: true, expose: ["publicContact"] },
       "brand.name": { value: "Foundation Uno" },
     });
-    const adoption = adoptUnoScalarProperties(resolution);
+    const adoption = adoptUnoScalarProperties(resolution, SITE_PATH);
     expect(adoption.accepted).toBe(true);
     if (!adoption.accepted) return;
 
     expect(adoption.resolved.phones).toEqual([
       {
-        id: `site:${SITE}#contact-phone`,
+        id: `${SITE_BRANCH}#contact-phone`,
         kind: "phone",
         ref: "contact-phone",
         status: "declared",
         value: "+41441234567",
         exposure: "public",
         expose: ["publicContact"],
+        path: [
+          { level: "entity", id: ENTITY },
+          { level: "facet", id: "acme" },
+          { level: "site", id: SITE },
+        ],
         owner: { level: "site", id: SITE },
       },
     ]);
-    expect(adoption.resolved.emails.map((fact) => fact.id)).toEqual([`site:${SITE}#contact-email`]);
+    expect(adoption.resolved.emails.map((fact) => fact.id)).toEqual([`${SITE_BRANCH}#contact-email`]);
     expect(adoption.adopted.map((note) => note.propertyKey)).toEqual(["contact.phone", "contact.email"]);
     expect(adoption.unadopted).toEqual([]);
     // The scalar keys with no governed kind are simply outside this bridge's scope, so the fact set stays exact.
@@ -690,6 +743,7 @@ describe("scalar compatibility", () => {
   it("keeps a public fact without a surface grant out of every public surface", () => {
     const adoption = adoptUnoScalarProperties(
       scalarChain(undefined, { "contact.phone": { value: "+41441234567", public: true } }),
+      SITE_PATH,
     );
     expect(adoption.accepted).toBe(true);
     if (!adoption.accepted) return;
@@ -701,6 +755,7 @@ describe("scalar compatibility", () => {
   it("adopts an inherited scalar with the declaring owner, and keeps an internal fact internal", () => {
     const adoption = adoptUnoScalarProperties(
       scalarChain({ "contact.phone": { value: "+41441111111" } }, { "contact.email": { value: "a@example.com" } }),
+      SITE_PATH,
     );
     expect(adoption.accepted).toBe(true);
     if (!adoption.accepted) return;
@@ -713,6 +768,7 @@ describe("scalar compatibility", () => {
   it("adopts nothing from a suppressed or absent scalar fact", () => {
     const adoption = adoptUnoScalarProperties(
       scalarChain({ "contact.phone": { value: "+41441111111" } }, { "contact.phone": { value: null } }),
+      SITE_PATH,
     );
     expect(adoption.accepted).toBe(true);
     if (!adoption.accepted) return;
@@ -726,6 +782,7 @@ describe("scalar compatibility", () => {
         "contact.phone": { value: "044 123 45 67" },
         "contact.email": { value: "not-an-address" },
       }),
+      SITE_PATH,
     );
     expect(adoption.accepted).toBe(true);
     if (!adoption.accepted) return;
@@ -738,8 +795,8 @@ describe("scalar compatibility", () => {
   });
 
   it("refuses a value that is not a scalar resolution", () => {
-    expect(adoptUnoScalarProperties(null as never)).toEqual({ accepted: false, reason: "fact:invalid-bag" });
-    expect(adoptUnoScalarProperties({} as never)).toEqual({ accepted: false, reason: "fact:invalid-bag" });
+    expect(adoptUnoScalarProperties(null as never, SITE_PATH)).toEqual({ accepted: false, reason: "fact:invalid-bag" });
+    expect(adoptUnoScalarProperties({} as never, SITE_PATH)).toEqual({ accepted: false, reason: "fact:invalid-bag" });
   });
 
   it("is not equivalent to additive resolution, and says so by resolving differently", () => {
@@ -748,10 +805,10 @@ describe("scalar compatibility", () => {
 
     // The scalar cascade answers with the nearest declaration only: one phone, the Site's.
     const scalar = scalarChain({ "contact.phone": entityPublic }, { "contact.phone": sitePublic });
-    const adopted = adoptUnoScalarProperties(scalar);
+    const adopted = adoptUnoScalarProperties(scalar, SITE_PATH);
     expect(adopted.accepted).toBe(true);
     if (!adopted.accepted) return;
-    expect(adopted.resolved.phones.map((fact) => fact.id)).toEqual([`site:${SITE}#contact-phone`]);
+    expect(adopted.resolved.phones.map((fact) => fact.id)).toEqual([`${SITE_BRANCH}#contact-phone`]);
     expect(inspectUnoPublicFacts(adopted.resolved, "phone").state).toBe("one");
 
     // The governed contract, given the same two declarations as facts, keeps both: additive, not nearest-wins.
@@ -768,7 +825,7 @@ describe("scalar compatibility", () => {
         facts: { phones: [{ ref: "main", value: "+41442222222", exposure: "public", expose: ["publicContact"] }] },
       },
     ]);
-    expect(governed.phones.map((fact) => fact.id)).toEqual([`entity:${ENTITY}#main`, `site:${SITE}#main`]);
+    expect(governed.phones.map((fact) => fact.id)).toEqual([`entity:${ENTITY}#main`, `${SITE_BRANCH}#main`]);
     expect(inspectUnoPublicFacts(governed, "phone").state).toBe("many");
 
     // The two mechanisms therefore disagree on the same authored data, which is exactly why adoption restates a

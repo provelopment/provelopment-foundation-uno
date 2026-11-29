@@ -1,9 +1,12 @@
 # Execution Report — Foundation Uno
 
-**Current state.** The module migration is complete, published and live. `5e3c758` is the published head of `main`, the
-two hosted workflows are green at that exact head on `ubuntu-24.04` and `windows-2025`, and the production installation at
-`https://uno.provelopment.com` serves its published Pages through the registry-only renderer. `P1` (governed contact
-properties) is the increment this report ends with: it is local, verified, and published as its own commit.
+**Current state.** The module migration is complete, published and live. The governed-property architecture is integrated:
+`P1` built the fact contract and its scalar bridge, `P2` qualified fact identity across the whole EFS hierarchy, made
+governed facts authorable at all five tiers, and resolved them inside the published-Page lifecycle. The published head is
+whatever this increment's commit is; the last published head before it, `5e3c758`, was green on both hosted workflows on
+`ubuntu-24.04` and `windows-2025`, and the production installation at `https://uno.provelopment.com` serves its published
+Pages through the registry-only renderer.
+
 
 **How to read this file.** It is a chronological record. The sections after the two "Migration" entries below are the
 history of earlier increments, kept as written at the time — including their own then-current state lines, test counts
@@ -46,7 +49,51 @@ evidenced by the push, the green CI at that head, the documented Git-integration
 not by a deployment API read.
 
 
-## Migration P1 — governed contact properties (this increment)
+## Migration P2 — governed properties in the authoring and serving lifecycle
+
+**Outcome.** Governed contact facts now have unambiguous identity across the complete EFS hierarchy, are authored and
+validated at all five tiers, and are resolved for the Page being served — without gaining any publication authority and
+without changing what the committed installation publishes.
+
+**Qualified identity** (`src/core/efs/property-facts.ts`). P1's `<level>:<owner>#<ref>` was ambiguous the moment two
+branches reused a child id: a Page id is unique inside its Site, a Site id inside its Facet, a locale inside its Page. The
+id is now the **whole branch** — `entity:<e>/facet:<f>/site:<s>/page:<p>/representation:<locale>#<ref>` — parsed only when
+it is contiguous from the Entity (`isUnoFactPathPrefix` is the single prefix comparison). Suppression therefore names one
+fact in one branch, `suppressed`/`by` record both qualified branches, and an id `idLength` bound of 384 documents that a
+qualified id spells out every tier.
+
+**Effective uniqueness.** After suppressions, resolution now refuses two facts of one kind that share a canonical identity
+across the *whole inherited set* (`fact:conflicting`), where P1 refused that only inside one authored list. The remedy is
+an explicit suppression, never a silent pick.
+
+**Authoring** (`src/core/efs/manifest-graph.ts`). An optional `facts` bag is accepted at Entity, Facet, Site, Page and
+representation, validated by the fact contract and mapped onto five closed graph codes that keep the category an author
+needs (`fact:invalid-bag`, `fact:invalid-declaration`, `fact:duplicate`, `fact:unauthorized-exposure`,
+`fact:competing-authority`). The **compatibility policy** is applied per branch: scalar `contact.phone`/`contact.email` and
+governed facts may not both claim contact authority in one Entity → … → representation path, so the graph refuses rather
+than letting either mechanism win; `brand.name`/`contact.name` are labels and stay valid beside facts, and sibling branches
+remain independent. Nothing is discarded: every scalar manifest — including the committed one — still validates and still
+resolves exactly as before.
+
+**Lifecycle** (`src/application/resolve-uno-page-facts.ts`, `plan-uno-published-page.ts`). `resolveUnoPageFacts` locates
+the served Page by its fully qualified identity, then returns `absent`, `resolved` (with `source: "governed"` for an
+additive resolution or `source: "scalar"` for the compatibility adoption, plus per-tier authoring provenance) or `refused`
+with a closed reason. The accepted plan attaches it as `facts`, and only when the branch authored something, so an
+installation that authors no contact property keeps its exact plan shape. Resolution runs **after** the Page's
+`publication` declaration and the delivery plan have accepted: a refusal is reported beside a Page that still serves, a
+draft Page with facts is still refused, and Site/locale isolation holds because the identity *is* the branch.
+
+**Verification.** New `tests/unit/efs-manifest-facts-authoring.test.ts` (**8 cases**) and
+`tests/unit/efs-governed-page-facts.test.ts` (**14 cases**, including the real planner over a committed fixture manifest
+and over the committed installation), plus the P1 suite extended to qualified identity (**40 cases**). Whole tree: unit
+**1,616**; declared architecture **47**; boundaries 115 files / 326 edges, **0 violations**; `tsc` clean; ESLint clean;
+`next build` clean; 22-module consent **997**; extension **26**; published HTTP **1,386**; JSON slice, published baseline,
+trace and function inputs clean; distribution **195** (two clean-room installations); readiness PASS.
+
+**Deliberately not done** (P3): the public contact projection still reads the scalar resolution, the committed manifest's
+`contact.email` is therefore still scalar, and no Connect, Resend or presentation work was touched.
+
+
 
 **Outcome.** The approved additive fact architecture exists as a typed, framework-free contract, with the scalar cascade
 reconciled to it through an explicit compatibility bridge rather than a rewrite that changes what installations publish.

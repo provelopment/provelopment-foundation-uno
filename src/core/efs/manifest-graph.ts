@@ -29,6 +29,11 @@
 import { HOME_CONTENT_SLUG, isContentSlug } from "../page-content";
 import { PAGE_ROUTE_PATH_MAX_SEGMENTS, pageRoutePath } from "../page-route-path";
 import { isEntityId } from "./identity";
+import {
+  readUnoFactBag,
+  type UnoFactBag,
+  type UnoFactRefusal,
+} from "./property-facts";
 import { validateUnoPropertyBag, type UnoPropertyBag, type UnoPropertyRefusal } from "./properties";
 import { canonicalLocaleTag, localePolicyIssue, localeTagIssue } from "./uno-locales";
 
@@ -56,6 +61,7 @@ export interface UnoManifestRepresentation {
   readonly locale: string;
   readonly sources: readonly UnoManifestSource[];
   readonly properties?: UnoPropertyBag;
+  readonly facts?: UnoFactBag;
 }
 
 /**
@@ -81,6 +87,7 @@ export interface UnoManifestPage {
   readonly route: readonly string[];
   readonly representations: readonly UnoManifestRepresentation[];
   readonly properties?: UnoPropertyBag;
+  readonly facts?: UnoFactBag;
   readonly publication?: UnoPagePublication;
 }
 
@@ -90,6 +97,7 @@ export interface UnoManifestSite {
   readonly pages: readonly UnoManifestPage[];
   readonly locales?: UnoSiteLocales;
   readonly properties?: UnoPropertyBag;
+  readonly facts?: UnoFactBag;
 }
 
 /** One authored Facet inside the single Entity. */
@@ -97,6 +105,7 @@ export interface UnoManifestFacet {
   readonly id: string;
   readonly sites: readonly UnoManifestSite[];
   readonly properties?: UnoPropertyBag;
+  readonly facts?: UnoFactBag;
 }
 
 /** The single authored Entity. */
@@ -104,6 +113,7 @@ export interface UnoManifestEntity {
   readonly id: string;
   readonly facets: readonly UnoManifestFacet[];
   readonly properties?: UnoPropertyBag;
+  readonly facts?: UnoFactBag;
 }
 
 /** The validated, deep-cloned, deeply frozen authored graph. */
@@ -145,7 +155,12 @@ export type UnoManifestRefusal =
   | "source:duplicate-path"
   | "property:invalid-bag"
   | "property:unknown-key"
-  | "property:invalid-declaration";
+  | "property:invalid-declaration"
+  | "fact:invalid-bag"
+  | "fact:invalid-declaration"
+  | "fact:duplicate"
+  | "fact:unauthorized-exposure"
+  | "fact:competing-authority";
 
 /** The closed refusal vocabulary as data, for callers that must enumerate or document it. */
 export const REFUSAL_REASONS: readonly UnoManifestRefusal[] = Object.freeze([
@@ -179,6 +194,11 @@ export const REFUSAL_REASONS: readonly UnoManifestRefusal[] = Object.freeze([
   "property:invalid-bag",
   "property:unknown-key",
   "property:invalid-declaration",
+  "fact:invalid-bag",
+  "fact:invalid-declaration",
+  "fact:duplicate",
+  "fact:unauthorized-exposure",
+  "fact:competing-authority",
 ]);
 
 /** A tagged result: a validated graph, or one closed reason and no partial graph. */
@@ -277,6 +297,77 @@ function propertyRefusal(reason: UnoPropertyRefusal): UnoManifestRefusal {
 }
 
 /**
+ * Map one governed-fact refusal onto this graph's own closed vocabulary.
+ *
+ * The two vocabularies stay separate for the same reason the property ones do, and the mapping keeps the category that
+ * tells an author what to fix: a shape problem, a bad declaration, a duplicate, an exposure that is not authorised, or a
+ * branch that mixes two authorities. The fact contract remains the precise vocabulary for a direct caller.
+ */
+function factRefusal(reason: UnoFactRefusal): UnoManifestRefusal {
+  if (reason === "fact:unreadable") return "input:unreadable";
+  if (
+    reason === "fact:invalid-bag" ||
+    reason === "fact:unknown-key" ||
+    reason === "fact:too-many-facts" ||
+    reason === "fact:too-many-suppressions"
+  ) {
+    return "fact:invalid-bag";
+  }
+  if (reason === "fact:duplicate" || reason === "fact:conflicting") return "fact:duplicate";
+  if (reason === "fact:unauthorized-exposure") return "fact:unauthorized-exposure";
+  return "fact:invalid-declaration";
+}
+
+/**
+ * Read the **optional** `facts` bag of one ownership tier.
+ *
+ * Absent means "this tier governs no facts", and yields no field at all. Present means the bag must pass the governed
+ * fact contract — canonical E.164, bounded labels and extensions, owner-unique refs, the exposure rules and the declared
+ * bounds — and a failure is a refusal, never a partially accepted bag. Suppression ids are checked for *shape* here;
+ * whether the named fact exists in this branch is the resolver's question, because only a complete ancestry can answer it.
+ */
+function readFacts(record: DataRecord): Step<UnoFactBag | undefined> {
+  if (!Object.prototype.hasOwnProperty.call(record, "facts")) return { ok: true, value: undefined };
+  const validated = readUnoFactBag(record.facts);
+  if (!validated.accepted) return { ok: false, reason: factRefusal(validated.reason) };
+  return { ok: true, value: validated.bag };
+}
+
+/**
+ * The **compatibility policy** between the scalar property cascade and the governed fact contract, applied per branch.
+ *
+ * A branch is one Entity → Facet → Site → Page → representation path. Inside a branch, the two mechanisms may not both
+ * claim the contact facts: scalar `contact.phone` / `contact.email` resolve by nearest-ancestor override, governed facts
+ * resolve additively, and a chain that contained both would have two answers to one question. Rather than let one
+ * mechanism silently win, the graph refuses the branch and names the conflict, so the author migrates deliberately.
+ *
+ * What stays allowed: `brand.name` and `contact.name` are labels with no governed kind, so they may sit beside governed
+ * facts exactly as before; and another branch may keep using scalars, because branches do not share contact authority.
+ */
+interface BranchAuthority {
+  readonly scalarContact: boolean;
+  readonly governed: boolean;
+}
+
+/** Fold one tier's declarations into its branch, refusing a branch that would carry both authorities. */
+function branchStep(
+  branch: BranchAuthority,
+  properties: UnoPropertyBag | undefined,
+  facts: UnoFactBag | undefined,
+): Step<BranchAuthority> {
+  const scalarContact =
+    branch.scalarContact ||
+    (properties !== undefined &&
+      (properties["contact.phone"] !== undefined || properties["contact.email"] !== undefined));
+  const governed = branch.governed || facts !== undefined;
+  if (scalarContact && governed) return { ok: false, reason: "fact:competing-authority" };
+  return { ok: true, value: { scalarContact, governed } };
+}
+
+/** The empty branch: no contact declaration of either kind yet. */
+const EMPTY_BRANCH: BranchAuthority = Object.freeze({ scalarContact: false, governed: false });
+
+/**
  * Read the **optional** `properties` bag of one ownership tier.
  *
  * Absent means "no properties authored here" and yields no field at all, so an untouched node keeps
@@ -289,15 +380,6 @@ function readProperties(record: DataRecord): Step<UnoPropertyBag | undefined> {
   if (!validated.accepted) return { ok: false, reason: propertyRefusal(validated.reason) };
   if (Object.keys(validated.bag).length === 0) return { ok: true, value: undefined };
   return { ok: true, value: validated.bag };
-}
-
-/** Attach an authored bag to a validated node, leaving the node untouched when none was authored. */
-function withProperties<T extends object>(
-  base: T,
-  properties: UnoPropertyBag | undefined,
-): T & { readonly properties?: UnoPropertyBag } {
-  if (properties === undefined) return base;
-  return { ...base, properties } as T & { readonly properties?: UnoPropertyBag };
 }
 
 /** Deep-freeze the validated clone so no caller can later rewrite accepted authority. */
@@ -387,11 +469,15 @@ function analyzeGraph(input: unknown): UnoManifestValidationResult {
   for (const rawEntity of entityValue as readonly unknown[]) {
     const entity = ownData(rawEntity);
     if (entity === null) return refuse("shape:not-an-object");
-    const entityShape = shapeIssue(entity, ["id", "facets"], ["properties"]);
+    const entityShape = shapeIssue(entity, ["id", "facets"], ["properties", "facts"]);
     if (entityShape) return refuse(entityShape);
 
     const entityProperties = readProperties(entity);
     if (!entityProperties.ok) return refuse(entityProperties.reason);
+    const entityFacts = readFacts(entity);
+    if (!entityFacts.ok) return refuse(entityFacts.reason);
+    const entityBranch = branchStep(EMPTY_BRANCH, entityProperties.value, entityFacts.value);
+    if (!entityBranch.ok) return refuse(entityBranch.reason);
 
     const entityId = entity.id;
     if (!isEntityId(entityId)) return refuse("entity:invalid-id");
@@ -407,11 +493,15 @@ function analyzeGraph(input: unknown): UnoManifestValidationResult {
     for (const rawFacet of facetValue as readonly unknown[]) {
       const facet = ownData(rawFacet);
       if (facet === null) return refuse("shape:not-an-object");
-      const facetShape = shapeIssue(facet, ["id", "sites"], ["properties"]);
+      const facetShape = shapeIssue(facet, ["id", "sites"], ["properties", "facts"]);
       if (facetShape) return refuse(facetShape);
 
       const facetProperties = readProperties(facet);
       if (!facetProperties.ok) return refuse(facetProperties.reason);
+      const facetFacts = readFacts(facet);
+      if (!facetFacts.ok) return refuse(facetFacts.reason);
+      const facetBranch = branchStep(entityBranch.value, facetProperties.value, facetFacts.value);
+      if (!facetBranch.ok) return refuse(facetBranch.reason);
 
       const facetId = facet.id;
       if (!isContentSlug(facetId)) return refuse("facet:invalid-id");
@@ -427,11 +517,15 @@ function analyzeGraph(input: unknown): UnoManifestValidationResult {
       for (const rawSite of siteValue as readonly unknown[]) {
         const site = ownData(rawSite);
         if (site === null) return refuse("shape:not-an-object");
-        const siteShape = shapeIssue(site, ["id", "pages"], ["properties", "locales"]);
+        const siteShape = shapeIssue(site, ["id", "pages"], ["properties", "locales", "facts"]);
         if (siteShape) return refuse(siteShape);
 
         const siteProperties = readProperties(site);
         if (!siteProperties.ok) return refuse(siteProperties.reason);
+        const siteFacts = readFacts(site);
+        if (!siteFacts.ok) return refuse(siteFacts.reason);
+        const siteBranch = branchStep(facetBranch.value, siteProperties.value, siteFacts.value);
+        if (!siteBranch.ok) return refuse(siteBranch.reason);
 
         // A Site may declare its locale policy; an older in-memory fixture that omits it stays a valid
         // unpublished authoring declaration, and the committed-policy composer refuses that absence.
@@ -455,7 +549,7 @@ function analyzeGraph(input: unknown): UnoManifestValidationResult {
         const seenRoutes = new Set<string>();
         const pages: UnoManifestPage[] = [];
         for (const rawPage of pageValue as readonly unknown[]) {
-          const page = readPage(rawPage, seenPageIds, seenRoutes, state);
+          const page = readPage(rawPage, seenPageIds, seenRoutes, state, siteBranch.value);
           if (!page.ok) return refuse(page.reason);
           pages.push(page.value);
         }
@@ -473,19 +567,42 @@ function analyzeGraph(input: unknown): UnoManifestValidationResult {
           }
         }
 
-        const authoredSite: { id: string; pages: readonly UnoManifestPage[]; locales?: UnoSiteLocales } = {
-          id: siteId,
-          pages: Object.freeze(pages),
-        };
-        if (siteLocales !== null) authoredSite.locales = siteLocales;
+        const siteNode: {
+          id: string;
+          pages: readonly UnoManifestPage[];
+          locales?: UnoSiteLocales;
+          properties?: UnoPropertyBag;
+          facts?: UnoFactBag;
+        } = { id: siteId, pages: Object.freeze(pages) };
+        if (siteLocales !== null) siteNode.locales = siteLocales;
+        if (siteProperties.value !== undefined) siteNode.properties = siteProperties.value;
+        if (siteFacts.value !== undefined) siteNode.facts = siteFacts.value;
 
-        sites.push(Object.freeze(withProperties(authoredSite, siteProperties.value)));
+        sites.push(Object.freeze(siteNode));
       }
 
-      facets.push(Object.freeze(withProperties({ id: facetId, sites: Object.freeze(sites) }, facetProperties.value)));
+      const facetNode: {
+        id: string;
+        sites: readonly UnoManifestSite[];
+        properties?: UnoPropertyBag;
+        facts?: UnoFactBag;
+      } = { id: facetId, sites: Object.freeze(sites) };
+      if (facetProperties.value !== undefined) facetNode.properties = facetProperties.value;
+      if (facetFacts.value !== undefined) facetNode.facts = facetFacts.value;
+
+      facets.push(Object.freeze(facetNode));
     }
 
-    entities.push(Object.freeze(withProperties({ id: entityId, facets: Object.freeze(facets) }, entityProperties.value)));
+    const entityNode: {
+      id: string;
+      facets: readonly UnoManifestFacet[];
+      properties?: UnoPropertyBag;
+      facts?: UnoFactBag;
+    } = { id: entityId, facets: Object.freeze(facets) };
+    if (entityProperties.value !== undefined) entityNode.properties = entityProperties.value;
+    if (entityFacts.value !== undefined) entityNode.facts = entityFacts.value;
+
+    entities.push(Object.freeze(entityNode));
   }
 
   return Object.freeze({
@@ -552,10 +669,11 @@ function readPage(
   seenIds: Set<string>,
   seenRoutes: Set<string>,
   state: WalkState,
+  branch: BranchAuthority,
 ): Step<UnoManifestPage> {
   const page = ownData(raw);
   if (page === null) return { ok: false, reason: "shape:not-an-object" };
-  const shape = shapeIssue(page, ["id", "route", "representations"], ["properties", "publication"]);
+  const shape = shapeIssue(page, ["id", "route", "representations"], ["properties", "facts", "publication"]);
   if (shape) return { ok: false, reason: shape };
 
   // Publication is Page-scoped and optional. Only the two declared literals are accepted, and an
@@ -565,6 +683,10 @@ function readPage(
 
   const pageProperties = readProperties(page);
   if (!pageProperties.ok) return pageProperties;
+  const pageFacts = readFacts(page);
+  if (!pageFacts.ok) return pageFacts;
+  const pageBranch = branchStep(branch, pageProperties.value, pageFacts.value);
+  if (!pageBranch.ok) return pageBranch;
 
   const id = page.id;
   if (!isContentSlug(id)) return { ok: false, reason: "page:invalid-id" };
@@ -603,7 +725,7 @@ function readPage(
   const seenLocales = new Set<string>();
   const representations: UnoManifestRepresentation[] = [];
   for (const rawRepresentation of representationValue as readonly unknown[]) {
-    const representation = readRepresentation(rawRepresentation, seenLocales, state);
+    const representation = readRepresentation(rawRepresentation, seenLocales, state, pageBranch.value);
     if (!representation.ok) return representation;
     representations.push(representation.value);
   }
@@ -616,17 +738,18 @@ function readPage(
     route: readonly string[];
     representations: readonly UnoManifestRepresentation[];
     publication?: UnoPagePublication;
+    properties?: UnoPropertyBag;
+    facts?: UnoFactBag;
   } = {
     id,
     route: Object.freeze(segments.slice()),
     representations: Object.freeze(representations),
   };
   if (publication !== undefined) validatedPage.publication = publication;
+  if (pageProperties.value !== undefined) validatedPage.properties = pageProperties.value;
+  if (pageFacts.value !== undefined) validatedPage.facts = pageFacts.value;
 
-  return {
-    ok: true,
-    value: withProperties(validatedPage, pageProperties.value),
-  };
+  return { ok: true, value: Object.freeze(validatedPage) };
 }
 
 /**
@@ -654,14 +777,19 @@ function readRepresentation(
   raw: unknown,
   seenLocales: Set<string>,
   state: WalkState,
+  branch: BranchAuthority,
 ): Step<UnoManifestRepresentation> {
   const representation = ownData(raw);
   if (representation === null) return { ok: false, reason: "shape:not-an-object" };
-  const shape = shapeIssue(representation, ["locale", "sources"], ["properties"]);
+  const shape = shapeIssue(representation, ["locale", "sources"], ["properties", "facts"]);
   if (shape) return { ok: false, reason: shape };
 
   const representationProperties = readProperties(representation);
   if (!representationProperties.ok) return representationProperties;
+  const representationFacts = readFacts(representation);
+  if (!representationFacts.ok) return representationFacts;
+  const representationBranch = branchStep(branch, representationProperties.value, representationFacts.value);
+  if (!representationBranch.ok) return representationBranch;
 
   const locale = representation.locale;
   if (localeTagIssue(locale) !== null) return { ok: false, reason: "representation:invalid-locale" };
@@ -693,10 +821,16 @@ function readRepresentation(
 
   seenLocales.add(locale);
 
-  return {
-    ok: true,
-    value: withProperties({ locale, sources: Object.freeze(sources) }, representationProperties.value),
-  };
+  const representationNode: {
+    locale: string;
+    sources: readonly UnoManifestSource[];
+    properties?: UnoPropertyBag;
+    facts?: UnoFactBag;
+  } = { locale, sources: Object.freeze(sources) };
+  if (representationProperties.value !== undefined) representationNode.properties = representationProperties.value;
+  if (representationFacts.value !== undefined) representationNode.facts = representationFacts.value;
+
+  return { ok: true, value: Object.freeze(representationNode) };
 }
 
 /**
