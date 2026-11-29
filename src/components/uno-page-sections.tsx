@@ -25,26 +25,20 @@
  * name, Markdown pipeline, link resolver or Tailwind token is copied: Uno renders inert text, its own `--uno-*` palette,
  * its own same-document anchors and images served by its own bounded media route.
  */
-import { createUnoModuleHost } from "./uno-module-host";
+import { createUnoValidatedModuleHost } from "./uno-module-host";
 import { pageModuleBindings } from "./uno-page-module-bindings";
-import { isRegisteredPageId, pageModuleRegistry } from "../core/modules/page-capabilities";
+import { isPageCapabilityId, pageCapabilityFor } from "../core/modules/page-capabilities";
+import { HEADING_TAGS, mediaOf, parseFamilyMarkdown, type UnoSectionContact } from "./uno-page-markup";
 import Image from "next/image";
 
-import type { UnoPageMedia, UnoResolvedImage, UnoSectionMedia } from "../core/assets/uno-owned-media";
-import { readUnoFamilyMarkdown, readUnoPageDocument, isUnoExternalVideoProps, isUnoLayoutGridCards, isUnoLayoutGridFeatures, type UnoContentProseBody, type UnoPageDocument, type UnoSectionNode } from "../core/page-document";
+import type { UnoPageMedia, UnoResolvedImage } from "../core/assets/uno-owned-media";
+import { readUnoFamilyMarkdown, readUnoPageDocument, isUnoExternalVideoProps, type UnoContentProseBody, type UnoPageDocument, type UnoSectionNode } from "../core/page-document";
 import { readUnoVideoEmbed } from "../core/video/uno-video-embeds";
 import { UnoFamilyMarkdown } from "./uno-family-markdown";
 import { unoContactCopy } from "../core/contact/uno-contact-copy";
 import { UnoCarouselIsland, UnoContactForm, UnoExternalVideoIsland, UnoModalIsland, UnoTabsIsland } from "./uno-interaction-island";
 
-/** The exact intrinsic heading element for each authored level; `h1` is deliberately absent. */
-const HEADING_TAGS = Object.freeze({
-  2: "h2",
-  3: "h3",
-  4: "h4",
-  5: "h5",
-  6: "h6",
-} as const);
+
 
 /** The readable label of each closed contact field. Fixed Uno chrome, never authored copy. */
 const CONTACT_FIELD_LABELS = Object.freeze({
@@ -53,29 +47,8 @@ const CONTACT_FIELD_LABELS = Object.freeze({
   message: "Message",
 } as const);
 
-/**
- * `U05`: the server-resolved contact facts of the served Page.
- *
- * Structural, so this component depends on a shape rather than on the config module that produced it. Every value
- * is a server fact: the public destination Connector authorised, the form reference the Page declares, whether the
- * Site authors a contact fact, and which transport an operator selected.
- */
-export interface UnoSectionContact {
-  readonly siteId: string;
-  /**
-   * Declaration id -> destination, already resolved by the generic application-link boundary. This component holds no
-   * application key and no knowledge of which capability answered; an unresolved id is simply absent.
-   */
-  readonly applicationLinks: ReadonlyMap<string, string>;
-  readonly formRef: string | null;
-  /** True only when an operator explicitly enabled a form for this Site. A contact fact never enables one. */
-  readonly formEnabled: boolean;
-  /** True only when that declaration names this Page as the form's placement. */
-  readonly placement: "authorized" | "unauthorized" | "undeclared";
-  readonly transport: "offline" | "provider" | "none";
-  readonly routePath: string;
-  readonly localeTag: string;
-}
+export type { UnoSectionContact } from "./uno-page-markup";
+
 
 /** One validated document plus the server-resolved media its sections declared. */
 export interface UnoPageSectionsProps {
@@ -90,10 +63,6 @@ export interface UnoPageSectionsProps {
   readonly contact?: UnoSectionContact;
 }
 
-/** The resolved media of one section, or an empty record when the Page published none for it. */
-function mediaOf(media: UnoPageMedia | undefined, id: string): UnoSectionMedia {
-  return media?.get(id) ?? {};
-}
 
 /**
  * One resolved figure: a real owned image with its authored alternative and optional caption.
@@ -179,15 +148,6 @@ function MediaItemFigure({
 
 /** Render one validated section node, or nothing when the node is somehow not renderable. */
 /** True when a prose body carries any donor-rich field; otherwise the original plain-text element is kept byte-exact. */
-/**
- * One authored Markdown field of the rich `table`/`list` variants, parsed only when the document carries the accepted
- * Markdown form. A field the reader already refused can never reach here; `null` means "render the plain text instead".
- */
-function parseFamilyMarkdown(text: string | undefined) {
-  if (text === undefined) return null;
-  const parsed = readUnoFamilyMarkdown(text);
-  return parsed.ok ? parsed.blocks : null;
-}
 
 function isRichProseBody(body: UnoContentProseBody): boolean {
   return body.heading !== undefined || body.lede !== undefined || body.markdown === true;
@@ -228,7 +188,32 @@ function prosePresentation(body: UnoContentProseBody): Record<string, string> {
   };
 }
 
-const renderRegistered = createUnoModuleHost(pageModuleRegistry, pageModuleBindings);
+/**
+ * The Page's registered-capability renderer.
+ *
+ * It is built once from the live lookup and the fixed binding table: an id answers only while the composition still
+ * registers and enables it, so disabling or removing a registration stops the rendering with no legacy fallback.
+ */
+/** The node shapes a capability registration owns: the catalogued literals and the reserved extension namespace. */
+type DispatchedPageNode = Extract<
+  UnoSectionNode,
+  { readonly module: "layout.stack" | "layout.grid" | `extension.${string}` }
+>;
+
+/**
+ * True for a node this build dispatches through a capability registration.
+ *
+ * The predicate narrows as well as tests: once it has answered, the switch below handles exactly the established literals
+ * no migration has claimed yet, and its exhaustiveness check still refuses a new unhandled one.
+ */
+function isDispatchedPageModule(node: UnoSectionNode): node is DispatchedPageNode {
+  return isPageCapabilityId(node.module);
+}
+
+const renderRegistered = createUnoValidatedModuleHost(
+  (id) => (isPageCapabilityId(id) ? pageCapabilityFor(id) : undefined),
+  pageModuleBindings,
+);
 
 function SectionNode({
   node,
@@ -244,188 +229,17 @@ function SectionNode({
 }) {
 
 
-  if (isRegisteredPageId(node.module)) {
-    const children = ("children" in node ? node.children : []).map((child) => (
-      <SectionNode key={child.id} media={media} node={child} routeHrefs={routeHrefs} contact={contact} />
-    ));
-    return renderRegistered(node.module, node.props, { id: node.id, children });
+  if (isDispatchedPageModule(node)) {
+    // Children are rendered here, by the walker's own recursion, and handed to the binding already ordered.
+    const children = ("children" in node ? node.children : []).map((child) => ({
+      id: child.id,
+      content: <SectionNode key={child.id} media={media} node={child} routeHrefs={routeHrefs} contact={contact} />,
+    }));
+    return renderRegistered(node.module, node.props, { id: node.id, children }, { media, routeHrefs, contact });
   }
 
   // The remaining established capabilities use their original renderers.
   switch (node.module) {
-    case "layout.grid": {
-      // `UNO-WO-122 / R04`: the native closed opt-in **text-only** cards grid. One native `<ul>` whose every direct `<li>` is one
-      // card in the donor's own shipped treatment (`.uno-json-card`: bordered, padded, rounded), carrying its own meta line,
-      // title and body in the authored order, beneath only the authored heading and lede. Nothing is manufactured: an absent
-      // field emits no element, and the deferred image/action capabilities have no key, so nothing can be drawn that the
-      // document did not author.
-      // `UNO-WO-125 / R02`: the native features representation is its own presentation — icon-led, border-free units in one list —
-      // never a bordered card. The icon is decorative by contract, so it is rendered with the exactly empty alternative and is
-      // hidden from assistive technology; the title states the item and its own heading level follows the authored section outline.
-      if (isUnoLayoutGridFeatures(node.props)) {
-        const { features, columns, heading, level, lede, ledeMarkdown, surface } = node.props;
-        const Tag = level === undefined ? null : HEADING_TAGS[level];
-        const itemLevel = (level === undefined ? 2 : Math.min(level + 1, 6)) as 2 | 3 | 4 | 5 | 6;
-        const ItemTag = HEADING_TAGS[itemLevel];
-        const ledeParsed = ledeMarkdown === true ? parseFamilyMarkdown(lede) : null;
-        // `UNO-WO-125 / R02`: this section's own server-resolved icon projection, indexed by feature position. A feature without an
-        // authored icon has no entry and therefore emits no image element at all.
-        const images = mediaOf(media, node.id).items;
-        return (
-          <div className="uno-json-features-section" data-uno-surface={surface} id={node.id}>
-            {Tag === null || heading === undefined ? null : (
-              <Tag className="uno-json-heading" id={`${node.id}-heading`}>
-                {heading}
-              </Tag>
-            )}
-            {lede === undefined ? null : ledeParsed === null ? (
-              <p className="uno-json-features-lede">{lede}</p>
-            ) : (
-              <UnoFamilyMarkdown blocks={ledeParsed} className="uno-json-features-lede" />
-            )}
-            <ul className="uno-json-features" data-uno-columns={columns} id={`${node.id}-list`} role="list">
-              {features.map((feature, index) => {
-                const bodyParsed = feature.bodyMarkdown === true ? parseFamilyMarkdown(feature.body) : null;
-                const icon = images?.[index];
-                return (
-                  <li className="uno-json-feature" key={`${feature.title}:${index}`}>
-                    {icon === undefined ? null : (
-                      <Image
-                        alt=""
-                        aria-hidden="true"
-                        className="uno-json-feature-icon"
-                        height={icon.height}
-                        src={icon.src}
-                        unoptimized
-                        width={icon.width}
-                      />
-                    )}
-                    <ItemTag className="uno-json-feature-title">{feature.title}</ItemTag>
-                    {feature.body === undefined ? null : bodyParsed !== null ? (
-                      <UnoFamilyMarkdown blocks={bodyParsed} className="uno-json-feature-body" />
-                    ) : (
-                      <p className="uno-json-feature-body">{feature.body}</p>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        );
-      }
-      if (isUnoLayoutGridCards(node.props)) {
-        const { cards, columns, heading, level, lede, ledeMarkdown, surface } = node.props;
-        const Tag = level === undefined ? null : HEADING_TAGS[level];
-        // The donor item title is level 3 beneath an authored section heading and level 2 without one — the accepted outline
-        // adaptation for a heading-less cards section.
-        const ItemTag = HEADING_TAGS[(level === undefined ? 2 : Math.min(6, level + 1)) as 2 | 3 | 4 | 5 | 6];
-        const ledeParsed = ledeMarkdown === true ? parseFamilyMarkdown(lede) : null;
-        // `UNO-WO-124 / R01`: the server-resolved projection of this section's own card images, indexed by card position. A card
-        // that authored no image has no entry here and therefore emits no element at all.
-        const images = mediaOf(media, node.id).items;
-        return (
-          <div className="uno-json-cards-section" data-uno-surface={surface} id={node.id}>
-            {Tag === null || heading === undefined ? null : (
-              <Tag className="uno-json-heading" id={`${node.id}-heading`}>
-                {heading}
-              </Tag>
-            )}
-            {lede === undefined ? null : ledeParsed !== null ? (
-              <section className="uno-json-prose" id={`${node.id}-lede`}>
-                <UnoFamilyMarkdown blocks={ledeParsed} className="uno-json-cards-lede" />
-              </section>
-            ) : (
-              <p className="uno-json-prose" id={`${node.id}-lede`}>
-                {lede}
-              </p>
-            )}
-            <ul className="uno-json-cards" data-uno-columns={columns} id={`${node.id}-list`} role="list">
-              {cards.map((card, index) => {
-                const bodyParsed = card.bodyMarkdown === true ? parseFamilyMarkdown(card.body) : null;
-                const image = images?.[index];
-                return (
-                  <li className="uno-json-card" key={`${card.title}:${index}`}>
-                    {image === undefined ? null : (
-                      <Image
-                        alt={card.alt ?? ""}
-                        className="uno-json-card-image"
-                        height={image.height}
-                        src={image.src}
-                        unoptimized
-                        width={image.width}
-                      />
-                    )}
-                    {card.meta === undefined ? null : <p className="uno-json-card-meta">{card.meta}</p>}
-                    <ItemTag className="uno-json-heading">{card.title}</ItemTag>
-                    {card.body === undefined ? null : bodyParsed !== null ? (
-                      <UnoFamilyMarkdown blocks={bodyParsed} className="uno-json-card-body" />
-                    ) : (
-                      <p className="uno-json-card-body">{card.body}</p>
-                    )}
-                    {card.action === undefined ? null : (
-                      // `UNO-WO-124 / R07`: the card's own single action is one ordinary anchor to an already-classified static
-                      // destination — never a button, never a fragment, never an inline handler. Its closed variant is a
-                      // presentation attribute, and the anchor is keyboard-reachable and visibly focused by the stylesheet.
-                      <a
-                        className="uno-json-card-action"
-                        data-uno-variant={card.action.variant ?? "primary"}
-                        href={card.action.href}
-                        rel="noreferrer noopener"
-                      >
-                        {card.action.label}
-                      </a>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        );
-      }
-      // The ordinary native grid is the child-bearing shape; a cards grid returned above and never reaches this line.
-      if (!("children" in node)) return null;
-      const semantics = node.props.itemSemantics ?? "plain";
-      // `list` is a genuine native list: one `<ul>` root and one direct `<li>` per authored child, in source order.
-      if (semantics === "list") {
-        return (
-          <ul
-            className="uno-json-grid"
-            data-uno-columns={node.props.columns}
-            data-uno-item-semantics="list"
-            data-uno-ratio={node.props.ratio}
-            id={node.id}
-            role="list"
-          >
-            {node.children.map((child) => (
-              <li className="uno-json-cell" data-uno-cell-id={child.id} key={child.id}>
-                <SectionNode media={media} node={child} routeHrefs={routeHrefs} contact={contact} />
-              </li>
-            ))}
-          </ul>
-        );
-      }
-      return (
-        <div
-          className="uno-json-grid"
-          data-uno-columns={node.props.columns}
-          data-uno-item-semantics={semantics}
-          data-uno-ratio={node.props.ratio}
-          id={node.id}
-        >
-          {node.children.map((child) =>
-            semantics === "article" ? (
-              <article className="uno-json-card" data-uno-card-id={child.id} key={child.id}>
-                <SectionNode media={media} node={child} routeHrefs={routeHrefs} contact={contact} />
-              </article>
-            ) : (
-              <div className="uno-json-cell" data-uno-cell-id={child.id} key={child.id}>
-                <SectionNode media={media} node={child} routeHrefs={routeHrefs} contact={contact} />
-              </div>
-            ),
-          )}
-        </div>
-      );
-    }
     case "layout.bento": {
       const semantics = node.props.itemSemantics ?? "plain";
       // One wrapper per authored child in authored order: DOM order is the reading and keyboard order, so no span
@@ -1193,8 +1007,9 @@ function SectionNode({
       );
     }
     default: {
-      // Exhaustive: every renderable literal is handled above, so `node` is `never` here.
-      const unreachable: never = node.module;
+      // Exhaustive over the established literals: every registered capability was dispatched above, and every remaining
+      // built-in is handled here, so `node.module` is `never`.
+      const unreachable: never = node;
       void unreachable;
       return null;
     }

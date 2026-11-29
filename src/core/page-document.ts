@@ -38,13 +38,43 @@
 import { readUnoOwnedAssetRef, type UnoOwnedAssetRef, type UnoOwnedMediaPurpose } from "./assets/uno-owned-media";
 import { isUnoVideoProvider, readUnoVideoEmbed, type UnoVideoProvider } from "./video/uno-video-embeds";
 import { isCapabilityId } from "./modules/capability-registry";
+import { UNO_HERO_ACTION_VARIANTS } from "./modules/props-primitives";
+import type {
+  UnoGridItemSemantics,
+  UnoGridListSemantics,
+  UnoGridRatio,
+  UnoHeroActionVariant,
+} from "./modules/props-primitives";
 import { isPageRoutePath } from "./page-route-path";
 import { classifyAuthorDestination } from "./safe-author-url";
 
 /** The only document version this build accepts. An unknown version refuses; it is never upgraded. */
 export const UNO_PAGE_DOCUMENT_VERSION = 1;
 
-import { isRegisteredPageId, pageCapabilityFor, type PageCapabilityLookup } from "./modules/page-capabilities";
+import {
+  isCataloguedPageId,
+  isPageExtensionId,
+  isRegisteredPageExtension,
+  pageCapabilityFor,
+  type PageCapability,
+  type PageCapabilityLookup,
+} from "./modules/page-capabilities";
+import {
+  UNO_MODULE_REFUSALS,
+  resolveUnoModuleChildren,
+  UnoModuleRefusalSignal,
+  type UnoModuleAuthoredReaders,
+  type UnoModulePropsReading,
+  type UnoModuleReadContext,
+  type UnoModuleRefusal,
+} from "./modules/module-contract";
+import type {
+  UnoLayoutCardShape,
+  UnoLayoutFeatureShape,
+  UnoLayoutGridCardsPropsShape,
+  UnoLayoutGridFeaturesPropsShape,
+  UnoLayoutGridPropsShape,
+} from "./modules/builtin/layout-grid";
 
 /**
  * The exact module IDs that have a real renderer in this execution.
@@ -176,7 +206,7 @@ export type UnoStackGap = "tight" | "normal" | "wide";
  */
 export type UnoSectionPosition = "start" | "end";
 /** The two closed grid item semantics; `article` is a semantic wrapper, never a hidden module. */
-export type UnoGridItemSemantics = "plain" | "article";
+export type { UnoGridItemSemantics } from "./modules/props-primitives";
 
 /** `layout.stack` props: one closed optional gap, one closed optional surface and typed children. */
 export interface UnoLayoutStackProps {
@@ -195,17 +225,13 @@ export interface UnoLayoutStackProps {
 }
 
 /** The grid-only third item semantic: one native list with one `<li>` per authored child, in source order. */
-export type UnoGridListSemantics = "list";
+export type { UnoGridListSemantics } from "./modules/props-primitives";
 
 /** The closed two-column ratio of `layout.grid`; accepted only when `columns` is exactly 2. */
-export type UnoGridRatio = "equal" | "start-wide" | "end-wide";
+export type { UnoGridRatio } from "./modules/props-primitives";
 
 /** `layout.grid` props: required columns, an optional item semantic (`list` is grid-only) and a two-column ratio. */
-export interface UnoLayoutGridProps {
-  readonly columns: 1 | 2 | 3 | 4;
-  readonly itemSemantics?: UnoGridItemSemantics | UnoGridListSemantics;
-  readonly ratio?: UnoGridRatio;
-}
+export type UnoLayoutGridProps = UnoLayoutGridPropsShape;
 
 /**
  * One card of the native, closed opt-in **text-only** cards grid (`UNO-WO-122 / R03`).
@@ -219,33 +245,7 @@ export interface UnoLayoutGridProps {
  * `targetId`, an application `linkId`, a route, a provider or an unsafe destination — is refused rather than resolved or
  * silently discarded.
  */
-export interface UnoLayoutCard {
-  readonly title: string;
-  readonly meta?: string;
-  readonly body?: string;
-  /** Only ever the literal `true`, for a body that has been read by the shared Markdown reader. */
-  readonly bodyMarkdown?: true;
-  /**
-   * `UNO-WO-124 / R01`: the donor card's optional **owned** image. The reference is a validated declaration inside this Page
-   * and nothing more — the server adapter still proves presence, ownership, bytes and signature, and only an accepted
-   * published Page makes the occurrence addressable. An external or provider image is not representable.
-   */
-  readonly asset?: UnoOwnedAssetRef;
-  /**
-   * The authored alternative text, required whenever `asset` is present. A meaningful image carries a non-empty alternative;
-   * an explicitly decorative one carries exactly the empty string, which is the same native rule `media.image` uses.
-   */
-  readonly alt?: string;
-  /** Only ever the literal `true`, and only beside an exactly empty `alt`. */
-  readonly decorative?: boolean;
-  /**
-   * `UNO-WO-124 / R07`: the donor card's optional single action, adopted as Hero's own **static outbound** anchor — one plain
-   * label and one `https`/`mailto` destination admitted by the unchanged `classifyAuthorDestination`, with the closed optional
-   * variant. A card owns no section target and no route projection, so the `targetId`, `linkId` and `route` intents stay
-   * unrepresentable here and refuse the Page instead of being resolved.
-   */
-  readonly action?: UnoOutboundActionItem & { readonly variant?: UnoHeroActionVariant };
-}
+export type UnoLayoutCard = UnoLayoutCardShape;
 
 /**
  * `layout.grid` in its native, closed opt-in **text-only** cards representation (`UNO-WO-122 / R03`).
@@ -258,15 +258,7 @@ export interface UnoLayoutCard {
  * A cards grid carries **no children**: its content is its own closed item shape, and the reader refuses a node that declares
  * both — including an explicitly empty `children` array, which is a crossed shape and never an ordinary grid.
  */
-export interface UnoLayoutGridCardsProps {
-  readonly cards: readonly UnoLayoutCard[];
-  readonly columns?: 2 | 3 | 4;
-  readonly heading?: string;
-  readonly level?: 2 | 3 | 4 | 5 | 6;
-  readonly lede?: string;
-  readonly ledeMarkdown?: true;
-  readonly surface?: UnoSectionSurface;
-}
+export type UnoLayoutGridCardsProps = UnoLayoutGridCardsPropsShape;
 
 /** `layout.grid` props: the ordinary native grid, the cards representation, or the features representation. */
 export type UnoLayoutGridAlternative =
@@ -282,14 +274,7 @@ export type UnoLayoutGridAlternative =
  * and the renderer emits the exactly empty alternative a decorative image requires. An external, provider or unowned icon is not
  * representable, and an icon library name is not an asset identity.
  */
-export interface UnoLayoutFeature {
-  readonly title: string;
-  readonly body?: string;
-  /** Only ever the literal `true`, for a body that has been read by the shared Markdown reader. */
-  readonly bodyMarkdown?: true;
-  /** The donor's authored icon, resolved to an owned asset of this Page and always rendered decoratively. */
-  readonly icon?: UnoOwnedAssetRef;
-}
+export type UnoLayoutFeature = UnoLayoutFeatureShape;
 
 /**
  * `layout.grid` in its native, closed opt-in **features** representation (`UNO-WO-125 / R02`).
@@ -302,15 +287,7 @@ export interface UnoLayoutFeature {
  * A features grid carries **no children**: its content is its own closed item shape, and the reader refuses a node that declares
  * both — including an explicitly empty `children` array, which is a crossed shape and never an ordinary grid.
  */
-export interface UnoLayoutGridFeaturesProps {
-  readonly features: readonly UnoLayoutFeature[];
-  readonly columns?: 2 | 3 | 4;
-  readonly heading?: string;
-  readonly level?: 2 | 3 | 4 | 5 | 6;
-  readonly lede?: string;
-  readonly ledeMarkdown?: true;
-  readonly surface?: UnoSectionSurface;
-}
+export type UnoLayoutGridFeaturesProps = UnoLayoutGridFeaturesPropsShape;
 
 /**
  * Narrow a validated `layout.grid` to its native features representation.
@@ -451,8 +428,8 @@ export type UnoContentActionEntry = UnoActionItem | UnoOutboundActionItem | UnoA
  *
  * A variant is presentation only. It never changes a destination, adds a transport, or grants a capability.
  */
-export const UNO_HERO_ACTION_VARIANTS = ["primary", "secondary", "link"] as const;
-export type UnoHeroActionVariant = (typeof UNO_HERO_ACTION_VARIANTS)[number];
+export { UNO_HERO_ACTION_VARIANTS } from "./modules/props-primitives";
+export type { UnoHeroActionVariant } from "./modules/props-primitives";
 
 /**
  * `UNO-WO-112 / R01`: one authored hero action.
@@ -861,6 +838,21 @@ export type UnoSectionNode =
       readonly children: readonly [];
     }
   | {
+      /**
+       * A capability an extension registration introduced, not one of the approved vocabulary. Its props were validated by
+       * its own contract, so the reader keeps them opaque: nothing generic may read into a capability it does not own. The
+       * reserved `extension.` namespace keeps this member disjoint from every built-in literal.
+       */
+      readonly id: string;
+      readonly module: `extension.${string}`;
+      /**
+       * The capability's own validated props, deliberately opaque to this layer: `Record<string, never>` says the generic
+       * document reader may address no member here, so nothing generic can read into a capability it does not own.
+       */
+      readonly props: Readonly<Record<string, never>>;
+      readonly children: readonly UnoSectionNode[];
+    }
+  | {
       readonly id: string;
       readonly module: "layout.bento";
       readonly props: UnoLayoutBentoProps;
@@ -1041,7 +1033,6 @@ const APPLICATION_LINK_KEY_PATTERN = /^[a-z0-9]+(?:[.-][a-z0-9]+)*$/u;
  * watermark, image, video, gallery, carousel or the contact surface owns none.
  */
 const CHILD_BEARING_MODULES: readonly string[] = Object.freeze([
-  "layout.grid",
   "layout.bento",
   "layout.layers",
   "design.motion",
@@ -2464,160 +2455,98 @@ function optionalMotionSpeed(value: unknown): UnoMotionSpeed | undefined {
  * whatever else is wrong with the node, and the module literal is checked against the immutable registry
  * before `document:renderer-unavailable` can be claimed, so the two module refusals stay distinguishable.
  */
+
+
+
+
+/** Re-throw one document refusal as the single signal a capability may raise, and leave anything else untouched. */
+function asModuleRead<T>(read: () => T): T {
+  try {
+    return read();
+  } catch (error) {
+    if (error instanceof RefusedDocument) {
+      const reason = error.reason;
+      if ((UNO_MODULE_REFUSALS as readonly string[]).includes(reason)) {
+        throw new UnoModuleRefusalSignal(reason as UnoModuleRefusal);
+      }
+    }
+    throw error;
+  }
+}
+
 /**
- * Whether one node record declares the native closed opt-in text-only cards grid (`UNO-WO-122 / R03`).
+ * The document's authored-content readers, projected for capability use.
  *
- * The check is purely structural — the module literal and a plain `props` object that owns `cards` — so it can never trust a
- * value: every field it looks at is re-read by the validator immediately afterwards. It decides only which required-key set a
- * grid node must satisfy, never whether a document is acceptable.
+ * One implementation, one set of refusal reasons, one definition of safe. A capability composes these instead of
+ * importing the reader, so no rule is restated and no dependency points outward.
  */
-function declaresCardsGrid(record: DataRecord): boolean {
-  if (record["module"] !== "layout.grid") return false;
-  const props = record["props"];
-  if (props === null || typeof props !== "object" || Array.isArray(props)) return false;
-  return Object.prototype.hasOwnProperty.call(props, "cards");
+function moduleAuthoredReaders(state: WalkState): UnoModuleAuthoredReaders {
+  return {
+    hasExactlyKeys,
+    readPlainData,
+    readText: (value, maxCodePoints, allowNewlines, allowEmpty = false) =>
+      asModuleRead(() =>
+        readBoundedText(value, maxCodePoints, "document:invalid-props", allowEmpty, allowNewlines),
+      ),
+    readMarkdownCapableText: (value, maxCodePoints, allowNewlines) =>
+      asModuleRead(() => readMarkdownCapableText(value, maxCodePoints, allowNewlines)),
+    optionalMarkdownCapableText: (value, maxCodePoints, allowNewlines) =>
+      asModuleRead(() => optionalMarkdownCapableText(value, maxCodePoints, allowNewlines)),
+    readMarkdownFlag: (value) => asModuleRead(() => optionalProseMarkdown(value)),
+    readFamilyMarkdown: (value, codePointLimit, allowNewlines = true) =>
+      asModuleRead(() => requireFamilyMarkdown(value, codePointLimit, allowNewlines)),
+    readOwnedAsset: (value, purpose) => asModuleRead(() => readOwnedAsset(value, purpose)),
+    readOutboundAction: (value) => asModuleRead(() => readCardAction(value)),
+    readHeading: (props) => asModuleRead(() => readOptionalHeading(props as DataRecord, state)),
+    readSurface: (value) => asModuleRead(() => optionalSurface(value)),
+    readGalleryColumns: (value) => asModuleRead(() => optionalGalleryColumns(value)),
+    readGridItemSemantics: (value) => asModuleRead(() => optionalGridItemSemantics(value)),
+    readGridRatio: (columns, value) => asModuleRead(() => optionalGridRatio(columns, value)),
+    // The document's own caps, projected read-only: a capability consults a bound, it never defines one.
+    limits: Object.freeze({
+      labelCodePoints: UNO_PAGE_DOCUMENT_LIMITS.labelCodePoints,
+      textCodePoints: UNO_PAGE_DOCUMENT_LIMITS.textCodePoints,
+      cardItems: UNO_PAGE_DOCUMENT_LIMITS.cardItems,
+      cardTitleCodePoints: UNO_PAGE_DOCUMENT_LIMITS.cardTitleCodePoints,
+      cardMetaCodePoints: UNO_PAGE_DOCUMENT_LIMITS.cardMetaCodePoints,
+      cardTextCodePoints: UNO_PAGE_DOCUMENT_LIMITS.cardTextCodePoints,
+      mediaAltCodePoints: UNO_PAGE_DOCUMENT_LIMITS.mediaAltCodePoints,
+    }),
+  };
 }
 
-/**
- * `UNO-WO-125 / R02`: one closed features list — bounded, ordered, and each unit's own plain title, optional Markdown body and
- * optional decorative owned icon. Nothing is manufactured: an absent body stays absent, an absent icon stays absent, and the icon
- * carries no authored alternative because it is decorative by contract.
- */
-function readLayoutFeatures(value: unknown): UnoLayoutFeature[] {
-  if (!Array.isArray(value)) throw new RefusedDocument("document:invalid-props");
-  if (value.length < 1 || value.length > UNO_PAGE_DOCUMENT_LIMITS.cardItems) {
-    throw new RefusedDocument("document:invalid-props");
-  }
-  const features: UnoLayoutFeature[] = [];
-  for (let index = 0; index < value.length; index += 1) {
-    if (!(index in value)) throw new RefusedDocument("document:invalid-props");
-    const item = readPlainData(value[index]);
-    if (item === null) throw new RefusedDocument("document:invalid-props");
-    if (!hasExactlyKeys(item, ["title"], ["body", "bodyMarkdown", "icon"])) {
+/** The context one capability receives: recording callbacks, the outline and the document's authored-content readers. */
+function moduleReadContext(state: WalkState): UnoModuleReadContext {
+  return Object.freeze({
+    textLimit: UNO_PAGE_DOCUMENT_LIMITS.textCodePoints,
+    requireSectionTarget: (target: string) => state.targets.push(target),
+    requireApplicationLink: (link: string) => state.linkIds.push(link),
+    // Owned-asset-bearing modules stay legacy until their reference collector is migrated.
+    requireAsset: (asset: string) => {
+      void asset;
       throw new RefusedDocument("document:invalid-props");
-    }
-    // A feature title is literal well-formed plain text, read at the same bound the card title uses.
-    const title = readMarkdownCapableText(item["title"], UNO_PAGE_DOCUMENT_LIMITS.cardTitleCodePoints, false);
-    const bodyMarkdown = optionalProseMarkdown(item["bodyMarkdown"]);
-    if (bodyMarkdown === true && item["body"] === undefined) throw new RefusedDocument("document:invalid-props");
-    const body = item["body"] === undefined
-      ? undefined
-      : bodyMarkdown === true
-      ? requireFamilyMarkdown(item["body"], UNO_PAGE_DOCUMENT_LIMITS.cardTextCodePoints)
-      : optionalMarkdownCapableText(item["body"], UNO_PAGE_DOCUMENT_LIMITS.cardTextCodePoints, true);
-    // The icon is an owned asset of this Page and nothing else: an external, provider or unowned identity refuses.
-    const icon = item["icon"] === undefined ? undefined : readOwnedAsset(item["icon"], "image");
-    features.push({
-      title,
-      ...(body === undefined ? {} : { body }),
-      ...(bodyMarkdown === undefined ? {} : { bodyMarkdown }),
-      ...(icon === undefined ? {} : { icon }),
-    });
-  }
-  return features;
+    },
+    authored: moduleAuthoredReaders(state),
+  });
 }
 
 /**
- * The bounded ordered card list of the native text-only cards grid (`UNO-WO-122 / R03`).
+ * Validate one registered node's props.
  *
- * Every card is a strict object: a required plain title at the donor's 160 points, an optional plain meta line at 120, and an
- * optional Markdown-capable body at the donor's 4,000 points (declared as Markdown only through the literal `true`). Nothing the
- * donor's *deferred* image and action capabilities would carry is representable here, so an `image`, `action` or any other
- * undeclared key refuses the whole Page instead of being dropped.
+ * A capability refuses either by returning one closed reason or by letting the shared signal escape; both become the
+ * document refusal the reason already means. Nothing else may escape.
  */
-function readLayoutCards(value: unknown): UnoLayoutCard[] {
-  if (!Array.isArray(value)) throw new RefusedDocument("document:invalid-props");
-  if (value.length < 1 || value.length > UNO_PAGE_DOCUMENT_LIMITS.cardItems) {
-    throw new RefusedDocument("document:invalid-props");
+function readRegisteredProps(
+  contract: PageCapability,
+  props: DataRecord,
+  state: WalkState,
+): UnoModulePropsReading<unknown> {
+  try {
+    return contract.readProps(props, moduleReadContext(state));
+  } catch (error) {
+    if (error instanceof UnoModuleRefusalSignal) throw new RefusedDocument(error.reason);
+    throw error;
   }
-  const cards: UnoLayoutCard[] = [];
-  for (let index = 0; index < value.length; index += 1) {
-    if (!(index in value)) throw new RefusedDocument("document:invalid-props");
-    const item = readPlainData(value[index]);
-    if (item === null) throw new RefusedDocument("document:invalid-props");
-    if (!hasExactlyKeys(
-      item,
-      ["title"],
-      ["meta", "body", "bodyMarkdown", "asset", "alt", "decorative", "action"],
-    )) {
-      throw new RefusedDocument("document:invalid-props");
-    }
-    // A card title and meta line are literal well-formed plain text: an unpaired surrogate or a control character cannot be
-    // represented, so it refuses the whole Page rather than being replaced or normalised.
-    const title = readMarkdownCapableText(
-      item["title"],
-      UNO_PAGE_DOCUMENT_LIMITS.cardTitleCodePoints,
-      false,
-    );
-    const meta = item["meta"] === undefined
-      ? undefined
-      : readMarkdownCapableText(item["meta"], UNO_PAGE_DOCUMENT_LIMITS.cardMetaCodePoints, false);
-    const bodyMarkdown = optionalProseMarkdown(item["bodyMarkdown"]);
-    if (bodyMarkdown === true && item["body"] === undefined) throw new RefusedDocument("document:invalid-props");
-    const body = item["body"] === undefined
-      ? undefined
-      : bodyMarkdown === true
-        ? requireFamilyMarkdown(item["body"], UNO_PAGE_DOCUMENT_LIMITS.cardTextCodePoints)
-        : optionalMarkdownCapableText(item["body"], UNO_PAGE_DOCUMENT_LIMITS.cardTextCodePoints, true);
-    // `UNO-WO-124 / R01`: the donor card's optional owned image, read with the same native rules `media.image` applies. The
-    // alternative is required beside an asset, an explicitly decorative image needs it exactly empty and a described one
-    // needs a non-empty alternative; an authored alternative or decorative flag with no asset is a crossed shape and refuses.
-    const rawDecorative = item["decorative"];
-    if (rawDecorative !== undefined && typeof rawDecorative !== "boolean") {
-      throw new RefusedDocument("document:invalid-props");
-    }
-    const decorative = rawDecorative === true;
-    const hasAsset = item["asset"] !== undefined;
-    if (!hasAsset && (item["alt"] !== undefined || rawDecorative !== undefined)) {
-      throw new RefusedDocument("document:invalid-props");
-    }
-    const asset = hasAsset ? readOwnedAsset(item["asset"], "image") : undefined;
-    let alt: string | undefined;
-    if (asset !== undefined) {
-      if (item["alt"] === undefined) throw new RefusedDocument("document:invalid-props");
-      // The same native alternative reader `media.image` uses, so an explicitly decorative card image can carry the exactly
-      // empty alternative the native rule requires while a described one must still say something.
-      alt = readBoundedText(
-        item["alt"],
-        UNO_PAGE_DOCUMENT_LIMITS.mediaAltCodePoints,
-        "document:invalid-props",
-        decorative,
-        false,
-      );
-      if (decorative && alt.length !== 0) throw new RefusedDocument("document:invalid-props");
-      if (!decorative && alt.trim().length === 0) throw new RefusedDocument("document:invalid-props");
-    }
-    // `UNO-WO-124 / R07`: the card's optional single action, read by Hero's static outbound contract — a plain label, one
-    // `https`/`mailto` destination and the closed optional variant. It carries no target, route or application link, so it can
-    // never depend on another node, a declaration or a server projection.
-    const action = item["action"] === undefined ? undefined : readCardAction(item["action"]);
-    cards.push({
-      title,
-      ...(meta === undefined ? {} : { meta }),
-      ...(body === undefined ? {} : { body }),
-      ...(bodyMarkdown === undefined ? {} : { bodyMarkdown }),
-      ...(asset === undefined || alt === undefined ? {} : { asset, alt }),
-      ...(asset === undefined || rawDecorative === undefined ? {} : { decorative }),
-      ...(action === undefined ? {} : { action }),
-    });
-  }
-  return cards;
-}
-
-/**
- * `UNO-WO-125 / R03`: a `layout.grid` that declares its own closed content — through `cards` or through `features` — owns that content
- * and therefore carries no `children` key at all. This is read structurally from the raw props, so the section-level key check agrees
- * with the representation's own reader branch instead of demanding an empty array the authored source never had.
- */
-function declaresOwnedContentGrid(record: Record<string, unknown>): boolean {
-  if (declaresCardsGrid(record as Parameters<typeof declaresCardsGrid>[0])) return true;
-  if (record["module"] !== "layout.grid") return false;
-  const props = record["props"];
-  if (typeof props !== "object" || props === null || Array.isArray(props)) return false;
-  return (
-    Object.prototype.hasOwnProperty.call(props, "cards") ||
-    Object.prototype.hasOwnProperty.call(props, "features")
-  );
 }
 
 function readNode(value: unknown, depth: number, state: WalkState, seen: WeakSet<object>): UnoSectionNode {
@@ -2642,18 +2571,30 @@ function readNode(value: unknown, depth: number, state: WalkState, seen: WeakSet
   if (typeof moduleName !== "string" || moduleName.length === 0) {
     throw new RefusedDocument("document:invalid-section");
   }
-  if (!isCapabilityId(moduleName)) throw new RefusedDocument("document:unknown-module");
-  if (!(UNO_RENDERABLE_MODULES as readonly string[]).includes(moduleName)) {
+  // An extension capability is known exactly while a composition has registered it. An `extension.*` id nobody
+  // registered is as unknown as any other id the approved vocabulary does not carry.
+  const ownedExtension = isPageExtensionId(moduleName) && isRegisteredPageExtension(moduleName);
+  if (!isCapabilityId(moduleName) && !ownedExtension) throw new RefusedDocument("document:unknown-module");
+  if (!(UNO_RENDERABLE_MODULES as readonly string[]).includes(moduleName) && !ownedExtension) {
     throw new RefusedDocument("document:renderer-unavailable");
   }
 
-  const migrated = isRegisteredPageId(moduleName);
-  const registered = migrated ? state.lookup(moduleName) : undefined;
-  if (migrated && registered?.id !== moduleName) {
+  // A catalogued capability is dispatched by its contract or not at all: removing or disabling its registration refuses
+  // the Page rather than silently re-selecting the legacy branch the migration replaced.
+  const catalogued = isCataloguedPageId(moduleName);
+  const registered = catalogued || ownedExtension ? state.lookup(moduleName) : undefined;
+  if ((catalogued || ownedExtension) && registered?.id !== moduleName) {
     throw new RefusedDocument("document:renderer-unavailable");
   }
-  const ownsChildren = registered ? registered.children.kind === "required" :
-    CHILD_BEARING_MODULES.includes(moduleName) && !declaresOwnedContentGrid(record);
+
+  // The subtree rule is the capability's: a static policy, or a plan resolved from the authored props. Legacy modules keep
+  // the child-bearing set the reader has always enforced.
+  const policy = registered
+    ? resolveUnoModuleChildren(registered.children, record["props"])
+    : CHILD_BEARING_MODULES.includes(moduleName)
+      ? ({ kind: "required" } as const)
+      : ({ kind: "none" } as const);
+  const ownsChildren = policy.kind !== "none";
   const requiredKeys = ownsChildren ? ["id", "module", "props", "children"] : ["id", "module", "props"];
   if (!hasExactlyKeys(record, requiredKeys, [])) {
     throw new RefusedDocument(ownsChildren ? "document:invalid-children" : "document:invalid-section");
@@ -2662,105 +2603,32 @@ function readNode(value: unknown, depth: number, state: WalkState, seen: WeakSet
   const props = readPlainData(record["props"]);
   if (props === null) throw new RefusedDocument("document:invalid-props");
 
-  if (registered) {
-    const validated = registered.readProps(props, {
-      textLimit: UNO_PAGE_DOCUMENT_LIMITS.textCodePoints,
-      requireSectionTarget: (target) => state.targets.push(target),
-      requireApplicationLink: (link) => state.linkIds.push(link),
-      // Asset-bearing modules remain legacy until their reference collector is migrated.
-      requireAsset: () => { throw new RefusedDocument("document:invalid-props"); },
-    });
-    if (validated === null) throw new RefusedDocument("document:invalid-props");
-    const children = readChildren(record["children"], depth + 1, state, seen);
-    return { id, module: registered.id, props: validated, children };
+  if (registered !== undefined) {
+    const reading = readRegisteredProps(registered, props, state);
+    if (!reading.ok) throw new RefusedDocument(reading.reason);
+    if (policy.kind === "none") {
+      // Authored childlessness: the empty list exists for consumers that read `children`, but it was never authored, so it
+      // does not serialize and re-reading that output cannot be refused as a declared `children` key.
+      const childless = { id, module: registered.id, props: reading.props };
+      Object.defineProperty(childless, "children", {
+        value: Object.freeze([]),
+        enumerable: false,
+        writable: false,
+      });
+      return childless as unknown as UnoSectionNode;
+    }
+    const children = readChildren(
+      record["children"],
+      depth + 1,
+      state,
+      seen,
+      policy.min ?? 1,
+      policy.max ?? UNO_PAGE_DOCUMENT_LIMITS.layoutChildren,
+    );
+    return { id, module: registered.id, props: reading.props, children } as unknown as UnoSectionNode;
   }
 
   // Legacy dispatch: only capabilities not owned by the registration catalog reach here.
-  if (moduleName === "layout.grid") {
-    // `UNO-WO-125 / R02`: the native closed opt-in **features** representation is a separate, explicit shape too. Its absence
-    // keeps both the ordinary native grid and the cards representation byte-identical.
-    if (props["features"] !== undefined) {
-      if (!hasExactlyKeys(props, ["features"], ["columns", "heading", "level", "lede", "ledeMarkdown", "surface"])) {
-        throw new RefusedDocument("document:invalid-props");
-      }
-      // A features grid owns its content and never declares children; an explicitly empty array is the same crossed shape.
-      if (record["children"] !== undefined) throw new RefusedDocument("document:invalid-children");
-      const columns = optionalGalleryColumns(props["columns"]);
-      const { heading, level } = readOptionalHeading(props, state);
-      const ledeMarkdown = optionalProseMarkdown(props["ledeMarkdown"]);
-      if (ledeMarkdown === true && props["lede"] === undefined) throw new RefusedDocument("document:invalid-props");
-      const lede =
-        ledeMarkdown === true
-          ? requireFamilyMarkdown(props["lede"], UNO_PAGE_DOCUMENT_LIMITS.cardTextCodePoints)
-          : optionalMarkdownCapableText(props["lede"], UNO_PAGE_DOCUMENT_LIMITS.cardTextCodePoints, true);
-      const surface = optionalSurface(props["surface"]);
-      const features = readLayoutFeatures(props["features"]);
-      const featuresProps: UnoLayoutGridFeaturesProps = {
-        features,
-        ...(columns === undefined ? {} : { columns }),
-        ...(heading === undefined ? {} : { heading }),
-        ...(level === undefined ? {} : { level }),
-        ...(lede === undefined ? {} : { lede }),
-        ...(ledeMarkdown === undefined ? {} : { ledeMarkdown }),
-        ...(surface === undefined ? {} : { surface }),
-      };
-      const node = { id, module: "layout.grid" as const, props: featuresProps };
-      Object.defineProperty(node, "children", { value: Object.freeze([]), enumerable: false, writable: false });
-      return node as typeof node & { readonly children: readonly [] };
-    }
-    // `UNO-WO-122 / R03`: the native closed opt-in **text-only** cards representation is a separate, explicit shape. Its absence
-    // keeps the ordinary native grid byte-identical — required `columns`, optional item semantics and ratio, typed children.
-    if (props["cards"] !== undefined) {
-      if (!hasExactlyKeys(props, ["cards"], ["columns", "heading", "level", "lede", "ledeMarkdown", "surface"])) {
-        throw new RefusedDocument("document:invalid-props");
-      }
-      // A cards grid owns its content and never declares children; an explicitly empty array is the same crossed shape.
-      if (record["children"] !== undefined) throw new RefusedDocument("document:invalid-children");
-      const columns = optionalGalleryColumns(props["columns"]);
-      const { heading, level } = readOptionalHeading(props, state);
-      const ledeMarkdown = optionalProseMarkdown(props["ledeMarkdown"]);
-      if (ledeMarkdown === true && props["lede"] === undefined) throw new RefusedDocument("document:invalid-props");
-      const lede =
-        ledeMarkdown === true
-          ? requireFamilyMarkdown(props["lede"], UNO_PAGE_DOCUMENT_LIMITS.cardTextCodePoints)
-          : optionalMarkdownCapableText(props["lede"], UNO_PAGE_DOCUMENT_LIMITS.cardTextCodePoints, true);
-      const surface = optionalSurface(props["surface"]);
-      const cards = readLayoutCards(props["cards"]);
-      // The validated cards node is childless. The empty `children` list is defined **non-enumerable**, so it exists for the
-      // existing grid contract's consumers (which read `node.children` directly) while the document's serialized form stays
-      // authentically childless: `JSON.stringify` omits it, and re-reading that output succeeds rather than being refused as
-      // authored `children`. Authored childlessness is never relaxed — a card document that *declares* `children` still refuses.
-      const cardsProps: UnoLayoutGridCardsProps = {
-        cards,
-        ...(columns === undefined ? {} : { columns }),
-        ...(heading === undefined ? {} : { heading }),
-        ...(level === undefined ? {} : { level }),
-        ...(lede === undefined ? {} : { lede }),
-        ...(ledeMarkdown === undefined ? {} : { ledeMarkdown }),
-        ...(surface === undefined ? {} : { surface }),
-      };
-      const node = { id, module: "layout.grid" as const, props: cardsProps };
-      Object.defineProperty(node, "children", { value: Object.freeze([]), enumerable: false, writable: false });
-      return node as typeof node & { readonly children: readonly [] };
-    }
-    if (!hasExactlyKeys(props, ["columns"], ["itemSemantics", "ratio"])) {
-      throw new RefusedDocument("document:invalid-props");
-    }
-    const columns = props["columns"];
-    if (columns !== 1 && columns !== 2 && columns !== 3 && columns !== 4) {
-      throw new RefusedDocument("document:invalid-props");
-    }
-    const itemSemantics = optionalGridItemSemantics(props["itemSemantics"]);
-    const ratio = optionalGridRatio(columns, props["ratio"]);
-    const children = readChildren(record["children"], depth + 1, state, seen);
-    const gridProps: UnoLayoutGridProps = {
-      columns,
-      ...(itemSemantics === undefined ? {} : { itemSemantics }),
-      ...(ratio === undefined ? {} : { ratio }),
-    };
-    return { id, module: "layout.grid", props: gridProps, children };
-  }
-
   if (moduleName === "layout.bento") {
     if (!hasExactlyKeys(props, ["columns", "tiles"], ["itemSemantics"])) {
       throw new RefusedDocument("document:invalid-props");

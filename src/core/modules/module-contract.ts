@@ -18,16 +18,154 @@
  * reader must be able to consult contracts in a plain Node process, and the boundary gate refuses the import graph that
  * would allow otherwise.
  */
+import type { UnoOwnedAssetRef, UnoOwnedMediaPurpose } from "../assets/uno-owned-media";
+import type {
+  UnoGridItemSemantics,
+  UnoGridListSemantics,
+  UnoGridRatio,
+  UnoHeroActionVariant,
+  UnoSectionSurface,
+} from "./props-primitives";
 
 /** The contract version this build understands. A change to the contract's own shape bumps this. */
-export const UNO_MODULE_CONTRACT_VERSION = 1 as const;
+export const UNO_MODULE_CONTRACT_VERSION = 2 as const;
+
+/**
+ * The closed refusal vocabulary a capability may raise.
+ *
+ * A capability never invents a new reason and never echoes a caller value: it either refuses with one of these literals
+ * or accepts. Every literal is one the reader already publishes, so a migrated capability refuses with exactly the
+ * reason the legacy dispatch gave the same document.
+ */
+export type UnoModuleRefusal =
+  | "document:invalid-props"
+  | "document:invalid-children"
+  | "document:unsafe-text"
+  | "document:unsafe-link"
+  | "document:heading-order";
+
+/** The same vocabulary as frozen data, so a caller can assert membership without copying literals. */
+export const UNO_MODULE_REFUSALS: readonly UnoModuleRefusal[] = Object.freeze([
+  "document:invalid-props",
+  "document:invalid-children",
+  "document:unsafe-text",
+  "document:unsafe-link",
+  "document:heading-order",
+]);
+
+/**
+ * The one way a capability may abort its own read.
+ *
+ * A capability composes the document's authored-content readers, and those readers refuse by throwing. Rather than
+ * duplicating their rules, the capability lets the signal escape: the walker catches it and turns the carried reason
+ * into the document refusal it already means. Nothing else may throw across this boundary.
+ */
+export class UnoModuleRefusalSignal extends Error {
+  readonly reason: UnoModuleRefusal;
+  constructor(reason: UnoModuleRefusal) {
+    super(reason);
+    this.name = "UnoModuleRefusalSignal";
+    this.reason = reason;
+  }
+}
+
+/**
+ * The bounded numeric caps a capability may consult.
+ *
+ * These are the document's own caps, projected so a capability never imports the reader that dispatches to it. A
+ * capability may not define a bound; it reads the one the document already publishes.
+ */
+export interface UnoModuleLimits {
+  readonly labelCodePoints: number;
+  readonly textCodePoints: number;
+  readonly cardItems: number;
+  readonly cardTitleCodePoints: number;
+  readonly cardMetaCodePoints: number;
+  readonly cardTextCodePoints: number;
+  readonly mediaAltCodePoints: number;
+}
+
+/** One validated static outbound action: a plain label, an accepted destination and the closed optional variant. */
+export interface UnoModuleOutboundAction {
+  readonly label: string;
+  readonly href: string;
+  readonly variant?: UnoHeroActionVariant;
+}
+
+/** One authored section heading, with the level it claimed in the Page outline. */
+export interface UnoModuleHeading {
+  readonly heading?: string;
+  readonly level?: 2 | 3 | 4 | 5 | 6;
+}
+
+/**
+ * The document's own authored-content readers, narrowed for capability use.
+ *
+ * WHY THESE ARE PASSED IN. Reading bounded text, Markdown, owned assets and static actions is a *document*
+ * responsibility — one implementation, one set of refusal reasons, one definition of "safe". A capability composes
+ * them through this surface instead of importing the reader, so the dependency still runs reader → contract ←
+ * capability and no rule is duplicated. Every reader either returns the value (or `undefined` when the property is
+ * absent) or throws `UnoModuleRefusalSignal`.
+ */
+export interface UnoModuleAuthoredReaders {
+  /** True when the record carries exactly the required keys and only the declared optional ones. */
+  readonly hasExactlyKeys: (
+    record: Readonly<Record<string, unknown>>,
+    required: readonly string[],
+    optional: readonly string[],
+  ) => boolean;
+  /** A plain own-data view of an untrusted object, or `null` when it is not a plain record. */
+  readonly readPlainData: (value: unknown) => Readonly<Record<string, unknown>> | null;
+  /** One bounded, safe plain text at the given cap; `allowEmpty` is true only where an empty value is meaningful. */
+  readonly readText: (
+    value: unknown,
+    maxCodePoints: number,
+    allowNewlines: boolean,
+    allowEmpty?: boolean,
+  ) => string;
+  /** One bounded, safe, well-formed Markdown-capable field in its plain form. */
+  readonly readMarkdownCapableText: (value: unknown, maxCodePoints: number, allowNewlines: boolean) => string;
+  /** The same field, or `undefined` when it is absent. */
+  readonly optionalMarkdownCapableText: (
+    value: unknown,
+    maxCodePoints: number,
+    allowNewlines: boolean,
+  ) => string | undefined;
+  /** A field declared as Markdown (`true`), refused when declared any other way. */
+  readonly readMarkdownFlag: (value: unknown) => true | undefined;
+  /** One field parsed by the document's single family-Markdown reader. */
+  readonly readFamilyMarkdown: (value: unknown, codePointLimit: number, allowNewlines?: boolean) => string;
+  /** One authored owned-asset reference for the given purpose. */
+  readonly readOwnedAsset: (value: unknown, purpose: UnoOwnedMediaPurpose) => UnoOwnedAssetRef;
+  /** One authored static outbound action (`https`/`mailto` only). */
+  readonly readOutboundAction: (value: unknown) => UnoModuleOutboundAction;
+  /**
+   * One optional authored section heading, claiming its level in the Page outline.
+   *
+   * The outline rule (`lastHeadingLevel + 1`) is the document's, not the module's: a module asks for a level and the
+   * walker accepts or refuses it. `level` is required exactly when a heading is authored.
+   */
+  readonly readHeading: (props: Readonly<Record<string, unknown>>) => UnoModuleHeading;
+  /** The closed optional section surface. */
+  readonly readSurface: (value: unknown) => UnoSectionSurface | undefined;
+  /** The closed optional column intent of a whole-section list. */
+  readonly readGalleryColumns: (value: unknown) => 2 | 3 | 4 | undefined;
+  /** The grid item semantics, including the grid-only `list`. */
+  readonly readGridItemSemantics: (
+    value: unknown,
+  ) => UnoGridItemSemantics | UnoGridListSemantics | undefined;
+  /** A two-column ratio, refused on any other column count. */
+  readonly readGridRatio: (columns: 1 | 2 | 3 | 4, value: unknown) => UnoGridRatio | undefined;
+  /** The document's own caps. */
+  readonly limits: UnoModuleLimits;
+}
 
 /**
  * The narrow context a props reader may use, and the whole of it.
  *
- * Everything is a *recording* callback or a bounded number: a reader can declare that its props reference a section id,
- * an application link or an asset, and the document walker decides what that means. A reader cannot read another node,
- * cannot see the request, cannot see the Site and cannot mutate the document.
+ * Everything is a *recording* callback, a bounded number or one of the document's own readers: a reader can declare
+ * that its props reference a section id, an application link or an asset, and the document walker decides what that
+ * means. A reader cannot read another node, cannot see the request, cannot see the Site and cannot mutate the document.
  */
 export interface UnoModuleReadContext {
   /** The maximum number of code points a single text field may carry in this position. */
@@ -38,16 +176,38 @@ export interface UnoModuleReadContext {
   readonly requireApplicationLink: (linkId: string) => void;
   /** Declare that this module's props reference an owned asset. */
   readonly requireAsset: (assetPath: string) => void;
+  /** The document's authored-content readers. */
+  readonly authored: UnoModuleAuthoredReaders;
 }
 
 /** What a module declares about its own subtree, so the walker enforces it instead of the module doing so. */
 export type UnoModuleChildPolicy =
   /** The module owns its content and must not declare children. */
   | { readonly kind: "none" }
-  /** The module must declare children, and they are read by the walker. */
-  | { readonly kind: "required" }
-  /** The module may declare children, and they are read by the walker. */
-  | { readonly kind: "optional" };
+  /**
+   * The module must declare children, and they are read by the walker between `min` and `max` inclusive.
+   * The bounds are the module's own; an absent bound is the document's layout bound.
+   */
+  | { readonly kind: "required"; readonly min?: number; readonly max?: number }
+  /** The module may declare children, within the same bounds. */
+  | { readonly kind: "optional"; readonly min?: number; readonly max?: number };
+
+/**
+ * The child policy, or a plan that resolves it from the authored props record.
+ *
+ * A plan exists for a capability whose *variant* decides the subtree: `layout.grid` requires typed children in its
+ * ordinary form and owns its content in its cards and features forms, and the walker has to know which before it reads
+ * children. The plan is structural only — it decides which key set the node must satisfy, never whether a document is
+ * acceptable, because every field it looks at is validated immediately afterwards.
+ */
+export type UnoModuleChildren =
+  | UnoModuleChildPolicy
+  | ((rawProps: unknown) => UnoModuleChildPolicy);
+
+/** One props read: the validated props, or one closed refusal. */
+export type UnoModulePropsReading<Props> =
+  | { readonly ok: true; readonly props: Props }
+  | { readonly ok: false; readonly reason: UnoModuleRefusal };
 
 /** One capability's operational contract. */
 export interface UnoModuleContract<Props = unknown> {
@@ -55,17 +215,43 @@ export interface UnoModuleContract<Props = unknown> {
   readonly id: string;
   /** The contract version this implementation was written against. */
   readonly contract: typeof UNO_MODULE_CONTRACT_VERSION;
-  /** The subtree rule the walker enforces. */
-  readonly children: UnoModuleChildPolicy;
+  /** The subtree rule the walker enforces, or the plan that resolves it from the authored props. */
+  readonly children: UnoModuleChildren;
   /**
    * Validate one untrusted `props` value.
    *
-   * Returns the validated props the reader keeps, or `null` when the value is refused. A `null` is a refusal, not an
-   * empty value: there is no path from a refused module to a rendered one.
+   * Returns the validated props the reader keeps, or one closed refusal. A refusal is not an empty value: there is no
+   * path from a refused module to a rendered one.
    */
-  readonly readProps: (input: unknown, context: UnoModuleReadContext) => Props | null;
+  readonly readProps: (
+    input: unknown,
+    context: UnoModuleReadContext,
+  ) => UnoModulePropsReading<Props>;
   /** Modules that must be registered for this one to be meaningful. Declared, never inferred. */
   readonly requires?: readonly string[];
+}
+
+/** True when a bounded child policy carries usable bounds. */
+function hasUsableBounds(policy: Extract<UnoModuleChildPolicy, { kind: "required" | "optional" }>): boolean {
+  const min = policy.min ?? 1;
+  const max = policy.max ?? Number.POSITIVE_INFINITY;
+  return Number.isInteger(min) && Number.isInteger(max) && min >= 0 && max >= min;
+}
+
+/**
+ * Resolve a contract's child policy for one authored props value.
+ *
+ * A static policy is returned as-is; a plan is asked once, and its answer is normalised so a capability cannot leave
+ * the walker with a bound it does not implement: an unusable bound falls back to the document's own layout bound rather
+ * than widening a subtree.
+ */
+export function resolveUnoModuleChildren(
+  children: UnoModuleChildren,
+  rawProps: unknown,
+): UnoModuleChildPolicy {
+  const policy = typeof children === "function" ? children(rawProps) : children;
+  if (policy.kind === "none") return { kind: "none" };
+  return hasUsableBounds(policy) ? policy : { kind: policy.kind };
 }
 
 /** A closed refusal for a contract collection. */

@@ -46,6 +46,68 @@ export function readOptionalStackGap(value: unknown): UnoPrimitiveRead<UnoStackG
   return null;
 }
 
+/** The closed item semantics every layout may ask for; `list` is grid-only and is read separately. */
+export type UnoGridItemSemantics = "plain" | "article";
+
+/** The grid-only third item semantic: one native list with one `<li>` per authored child, in source order. */
+export type UnoGridListSemantics = "list";
+
+/** The closed two-column ratio of a grid; accepted only when `columns` is exactly 2. */
+export type UnoGridRatio = "equal" | "start-wide" | "end-wide";
+
+/** The closed presentation variants of one static outbound action. */
+export const UNO_HERO_ACTION_VARIANTS = ["primary", "secondary", "link"] as const;
+
+/** One of the three closed action variants. */
+export type UnoHeroActionVariant = (typeof UNO_HERO_ACTION_VARIANTS)[number];
+
+/** `plain`/`article`, or absent. `list` is not accepted here because only a grid may ask for it. */
+export function readOptionalGridSemantics(value: unknown): UnoPrimitiveRead<UnoGridItemSemantics> {
+  if (value === undefined) return undefined;
+  if (value === "plain" || value === "article") return value;
+  return null;
+}
+
+/** `plain`/`article`/`list`, or absent. Anything else is refused. */
+export function readOptionalGridItemSemantics(
+  value: unknown,
+): UnoPrimitiveRead<UnoGridItemSemantics | UnoGridListSemantics> {
+  if (value === undefined) return undefined;
+  if (value === "plain" || value === "article" || value === "list") return value;
+  return null;
+}
+
+/** A two-column ratio, or absent; any declared ratio on one, three or four columns is refused rather than ignored. */
+export function readOptionalGridRatio(
+  columns: 1 | 2 | 3 | 4,
+  value: unknown,
+): UnoPrimitiveRead<UnoGridRatio> {
+  if (value === undefined) return undefined;
+  if (columns !== 2) return null;
+  if (value === "equal" || value === "start-wide" || value === "end-wide") return value;
+  return null;
+}
+
+/** The closed column intents a whole-section list (cards, features) may ask for, or absent. */
+export function readOptionalGalleryColumns(value: unknown): UnoPrimitiveRead<2 | 3 | 4> {
+  if (value === undefined) return undefined;
+  if (value === 2 || value === 3 || value === 4) return value;
+  return null;
+}
+
+/** One of the three closed action variants, or absent. */
+export function readOptionalHeroActionVariant(value: unknown): UnoPrimitiveRead<UnoHeroActionVariant> {
+  if (value === undefined) return undefined;
+  if (typeof value !== "string") return null;
+  return (UNO_HERO_ACTION_VARIANTS as readonly string[]).includes(value) ? (value as UnoHeroActionVariant) : null;
+}
+
+/** `markdown` is the literal `true` or absent; a declared `false` is a crossed shape and is refused. */
+export function readOptionalMarkdownFlag(value: unknown): UnoPrimitiveRead<true> {
+  if (value === undefined) return undefined;
+  return value === true ? true : null;
+}
+
 /**
  * The closed key-set rule every capability's props obey: no undeclared key, and every required key present.
  * A key present with an `undefined` value still counts as present, because authored JSON cannot express `undefined`

@@ -13,7 +13,7 @@
  * reader error and never decides what an invalid document means for the caller.
  */
 
-import { UNO_MODULE_CONTRACT_VERSION, type UnoModuleContract } from "../module-contract";
+import { UNO_MODULE_CONTRACT_VERSION, type UnoModuleContract, type UnoModulePropsReading } from "../module-contract";
 import {
   hasExactlyKeys,
   readOptionalSectionPosition,
@@ -75,5 +75,8 @@ export const LAYOUT_STACK_CAPABILITY = Object.freeze({
   id: "layout.stack" as const,
   contract: UNO_MODULE_CONTRACT_VERSION,
   children: Object.freeze({ kind: "required" as const }),
-  readProps: readLayoutStackProps,
+  readProps: (input: unknown): UnoModulePropsReading<UnoLayoutStackPropsShape> => {
+    const props = readLayoutStackProps(input);
+    return props === null ? { ok: false, reason: "document:invalid-props" } : { ok: true, props };
+  },
 } satisfies UnoModuleContract<UnoLayoutStackPropsShape>);

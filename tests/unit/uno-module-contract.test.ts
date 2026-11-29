@@ -12,15 +12,66 @@ import {
   collectUnoModuleContracts,
   contractFor,
   isUnoContractId,
+  resolveUnoModuleChildren,
   type UnoModuleContract,
   type UnoModuleReadContext,
 } from "../../src/core/modules/module-contract";
 
+/** The narrowest context: no recordable reference, no authored reader, and the document's caps as numbers only. */
 const context: UnoModuleReadContext = {
   textLimit: 64,
   requireSectionTarget: () => undefined,
   requireApplicationLink: () => undefined,
   requireAsset: () => undefined,
+  authored: {
+    hasExactlyKeys: () => false,
+    readPlainData: () => null,
+    readText: () => {
+      throw new Error("no authored readers in this exercise");
+    },
+    readMarkdownCapableText: () => {
+      throw new Error("no authored readers in this exercise");
+    },
+    optionalMarkdownCapableText: () => {
+      throw new Error("no authored readers in this exercise");
+    },
+    readMarkdownFlag: () => {
+      throw new Error("no authored readers in this exercise");
+    },
+    readFamilyMarkdown: () => {
+      throw new Error("no authored readers in this exercise");
+    },
+    readOwnedAsset: () => {
+      throw new Error("no authored readers in this exercise");
+    },
+    readOutboundAction: () => {
+      throw new Error("no authored readers in this exercise");
+    },
+    readHeading: () => {
+      throw new Error("no authored readers in this exercise");
+    },
+    readSurface: () => {
+      throw new Error("no authored readers in this exercise");
+    },
+    readGalleryColumns: () => {
+      throw new Error("no authored readers in this exercise");
+    },
+    readGridItemSemantics: () => {
+      throw new Error("no authored readers in this exercise");
+    },
+    readGridRatio: () => {
+      throw new Error("no authored readers in this exercise");
+    },
+    limits: {
+      labelCodePoints: 64,
+      textCodePoints: 64,
+      cardItems: 1,
+      cardTitleCodePoints: 64,
+      cardMetaCodePoints: 64,
+      cardTextCodePoints: 64,
+      mediaAltCodePoints: 64,
+    },
+  },
 };
 
 const contract = (overrides: Partial<UnoModuleContract> = {}): UnoModuleContract =>
@@ -29,7 +80,9 @@ const contract = (overrides: Partial<UnoModuleContract> = {}): UnoModuleContract
     contract: UNO_MODULE_CONTRACT_VERSION,
     children: { kind: "none" as const },
     readProps: (input: unknown) =>
-      typeof input === "object" && input !== null ? (input as Record<string, unknown>) : null,
+      typeof input === "object" && input !== null
+        ? { ok: true as const, props: input as Record<string, unknown> }
+        : { ok: false as const, reason: "document:invalid-props" as const },
     ...overrides,
   });
 
@@ -52,7 +105,7 @@ describe("the module contract", () => {
 
   it("refuses an invalid id, an incompatible version, a duplicate and a missing dependency", () => {
     expect(collectUnoModuleContracts([contract({ id: "notice" })])).toEqual({ ok: false, reason: "contract:invalid-id" });
-    expect(collectUnoModuleContracts([contract({ contract: 2 as typeof UNO_MODULE_CONTRACT_VERSION })])).toEqual({
+    expect(collectUnoModuleContracts([contract({ contract: 3 as unknown as typeof UNO_MODULE_CONTRACT_VERSION })])).toEqual({
       ok: false,
       reason: "contract:incompatible-version",
     });
@@ -80,10 +133,30 @@ describe("the module contract", () => {
     expect(collectUnoModuleContracts(many)).toEqual({ ok: false, reason: "contract:too-many" });
   });
 
-  it("gives a module no authority: its reader returns props or nothing", () => {
+  it("gives a module no authority: its reader answers with props or one closed refusal", () => {
     const notice = contract();
-    expect(notice.readProps({ text: "hello" }, context)).toEqual({ text: "hello" });
-    expect(notice.readProps(null, context)).toBeNull();
-    expect(notice.readProps("hello", context)).toBeNull();
+    expect(notice.readProps({ text: "hello" }, context)).toEqual({ ok: true, props: { text: "hello" } });
+    // A refusal is one literal of the closed vocabulary, never a caller value and never an empty props object.
+    expect(notice.readProps(null, context)).toEqual({ ok: false, reason: "document:invalid-props" });
+    expect(notice.readProps("hello", context)).toEqual({ ok: false, reason: "document:invalid-props" });
+  });
+
+  it("resolves a static child policy and a plan, and normalises an unusable bound", () => {
+    // A static policy answers the same way for every authored value.
+    expect(resolveUnoModuleChildren({ kind: "required" }, { anything: true })).toEqual({ kind: "required" });
+    // A plan decides from the authored props: content that owns itself declares no children.
+    const plan = (raw: unknown) =>
+      typeof raw === "object" && raw !== null && "card" in raw
+        ? ({ kind: "none" } as const)
+        : ({ kind: "required" } as const);
+    expect(resolveUnoModuleChildren(plan, { card: 1 })).toEqual({ kind: "none" });
+    expect(resolveUnoModuleChildren(plan, {})).toEqual({ kind: "required" });
+    // A capability cannot widen a subtree with a bound the walker cannot read.
+    expect(resolveUnoModuleChildren({ kind: "required", min: 4, max: 2 }, {})).toEqual({ kind: "required" });
+    expect(resolveUnoModuleChildren({ kind: "optional", min: 0, max: 3 }, {})).toEqual({
+      kind: "optional",
+      min: 0,
+      max: 3,
+    });
   });
 });

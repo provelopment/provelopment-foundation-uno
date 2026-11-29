@@ -263,8 +263,10 @@ export const CORE_AUTHORED_FILES = Object.freeze([
   'src/core/modules/builtin/layout-stack.ts',
   'src/core/modules/capability-registry.ts',
   'src/core/modules/module-contract.ts',
+  'src/core/modules/builtin/layout-grid.ts',
   'src/core/modules/module-registry.ts',
   'src/core/modules/page-capabilities.ts',
+  'src/core/modules/builtin/verification-notice.ts',
   'src/core/modules/props-primitives.ts',
   'src/core/page-authoring-policy.ts',
   'src/core/page-content.ts',
@@ -1529,6 +1531,7 @@ test('the U03 fixture transaction is used only by the sanctioned test runner', (
     'scripts/verify-u04-22-module-consent.mjs',
     'scripts/verify-u04-cards-native.mjs',
     'scripts/verify-u04-json-slice.mjs',
+  'scripts/verify-u04-module-extension.mjs',
     'tests/deployment/u03-fixture-transaction.test.mjs',
     'tests/deployment/u04-json-slice.test.mjs',
   ]);
@@ -1680,17 +1683,34 @@ test("the U04 slice declares exactly the twenty-two renderable IDs and implement
     "interaction.contact",
   ]);
 
-  // Compare multisets rather than membership: duplicates cannot compensate for missing paths.
-  const legacy = ids.filter((id) => id !== "layout.stack").sort();
+  // Compare multisets rather than membership: duplicates cannot compensate for missing paths, and every ID must have
+  // exactly one implementation path — its registered binding, or its explicit legacy branch.
+  const legacy = ids.filter((id) => id !== "layout.stack" && id !== "layout.grid").sort();
+  const registered = ["layout.grid", "layout.stack"];
   const captures = (source, pattern) => [...source.matchAll(pattern)].map((match) => match[1]).sort();
   assert.deepEqual(captures(renderer, /case\s+["']([^"']+)["']\s*:/gu), legacy);
   assert.deepEqual(captures(contract, /moduleName\s*===\s*["']([^"']+)["']/gu), legacy);
   const bindings = stripComments(doc("src/components/uno-page-module-bindings.tsx"));
-  assert.deepEqual(captures(bindings, /^\s*["']([^"']+)["']\s*:/gmu), ["layout.stack"]);
+  assert.deepEqual(captures(bindings, /^\s*["']([^"']+)["']\s*:/gmu), [
+    // The verification capability lives in the reserved extension namespace, so it can never widen the vocabulary.
+    "extension.notice",
+    ...registered,
+  ]);
   const catalog = stripComments(doc("src/core/modules/page-capabilities.ts"));
-  assert.match(catalog, /const implementations = Object\.freeze\(\[LAYOUT_STACK_CAPABILITY\] as const\)/u);
+  // The catalog's implementation tuple names each migrated capability exactly once, and it is the only file that may
+  // attach an implementation to an id.
+  const pageImplementations =
+    /PAGE_IMPLEMENTATIONS = Object\.freeze\(\[([\s\S]*?)\] as const\)/u.exec(catalog)?.[1] ?? "";
+  assert.deepEqual(captures(pageImplementations, /(LAYOUT_[A-Z_]+_CAPABILITY)/gu), [
+    "LAYOUT_GRID_CAPABILITY",
+    "LAYOUT_STACK_CAPABILITY",
+  ]);
   const stack = stripComments(doc("src/core/modules/builtin/layout-stack.ts"));
   assert.deepEqual(captures(stack, /\bid:\s*"([^"]+)"/gu), ["layout.stack"]);
+  const grid = stripComments(doc("src/core/modules/builtin/layout-grid.ts"));
+  assert.deepEqual(captures(grid, /\bid:\s*"([^"]+)"/gu), ["layout.grid"]);
+  // The synthetic capability is bound but never catalogued, and its id is not one of the approved twenty-two.
+  assert.equal(ids.includes("extension.notice"), false, "an extension id may never be a renderable capability id");
 
   // Every one of the 22 registry IDs stays immutable and the eleven unimplemented ones stay unrenderable.
   const registry = stripComments(doc("src/core/modules/capability-registry.ts"));
