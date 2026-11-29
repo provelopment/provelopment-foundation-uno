@@ -43,7 +43,21 @@ const UNO_MEDIA_ZONE_INPUTS = [
   './public/_uno-generated/**/*',
 ];
 
+/**
+ * The verification composition inputs (`U02`, registry inversion step 3).
+ *
+ * These are **build** inputs, not operational controls: Next inlines the two literals into the server bundle, so a running
+ * deployment cannot change which capabilities its build composes. A production build, where both variables are unset,
+ * composes no extension at all — the approved twenty-two and nothing else. `scripts/verify-u04-module-extension.mjs`
+ * builds a verification artifact by setting them, and proves the same production composition path serves it.
+ */
+const UNO_VERIFICATION_COMPOSITION = {
+  UNO_BUILD_VERIFICATION_EXTENSIONS: process.env.UNO_VERIFICATION_EXTENSIONS ?? '',
+  UNO_BUILD_VERIFICATION_DISABLED: process.env.UNO_VERIFICATION_DISABLED ?? '',
+};
+
 const nextConfig: NextConfig = {
+  env: UNO_VERIFICATION_COMPOSITION,
   devIndicators: false,
   experimental: {
     globalNotFound: true,

@@ -6,6 +6,8 @@
  */
 import { describe, expect, it } from "vitest";
 
+import { UNO_PAGE_DOCUMENT_LIMITS } from "../../src/core/modules/document-limits";
+
 import {
   UNO_MODULE_CONTRACT_LIMIT,
   UNO_MODULE_CONTRACT_VERSION,
@@ -26,6 +28,9 @@ const context: UnoModuleReadContext = {
   authored: {
     hasExactlyKeys: () => false,
     readPlainData: () => null,
+    readArrayItem: () => {
+      throw new Error("no authored readers in this exercise");
+    },
     readText: () => {
       throw new Error("no authored readers in this exercise");
     },
@@ -47,6 +52,9 @@ const context: UnoModuleReadContext = {
     readOutboundAction: () => {
       throw new Error("no authored readers in this exercise");
     },
+    claimHeadingLevel: () => {
+      throw new Error("no authored readers in this exercise");
+    },
     readHeading: () => {
       throw new Error("no authored readers in this exercise");
     },
@@ -62,15 +70,23 @@ const context: UnoModuleReadContext = {
     readGridRatio: () => {
       throw new Error("no authored readers in this exercise");
     },
-    limits: {
-      labelCodePoints: 64,
-      textCodePoints: 64,
-      cardItems: 1,
-      cardTitleCodePoints: 64,
-      cardMetaCodePoints: 64,
-      cardTextCodePoints: 64,
-      mediaAltCodePoints: 64,
+    optionalText: () => {
+      throw new Error("no authored readers in this exercise");
     },
+    readAlign: () => {
+      throw new Error("no authored readers in this exercise");
+    },
+    readHeroActions: () => {
+      throw new Error("no authored readers in this exercise");
+    },
+    readContentActions: () => {
+      throw new Error("no authored readers in this exercise");
+    },
+    readApplicationLinkId: () => {
+      throw new Error("no authored readers in this exercise");
+    },
+    isSectionId: (value: unknown): value is string => typeof value === "string",
+    limits: UNO_PAGE_DOCUMENT_LIMITS,
   },
 };
 

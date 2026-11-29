@@ -108,6 +108,41 @@ export function readOptionalMarkdownFlag(value: unknown): UnoPrimitiveRead<true>
   return value === true ? true : null;
 }
 
+/** The two closed section alignments. */
+export type UnoSectionAlign = "start" | "center";
+
+/** `start` or `center`, or absent. Anything else is refused. */
+export function readOptionalSectionAlign(value: unknown): UnoPrimitiveRead<UnoSectionAlign> {
+  if (value === undefined) return undefined;
+  if (value === "start" || value === "center") return value;
+  return null;
+}
+
+/** The one authored section identifier shape: a lowercase, hyphenated, bounded slug. */
+export const UNO_SECTION_ID_PATTERN = /^[a-z][a-z0-9-]{0,47}$/u;
+
+/** True when the value is a section identifier this contract can address. */
+export function isSectionId(value: unknown): value is string {
+  return typeof value === "string" && UNO_SECTION_ID_PATTERN.test(value);
+}
+
+/**
+ * The one authored application-link identity: a bounded lowercase slug.
+ *
+ * It names a declaration inside the document; it is never a URL, a host, a scheme, a key or a resolver.
+ */
+export const UNO_APPLICATION_LINK_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
+
+/** True when the value is an application-link identity this contract can resolve declaratively. */
+export function isApplicationLinkId(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= 64 &&
+    UNO_APPLICATION_LINK_ID_PATTERN.test(value)
+  );
+}
+
 /**
  * The closed key-set rule every capability's props obey: no undeclared key, and every required key present.
  * A key present with an `undefined` value still counts as present, because authored JSON cannot express `undefined`

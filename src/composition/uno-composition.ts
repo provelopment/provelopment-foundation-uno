@@ -21,7 +21,10 @@ import { composeUnoPageExtensions } from "./uno-page-extensions";
  * the renderer consult.
  */
 export function createUnoComposition(): UnoModuleRegistry {
-  composeUnoPageExtensions();
+  composeUnoPageExtensions(
+    process.env.UNO_BUILD_VERIFICATION_EXTENSIONS ?? "",
+    process.env.UNO_BUILD_VERIFICATION_DISABLED ?? "",
+  );
   return pageModuleRegistry();
 }
 

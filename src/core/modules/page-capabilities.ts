@@ -17,7 +17,17 @@
  * lifecycle as a catalogued one, and it disappears from the build when no composition asks for it.
  */
 import { CAPABILITY_IDS } from "./capability-registry";
+import { CONTENT_ACTIONS_CAPABILITY } from "./builtin/content-actions";
+import { CONTENT_HEADING_CAPABILITY } from "./builtin/content-heading";
+import { CONTENT_HERO_CAPABILITY } from "./builtin/content-hero";
+import { CONTENT_PRICING_CAPABILITY } from "./builtin/content-pricing";
+import { CONTENT_PROSE_CAPABILITY } from "./builtin/content-prose";
+import { CONTENT_STATS_CAPABILITY } from "./builtin/content-stats";
+import { CONTENT_TESTIMONIALS_CAPABILITY } from "./builtin/content-testimonials";
+import { CONTENT_TIMELINE_CAPABILITY } from "./builtin/content-timeline";
+import { LAYOUT_BENTO_CAPABILITY } from "./builtin/layout-bento";
 import { LAYOUT_GRID_CAPABILITY } from "./builtin/layout-grid";
+import { LAYOUT_LAYERS_CAPABILITY } from "./builtin/layout-layers";
 import { LAYOUT_STACK_CAPABILITY } from "./builtin/layout-stack";
 import {
   UNO_MODULE_CONTRACT_VERSION,
@@ -30,12 +40,25 @@ import { createUnoModuleRegistry, type UnoModuleRegistry } from "./module-regist
 const PAGE_IMPLEMENTATIONS = Object.freeze([
   LAYOUT_STACK_CAPABILITY,
   LAYOUT_GRID_CAPABILITY,
+  LAYOUT_BENTO_CAPABILITY,
+  LAYOUT_LAYERS_CAPABILITY,
+  CONTENT_HEADING_CAPABILITY,
+  CONTENT_PROSE_CAPABILITY,
+  CONTENT_ACTIONS_CAPABILITY,
+  CONTENT_HERO_CAPABILITY,
+  CONTENT_STATS_CAPABILITY,
+  CONTENT_TESTIMONIALS_CAPABILITY,
+  CONTENT_PRICING_CAPABILITY,
+  CONTENT_TIMELINE_CAPABILITY,
 ] as const);
 
 /** The catalogued capability ids: dispatched by contract, never by a legacy branch. */
 export const PAGE_CAPABILITY_IDS: readonly string[] = Object.freeze(
   PAGE_IMPLEMENTATIONS.map((implementation) => implementation.id),
 );
+
+/** The catalogued id union, so a consumer can narrow on exactly the ids this build dispatches by contract. */
+export type PageCapabilityId = (typeof PAGE_IMPLEMENTATIONS)[number]["id"];
 
 /** The reserved namespace an extension capability id must use. */
 export const PAGE_EXTENSION_PREFIX = "extension." as const;

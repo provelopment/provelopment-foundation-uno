@@ -38,14 +38,20 @@
 import { readUnoOwnedAssetRef, type UnoOwnedAssetRef, type UnoOwnedMediaPurpose } from "./assets/uno-owned-media";
 import { isUnoVideoProvider, readUnoVideoEmbed, type UnoVideoProvider } from "./video/uno-video-embeds";
 import { isCapabilityId } from "./modules/capability-registry";
-import { UNO_HERO_ACTION_VARIANTS } from "./modules/props-primitives";
+import {
+  UNO_APPLICATION_LINK_ID_PATTERN,
+  UNO_HERO_ACTION_VARIANTS,
+  UNO_SECTION_ID_PATTERN,
+  isSectionId,
+  readOptionalSectionAlign,
+} from "./modules/props-primitives";
 import type {
   UnoGridItemSemantics,
   UnoGridListSemantics,
   UnoGridRatio,
   UnoHeroActionVariant,
+  UnoSectionAlign,
 } from "./modules/props-primitives";
-import { isPageRoutePath } from "./page-route-path";
 import { classifyAuthorDestination } from "./safe-author-url";
 
 /** The only document version this build accepts. An unknown version refuses; it is never upgraded. */
@@ -64,10 +70,22 @@ import {
   resolveUnoModuleChildren,
   UnoModuleRefusalSignal,
   type UnoModuleAuthoredReaders,
+  type UnoModuleContentAction,
+  type UnoModuleHeroAction,
   type UnoModulePropsReading,
   type UnoModuleReadContext,
   type UnoModuleRefusal,
 } from "./modules/module-contract";
+import type { UnoContentActionsProps } from "./modules/builtin/content-actions";
+import type { UnoContentHeadingProps } from "./modules/builtin/content-heading";
+import type { UnoContentHeroProps } from "./modules/builtin/content-hero";
+import type { UnoContentPricingProps } from "./modules/builtin/content-pricing";
+import type { UnoContentProseProps } from "./modules/builtin/content-prose";
+import type { UnoContentStatsProps } from "./modules/builtin/content-stats";
+import type { UnoContentTestimonialsProps } from "./modules/builtin/content-testimonials";
+import type { UnoContentTimelineProps } from "./modules/builtin/content-timeline";
+import type { UnoLayoutBentoProps } from "./modules/builtin/layout-bento";
+import type { UnoLayoutLayersProps } from "./modules/builtin/layout-layers";
 import type {
   UnoLayoutCardShape,
   UnoLayoutFeatureShape,
@@ -113,85 +131,10 @@ export const UNO_RENDERABLE_MODULES = Object.freeze([
 /** One renderable module ID of this slice. */
 export type UnoRenderableModule = (typeof UNO_RENDERABLE_MODULES)[number];
 
-/**
- * The documented caps of this contract. Every one is a limit that **refuses**, never a truncation.
- *
- * `titleCodePoints` and `descriptionCodePoints` restate the bounds the accepted Page-header projector already
- * enforces, so a JSON Page can never pass one projection and fail the other.
- */
-export const UNO_PAGE_DOCUMENT_LIMITS = Object.freeze({
-  sourceBytes: 64 * 1024,
-  sections: 32,
-  nodes: 128,
-  depth: 4,
-  layoutChildren: 8,
-  textCodePoints: 4000,
-  titleCodePoints: 160,
-  descriptionCodePoints: 320,
-  actionItems: 8,
-  labelCodePoints: 160,
-  heroActions: 3,
-  statItems: 6,
-  testimonialItems: 6,
-  statValueCodePoints: 48,
-  statDetailCodePoints: 320,
-  pricingItems: 6,
-  priceAmountCodePoints: 64,
-  priceUnitCodePoints: 64,
-  pricingDescriptionCodePoints: 320,
-  timelineItems: 12,
-  timelineTitleCodePoints: 160,
-  timelineDescriptionCodePoints: 320,
-  timelineDateLabelCodePoints: 120,
-  /** `layout.layers` and `design.motion` accept 2–4 and 1–4 children respectively. */
-  layerChildren: 4,
-  motionChildren: 4,
-  /** `interaction.tabs`, `interaction.accordion` and `interaction.modal` child bounds. */
-  tabChildren: 6,
-  accordionChildren: 8,
-  /**
-   * `UNO-WO-118 / R01`: the donor's own 24-item `faq` ceiling. It is **not** an accordion bound — the ordinary 1–8 group
-   * bound above stays exactly as it was, and an authored FAQ beyond eight entries is composed as consecutive ordinary groups.
-   */
-  faqItems: 24,
-  /** `media.gallery` and `media.carousel` item bounds. */
-  galleryItems: 12,
-  carouselItems: 8,
-  /**
-   * `UNO-WO-121 / R01`: the donor Gallery's own 1–24 item ceiling, adopted **only** by the closed opt-in list representation
-   * of `media.gallery`. The ordinary native gallery keeps its `galleryItems` (12) bound and its 2-item floor exactly, and an
-   * ordinary `media.carousel` keeps its 2–8 bound.
-   */
-  galleryListItems: 24,
-  /**
-   * `UNO-WO-122 / R03`: the donor Cards family's own bounds, adopted **only** by the native, closed opt-in text-only cards
-   * representation of `layout.grid`. The donor allows 1–24 cards, a 160-code-point title, a 120-code-point meta line and a
-   * 4,000-code-point Markdown body and lede. The ordinary `layout.grid` keeps its 1–8 child bound, and no other module's bound
-   * moves.
-   */
-  cardItems: 24,
-  cardTitleCodePoints: 160,
-  cardMetaCodePoints: 120,
-  cardTextCodePoints: 4000,
-  mediaAltCodePoints: 320,
-  mediaCaptionCodePoints: 320,
-  /**
-   * `UNO-WO-120 / R01`: the donor's own Markdown caption bound for `media.image`. The **native plain caption keeps its
-   * `mediaCaptionCodePoints` (320) bound untouched** — only a caption explicitly declared as Markdown is read at this
-   * donor limit, so adopting the donor's 4,000 admits no wider contract anywhere else.
-   *
-   * `UNO-WO-120 / R02`: every donor-supported caption is representable through 4,000 code points, including **unformatted**
-   * text, because the adapter declares any caption above the native bound through this same accepted Markdown-capable form
-   * rather than padding it, wrapping it or formatting it to fit. The unflagged bound, and every unrelated caption limit,
-   * stay exactly where they were.
-   */
-  mediaCaptionMarkdownCodePoints: 4000,
-  watermarkTextCodePoints: 160,
-  contactDescriptionCodePoints: 400,
-  sectionIdLength: 48,
-  jsonDepth: 16,
-  jsonNodes: 2048,
-});
+import { UNO_PAGE_DOCUMENT_LIMITS } from "./modules/document-limits";
+
+/** The document's own caps, re-exported so existing callers keep one import site. */
+export { UNO_PAGE_DOCUMENT_LIMITS };
 
 /** The two declared visibility intents a selected JSON source may carry. Default is `public`. */
 export type UnoPageVisibility = "public" | "unlisted";
@@ -311,14 +254,11 @@ export function isUnoLayoutGridCards(props: UnoLayoutGridAlternative): props is 
   return Object.prototype.hasOwnProperty.call(props, "cards");
 }
 
-/** `content.heading` props: text plus an explicit level that can never be the Page `h1`. */
-export interface UnoContentHeadingProps {
-  readonly text: string;
-  readonly level: 2 | 3 | 4 | 5 | 6;
-}
+/** `content.heading` props, owned by the capability implementation. */
+export type { UnoContentHeadingProps } from "./modules/builtin/content-heading";
 
-/** The three closed callout tones of a `content.prose` callout. */
-export type UnoProseCalloutTone = "note" | "info" | "warning";
+/** The three closed callout tones, owned by the capability implementation. */
+export type { UnoProseCalloutTone } from "./modules/builtin/content-prose";
 
 /** One document-local application-link declaration: an opaque key only, never a URL and never a resolver. */
 export interface UnoApplicationLink {
@@ -326,68 +266,14 @@ export interface UnoApplicationLink {
   readonly key: string;
 }
 
-/**
- * One bounded entry of a `content.prose` list variant: a required label and optional detail, plus at most one closed
- * destination form.
- *
- * `UNO-WO-103 / R01`: `href` is an authored string the reader has already classified; `linkId` names a validated
- * document-local declaration and stays **inert** in a build without an authorised resolver. A site-local route intent is
- * not readable yet: it needs the server publication proof, so `route` remains refused rather than rendered as a guess.
- */
-export type UnoProseListItem =
-  | { readonly label: string; readonly detail?: string }
-  | { readonly label: string; readonly detail?: string; readonly href: string }
-  | { readonly label: string; readonly detail?: string; readonly linkId: string }
-  | { readonly label: string; readonly detail?: string; readonly routeTarget: string };
+/** One bounded prose list entry, owned by the capability implementation. */
+export type { UnoProseListItem } from "./modules/builtin/content-prose";
 
-/**
- * One bounded `content.prose` body: plain authored text, or — when `markdown` is the literal `true` — donor-authored
- * Markdown that `readUnoFamilyMarkdown` has already accepted.
- */
-export interface UnoContentProseBody {
-  readonly text: string;
-  readonly heading?: string;
-  readonly lede?: string;
-  readonly align?: UnoSectionAlign;
-  readonly surface?: UnoSectionSurface;
-  readonly markdown?: true;
-}
+/** One bounded prose body, owned by the capability implementation. */
+export type { UnoContentProseBody } from "./modules/builtin/content-prose";
 
-/**
- * `content.prose` props: the original inert plain text, or exactly one of four closed presentation variants.
- *
- * The legacy shape carries no `variant` key at all. Every variant is disjoint, bounded and rendered as React text or as
- * the accepted Markdown AST; none of them introduces raw HTML, a script, an asset or any authoring authority beyond the
- * classified `https`/`mailto` links Markdown already admits.
- */
-export type UnoContentProseProps =
-  | ({ readonly variant?: never } & UnoContentProseBody)
-  | ({
-      readonly variant: "callout";
-      readonly tone?: UnoProseCalloutTone;
-    } & UnoContentProseBody)
-  | {
-      readonly variant: "list";
-      readonly items: readonly UnoProseListItem[];
-      readonly ordered?: boolean;
-      /** `UNO-WO-102 / R01`: an authored Markdown-capable lede, rendered before the native list. */
-      readonly lede?: string;
-      readonly surface?: UnoSectionSurface;
-      /** Set only when at least one authored field is Markdown; then `lede`/`detail` are the accepted AST. */
-      readonly markdown?: true;
-    }
-  | {
-      readonly variant: "table";
-      readonly columns: readonly string[];
-      readonly rows: readonly (readonly string[])[];
-      readonly caption?: string;
-      /** `UNO-WO-102 / R01`: an authored Markdown-capable lede, rendered before the native table. */
-      readonly lede?: string;
-      readonly surface?: UnoSectionSurface;
-      /** Set only when the authored `caption` or `lede` is Markdown; cells always stay plain text. */
-      readonly markdown?: true;
-    }
-  | { readonly variant: "divider" };
+/** `content.prose` props, owned by the capability implementation. */
+export type { UnoContentProseProps } from "./modules/builtin/content-prose";
 
 
 /** One same-document action: a label and the exact `#<section-id>` destination it names. */
@@ -421,7 +307,7 @@ export interface UnoApplicationActionItem {
 }
 
 /** One entry of a stand-alone `content.actions` list: a fragment, a static outbound link, or an application reference. */
-export type UnoContentActionEntry = UnoActionItem | UnoOutboundActionItem | UnoApplicationActionItem;
+export type UnoContentActionEntry = UnoModuleContentAction;
 
 /**
  * `UNO-WO-112 / R01`: the three closed hero-action variants the donor authors, adopted as values.
@@ -438,164 +324,68 @@ export type { UnoHeroActionVariant } from "./modules/props-primitives";
  * admitted only through the unchanged safe-destination classifier, plus an optional closed variant. The two destination
  * forms are mutually exclusive: an entry that carried both, or neither, is a props refusal rather than a guess.
  */
-export type UnoHeroActionItem =
-  | (UnoActionItem & { readonly variant?: UnoHeroActionVariant })
-  | (UnoOutboundActionItem & { readonly variant?: UnoHeroActionVariant });
+/** One authored hero action, in the one shape the module contract publishes. */
+export type UnoHeroActionItem = UnoModuleHeroAction;
 
-/** `content.actions` props: one bounded list of same-document anchors and static outbound links. */
-export interface UnoContentActionsProps {
-  readonly items: readonly UnoContentActionEntry[];
-}
+/** `content.actions` props, owned by the capability implementation. */
+export type { UnoContentActionsProps } from "./modules/builtin/content-actions";
 
 /** The three closed section surfaces. Adopted as *values* from the audited Foundation schema (see the ledger). */
 export type UnoSectionSurface = "plain" | "muted" | "bordered";
 
-/** The two closed section alignments. */
-export type UnoSectionAlign = "start" | "center";
+/** The two closed section alignments, owned by the shared property primitives. */
+export type { UnoSectionAlign } from "./modules/props-primitives";
+
+/** `content.hero` props, owned by the capability implementation. */
+export type { UnoContentHeroProps } from "./modules/builtin/content-hero";
+
+/** One factual statistic, owned by the capability implementation. */
+export type { UnoStatItem } from "./modules/builtin/content-stats";
+
+/** `content.stats` props, owned by the capability implementation. */
+export type { UnoContentStatsProps } from "./modules/builtin/content-stats";
+
+/** One authored quotation, owned by the capability implementation. */
+export type { UnoTestimonialItem } from "./modules/builtin/content-testimonials";
+
+/** `content.testimonials` props, owned by the capability implementation. */
+export type { UnoContentTestimonialsProps } from "./modules/builtin/content-testimonials";
+
+/** The four closed bento tile spans, owned by the capability implementation. */
+export type { UnoBentoTileSpan } from "./modules/builtin/layout-bento";
+
+/** One bento tile, owned by the capability implementation. */
+export type { UnoBentoTile } from "./modules/builtin/layout-bento";
 
 /**
- * `content.hero` props: an optional eyebrow, at least one authored body field, closed styling and optional
- * same-document actions. A hero is content, not a publication declaration, and it never carries a heading level.
+ * `layout.bento` props, owned by the capability implementation.
  *
- * `UNO-WO-112 / R01`: `actions` admits the donor's static outbound form with its closed variant, and `markdown` is set
- * only by the adapter when one of the two Markdown-capable body fields actually authors Markdown.
+ * `tiles` is positional: it is the same length as `children` and its `sectionId` equals the id of the child at the same
+ * index, so a tile can never size a section that is not its own sibling. At least one span is non-`standard`, which is
+ * what distinguishes a genuine bento from `layout.grid`.
  */
-export interface UnoContentHeroProps {
-  readonly eyebrow?: string;
-  readonly lede?: string;
-  readonly support?: string;
-  readonly align?: UnoSectionAlign;
-  readonly surface?: UnoSectionSurface;
-  readonly actions?: readonly UnoHeroActionItem[];
-  readonly markdown?: true;
-}
+export type { UnoLayoutBentoProps } from "./modules/builtin/layout-bento";
 
-/** One factual statistic: a value, the label that names it, and optional bounded detail. */
-export interface UnoStatItem {
-  readonly value: string;
-  readonly label: string;
-  readonly detail?: string;
-}
+/** One authored price, owned by the capability implementation. */
+export type { UnoPricingItem } from "./modules/builtin/content-pricing";
 
-/**
- * `content.stats` props: 1–6 authored figures and an optional section heading. `level` is required exactly when a
- * heading is present, so a stray level can never imply a heading that does not exist.
- *
- * `UNO-WO-113 / R01`: `markdown` is the adapter's own switch for Markdown-capable item details, and `surface` is the
- * unchanged closed section surface the donor authors on this family.
- */
-export interface UnoContentStatsProps {
-  readonly items: readonly UnoStatItem[];
-  readonly heading?: string;
-  readonly level?: 2 | 3 | 4 | 5 | 6;
-  readonly surface?: UnoSectionSurface;
-  readonly markdown?: true;
-}
+/** `content.pricing` props, owned by the capability implementation. */
+export type { UnoContentPricingProps } from "./modules/builtin/content-pricing";
 
-/** One authored quotation with optional attribution and role. Absent fields stay absent; none is ever invented. */
-export interface UnoTestimonialItem {
-  readonly quote: string;
-  readonly attribution?: string;
-  readonly role?: string;
-}
+/** The three closed milestone states, owned by the capability implementation. */
+export type { UnoTimelineStatus } from "./modules/builtin/content-timeline";
 
-/** `content.testimonials` props: 1–6 bounded authored quotations. */
-export interface UnoContentTestimonialsProps {
-  readonly items: readonly UnoTestimonialItem[];
-  readonly align?: UnoSectionAlign;
-  readonly surface?: UnoSectionSurface;
-  /**
-   * `UNO-WO-117 / R01`: the closed Markdown switch for the quotation body. The donor `quote.body` is Markdown-capable, so
-   * a declared node carries Markdown the shared reader accepted and the renderer draws through the shared renderer; an
-   * undeclared node keeps the byte-identical escaped `<blockquote>`.
-   */
-  readonly markdown?: true;
-}
+/** One authored milestone, owned by the capability implementation. */
+export type { UnoTimelineItem } from "./modules/builtin/content-timeline";
 
-/**
- * The four closed bento tile spans. A span is a *named* sizing intent — `standard` 1×1, `wide` two columns,
- * `tall` two rows, `feature` two columns and two rows — never an authored pixel width, grid line or CSS string.
- */
-export type UnoBentoTileSpan = "standard" | "wide" | "tall" | "feature";
+/** `content.timeline` props, owned by the capability implementation. */
+export type { UnoContentTimelineProps } from "./modules/builtin/content-timeline";
 
-/** One bento tile: the exact child it sizes and the one closed span applied to that child. */
-export interface UnoBentoTile {
-  readonly sectionId: string;
-  readonly span: UnoBentoTileSpan;
-}
+/** The two closed `layout.layers` modes, owned by the capability implementation. */
+export type { UnoLayoutLayersMode as UnoLayerMode } from "./modules/builtin/layout-layers";
 
-/**
- * `layout.bento` props: a closed column count, an optional item semantic variant and one tile for every child.
- *
- * `tiles` is positional: it is the same length as `children` and its `sectionId` must equal the id of the child at
- * the same index, so a tile can never size a section that is not its own sibling. At least one span must be
- * non-`standard`, which is what distinguishes a genuine bento from `layout.grid`.
- */
-export interface UnoLayoutBentoProps {
-  readonly columns: 2 | 3 | 4;
-  readonly itemSemantics?: UnoGridItemSemantics;
-  readonly tiles: readonly UnoBentoTile[];
-}
-
-/**
- * One authored price: the label that names what is offered, the amount exactly as the author wrote it, and optional
- * unit and description. `amount` is inert authored text — this contract never parses, computes, converts or formats
- * a number, and therefore cannot invent a currency, a tax, a discount, a total or an offer.
- */
-export interface UnoPricingItem {
-  readonly label: string;
-  readonly amount: string;
-  readonly unit?: string;
-  readonly description?: string;
-  readonly featured?: boolean;
-}
-
-/** `content.pricing` props: 1–6 explicitly authored prices and an optional section heading. */
-export interface UnoContentPricingProps {
-  readonly items: readonly UnoPricingItem[];
-  readonly heading?: string;
-  readonly level?: 2 | 3 | 4 | 5 | 6;
-  readonly surface?: UnoSectionSurface;
-}
-
-/** The three closed author-declared milestone states. Uno never infers, schedules or advances one of them. */
-export type UnoTimelineStatus = "complete" | "current" | "upcoming";
-
-/** One authored milestone: a required title and optional bounded date label, description and declared status. */
-export interface UnoTimelineItem {
-  readonly title: string;
-  readonly description?: string;
-  readonly dateLabel?: string;
-  readonly status?: UnoTimelineStatus;
-}
-
-/**
- * `content.timeline` props: 1–12 ordered authored milestones and an optional section heading.
- *
- * `UNO-WO-114 / R01`: `markdown` is the adapter's own switch for Markdown-capable milestone descriptions, matching the
- * donor's `body: markdownTextSchema`. No status, date, icon or destination is ever manufactured from it.
- */
-export interface UnoContentTimelineProps {
-  readonly items: readonly UnoTimelineItem[];
-  readonly heading?: string;
-  readonly level?: 2 | 3 | 4 | 5 | 6;
-  readonly surface?: UnoSectionSurface;
-  /**
-   * `UNO-WO-080 / R01`: the donor renders each milestone title as a level-3 heading inside its native ordered list.
-   * Only the literal `3` is accepted, and only when it is authored; an absent value keeps the original `<p>` title.
-   */
-  readonly itemHeadingLevel?: 3;
-  readonly markdown?: true;
-}
-
-/** The two closed `layout.layers` modes. */
-export type UnoLayerMode = "stack" | "overlap";
-
-/** `layout.layers` props: a closed mode and an optional closed alignment. The children supply the layers. */
-export interface UnoLayoutLayersProps {
-  readonly mode: UnoLayerMode;
-  readonly align?: UnoSectionAlign;
-}
+/** `layout.layers` props, owned by the capability implementation. The children supply the layers. */
+export type { UnoLayoutLayersProps } from "./modules/builtin/layout-layers";
 
 /** One authored media item: the owned asset, its alternative text and an optional caption. */
 export interface UnoMediaItem {
@@ -1022,7 +812,7 @@ const DOCUMENT_REQUIRED_KEYS: readonly string[] = Object.freeze(["version", "tit
 const DOCUMENT_OPTIONAL_KEYS: readonly string[] = Object.freeze(["description", "visibility", "links"]);
 
 /** `UNO-WO-103 / R01`: one declaration id — a lowercase hyphenated content slug, at most 64 code points. */
-const APPLICATION_LINK_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
+const APPLICATION_LINK_ID_PATTERN = UNO_APPLICATION_LINK_ID_PATTERN;
 
 /** One declared opaque application key: lowercase ASCII words separated by a single dot or hyphen, at most 96. */
 const APPLICATION_LINK_KEY_PATTERN = /^[a-z0-9]+(?:[.-][a-z0-9]+)*$/u;
@@ -1045,7 +835,7 @@ const CHILD_BEARING_MODULES: readonly string[] = Object.freeze([
 const FORBIDDEN_KEYS: readonly string[] = Object.freeze(["__proto__", "constructor", "prototype"]);
 
 /** A lowercase, hyphenated section identifier. */
-const SECTION_ID = /^[a-z][a-z0-9-]{0,47}$/u;
+const SECTION_ID = UNO_SECTION_ID_PATTERN;
 
 /** One bounded refusal, used for every early exit. */
 function refuseDocument(reason: UnoPageDocumentRefusal): UnoPageDocumentResult {
@@ -1470,11 +1260,13 @@ function optionalHeroActionVariant(value: unknown): UnoHeroActionVariant | undef
   }
   return value as UnoHeroActionVariant;
 }
+
+/** The grid-only item semantics: the two shared ones plus `list`, which `layout.bento` never accepts. */
 /**
  * `UNO-WO-081 / R01`: one closed stand-alone `content.actions` list that accepts a strictly disjoint union.
  *
- * Each entry is exactly `{label,targetId}` — the unchanged same-document fragment, which still registers its target for
- * the existing target verification — or exactly `{label,href}`, whose destination must be classified by the unchanged
+ * Each entry is exactly `{label,targetId}` â€” the unchanged same-document fragment, which still registers its target for
+ * the existing target verification â€” or exactly `{label,href}`, whose destination must be classified by the unchanged
  * `classifyAuthorDestination` as precisely `mailto` or `https`. A superset, a mixed pair, an empty entry, a wrong
  * category, an encoded scheme or any other classifier refusal refuses the **whole** Page: no entry is ever dropped, no
  * `targetId` ever falls through to `href`, and no outbound entry invents a `state.targets` fact.
@@ -1531,16 +1323,6 @@ function readContentActions(value: unknown, state: WalkState): UnoContentActionE
   }
   return items;
 }
-
-
-
-function optionalGridSemantics(itemSemantics: unknown): UnoGridItemSemantics | undefined {
-  if (itemSemantics === undefined) return undefined;
-  if (itemSemantics === "plain" || itemSemantics === "article") return itemSemantics;
-  throw new RefusedDocument("document:invalid-props");
-}
-
-/** The grid-only item semantics: the two shared ones plus `list`, which `layout.bento` never accepts. */
 function optionalGridItemSemantics(
   itemSemantics: unknown,
 ): UnoGridItemSemantics | UnoGridListSemantics | undefined {
@@ -1568,18 +1350,7 @@ function ownArrayItem(array: readonly unknown[], index: number): unknown {
   return slot.value;
 }
 
-/** The closed optional callout tone; absent stays absent so no authored field is ever manufactured. */
-function optionalProseTone(tone: unknown): UnoProseCalloutTone | undefined {
-  if (tone === undefined) return undefined;
-  if (tone === "note" || tone === "info" || tone === "warning") return tone;
-  throw new RefusedDocument("document:invalid-props");
-}
 
-/** One optional non-empty bounded text: absent stays absent, a present value must be safe plain text. */
-function optionalProseText(value: unknown, maxCodePoints: number): string | undefined {
-  if (value === undefined) return undefined;
-  return readBoundedText(value, maxCodePoints, "document:invalid-props", false, false);
-}
 
 /**
  * `UNO-WO-116 / R01`: one **Markdown-capable** authored field in its plain form.
@@ -1606,19 +1377,7 @@ function optionalMarkdownCapableText(
   return readMarkdownCapableText(value, maxCodePoints, allowNewlines);
 }
 
-/** The closed optional section alignment adopted from the audited Foundation schema. */
-function optionalProseAlign(value: unknown): UnoSectionAlign | undefined {
-  if (value === undefined) return undefined;
-  if (value === "start" || value === "center") return value;
-  throw new RefusedDocument("document:invalid-props");
-}
 
-/** The closed optional section surface adopted from the audited Foundation schema. */
-function optionalProseSurface(value: unknown): UnoSectionSurface | undefined {
-  if (value === undefined) return undefined;
-  if (value === "plain" || value === "muted" || value === "bordered") return value;
-  throw new RefusedDocument("document:invalid-props");
-}
 
 /** `markdown` is the literal `true` or absent; a declared `false` is a crossed shape and is refused. */
 function optionalProseMarkdown(value: unknown): true | undefined {
@@ -1643,95 +1402,8 @@ function requireFamilyMarkdown(value: unknown, codePointLimit: number, allowNewl
   return text;
 }
 
-/** Read the shared body fields of the legacy and `callout` shapes, preserving exact optional absence. */
-function readProseBody(props: DataRecord): UnoContentProseBody {
-  const markdown = optionalProseMarkdown(props["markdown"]);
-  const text =
-    markdown === true
-      ? requireFamilyMarkdown(props["text"], UNO_PAGE_DOCUMENT_LIMITS.textCodePoints)
-      : readMarkdownCapableText(props["text"], UNO_PAGE_DOCUMENT_LIMITS.textCodePoints, true);
-  const heading = optionalProseText(props["heading"], UNO_PAGE_DOCUMENT_LIMITS.labelCodePoints);
-  // `UNO-WO-116 / R02`: the plain lede restores its single-line refusal. Only a declared-Markdown lede may span lines —
-  // it is parsed as authored Markdown — so a CR, LF or CRLF in an undeclared lede refuses exactly as it did before R01.
-  const lede =
-    props["lede"] === undefined
-      ? undefined
-      : markdown === true
-        ? requireFamilyMarkdown(props["lede"], UNO_PAGE_DOCUMENT_LIMITS.textCodePoints)
-        : optionalMarkdownCapableText(props["lede"], UNO_PAGE_DOCUMENT_LIMITS.textCodePoints, false);
-  const align = optionalProseAlign(props["align"]);
-  const surface = optionalProseSurface(props["surface"]);
-  return {
-    text,
-    ...(heading === undefined ? {} : { heading }),
-    ...(lede === undefined ? {} : { lede }),
-    ...(align === undefined ? {} : { align }),
-    ...(surface === undefined ? {} : { surface }),
-    ...(markdown === undefined ? {} : { markdown }),
-  };
-}
 
-/**
- * Read `content.prose` props as the legacy text form or exactly one of the four closed presentation variants.
- *
- * The legacy form is the **absence** of an own `variant` key, not a `variant:undefined` key: a declared but undefined
- * variant is a crossed shape and is refused. Every variant requires exactly its own keys, so a `table` carrying
- * `text`, a `divider` carrying content, or any extra `href`/`html`/`style` prop refuses the whole document.
- */
-function readProseProps(props: DataRecord, state: WalkState): UnoContentProseProps {
-  if (!Object.prototype.hasOwnProperty.call(props, "variant")) {
-    if (!hasExactlyKeys(props, ["text"], ["heading", "lede", "align", "surface", "markdown"])) {
-      throw new RefusedDocument("document:invalid-props");
-    }
-    return readProseBody(props);
-  }
 
-  const variant = props["variant"];
-
-  if (variant === "divider") {
-    if (!hasExactlyKeys(props, ["variant"], [])) throw new RefusedDocument("document:invalid-props");
-    return { variant: "divider" };
-  }
-
-  if (variant === "callout") {
-    if (
-      !hasExactlyKeys(
-        props,
-        ["variant", "text"],
-        ["tone", "heading", "lede", "align", "surface", "markdown"],
-      )
-    ) {
-      throw new RefusedDocument("document:invalid-props");
-    }
-    const body = readProseBody(props);
-    const tone = optionalProseTone(props["tone"]);
-    return tone === undefined ? { variant: "callout", ...body } : { variant: "callout", ...body, tone };
-  }
-
-  if (variant === "list") return readProseList(props, state);
-  if (variant === "table") return readProseTable(props);
-
-  throw new RefusedDocument("document:invalid-props");
-}
-
-/**
- * `UNO-WO-103 / R01`: one authored list-item `href`, admitted only through the unchanged `classifyAuthorDestination`.
- *
- * The reserved `#link:` marker namespace is refused, including percent-encoded and numeric-character-reference
- * obfuscation, so a declared application link can never be laundered into a clickable fragment that merely looks local.
- */
-function readListItemHref(value: unknown): string {
-  if (typeof value !== "string") throw new RefusedDocument("document:invalid-props");
-  const verdict = classifyAuthorDestination(value);
-  if (!verdict.accepted) throw new RefusedDocument("document:unsafe-link");
-  const probe = verdict.href
-    .replace(/&#x([0-9a-f]{1,6});/giu, (_, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16)))
-    .replace(/&#([0-9]{1,7});/gu, (_, decimal: string) => String.fromCodePoint(Number.parseInt(decimal, 10)))
-    .replace(/%([0-9a-f]{2})/giu, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)))
-    .toLowerCase();
-  if (probe.includes("#link:")) throw new RefusedDocument("document:unsafe-link");
-  return verdict.href;
-}
 
 /** One `linkId`: a bounded lowercase content slug, never a URL, key, host or scheme. */
 function readListItemLinkId(value: unknown): string {
@@ -1773,162 +1445,7 @@ function readDocumentLinks(value: unknown): Readonly<Record<string, UnoApplicati
   return Object.freeze(links);
 }
 
-/**
- * The bounded `list` variant: 1..12 label/detail entries in authored order, never a raw HTML shape.
- *
- * `UNO-WO-102 / R01`: the donor's `lede` and item `detail` are Markdown-capable and it carries a closed `surface`. When
- * any authored field is Markdown the whole variant switches to the accepted Markdown AST under the single `markdown`
- * flag, so no field is silently printed as syntax. Destinations are **not** read here: `href`/`route`/`link` stay a
- * feature refusal until this build's destination projections are implemented, so no unproven link can ever render.
- */
-function readProseList(props: DataRecord, state: WalkState): UnoContentProseProps {
-  if (!hasExactlyKeys(props, ["variant", "items"], ["ordered", "lede", "surface", "markdown"])) {
-    throw new RefusedDocument("document:invalid-props");
-  }
-  const markdown = optionalProseMarkdown(props["markdown"]);
-  const rawItems = props["items"];
-  if (!Array.isArray(rawItems) || rawItems.length < 1 || rawItems.length > 12) {
-    throw new RefusedDocument("document:invalid-props");
-  }
-  const items: UnoProseListItem[] = [];
-  for (let index = 0; index < rawItems.length; index += 1) {
-    const entry = readPlainData(ownArrayItem(rawItems, index));
-    if (entry === null || !hasExactlyKeys(entry, ["label"], ["detail", "href", "linkId", "routeTarget"])) {
-      throw new RefusedDocument("document:invalid-props");
-    }
-    // Exactly one destination form, or none: two destinations on one item is a crossed shape and is refused.
-    const destinations = ["href", "linkId", "routeTarget"].filter((name) =>
-      Object.prototype.hasOwnProperty.call(entry, name),
-    );
-    if (destinations.length > 1) throw new RefusedDocument("document:invalid-props");
-    const label = readBoundedText(
-      entry["label"],
-      UNO_PAGE_DOCUMENT_LIMITS.labelCodePoints,
-      "document:invalid-props",
-      false,
-      false,
-    );
-    const detail =
-      entry["detail"] === undefined
-        ? undefined
-        : markdown === true
-          ? requireFamilyMarkdown(entry["detail"], UNO_PAGE_DOCUMENT_LIMITS.statDetailCodePoints)
-          : optionalMarkdownCapableText(entry["detail"], UNO_PAGE_DOCUMENT_LIMITS.statDetailCodePoints, false);
-    const base = detail === undefined ? { label } : { label, detail };
-    if (Object.prototype.hasOwnProperty.call(entry, "href")) {
-      items.push({ ...base, href: readListItemHref(entry["href"]) });
-      continue;
-    }
-    if (Object.prototype.hasOwnProperty.call(entry, "linkId")) {
-      const linkId = readListItemLinkId(entry["linkId"]);
-      state.linkIds.push(linkId);
-      items.push({ ...base, linkId });
-      continue;
-    }
-    if (Object.prototype.hasOwnProperty.call(entry, "routeTarget")) {
-      // `UNO-WO-104 / R01`: a purely lexical site-local intent. It never becomes an `href` here; the serving boundary must
-      // prove the same-Site, same-locale, public publication separately or refuse the whole Page.
-      const routeTarget = entry["routeTarget"];
-      if (typeof routeTarget !== "string" || !isPageRoutePath(routeTarget)) {
-        throw new RefusedDocument("document:invalid-props");
-      }
-      items.push({ ...base, routeTarget });
-      continue;
-    }
-    items.push(base);
-  }
-  const ordered = props["ordered"];
-  if (ordered !== undefined && typeof ordered !== "boolean") throw new RefusedDocument("document:invalid-props");
-  const lede =
-    props["lede"] === undefined
-      ? undefined
-      : markdown === true
-        ? requireFamilyMarkdown(props["lede"], UNO_PAGE_DOCUMENT_LIMITS.textCodePoints)
-        : optionalMarkdownCapableText(props["lede"], UNO_PAGE_DOCUMENT_LIMITS.textCodePoints, false);
-  const surface = optionalProseSurface(props["surface"]);
-  return {
-    variant: "list",
-    items,
-    ...(ordered === undefined ? {} : { ordered }),
-    ...(lede === undefined ? {} : { lede }),
-    ...(surface === undefined ? {} : { surface }),
-    ...(markdown === undefined ? {} : { markdown }),
-  };
-}
 
-/**
- * The bounded `table` variant: 1..6 plain-text column labels and 1..20 rows of exactly that width.
- *
- * A ragged, sparse, empty or non-array row refuses the document; nothing is sorted, padded or reinterpreted.
- */
-function readProseTable(props: DataRecord): UnoContentProseProps {
-  if (!hasExactlyKeys(props, ["variant", "columns", "rows"], ["caption", "lede", "surface", "markdown"])) {
-    throw new RefusedDocument("document:invalid-props");
-  }
-  const markdown = optionalProseMarkdown(props["markdown"]);
-  const rawColumns = props["columns"];
-  const rawRows = props["rows"];
-  if (!Array.isArray(rawColumns) || rawColumns.length < 1 || rawColumns.length > 6) {
-    throw new RefusedDocument("document:invalid-props");
-  }
-  if (!Array.isArray(rawRows) || rawRows.length < 1 || rawRows.length > 20) {
-    throw new RefusedDocument("document:invalid-props");
-  }
-  const columns: string[] = [];
-  for (let index = 0; index < rawColumns.length; index += 1) {
-    columns.push(
-      readBoundedText(
-        ownArrayItem(rawColumns, index),
-        UNO_PAGE_DOCUMENT_LIMITS.labelCodePoints,
-        "document:invalid-props",
-        false,
-        false,
-      ),
-    );
-  }
-  const rows: string[][] = [];
-  for (let index = 0; index < rawRows.length; index += 1) {
-    const rawRow = ownArrayItem(rawRows, index);
-    if (!Array.isArray(rawRow) || rawRow.length !== columns.length) {
-      throw new RefusedDocument("document:invalid-props");
-    }
-    const row: string[] = [];
-    for (let column = 0; column < columns.length; column += 1) {
-      row.push(
-        readBoundedText(
-          ownArrayItem(rawRow, column),
-          UNO_PAGE_DOCUMENT_LIMITS.statDetailCodePoints,
-          "document:invalid-props",
-          false,
-          false,
-        ),
-      );
-    }
-    rows.push(row);
-  }
-  const caption =
-    props["caption"] === undefined
-      ? undefined
-      : markdown === true
-        ? requireFamilyMarkdown(props["caption"], UNO_PAGE_DOCUMENT_LIMITS.statDetailCodePoints)
-        : optionalMarkdownCapableText(props["caption"], UNO_PAGE_DOCUMENT_LIMITS.statDetailCodePoints, false);
-  const lede =
-    props["lede"] === undefined
-      ? undefined
-      : markdown === true
-        ? requireFamilyMarkdown(props["lede"], UNO_PAGE_DOCUMENT_LIMITS.textCodePoints)
-        : optionalMarkdownCapableText(props["lede"], UNO_PAGE_DOCUMENT_LIMITS.textCodePoints, false);
-  const surface = optionalProseSurface(props["surface"]);
-  return {
-    variant: "table",
-    columns,
-    rows,
-    ...(caption === undefined ? {} : { caption }),
-    ...(lede === undefined ? {} : { lede }),
-    ...(surface === undefined ? {} : { surface }),
-    ...(markdown === undefined ? {} : { markdown }),
-  };
-}
 
 /** The closed optional surface of the three new content modules. */
 function optionalSurface(surface: unknown): UnoSectionSurface | undefined {
@@ -1937,25 +1454,26 @@ function optionalSurface(surface: unknown): UnoSectionSurface | undefined {
   throw new RefusedDocument("document:invalid-props");
 }
 
-/** The closed optional alignment of the three new content modules. */
-function optionalAlign(align: unknown): UnoSectionAlign | undefined {
-  if (align === undefined) return undefined;
-  if (align === "start" || align === "center") return align;
-  throw new RefusedDocument("document:invalid-props");
-}
-
 /**
- * `UNO-WO-080 / R01`: one optional presentation switch that can only ever mean "render this item title as an `<h3>`".
+ * One optional presentation switch that can only ever mean "render this item title as an `<h3>`".
  *
- * Absence is decided by the own key, not by the read value, so an authored `undefined`, `null`, `0`–`2`, `4`, `"3"`,
- * `false` or `NaN` is the same closed props refusal as any other malformed props record. Only the numeric literal `3`
- * is accepted, and a record without the key keeps its exact previous shape and serialization.
+ * Absence is decided by the own key, not by the read value, so an authored `undefined`, `null`, `0`-`2`, `4`, `"3"`,
+ * `false` or `NaN` is the same closed props refusal as any other malformed props record. Only the numeric literal `3` is
+ * accepted, and a record without the key keeps its exact previous shape and serialization.
  */
 function optionalLevelThree(record: DataRecord, key: string): 3 | undefined {
   if (!Object.prototype.hasOwnProperty.call(record, key)) return undefined;
   if (record[key] !== 3) throw new RefusedDocument("document:invalid-props");
   return 3;
 }
+
+/** The closed optional alignment of the three new content modules. */
+function optionalAlign(align: unknown): UnoSectionAlign | undefined {
+  const read = readOptionalSectionAlign(align);
+  if (read === null) throw new RefusedDocument("document:invalid-props");
+  return read;
+}
+
 
 /**
  * One optional authored text: absent stays absent, and a present value must be safe and non-empty.
@@ -1972,240 +1490,11 @@ function optionalBoundedText(
   return readBoundedText(value, maxCodePoints, "document:invalid-props", false, allowNewlines);
 }
 
-/** 1–6 factual statistics, each exactly `{value, label, detail?}`. Numbers are authored text, never computed. */
-function readStatItems(value: unknown, markdown: boolean): UnoStatItem[] {
-  if (!Array.isArray(value)) throw new RefusedDocument("document:invalid-props");
-  if (value.length < 1 || value.length > UNO_PAGE_DOCUMENT_LIMITS.statItems) {
-    throw new RefusedDocument("document:invalid-props");
-  }
-  const items: UnoStatItem[] = [];
-  for (let index = 0; index < value.length; index += 1) {
-    if (!(index in value)) throw new RefusedDocument("document:invalid-props");
-    const item = readPlainData(value[index]);
-    if (item === null) throw new RefusedDocument("document:invalid-props");
-    if (!hasExactlyKeys(item, ["value", "label"], ["detail"])) {
-      throw new RefusedDocument("document:invalid-props");
-    }
-    const statValue = readBoundedText(
-      item["value"],
-      UNO_PAGE_DOCUMENT_LIMITS.statValueCodePoints,
-      "document:invalid-props",
-      false,
-      false,
-    );
-    const label = readBoundedText(
-      item["label"],
-      UNO_PAGE_DOCUMENT_LIMITS.labelCodePoints,
-      "document:invalid-props",
-      false,
-      false,
-    );
-    // `UNO-WO-116 / R01`: the item detail is Markdown-capable, so its plain form must be well-formed too.
-    // `UNO-WO-116 / R02`: a declared-Markdown detail must parse by the shared reader, under the same single-line policy.
-    const detail =
-      item["detail"] === undefined
-        ? undefined
-        : markdown
-          ? requireFamilyMarkdown(item["detail"], UNO_PAGE_DOCUMENT_LIMITS.statDetailCodePoints, false)
-          : optionalMarkdownCapableText(item["detail"], UNO_PAGE_DOCUMENT_LIMITS.statDetailCodePoints, false);
-    items.push(detail === undefined ? { value: statValue, label } : { value: statValue, label, detail });
-  }
-  return items;
-}
 
-/**
- * 1–6 bounded authored quotations, each exactly `{quote, attribution?, role?}`; nothing is ever fabricated.
- *
- * `UNO-WO-117 / R01`: the donor `quote.body` is Markdown-capable, so the quotation is read as a Markdown-capable field —
- * its plain form is held to the same Unicode well-formedness decision, and a node that declares `markdown: true` must
- * also parse by the shared reader, so no accepted Page can fall back to printing raw syntax. `attribution` and `role`
- * stay plain single-line labels: the donor authors them as plain text and a role is a caption, never a quotation.
- */
-function readTestimonialItems(value: unknown, markdown: boolean): UnoTestimonialItem[] {
-  if (!Array.isArray(value)) throw new RefusedDocument("document:invalid-props");
-  if (value.length < 1 || value.length > UNO_PAGE_DOCUMENT_LIMITS.testimonialItems) {
-    throw new RefusedDocument("document:invalid-props");
-  }
-  const items: UnoTestimonialItem[] = [];
-  for (let index = 0; index < value.length; index += 1) {
-    if (!(index in value)) throw new RefusedDocument("document:invalid-props");
-    const item = readPlainData(value[index]);
-    if (item === null) throw new RefusedDocument("document:invalid-props");
-    if (!hasExactlyKeys(item, ["quote"], ["attribution", "role"])) {
-      throw new RefusedDocument("document:invalid-props");
-    }
-    // The quotation keeps the multi-line policy it has always had; declaring Markdown adds the parse requirement only.
-    const quote = markdown
-      ? requireFamilyMarkdown(item["quote"], UNO_PAGE_DOCUMENT_LIMITS.textCodePoints)
-      : readMarkdownCapableText(item["quote"], UNO_PAGE_DOCUMENT_LIMITS.textCodePoints, true);
-    const attribution = optionalBoundedText(item["attribution"], UNO_PAGE_DOCUMENT_LIMITS.labelCodePoints, false);
-    const role = optionalBoundedText(item["role"], UNO_PAGE_DOCUMENT_LIMITS.labelCodePoints, false);
-    items.push({
-      quote,
-      ...(attribution === undefined ? {} : { attribution }),
-      ...(role === undefined ? {} : { role }),
-    });
-  }
-  return items;
-}
 
-/**
- * One authored price list, each entry exactly `{label, amount, unit?, description?, featured?}`.
- *
- * `amount` is authored text, so this contract cannot compute, convert, discount or format it; at most one entry may
- * declare `featured: true`, because a price list with two highlighted offers states two priorities at once.
- */
-function readPricingItems(value: unknown): UnoPricingItem[] {
-  if (!Array.isArray(value)) throw new RefusedDocument("document:invalid-props");
-  if (value.length < 1 || value.length > UNO_PAGE_DOCUMENT_LIMITS.pricingItems) {
-    throw new RefusedDocument("document:invalid-props");
-  }
-  const items: UnoPricingItem[] = [];
-  let featuredCount = 0;
-  for (let index = 0; index < value.length; index += 1) {
-    if (!(index in value)) throw new RefusedDocument("document:invalid-props");
-    const item = readPlainData(value[index]);
-    if (item === null) throw new RefusedDocument("document:invalid-props");
-    if (!hasExactlyKeys(item, ["label", "amount"], ["unit", "description", "featured"])) {
-      throw new RefusedDocument("document:invalid-props");
-    }
-    const label = readBoundedText(
-      item["label"],
-      UNO_PAGE_DOCUMENT_LIMITS.labelCodePoints,
-      "document:invalid-props",
-      false,
-      false,
-    );
-    const amount = readBoundedText(
-      item["amount"],
-      UNO_PAGE_DOCUMENT_LIMITS.priceAmountCodePoints,
-      "document:invalid-props",
-      false,
-      false,
-    );
-    const unit = optionalBoundedText(item["unit"], UNO_PAGE_DOCUMENT_LIMITS.priceUnitCodePoints, false);
-    const itemDescription = optionalBoundedText(
-      item["description"],
-      UNO_PAGE_DOCUMENT_LIMITS.pricingDescriptionCodePoints,
-      false,
-    );
-    const rawFeatured = item["featured"];
-    if (rawFeatured !== undefined && typeof rawFeatured !== "boolean") {
-      throw new RefusedDocument("document:invalid-props");
-    }
-    if (rawFeatured === true) {
-      featuredCount += 1;
-      if (featuredCount > 1) throw new RefusedDocument("document:invalid-props");
-    }
-    items.push({
-      label,
-      amount,
-      ...(unit === undefined ? {} : { unit }),
-      ...(itemDescription === undefined ? {} : { description: itemDescription }),
-      ...(rawFeatured === undefined ? {} : { featured: rawFeatured }),
-    });
-  }
-  return items;
-}
 
-/** The three closed milestone statuses, read as one literal so a misspelling can never reach the renderer. */
-function optionalTimelineStatus(value: unknown): UnoTimelineStatus | undefined {
-  if (value === undefined) return undefined;
-  if (value === "complete" || value === "current" || value === "upcoming") return value;
-  throw new RefusedDocument("document:invalid-props");
-}
 
-/**
- * One authored ordered milestone list, each entry exactly `{title, description?, dateLabel?, status?}`.
- *
- * Order is the author's own and is never sorted, and at most one entry may be `current`: two simultaneous "current"
- * milestones would be a contradictory statement about the programme this Page describes.
- */
-function readTimelineItems(value: unknown, markdown: boolean): UnoTimelineItem[] {
-  if (!Array.isArray(value)) throw new RefusedDocument("document:invalid-props");
-  if (value.length < 1 || value.length > UNO_PAGE_DOCUMENT_LIMITS.timelineItems) {
-    throw new RefusedDocument("document:invalid-props");
-  }
-  const items: UnoTimelineItem[] = [];
-  let currentCount = 0;
-  for (let index = 0; index < value.length; index += 1) {
-    if (!(index in value)) throw new RefusedDocument("document:invalid-props");
-    const item = readPlainData(value[index]);
-    if (item === null) throw new RefusedDocument("document:invalid-props");
-    if (!hasExactlyKeys(item, ["title"], ["description", "dateLabel", "status"])) {
-      throw new RefusedDocument("document:invalid-props");
-    }
-    const title = readBoundedText(
-      item["title"],
-      UNO_PAGE_DOCUMENT_LIMITS.timelineTitleCodePoints,
-      "document:invalid-props",
-      false,
-      false,
-    );
-    // `UNO-WO-116 / R01`: the milestone description is Markdown-capable, so its plain form must be well-formed too.
-    // `UNO-WO-116 / R02`: a declared-Markdown description must parse by the shared reader, under the same single-line policy.
-    const itemDescription =
-      item["description"] === undefined
-        ? undefined
-        : markdown
-          ? requireFamilyMarkdown(item["description"], UNO_PAGE_DOCUMENT_LIMITS.timelineDescriptionCodePoints, false)
-          : optionalMarkdownCapableText(
-              item["description"],
-              UNO_PAGE_DOCUMENT_LIMITS.timelineDescriptionCodePoints,
-              false,
-            );
-    const dateLabel = optionalBoundedText(item["dateLabel"], UNO_PAGE_DOCUMENT_LIMITS.timelineDateLabelCodePoints, false);
-    const status = optionalTimelineStatus(item["status"]);
-    if (status === "current") {
-      currentCount += 1;
-      if (currentCount > 1) throw new RefusedDocument("document:invalid-props");
-    }
-    items.push({
-      title,
-      ...(itemDescription === undefined ? {} : { description: itemDescription }),
-      ...(dateLabel === undefined ? {} : { dateLabel }),
-      ...(status === undefined ? {} : { status }),
-    });
-  }
-  return items;
-}
 
-/**
- * One positional bento tile list: exactly one tile per child, in child order, naming that same child.
- *
- * The tile cannot introduce a section, omit one, repeat one or size a section that is not its own sibling, and at
- * least one span must be non-`standard` so a "bento" that is really an even grid is refused rather than mislabelled.
- */
-function readBentoTiles(value: unknown, children: readonly UnoSectionNode[]): UnoBentoTile[] {
-  if (!Array.isArray(value)) throw new RefusedDocument("document:invalid-props");
-  if (value.length !== children.length) throw new RefusedDocument("document:invalid-props");
-  const tiles: UnoBentoTile[] = [];
-  const claimed = new Set<string>();
-  let hasAsymmetricSpan = false;
-  for (let index = 0; index < value.length; index += 1) {
-    if (!(index in value)) throw new RefusedDocument("document:invalid-props");
-    const tile = readPlainData(value[index]);
-    if (tile === null) throw new RefusedDocument("document:invalid-props");
-    if (!hasExactlyKeys(tile, ["sectionId", "span"], [])) throw new RefusedDocument("document:invalid-props");
-    const child = children[index];
-    if (child === undefined) throw new RefusedDocument("document:invalid-props");
-    const sectionId = tile["sectionId"];
-    if (typeof sectionId !== "string" || !SECTION_ID.test(sectionId)) {
-      throw new RefusedDocument("document:invalid-props");
-    }
-    if (sectionId !== child.id) throw new RefusedDocument("document:invalid-props");
-    if (claimed.has(sectionId)) throw new RefusedDocument("document:invalid-props");
-    claimed.add(sectionId);
-    const span = tile["span"];
-    if (span !== "standard" && span !== "wide" && span !== "tall" && span !== "feature") {
-      throw new RefusedDocument("document:invalid-props");
-    }
-    if (span !== "standard") hasAsymmetricSpan = true;
-    tiles.push({ sectionId, span });
-  }
-  if (!hasAsymmetricSpan) throw new RefusedDocument("document:invalid-props");
-  return tiles;
-}
 
 /**
  * One optional authored section heading and its closed level, obeying the incremental Page heading contract.
@@ -2484,6 +1773,7 @@ function moduleAuthoredReaders(state: WalkState): UnoModuleAuthoredReaders {
   return {
     hasExactlyKeys,
     readPlainData,
+    readArrayItem: ownArrayItem,
     readText: (value, maxCodePoints, allowNewlines, allowEmpty = false) =>
       asModuleRead(() =>
         readBoundedText(value, maxCodePoints, "document:invalid-props", allowEmpty, allowNewlines),
@@ -2498,20 +1788,30 @@ function moduleAuthoredReaders(state: WalkState): UnoModuleAuthoredReaders {
     readOwnedAsset: (value, purpose) => asModuleRead(() => readOwnedAsset(value, purpose)),
     readOutboundAction: (value) => asModuleRead(() => readCardAction(value)),
     readHeading: (props) => asModuleRead(() => readOptionalHeading(props as DataRecord, state)),
+    claimHeadingLevel: (level) =>
+      asModuleRead(() => {
+        if (level > state.lastHeadingLevel + 1) throw new RefusedDocument("document:heading-order");
+        state.lastHeadingLevel = level;
+      }),
     readSurface: (value) => asModuleRead(() => optionalSurface(value)),
     readGalleryColumns: (value) => asModuleRead(() => optionalGalleryColumns(value)),
     readGridItemSemantics: (value) => asModuleRead(() => optionalGridItemSemantics(value)),
     readGridRatio: (columns, value) => asModuleRead(() => optionalGridRatio(columns, value)),
-    // The document's own caps, projected read-only: a capability consults a bound, it never defines one.
-    limits: Object.freeze({
-      labelCodePoints: UNO_PAGE_DOCUMENT_LIMITS.labelCodePoints,
-      textCodePoints: UNO_PAGE_DOCUMENT_LIMITS.textCodePoints,
-      cardItems: UNO_PAGE_DOCUMENT_LIMITS.cardItems,
-      cardTitleCodePoints: UNO_PAGE_DOCUMENT_LIMITS.cardTitleCodePoints,
-      cardMetaCodePoints: UNO_PAGE_DOCUMENT_LIMITS.cardMetaCodePoints,
-      cardTextCodePoints: UNO_PAGE_DOCUMENT_LIMITS.cardTextCodePoints,
-      mediaAltCodePoints: UNO_PAGE_DOCUMENT_LIMITS.mediaAltCodePoints,
-    }),
+    optionalText: (value, maxCodePoints, allowNewlines) =>
+      asModuleRead(() => optionalBoundedText(value, maxCodePoints, allowNewlines)),
+    readAlign: (value) => asModuleRead(() => optionalAlign(value)),
+    readHeroActions: (value, max) => asModuleRead(() => readActionItems(value, state, max)),
+    readContentActions: (value) => asModuleRead(() => readContentActions(value, state)),
+    readApplicationLinkId: (value) =>
+      asModuleRead(() => {
+        const linkId = readListItemLinkId(value);
+        // The reference is recorded here, so the document's own resolution still sees every declared link.
+        state.linkIds.push(linkId);
+        return linkId;
+      }),
+    isSectionId,
+    // The document's own caps, read-only: a capability consults a bound, it never defines one.
+    limits: UNO_PAGE_DOCUMENT_LIMITS,
   };
 }
 
@@ -2543,6 +1843,29 @@ function readRegisteredProps(
 ): UnoModulePropsReading<unknown> {
   try {
     return contract.readProps(props, moduleReadContext(state));
+  } catch (error) {
+    if (error instanceof UnoModuleRefusalSignal) throw new RefusedDocument(error.reason);
+    throw error;
+  }
+}
+
+/**
+ * Run one capability's subtree composition, when it declares one.
+ *
+ * This is the only point at which a capability sees its own children: their validated ids and nothing else, in authored
+ * order. A refusal is the same closed reason any other read may return.
+ */
+function composeRegisteredProps(
+  contract: PageCapability,
+  props: unknown,
+  children: readonly UnoSectionNode[],
+): UnoModulePropsReading<unknown> {
+  if (contract.compose === undefined) return { ok: true, props };
+  try {
+    return contract.compose(
+      props,
+      children.map((child) => ({ id: child.id })),
+    );
   } catch (error) {
     if (error instanceof UnoModuleRefusalSignal) throw new RefusedDocument(error.reason);
     throw error;
@@ -2607,14 +1930,18 @@ function readNode(value: unknown, depth: number, state: WalkState, seen: WeakSet
     const reading = readRegisteredProps(registered, props, state);
     if (!reading.ok) throw new RefusedDocument(reading.reason);
     if (policy.kind === "none") {
+      const composed = composeRegisteredProps(registered, reading.props, []);
+      if (!composed.ok) throw new RefusedDocument(composed.reason);
       // Authored childlessness: the empty list exists for consumers that read `children`, but it was never authored, so it
       // does not serialize and re-reading that output cannot be refused as a declared `children` key.
-      const childless = { id, module: registered.id, props: reading.props };
-      Object.defineProperty(childless, "children", {
-        value: Object.freeze([]),
-        enumerable: false,
-        writable: false,
-      });
+      const childless = { id, module: registered.id, props: composed.props };
+      if (registered.exposesEmptyChildren === true) {
+        Object.defineProperty(childless, "children", {
+          value: Object.freeze([]),
+          enumerable: false,
+          writable: false,
+        });
+      }
       return childless as unknown as UnoSectionNode;
     }
     const children = readChildren(
@@ -2625,209 +1952,12 @@ function readNode(value: unknown, depth: number, state: WalkState, seen: WeakSet
       policy.min ?? 1,
       policy.max ?? UNO_PAGE_DOCUMENT_LIMITS.layoutChildren,
     );
-    return { id, module: registered.id, props: reading.props, children } as unknown as UnoSectionNode;
+    const composed = composeRegisteredProps(registered, reading.props, children);
+    if (!composed.ok) throw new RefusedDocument(composed.reason);
+    return { id, module: registered.id, props: composed.props, children } as unknown as UnoSectionNode;
   }
 
   // Legacy dispatch: only capabilities not owned by the registration catalog reach here.
-  if (moduleName === "layout.bento") {
-    if (!hasExactlyKeys(props, ["columns", "tiles"], ["itemSemantics"])) {
-      throw new RefusedDocument("document:invalid-props");
-    }
-    const columns = props["columns"];
-    if (columns !== 2 && columns !== 3 && columns !== 4) {
-      throw new RefusedDocument("document:invalid-props");
-    }
-    const itemSemantics = optionalGridSemantics(props["itemSemantics"]);
-    const children = readChildren(record["children"], depth + 1, state, seen);
-    // A bento is an asymmetric composition, so a single tile or a single column count it cannot express is refused.
-    if (children.length < 2) throw new RefusedDocument("document:invalid-children");
-    const tiles = readBentoTiles(props["tiles"], children);
-    const bentoProps: UnoLayoutBentoProps =
-      itemSemantics === undefined ? { columns, tiles } : { columns, itemSemantics, tiles };
-    return { id, module: "layout.bento", props: bentoProps, children };
-  }
-
-  if (moduleName === "content.heading") {
-    if (!hasExactlyKeys(props, ["text", "level"], [])) throw new RefusedDocument("document:invalid-props");
-    const text = readBoundedText(
-      props["text"],
-      UNO_PAGE_DOCUMENT_LIMITS.textCodePoints,
-      "document:invalid-props",
-      false,
-      false,
-    );
-    const level = props["level"];
-    if (level !== 2 && level !== 3 && level !== 4 && level !== 5 && level !== 6) {
-      throw new RefusedDocument("document:invalid-props");
-    }
-    // The Page `h1` is the App Router's alone, so a document may never begin below it by more than one level.
-    if (level > state.lastHeadingLevel + 1) throw new RefusedDocument("document:heading-order");
-    state.lastHeadingLevel = level;
-    return { id, module: "content.heading", props: { text, level } };
-  }
-
-  if (moduleName === "content.prose") {
-    return { id, module: "content.prose", props: readProseProps(props, state) };
-  }
-
-  if (moduleName === "content.actions") {
-    if (!hasExactlyKeys(props, ["items"], [])) throw new RefusedDocument("document:invalid-props");
-    // `UNO-WO-081 / R01`: only this stand-alone module reads the disjoint union; `content.hero` keeps `readActionItems`.
-    const items = readContentActions(props["items"], state);
-    return { id, module: "content.actions", props: { items } };
-  }
-
-  if (moduleName === "content.hero") {
-    if (
-      !hasExactlyKeys(props, [], ["eyebrow", "lede", "support", "align", "surface", "actions", "markdown"])
-    ) {
-      throw new RefusedDocument("document:invalid-props");
-    }
-    const eyebrow = optionalBoundedText(props["eyebrow"], UNO_PAGE_DOCUMENT_LIMITS.labelCodePoints, false);
-    // `UNO-WO-112 / R01`: the closed Markdown switch — only ever the literal `true`, never a truthy stand-in.
-    const markdown = optionalProseMarkdown(props["markdown"]);
-    // `UNO-WO-116 / R01`: both body fields are Markdown-capable, so their plain form is held to the same
-    // well-formedness decision as the Markdown form — a malformed field refuses the Page instead of rendering literally.
-    // `UNO-WO-116 / R02`: a declared-Markdown field must also *parse* here, so the renderer can never fall back to printing
-    // raw syntax as if it were the authored meaning.
-    const lede =
-      props["lede"] === undefined
-        ? undefined
-        : markdown === true
-          ? requireFamilyMarkdown(props["lede"], UNO_PAGE_DOCUMENT_LIMITS.textCodePoints)
-          : optionalMarkdownCapableText(props["lede"], UNO_PAGE_DOCUMENT_LIMITS.textCodePoints, true);
-    const support =
-      props["support"] === undefined
-        ? undefined
-        : markdown === true
-          ? requireFamilyMarkdown(props["support"], UNO_PAGE_DOCUMENT_LIMITS.textCodePoints)
-          : optionalMarkdownCapableText(props["support"], UNO_PAGE_DOCUMENT_LIMITS.textCodePoints, true);
-    // A hero with no authored body would be an empty decorative band, so at least one body field is required.
-    if (lede === undefined && support === undefined) throw new RefusedDocument("document:invalid-props");
-    const align = optionalAlign(props["align"]);
-    const surface = optionalSurface(props["surface"]);
-    const actions =
-      props["actions"] === undefined
-        ? undefined
-        : readActionItems(props["actions"], state, UNO_PAGE_DOCUMENT_LIMITS.heroActions);
-    return {
-      id,
-      module: "content.hero",
-      props: {
-        ...(eyebrow === undefined ? {} : { eyebrow }),
-        ...(lede === undefined ? {} : { lede }),
-        ...(support === undefined ? {} : { support }),
-        ...(align === undefined ? {} : { align }),
-        ...(surface === undefined ? {} : { surface }),
-        ...(actions === undefined ? {} : { actions }),
-        ...(markdown === undefined ? {} : { markdown }),
-      },
-    };
-  }
-
-  if (moduleName === "content.stats") {
-    if (!hasExactlyKeys(props, ["items"], ["heading", "level", "surface", "markdown"])) {
-      throw new RefusedDocument("document:invalid-props");
-    }
-    // `UNO-WO-113 / R01`: the closed Markdown switch for item details — only ever the literal `true`.
-    const markdown = optionalProseMarkdown(props["markdown"]);
-    const items = readStatItems(props["items"], markdown === true);
-    const surface = optionalSurface(props["surface"]);
-    // Items first, then surface, then heading: a stats item refusal always outranks a heading-level refusal.
-    const { heading, level } = readOptionalHeading(props, state);
-    return {
-      id,
-      module: "content.stats",
-      props: {
-        items,
-        ...(heading === undefined ? {} : { heading }),
-        ...(level === undefined ? {} : { level }),
-        ...(surface === undefined ? {} : { surface }),
-        ...(markdown === undefined ? {} : { markdown }),
-      },
-    };
-  }
-
-  if (moduleName === "content.testimonials") {
-    if (!hasExactlyKeys(props, ["items"], ["align", "surface", "markdown"])) {
-      throw new RefusedDocument("document:invalid-props");
-    }
-    // `UNO-WO-117 / R01`: the closed Markdown switch for the quotation body — only ever the literal `true`.
-    const markdown = optionalProseMarkdown(props["markdown"]);
-    const items = readTestimonialItems(props["items"], markdown === true);
-    const align = optionalAlign(props["align"]);
-    const surface = optionalSurface(props["surface"]);
-    return {
-      id,
-      module: "content.testimonials",
-      props: {
-        items,
-        ...(align === undefined ? {} : { align }),
-        ...(surface === undefined ? {} : { surface }),
-        ...(markdown === undefined ? {} : { markdown }),
-      },
-    };
-  }
-
-  if (moduleName === "content.pricing") {
-    if (!hasExactlyKeys(props, ["items"], ["heading", "level", "surface"])) {
-      throw new RefusedDocument("document:invalid-props");
-    }
-    const items = readPricingItems(props["items"]);
-    const surface = optionalSurface(props["surface"]);
-    const { heading, level } = readOptionalHeading(props, state);
-    return {
-      id,
-      module: "content.pricing",
-      props: {
-        items,
-        ...(heading === undefined ? {} : { heading }),
-        ...(level === undefined ? {} : { level }),
-        ...(surface === undefined ? {} : { surface }),
-      },
-    };
-  }
-
-  if (moduleName === "content.timeline") {
-    if (!hasExactlyKeys(props, ["items"], ["heading", "level", "surface", "itemHeadingLevel", "markdown"])) {
-      throw new RefusedDocument("document:invalid-props");
-    }
-    // `UNO-WO-114 / R01`: the closed Markdown switch for milestone descriptions — only ever the literal `true`.
-    const markdown = optionalProseMarkdown(props["markdown"]);
-    const items = readTimelineItems(props["items"], markdown === true);
-    const surface = optionalSurface(props["surface"]);
-    const { heading, level } = readOptionalHeading(props, state);
-    const itemHeadingLevel = optionalLevelThree(props, "itemHeadingLevel");
-    return {
-      id,
-      module: "content.timeline",
-      props: {
-        items,
-        ...(heading === undefined ? {} : { heading }),
-        ...(level === undefined ? {} : { level }),
-        ...(surface === undefined ? {} : { surface }),
-        ...(itemHeadingLevel === undefined ? {} : { itemHeadingLevel }),
-        ...(markdown === undefined ? {} : { markdown }),
-      },
-    };
-  }
-
-  if (moduleName === "layout.layers") {
-    if (!hasExactlyKeys(props, ["mode"], ["align"])) throw new RefusedDocument("document:invalid-props");
-    const mode = props["mode"];
-    if (mode !== "stack" && mode !== "overlap") throw new RefusedDocument("document:invalid-props");
-    const align = optionalAlign(props["align"]);
-    const children = readChildren(
-      record["children"],
-      depth + 1,
-      state,
-      seen,
-      2,
-      UNO_PAGE_DOCUMENT_LIMITS.layerChildren,
-    );
-    const layersProps: UnoLayoutLayersProps = align === undefined ? { mode } : { mode, align };
-    return { id, module: "layout.layers", props: layersProps, children };
-  }
 
   if (moduleName === "media.image") {
     // `UNO-WO-120 / R03`: the **native input boundary is unchanged** — both `asset` and `alt` are required keys, exactly as they

@@ -18,12 +18,14 @@
  * reader must be able to consult contracts in a plain Node process, and the boundary gate refuses the import graph that
  * would allow otherwise.
  */
+import type { UNO_PAGE_DOCUMENT_LIMITS } from "./document-limits";
 import type { UnoOwnedAssetRef, UnoOwnedMediaPurpose } from "../assets/uno-owned-media";
 import type {
   UnoGridItemSemantics,
   UnoGridListSemantics,
   UnoGridRatio,
   UnoHeroActionVariant,
+  UnoSectionAlign,
   UnoSectionSurface,
 } from "./props-primitives";
 
@@ -72,18 +74,22 @@ export class UnoModuleRefusalSignal extends Error {
 /**
  * The bounded numeric caps a capability may consult.
  *
- * These are the document's own caps, projected so a capability never imports the reader that dispatches to it. A
- * capability may not define a bound; it reads the one the document already publishes.
+ * These are the document's own caps, projected read-only so a capability never imports the reader that dispatches to it.
+ * A capability may not define a bound; it reads the one the document already publishes.
  */
-export interface UnoModuleLimits {
-  readonly labelCodePoints: number;
-  readonly textCodePoints: number;
-  readonly cardItems: number;
-  readonly cardTitleCodePoints: number;
-  readonly cardMetaCodePoints: number;
-  readonly cardTextCodePoints: number;
-  readonly mediaAltCodePoints: number;
-}
+export type UnoModuleLimits = typeof UNO_PAGE_DOCUMENT_LIMITS;
+
+/** One authored hero action: a same-document fragment or one classified static outbound destination. */
+export type UnoModuleHeroAction =
+  | { readonly label: string; readonly targetId: string; readonly variant?: UnoHeroActionVariant }
+  | { readonly label: string; readonly href: string; readonly variant?: UnoHeroActionVariant };
+
+/** One authored stand-alone action: a fragment, an outbound destination or an application reference. */
+export type UnoModuleContentAction =
+  | { readonly label: string; readonly targetId: string }
+  | { readonly label: string; readonly href: string }
+  | { readonly label: string; readonly linkId: string };
+
 
 /** One validated static outbound action: a plain label, an accepted destination and the closed optional variant. */
 export interface UnoModuleOutboundAction {
@@ -116,6 +122,11 @@ export interface UnoModuleAuthoredReaders {
   ) => boolean;
   /** A plain own-data view of an untrusted object, or `null` when it is not a plain record. */
   readonly readPlainData: (value: unknown) => Readonly<Record<string, unknown>> | null;
+  /**
+   * One array index read as an own **data** property. A sparse index, a getter or an inherited value is refused, so a
+   * capability reading an authored list never executes authored code.
+   */
+  readonly readArrayItem: (array: readonly unknown[], index: number) => unknown;
   /** One bounded, safe plain text at the given cap; `allowEmpty` is true only where an empty value is meaningful. */
   readonly readText: (
     value: unknown,
@@ -146,6 +157,8 @@ export interface UnoModuleAuthoredReaders {
    * walker accepts or refuses it. `level` is required exactly when a heading is authored.
    */
   readonly readHeading: (props: Readonly<Record<string, unknown>>) => UnoModuleHeading;
+  /** Claim one heading level in the Page outline, refusing a level that would skip a rank. */
+  readonly claimHeadingLevel: (level: 2 | 3 | 4 | 5 | 6) => void;
   /** The closed optional section surface. */
   readonly readSurface: (value: unknown) => UnoSectionSurface | undefined;
   /** The closed optional column intent of a whole-section list. */
@@ -156,6 +169,18 @@ export interface UnoModuleAuthoredReaders {
   ) => UnoGridItemSemantics | UnoGridListSemantics | undefined;
   /** A two-column ratio, refused on any other column count. */
   readonly readGridRatio: (columns: 1 | 2 | 3 | 4, value: unknown) => UnoGridRatio | undefined;
+  /** One optional bounded authored text; absent stays absent, a present value must be safe and non-empty. */
+  readonly optionalText: (value: unknown, maxCodePoints: number, allowNewlines: boolean) => string | undefined;
+  /** The closed optional section alignment. */
+  readonly readAlign: (value: unknown) => UnoSectionAlign | undefined;
+  /** A bounded hero action list, recording every same-document target and classifying every destination. */
+  readonly readHeroActions: (value: unknown, max: number) => readonly UnoModuleHeroAction[];
+  /** A bounded stand-alone action list, recording every fragment and application reference. */
+  readonly readContentActions: (value: unknown) => readonly UnoModuleContentAction[];
+  /** One authored application-link identity, recording the reference for the document's own resolution. */
+  readonly readApplicationLinkId: (value: unknown) => string;
+  /** True when the value is a well-formed section identifier. */
+  readonly isSectionId: (value: unknown) => value is string;
   /** The document's own caps. */
   readonly limits: UnoModuleLimits;
 }
@@ -218,6 +243,14 @@ export interface UnoModuleContract<Props = unknown> {
   /** The subtree rule the walker enforces, or the plan that resolves it from the authored props. */
   readonly children: UnoModuleChildren;
   /**
+   * True when a childless node still carries an empty, never-authored `children` list.
+   *
+   * The list existed for consumers that read `children` from a node whose content lives in its props — `layout.grid`'s
+   * cards and features representations — and it never serializes. A capability that has no such consumer leaves the key
+   * absent, which is the honest shape of an authored childless node.
+   */
+  readonly exposesEmptyChildren?: boolean;
+  /**
    * Validate one untrusted `props` value.
    *
    * Returns the validated props the reader keeps, or one closed refusal. A refusal is not an empty value: there is no
@@ -227,8 +260,24 @@ export interface UnoModuleContract<Props = unknown> {
     input: unknown,
     context: UnoModuleReadContext,
   ) => UnoModulePropsReading<Props>;
+  /**
+   * Validate props that must agree with the subtree the walker has already read.
+   *
+   * A layout may size its own children, and then its props can only be judged against those children's identities. This
+   * runs after the children are read, so the capability sees validated child ids and nothing else: it cannot reorder,
+   * add or remove a child, and the walker keeps sole ownership of the subtree.
+   */
+  readonly compose?: (
+    props: Props,
+    children: readonly UnoModuleComposedChild[],
+  ) => UnoModulePropsReading<Props>;
   /** Modules that must be registered for this one to be meaningful. Declared, never inferred. */
   readonly requires?: readonly string[];
+}
+
+/** One already-validated child, as a composing capability may see it. */
+export interface UnoModuleComposedChild {
+  readonly id: string;
 }
 
 /** True when a bounded child policy carries usable bounds. */

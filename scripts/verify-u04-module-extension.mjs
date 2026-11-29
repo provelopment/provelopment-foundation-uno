@@ -8,7 +8,8 @@
  *
  * WHAT IT DOES NOT DO. No provider, no network beyond loopback, no deployment, no permanent capability: the fixture
  * declares `extension.notice`, a reserved-namespace verification id, and the committed declarations are pinned and
- * restored byte for byte. With no `UNO_PAGE_EXTENSIONS` request, the production vocabulary is exactly the approved 22.
+ * restored byte for byte. The composition is a **build** input, so with no verification request the artifact composes
+ * exactly the approved 22 and a running server has no switch that could widen that.
  *
  * THE THREE STATES, in order.
  *   1. composed          → the Page is served and the capability is drawn;
@@ -215,13 +216,13 @@ async function freeLoopbackPort() {
 }
 
 /** Run one child to completion, capturing its output. */
-function runChild(args, timeout) {
+function runChild(args, timeout, environment = {}) {
   return new Promise((resolveChild) => {
     const child = spawn(process.execPath, args, {
       cwd: ROOT,
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
-      env: { ...process.env, NODE_ENV: "production" },
+      env: { ...process.env, NODE_ENV: "production", ...environment },
     });
     let output = "";
     child.stdout.on("data", (chunk) => (output += String(chunk)));
@@ -295,23 +296,69 @@ function deploymentStatus() {
   return (result.stdout ?? "").trim();
 }
 
-/** The three composition states this gate proves, in order. */
-const STATES = Object.freeze([
+/**
+ * The two verification artifacts this gate builds, in order.
+ *
+ * The composition is decided **at build time** — `next.config.ts` inlines it — so a running server has no switch that could
+ * widen its vocabulary. Each phase therefore starts from a clean build of the same production entry point.
+ */
+const COMPOSED_PHASES = Object.freeze([
   Object.freeze({
     label: "composed",
-    environment: Object.freeze({ UNO_PAGE_EXTENSIONS: EXTENSION_ID }),
+    build: Object.freeze({ UNO_VERIFICATION_EXTENSIONS: EXTENSION_ID }),
     served: true,
   }),
   Object.freeze({
     label: "composed and disabled",
-    environment: Object.freeze({
-      UNO_PAGE_EXTENSIONS: EXTENSION_ID,
-      UNO_PAGE_EXTENSIONS_DISABLED: EXTENSION_ID,
+    build: Object.freeze({
+      UNO_VERIFICATION_EXTENSIONS: EXTENSION_ID,
+      UNO_VERIFICATION_DISABLED: EXTENSION_ID,
     }),
     served: false,
   }),
-  Object.freeze({ label: "not composed", environment: Object.freeze({}), served: false }),
 ]);
+
+/** Build one artifact of the verification composition, and refuse a dirty build. */
+async function buildArtifact(nextBin, environment) {
+  rmSync(resolve(ROOT, ".next"), { recursive: true, force: true });
+  const build = await runChild([nextBin, "build"], BUILD_TIMEOUT_MS, environment);
+  if (!check("the production build succeeds", build.code === 0, `exit ${build.code}`)) {
+    process.stderr.write(build.output.slice(-4000));
+    return false;
+  }
+  return check(
+    "the production build prints no build error",
+    !/Failed to compile|Build error occurred/u.test(build.output),
+    build.output.slice(-2000),
+  );
+}
+
+/** Assert one composition state over HTTP, and in Chromium when it is served. */
+async function assertState(server, state) {
+  const page = await request(`${server.base}/en-001/extension`);
+  if (state.served) {
+    check(`HTTP (${state.label}) the Page is served`, page.status === 200, `status ${page.status}`);
+    check(
+      `HTTP (${state.label}) the served markup draws the capability`,
+      page.body.includes("uno-extension-notice") && page.body.includes(EXTENSION_TEXT),
+    );
+    check(
+      `HTTP (${state.label}) the served markup keeps the migrated grids`,
+      page.body.includes('data-uno-columns="2"') && page.body.includes("uno-json-card"),
+    );
+    await assertInBrowser(server.base);
+    return;
+  }
+  check(
+    `HTTP (${state.label}) the Page is refused rather than served without its capability`,
+    page.status !== 200,
+    `status ${page.status}`,
+  );
+  check(
+    `HTTP (${state.label}) no partial Page reaches the visitor`,
+    !page.body.includes(EXTENSION_TEXT) && !page.body.includes("uno-extension-notice"),
+  );
+}
 
 /** Prove the rendered Page in a real Chromium DOM: the capability is drawn, and only it. */
 async function assertInBrowser(base) {
@@ -389,7 +436,7 @@ async function main() {
     "the extension id is refused before any composition request",
     readUnoPageDocument(FIXTURE_DOCUMENT).accepted === false,
   );
-  composeUnoPageExtensions({ UNO_PAGE_EXTENSIONS: EXTENSION_ID });
+  composeUnoPageExtensions(EXTENSION_ID);
   check("the extension id is admitted once the composition requests it", pageCapabilityFor(EXTENSION_ID) !== undefined);
   const validated = readUnoPageDocument(FIXTURE_DOCUMENT);
   check(
@@ -413,43 +460,10 @@ async function main() {
     const installed = await transaction.install();
     if (!check("the fixture installs without a write failure", installed.ok === true, installed.cause ?? "")) return 1;
 
-    rmSync(resolve(ROOT, ".next"), { recursive: true, force: true });
-    const build = await runChild([nextBin, "build"], BUILD_TIMEOUT_MS);
-    if (!check("the production build of the fixture succeeds", build.code === 0, `exit ${build.code}`)) {
-      process.stderr.write(build.output.slice(-4000));
-      return 1;
-    }
-    check(
-      "the production build prints no build error",
-      !/Failed to compile|Build error occurred/u.test(build.output),
-      build.output.slice(-2000),
-    );
-
-    for (const state of STATES) {
-      server = await startServer(nextBin, state.environment);
-      const page = await request(`${server.base}/en-001/extension`);
-      if (state.served) {
-        check(`HTTP (${state.label}) the Page is served`, page.status === 200, `status ${page.status}`);
-        check(
-          `HTTP (${state.label}) the served markup draws the capability`,
-          page.body.includes("uno-extension-notice") && page.body.includes(EXTENSION_TEXT),
-        );
-        check(
-          `HTTP (${state.label}) the served markup keeps the migrated grids`,
-          page.body.includes('data-uno-columns="2"') && page.body.includes("uno-json-card"),
-        );
-        await assertInBrowser(server.base);
-      } else {
-        check(
-          `HTTP (${state.label}) the Page is refused rather than served without its capability`,
-          page.status !== 200,
-          `status ${page.status}`,
-        );
-        check(
-          `HTTP (${state.label}) no partial Page reaches the visitor`,
-          !page.body.includes(EXTENSION_TEXT) && !page.body.includes("uno-extension-notice"),
-        );
-      }
+    for (const phase of COMPOSED_PHASES) {
+      if (!(await buildArtifact(nextBin, phase.build))) return 1;
+      server = await startServer(nextBin, {});
+      await assertState(server, phase);
       await stopServer(server);
       server = null;
     }
@@ -463,10 +477,12 @@ async function main() {
     }
     const after = deploymentStatus();
     check("the committed deployment tree is clean after the gate", after === before, after.slice(0, 200));
-    // The build left behind belongs to the fixture, so the committed declarations are rebuilt before the gate exits.
-    rmSync(resolve(ROOT, ".next"), { recursive: true, force: true });
-    const rebuild = await runChild([nextBin, "build"], BUILD_TIMEOUT_MS);
-    check("the committed configuration rebuilds cleanly", rebuild.code === 0, `exit ${rebuild.code}`);
+    // The committed declarations and the committed composition are rebuilt, then proved to refuse the capability.
+    if (await buildArtifact(nextBin, {})) {
+      const committed = await startServer(nextBin, {});
+      await assertState(committed, { label: "not composed", served: false });
+      await stopServer(committed);
+    }
     process.stdout.write(
       `\nverify-u04-module-extension: ${passes.length} passed, ${failures.length} failed\n` +
         failures.map((failure) => `  failed: ${failure}\n`).join(""),

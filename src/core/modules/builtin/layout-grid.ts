@@ -300,6 +300,7 @@ export const LAYOUT_GRID_CAPABILITY = Object.freeze({
   id: "layout.grid" as const,
   contract: UNO_MODULE_CONTRACT_VERSION,
   children: childrenFor,
+  exposesEmptyChildren: true,
   readProps: (
     input: unknown,
     context: UnoModuleReadContext,

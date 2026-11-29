@@ -20,10 +20,21 @@ import type {
   UnoLayoutGridFeaturesPropsShape,
   UnoLayoutGridPropsShape,
 } from "../core/modules/builtin/layout-grid";
+import type { UnoContentActionsProps } from "../core/modules/builtin/content-actions";
+import type { UnoContentHeadingProps } from "../core/modules/builtin/content-heading";
+import type { UnoContentHeroProps } from "../core/modules/builtin/content-hero";
+import type { UnoContentPricingProps } from "../core/modules/builtin/content-pricing";
+import type { UnoContentProseBody, UnoContentProseProps } from "../core/modules/builtin/content-prose";
+import type { UnoContentStatsProps } from "../core/modules/builtin/content-stats";
+import type { UnoContentTestimonialsProps } from "../core/modules/builtin/content-testimonials";
+import type { UnoContentTimelineProps } from "../core/modules/builtin/content-timeline";
+import type { UnoLayoutBentoProps } from "../core/modules/builtin/layout-bento";
+import type { UnoLayoutLayersProps } from "../core/modules/builtin/layout-layers";
 import type { UnoLayoutStackPropsShape } from "../core/modules/builtin/layout-stack";
 import type { UnoVerificationNoticeProps } from "../core/modules/builtin/verification-notice";
 import type { UnoModuleRenderer } from "./uno-module-host";
 import { HEADING_TAGS, mediaOf, parseFamilyMarkdown, type UnoSectionContact } from "./uno-page-markup";
+import { readUnoFamilyMarkdown } from "../core/page-document";
 import { UnoFamilyMarkdown } from "./uno-family-markdown";
 
 /**
@@ -65,7 +76,244 @@ const stackBinding: UnoModuleRenderer = ({ props, section }) => {
   );
 };
 
-/** The synthetic verification capability's rendering: one inert paragraph, no script, no link, no client island. */
+/**
+ * `content.heading`: the authored level's own heading element, and nothing else.
+ *
+ * The level was claimed in the Page outline by the document walker, so the rank a visitor receives is the rank the
+ * document proved.
+ */
+const headingBinding: UnoModuleRenderer = ({ props, section }) => {
+  const { text, level } = props as UnoContentHeadingProps;
+  const Tag = HEADING_TAGS[level];
+  return (
+    <Tag className="uno-json-heading" id={section?.id}>
+      {text}
+    </Tag>
+  );
+};
+
+/**
+ * `content.actions`: one native list. A fragment keeps its exact anchor, an outbound entry is an ordinary inert link, and
+ * an application reference resolves only through the generic table — an unresolved reference stays inert text.
+ */
+const actionsBinding: UnoModuleRenderer = ({ props, section, context }) => {
+  const { items } = props as UnoContentActionsProps;
+  const applicationLinks = (context as UnoPageBindingContext | undefined)?.contact?.applicationLinks;
+  return (
+    <ul className="uno-json-actions" id={section?.id}>
+      {items.map((item, index) => {
+        const applicationHref = "linkId" in item ? (applicationLinks?.get(item.linkId) ?? undefined) : undefined;
+        const key = "targetId" in item ? item.targetId : "linkId" in item ? item.linkId : item.href;
+        return (
+          <li className="uno-json-action-item" key={`${key}:${index}`}>
+            {"targetId" in item ? (
+              <a className="uno-json-action" href={`#${item.targetId}`}>
+                {item.label}
+              </a>
+            ) : "linkId" in item ? (
+              applicationHref === undefined ? (
+                <span className="uno-json-action-application-label">{item.label}</span>
+              ) : (
+                <a
+                  className="uno-json-action"
+                  href={applicationHref}
+                  {...(/^https:/iu.test(applicationHref)
+                    ? { rel: "noopener noreferrer", referrerPolicy: "no-referrer" as const }
+                    : {})}
+                >
+                  {item.label}
+                </a>
+              )
+            ) : (
+              <a
+                className="uno-json-action"
+                href={item.href}
+                {...(/^https:/iu.test(item.href)
+                  ? { rel: "noopener noreferrer", referrerPolicy: "no-referrer" as const }
+                  : {})}
+              >
+                {item.label}
+              </a>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+};
+
+/** `content.hero`: one opening band, drawn in the donor's authored order — eyebrow, lede, actions, support. */
+const heroBinding: UnoModuleRenderer = ({ props, section }) => {
+  const { eyebrow, lede, support, align, surface, actions, markdown } = props as UnoContentHeroProps;
+  const ledeBlocks = markdown === true ? parseFamilyMarkdown(lede) : null;
+  const supportBlocks = markdown === true ? parseFamilyMarkdown(support) : null;
+  return (
+    <section
+      className="uno-json-hero"
+      data-uno-align={align ?? "start"}
+      data-uno-surface={surface ?? "plain"}
+      id={section?.id}
+    >
+      {eyebrow === undefined ? null : <p className="uno-json-eyebrow">{eyebrow}</p>}
+      {lede === undefined ? null : ledeBlocks === null ? (
+        <p className="uno-json-hero-lede">{lede}</p>
+      ) : (
+        <div className="uno-json-hero-lede">
+          <UnoFamilyMarkdown blocks={ledeBlocks} />
+        </div>
+      )}
+      {actions === undefined ? null : (
+        <ul className="uno-json-actions uno-json-hero-actions">
+          {actions.map((item, index) => {
+            // A same-document fragment keeps its `#<section-id>` anchor; the donor's static outbound form is one ordinary
+            // safe anchor with the same `rel` the list and prose links already carry.
+            const outbound = "href" in item;
+            return (
+              <li className="uno-json-action-item" key={index}>
+                <a
+                  className="uno-json-action"
+                  href={outbound ? item.href : `#${item.targetId}`}
+                  rel={outbound ? "noreferrer noopener" : undefined}
+                  data-uno-variant={item.variant}
+                >
+                  {item.label}
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {support === undefined ? null : supportBlocks === null ? (
+        <p className="uno-json-hero-support">{support}</p>
+      ) : (
+        <div className="uno-json-hero-support">
+          <UnoFamilyMarkdown blocks={supportBlocks} />
+        </div>
+      )}
+    </section>
+  );
+};
+
+/**
+ * `layout.layers`: every layer is a real, ordered child in authored DOM order.
+ *
+ * `overlap` changes stacking, never order, and the stylesheet raises whichever layer currently holds focus, so a covered
+ * control is never unreachable by keyboard.
+ */
+const layersBinding: UnoModuleRenderer = ({ props, section }) => {
+  const { mode, align } = props as UnoLayoutLayersProps;
+  if (section === undefined) return null;
+  return (
+    <div className="uno-json-layers" data-uno-align={align ?? "start"} data-uno-mode={mode} id={section.id}>
+      {section.children.map((child) => (
+        <div className="uno-json-layer" data-uno-layer-id={child.id} key={child.id}>
+          {child.content}
+        </div>
+      ))}
+    </div>
+  );
+};
+
+/** `content.stats`: one native definition list, with the authored heading naming the section when it exists. */
+const statsBinding: UnoModuleRenderer = ({ props, section }) => {
+  const { items, heading, level, surface, markdown } = props as UnoContentStatsProps;
+  const Tag = level === undefined ? null : HEADING_TAGS[level];
+  const headingId = `${section?.id}-title`;
+  return (
+    <section
+      className="uno-json-stats"
+      data-uno-surface={surface ?? "plain"}
+      aria-labelledby={Tag === null ? undefined : headingId}
+      id={section?.id}
+    >
+      {Tag === null || heading === undefined ? null : (
+        <Tag className="uno-json-stats-heading" id={headingId}>
+          {heading}
+        </Tag>
+      )}
+      <dl className="uno-json-stats-list">
+        {items.map((item, index) => {
+          const detailBlocks = markdown === true ? parseFamilyMarkdown(item.detail) : null;
+          return (
+            <div className="uno-json-stat" key={`${item.label}:${index}`}>
+              <dt className="uno-json-stat-label">{item.label}</dt>
+              <dd className="uno-json-stat-value">
+                {item.value}
+                {item.detail === undefined ? null : detailBlocks === null ? (
+                  <span className="uno-json-stat-detail">{item.detail}</span>
+                ) : (
+                  <div className="uno-json-stat-detail">
+                    <UnoFamilyMarkdown blocks={detailBlocks} />
+                  </div>
+                )}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+    </section>
+  );
+};
+
+/** `content.testimonials`: one figure per quotation, with its attribution and role in the caption. */
+const testimonialsBinding: UnoModuleRenderer = ({ props, section }) => {
+  const { items, align, surface, markdown } = props as UnoContentTestimonialsProps;
+  return (
+    <section
+      className="uno-json-testimonials"
+      data-uno-align={align ?? "start"}
+      data-uno-surface={surface ?? "plain"}
+      id={section?.id}
+    >
+      {items.map((item, index) => {
+        const quoteBlocks = markdown === true ? parseFamilyMarkdown(item.quote) : null;
+        return (
+          <figure className="uno-json-testimonial" key={`${item.quote}:${index}`}>
+            <blockquote className="uno-json-testimonial-quote">
+              {quoteBlocks === null ? item.quote : <UnoFamilyMarkdown blocks={quoteBlocks} />}
+            </blockquote>
+            {item.attribution === undefined && item.role === undefined ? null : (
+              <figcaption className="uno-json-testimonial-caption">
+                {item.attribution === undefined ? null : (
+                  <span className="uno-json-testimonial-attribution">{item.attribution}</span>
+                )}
+                {item.role === undefined ? null : (
+                  <span className="uno-json-testimonial-role">{item.role}</span>
+                )}
+              </figcaption>
+            )}
+          </figure>
+        );
+      })}
+    </section>
+  );
+};
+
+const bentoBinding: UnoModuleRenderer = ({ props, section }) => {
+  const { columns, itemSemantics, tiles } = props as UnoLayoutBentoProps;
+  if (section === undefined) return null;
+  const semantics = itemSemantics ?? "plain";
+  return (
+    <div className="uno-json-bento" data-uno-columns={columns} data-uno-item-semantics={semantics} id={section.id}>
+      {section.children.map((child, index) => {
+        const span = tiles[index]?.span ?? "standard";
+        if (semantics === "article") {
+          return (
+            <article className="uno-json-tile" data-uno-tile-id={child.id} data-uno-tile-span={span} key={child.id}>
+              {child.content}
+            </article>
+          );
+        }
+        return (
+          <div className="uno-json-tile" data-uno-tile-id={child.id} data-uno-tile-span={span} key={child.id}>
+            {child.content}
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
 const noticeBinding: UnoModuleRenderer = ({ props, section }) => {
   const { text, tone } = props as UnoVerificationNoticeProps;
   return (
@@ -210,17 +458,6 @@ const gridBinding: UnoModuleRenderer = (input) => {
   return plainGridBinding(input);
 };
 
-/**
- * The bindings of this build, keyed by the capability id each descriptor carries.
- *
- * A binding is reached only for an id the live registry admits, so a key here is a rendering implementation waiting for
- * its registration - never a way to render something the composition did not enable.
- */
-export const pageModuleBindings: Readonly<Record<string, UnoModuleRenderer>> = Object.freeze({
-  "layout.stack": stackBinding,
-  "layout.grid": gridBinding,
-  "extension.notice": noticeBinding,
-});
 
 /**
  * `layout.grid` in its native **features** representation: icon-led, border-free units in one list.
@@ -278,3 +515,294 @@ const featuresBinding: UnoModuleRenderer = ({ props, section, context }) => {
     </div>
   );
 };
+
+/** `content.pricing`: one price list; the amount is printed exactly as authored, and only one entry may be featured. */
+const pricingBinding: UnoModuleRenderer = ({ props, section }) => {
+  const { items, heading, level, surface } = props as UnoContentPricingProps;
+  const Tag = level === undefined ? null : HEADING_TAGS[level];
+  const headingId = `${section?.id}-title`;
+  return (
+    <section
+      className="uno-json-pricing"
+      data-uno-surface={surface ?? "plain"}
+      aria-labelledby={Tag === null ? undefined : headingId}
+      id={section?.id}
+    >
+      {Tag === null || heading === undefined ? null : (
+        <Tag className="uno-json-pricing-heading" id={headingId}>
+          {heading}
+        </Tag>
+      )}
+      <ul className="uno-json-price-list">
+        {items.map((item, index) => (
+          <li
+            className="uno-json-price"
+            data-uno-featured={item.featured === true ? "true" : undefined}
+            key={`${item.label}:${index}`}
+          >
+            <p className="uno-json-price-label">{item.label}</p>
+            {/* The amount is authored text, printed exactly as written: no currency, total or offer is derived. */}
+            <p className="uno-json-price-amount">
+              <span className="uno-json-price-value">{item.amount}</span>
+              {item.unit === undefined ? null : <span className="uno-json-price-unit">{item.unit}</span>}
+            </p>
+            {item.description === undefined ? null : (
+              <p className="uno-json-price-description">{item.description}</p>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+};
+
+/** `content.timeline`: one ordered milestone list, with the authored marker and an optional level-3 title. */
+const timelineBinding: UnoModuleRenderer = ({ props, section }) => {
+  const { items, heading, level, surface, itemHeadingLevel, markdown } = props as UnoContentTimelineProps;
+  const Tag = level === undefined ? null : HEADING_TAGS[level];
+  // Only an explicitly authored literal `3` turns the milestone title into a heading.
+  const TitleTag = itemHeadingLevel === 3 ? "h3" : "p";
+  const headingId = `${section?.id}-title`;
+  return (
+    <section
+      className="uno-json-timeline"
+      data-uno-surface={surface ?? "plain"}
+      aria-labelledby={Tag === null ? undefined : headingId}
+      id={section?.id}
+    >
+      {Tag === null || heading === undefined ? null : (
+        <Tag className="uno-json-timeline-heading" id={headingId}>
+          {heading}
+        </Tag>
+      )}
+      <ol className="uno-json-timeline-list">
+        {items.map((item, index) => {
+          const descriptionBlocks = markdown === true ? parseFamilyMarkdown(item.description) : null;
+          return (
+            <li
+              className="uno-json-timeline-item"
+              // Only an explicitly authored `current` milestone is announced as the current step.
+              aria-current={item.status === "current" ? "step" : undefined}
+              data-uno-status={item.status}
+              key={`${item.title}:${index}`}
+            >
+              {/* Decorative marker: it repeats nothing, and the ordered list already narrates position. */}
+              <span aria-hidden="true" className="uno-json-timeline-marker" />
+              {item.dateLabel === undefined ? null : (
+                <span className="uno-json-timeline-date">{item.dateLabel}</span>
+              )}
+              <TitleTag className="uno-json-timeline-title">{item.title}</TitleTag>
+              {item.description === undefined ? null : descriptionBlocks === null ? (
+                <p className="uno-json-timeline-description">{item.description}</p>
+              ) : (
+                <div className="uno-json-timeline-description">
+                  <UnoFamilyMarkdown blocks={descriptionBlocks} />
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+};
+
+/** True when a prose body carries any donor-rich field; otherwise the original plain-text element is kept byte-exact. */
+function isRichProseBody(body: UnoContentProseBody): boolean {
+  return body.heading !== undefined || body.lede !== undefined || body.markdown === true;
+}
+
+/**
+ * Render one rich prose/callout body in authored order: heading, lede, then body.
+ *
+ * A Markdown field is rendered from the accepted AST; a plain field stays one escaped paragraph. A field that does not
+ * parse yields nothing rather than a partial or best-effort render, so a visitor never receives half a sentence.
+ */
+function ProseBodyContent({ body }: { readonly body: UnoContentProseBody }) {
+  const lede = body.lede;
+  const ledeParsed = body.markdown === true && lede !== undefined ? readUnoFamilyMarkdown(lede) : null;
+  const textParsed = body.markdown === true ? readUnoFamilyMarkdown(body.text) : null;
+  return (
+    <>
+      {body.heading === undefined ? null : <h2 className="uno-json-prose-heading">{body.heading}</h2>}
+      {lede === undefined ? null : ledeParsed !== null && ledeParsed.ok ? (
+        <UnoFamilyMarkdown blocks={ledeParsed.blocks} className="uno-json-prose-lede" />
+      ) : (
+        <p className="uno-json-prose-lede">{lede}</p>
+      )}
+      {textParsed !== null && textParsed.ok ? (
+        <UnoFamilyMarkdown blocks={textParsed.blocks} className="uno-json-prose-text" />
+      ) : (
+        <p className="uno-json-prose-text">{body.text}</p>
+      )}
+    </>
+  );
+}
+
+/** The closed optional presentation attributes, emitted only when the authored field is present. */
+function prosePresentation(body: UnoContentProseBody): Record<string, string> {
+  return {
+    ...(body.align === undefined ? {} : { "data-uno-align": body.align }),
+    ...(body.surface === undefined ? {} : { "data-uno-surface": body.surface }),
+  };
+}
+
+/**
+ * `content.prose`: the original inert plain text, or one of the four closed presentation variants.
+ *
+ * Each variant keeps its own committed markup exactly: a divider is one rule, a table is one native table in the same
+ * scroll wrapper, a list is one native list, and a callout frames the same body in the accent. A field the reader already
+ * refused can never reach here, so nothing is rendered partially.
+ */
+const proseBinding: UnoModuleRenderer = ({ props, section, context }) => {
+  const prose = props as UnoContentProseProps;
+  const binding = context as UnoPageBindingContext | undefined;
+  if (prose.variant === "divider") return <hr className="uno-json-divider" id={section?.id} />;
+  if (prose.variant === "table") {
+    const captionParsed = prose.markdown === true ? parseFamilyMarkdown(prose.caption) : null;
+    const table = (
+      <table className="uno-json-table">
+        {prose.caption === undefined ? null : captionParsed === null ? (
+          <caption>{prose.caption}</caption>
+        ) : (
+          <caption>
+            <UnoFamilyMarkdown blocks={captionParsed} className="uno-json-table-caption" />
+          </caption>
+        )}
+        <thead>
+          <tr>
+            {prose.columns.map((column, columnIndex) => (
+              <th key={columnIndex} scope="col">
+                {column}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {prose.rows.map((row, rowIndex) => (
+            <tr key={rowIndex}>
+              {row.map((cell, cellIndex) => (
+                <td key={cellIndex}>{cell}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    );
+    // An authored lede or surface frames the same native table; with neither, the exact scroll wrapper is kept.
+    if (prose.lede === undefined && prose.surface === undefined && prose.markdown !== true) {
+      return (
+        <div className="uno-json-table-scroll" id={section?.id} tabIndex={0}>
+          {table}
+        </div>
+      );
+    }
+    const ledeParsed = prose.markdown === true ? parseFamilyMarkdown(prose.lede) : null;
+    return (
+      <section className="uno-json-table-section" id={section?.id} data-uno-surface={prose.surface}>
+        {ledeParsed === null ? null : <UnoFamilyMarkdown blocks={ledeParsed} className="uno-json-table-lede" />}
+        <div className="uno-json-table-scroll" tabIndex={0}>
+          {table}
+        </div>
+      </section>
+    );
+  }
+  if (prose.variant === "list") {
+    const ListTag = prose.ordered === true ? "ol" : "ul";
+    const list = (
+      <ListTag className="uno-json-list">
+        {prose.items.map((item, itemIndex) => {
+          const detailParsed = prose.markdown === true ? parseFamilyMarkdown(item.detail) : null;
+          // A proven-classifier `href` becomes one ordinary anchor; a declared but inactive application `linkId` renders
+          // as inert label text — never an anchor, key, URL or request.
+          const href = "href" in item ? item.href : undefined;
+          const routeHref =
+            "routeTarget" in item ? binding?.routeHrefs?.get(`${section?.id}:${itemIndex}`) : undefined;
+          const applicationHref =
+            "linkId" in item ? (binding?.contact?.applicationLinks.get(item.linkId) ?? undefined) : undefined;
+          const resolvedHref = href ?? routeHref ?? applicationHref;
+          const inert =
+            ("linkId" in item && applicationHref === undefined) ||
+            ("routeTarget" in item && routeHref === undefined);
+          return (
+            <li key={itemIndex}>
+              {resolvedHref === undefined ? (
+                <span className={inert ? "uno-json-list-application-label" : undefined}>{item.label}</span>
+              ) : (
+                <a className="uno-json-list-link" href={resolvedHref} rel="noreferrer noopener">
+                  {item.label}
+                </a>
+              )}
+              {item.detail === undefined ? null : detailParsed === null ? (
+                <p>{item.detail}</p>
+              ) : (
+                <UnoFamilyMarkdown blocks={detailParsed} className="uno-json-list-detail" />
+              )}
+            </li>
+          );
+        })}
+      </ListTag>
+    );
+    if (prose.lede === undefined && prose.surface === undefined && prose.markdown !== true) {
+      return (
+        <ListTag className="uno-json-list" id={section?.id}>
+          {list.props.children}
+        </ListTag>
+      );
+    }
+    const ledeParsed = prose.markdown === true ? parseFamilyMarkdown(prose.lede) : null;
+    return (
+      <section className="uno-json-list-section" id={section?.id} data-uno-surface={prose.surface}>
+        {ledeParsed === null ? null : <UnoFamilyMarkdown blocks={ledeParsed} className="uno-json-list-lede" />}
+        {list}
+      </section>
+    );
+  }
+  if (prose.variant === "callout") {
+    // The donor's heading and lede sit inside the accent; when nothing rich is authored the original notice is kept.
+    return (
+      <section
+        className="uno-json-callout"
+        data-uno-tone={prose.tone ?? "note"}
+        id={section?.id}
+        {...prosePresentation(prose)}
+      >
+        {isRichProseBody(prose) ? <ProseBodyContent body={prose} /> : <p>{prose.text}</p>}
+      </section>
+    );
+  }
+  if (isRichProseBody(prose)) {
+    return (
+      <section className="uno-json-prose" id={section?.id} {...prosePresentation(prose)}>
+        <ProseBodyContent body={prose} />
+      </section>
+    );
+  }
+  return (
+    <p className="uno-json-prose" id={section?.id}>
+      {prose.text}
+    </p>
+  );
+};
+
+/**
+ * The bindings of this build, keyed by the capability id each descriptor carries.
+ *
+ * A binding is reached only for an id the live registry admits, so a key here is a rendering implementation waiting for
+ * its registration - never a way to render something the composition did not enable.
+ */
+export const pageModuleBindings: Readonly<Record<string, UnoModuleRenderer>> = Object.freeze({
+  "layout.stack": stackBinding,
+  "layout.grid": gridBinding,
+  "layout.bento": bentoBinding,
+  "layout.layers": layersBinding,
+  "content.heading": headingBinding,
+  "content.prose": proseBinding,
+  "content.actions": actionsBinding,
+  "content.hero": heroBinding,
+  "content.stats": statsBinding,
+  "content.testimonials": testimonialsBinding,
+  "content.pricing": pricingBinding,
+  "content.timeline": timelineBinding,
+  "extension.notice": noticeBinding,
+});

@@ -262,8 +262,19 @@ export const CORE_AUTHORED_FILES = Object.freeze([
   'src/core/links/uno-application-link.ts',
   'src/core/modules/builtin/layout-stack.ts',
   'src/core/modules/capability-registry.ts',
+  'src/core/modules/document-limits.ts',
   'src/core/modules/module-contract.ts',
+  'src/core/modules/builtin/content-actions.ts',
+  'src/core/modules/builtin/content-heading.ts',
+  'src/core/modules/builtin/content-hero.ts',
+  'src/core/modules/builtin/content-pricing.ts',
+  'src/core/modules/builtin/content-prose.ts',
+  'src/core/modules/builtin/content-stats.ts',
+  'src/core/modules/builtin/content-testimonials.ts',
+  'src/core/modules/builtin/content-timeline.ts',
+  'src/core/modules/builtin/layout-bento.ts',
   'src/core/modules/builtin/layout-grid.ts',
+  'src/core/modules/builtin/layout-layers.ts',
   'src/core/modules/module-registry.ts',
   'src/core/modules/page-capabilities.ts',
   'src/core/modules/builtin/verification-notice.ts',
@@ -1684,10 +1695,28 @@ test("the U04 slice declares exactly the twenty-two renderable IDs and implement
   ]);
 
   // Compare multisets rather than membership: duplicates cannot compensate for missing paths, and every ID must have
-  // exactly one implementation path — its registered binding, or its explicit legacy branch.
-  const legacy = ids.filter((id) => id !== "layout.stack" && id !== "layout.grid").sort();
-  const registered = ["layout.grid", "layout.stack"];
+  // exactly one implementation path — its registered binding, or its explicit legacy branch. The split is *derived* from
+  // the catalog, so a migration updates one tuple and this guard proves the consequence.
   const captures = (source, pattern) => [...source.matchAll(pattern)].map((match) => match[1]).sort();
+  const catalog = stripComments(doc("src/core/modules/page-capabilities.ts"));
+  const cataloguedFiles = new Map(
+    [...catalog.matchAll(/import \{ (\w+_CAPABILITY) \} from "\.\/builtin\/([a-z0-9-]+)"/gu)].map((match) => [
+      match[1],
+      match[2],
+    ]),
+  );
+  const implementationTuple =
+    /PAGE_IMPLEMENTATIONS = Object\.freeze\(\[([\s\S]*?)\] as const\)/u.exec(catalog)?.[1] ?? "";
+  const registered = [...implementationTuple.matchAll(/([A-Z_]+_CAPABILITY)/gu)]
+    .map((match) => {
+      const file = cataloguedFiles.get(match[1]);
+      assert.ok(file, `${match[1]} must be imported from ./builtin/<file>`);
+      const declared = /\bid:\s*"([^"]+)"/u.exec(stripComments(doc(`src/core/modules/builtin/${file}.ts`)));
+      assert.ok(declared, `${match[1]} must declare its id`);
+      return declared[1];
+    })
+    .sort();
+  const legacy = ids.filter((id) => !registered.includes(id)).sort();
   assert.deepEqual(captures(renderer, /case\s+["']([^"']+)["']\s*:/gu), legacy);
   assert.deepEqual(captures(contract, /moduleName\s*===\s*["']([^"']+)["']/gu), legacy);
   const bindings = stripComments(doc("src/components/uno-page-module-bindings.tsx"));
@@ -1695,20 +1724,12 @@ test("the U04 slice declares exactly the twenty-two renderable IDs and implement
     // The verification capability lives in the reserved extension namespace, so it can never widen the vocabulary.
     "extension.notice",
     ...registered,
-  ]);
-  const catalog = stripComments(doc("src/core/modules/page-capabilities.ts"));
-  // The catalog's implementation tuple names each migrated capability exactly once, and it is the only file that may
-  // attach an implementation to an id.
-  const pageImplementations =
-    /PAGE_IMPLEMENTATIONS = Object\.freeze\(\[([\s\S]*?)\] as const\)/u.exec(catalog)?.[1] ?? "";
-  assert.deepEqual(captures(pageImplementations, /(LAYOUT_[A-Z_]+_CAPABILITY)/gu), [
-    "LAYOUT_GRID_CAPABILITY",
-    "LAYOUT_STACK_CAPABILITY",
-  ]);
-  const stack = stripComments(doc("src/core/modules/builtin/layout-stack.ts"));
-  assert.deepEqual(captures(stack, /\bid:\s*"([^"]+)"/gu), ["layout.stack"]);
-  const grid = stripComments(doc("src/core/modules/builtin/layout-grid.ts"));
-  assert.deepEqual(captures(grid, /\bid:\s*"([^"]+)"/gu), ["layout.grid"]);
+  ].sort());
+  // The catalog names each implementation exactly once, and it is the only file that may attach one to an id.
+  assert.equal(registered.length, [...implementationTuple.matchAll(/([A-Z_]+_CAPABILITY)/gu)].length);
+  for (const implementation of registered) {
+    assert.ok(ids.includes(implementation), `${implementation} is catalogued but not renderable`);
+  }
   // The synthetic capability is bound but never catalogued, and its id is not one of the approved twenty-two.
   assert.equal(ids.includes("extension.notice"), false, "an extension id may never be a renderable capability id");
 
