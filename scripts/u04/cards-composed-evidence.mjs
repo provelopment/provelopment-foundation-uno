@@ -12,7 +12,12 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { nativeCardsListOf, nativeCardsRegionOf, readNativeCardsCase } from "./cards-native-evidence.mjs";
+import {
+  awaitCardImagesDecoded,
+  nativeCardsListOf,
+  nativeCardsRegionOf,
+  readNativeCardsCase,
+} from "./cards-native-evidence.mjs";
 import {
   COMPOSED_CARDS_ALT,
   COMPOSED_CARDS_CARDS,
@@ -305,6 +310,9 @@ export async function runComposedCardsTransaction({
       const errorsBefore = errors.length;
       const foreignBefore = foreign.length;
       await page.goto(`${familyUrl}?wo124r05=${testCase.key}`, { waitUntil: "networkidle" });
+      // The same decode wait the native reading uses: a settled network is not a decoded figure, and a figure that
+      // cannot decode still reaches the verdict as unloaded.
+      await awaitCardImagesDecoded(page, [sectionId]);
       const reading = await page.evaluate(readNativeCardsCase, { case: testCase.key, ids: [sectionId] });
       reading.foreignRequests = foreign.length - foreignBefore;
       reading.errors = errors.length - errorsBefore;

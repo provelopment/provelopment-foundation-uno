@@ -25,7 +25,7 @@
  * name, Markdown pipeline, link resolver or Tailwind token is copied: Uno renders inert text, its own `--uno-*` palette,
  * its own same-document anchors and images served by its own bounded media route.
  */
-import { createUnoValidatedModuleHost } from "./uno-module-host";
+import { createUnoModuleHost } from "./uno-module-host";
 import { pageModuleBindings } from "./uno-page-module-bindings";
 import { isPageCapabilityId, pageCapabilityFor, type PageCapabilityId } from "../core/modules/page-capabilities";
 import type { UnoSectionContact } from "./uno-page-markup";
@@ -69,7 +69,7 @@ function isDispatchedPageModule(node: UnoSectionNode): node is DispatchedPageNod
  * It is built once from the live lookup and the fixed binding table: an id answers only while the composition still
  * registers and enables it, so disabling or removing a registration stops the rendering with no legacy fallback.
  */
-const renderRegistered = createUnoValidatedModuleHost(
+const renderRegistered = createUnoModuleHost(
   (id) => (isPageCapabilityId(id) ? pageCapabilityFor(id) : undefined),
   pageModuleBindings,
 );

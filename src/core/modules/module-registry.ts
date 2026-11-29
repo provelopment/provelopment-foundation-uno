@@ -1,9 +1,10 @@
 /**
  * Foundation Uno — the module registry (`U02`, strengthened).
  *
- * WHAT THIS IS. A typed, versioned, compile-time registration surface for Uno's modules. It answers four
- * questions and nothing else: may this module be registered, which modules are currently enabled, what props does
- * one module accept, and may this module be removed.
+ * WHAT THIS IS. A typed, versioned, compile-time registration surface for Uno's modules. It answers three questions
+ * and nothing else: may this module be registered, which modules are currently enabled, and may this module be removed.
+ * It does not validate props — every module carries a Page contract, and that contract's reader is the only place
+ * props are validated.
  *
  * FAIL-CLOSED. An unapproved capability id, an unsupported version, a duplicate registration, a missing or unknown
  * dependency and a removal another module still needs are all refused with a closed reason. A module is never
@@ -18,6 +19,7 @@
  * cannot address a request and cannot widen a Site's authority.
  */
 import { CAPABILITY_IDS, isCapabilityId, type CapabilityId } from "./capability-registry";
+import type { UnoModuleContract } from "./module-contract";
 
 export { isCapabilityId } from "./capability-registry";
 export type { CapabilityId } from "./capability-registry";
@@ -25,22 +27,16 @@ export type { CapabilityId } from "./capability-registry";
 /** The one registration version this build understands. */
 export const UNO_MODULE_VERSION = 1 as const;
 
-/** A module's declared props reader: a pure function from untrusted input to props, or `null` when refused. */
-export type UnoModulePropsReader<Props = unknown> = (input: unknown) => Props | null;
-
 /** One module descriptor. Everything about a module that the registry needs to know. */
 export interface UnoModuleDescriptor {
-  readonly pageContract?: import("./module-contract").UnoModuleContract;
   /** The approved capability id this module implements. */
   readonly id: CapabilityId;
   /** The registration version. Bumped only when the descriptor's own shape changes. */
   readonly version: typeof UNO_MODULE_VERSION;
-  /** The opaque key a renderer host resolves. Never a path, a package name or a URL. */
-  readonly renderKey: string;
+  /** The Page contract this module carries: its props reader, its child policy and its composition step. */
+  readonly pageContract?: UnoModuleContract;
   /** Modules that must already be registered and enabled. Declared, never inferred. */
   readonly requires?: readonly CapabilityId[];
-  /** The props reader, when the module accepts props. Omitted means "the document validator is the authority". */
-  readonly validate?: UnoModulePropsReader;
 }
 
 /** A closed registration/removal failure. */
@@ -58,11 +54,6 @@ export type UnoModuleResult<T> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly reason: UnoModuleIssue };
 
-/** A props validation result. */
-export type UnoModulePropsResult<Props> =
-  | { readonly ok: true; readonly props: Props }
-  | { readonly ok: false; readonly reason: "module:props-refused" | "module:unknown-module" };
-
 /** The registry surface. */
 export interface UnoModuleRegistry {
   register(descriptor: UnoModuleDescriptor): UnoModuleResult<UnoModuleDescriptor>;
@@ -73,28 +64,18 @@ export interface UnoModuleRegistry {
   isEnabled(id: CapabilityId): boolean;
   /** Every enabled descriptor, in registration order. Deterministic by construction. */
   enabled(): readonly UnoModuleDescriptor[];
-  /** Validate one module's props through its own reader, or refuse. */
-  validate(id: CapabilityId, input: unknown): UnoModulePropsResult<unknown>;
 }
 
 /** Validate a descriptor's own shape before it can enter the registry. */
 function descriptorIssue(descriptor: UnoModuleDescriptor): UnoModuleIssue | null {
   if (!isCapabilityId(descriptor.id)) return "module:unknown-capability";
   if (descriptor.version !== UNO_MODULE_VERSION) return "module:incompatible-version";
-  if (typeof descriptor.renderKey !== "string" || descriptor.renderKey.length === 0) {
-    return "module:invalid-descriptor";
-  }
   for (const dependency of descriptor.requires ?? []) {
     if (!isCapabilityId(dependency)) return "module:unknown-capability";
     if (dependency === descriptor.id) return "module:invalid-descriptor";
   }
-  if (descriptor.validate !== undefined && typeof descriptor.validate !== "function") {
-    return "module:invalid-descriptor";
-  }
   return null;
 }
-
-/** Every approved capability id, in canonical order. Exported so a composition can register the whole vocabulary. */
 
 /**
  * Create an empty registry.
@@ -169,13 +150,6 @@ export function createUnoModuleRegistry(): UnoModuleRegistry {
       return Object.freeze(list);
     },
 
-    validate(id, input) {
-      const descriptor = registered.get(id);
-      if (descriptor === undefined || disabled.has(id)) return { ok: false, reason: "module:unknown-module" };
-      if (descriptor.validate === undefined) return { ok: true, props: input };
-      const props = descriptor.validate(input);
-      return props === null ? { ok: false, reason: "module:props-refused" } : { ok: true, props };
-    },
   };
 }
 

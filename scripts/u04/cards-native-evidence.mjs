@@ -814,6 +814,38 @@ export function readNativeCardsCase(input) {
  * Tab presses are bounded, every stop is recorded, and the walk stops as soon as the authored link holds focus. The final Tab
  * proves focus is not trapped on that anchor, and the caller compares the URL afterwards to prove nothing navigated.
  */
+/**
+ * Wait until every card figure in this Page has decoded.
+ *
+ * `waitUntil: "networkidle"` proves the *requests* settled, not that the browser finished decoding the bytes it received,
+ * and a lazily-deferred figure below the fold may not have started at all — so a reading taken immediately afterwards can
+ * observe a `complete` image at one moment and an unfinished one at the next. That race is a defect in the measurement, not
+ * in the Page, and it is fixed here rather than by relaxing the assertion.
+ *
+ * `decode()` resolves only once the image is ready to paint and rejects when the bytes cannot be decoded, so this wait can
+ * never turn a genuinely broken figure into a pass: a rejected decode is swallowed and the verdict still sees the unloaded
+ * figure. Each decode is bounded, so an image the browser refuses to fetch fails the verdict instead of hanging the gate.
+ */
+export async function awaitCardImagesDecoded(page, ids) {
+  await page.evaluate(async (sectionIds) => {
+    const figures = sectionIds.flatMap((id) => {
+      const wrapper = document.getElementById(id);
+      const list = wrapper === null ? null : wrapper.querySelector(":scope > ul.uno-json-cards");
+      return list === null ? [] : [...list.querySelectorAll("img")];
+    });
+    await Promise.all(
+      figures.map((figure) => {
+        // A no-op once loading has begun; it makes the intent explicit for a figure the browser has deferred.
+        figure.loading = "eager";
+        return Promise.race([
+          figure.decode().catch(() => undefined),
+          new Promise((resolve) => setTimeout(resolve, 5000)),
+        ]);
+      }),
+    );
+  }, ids);
+}
+
 async function walkToAuthoredLink(page, expectedHref) {
   await page.evaluate(() => {
     document.body.setAttribute("tabindex", "-1");
@@ -1094,6 +1126,8 @@ export async function runNativeCardsTransaction({
       const errorsBefore = errors.length;
       const foreignBefore = foreign.length;
       await page.goto(`${familyUrl}?wo122r04=${testCase.key}`, { waitUntil: "networkidle" });
+      // The reading may only judge figures that have decoded; a failure to decode still reaches the verdict.
+      await awaitCardImagesDecoded(page, [...NATIVE_CARDS_IDS]);
       const reading = await page.evaluate(readNativeCardsCase, { case: testCase.key, ids: [...NATIVE_CARDS_IDS] });
       const urlBefore = page.url();
       const keyboard = await walkToAuthoredLink(page, NATIVE_CARDS_LINK_HREF);

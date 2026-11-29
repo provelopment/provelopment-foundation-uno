@@ -1672,13 +1672,29 @@ test('the U03 fixture transaction is used only by the sanctioned test runner', (
 // The slice must stay exactly what the orders authorised: eleven renderable IDs from the immutable 22, one pure
 // contract, one server renderer, no new client island and no framework or filesystem reach inside `src/core`.
 
-test("the U04 slice declares exactly the twenty-two renderable IDs and implements each one", () => {
+test("the U04 slice declares exactly the twenty-two catalogued IDs and implements each one", () => {
   const contract = stripComments(doc("src/core/page-document.ts"));
   const renderer = stripComments(doc("src/components/uno-page-sections.tsx"));
+  const catalog = stripComments(doc("src/core/modules/page-capabilities.ts"));
 
-  const block = /UNO_RENDERABLE_MODULES = Object\.freeze\(\[([\s\S]*?)\] as const\)/u.exec(contract)?.[1] ?? "";
-  const ids = [...block.matchAll(/"([a-z]+\.[a-z]+)"/gu)].map((match) => match[1]);
-  // Independently enumerated — never a threshold — so a silent addition or removal of a renderable ID fails here.
+  // The catalog is the one availability authority. Each id is read from the capability file that declares it, and the
+  // tuple is compared with an independently enumerated list, so a silent addition, removal or reordering fails here.
+  const cataloguedFiles = new Map(
+    [...catalog.matchAll(/import \{ (\w+_CAPABILITY) \} from "\.\/builtin\/([a-z0-9-]+)"/gu)].map((match) => [
+      match[1],
+      match[2],
+    ]),
+  );
+  const implementationTuple =
+    /PAGE_IMPLEMENTATIONS = Object\.freeze\(\[([\s\S]*?)\] as const\)/u.exec(catalog)?.[1] ?? "";
+  const implementations = [...implementationTuple.matchAll(/([A-Z_]+_CAPABILITY)/gu)];
+  const ids = implementations.map((match) => {
+    const file = cataloguedFiles.get(match[1]);
+    assert.ok(file, `${match[1]} must be imported from ./builtin/<file>`);
+    const declared = /\bid:\s*"([^"]+)"/u.exec(stripComments(doc(`src/core/modules/builtin/${file}.ts`)));
+    assert.ok(declared, `${match[1]} must declare its id`);
+    return declared[1];
+  });
   assert.deepEqual(ids, [
     "layout.stack",
     "layout.grid",
@@ -1703,61 +1719,51 @@ test("the U04 slice declares exactly the twenty-two renderable IDs and implement
     "interaction.modal",
     "interaction.contact",
   ]);
+  // The catalog names each implementation exactly once, and it is the only file that may attach one to an id.
+  assert.equal(ids.length, implementations.length);
 
-  // Compare multisets rather than membership: duplicates cannot compensate for missing paths, and every ID must have
-  // exactly one implementation path — its registered binding, or its explicit legacy branch. The split is *derived* from
-  // the catalog, so a migration updates one tuple and this guard proves the consequence.
+  // Compare multisets rather than membership: duplicates cannot compensate for missing paths. Every ID has exactly one
+  // implementation path — its registered binding — so no legacy branch may remain anywhere.
   const captures = (source, pattern) => [...source.matchAll(pattern)].map((match) => match[1]).sort();
-  const catalog = stripComments(doc("src/core/modules/page-capabilities.ts"));
-  const cataloguedFiles = new Map(
-    [...catalog.matchAll(/import \{ (\w+_CAPABILITY) \} from "\.\/builtin\/([a-z0-9-]+)"/gu)].map((match) => [
-      match[1],
-      match[2],
-    ]),
+  assert.deepEqual(captures(renderer, /case\s+["']([^"']+)["']\s*:/gu), [], "no per-module renderer dispatch may remain");
+  assert.deepEqual(
+    captures(contract, /moduleName\s*===\s*["']([^"']+)["']/gu),
+    [],
+    "no per-module reader dispatch may remain",
   );
-  const implementationTuple =
-    /PAGE_IMPLEMENTATIONS = Object\.freeze\(\[([\s\S]*?)\] as const\)/u.exec(catalog)?.[1] ?? "";
-  const registered = [...implementationTuple.matchAll(/([A-Z_]+_CAPABILITY)/gu)]
-    .map((match) => {
-      const file = cataloguedFiles.get(match[1]);
-      assert.ok(file, `${match[1]} must be imported from ./builtin/<file>`);
-      const declared = /\bid:\s*"([^"]+)"/u.exec(stripComments(doc(`src/core/modules/builtin/${file}.ts`)));
-      assert.ok(declared, `${match[1]} must declare its id`);
-      return declared[1];
-    })
-    .sort();
-  const legacy = ids.filter((id) => !registered.includes(id)).sort();
-  assert.deepEqual(captures(renderer, /case\s+["']([^"']+)["']\s*:/gu), legacy);
-  assert.deepEqual(captures(contract, /moduleName\s*===\s*["']([^"']+)["']/gu), legacy);
   const bindings = stripComments(doc("src/components/uno-page-module-bindings.tsx"));
   assert.deepEqual(captures(bindings, /^\s*["']([^"']+)["']\s*:/gmu), [
     // The verification capability lives in the reserved extension namespace, so it can never widen the vocabulary.
     "extension.notice",
-    ...registered,
+    ...[...ids].sort(),
   ].sort());
-  // The catalog names each implementation exactly once, and it is the only file that may attach one to an id.
-  assert.equal(registered.length, [...implementationTuple.matchAll(/([A-Z_]+_CAPABILITY)/gu)].length);
-  for (const implementation of registered) {
-    assert.ok(ids.includes(implementation), `${implementation} is catalogued but not renderable`);
-  }
-  // The synthetic capability is bound but never catalogued, and its id is not one of the approved twenty-two.
-  assert.equal(ids.includes("extension.notice"), false, "an extension id may never be a renderable capability id");
 
-  // Every one of the 22 registry IDs stays immutable and the eleven unimplemented ones stay unrenderable.
+  // Exactly one renderer host, keyed by the admitted id: a second host or a second keying scheme would be a competing
+  // authority for the same decision.
+  const host = stripComments(doc("src/components/uno-module-host.tsx"));
+  assert.equal((host.match(/export function create\w+ModuleHost/gu) ?? []).length, 1, "exactly one module host");
+  assert.equal(host.includes("renderKey"), false, "the host is keyed by the admitted id, not by a second name");
+  const moduleRegistry = stripComments(doc("src/core/modules/module-registry.ts"));
+  assert.equal(moduleRegistry.includes("renderKey"), false, "a descriptor carries no second key");
+  assert.equal(moduleRegistry.includes("validate("), false, "props are validated by the contract, nowhere else");
+  const moduleContract = stripComments(doc("src/core/modules/module-contract.ts"));
+  for (const retired of ["collectUnoModuleContracts", "UnoModuleContractTable", "contractFor("]) {
+    assert.equal(moduleContract.includes(retired), false, `${retired} is retired: the registry admits one module at a time`);
+  }
+
+  // Every one of the 22 registry IDs stays immutable, and the catalog implements all of them.
   const registry = stripComments(doc("src/core/modules/capability-registry.ts"));
   const registryIds = [...registry.matchAll(/_CAPABILITY_IDS = Object\.freeze\(\[([\s\S]*?)\] as const\)/gu)].flatMap(
     (blockMatch) => [...blockMatch[1].matchAll(/"([a-z]+\.[a-z]+)"/gu)].map((match) => match[1]),
   );
   assert.equal(registryIds.length, 22, "the immutable registry must still hold exactly 22 IDs");
-  // From this increment every registered ID has a renderer, and the availability tuple may not invent one.
-  const unrenderable = registryIds.filter((id) => !ids.includes(id));
-  assert.deepEqual(unrenderable, [], "no registered ID may remain unrenderable");
-  for (const id of ids) {
-    assert.ok(registryIds.includes(id), `${id} is not an immutable registry ID`);
-  }
-  // The discriminator is retained so a future registry addition still refuses with its own closed reason rather than
-  // silently rendering nothing.
+  assert.deepEqual([...ids].sort(), [...registryIds].sort(), "the catalog must implement the whole approved vocabulary");
+  // Availability is the catalog's answer, never a second list that could drift from it.
+  assert.equal(contract.includes("UNO_RENDERABLE_MODULES"), false, "there is exactly one availability authority");
+  assert.ok(contract.includes("isCataloguedPageId"), "availability must be the catalog's answer");
   assert.ok(contract.includes("document:renderer-unavailable"), "the availability refusal must be retained");
+  // The synthetic capability is bound but never catalogued, and its id is not one of the approved twenty-two.
+  assert.equal(ids.includes("extension.notice"), false, "an extension id may never be a catalogued capability id");
 });
 
 test('the U04 contract stays framework-free and the renderer stays a server component', () => {

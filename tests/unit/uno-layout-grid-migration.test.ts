@@ -37,7 +37,7 @@ describe("layout.grid on the registered path", () => {
   it("is the same implementation the registry carries", () => {
     const descriptor = pageModuleRegistry().get("layout.grid");
     expect(descriptor?.pageContract).toBe(LAYOUT_GRID_CAPABILITY);
-    expect(descriptor?.renderKey).toBe("layout.grid");
+    expect(descriptor?.pageContract?.id).toBe("layout.grid");
   });
 
   it("accepts all three shapes and renders each with its own presentation", () => {

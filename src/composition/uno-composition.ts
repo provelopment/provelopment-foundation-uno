@@ -9,8 +9,8 @@
  * an adapter does not know who calls it, and the serving path does not know how a module is built. Only this file
  * puts them together, so "which modules exist in this build" has exactly one answer a reviewer can read.
  */
-import { isCapabilityId, type UnoModuleRegistry } from "../core/modules/module-registry";
-import { isCataloguedPageId, pageCapabilityFor, pageModuleRegistry } from "../core/modules/page-capabilities";
+import type { UnoModuleRegistry } from "../core/modules/module-registry";
+import { pageCapabilityFor, pageModuleRegistry } from "../core/modules/page-capabilities";
 import { composeUnoPageExtensions } from "./uno-page-extensions";
 
 /**
@@ -46,17 +46,11 @@ export function collectUnoModuleIds(sections: unknown, into: string[] = []): rea
 /**
  * True when this build enables every module one Page declares.
  *
- * Used by the serving path as the renderer admission check: a Page whose document names a module this composition does
- * not enable is not served, rather than rendered partially. A registered capability answers through its registration —
- * so a composed extension is admitted, a disabled one is refused, and a catalogued capability that lost its registration
- * is refused rather than served without a renderer. With the full vocabulary registered the answer is otherwise always
- * true for a valid document.
+ * Used by the serving path as the renderer admission check: a Page whose document names a module this composition does not
+ * enable is not served, rather than rendered partially. There is exactly one admission rule — the live lookup — so an
+ * unknown id, a catalogued capability that lost its registration, a disabled capability and a disabled or removed
+ * extension are all refused by the same answer.
  */
 export function unoPageModulesAdmitted(sections: unknown): boolean {
-  for (const id of collectUnoModuleIds(sections)) {
-    if (pageCapabilityFor(id) !== undefined) continue;
-    if (isCataloguedPageId(id)) return false;
-    if (!isCapabilityId(id) || !unoComposition.isEnabled(id)) return false;
-  }
-  return true;
+  return collectUnoModuleIds(sections).every((id) => pageCapabilityFor(id) !== undefined);
 }

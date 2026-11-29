@@ -1137,7 +1137,9 @@ async function main() {
     `${altPlateBytesFixture.length} bytes`
   );
 
-  const { readUnoPageDocument, UNO_RENDERABLE_MODULES } = await import("../src/core/page-document.ts");
+  const { readUnoPageDocument } = await import("../src/core/page-document.ts");
+  // The catalog is the one availability authority: there is no second renderable tuple to enumerate.
+  const { PAGE_CAPABILITY_IDS: CATALOGUED_IDS } = await import("../src/core/modules/page-capabilities.ts");
   // `UNO-WO-052 / R01` §2: the seven named synthetic inputs, created exclusively and digest-verified on read-back, then
   // ONE authored JSON buffer used for validation, installation, loader parity and serving. No second producer call.
   const generatedBytes = createMedia(`${GENERATED_DIR}/${MEDIA.generated}`, pngBytes(64, 64));
@@ -1167,8 +1169,8 @@ async function main() {
       for (const childNode of node.children ?? []) walk(childNode);
     };
     for (const node of accepted.document.sections) walk(node);
-    const missing = UNO_RENDERABLE_MODULES.filter((id) => !present.has(id));
-    check(`the fixture carries all ${UNO_RENDERABLE_MODULES.length} registered module IDs`, missing.length === 0, missing.join(","));
+    const missing = CATALOGUED_IDS.filter((id) => !present.has(id));
+    check(`the fixture carries all ${CATALOGUED_IDS.length} registered module IDs`, missing.length === 0, missing.join(","));
     check("the fixture carries exactly twenty-two distinct IDs", present.size === 22, String(present.size));
   }
   const refused = readUnoPageDocument(invalidDocument());
@@ -4110,7 +4112,7 @@ async function main() {
 
 /** Everything that needs a real browser: zero pre-consent network, then one activation per provider and input mode. */
 async function consentPhase(base) {
-  const { UNO_RENDERABLE_MODULES } = await import("../src/core/page-document.ts");
+  const { PAGE_CAPABILITY_IDS: CATALOGUED_IDS } = await import("../src/core/modules/page-capabilities.ts");
   const { UNO_OWNED_MEDIA_ZONES } = await import("../src/core/assets/uno-owned-media.ts");
   const { UNO_VIDEO_EMBED_ORIGINS, unoVideoProviderLabel } = await import("../src/core/video/uno-video-embeds.ts");
   const { chromium } = await import("playwright");
@@ -7439,7 +7441,7 @@ async function consentPhase(base) {
         prose: a1Evidence.prose,
         callout: a1Evidence.callout,
       },
-      modules: UNO_RENDERABLE_MODULES.length,
+      modules: CATALOGUED_IDS.length,
       zones: UNO_OWNED_MEDIA_ZONES.length,
       browserMatrix: matrixCases.length,
       checkpoint: "A1",
@@ -7458,7 +7460,7 @@ async function consentPhase(base) {
         callout: a1Evidence.callout,
         table: localA2.table,
       },
-      modules: UNO_RENDERABLE_MODULES.length,
+      modules: CATALOGUED_IDS.length,
       zones: UNO_OWNED_MEDIA_ZONES.length,
       browserMatrix: matrixCases.length,
     });
@@ -7488,7 +7490,7 @@ async function consentPhase(base) {
         table: localA2.table,
         list: localA2.list,
       },
-      modules: UNO_RENDERABLE_MODULES.length,
+      modules: CATALOGUED_IDS.length,
       zones: UNO_OWNED_MEDIA_ZONES.length,
       browserMatrix: matrixCases.length,
       checkpoint: "A2",
@@ -7522,7 +7524,7 @@ async function consentPhase(base) {
         stats: localA2.stats,
         steps: localA2.steps,
       },
-      modules: UNO_RENDERABLE_MODULES.length,
+      modules: CATALOGUED_IDS.length,
       zones: UNO_OWNED_MEDIA_ZONES.length,
       browserMatrix: matrixCases.length,
       checkpoint: "B1",
@@ -7561,7 +7563,7 @@ async function consentPhase(base) {
         steps: localA2.steps,
         quote: localA2.quote,
       },
-      modules: UNO_RENDERABLE_MODULES.length,
+      modules: CATALOGUED_IDS.length,
       zones: UNO_OWNED_MEDIA_ZONES.length,
       browserMatrix: matrixCases.length,
     });
@@ -7599,7 +7601,7 @@ async function consentPhase(base) {
         quote: localA2.quote,
         faq: localA2.faq,
       },
-      modules: UNO_RENDERABLE_MODULES.length,
+      modules: CATALOGUED_IDS.length,
       zones: UNO_OWNED_MEDIA_ZONES.length,
       browserMatrix: matrixCases.length,
     });
@@ -7637,7 +7639,7 @@ async function consentPhase(base) {
           faq: localA2.faq,
           columns: localA2.columns,
         },
-        modules: UNO_RENDERABLE_MODULES.length,
+        modules: CATALOGUED_IDS.length,
         zones: UNO_OWNED_MEDIA_ZONES.length,
         browserMatrix: matrixCases.length,
       });
@@ -7657,7 +7659,7 @@ async function consentPhase(base) {
           faq: localA2.faq,
           columns: localA2.columns,
         },
-        modules: UNO_RENDERABLE_MODULES.length,
+        modules: CATALOGUED_IDS.length,
         zones: UNO_OWNED_MEDIA_ZONES.length,
         browserMatrix: matrixCases.length,
         checkpoint: "B2",
@@ -7709,7 +7711,7 @@ async function consentPhase(base) {
           media: localA2.media,
           gallery: localA2.gallery,
         },
-        modules: UNO_RENDERABLE_MODULES.length,
+        modules: CATALOGUED_IDS.length,
         zones: UNO_OWNED_MEDIA_ZONES.length,
         browserMatrix: matrixCases.length,
         checkpoint: "C1",
@@ -7750,7 +7752,7 @@ async function consentPhase(base) {
           media: localA2.media,
           gallery: localA2.gallery,
         },
-        modules: UNO_RENDERABLE_MODULES.length,
+        modules: CATALOGUED_IDS.length,
         zones: UNO_OWNED_MEDIA_ZONES.length,
         browserMatrix: matrixCases.length,
       });
@@ -7787,7 +7789,7 @@ async function consentPhase(base) {
       // executed evidence rather than being deleted when the next row opens.
       const closureCards = evaluateU04FamilyClosure({
         families: closureEvidence,
-        modules: UNO_RENDERABLE_MODULES.length,
+        modules: CATALOGUED_IDS.length,
         zones: UNO_OWNED_MEDIA_ZONES.length,
         browserMatrix: matrixCases.length,
       });
@@ -7825,7 +7827,7 @@ async function consentPhase(base) {
       });
       const closureC2 = evaluateU04FamilyClosure({
         families: { ...closureEvidence, features: featuresClosure },
-        modules: UNO_RENDERABLE_MODULES.length,
+        modules: CATALOGUED_IDS.length,
         zones: UNO_OWNED_MEDIA_ZONES.length,
         browserMatrix: matrixCases.length,
         checkpoint: "C2",
@@ -7869,7 +7871,7 @@ async function consentPhase(base) {
       });
       const closureD = evaluateU04FamilyClosure({
         families: { ...closureEvidence, features: featuresClosure, actions: actionsClosure, contactForm: contactClosure },
-        modules: UNO_RENDERABLE_MODULES.length,
+        modules: CATALOGUED_IDS.length,
         zones: UNO_OWNED_MEDIA_ZONES.length,
         browserMatrix: matrixCases.length,
         checkpoint: "D",
@@ -7911,7 +7913,7 @@ async function consentPhase(base) {
               ? value === `${closureC1.parity}/17`
               : name === "U04_PROXY"
                 ? value === `${closureC1.proxy}/59`
-                : value === `${UNO_RENDERABLE_MODULES.length}/${UNO_RENDERABLE_MODULES.length}`
+                : value === `${CATALOGUED_IDS.length}/${CATALOGUED_IDS.length}`
                   || value === `${UNO_OWNED_MEDIA_ZONES.length}/${UNO_OWNED_MEDIA_ZONES.length}`
                   || value === `${matrixCases.length}/${matrixCases.length}`;
         check(`U04_LABEL ${label}`, honest);

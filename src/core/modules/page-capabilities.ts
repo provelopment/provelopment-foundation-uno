@@ -137,7 +137,6 @@ export function createPageRegistry(): UnoModuleRegistry {
     const registered = registry.register({
       id,
       version: 1,
-      renderKey: id,
       ...(implementation === undefined
         ? {}
         : { pageContract: implementation as UnoModuleContract<unknown> }),

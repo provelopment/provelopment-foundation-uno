@@ -1,10 +1,12 @@
 /**
  * `U02`: the module registry and a real synthetic-module exercise.
  *
- * The exercise the direction asks for: an additional module is registered, its props are validated, it is invoked
- * and rendered, it is disabled, and it is removed — all without editing an unrelated module, the Page document
- * grammar, the routing policy or the EFS. The production composition is checked at the same time, so the registry
- * cannot pass this suite while being disconnected from the build.
+ * The exercise the direction asks for: an additional module is registered, it is invoked and rendered, it is disabled, and
+ * it is removed — all without editing an unrelated module, the Page document grammar, the routing policy or the EFS. The
+ * production composition is checked at the same time, so the registry cannot pass this suite while being disconnected from
+ * the build.
+ *
+ * The host renders what the walker accepted, so props are validated exactly once — by the contract — and never again here.
  */
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -15,27 +17,34 @@ import {
   UNO_ALL_CAPABILITIES,
   unoModulesEnabled,
 } from "../../src/core/modules/module-registry";
+import { UNO_MODULE_CONTRACT_VERSION, type UnoModuleContract } from "../../src/core/modules/module-contract";
+import { lookupForRegistry } from "../../src/core/modules/page-capabilities";
 import { createUnoModuleHost } from "../../src/components/uno-module-host";
 import { collectUnoModuleIds, unoComposition, unoPageModulesAdmitted } from "../../src/composition/uno-composition";
 
-/** A synthetic module: an approved capability id, a private render key and its own strict props reader. */
+/** A synthetic module: an approved capability id carried by its own contract and a private binding. */
+const SYNTHETIC_CONTRACT: UnoModuleContract = Object.freeze({
+  id: "content.stats" as const,
+  contract: UNO_MODULE_CONTRACT_VERSION,
+  children: Object.freeze({ kind: "none" as const }),
+  readProps: (input: unknown) =>
+    typeof input === "object" && input !== null && typeof (input as { text?: unknown }).text === "string"
+      ? { ok: true as const, props: { text: (input as { text: string }).text } }
+      : { ok: false as const, reason: "document:invalid-props" as const },
+});
+
 const SYNTHETIC = {
   id: "content.stats" as const,
   version: 1 as const,
-  renderKey: "synthetic.notice",
-  validate: (input: unknown) => {
-    if (typeof input !== "object" || input === null) return null;
-    const text = (input as { readonly text?: unknown }).text;
-    return typeof text === "string" && text.length > 0 && text.length <= 40 ? { text } : null;
-  },
+  pageContract: SYNTHETIC_CONTRACT,
 };
 
 describe("the module registry", () => {
-  it("registers, validates, renders, disables and removes one added module", () => {
+  it("registers, renders, disables and removes one added module", () => {
     const registry = createUnoModuleRegistry();
-    const host = createUnoModuleHost(registry, {
+    const host = createUnoModuleHost(lookupForRegistry(registry), {
       // A renderer that knows nothing about the registry, the Page document or routing.
-      "synthetic.notice": ({ props }) => createElement("p", { className: "synthetic" }, (props as { text: string }).text),
+      "content.stats": ({ props }) => createElement("p", { className: "synthetic" }, (props as { text: string }).text),
     });
 
     // Nothing is registered yet, so nothing renders.
@@ -44,17 +53,17 @@ describe("the module registry", () => {
     expect(registry.register(SYNTHETIC).ok).toBe(true);
     expect(registry.isEnabled(SYNTHETIC.id)).toBe(true);
     expect(registry.enabled().map((descriptor) => descriptor.id)).toEqual([SYNTHETIC.id]);
+    // The descriptor carries the contract the reader consults, and nothing else about rendering.
+    expect(registry.get(SYNTHETIC.id)?.pageContract?.id).toBe(SYNTHETIC.id);
 
-    // Invocation goes through the module's own reader: a good value renders, a bad one renders nothing.
+    // The host renders the module it was handed, and only while the live lookup admits the id.
     expect(renderToStaticMarkup(host(SYNTHETIC.id, { text: "hello" }) as never)).toContain("hello");
-    expect(host(SYNTHETIC.id, { text: "" })).toBeNull();
-    expect(host(SYNTHETIC.id, { text: 42 })).toBeNull();
 
     // Disabled: the module stays registered but cannot be invoked or rendered.
     expect(registry.disable(SYNTHETIC.id).ok).toBe(true);
     expect(registry.isEnabled(SYNTHETIC.id)).toBe(false);
     expect(host(SYNTHETIC.id, { text: "hello" })).toBeNull();
-    expect(registry.validate(SYNTHETIC.id, { text: "hello" })).toEqual({ ok: false, reason: "module:unknown-module" });
+    expect(lookupForRegistry(registry)(SYNTHETIC.id)).toBeUndefined();
 
     // Re-enabled, then removed: no descriptor remains.
     expect(registry.enable(SYNTHETIC.id).ok).toBe(true);
@@ -63,6 +72,7 @@ describe("the module registry", () => {
     expect(host(SYNTHETIC.id, { text: "hello" })).toBeNull();
   });
 
+
   it("refuses an unapproved id, a wrong version, a duplicate, an unknown or missing dependency and a needed module", () => {
     const registry = createUnoModuleRegistry();
     expect(registry.register({ ...SYNTHETIC, id: "content.unknown" as never }).ok).toBe(false);
@@ -70,7 +80,6 @@ describe("the module registry", () => {
       ok: false,
       reason: "module:incompatible-version",
     });
-    expect(registry.register({ ...SYNTHETIC, renderKey: "" }).ok).toBe(false);
     expect(registry.register({ ...SYNTHETIC, requires: ["interaction.tabs"] }).ok).toBe(false);
     expect(registry.register({ ...SYNTHETIC, requires: ["content.unknown" as never] }).ok).toBe(false);
 
@@ -81,7 +90,6 @@ describe("the module registry", () => {
     const dependent = {
       id: "content.pricing" as const,
       version: 1 as const,
-      renderKey: "synthetic.dependent",
       requires: [SYNTHETIC.id] as const,
     };
     expect(registry.register(dependent).ok).toBe(true);
@@ -99,7 +107,11 @@ describe("the module registry", () => {
 
   it("admits a served Page only when every module it declares is enabled", () => {
     const sections = [
-      { id: "a", module: "layout.stack", children: [{ id: "b", module: "content.heading", props: { text: "x", level: 2 } }] },
+      {
+        id: "a",
+        module: "layout.stack",
+        children: [{ id: "b", module: "content.heading", props: { text: "x", level: 2 } }],
+      },
     ];
     expect(collectUnoModuleIds(sections)).toEqual(["layout.stack", "content.heading"]);
     expect(unoPageModulesAdmitted(sections)).toBe(true);

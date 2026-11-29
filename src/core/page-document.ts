@@ -104,43 +104,6 @@ import type {
   UnoLayoutGridPropsShape,
 } from "./modules/builtin/layout-grid";
 
-/**
- * The exact module IDs that have a real renderer in this execution.
- *
- * Every member is an existing ID from the immutable registry; this tuple is a *local availability
- * discriminator*, not a second registry. From `UNO-WO-040 / R01` all **22** registered IDs are renderable, so this
- * tuple and the registry agree exactly. It is kept as a distinct list so that a future registry addition still
- * refuses with `document:renderer-unavailable` instead of silently rendering nothing.
- */
-export const UNO_RENDERABLE_MODULES = Object.freeze([
-  "layout.stack",
-  "layout.grid",
-  "layout.bento",
-  "layout.layers",
-  "content.heading",
-  "content.prose",
-  "content.actions",
-  "content.hero",
-  "content.stats",
-  "content.testimonials",
-  "content.pricing",
-  "content.timeline",
-  "media.image",
-  "media.video",
-  "media.gallery",
-  "media.carousel",
-  "design.watermark",
-  "design.motion",
-  "interaction.tabs",
-  "interaction.accordion",
-  "interaction.modal",
-  "interaction.contact",
-] as const);
-
-
-/** One renderable module ID of this slice. */
-export type UnoRenderableModule = (typeof UNO_RENDERABLE_MODULES)[number];
-
 import { UNO_PAGE_DOCUMENT_LIMITS } from "./modules/document-limits";
 
 /** The document's own caps, re-exported so existing callers keep one import site. */
@@ -1603,7 +1566,9 @@ function readNode(value: unknown, depth: number, state: WalkState, seen: WeakSet
   // registered is as unknown as any other id the approved vocabulary does not carry.
   const ownedExtension = isPageExtensionId(moduleName) && isRegisteredPageExtension(moduleName);
   if (!isCapabilityId(moduleName) && !ownedExtension) throw new RefusedDocument("document:unknown-module");
-  if (!(UNO_RENDERABLE_MODULES as readonly string[]).includes(moduleName) && !ownedExtension) {
+  // Availability is the catalog's answer and nothing else: an approved id with no implementation in this build, or an
+  // extension nobody registered, is refused rather than validated and then silently rendered as nothing.
+  if (!isCataloguedPageId(moduleName) && !ownedExtension) {
     throw new RefusedDocument("document:renderer-unavailable");
   }
 

@@ -10,7 +10,8 @@ import {
   UNO_FOUNDATION_SUBSET_FAMILIES,
   composeUnoFoundationSubset,
 } from "../../src/application/compose-uno-foundation-families";
-import { UNO_RENDERABLE_MODULES, readUnoPageDocument, type UnoPageDocument, type UnoSectionNode } from "../../src/core/page-document";
+import { readUnoPageDocument, type UnoPageDocument, type UnoSectionNode } from "../../src/core/page-document";
+import { PAGE_CAPABILITY_IDS } from "../../src/core/modules/page-capabilities";
 import type { UnoPageMedia } from "../../src/core/assets/uno-owned-media";
 import { UnoPageSections } from "../../src/components/uno-page-sections";
 
@@ -93,7 +94,7 @@ describe("composeUnoFoundationSubset — seventeen bounded source shapes", () =>
       "contactForm",
     ]);
     expect(Object.isFrozen(UNO_FOUNDATION_SUBSET_FAMILIES)).toBe(true);
-    expect(UNO_RENDERABLE_MODULES.length).toBe(22);
+    expect(PAGE_CAPABILITY_IDS).toHaveLength(22);
   });
 
   it("still accepts the original five-section fixture with stable ids and module ids", () => {

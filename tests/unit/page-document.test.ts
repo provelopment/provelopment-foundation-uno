@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   UNO_PAGE_DOCUMENT_LIMITS,
   UNO_PAGE_DOCUMENT_REFUSAL_REASONS,
-  UNO_RENDERABLE_MODULES,
   readUnoPageDocument,
   type UnoPageDocumentResult,
 } from "../../src/core/page-document";
+import { PAGE_CAPABILITY_IDS } from "../../src/core/modules/page-capabilities";
 // The evidence module is a plain ESM runner asset without a TypeScript declaration; its shapes are asserted by the tests below.
 import {
   NATIVE_CARDS_ACCEPTED,
@@ -147,8 +147,9 @@ describe("readUnoPageDocument — accepted documents", () => {
     expect(JSON.parse(JSON.stringify(first.document))).toEqual(first.document);
   });
 
-  it("accepts exactly the twenty-two registered module IDs as renderable", () => {
-    expect([...UNO_RENDERABLE_MODULES]).toEqual([
+  it("accepts exactly the twenty-two catalogued module IDs as renderable", () => {
+    // The catalog is the single availability authority: there is no second renderable tuple to drift from it.
+    expect([...PAGE_CAPABILITY_IDS]).toEqual([
       "layout.stack",
       "layout.grid",
       "layout.bento",
@@ -172,7 +173,7 @@ describe("readUnoPageDocument — accepted documents", () => {
       "interaction.modal",
       "interaction.contact",
     ]);
-    expect(UNO_RENDERABLE_MODULES).toHaveLength(22);
+    expect(PAGE_CAPABILITY_IDS).toHaveLength(22);
     expect(readUnoPageDocument(full()).accepted).toBe(true);
   });
 
@@ -334,7 +335,7 @@ describe("readUnoPageDocument — closed refusals", () => {
     expectRefusal({ ...minimal(), sections: [section("x", "media.gallery", {})] }, "document:invalid-props");
     // A child-bearing module without its `children` key is refused as a children problem, before props are read.
     expectRefusal({ ...minimal(), sections: [section("x", "design.motion", {})] }, "document:invalid-children");
-    expect(UNO_RENDERABLE_MODULES).toHaveLength(22);
+    expect(PAGE_CAPABILITY_IDS).toHaveLength(22);
   });
 
   it("refuses an unsupported version instead of upgrading or ignoring it", () => {
