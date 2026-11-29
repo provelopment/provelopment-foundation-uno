@@ -81,6 +81,8 @@ import type { UnoContentHeadingProps } from "./modules/builtin/content-heading";
 import type { UnoContentHeroProps } from "./modules/builtin/content-hero";
 import type { UnoContentPricingProps } from "./modules/builtin/content-pricing";
 import type { UnoContentProseProps } from "./modules/builtin/content-prose";
+import type { UnoDesignMotionProps } from "./modules/builtin/design-motion";
+import type { UnoDesignWatermarkProps } from "./modules/builtin/design-watermark";
 import type { UnoMediaCarouselProps } from "./modules/builtin/media-carousel";
 import type { UnoMediaGalleryProps } from "./modules/builtin/media-gallery";
 import type { UnoMediaImageProps } from "./modules/builtin/media-image";
@@ -424,30 +426,23 @@ export type { UnoMediaGalleryProps } from "./modules/builtin/media-gallery";
 /** `media.carousel` props, owned by the capability implementation. */
 export type { UnoMediaCarouselProps } from "./modules/builtin/media-carousel";
 
-/** The three closed watermark alignments. */
-export type UnoWatermarkAlign = "start" | "center" | "end";
+/** The three closed watermark alignments, owned by the capability implementation. */
+export type { UnoWatermarkAlign } from "./modules/builtin/design-watermark";
 
-/** The two closed watermark strengths. */
-export type UnoWatermarkStrength = "subtle" | "regular";
+/** The two closed watermark strengths, owned by the capability implementation. */
+export type { UnoWatermarkStrength } from "./modules/builtin/design-watermark";
 
-/** `design.watermark` props: inert decorative text with closed placement and strength. */
-export interface UnoDesignWatermarkProps {
-  readonly text: string;
-  readonly align?: UnoWatermarkAlign;
-  readonly strength?: UnoWatermarkStrength;
-}
+/** `design.watermark` props, owned by the capability implementation. */
+export type { UnoDesignWatermarkProps } from "./modules/builtin/design-watermark";
 
-/** The three closed motion effects; `none` is a real authored choice, never the absence of a value. */
-export type UnoMotionEffect = "fade" | "rise" | "none";
+/** The three closed motion effects, owned by the capability implementation. */
+export type { UnoMotionEffect } from "./modules/builtin/design-motion";
 
-/** The two closed motion durations. */
-export type UnoMotionSpeed = "short" | "normal";
+/** The two closed motion durations, owned by the capability implementation. */
+export type { UnoMotionSpeed } from "./modules/builtin/design-motion";
 
-/** `design.motion` props: one closed effect wrapping 1–4 validated children. */
-export interface UnoDesignMotionProps {
-  readonly effect: UnoMotionEffect;
-  readonly speed?: UnoMotionSpeed;
-}
+/** `design.motion` props, owned by the capability implementation. */
+export type { UnoDesignMotionProps } from "./modules/builtin/design-motion";
 
 /** One tab entry: the panel child it names and the label that names it. */
 export interface UnoTabEntry {
@@ -734,14 +729,12 @@ const APPLICATION_LINK_ID_PATTERN = UNO_APPLICATION_LINK_ID_PATTERN;
 const APPLICATION_LINK_KEY_PATTERN = /^[a-z0-9]+(?:[.-][a-z0-9]+)*$/u;
 
 /**
- * The modules that own typed children: the four layouts, `design.motion`, and the three child-bearing interactions.
- * Every other module is a leaf. A modal owns exactly one content node, tabs and accordion own labelled panels, and a
- * watermark, image, video, gallery, carousel or the contact surface owns none.
+ * The three interaction capabilities that still read their own children, and nothing else.
+ *
+ * Every other module is a leaf, and every catalogued module declares its own child policy beside its contract. A modal owns
+ * exactly one content node; tabs and accordion own labelled panels.
  */
 const CHILD_BEARING_MODULES: readonly string[] = Object.freeze([
-  "layout.bento",
-  "layout.layers",
-  "design.motion",
   "interaction.tabs",
   "interaction.accordion",
   "interaction.modal",
@@ -1556,33 +1549,9 @@ function readContactFields(value: unknown): UnoContactField[] | undefined {
   return fields;
 }
 
-/** The three closed watermark alignments, or `undefined`. */
-function optionalWatermarkAlign(value: unknown): UnoWatermarkAlign | undefined {
-  if (value === undefined) return undefined;
-  if (value === "start" || value === "center" || value === "end") return value;
-  throw new RefusedDocument("document:invalid-props");
-}
 
-/** The two closed watermark strengths, or `undefined`. */
-function optionalWatermarkStrength(value: unknown): UnoWatermarkStrength | undefined {
-  if (value === undefined) return undefined;
-  if (value === "subtle" || value === "regular") return value;
-  throw new RefusedDocument("document:invalid-props");
-}
 
-/** The three closed motion effects, or `undefined`. */
-function optionalMotionEffect(value: unknown): UnoMotionEffect | undefined {
-  if (value === undefined) return undefined;
-  if (value === "fade" || value === "rise" || value === "none") return value;
-  throw new RefusedDocument("document:invalid-props");
-}
 
-/** The two closed motion speeds, or `undefined`. */
-function optionalMotionSpeed(value: unknown): UnoMotionSpeed | undefined {
-  if (value === undefined) return undefined;
-  if (value === "short" || value === "normal") return value;
-  throw new RefusedDocument("document:invalid-props");
-}
 
 
 /**
@@ -1807,45 +1776,6 @@ function readNode(value: unknown, depth: number, state: WalkState, seen: WeakSet
   }
 
   // Legacy dispatch: only capabilities not owned by the registration catalog reach here.
-
-  if (moduleName === "design.watermark") {
-    if (!hasExactlyKeys(props, ["text"], ["align", "strength"])) throw new RefusedDocument("document:invalid-props");
-    const text = readBoundedText(
-      props["text"],
-      UNO_PAGE_DOCUMENT_LIMITS.watermarkTextCodePoints,
-      "document:invalid-props",
-      false,
-      false,
-    );
-    const align = optionalWatermarkAlign(props["align"]);
-    const strength = optionalWatermarkStrength(props["strength"]);
-    return {
-      id,
-      module: "design.watermark",
-      props: {
-        text,
-        ...(align === undefined ? {} : { align }),
-        ...(strength === undefined ? {} : { strength }),
-      },
-    };
-  }
-
-  if (moduleName === "design.motion") {
-    if (!hasExactlyKeys(props, ["effect"], ["speed"])) throw new RefusedDocument("document:invalid-props");
-    const effect = optionalMotionEffect(props["effect"]);
-    if (effect === undefined) throw new RefusedDocument("document:invalid-props");
-    const speed = optionalMotionSpeed(props["speed"]);
-    const children = readChildren(
-      record["children"],
-      depth + 1,
-      state,
-      seen,
-      1,
-      UNO_PAGE_DOCUMENT_LIMITS.motionChildren,
-    );
-    const motionProps: UnoDesignMotionProps = speed === undefined ? { effect } : { effect, speed };
-    return { id, module: "design.motion", props: motionProps, children };
-  }
 
   if (moduleName === "interaction.tabs") {
     if (!hasExactlyKeys(props, ["label", "tabs"], [])) throw new RefusedDocument("document:invalid-props");

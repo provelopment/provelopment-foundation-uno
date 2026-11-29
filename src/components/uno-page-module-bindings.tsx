@@ -20,6 +20,8 @@ import type {
   UnoLayoutGridPropsShape,
 } from "../core/modules/builtin/layout-grid";
 import type { UnoContentActionsProps } from "../core/modules/builtin/content-actions";
+import type { UnoDesignMotionProps } from "../core/modules/builtin/design-motion";
+import type { UnoDesignWatermarkProps } from "../core/modules/builtin/design-watermark";
 import type { UnoMediaCarouselProps } from "../core/modules/builtin/media-carousel";
 import type { UnoMediaGalleryProps } from "../core/modules/builtin/media-gallery";
 import type { UnoMediaImageProps } from "../core/modules/builtin/media-image";
@@ -950,12 +952,6 @@ const galleryBinding: UnoModuleRenderer = ({ props, section, context }) => {
 };
 
 /**
- * The bindings of this build, keyed by the capability id each descriptor carries.
- *
- * A binding is reached only for an id the live registry admits, so a key here is a rendering implementation waiting for
- * its registration - never a way to render something the composition did not enable.
- */
-/**
  * `media.video`: the owned native player, or the consent-gated external embed.
  *
  * Native mode never publishes without its required caption track, and its `<track>` is the only cue source. External mode
@@ -1033,6 +1029,46 @@ const carouselBinding: UnoModuleRenderer = ({ props, section, context }) => {
 };
 
 /**
+ * `design.watermark`: inert decorative text behind the content it never replaces.
+ *
+ * Decorative by contract: hidden from assistive technology, inert to pointer and focus, and carrying only the two closed
+ * presentation intents the author declared, so no position, layer or style string can be authored through it.
+ */
+const watermarkBinding: UnoModuleRenderer = ({ props, section }) => {
+  const { text, align, strength } = props as UnoDesignWatermarkProps;
+  if (section === undefined) return null;
+  return (
+    <div className="uno-json-watermark-wrap" id={section.id}>
+      <p
+        aria-hidden="true"
+        className="uno-json-watermark"
+        data-uno-align={align ?? "center"}
+        data-uno-strength={strength ?? "subtle"}
+      >
+        {text}
+      </p>
+    </div>
+  );
+};
+
+/**
+ * `design.motion`: one closed effect wrapping its children in authored order.
+ *
+ * The wrapped content is always rendered in its final, readable state; the effect is a stylesheet transition that
+ * `prefers-reduced-motion: reduce` removes entirely, so nothing is ever hidden behind an animation and no script — no
+ * client boundary — is involved.
+ */
+const motionBinding: UnoModuleRenderer = ({ props, section }) => {
+  const { effect, speed } = props as UnoDesignMotionProps;
+  if (section === undefined) return null;
+  return (
+    <div className="uno-json-motion" data-uno-effect={effect} data-uno-speed={speed ?? "normal"} id={section.id}>
+      {section.children.map((child) => child.content)}
+    </div>
+  );
+};
+
+/**
  * The bindings of this build, keyed by the capability id each descriptor carries.
  *
  * A binding is reached only for an id the live registry admits, so a key here is a rendering implementation waiting for
@@ -1055,5 +1091,7 @@ export const pageModuleBindings: Readonly<Record<string, UnoModuleRenderer>> = O
   "media.video": videoBinding,
   "media.gallery": galleryBinding,
   "media.carousel": carouselBinding,
+  "design.watermark": watermarkBinding,
+  "design.motion": motionBinding,
   "extension.notice": noticeBinding,
 });

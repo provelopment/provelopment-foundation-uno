@@ -273,6 +273,8 @@ export const CORE_AUTHORED_FILES = Object.freeze([
   'src/core/modules/builtin/content-testimonials.ts',
   'src/core/modules/builtin/content-timeline.ts',
   'src/core/modules/builtin/layout-bento.ts',
+  'src/core/modules/builtin/design-motion.ts',
+  'src/core/modules/builtin/design-watermark.ts',
   'src/core/modules/builtin/layout-grid.ts',
   'src/core/modules/builtin/layout-layers.ts',
   'src/core/modules/builtin/media-carousel.ts',

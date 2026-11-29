@@ -18,7 +18,7 @@ import {
 } from "../../src/core/modules/page-capabilities";
 import { readUnoPageDocument, type UnoPageDocument } from "../../src/core/page-document";
 
-/** The sixteen capabilities this migration set moved onto the framework. */
+/** The eighteen capabilities this migration set moved onto the framework. */
 const MIGRATED = Object.freeze([
   "layout.stack",
   "layout.grid",
@@ -36,12 +36,12 @@ const MIGRATED = Object.freeze([
   "media.video",
   "media.gallery",
   "media.carousel",
-]);
-
-/** The six capabilities that still own an explicit legacy branch, in dispatch order. */
-const LEGACY = Object.freeze([
   "design.watermark",
   "design.motion",
+]);
+
+/** The four capabilities that still own an explicit legacy branch, in dispatch order. */
+const LEGACY = Object.freeze([
   "interaction.tabs",
   "interaction.accordion",
   "interaction.modal",
@@ -59,7 +59,7 @@ function page(...sections: Record<string, unknown>[]): Record<string, unknown> {
 }
 
 describe("the migrated capability set", () => {
-  it("is catalogued, bound exactly once, and leaves the ten remaining capabilities on the legacy path", () => {
+  it("is catalogued, bound exactly once, and leaves the four remaining capabilities on the legacy path", () => {
     expect([...PAGE_CAPABILITY_IDS].sort()).toEqual([...MIGRATED].sort());
     for (const id of MIGRATED) {
       expect(pageCapabilityFor(id), id).toBeDefined();
@@ -135,6 +135,69 @@ describe("the migrated capability set", () => {
     expect(markup).toContain("dQw4w9WgXcQ");
     // Consent is a gate, not a comment: nothing is embedded before the visitor asks for it.
     expect(markup).not.toContain("<iframe");
+  });
+
+  it("renders the design capabilities in their final state, with no style, script or invented value", () => {
+    const document = page(
+      { id: "wash", module: "design.watermark", props: { text: "Draft" } },
+      { id: "wash-placed", module: "design.watermark", props: { text: "Placed", align: "end", strength: "regular" } },
+      {
+        id: "still",
+        module: "design.motion",
+        props: { effect: "none" },
+        children: [{ id: "still-body", module: "content.prose", props: { text: "Immediately readable." } }],
+      },
+      {
+        id: "fade",
+        module: "design.motion",
+        props: { effect: "fade", speed: "short" },
+        children: [{ id: "fade-body", module: "content.prose", props: { text: "Readable at once." } }],
+      },
+    );
+    const accepted = readUnoPageDocument(document);
+    expect(accepted.accepted).toBe(true);
+    if (!accepted.accepted) return;
+
+    const markup = render(document);
+    // `none` is a real authored choice, never the absence of one, and an unauthored intent keeps the stylesheet's default
+    // rather than an invented attribute value.
+    expect(markup).toContain('data-uno-effect="none"');
+    expect(markup).toContain('data-uno-effect="fade" data-uno-speed="short"');
+    expect(markup).toContain('data-uno-align="center" data-uno-strength="subtle"');
+    expect(markup).toContain('data-uno-align="end" data-uno-strength="regular"');
+    // Decorative and inert: announced to nobody, and never a target.
+    expect(markup).toContain('aria-hidden="true"');
+    expect(markup).not.toContain("<script");
+    expect(markup).not.toContain("style=");
+    // The wrapped content is present in its final state: no animation is required to reach it.
+    expect(markup).toContain("Immediately readable.");
+    expect(markup).toContain("Readable at once.");
+  });
+
+  it("refuses an unauthored or invented design intent instead of choosing one", () => {
+    for (const section of [
+      { id: "bad-motion", module: "design.motion", props: {}, children: [
+        { id: "bad-motion-child", module: "content.prose", props: { text: "x" } },
+      ] },
+      { id: "bad-effect", module: "design.motion", props: { effect: "spin" }, children: [
+        { id: "bad-effect-child", module: "content.prose", props: { text: "x" } },
+      ] },
+      { id: "bad-speed", module: "design.motion", props: { effect: "fade", speed: "fast" }, children: [
+        { id: "bad-speed-child", module: "content.prose", props: { text: "x" } },
+      ] },
+      { id: "bad-align", module: "design.watermark", props: { text: "x", align: "left" } },
+      { id: "bad-strength", module: "design.watermark", props: { text: "x", strength: "strong" } },
+      { id: "bad-extra", module: "design.watermark", props: { text: "x", opacity: 0.5 } },
+      { id: "bad-empty", module: "design.watermark", props: { text: "" } },
+    ]) {
+      const outcome = readUnoPageDocument(page(section as Record<string, unknown>));
+      expect(outcome.accepted, String(section.id)).toBe(false);
+    }
+    // A motion with no children at all is a children refusal, not a silently empty effect.
+    const childless = readUnoPageDocument(
+      page({ id: "childless", module: "design.motion", props: { effect: "fade" } }),
+    );
+    expect(childless.accepted).toBe(false);
   });
 
   it("validates and renders one Page that uses every migrated content capability", () => {

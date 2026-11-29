@@ -26,6 +26,8 @@ import { CONTENT_STATS_CAPABILITY } from "./builtin/content-stats";
 import { CONTENT_TESTIMONIALS_CAPABILITY } from "./builtin/content-testimonials";
 import { CONTENT_TIMELINE_CAPABILITY } from "./builtin/content-timeline";
 import { LAYOUT_BENTO_CAPABILITY } from "./builtin/layout-bento";
+import { DESIGN_MOTION_CAPABILITY } from "./builtin/design-motion";
+import { DESIGN_WATERMARK_CAPABILITY } from "./builtin/design-watermark";
 import { MEDIA_CAROUSEL_CAPABILITY } from "./builtin/media-carousel";
 import { MEDIA_GALLERY_CAPABILITY } from "./builtin/media-gallery";
 import { MEDIA_IMAGE_CAPABILITY } from "./builtin/media-image";
@@ -58,6 +60,8 @@ const PAGE_IMPLEMENTATIONS = Object.freeze([
   MEDIA_VIDEO_CAPABILITY,
   MEDIA_GALLERY_CAPABILITY,
   MEDIA_CAROUSEL_CAPABILITY,
+  DESIGN_WATERMARK_CAPABILITY,
+  DESIGN_MOTION_CAPABILITY,
 ] as const);
 
 /** The catalogued capability ids: dispatched by contract, never by a legacy branch. */

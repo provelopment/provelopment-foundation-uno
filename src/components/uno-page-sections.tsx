@@ -114,38 +114,6 @@ function SectionNode({
 
   // The remaining established capabilities use their original renderers.
   switch (node.module) {
-    case "design.watermark": {
-      // Decorative by contract: hidden from assistive technology, inert to pointer and focus, and never a replacement
-      // for the content it sits behind.
-      return (
-        <div className="uno-json-watermark-wrap" id={node.id}>
-          <p
-            aria-hidden="true"
-            className="uno-json-watermark"
-            data-uno-align={node.props.align ?? "center"}
-            data-uno-strength={node.props.strength ?? "subtle"}
-          >
-            {node.props.text}
-          </p>
-        </div>
-      );
-    }
-    case "design.motion": {
-      // The wrapped content is always rendered in its final, readable state; the effect is a stylesheet transition that
-      // `prefers-reduced-motion: reduce` removes entirely, so nothing is ever hidden behind an animation.
-      return (
-        <div
-          className="uno-json-motion"
-          data-uno-effect={node.props.effect}
-          data-uno-speed={node.props.speed ?? "normal"}
-          id={node.id}
-        >
-          {node.children.map((child) => (
-            <SectionNode key={child.id} media={media} node={child} routeHrefs={routeHrefs} contact={contact} />
-          ))}
-        </div>
-      );
-    }
     case "interaction.tabs": {
       const panels = node.children.map((child) => <SectionNode key={child.id} media={media} node={child} routeHrefs={routeHrefs} contact={contact} />);
       return <UnoTabsIsland id={node.id} label={node.props.label} panels={panels} tabs={node.props.tabs} />;
