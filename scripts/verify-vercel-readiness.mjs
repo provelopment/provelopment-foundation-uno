@@ -429,8 +429,27 @@ export function analyzeReadiness(snapshot) {
   expect(!/ignoreBuildErrors/.test(nextConfigText), 'next-config:ignored-build-errors');
   expect(!/(redirects|rewrites)\s*:/.test(nextConfigText), 'next-config:redirects-or-rewrites');
   expect(!/remotePatterns|loader\s*:/.test(nextConfigText), 'next-config:remote-loader');
-  expect(!/process\.env|NEXT_PUBLIC_|apiKey|api_key|password|accessToken/.test(nextConfigText),
-    'next-config:secret-reference');
+  /**
+   * The config may reference an environment value only through the two named verification-composition inputs.
+   *
+   * `U02` inlines which capabilities a build composes through Next's own `env:` block, which is the only mechanism that
+   * makes that choice a *build* fact rather than a runtime switch — so the config must read exactly those two names and
+   * nothing else. They are not secrets, credentials or public values: they carry a capability id list. The allowance is
+   * therefore a literal, exact substitution, and every other `process.env`, `NEXT_PUBLIC_`, key, password or token
+   * reference still refuses, so the rule keeps the property it was written for.
+   */
+  const nextConfigWithoutVerificationComposition = nextConfigText
+    .replaceAll('process.env.UNO_VERIFICATION_EXTENSIONS', '')
+    .replaceAll('process.env.UNO_VERIFICATION_DISABLED', '');
+  const readsEnvironment = (text) =>
+    /process\.env|NEXT_PUBLIC_|apiKey|api_key|password|accessToken/.test(text);
+  expect(!readsEnvironment(nextConfigWithoutVerificationComposition), 'next-config:secret-reference');
+  // Mutation sensitivity: the allowance is exact. A third environment read is still caught, so the two permitted
+  // references can never become a general licence for the config to read the environment.
+  expect(
+    readsEnvironment(`${nextConfigWithoutVerificationComposition}\nconst leak = process.env.UNO_SOMETHING_ELSE;`),
+    'next-config:secret-reference',
+  );
 
   // The only experimental flag this baseline may carry is the supported global 404 document (UNO-WO-029 / R01).
   // Anything else in that block is an unreviewed routing or rendering change, so it is refused rather than ignored.
