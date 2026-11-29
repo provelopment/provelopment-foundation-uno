@@ -26,6 +26,10 @@ import { CONTENT_STATS_CAPABILITY } from "./builtin/content-stats";
 import { CONTENT_TESTIMONIALS_CAPABILITY } from "./builtin/content-testimonials";
 import { CONTENT_TIMELINE_CAPABILITY } from "./builtin/content-timeline";
 import { LAYOUT_BENTO_CAPABILITY } from "./builtin/layout-bento";
+import { INTERACTION_ACCORDION_CAPABILITY } from "./builtin/interaction-accordion";
+import { INTERACTION_CONTACT_CAPABILITY } from "./builtin/interaction-contact";
+import { INTERACTION_MODAL_CAPABILITY } from "./builtin/interaction-modal";
+import { INTERACTION_TABS_CAPABILITY } from "./builtin/interaction-tabs";
 import { DESIGN_MOTION_CAPABILITY } from "./builtin/design-motion";
 import { DESIGN_WATERMARK_CAPABILITY } from "./builtin/design-watermark";
 import { MEDIA_CAROUSEL_CAPABILITY } from "./builtin/media-carousel";
@@ -62,6 +66,10 @@ const PAGE_IMPLEMENTATIONS = Object.freeze([
   MEDIA_CAROUSEL_CAPABILITY,
   DESIGN_WATERMARK_CAPABILITY,
   DESIGN_MOTION_CAPABILITY,
+  INTERACTION_TABS_CAPABILITY,
+  INTERACTION_ACCORDION_CAPABILITY,
+  INTERACTION_MODAL_CAPABILITY,
+  INTERACTION_CONTACT_CAPABILITY,
 ] as const);
 
 /** The catalogued capability ids: dispatched by contract, never by a legacy branch. */

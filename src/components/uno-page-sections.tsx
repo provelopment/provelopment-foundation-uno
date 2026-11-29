@@ -13,7 +13,7 @@
  *
  * SAFETY. Authored text is React text, never HTML: there is no `dangerouslySetInnerHTML`, no Markdown interpretation, no
  * inline style, no authored URL and no authored CSS. A same-document action is a real `<a href="#<section-id>">` whose
- * target the contract has already proved exists. Only three modules cross into client JavaScript, and they do so through
+ * target the contract has already proved exists. Only the four interactive modules cross into client JavaScript, through
  * the single island: everything else is inert server markup.
  *
  * WHAT THIS IS NOT. It emits no `<main>` and no `<h1>`: the App Router page owns the single `main` landmark and the single
@@ -31,18 +31,8 @@ import { isPageCapabilityId, pageCapabilityFor, type PageCapabilityId } from "..
 import type { UnoSectionContact } from "./uno-page-markup";
 import type { UnoPageMedia } from "../core/assets/uno-owned-media";
 import { readUnoPageDocument, type UnoPageDocument, type UnoSectionNode } from "../core/page-document";
-import { unoContactCopy } from "../core/contact/uno-contact-copy";
-import { UnoContactForm, UnoModalIsland, UnoTabsIsland } from "./uno-interaction-island";
-
-/** The readable label of each closed contact field. Fixed Uno chrome, never authored copy. */
-const CONTACT_FIELD_LABELS = Object.freeze({
-  name: "Name",
-  email: "Email",
-  message: "Message",
-} as const);
 
 export type { UnoSectionContact } from "./uno-page-markup";
-
 
 /** One validated document plus the server-resolved media its sections declared. */
 export interface UnoPageSectionsProps {
@@ -57,17 +47,6 @@ export interface UnoPageSectionsProps {
   readonly contact?: UnoSectionContact;
 }
 
-
-/** Render one validated section node, or nothing when the node is somehow not renderable. */
-
-
-
-/**
- * The Page's registered-capability renderer.
- *
- * It is built once from the live lookup and the fixed binding table: an id answers only while the composition still
- * registers and enables it, so disabling or removing a registration stops the rendering with no legacy fallback.
- */
 /** The node shapes a capability registration owns: the catalogued literals and the reserved extension namespace. */
 type DispatchedPageNode = Extract<
   UnoSectionNode,
@@ -77,18 +56,31 @@ type DispatchedPageNode = Extract<
 /**
  * True for a node this build dispatches through a capability registration.
  *
- * The predicate narrows as well as tests: once it has answered, the switch below handles exactly the established literals
- * no migration has claimed yet, and its exhaustiveness check still refuses a new unhandled one.
+ * All twenty-two established capabilities are registrations, so this predicate no longer separates migrated from unmigrated
+ * work — it separates what the live registry can answer for from what it cannot, and a node it rejects renders nothing.
  */
 function isDispatchedPageModule(node: UnoSectionNode): node is DispatchedPageNode {
   return isPageCapabilityId(node.module);
 }
 
+/**
+ * The Page's registered-capability renderer.
+ *
+ * It is built once from the live lookup and the fixed binding table: an id answers only while the composition still
+ * registers and enables it, so disabling or removing a registration stops the rendering with no legacy fallback.
+ */
 const renderRegistered = createUnoValidatedModuleHost(
   (id) => (isPageCapabilityId(id) ? pageCapabilityFor(id) : undefined),
   pageModuleBindings,
 );
 
+/**
+ * Render one validated section node through its capability binding.
+ *
+ * There is no per-module dispatch left: every established capability carries a registration and a binding, so the only
+ * decision here is whether the live registry still offers the id. Children are rendered by this same recursion, in authored
+ * order, and handed to the binding already rendered — a binding never renders a child itself.
+ */
 function SectionNode({
   node,
   media,
@@ -101,166 +93,12 @@ function SectionNode({
   /** `U05`: the server-resolved contact facts, so a contact module renders what the server proved. */
   readonly contact?: UnoSectionContact;
 }) {
-
-
-  if (isDispatchedPageModule(node)) {
-    // Children are rendered here, by the walker's own recursion, and handed to the binding already ordered.
-    const children = ("children" in node ? node.children : []).map((child) => ({
-      id: child.id,
-      content: <SectionNode key={child.id} media={media} node={child} routeHrefs={routeHrefs} contact={contact} />,
-    }));
-    return renderRegistered(node.module, node.props, { id: node.id, children }, { media, routeHrefs, contact });
-  }
-
-  // The remaining established capabilities use their original renderers.
-  switch (node.module) {
-    case "interaction.tabs": {
-      const panels = node.children.map((child) => <SectionNode key={child.id} media={media} node={child} routeHrefs={routeHrefs} contact={contact} />);
-      return <UnoTabsIsland id={node.id} label={node.props.label} panels={panels} tabs={node.props.tabs} />;
-    }
-    case "interaction.accordion": {
-      // Native `<details>`/`<summary>`: keyboard behaviour, expanded state and the disclosure roles are the platform's,
-      // and each disclosure opens independently of the others.
-      // `UNO-WO-080 / R01`: only an explicitly authored literal `3` wraps the label in one level-3 heading inside its
-      // own `<summary>`; an accordion authored before that switch keeps its plain summary text byte-identically.
-      const summaryHeadingLevel = node.props.summaryHeadingLevel;
-      // `UNO-WO-118 / R01`: the donor's closed section surface is carried by the group wrapper; an accordion without one
-      // keeps exactly its previous attributes.
-      const surface = node.props.surface;
-      return (
-        <div
-          className="uno-json-accordion"
-          {...(surface === undefined ? {} : { "data-uno-surface": surface })}
-          id={node.id}
-        >
-          {node.children.map((child, index) => (
-            <details className="uno-json-disclosure" key={child.id}>
-              <summary className="uno-json-disclosure-summary">
-                {summaryHeadingLevel === 3 ? (
-                  <h3>{node.props.items[index]?.label}</h3>
-                ) : (
-                  node.props.items[index]?.label
-                )}
-              </summary>
-              <div className="uno-json-disclosure-body">
-                <SectionNode media={media} node={child} routeHrefs={routeHrefs} contact={contact} />
-              </div>
-            </details>
-          ))}
-        </div>
-      );
-    }
-
-    case "interaction.modal": {
-      const content = node.children.map((child) => <SectionNode key={child.id} media={media} node={child} routeHrefs={routeHrefs} contact={contact} />);
-      return (
-        <UnoModalIsland
-          closeLabel={node.props.closeLabel}
-          id={node.id}
-          title={node.props.title}
-          triggerLabel={node.props.triggerLabel}
-        >
-          {content}
-        </UnoModalIsland>
-      );
-    }
-    case "interaction.contact": {
-      const { heading, description, fields, submitLabel } = node.props;
-      const headingId = `${node.id}-title`;
-      const deliveryNoticeId = `${node.id}-delivery`;
-      const selected = fields ?? [];
-      const copy = unoContactCopy(contact?.localeTag);
-      const liveFormRef = contact?.formRef ?? null;
-      const livePath = contact?.routePath ?? "";
-      const liveSiteId = contact?.siteId ?? "";
-      const live =
-        selected.length > 0 &&
-        liveFormRef !== null &&
-        liveFormRef === node.id &&
-        livePath !== "" &&
-        contact?.formEnabled === true &&
-        contact.placement === "authorized" &&
-        contact.transport !== "none";
-      return (
-        <section
-          aria-labelledby={heading === undefined ? undefined : headingId}
-          className="uno-json-contact"
-          id={node.id}
-        >
-          {heading === undefined ? null : (
-            <p className="uno-json-contact-heading" id={headingId}>
-              {heading}
-            </p>
-          )}
-          {description === undefined ? null : (
-            <p className="uno-json-contact-description">{description}</p>
-          )}
-          {/*
-            `U05`: the live form exists only when the SERVER proves all four facts — a public Page of a Site that
-            authors a contact fact, a form the Page itself declares, and a transport an operator selected. The island
-            receives the served route path and the declared form reference, so it never posts a section-derived guess.
-            With any fact missing, the honest notice below is rendered instead and "not sent" stays structural.
-          */}
-          {live ? (
-            <UnoContactForm
-              copy={copy}
-              fields={selected}
-              formRef={liveFormRef}
-              page={livePath}
-              siteId={liveSiteId}
-              submitLabel={submitLabel ?? copy.submit}
-            />
-          ) : (
-            <p className="uno-json-contact-status" id={selected.length > 0 ? deliveryNoticeId : undefined}>
-              {copy.statusOff}
-            </p>
-          )}
-          {live ? null : (
-            <>
-            {selected.length === 0 ? null : (
-              <div className="uno-json-contact-fields">
-                {selected.map((field) => (
-                  <div className="uno-json-contact-field" key={field}>
-                    <label className="uno-json-contact-label" htmlFor={`${node.id}-${field}`}>
-                      {CONTACT_FIELD_LABELS[field]}
-                    </label>
-                    {field === "message" ? (
-                      <textarea
-                        className="uno-json-contact-input"
-                        id={`${node.id}-${field}`}
-                        readOnly
-                        rows={4}
-                      />
-                    ) : (
-                      <input
-                        className="uno-json-contact-input"
-                        id={`${node.id}-${field}`}
-                        readOnly
-                        type={field === "email" ? "email" : "text"}
-                      />
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-            {submitLabel === undefined ? null : (
-              <button aria-describedby={deliveryNoticeId} aria-disabled className="uno-json-contact-submit" disabled type="button">
-                {submitLabel}
-              </button>
-            )}
-            </>
-          )}
-        </section>
-      );
-    }
-    default: {
-      // Exhaustive over the established literals: every registered capability was dispatched above, and every remaining
-      // built-in is handled here, so `node.module` is `never`.
-      const unreachable: never = node;
-      void unreachable;
-      return null;
-    }
-  }
+  if (!isDispatchedPageModule(node)) return null;
+  const children = ("children" in node ? node.children : []).map((child) => ({
+    id: child.id,
+    content: <SectionNode key={child.id} contact={contact} media={media} node={child} routeHrefs={routeHrefs} />,
+  }));
+  return renderRegistered(node.module, node.props, { id: node.id, children }, { media, routeHrefs, contact });
 }
 
 /**

@@ -82,6 +82,10 @@ import type { UnoContentHeroProps } from "./modules/builtin/content-hero";
 import type { UnoContentPricingProps } from "./modules/builtin/content-pricing";
 import type { UnoContentProseProps } from "./modules/builtin/content-prose";
 import type { UnoDesignMotionProps } from "./modules/builtin/design-motion";
+import type { UnoInteractionContactProps } from "./modules/builtin/interaction-contact";
+import type { UnoInteractionAccordionProps } from "./modules/builtin/interaction-accordion";
+import type { UnoInteractionModalProps } from "./modules/builtin/interaction-modal";
+import type { UnoInteractionTabsProps } from "./modules/builtin/interaction-tabs";
 import type { UnoDesignWatermarkProps } from "./modules/builtin/design-watermark";
 import type { UnoMediaCarouselProps } from "./modules/builtin/media-carousel";
 import type { UnoMediaGalleryProps } from "./modules/builtin/media-gallery";
@@ -444,57 +448,26 @@ export type { UnoMotionSpeed } from "./modules/builtin/design-motion";
 /** `design.motion` props, owned by the capability implementation. */
 export type { UnoDesignMotionProps } from "./modules/builtin/design-motion";
 
-/** One tab entry: the panel child it names and the label that names it. */
-export interface UnoTabEntry {
-  readonly sectionId: string;
-  readonly label: string;
-}
+/** One tab entry, owned by the capability implementation. */
+export type { UnoTabEntry } from "./modules/builtin/interaction-tabs";
 
-/** `interaction.tabs` props: 2–6 positional entries matching the children exactly. */
-export interface UnoInteractionTabsProps {
-  readonly label: string;
-  readonly tabs: readonly UnoTabEntry[];
-}
+/** `interaction.tabs` props, owned by the capability implementation. */
+export type { UnoInteractionTabsProps } from "./modules/builtin/interaction-tabs";
 
-/** One accordion entry: the disclosure child it names and the summary label. */
-export interface UnoAccordionEntry {
-  readonly sectionId: string;
-  readonly label: string;
-}
+/** One accordion entry, owned by the capability implementation. */
+export type { UnoAccordionEntry } from "./modules/builtin/interaction-accordion";
 
-/** `interaction.accordion` props: 1–8 positional entries matching the children exactly. */
-export interface UnoInteractionAccordionProps {
-  readonly items: readonly UnoAccordionEntry[];
-  /**
-   * `UNO-WO-080 / R01`: the donor renders each FAQ question as a level-3 heading inside its native `<summary>`.
-   * Only the literal `3` is accepted, and only when it is authored; an absent value keeps the plain summary label.
-   */
-  readonly summaryHeadingLevel?: 3;
-  /**
-   * `UNO-WO-118 / R01`: the donor `faq` section carries a closed `surface`, and the disclosure group is where it belongs —
-   * one `data-uno-surface` on the group wrapper, exactly as a native section carries its own. Absent means no attribute at
-   * all, so every accordion authored before this switch keeps its byte-identical markup.
-   */
-  readonly surface?: UnoSectionSurface;
-}
+/** `interaction.accordion` props, owned by the capability implementation. */
+export type { UnoInteractionAccordionProps } from "./modules/builtin/interaction-accordion";
 
-/** `interaction.modal` props: the trigger, dialog title and close control labels. Its one child is the content. */
-export interface UnoInteractionModalProps {
-  readonly triggerLabel: string;
-  readonly title: string;
-  readonly closeLabel: string;
-}
+/** `interaction.modal` props, owned by the capability implementation. */
+export type { UnoInteractionModalProps } from "./modules/builtin/interaction-modal";
 
-/** The three closed contact field names. Local-only while delivery is off. */
-export type UnoContactField = "name" | "email" | "message";
+/** The three closed contact fields, owned by the capability implementation. */
+export type { UnoContactField } from "./modules/builtin/interaction-contact";
 
-/** `interaction.contact` props: a delivery-OFF surface with readable labels and no transport of any kind. */
-export interface UnoInteractionContactProps {
-  readonly heading?: string;
-  readonly description?: string;
-  readonly fields?: readonly UnoContactField[];
-  readonly submitLabel?: string;
-}
+/** `interaction.contact` props, owned by the capability implementation. */
+export type { UnoInteractionContactProps } from "./modules/builtin/interaction-contact";
 
 /** One validated module node. Layouts own typed children; the eight content modules own none. */
 export type UnoSectionNode =
@@ -727,18 +700,6 @@ const APPLICATION_LINK_ID_PATTERN = UNO_APPLICATION_LINK_ID_PATTERN;
 
 /** One declared opaque application key: lowercase ASCII words separated by a single dot or hyphen, at most 96. */
 const APPLICATION_LINK_KEY_PATTERN = /^[a-z0-9]+(?:[.-][a-z0-9]+)*$/u;
-
-/**
- * The three interaction capabilities that still read their own children, and nothing else.
- *
- * Every other module is a leaf, and every catalogued module declares its own child policy beside its contract. A modal owns
- * exactly one content node; tabs and accordion own labelled panels.
- */
-const CHILD_BEARING_MODULES: readonly string[] = Object.freeze([
-  "interaction.tabs",
-  "interaction.accordion",
-  "interaction.modal",
-]);
 
 /** The three prototype-pollution keys a JSON object may never carry. */
 const FORBIDDEN_KEYS: readonly string[] = Object.freeze(["__proto__", "constructor", "prototype"]);
@@ -1363,18 +1324,6 @@ function optionalSurface(surface: unknown): UnoSectionSurface | undefined {
   throw new RefusedDocument("document:invalid-props");
 }
 
-/**
- * One optional presentation switch that can only ever mean "render this item title as an `<h3>`".
- *
- * Absence is decided by the own key, not by the read value, so an authored `undefined`, `null`, `0`-`2`, `4`, `"3"`,
- * `false` or `NaN` is the same closed props refusal as any other malformed props record. Only the numeric literal `3` is
- * accepted, and a record without the key keeps its exact previous shape and serialization.
- */
-function optionalLevelThree(record: DataRecord, key: string): 3 | undefined {
-  if (!Object.prototype.hasOwnProperty.call(record, key)) return undefined;
-  if (record[key] !== 3) throw new RefusedDocument("document:invalid-props");
-  return 3;
-}
 
 /** The closed optional alignment of the three new content modules. */
 function optionalAlign(align: unknown): UnoSectionAlign | undefined {
@@ -1485,69 +1434,7 @@ function optionalGalleryColumns(value: unknown): 2 | 3 | 4 | undefined {
 }
 
 
-/**
- * One positional panel-entry list for `interaction.tabs` and `interaction.accordion`.
- *
- * Exactly one entry per child, in child order, naming that same child: a tab list cannot introduce a panel, omit one,
- * repeat one or point at a sibling that is not its own child. Labels are bounded authored text and never derived from
- * the child's content, so a tab label cannot silently borrow a heading.
- */
-function readPanelEntries(
-  value: unknown,
-  children: readonly UnoSectionNode[],
-  min: number,
-  max: number,
-): { readonly sectionId: string; readonly label: string }[] {
-  if (!Array.isArray(value)) throw new RefusedDocument("document:invalid-props");
-  if (value.length !== children.length) throw new RefusedDocument("document:invalid-props");
-  if (value.length < min || value.length > max) throw new RefusedDocument("document:invalid-props");
-  const entries: { readonly sectionId: string; readonly label: string }[] = [];
-  const claimed = new Set<string>();
-  for (let index = 0; index < value.length; index += 1) {
-    if (!(index in value)) throw new RefusedDocument("document:invalid-props");
-    const entry = readPlainData(value[index]);
-    if (entry === null) throw new RefusedDocument("document:invalid-props");
-    if (!hasExactlyKeys(entry, ["sectionId", "label"], [])) throw new RefusedDocument("document:invalid-props");
-    const child = children[index];
-    if (child === undefined) throw new RefusedDocument("document:invalid-props");
-    const sectionId = entry["sectionId"];
-    if (typeof sectionId !== "string" || !SECTION_ID.test(sectionId)) {
-      throw new RefusedDocument("document:invalid-props");
-    }
-    if (sectionId !== child.id) throw new RefusedDocument("document:invalid-props");
-    if (claimed.has(sectionId)) throw new RefusedDocument("document:invalid-props");
-    claimed.add(sectionId);
-    const label = readBoundedText(
-      entry["label"],
-      UNO_PAGE_DOCUMENT_LIMITS.labelCodePoints,
-      "document:invalid-props",
-      false,
-      false,
-    );
-    entries.push({ sectionId, label });
-  }
-  return entries;
-}
 
-/** One bounded, duplicate-free contact field list. Absent means "no fields", never "all fields". */
-function readContactFields(value: unknown): UnoContactField[] | undefined {
-  if (value === undefined) return undefined;
-  if (!Array.isArray(value) || value.length < 1 || value.length > 3) {
-    throw new RefusedDocument("document:invalid-props");
-  }
-  const fields: UnoContactField[] = [];
-  const seen = new Set<string>();
-  for (let index = 0; index < value.length; index += 1) {
-    const field = value[index];
-    if (field !== "name" && field !== "email" && field !== "message") {
-      throw new RefusedDocument("document:invalid-props");
-    }
-    if (seen.has(field)) throw new RefusedDocument("document:invalid-props");
-    seen.add(field);
-    fields.push(field);
-  }
-  return fields;
-}
 
 
 
@@ -1728,13 +1615,12 @@ function readNode(value: unknown, depth: number, state: WalkState, seen: WeakSet
     throw new RefusedDocument("document:renderer-unavailable");
   }
 
-  // The subtree rule is the capability's: a static policy, or a plan resolved from the authored props. Legacy modules keep
-  // the child-bearing set the reader has always enforced.
-  const policy = registered
-    ? resolveUnoModuleChildren(registered.children, record["props"])
-    : CHILD_BEARING_MODULES.includes(moduleName)
-      ? ({ kind: "required" } as const)
-      : ({ kind: "none" } as const);
+  // The subtree rule is the capability's own: a static policy, or a plan resolved from the authored props. A childless
+  // module is a leaf, and nothing in the reader decides that on a capability's behalf any more.
+  const policy =
+    registered === undefined
+      ? ({ kind: "none" } as const)
+      : resolveUnoModuleChildren(registered.children, record["props"]);
   const ownsChildren = policy.kind !== "none";
   const requiredKeys = ownsChildren ? ["id", "module", "props", "children"] : ["id", "module", "props"];
   if (!hasExactlyKeys(record, requiredKeys, [])) {
@@ -1775,114 +1661,8 @@ function readNode(value: unknown, depth: number, state: WalkState, seen: WeakSet
     return { id, module: registered.id, props: composed.props, children } as unknown as UnoSectionNode;
   }
 
-  // Legacy dispatch: only capabilities not owned by the registration catalog reach here.
-
-  if (moduleName === "interaction.tabs") {
-    if (!hasExactlyKeys(props, ["label", "tabs"], [])) throw new RefusedDocument("document:invalid-props");
-    const label = readBoundedText(
-      props["label"],
-      UNO_PAGE_DOCUMENT_LIMITS.labelCodePoints,
-      "document:invalid-props",
-      false,
-      false,
-    );
-    const children = readChildren(
-      record["children"],
-      depth + 1,
-      state,
-      seen,
-      2,
-      UNO_PAGE_DOCUMENT_LIMITS.tabChildren,
-    );
-    const tabs = readPanelEntries(props["tabs"], children, 2, UNO_PAGE_DOCUMENT_LIMITS.tabChildren);
-    return { id, module: "interaction.tabs", props: { label, tabs }, children };
-  }
-
-  if (moduleName === "interaction.accordion") {
-    if (!hasExactlyKeys(props, ["items"], ["summaryHeadingLevel", "surface"])) {
-      throw new RefusedDocument("document:invalid-props");
-    }
-    const children = readChildren(
-      record["children"],
-      depth + 1,
-      state,
-      seen,
-      1,
-      UNO_PAGE_DOCUMENT_LIMITS.accordionChildren,
-    );
-    const items = readPanelEntries(props["items"], children, 1, UNO_PAGE_DOCUMENT_LIMITS.accordionChildren);
-    const summaryHeadingLevel = optionalLevelThree(props, "summaryHeadingLevel");
-    // `UNO-WO-118 / R01`: the donor's closed section surface, carried by the disclosure group itself.
-    const surface = optionalSurface(props["surface"]);
-    return {
-      id,
-      module: "interaction.accordion",
-      props: {
-        items,
-        ...(summaryHeadingLevel === undefined ? {} : { summaryHeadingLevel }),
-        ...(surface === undefined ? {} : { surface }),
-      },
-      children,
-    };
-  }
-
-  if (moduleName === "interaction.modal") {
-    if (!hasExactlyKeys(props, ["triggerLabel", "title", "closeLabel"], [])) {
-      throw new RefusedDocument("document:invalid-props");
-    }
-    const triggerLabel = readBoundedText(
-      props["triggerLabel"],
-      UNO_PAGE_DOCUMENT_LIMITS.labelCodePoints,
-      "document:invalid-props",
-      false,
-      false,
-    );
-    const title = readBoundedText(
-      props["title"],
-      UNO_PAGE_DOCUMENT_LIMITS.labelCodePoints,
-      "document:invalid-props",
-      false,
-      false,
-    );
-    const closeLabel = readBoundedText(
-      props["closeLabel"],
-      UNO_PAGE_DOCUMENT_LIMITS.labelCodePoints,
-      "document:invalid-props",
-      false,
-      false,
-    );
-    // A dialog owns exactly one content node: zero would be an empty dialog and two would need a wrapper this order
-    // does not authorise, so the bound is exact rather than merely bounded.
-    const children = readChildren(record["children"], depth + 1, state, seen, 1, 1);
-    return { id, module: "interaction.modal", props: { triggerLabel, title, closeLabel }, children };
-  }
-
-  if (moduleName === "interaction.contact") {
-    if (!hasExactlyKeys(props, [], ["heading", "description", "fields", "submitLabel"])) {
-      throw new RefusedDocument("document:invalid-props");
-    }
-    const heading = optionalBoundedText(props["heading"], UNO_PAGE_DOCUMENT_LIMITS.labelCodePoints, true);
-    const description = optionalBoundedText(
-      props["description"],
-      UNO_PAGE_DOCUMENT_LIMITS.contactDescriptionCodePoints,
-      true,
-    );
-    const fields = readContactFields(props["fields"]);
-    const submitLabel = optionalBoundedText(props["submitLabel"], UNO_PAGE_DOCUMENT_LIMITS.labelCodePoints, false);
-    return {
-      id,
-      module: "interaction.contact",
-      props: {
-        ...(heading === undefined ? {} : { heading }),
-        ...(description === undefined ? {} : { description }),
-        ...(fields === undefined ? {} : { fields }),
-        ...(submitLabel === undefined ? {} : { submitLabel }),
-      },
-    };
-  }
-
-  // Unreachable: the renderable tuple and this switch are kept in step by the `document:renderer-unavailable`
-  // check above. Refusing here keeps a future registry addition from silently rendering nothing.
+  // Unreachable: every capability either returned its composed node above or was already refused as unrenderable.
+  // Refusing here keeps a future registry addition from silently validating nothing.
   throw new RefusedDocument("document:renderer-unavailable");
 }
 

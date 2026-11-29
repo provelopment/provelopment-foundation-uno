@@ -22,6 +22,13 @@ import type {
 import type { UnoContentActionsProps } from "../core/modules/builtin/content-actions";
 import type { UnoDesignMotionProps } from "../core/modules/builtin/design-motion";
 import type { UnoDesignWatermarkProps } from "../core/modules/builtin/design-watermark";
+import type { UnoInteractionAccordionProps } from "../core/modules/builtin/interaction-accordion";
+import type {
+  UnoContactField,
+  UnoInteractionContactProps,
+} from "../core/modules/builtin/interaction-contact";
+import type { UnoInteractionModalProps } from "../core/modules/builtin/interaction-modal";
+import type { UnoInteractionTabsProps } from "../core/modules/builtin/interaction-tabs";
 import type { UnoMediaCarouselProps } from "../core/modules/builtin/media-carousel";
 import type { UnoMediaGalleryProps } from "../core/modules/builtin/media-gallery";
 import type { UnoMediaImageProps } from "../core/modules/builtin/media-image";
@@ -43,8 +50,15 @@ import { isUnoExternalVideoProps, readUnoFamilyMarkdown } from "../core/page-doc
 import type { UnoResolvedImage } from "../core/assets/uno-owned-media";
 import Image from "next/image";
 import { readUnoVideoEmbed } from "../core/video/uno-video-embeds";
-import { UnoCarouselIsland, UnoExternalVideoIsland } from "./uno-interaction-island";
+import {
+  UnoCarouselIsland,
+  UnoContactForm,
+  UnoExternalVideoIsland,
+  UnoModalIsland,
+  UnoTabsIsland,
+} from "./uno-interaction-island";
 import { UnoFamilyMarkdown } from "./uno-family-markdown";
+import { unoContactCopy } from "../core/contact/uno-contact-copy";
 
 /**
  * The server facts a Page binding may consult.
@@ -1069,6 +1083,164 @@ const motionBinding: UnoModuleRenderer = ({ props, section }) => {
 };
 
 /**
+ * `interaction.tabs`: the tab list, its panels and nothing else.
+ *
+ * The panels arrive already rendered, in authored order, one per entry the reader proved names that same child; the island
+ * receives markup and labels only, so it cannot invent a panel, reorder one or read an authored value it was not given.
+ */
+const tabsBinding: UnoModuleRenderer = ({ props, section }) => {
+  const { label, tabs } = props as UnoInteractionTabsProps;
+  if (section === undefined) return null;
+  const panels = section.children.map((child) => child.content);
+  return <UnoTabsIsland id={section.id} label={label} panels={panels} tabs={tabs} />;
+};
+
+/**
+ * `interaction.accordion`: native `<details>`/`<summary>`, one disclosure per proven entry.
+ *
+ * Keyboard behaviour, expanded state and the disclosure roles are the platform's, and each disclosure opens independently.
+ * `UNO-WO-080 / R01`: only an explicitly authored literal `3` wraps the label in one level-3 heading inside its own
+ * `<summary>`; an accordion authored before that switch keeps its plain summary text byte-identically. `UNO-WO-118 / R01`:
+ * the closed section surface is carried by the group wrapper, and an accordion without one keeps exactly its previous
+ * attributes.
+ */
+const accordionBinding: UnoModuleRenderer = ({ props, section }) => {
+  const { items, summaryHeadingLevel, surface } = props as UnoInteractionAccordionProps;
+  if (section === undefined) return null;
+  return (
+    <div
+      className="uno-json-accordion"
+      {...(surface === undefined ? {} : { "data-uno-surface": surface })}
+      id={section.id}
+    >
+      {section.children.map((child, index) => (
+        <details className="uno-json-disclosure" key={child.id}>
+          <summary className="uno-json-disclosure-summary">
+            {summaryHeadingLevel === 3 ? <h3>{items[index]?.label}</h3> : items[index]?.label}
+          </summary>
+          <div className="uno-json-disclosure-body">{child.content}</div>
+        </details>
+      ))}
+    </div>
+  );
+};
+
+/**
+ * `interaction.modal`: one trigger, one dialog, one proven content child.
+ *
+ * The island is a real `<dialog>` opened with `showModal()`, so the platform supplies the top layer, focus containment,
+ * `Escape` and background inertness; the dialog's accessible name is its own authored title, never the content's heading.
+ */
+const modalBinding: UnoModuleRenderer = ({ props, section }) => {
+  const { triggerLabel, title, closeLabel } = props as UnoInteractionModalProps;
+  if (section === undefined) return null;
+  return (
+    <UnoModalIsland closeLabel={closeLabel} id={section.id} title={title} triggerLabel={triggerLabel}>
+      {section.children.map((child) => child.content)}
+    </UnoModalIsland>
+  );
+};
+
+/** The readable label of each closed contact field. Fixed Uno chrome, never authored copy. */
+const CONTACT_FIELD_LABELS = Object.freeze({
+  name: "Name",
+  email: "Email",
+  message: "Message",
+} as const);
+
+/**
+ * `interaction.contact`: the authored surface, and whichever of its two honest states the server proved.
+ *
+ * `U05`: the live form exists only when the SERVER proves all four facts — a public Page of a Site that authors a contact
+ * fact, a form the Page itself declares, and a transport an operator selected. The island receives the served route path
+ * and the declared form reference, so it never posts a section-derived guess. With any fact missing, the inert notice is
+ * rendered instead and "not sent" stays structural: read-only controls, a disabled submit and copy from the proven locale.
+ *
+ * Delivery itself is not here. Authorization, rate limiting, provider restriction and transport belong to the submission
+ * endpoint and its policy modules; a binding that could reach them could also claim an outcome it never observed.
+ */
+const contactBinding: UnoModuleRenderer = ({ props, section, context }) => {
+  const { heading, description, fields, submitLabel } = props as UnoInteractionContactProps;
+  if (section === undefined) return null;
+  const contact = (context as UnoPageBindingContext | undefined)?.contact;
+  const headingId = `${section.id}-title`;
+  const deliveryNoticeId = `${section.id}-delivery`;
+  const selected: readonly UnoContactField[] = fields ?? [];
+  const copy = unoContactCopy(contact?.localeTag);
+  const liveFormRef = contact?.formRef ?? null;
+  const livePath = contact?.routePath ?? "";
+  const liveSiteId = contact?.siteId ?? "";
+  const live =
+    selected.length > 0 &&
+    liveFormRef !== null &&
+    liveFormRef === section.id &&
+    livePath !== "" &&
+    contact?.formEnabled === true &&
+    contact.placement === "authorized" &&
+    contact.transport !== "none";
+  return (
+    <section aria-labelledby={heading === undefined ? undefined : headingId} className="uno-json-contact" id={section.id}>
+      {heading === undefined ? null : (
+        <p className="uno-json-contact-heading" id={headingId}>
+          {heading}
+        </p>
+      )}
+      {description === undefined ? null : <p className="uno-json-contact-description">{description}</p>}
+      {live ? (
+        <UnoContactForm
+          copy={copy}
+          fields={selected}
+          formRef={liveFormRef}
+          page={livePath}
+          siteId={liveSiteId}
+          submitLabel={submitLabel ?? copy.submit}
+        />
+      ) : (
+        <p className="uno-json-contact-status" id={selected.length > 0 ? deliveryNoticeId : undefined}>
+          {copy.statusOff}
+        </p>
+      )}
+      {live ? null : (
+        <>
+          {selected.length === 0 ? null : (
+            <div className="uno-json-contact-fields">
+              {selected.map((field) => (
+                <div className="uno-json-contact-field" key={field}>
+                  <label className="uno-json-contact-label" htmlFor={`${section.id}-${field}`}>
+                    {CONTACT_FIELD_LABELS[field]}
+                  </label>
+                  {field === "message" ? (
+                    <textarea className="uno-json-contact-input" id={`${section.id}-${field}`} readOnly rows={4} />
+                  ) : (
+                    <input
+                      className="uno-json-contact-input"
+                      id={`${section.id}-${field}`}
+                      readOnly
+                      type={field === "email" ? "email" : "text"}
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+          {submitLabel === undefined ? null : (
+            <button
+              aria-describedby={deliveryNoticeId}
+              aria-disabled
+              className="uno-json-contact-submit"
+              disabled
+              type="button"
+            >
+              {submitLabel}
+            </button>
+          )}
+        </>
+      )}
+    </section>
+  );
+};
+
+/**
  * The bindings of this build, keyed by the capability id each descriptor carries.
  *
  * A binding is reached only for an id the live registry admits, so a key here is a rendering implementation waiting for
@@ -1093,5 +1265,9 @@ export const pageModuleBindings: Readonly<Record<string, UnoModuleRenderer>> = O
   "media.carousel": carouselBinding,
   "design.watermark": watermarkBinding,
   "design.motion": motionBinding,
+  "interaction.tabs": tabsBinding,
+  "interaction.accordion": accordionBinding,
+  "interaction.modal": modalBinding,
+  "interaction.contact": contactBinding,
   "extension.notice": noticeBinding,
 });

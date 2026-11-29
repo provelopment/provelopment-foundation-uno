@@ -4129,10 +4129,18 @@ describe("composeUnoFoundationSubset — acknowledged delivery-OFF contact", () 
     expect(adapter).not.toContain("family-${index}-contactForm");
     // The generated target id is lowercase and conditional, so no prior family id changes spelling.
     expect(adapter).toContain('type === "contactForm" ? `family-${index}-${CONTACT_TARGET_SUFFIX}`');
+    // The contact markup moved into its capability binding with the migration; the guard follows the code rather than the
+    // old file, and additionally proves the section renderer no longer carries a copy of it.
     const renderer = readFileSync(
+      fileURLToPath(new URL("../../src/components/uno-page-module-bindings.tsx", import.meta.url)),
+      "utf8",
+    );
+    const sections = readFileSync(
       fileURLToPath(new URL("../../src/components/uno-page-sections.tsx", import.meta.url)),
       "utf8",
     );
+    expect(sections).not.toContain("uno-json-contact");
+    expect(sections).not.toContain("UnoContactForm");
     // `U05` strengthened: the notice is localized copy now, not a hardcoded English sentence, and the form receives the
     // served facts it must post — the real route path, the declared form reference and the proved Site.
     expect(renderer).not.toContain('page={`/${node.id}`}');

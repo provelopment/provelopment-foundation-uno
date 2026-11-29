@@ -3,10 +3,11 @@
 /**
  * Foundation Uno — the one client interaction island (`UNO-WO-040 / R01`, U04).
  *
- * WHAT THIS IS. The **sole** `"use client"` boundary of the JSON Page renderer. It owns exactly the three interaction
- * modules that cannot be expressed with native elements alone — `interaction.tabs`, `interaction.modal` and
- * `media.carousel` — and nothing else. Accordion uses native `<details>`, motion and watermark are CSS, and every other
- * module is inert server markup, so no other component in this repository is a client component.
+ * WHAT THIS IS. The **sole** `"use client"` boundary of the JSON Page renderer. It owns exactly the interaction that
+ * cannot be expressed with native elements or a stylesheet alone — the tabs pattern, the modal dialog, the carousel, the
+ * external-video consent gate, the opt-in contact form and the opt-in analytics beacon — and nothing else. Accordion uses
+ * native `<details>`, motion and watermark are CSS, and every other module is inert server markup, so no other component
+ * in this repository is a client component.
  *
  * WHAT IT MAY TOUCH. Only `react` and the props it is handed. It imports no filesystem module, no provider SDK, no
  * environment value, no `deployment` declaration and no analytics client. Every visible string and every image element

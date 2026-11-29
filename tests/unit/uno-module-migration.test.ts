@@ -1,5 +1,5 @@
 /**
- * The twelve migrated capabilities through the real Page lifecycle.
+ * The twenty-two migrated capabilities through the real Page lifecycle.
  *
  * Each one is validated by its own registered contract and drawn by its own registered binding, and the walker keeps
  * every cross-cutting rule. What this file proves is the property the migration exists for: the catalog decides, and
@@ -18,7 +18,7 @@ import {
 } from "../../src/core/modules/page-capabilities";
 import { readUnoPageDocument, type UnoPageDocument } from "../../src/core/page-document";
 
-/** The eighteen capabilities this migration set moved onto the framework. */
+/** All twenty-two established capabilities, which the completed migration set moved onto the framework. */
 const MIGRATED = Object.freeze([
   "layout.stack",
   "layout.grid",
@@ -38,15 +38,14 @@ const MIGRATED = Object.freeze([
   "media.carousel",
   "design.watermark",
   "design.motion",
-]);
-
-/** The four capabilities that still own an explicit legacy branch, in dispatch order. */
-const LEGACY = Object.freeze([
   "interaction.tabs",
   "interaction.accordion",
   "interaction.modal",
   "interaction.contact",
 ]);
+
+/** No capability owns an explicit legacy branch any more: the migration is complete. */
+const LEGACY: readonly string[] = Object.freeze([]);
 
 /** Render one document exactly as the page component would. */
 function render(document: unknown): string {
@@ -59,7 +58,7 @@ function page(...sections: Record<string, unknown>[]): Record<string, unknown> {
 }
 
 describe("the migrated capability set", () => {
-  it("is catalogued, bound exactly once, and leaves the four remaining capabilities on the legacy path", () => {
+  it("is catalogued, bound exactly once, and leaves no capability on a legacy path", () => {
     expect([...PAGE_CAPABILITY_IDS].sort()).toEqual([...MIGRATED].sort());
     for (const id of MIGRATED) {
       expect(pageCapabilityFor(id), id).toBeDefined();
@@ -68,12 +67,9 @@ describe("the migrated capability set", () => {
     }
     // The registry still holds all twenty-two: migrating an implementation never changes what a build enables.
     expect(pageModuleRegistry().enabled()).toHaveLength(22);
-    // The catalog and the legacy set partition the established vocabulary exactly.
+    // The catalog covers the established vocabulary exactly, and nothing is left outside it.
     expect([...MIGRATED, ...LEGACY].sort()).toHaveLength(22);
-    for (const id of LEGACY) {
-      expect(pageCapabilityFor(id), id).toBeUndefined();
-      expect(pageModuleBindings[id], id).toBeUndefined();
-    }
+    expect(LEGACY).toHaveLength(0);
   });
 
   it("validates every media alternative and draws nothing without its server-resolved media", () => {
@@ -198,6 +194,160 @@ describe("the migrated capability set", () => {
       page({ id: "childless", module: "design.motion", props: { effect: "fade" } }),
     );
     expect(childless.accepted).toBe(false);
+  });
+
+  it("renders the four interaction capabilities without widening the client boundary", () => {
+    const document = page(
+      {
+        id: "tabs",
+        module: "interaction.tabs",
+        props: {
+          label: "Evidence",
+          tabs: [
+            { sectionId: "panel-a", label: "First" },
+            { sectionId: "panel-b", label: "Second" },
+          ],
+        },
+        children: [
+          { id: "panel-a", module: "content.prose", props: { text: "Panel A." } },
+          { id: "panel-b", module: "content.prose", props: { text: "Panel B." } },
+        ],
+      },
+      {
+        id: "faq",
+        module: "interaction.accordion",
+        props: { items: [{ sectionId: "answer", label: "Why?" }], summaryHeadingLevel: 3, surface: "bordered" },
+        children: [{ id: "answer", module: "content.prose", props: { text: "Because." } }],
+      },
+      {
+        id: "dialog",
+        module: "interaction.modal",
+        props: { triggerLabel: "Open", title: "Details", closeLabel: "Close" },
+        children: [{ id: "dialog-body", module: "content.prose", props: { text: "Inside." } }],
+      },
+      { id: "contact", module: "interaction.contact", props: { heading: "Contact", fields: ["name", "message"] } },
+    );
+    const accepted = readUnoPageDocument(document);
+    expect(accepted.accepted).toBe(true);
+    if (!accepted.accepted) return;
+
+    const markup = render(document);
+    // Tabs: panel ids derive from the proven section ids, and an unselected panel is `hidden` — out of the tab order and
+    // out of the accessibility tree, not merely transparent.
+    expect(markup).toContain('role="tablist"');
+    expect(markup).toContain('id="tabs-tab-panel-a"');
+    expect(markup).toContain('id="tabs-panel-panel-a"');
+    expect(markup).toContain('id="tabs-panel-panel-b"');
+    expect(markup).toContain('hidden="" id="tabs-panel-panel-b"');
+    // Accordion: native disclosure elements, the authored level-3 summary heading and the closed section surface.
+    expect(markup).toContain('data-uno-surface="bordered"');
+    expect(markup).toContain("<details");
+    expect(markup).toContain("<summary");
+    expect(markup).toContain("<h3>Why?</h3>");
+    // Modal: a real dialog carrying the authored name, with its content present in the served markup.
+    expect(markup).toContain("<dialog");
+    expect(markup).toContain('aria-haspopup="dialog"');
+    expect(markup).toContain("Inside.");
+    // Contact: no live transport was proved, so the surface is inert — read-only controls, no form and no submit path.
+    expect(markup).toContain("uno-json-contact");
+    expect(markup).toContain("readOnly");
+    expect(markup).not.toContain("uno-contact-form");
+    // Nothing here can widen what the document may say: no script, no style, no invented URL.
+    expect(markup).not.toContain("<script");
+    expect(markup).not.toContain("style=");
+  });
+
+  it("refuses a panel entry list that does not name its own children exactly", () => {
+    const child = (id: string) => ({ id, module: "content.prose", props: { text: id } });
+    const entry = (parent: string, sectionId: string, label: string) => ({ sectionId, label });
+    const cases: Record<string, unknown>[] = [
+      // Short, long, misordered, foreign and repeated entry lists are all composition failures.
+      {
+        id: "tabs",
+        module: "interaction.tabs",
+        props: { label: "L", tabs: [entry("tabs", "a", "A")] },
+        children: [child("a"), child("b")],
+      },
+      {
+        id: "tabs",
+        module: "interaction.tabs",
+        props: { label: "L", tabs: [entry("tabs", "a", "A"), entry("tabs", "b", "B"), entry("tabs", "c", "C")] },
+        children: [child("a"), child("b")],
+      },
+      {
+        id: "tabs",
+        module: "interaction.tabs",
+        props: { label: "L", tabs: [entry("tabs", "b", "B"), entry("tabs", "a", "A")] },
+        children: [child("a"), child("b")],
+      },
+      {
+        id: "tabs",
+        module: "interaction.tabs",
+        props: { label: "L", tabs: [entry("tabs", "a", "A"), entry("tabs", "elsewhere", "B")] },
+        children: [child("a"), child("b")],
+      },
+      {
+        id: "faq",
+        module: "interaction.accordion",
+        props: { items: [entry("faq", "a", "A"), entry("faq", "a", "A")] },
+        children: [child("a"), child("b")],
+      },
+    ];
+    for (const section of cases) {
+      expect(readUnoPageDocument(page(section)).accepted, String(section.id)).toBe(false);
+    }
+  });
+
+  it("refuses a tab list below the authored bound and a dialog with two content nodes", () => {
+    const child = (id: string) => ({ id, module: "content.prose", props: { text: id } });
+    // One panel is below the authored tab bound: a tab list needs at least two.
+    expect(
+      readUnoPageDocument(
+        page({
+          id: "tabs",
+          module: "interaction.tabs",
+          props: { label: "L", tabs: [{ sectionId: "a", label: "A" }] },
+          children: [child("a")],
+        }),
+      ).accepted,
+    ).toBe(false);
+    // Two dialog children have no wrapper this order authorises.
+    expect(
+      readUnoPageDocument(
+        page({
+          id: "dialog",
+          module: "interaction.modal",
+          props: { triggerLabel: "Open", title: "T", closeLabel: "Close" },
+          children: [child("one"), child("two")],
+        }),
+      ).accepted,
+    ).toBe(false);
+  });
+
+  it("refuses an invented interaction intent instead of choosing one", () => {
+    const leaf = [{ id: "a", module: "content.prose", props: { text: "x" } }];
+    for (const section of [
+      { id: "faq", module: "interaction.accordion", props: { items: [] }, children: [] },
+      {
+        id: "faq",
+        module: "interaction.accordion",
+        props: { items: [{ sectionId: "a", label: "A" }], summaryHeadingLevel: 2 },
+        children: leaf,
+      },
+      {
+        id: "faq",
+        module: "interaction.accordion",
+        props: { items: [{ sectionId: "a", label: "A" }], surface: "raised" },
+        children: leaf,
+      },
+      { id: "dialog", module: "interaction.modal", props: { triggerLabel: "Open", title: "T" }, children: leaf },
+      { id: "contact", module: "interaction.contact", props: { fields: ["name", "name"] } },
+      { id: "contact", module: "interaction.contact", props: { fields: ["phone"] } },
+      { id: "contact", module: "interaction.contact", props: { fields: [] } },
+      { id: "contact", module: "interaction.contact", props: { action: "https://example.com" } },
+    ]) {
+      expect(readUnoPageDocument(page(section as Record<string, unknown>)).accepted, String(section.id)).toBe(false);
+    }
   });
 
   it("validates and renders one Page that uses every migrated content capability", () => {
