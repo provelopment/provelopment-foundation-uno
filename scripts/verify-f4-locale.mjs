@@ -562,7 +562,8 @@ async function main() {
       // The responder answers before a Site is known, so its document is the neutral approved one and speaks for nobody.
       check("F4_REFUSAL the responder's document is the neutral approved one", refusedHtml.includes("Page not found"));
       const boundary = await import("../src/config/uno-not-found-copy.ts");
-      const boundaryCopy = await boundary.readUnoNotFoundCopy(CANONICAL_HOST);
+      const boundaryRefusal = await boundary.readUnoNotFoundPresentation(CANONICAL_HOST);
+      const boundaryCopy = boundaryRefusal.copy;
       check(
         "F4_REFUSAL the refusal boundary speaks the Site's declared default language",
         boundaryCopy["notFound.title"] === "Seite nicht gefunden",

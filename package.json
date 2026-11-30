@@ -30,6 +30,7 @@
     "test:media": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-f2-media.mjs",
     "test:seo": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-f3-seo.mjs",
     "test:locale": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-f4-locale.mjs",
+    "test:presentation": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-f5-presentation.mjs",
     "report:contact": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/report-u05-contact-diagnostics.mjs",
     "report:actions": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/report-f1-actions.mjs"
   },

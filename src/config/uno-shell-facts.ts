@@ -9,9 +9,8 @@
  * surface (an authoring question, never a resolver's choice), or when the site states no title at all.
  */
 import { resolveUnoBrandAsset } from "../adapters/brand/uno-brand-asset";
-import type { UnoSiteContactFact } from "../components/uno-site-shell";
 import { inspectUnoSurfaceFacts } from "../core/efs/property-facts";
-import type { UnoBrandAsset } from "../core/efs/uno-presentation-shell";
+import type { UnoBrandAsset, UnoShellContactFact } from "../core/efs/uno-presentation-shell";
 import type { UnoPublishedPageAccepted } from "../application/plan-uno-published-page";
 
 /** The servable `src` of one declared branding asset, or `null` when the file is not there or the declaration is refused. */
@@ -22,7 +21,7 @@ export function readUnoServingBrandMark(asset: UnoBrandAsset | null, root: strin
 }
 
 /** One contact fact as a link a visitor can use, with the label the owner authored. */
-function contactLink(kind: "phone" | "email", fact: { readonly value: string; readonly label?: string }): UnoSiteContactFact {
+function contactLink(kind: "phone" | "email", fact: { readonly value: string; readonly label?: string }): UnoShellContactFact {
   const text = fact.value;
   return Object.freeze({
     href: kind === "phone" ? `tel:${text.replace(/[^+0-9]/gu, "")}` : `mailto:${text}`,
@@ -37,10 +36,10 @@ function contactLink(kind: "phone" | "email", fact: { readonly value: string; re
  * Only facts granted to `publicContact` appear, and only when exactly one of each kind is public to that surface: two phone numbers public to the same
  * surface is an authoring question, and choosing one would be the product deciding which number is the business's.
  */
-export function readUnoServingContactLinks(page: UnoPublishedPageAccepted): readonly UnoSiteContactFact[] {
+export function readUnoServingContactLinks(page: UnoPublishedPageAccepted): readonly UnoShellContactFact[] {
   const facts = page.facts;
   if (facts === undefined || facts.kind !== "resolved") return Object.freeze([]);
-  const links: UnoSiteContactFact[] = [];
+  const links: UnoShellContactFact[] = [];
   const phone = inspectUnoSurfaceFacts(facts.facts, "phone", "publicContact");
   if (phone.state === "one") links.push(contactLink("phone", phone.fact));
   const email = inspectUnoSurfaceFacts(facts.facts, "email", "publicContact");

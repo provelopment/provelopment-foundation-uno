@@ -21,16 +21,10 @@ import { resolveUnoDirectionsAction } from "../application/resolve-uno-actions";
 import { readUnoActionFacts } from "./uno-action-capabilities";
 import { resolveUnoPlaceForLocale } from "../core/geo/uno-place-resolution";
 import type { UnoPostalAddress } from "../core/geo/uno-place";
+import type { UnoShellLocation } from "../core/efs/uno-presentation-shell";
 
-/** One public location, as the shell renders it. */
-export interface UnoServingLocation {
-  /** The authored place id. Used as a render key, never as a destination. */
-  readonly id: string;
-  /** The address lines a visitor reads, in order, with no line invented for a field the owner did not state. */
-  readonly lines: readonly string[];
-  /** The provider's destination for this place, or `null` when the owner granted no `directions` or no provider is configured. */
-  readonly directions: string | null;
-}
+/** The shape the shell renders, owned by the presentation contract (`src/core/efs/uno-presentation-shell.ts`). */
+export type UnoServingLocation = UnoShellLocation;
 
 /** One postal address as the lines a visitor reads. */
 function addressLines(address: UnoPostalAddress): readonly string[] {

@@ -27,8 +27,13 @@ import type {
   UnoSiteNavigationEntry,
 } from "../application/plan-uno-site-navigation";
 import type { UnoSiteLanguageEntry } from "../application/plan-uno-language-options";
-import type { UnoServingLocation } from "../config/uno-public-locations";
-import type { UnoBusiness, UnoLayout, UnoTheme } from "../core/efs/uno-presentation-shell";
+import type {
+  UnoBusiness,
+  UnoLayout,
+  UnoShellContactFact,
+  UnoShellLocation,
+  UnoTheme,
+} from "../core/efs/uno-presentation-shell";
 import type { UnoDictionary } from "../core/i18n/uno-dictionary";
 import { UnoLanguageSelector } from "./uno-language-selector";
 
@@ -288,7 +293,7 @@ function BusinessPanel({
   readonly business: UnoBusiness;
   readonly copy: UnoDictionary;
   readonly localeTag: string;
-  readonly locations: readonly UnoServingLocation[];
+  readonly locations: readonly UnoShellLocation[];
 }) {
   const weekdays = weekdayNames(localeTag);
   const zone = business.timeZone ?? "UTC";
@@ -385,13 +390,6 @@ const EMPTY_BUSINESS: UnoBusiness = Object.freeze({
   social: Object.freeze([]),
 });
 
-/** One governed public contact fact, already resolved to a safe `href` by the caller. */
-export interface UnoSiteContactFact {
-  readonly href: string;
-  readonly label: string;
-  readonly text: string;
-}
-
 /**
  * The footer landmark, or nothing at all.
  *
@@ -409,11 +407,11 @@ export function UnoSiteFooter({
   locations,
 }: {
   readonly business: UnoBusiness | null;
-  readonly contact: readonly UnoSiteContactFact[];
+  readonly contact: readonly UnoShellContactFact[];
   readonly copy: UnoDictionary;
   readonly footer: UnoSiteFooterPlan | null;
   /** The public locations the publication authorized for this Page. Rendered by the business panel, never on their own. */
-  readonly locations: readonly UnoServingLocation[];
+  readonly locations: readonly UnoShellLocation[];
   /** The width the Site declared, or `null` when it declared none. */
   readonly layout: UnoLayout | null;
   /** The one address that records a visitor's own width, or `null` when this Site declared none to override. */

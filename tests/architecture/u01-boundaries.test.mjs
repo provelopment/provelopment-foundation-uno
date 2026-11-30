@@ -1457,9 +1457,18 @@ test('only the thin request edge reads a request header', () => {
   for (const forbidden of ['x-forwarded', 'process.env']) {
     assert.equal(edge.includes(forbidden), false, `the thin edge must not read ${forbidden}`);
   }
-  for (const required of ['resolveUnoLanguagePreference', 'UNO_LANGUAGE_COOKIE', 'UNO_THEME_COOKIE', 'headers()']) {
+  // `F5`: the saved language choice is handed to the resolver as the **serialized cookie header**, because that is what the resolver parses. The edge
+  // therefore names no cookie constant of its own — it cannot pick one out of the header, which is precisely the confinement this list is about. The two
+  // attribute-level preferences it still names are the ones it validates itself before stating them on the document.
+  for (const required of ['resolveUnoLanguagePreference', 'UNO_THEME_COOKIE', 'UNO_LAYOUT_COOKIE', 'headers()']) {
     assert.equal(edge.includes(required), true, `the thin edge resolves ${required}`);
   }
+  // And it must not filter the cookie header down to one preference: the whole header goes to the resolver, unchanged.
+  assert.equal(
+    /get\(\s*['"`]cookie['"`]\s*\)/u.test(edge),
+    true,
+    'the thin edge hands the resolver the serialized cookie header',
+  );
   // A preference is not a publication decision: the edge may not plan a choice target, raise a refusal or read the working directory.
   for (const forbidden of ['planUnoServingLanguageChoice', 'notFound()', 'process.cwd']) {
     assert.equal(edge.includes(forbidden), false, `the thin edge must not ${forbidden}`);

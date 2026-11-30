@@ -457,3 +457,24 @@ export function readUnoBranding(value: unknown): UnoBranding | UnoShellRefusal |
   }
   return Object.freeze(slots);
 }
+
+/** One governed public contact fact, already resolved to a safe `href` and labelled by its owner (`F5`). */
+export interface UnoShellContactFact {
+  readonly href: string;
+  readonly label: string;
+  readonly text: string;
+}
+
+/**
+ * One authorized public location, as the shell renders it (`F5`).
+ *
+ * `lines` holds the address lines a visitor reads, in order, with no line invented for a field the owner did not state; `directions` is the configured
+ * provider's destination, or `null` where the owner granted none. The shape lives here, in the presentation contract, because both the reader that produces
+ * it and the shell that renders it must agree on it without either importing the other.
+ */
+export interface UnoShellLocation {
+  /** The authored place id. Used as a render key, never as a destination. */
+  readonly id: string;
+  readonly lines: readonly string[];
+  readonly directions: string | null;
+}

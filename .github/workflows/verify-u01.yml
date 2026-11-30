@@ -245,6 +245,18 @@ jobs:
         run: pnpm test:locale
         shell: bash
 
+      # `F5`: the presentation shell, its three preference submissions, the localized refusal and the business information, over a
+      # real production build and real HTTP, then a real headless Chromium at 320/390/768/1280 in both colour schemes with keyboard,
+      # reduced motion and overflow. It installs a bounded restore-in-finally fixture (two locales, a sidebar, a wide column, an
+      # independent action, business hours and a refused brand asset) and proves every declaration byte-identical afterwards. The
+      # preference addresses are proved to answer `POST` only: a `GET`, a prefetch, a prerender or a cross-site submission records
+      # nothing.
+      - name: Verify F5 presentation, preferences and recovery (real production HTTP and Chromium)
+        run: pnpm test:presentation
+        shell: bash
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: .temp/uno-u03-browsers
+
       - name: Operator documentation and configuration example
         run: pnpm test:docs
         shell: bash

@@ -599,35 +599,59 @@ async function checkBrowser(port) {
   }
 }
 
-/** Phase 5: an unlisted Page is offered nowhere. */
+/**
+ * Phase 5: an unlisted Page is offered nowhere.
+ *
+ * Withholding is a property of the Page's **own representation document** (`visibility: "unlisted"`), which is where the publication reads it — not of a
+ * manifest field, and not of the presentation file. The Page still serves, still refuses to be indexed, and disappears from every discovery surface the
+ * shell draws.
+ */
 async function checkUnlisted(port) {
-  const hidden = await rawGet(port, "/en-001");
-  const html = hidden.text;
-  const { footer, header } = regions(html);
-  check("F5_UNLISTED the Page still serves", hidden.status === 200, String(hidden.status));
-  check("F5_UNLISTED it is absent from the navigation", !header.includes('href="/en-001/about"'));
-  check("F5_UNLISTED it is absent as the primary action", !header.includes('class="uno-header__action"'));
-  check("F5_UNLISTED the footer keeps its remaining destinations", footer.includes('class="uno-footer"'));
-  check("F5_UNLISTED the Page itself still answers while unlisted", (await rawGet(port, "/en-001/about")).status === 200);
+  const source = join(CONTENT, "components.en-001.json");
+  const committed = JSON.parse(readFileSync(source, "utf8"));
+  const undo = install(source, `${JSON.stringify({ ...committed, visibility: "unlisted" }, null, 2)}\n`);
+  try {
+    const home = await rawGet(port, "/en-001");
+    const html = home.text;
+    const { footer, header } = regions(html);
+    check("F5_UNLISTED the Page still serves", (await rawGet(port, "/en-001/components")).status === 200);
+    check("F5_UNLISTED it is absent from the navigation", !header.includes('href="/en-001/components"'));
+    // Withholding one Page must not disturb the other: the authored action still names the Page it was authored for.
+    check(
+      "F5_UNLISTED the authored primary action is untouched",
+      /class="uno-header__action" href="\/en-001\/about"/u.test(header),
+      (/<a class="uno-header__action"[^>]*>/u.exec(header)?.[0] ?? "none"),
+    );
+    check("F5_UNLISTED the withheld Page is not the primary action", !/class="uno-header__action"[^>]*components/u.test(header));
+    check("F5_UNLISTED it is absent from the footer", !footer.includes('href="/en-001/components"'));
+    check("F5_UNLISTED the shell still renders its remaining landmarks", header.length > 0 && footer.length > 0);
+    check("F5_UNLISTED the locale-less entry no longer offers it", locationOf(await rawGet(port, "/components")) !== "/en-001/components");
+  } finally {
+    undo();
+  }
+  check("F5_UNLISTED the representation is byte-identical afterwards", JSON.stringify(JSON.parse(readFileSync(source, "utf8"))) === JSON.stringify(committed));
 }
 
 /**
  * Phase 6: recovery, and the language each recovery surface is allowed to claim.
  *
- * A refusal names no Page, so it has no locale of its own — but it does have the authority it arrived on, and when one Site is bound to that authority its
- * **declared** default locale is a fact the refusal may speak. The copy is therefore wrapped in the tag it is actually written in. A boundary that renders
- * after the tree has failed has no locale at all, so it states the reference language explicitly rather than guessing.
+ * An unknown path never reaches a document: the byte-stable responder refuses it first, in the reference language, with a way home. That document names no
+ * Site, so it claims no Site's language — the same fallback the tree-level refusal would use. The tree-level refusal *can* be localized where the authority
+ * names one Site, and it labels its copy rather than inheriting a label from a layout; the boundary that renders after the tree has failed has no locale at
+ * all, so it states the reference language explicitly.
  */
 async function checkRecovery(port) {
-  // An unknown path never reaches a document: the byte-stable responder refuses it first, in the reference language, with a way home. That document
-  // names no Site, so it claims no Site's language — which is exactly the fallback the tree-level refusal would use anyway.
   const refused = await rawGet(port, "/nowhere");
   check("F5_RECOVERY an unknown path is refused", refused.status === 404, String(refused.status));
   check("F5_RECOVERY the refusal states the reference language it writes", /<html[^>]*lang="en"/u.test(refused.text));
-  check("F5_RECOVERY the refusal names no other language than the one it writes", (refused.text.match(/lang="([^"]*)"/gu) ?? []).every((attribute) => attribute === 'lang="en"'), JSON.stringify(refused.text.match(/lang="([^"]*)"/gu)));
+  check(
+    "F5_RECOVERY the refusal names no other language than the one it writes",
+    (refused.text.match(/lang="([^"]*)"/gu) ?? []).every((attribute) => attribute === 'lang="en"'),
+    JSON.stringify(refused.text.match(/lang="([^"]*)"/gu)),
+  );
   check("F5_RECOVERY the refusal still returns a way home", /href="\/"/u.test(refused.text));
-  // The approved refusal is a real 404 that is never stored; it carries no `noindex` directive because a 404 is already outside any crawl index, and
-  // the accepted F3 headers are not widened here for the sake of a gate.
+  // The approved refusal is a real 404 that is never stored; it carries no `noindex` directive because a 404 is already outside any crawl index, and the
+  // accepted F3 headers are not widened here for the sake of a gate.
   check(
     "F5_RECOVERY the refusal is a real 404 that is never cached",
     refused.status === 404 && String(refused.headers["cache-control"] ?? "").includes("no-store"),
@@ -635,7 +659,7 @@ async function checkRecovery(port) {
   );
   check("F5_RECOVERY the refusal is the approved hardened document", String(refused.headers["content-security-policy"] ?? "").includes("default-src 'none'"));
 
-  // The two recovery surfaces a build cannot render are verified as source, and each is held to the language it may claim.
+  // The two recovery surfaces a build cannot render are verified as source, each held to the language it may claim.
   const boundary = readFileSync(join(ROOT, "src/app/(site)/[...segments]/error.tsx"), "utf8");
   check("F5_RECOVERY the boundary is the one client component it must be", boundary.trimStart().startsWith("'use client';"));
   check("F5_RECOVERY the boundary labels its copy in the language it writes", /<div lang="en" role="alert">/u.test(boundary));
@@ -644,7 +668,6 @@ async function checkRecovery(port) {
   check("F5_RECOVERY the boundary reads no dictionary of a Site it cannot know", !/readUnoServingDictionary|useLocale/u.test(boundary));
   check("F5_RECOVERY the boundary stores nothing and fetches nothing", !/fetch\(|localStorage|sessionStorage|document\.cookie/u.test(boundary));
 
-  // The refusal document *can* be localized where the authority names one Site, and it says so with its copy rather than inheriting a label.
   const notFound = readFileSync(join(ROOT, "src/app/not-found.tsx"), "utf8");
   const presentation = readFileSync(join(ROOT, "src/config/uno-not-found-copy.ts"), "utf8");
   check("F5_RECOVERY the refusal document labels its copy with the language it received", /<div lang=\{lang\}>/u.test(notFound));
@@ -665,7 +688,11 @@ async function checkBranding(port) {
   const marks = [...html.matchAll(/<img\b[^>]*>/gu)].map((match) => match[0]);
   const headerMark = marks.find((tag) => /uno-brand__mark/u.test(tag));
   check("F5_BRANDING the header renders exactly one mark", marks.length === 1, String(marks.length));
-  check("F5_BRANDING the mark is served from the one brand prefix", (attrOf(headerMark ?? "", "src") ?? "").startsWith("/brand/"), String(attrOf(headerMark ?? "", "src")));
+  check(
+    "F5_BRANDING the mark is served from the one brand prefix",
+    (attrOf(headerMark ?? "", "src") ?? "").startsWith("/brand/"),
+    String(attrOf(headerMark ?? "", "src")),
+  );
   check("F5_BRANDING the mark declares its rendered size", attrOf(headerMark ?? "", "width") !== null && attrOf(headerMark ?? "", "height") !== null);
   check("F5_BRANDING the mark carries an empty alternative beside the Site's name", attrOf(headerMark ?? "", "alt") === "", String(attrOf(headerMark ?? "", "alt")));
   check("F5_BRANDING the mark is hidden from assistive technology that already has the name", attrOf(headerMark ?? "", "aria-hidden") === "true");
@@ -713,6 +740,7 @@ async function main() {
     await checkGerman(port);
     await checkRecovery(port);
     await checkBrowser(port);
+    await checkUnlisted(port);
 
   } finally {
     if (server !== null) server.stop();

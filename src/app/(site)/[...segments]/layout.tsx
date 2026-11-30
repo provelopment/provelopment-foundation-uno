@@ -27,7 +27,7 @@ import { cache } from 'react';
 
 import { planUnoServingLanguageEntry } from '../../../config/uno-language-entry';
 import { resolveUnoServingRequest, type UnoServingDecision } from '../../../config/uno-serving';
-import { UNO_LANGUAGE_COOKIE, resolveUnoLanguagePreference } from '../../../core/i18n/uno-language-preference';
+import { resolveUnoLanguagePreference } from '../../../core/i18n/uno-language-preference';
 
 /** The cookie the shell reads for the colour scheme. Written only by `src/app/uno-theme/[...target]/route.ts`. */
 const UNO_THEME_COOKIE = 'uno-theme';
