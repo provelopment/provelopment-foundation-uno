@@ -1,0 +1,130 @@
+# The presentation shell (`F5`)
+
+How Foundation Uno composes a published Site's header, navigation, content column, footer and
+business information — and which parts of a reference "starter shell" were **adopted** as they are,
+**reconciled** with this product's contracts, or **refused** outright.
+
+The contract lives in `src/core/efs/uno-presentation-shell.ts`; the composition is
+`src/components/uno-site-shell.tsx`; the planner is `src/application/plan-uno-site-navigation.ts`;
+the facts are `src/config/uno-shell-facts.ts` and `src/config/uno-public-locations.ts`.
+
+## What one Site may declare
+
+| Key | Values | Meaning |
+|---|---|---|
+| `mode` | `bar`, `sidebar` | The navigation *architecture*. Authored once, preserved at every width. |
+| `layout` | `narrow`, `wide` | The *content width*. Independent of the navigation. |
+| `theme` | `light`, `dark`, `auto` | The default colour scheme; `auto` follows the visitor's own preference. |
+| `primaryAction` | one Page id | A destination placed in the header, independent of the navigation. |
+| `navigation` | ordered Page ids, optional `ariaLabel` | What the bar or rail lists. |
+| `footer` | `navigation`, `legal`, `contact` sets | Named footer regions, each from the dictionary unless authored. |
+| `branding` | `header`, `icon` (zone `brand`) | Artwork inside `public/brand/` only. |
+| `business` | classification, timeZone, hours, exceptional, social | Facts the owner states. Never inferred. |
+
+One budget bounds the file: `labelEntries` (4096 total, shared by header and footer). There is no
+per-item override count — a Site with sixty links declares sixty labels and nothing else.
+
+## Navigation is an architecture, width is a measure
+
+A `sidebar` renders its navigation as **its own landmark beside the content**
+(`.uno-frame__body[data-nav="sidebar"]`), before `<main>` in reading order, vertical at every width;
+below 56rem the same landmark sits above the content and stays vertical. A `bar` keeps its
+navigation inside the header. Neither becomes the other at a breakpoint, and `data-layout` never
+changes `data-nav`.
+
+The primary action is placed independently: a Site whose navigation already contains that Page
+still gets the action, because the operator asked for it, and the two controls are distinguishable
+by landmark and by name.
+
+## Preferences are submitted, never crawled
+
+Three first-party addresses record the three preferences, and all three answer **`POST` only**:
+
+| Address | Records | Cookie |
+|---|---|---|
+| `POST /uno-language/<locale-key>/<route-path>` | An explicit language choice | `uno-language` |
+| `POST /uno-theme/<light\|dark\|auto>/<route-path>` | A colour scheme | `uno-theme` |
+| `POST /uno-layout/<narrow\|wide>/<route-path>` | A reading width | `uno-layout` |
+
+A preference is **state**: it outlives the navigation that set it. A `GET` that wrote one could be
+triggered by a prefetch, a prerender, a crawler or a link checker, so `GET` answers `405` and writes
+nothing. The controls are `<form method="post">` submissions — real buttons, no script, keyboard
+operable — and the same rule (`readUnoPreferenceIntent`) refuses a foreign origin, a cross-site
+frame and a speculative fetch even when they submit. A client that sends no fetch metadata at all is
+treated as a client that submitted the form: absence is unknown, not suspicious.
+
+Each answer is `303` to the representation's **canonical path**, derived from the publication plan —
+so a hand-written locale key, an unpublished route, a foreign Site or an unlisted Page is refused
+with the approved 404 rather than redirected. No answer is cached and none is indexed.
+
+The published **Page reads no cookie**: the resolver is given the serialized cookie header by the one
+thin edge (`src/app/(site)/[...segments]/layout.tsx`), which also states the two attribute
+preferences on `<html>`; `tests/architecture/u01-boundaries.test.mjs` proves no Page, application or
+adapter module reads a header or a cookie.
+
+
+## Entry precedence
+
+A locale-less address (`/about`) is an *entry*, not a negotiation:
+
+1. the visitor's **saved** choice, if this Page publishes it;
+2. the declared short-locale mapping applied to `Accept-Language` (`de` → `de-CH` only because the
+   Site said so);
+3. the Site's **declared default**.
+
+A malformed weight (`q=banana`) is unrankable and promotes nothing; a stale choice naming a locale
+this Page does not publish is ignored, never forced. An address that names a full locale is served
+as written and never redirected.
+
+## Branding
+
+`resolveUnoBrandAsset` looks inside one fixed directory (`public/brand/`), for one validated file
+name, and answers whether a regular non-empty file is there. It reads no bytes; the file is served
+by the ordinary static pipeline. A declared asset that is not there renders the Site's name as a
+wordmark — never a broken image, never a refused Page. Traversal, subdirectories, devices, empty
+files and oversized names are all refused (`tests/unit/uno-brand-asset.test.ts`).
+
+The mark is `alt=""` together with `aria-hidden="true"`, because the Site's name labels the same link
+beside it; announcing it twice would be the defect.
+
+## Business information
+
+`business` states classification, zone, hours, exceptional days and social identities; the panel
+formats times in the Site's zone and the served locale's weekday names, and states a closure as
+closed. **Addresses are not declared here.** A location is rendered only from the established place
+contract (`src/core/geo/uno-place.ts`): `exposure: "public"` **and** a `publicLocation` grant, resolved
+for the served locale (a `local-international` place shows the international form), with the
+direction supplied by the configured provider only where a `directions` grant exists. A private place
+contributes nothing at all — not a blank block, not a name without an address.
+
+## Recovery
+
+| Surface | Language it claims | Why |
+|---|---|---|
+| The approved 404 from the responder | Reference English (`lang="en"`) | It answers before a Site is known, and names no Site. |
+| The tree's `not-found` | The Site's **declared default**, carrying its own `lang` | One Site owns the authority; the copy states the language it is written in. |
+| The error boundary | Reference English (`lang="en"`), `role="alert"` | The tree that knew the locale has already failed; guessing would be a lie. |
+
+## Reconciliation with a reference starter shell
+
+| Reference expectation | Disposition | Reason |
+|---|---|---|
+| Sticky header with brand, links, language and theme controls | **Adopted** | The same landmarks, in the same order. |
+| A burger or collapsible drawer below a breakpoint | **Refused** | A second navigation architecture invented by a viewport. The authored mode survives; only its placement adapts. |
+| Sidebar as a vertical list inside the header | **Refused** | A sidebar must be a real navigation region beside the content, or the declaration means nothing. |
+| A "wide" mode that also widens the navigation | **Reconciled** | Width is a reading measure, not an architecture: `layout` and `mode` are separate declarations. |
+| Client-side preference in `localStorage` | **Refused** | The Page reads no cookie and no storage; one first-party `POST` writes one cookie, and the document is identical for every visitor. |
+| Preference links (`?lang=de`) | **Reconciled** | A link is not an interaction: the controls are `POST` forms, so a crawler cannot choose a language. |
+| Theme toggle button flipping a class | **Reconciled** | Three explicit options submitted to one address; `auto` follows the visitor's own operating system. |
+| Logo from a configured media library | **Reconciled** | One confined directory, one validated name, existence-only reading. |
+| Address inside the business block | **Reconciled** | Rendered from the place contract with its own exposure and surface grants; never declared twice. |
+| Cookie banner or analytics in the shell | **Refused** | No beacon, no storage and no identifier unless an operator declared and enabled one. |
+
+## Evidence
+
+`pnpm test:presentation` (`scripts/verify-f5-presentation.mjs`) drives a real production build over
+real HTTP and real Chromium: **229 assertions** covering the committed starter, the three preference
+submissions and their refusals, a two-locale fixture with a sidebar, wide column, independent action,
+business information and a refused brand asset, recovery, the unlisted variant, four CSS widths in
+both colour schemes with keyboard, reduced motion and overflow, and byte-for-byte restoration of
+every fixture.

@@ -1290,6 +1290,78 @@ no throwing frame because there was none: the Page was deciding, correctly, on a
 each declaration path from literal components, and the owned-media reader selects each of the four zone roots the same way — keeping
 `unoOwnedMediaZoneRoot` the single authority and refusing any disagreement before a read. The serving composition now reads declarations
 *through* the adapter, so `src/config` touches no filesystem at all; the architecture guard was tightened to require exactly that. Every
+
+## `F5` — the presentation shell, preferences and business information
+
+`F5` published the presentation layer the earlier migrations had left as a capability: one Site
+declares a shell, and the product composes it. `src/core/efs/uno-presentation-shell.ts` holds the
+contract (navigation `mode`, content `layout`, `theme` with `auto`, branding, footer sets and a
+business block) with a closed refusal vocabulary; `src/components/uno-site-shell.tsx` composes the
+document; `src/application/plan-uno-site-navigation.ts` plans it from the same discovery plan every
+other public surface reads. The reconciliation with a reference starter shell — what was adopted,
+what was reconciled, what was refused, and why — is recorded in
+`.documents/Architecture/connect-shell.md`.
+
+**A sidebar became a real region.** It renders as its own navigation landmark beside the content,
+before `<main>`, vertical at every width; below 56rem it moves above the content and stays vertical.
+Navigation mode and content width are separate declarations, so `wide` never becomes "a wide rail".
+The primary action is placed independently of the navigation: a Site whose navigation already
+contains that Page still gets its action.
+
+**Preferences changed from links to submissions.** A preference is state — it outlives the
+navigation that set it — so all three first-party addresses (`/uno-language`, `/uno-theme`,
+`/uno-layout`) answer `POST` only and return `405` to `GET`. The controls are `<form method="post">`
+with real buttons: no script, keyboard operable, and impossible for a prefetch, a prerender or a
+crawler to trigger. `readUnoPreferenceIntent` still refuses a foreign origin, a cross-site frame and
+a speculative fetch; a client that sends no fetch metadata is treated as a client that submitted.
+
+**Two defects were found by the work and fixed.** The layout handed the entry resolver a bare cookie
+*value* where it parses a serialized header, so a saved language choice was never honoured and every
+locale-less address fell through to the declared default. And a place declared `local-international`
+was rendered in its local form; the location projection now follows the same mode rule the
+machine-readable graph does.
+
+**Business information reuses the established authorities.** Addresses are not declared in the shell
+at all: `readUnoServingPublicLocations` renders a place only with `exposure: "public"` **and** a
+`publicLocation` grant, resolved for the served locale, with directions supplied by the configured
+provider only where a `directions` grant exists. The committed starter's own authorized location now
+appears with its provider destination. Branding is confined to `public/brand/`, existence-only read;
+a declared asset that is not there renders the wordmark.
+
+**Recovery states only the language it can know.** The responder's approved 404 is reference English
+because it answers before a Site is known; the tree's refusal speaks the Site's declared default and
+now carries its own `lang`; the error boundary is `lang="en"`, `role="alert"`, with a retry and a way
+home, because the tree that knew the locale has already failed.
+
+**Four integration failures were resolved by cause, not by weakening.** The language control's
+`hrefLang` was emitted as authored (HTML attribute names are case-insensitive), so the gate now reads
+one attribute at a time instead of matching serialized markup; the social-identity assertion had
+named the wrong list; the German fixture used transliterations where the gate expected umlauts; and
+the saved-choice failure was the layout defect above. Guards across four suites were reconciled with
+the new mechanism rather than relaxed: the thin-edge rule now requires the serialized cookie header
+and forbids naming a cookie constant, the distribution gate reads the *contact* form rather than any
+form, and the workflow contract names all five accepted product gates.
+
+**Verified at this candidate (local, all green):** `tsc --noEmit` clean; ESLint clean; production
+build clean; unit **1836/1836**; architecture **47/47**; deployment contracts **434/434**; module
+boundaries `166 files, 469 edges, 0 violations` with its self-test; `F1` actions **52**, `F2` media
+**65**, `F3` SEO **73**, `F4` locale **68**, `F5` presentation **229** — every one 0 failed;
+independent distribution **216/216** across two clean-room installations, upgrade and rollback.
+
+**Hosted coverage.** `pnpm test:presentation` is a blocking step in `.github/workflows/verify-u01.yml`
+on Ubuntu and Windows, against the pinned repo-local headless Chromium, and
+`tests/deployment/node26-security-floor.test.mjs` now fails if any of the five product gates or the
+pinned browser path is dropped from the workflow.
+
+**Genuine remaining limitations, not claimed.** The localized tree-level refusal is reachable only
+where a document renders a refusal; an unknown path is refused earlier by the byte-stable responder
+and therefore always speaks the reference language. The navigation labels of a Site that authors
+none come from the served dictionary, so an upgraded installation whose dictionary predates the
+footer vocabulary shows the reference words there. Business hours are formatted by the runtime's
+`Intl` data, so a runtime without the zone's data falls back to the authored `HH:MM`. The brand asset
+reader deliberately accepts only SVG/PNG-style file names inside one directory — no raster pipeline,
+no responsive variants. Private delivery remains **OFF**, and no live provider was activated.
+
 consuming bundle — Page, responder, health, robots, sitemap and owned media — now physically carries what it reads.
 
 **A gate that would have caught it.** `scripts/verify-u07-function-inputs.mjs` reads the emitted file traces, the contract a platform
