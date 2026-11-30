@@ -98,7 +98,7 @@ const canonicalSvg = (text) => text.replace(/\r\n/g, "\n");
  * redirect, `/robots.txt` and `/sitemap.xml`; those are asserted as explicit positives below rather than refusals.
  */
 const REFUSED_PATHS = Object.freeze([
-  "/about",
+  "/about-nowhere",
   "/does-not-exist-9f3",
 ]);
 
@@ -498,7 +498,20 @@ async function main() {
       check(`${path} returns 404`, response.status === 404, `status ${response.status}`);
     }
 
-    // The committed neutral starter now owns these addresses: they must answer as real positives, never as
+    // `F5`: a locale-less address is an entry, not a refusal — the same Page, entered at the Site's declared default representation, and never cached.
+  {
+    // The gate's own helper reads a body, not headers, so the entry is asked for directly and its redirect is not followed.
+    const entry = await fetch(`${base}/about`, { redirect: "manual" });
+    check("a locale-less Page address enters its declared default", entry.status === 307, `status ${entry.status}`);
+    check(
+      "the entry names only the published canonical path",
+      (entry.headers.get("location") ?? "").replace(/^https?:\/\/[^/]+/u, "") === "/en-001/about",
+      entry.headers.get("location") ?? "none",
+    );
+    check("the entry is never cached", (entry.headers.get("cache-control") ?? "").includes("no-store"));
+  }
+
+  // The committed neutral starter now owns these addresses: they must answer as real positives, never as
     // refusals, and the redirect must point only at the published root.
     const starterRoot = await fetchText(`${base}/en-001`);
     check("/en-001 serves the committed starter root", starterRoot.status === 200, `status ${starterRoot.status}`);
