@@ -33,6 +33,7 @@ import { planUnoLanguageOptions } from "../../../application/plan-uno-language-o
 import { resolveUnoLanguagePreference } from "../../../core/i18n/uno-language-preference";
 import { UnoSiteFooter, UnoSiteFrame, UnoSiteHeader, UnoSiteMain, UnoSiteNavigation } from "../../../components/uno-site-shell";
 import { readUnoServingBrandMark, readUnoServingContactLinks } from "../../../config/uno-shell-facts";
+import { readUnoServingPublicLocations } from "../../../config/uno-public-locations";
 import { headers } from "next/headers";
 import {
   planUnoServingDiscovery,
@@ -280,6 +281,9 @@ async function renderPage(
   const brandMark =
     navigation.status === 'planned' ? readUnoServingBrandMark(navigation.plan.branding?.header ?? null) : null;
   const contactLinks = readUnoServingContactLinks(page);
+  // `F5`: and the authorized public locations. No address is declared here — it comes from the place contract with its own exposure and surface grants,
+  // and its destination from the configured directions provider.
+  const locations = readUnoServingPublicLocations(page);
   // A colour-scheme control exists only where the Site left the scheme to the visitor. A fixed scheme is stated by the document and needs no control.
   const themeHrefOf =
     navigation.status === 'planned' && navigation.plan.theme === 'auto'
@@ -362,6 +366,7 @@ async function renderPage(
           localeTag={page.identity.localeTag}
           layoutHrefOf={layoutHrefOf}
           layout={navigation.status === 'planned' ? navigation.plan.layout : null}
+          locations={locations}
         />
       </UnoSiteFrame>
       {/* `F3`: the structured-data graph of this Page, when the accepted Page can describe itself truthfully. The serializer escapes `<`,

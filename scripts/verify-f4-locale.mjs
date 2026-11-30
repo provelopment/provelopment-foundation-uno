@@ -189,6 +189,8 @@ const GERMAN = {
   "business.social": "Anderswo",
   "business.closed": "Geschlossen",
   "layout.label": "Lesebreite",
+  "business.locations": "Standorte",
+  "business.directions": "Wegbeschreibung",
   "layout.narrow": "Schmal",
   "layout.wide": "Breit",  "error.home": "Zur Startseite",
 };

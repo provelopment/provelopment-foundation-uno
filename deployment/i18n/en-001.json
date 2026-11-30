@@ -58,5 +58,7 @@
   "business.closed": "Closed",
   "layout.label": "Reading width",
   "layout.narrow": "Narrow",
-  "layout.wide": "Wide"
+  "layout.wide": "Wide",
+  "business.locations": "Locations",
+  "business.directions": "Directions"
 }

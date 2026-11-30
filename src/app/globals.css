@@ -437,6 +437,23 @@ html[data-layout="wide"] main.uno-narrow {
   max-inline-size: 78rem;
 }
 
+.uno-business__locations {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.uno-business__locations address {
+  font-style: normal;
+  color: var(--uno-muted);
+  font-size: 0.9rem;
+}
+
+.uno-business__locations address span {
+  display: block;
+}
+
 .uno-layout__list {
   display: flex;
   flex-wrap: wrap;
@@ -444,6 +461,8 @@ html[data-layout="wide"] main.uno-narrow {
   padding: 0;
   list-style: none;
 }
+
+
 
 
 /* A control group: the primary action, the colour scheme and the language list share one row and wrap together. */

@@ -24,6 +24,7 @@ import type {
   UnoSiteNavigationEntry,
 } from "../application/plan-uno-site-navigation";
 import type { UnoSiteLanguageEntry } from "../application/plan-uno-language-options";
+import type { UnoServingLocation } from "../config/uno-public-locations";
 import type { UnoBusiness, UnoLayout, UnoTheme } from "../core/efs/uno-presentation-shell";
 import type { UnoDictionary } from "../core/i18n/uno-dictionary";
 import { UnoLanguageSelector } from "./uno-language-selector";
@@ -276,10 +277,12 @@ function BusinessPanel({
   business,
   copy,
   localeTag,
+  locations,
 }: {
   readonly business: UnoBusiness;
   readonly copy: UnoDictionary;
   readonly localeTag: string;
+  readonly locations: readonly UnoServingLocation[];
 }) {
   const weekdays = weekdayNames(localeTag);
   const zone = business.timeZone ?? "UTC";
@@ -325,6 +328,29 @@ function BusinessPanel({
           </ul>
         </>
       )}
+      {locations.length === 0 ? null : (
+        <>
+          <h3 className="uno-business__label">{copy["business.locations"]}</h3>
+          <ul className="uno-business__locations">
+            {locations.map((location) => (
+              <li key={location.id}>
+                {/* The address as the owner wrote it for this locale: one line per authored field, and no line for a field nobody stated. */}
+                <address>
+                  {location.lines.map((line) => (
+                    <span key={line}>{line}</span>
+                  ))}
+                </address>
+                {location.directions === null ? null : (
+                  // The provider's destination: external, and neither vouched for nor vouching for this document.
+                  <a href={location.directions} rel="noopener noreferrer nofollow" target="_blank">
+                    {copy["business.directions"]}
+                  </a>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       {business.social.length === 0 ? null : (
         <>
           <h3 className="uno-business__label">{copy["business.social"]}</h3>
@@ -343,6 +369,15 @@ function BusinessPanel({
     </section>
   );
 }
+
+/** The panel's shape when a Site published a location but stated no business information: every field empty, nothing invented. */
+const EMPTY_BUSINESS: UnoBusiness = Object.freeze({
+  classification: null,
+  timeZone: null,
+  hours: Object.freeze([]),
+  exceptional: Object.freeze([]),
+  social: Object.freeze([]),
+});
 
 /** One governed public contact fact, already resolved to a safe `href` by the caller. */
 export interface UnoSiteContactFact {
@@ -365,11 +400,14 @@ export function UnoSiteFooter({
   layout,
   layoutHrefOf,
   localeTag,
+  locations,
 }: {
   readonly business: UnoBusiness | null;
   readonly contact: readonly UnoSiteContactFact[];
   readonly copy: UnoDictionary;
   readonly footer: UnoSiteFooterPlan | null;
+  /** The public locations the publication authorized for this Page. Rendered by the business panel, never on their own. */
+  readonly locations: readonly UnoServingLocation[];
   /** The width the Site declared, or `null` when it declared none. */
   readonly layout: UnoLayout | null;
   /** The one address that records a visitor's own width, or `null` when this Site declared none to override. */
@@ -422,7 +460,14 @@ export function UnoSiteFooter({
             </ul>
           </nav>
         )}
-        {business === null ? null : <BusinessPanel business={business} copy={copy} localeTag={localeTag} />}
+        {business === null && locations.length === 0 ? null : (
+          <BusinessPanel
+            business={business ?? EMPTY_BUSINESS}
+            copy={copy}
+            localeTag={localeTag}
+            locations={locations}
+          />
+        )}
       </div>
     </footer>
   );
