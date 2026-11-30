@@ -35,12 +35,17 @@ const REQUIRED = Object.freeze([
   ["src/config/uno-serving.ts", 'return { status: "absent", reason: "navigation:configuration-invalid" };'],
   ["src/config/uno-serving.ts", "const presentation = readPresentation(authority.root);"],
   ["src/app/(site)/[...segments]/page.tsx", "planUnoServingNavigation({"],
-  // `F4`: an authored label wins; with none, the served locale's dictionary names the landmark, so the shell never hardcodes English.
+  // `F5`: the landmarks moved into the shell component, which is still a server component — the skip affordance, the one `<main>` and the two
+  // navigation landmarks are document markup, not a script.
   [
-    "src/app/(site)/[...segments]/page.tsx",
-    '<nav className="uno-nav" aria-label={navigation.plan.ariaLabel ?? copy["nav.primary"]}>',
+    "src/components/uno-site-shell.tsx",
+    '<nav aria-label={ariaLabel ?? copy["nav.primary"]} className="uno-nav">',
   ],
-  ["src/app/(site)/[...segments]/page.tsx", "aria-current={entry.current ? 'page' : undefined}"],
+  ["src/components/uno-site-shell.tsx", 'aria-current={entry.current ? "page" : undefined}'],
+  // `F4`: an authored label wins; with none, the served locale's dictionary names the landmark, so the shell never hardcodes English.
+  ["src/app/(site)/[...segments]/page.tsx", "ariaLabel={navigation.plan.ariaLabel}"],
+  // `F5`: the page hands the planner's own entries to the shell rather than re-deriving a destination.
+  ["src/app/(site)/[...segments]/page.tsx", "entries={navigation.plan.entries}"],
   ["scripts/verify-u03-browser.mjs", "async function assertShellNavigation("],
   ["scripts/verify-u03-browser.mjs", "excludedPaths"],
   ["scripts/verify-u03-browser.mjs", "offers only destinations this run serves publicly"],
@@ -106,7 +111,18 @@ describe("the committed navigation configuration is the one the manifest describ
 
   it("carries no field the envelope does not define", () => {
     assert.deepEqual(Object.keys(presentation).sort(), ["sites", "version"]);
-    assert.deepEqual(Object.keys(presentation.sites[0]).sort(), ["brand", "navigation", "seo", "site"]);
+    // `F5`: the declared shell composition is part of the envelope, and every key of it is validated before it is read.
+    assert.deepEqual(Object.keys(presentation.sites[0]).sort(), [
+      "brand",
+      "branding",
+      "footer",
+      "layout",
+      "mode",
+      "navigation",
+      "seo",
+      "site",
+      "theme",
+    ]);
     assert.deepEqual(Object.keys(presentation.sites[0].site).sort(), ["facetId", "siteId"]);
     assert.deepEqual(Object.keys(presentation.sites[0].navigation).sort(), ["ariaLabel", "items"]);
   });

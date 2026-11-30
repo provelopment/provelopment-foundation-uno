@@ -174,7 +174,20 @@ const GERMAN = {
   "error.title": "Diese Seite konnte nicht angezeigt werden",
   "error.body": "Beim Aufbereiten dieser Seite ist etwas fehlgeschlagen. Es wurde nichts verändert.",
   "error.retry": "Erneut versuchen",
-  "error.home": "Zur Startseite",
+
+  "footer.nav": "Fusszeile",
+  "footer.legal": "Rechtliches",
+  "footer.contact": "Kontakt",
+  "theme.label": "Farbschema",
+  "theme.light": "Hell",
+  "theme.dark": "Dunkel",
+  "theme.auto": "System",
+  "business.heading": "Geschäftsangaben",
+  "business.hours": "Öffnungszeiten",
+  "business.timeZone": "Zeitzone",
+  "business.exceptional": "Sonderöffnungszeiten",
+  "business.social": "Anderswo",
+  "business.closed": "Geschlossen",  "error.home": "Zur Startseite",
 };
 
 /** The German About representation the fixture installs. */
@@ -445,7 +458,9 @@ async function main() {
       check("F4_LOCALES the English About Page offers exactly one other language", englishLinks.length === 1, String(englishLinks.length));
       check(
         "F4_LOCALES the offered language is the German representation of the same Page",
-        englishLinks[0]?.href === "https://uno-starter.example/de-ch/about",
+        // `F5`: the link records the choice first, naming this Page's route path and the target locale key — the same representation, reached through
+        // the one first-party address that may store a preference.
+        englishLinks[0]?.href === "/uno-language/de-ch/about",
         String(englishLinks[0]?.href),
       );
       check(
@@ -471,7 +486,7 @@ async function main() {
       check("F4_LOCALES the card states the served locale", /og:locale" content="de_CH"/u.test(germanAboutHtml));
       check(
         "F4_LOCALES the German Page offers the English representation",
-        languageLinks(germanAboutHtml)[0]?.href === "https://uno-starter.example/en-001/about",
+        languageLinks(germanAboutHtml)[0]?.href === "/uno-language/en-001/about",
         String(languageLinks(germanAboutHtml)[0]?.href),
       );
 

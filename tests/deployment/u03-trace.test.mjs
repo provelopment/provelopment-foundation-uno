@@ -448,7 +448,11 @@ test('the next config scopes its includes to the routes that read the declaratio
     "/proxy",
     "/robots.txt",
     "/sitemap.xml",
+    // `F5`: the one address that records an explicit language choice plans the same discovery, so it needs the same declarations in its own bundle.
+    "/uno-language/[...target]",
     "/uno-media/[...segments]",
+    // `F5`: the colour-scheme address re-validates the address it returns to, so it makes the same serving decision.
+    "/uno-theme/[...target]",
   ]);
   // `experimental` must not gain an unbounded tracing override, and no webpack escape may appear.
   assert.equal(/outputFileTracingRoot/u.test(text), false);

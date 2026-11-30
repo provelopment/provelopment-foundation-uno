@@ -77,6 +77,8 @@ describe("the deployment-specific origin is deliberate, server-only and absent f
     // responder continues and the Page — same decision, same declarations — answers. Without this, one missing file becomes an outage.
     const proxy = read("src/proxy.ts");
     assert.ok(proxy.includes("serving:authority-unavailable"), "the responder distinguishes a read failure");
-    assert.match(proxy, /decision\.reason === 'serving:authority-unavailable' \? NextResponse\.next\(\) : approvedRefusal\(\)/u);
+    // `F5` widened the branch into an `if` (a locale-less entry may also continue); the disposition is the same: an unreadable
+    // declaration file continues, and only a real refusal refuses.
+    assert.match(proxy, /decision\.reason === 'serving:authority-unavailable'\)\s*return NextResponse\.next\(\)/u);
   });
 });

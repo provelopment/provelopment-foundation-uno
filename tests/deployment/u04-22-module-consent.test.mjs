@@ -1898,6 +1898,9 @@ describe("the checkpoint-D labels are connected to real predicates", () => {
 describe("the U04 shell obligations are connected to real predicates", () => {
   const gateSource = readFileSync(resolve(ROOT, "scripts/verify-u04-22-module-consent.mjs"), "utf8");
   const routeSource = readFileSync(resolve(ROOT, "src/app/(site)/[...segments]/page.tsx"), "utf8");
+  // `F5`: the shell landmarks live in one server component the Page renders. It is read and audited as its own surface, so the single `<main>` is
+  // still proved to exist somewhere in the document rather than in a place the audit stopped looking at.
+  const shellSource = readFileSync(resolve(ROOT, "src/components/uno-site-shell.tsx"), "utf8");
 
   const SHELL_REQUIRED = Object.freeze([
     'const MATRIX_WIDTHS = Object.freeze([320, 390, 768, 1280]);',
@@ -1921,15 +1924,22 @@ describe("the U04 shell obligations are connected to real predicates", () => {
   const ROUTE_REQUIRED = Object.freeze([
     'className="uno-skip-link"',
     'href="#main"',
+    "<UnoSiteMain",
+  ]);
+
+  const SHELL_SURFACE_REQUIRED = Object.freeze([
     'id="main"',
+    '<main className={layout === "wide" ? "uno-shell uno-wide" : "uno-shell uno-narrow"} id="main">',
   ]);
 
   const shellAudit = (text) => SHELL_REQUIRED.filter((token) => !text.includes(token));
   const routeAudit = (text) => ROUTE_REQUIRED.filter((token) => !text.includes(token));
+  const surfaceAudit = (text) => SHELL_SURFACE_REQUIRED.filter((token) => !text.includes(token));
 
   it("keeps every shell reading in the runner and the skip affordance in the published route", () => {
     assert.deepEqual(shellAudit(gateSource), []);
     assert.deepEqual(routeAudit(routeSource), []);
+    assert.deepEqual(surfaceAudit(shellSource), []);
   });
 
   it("fails the audit when a shell reading or a shell attribute is removed", () => {
@@ -1942,6 +1952,11 @@ describe("the U04 shell obligations are connected to real predicates", () => {
       const mutated = routeSource.split(token).join("");
       assert.notEqual(mutated, routeSource, token);
       assert.ok(routeAudit(mutated).includes(token), token);
+    }
+    for (const token of SHELL_SURFACE_REQUIRED) {
+      const mutated = shellSource.split(token).join("");
+      assert.notEqual(mutated, shellSource, token);
+      assert.ok(surfaceAudit(mutated).includes(token), token);
     }
   });
 

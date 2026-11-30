@@ -399,9 +399,16 @@ async function main() {
       check("F2_NATIVE the track carries the authored label", /label="Untertitel"/u.test(track), track);
       const trackSrc = track.match(/src="([^"]+)"/u)?.[1];
 
+      // `F5`: every image carries an `alt`, and an empty one is legitimate only where the image is explicitly decorative **and** the same fact is
+      // stated in text beside it — the header's brand mark sits next to the Site's own name, so announcing it twice would be the defect. Anything else
+      // still has to be named by its author.
+      const unnamed = [...html.matchAll(/<img\b[^>]*>/giu)].filter(
+        (match) => !/\balt="[^"]+"/iu.test(match[0]) && !(/\balt=""/u.test(match[0]) && /aria-hidden="true"/u.test(match[0])),
+      );
       check(
         "F2_NATIVE every image carries an authored alternative",
-        !/<img\b(?![^>]*\balt="[^"]+")/iu.test(html),
+        unnamed.length === 0,
+        JSON.stringify(unnamed.map((match) => match[0])),
       );
       check("F2_NATIVE the gallery is a real list", /<ul[^>]*role="list"/u.test(html));
       check("F2_NATIVE the carousel exposes its controls as buttons", (html.match(/uno-json-carousel-button/gu) ?? []).length === 2);
