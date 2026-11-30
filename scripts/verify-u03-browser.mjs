@@ -67,6 +67,9 @@ async function observe(page) {
       bodyText: (document.body?.innerText ?? "").replace(/\s+/gu, " ").trim(),
       canonical: canonical === null ? null : canonical.getAttribute("href"),
       ogUrl: ogUrl === null ? null : ogUrl.getAttribute("content"),
+      // `F3`: the Site title the card names, so the document title can be checked against the product's own statement rather than
+      // against a string copied into this script.
+      ogSiteName: document.querySelector('meta[property="og:site_name"]')?.getAttribute("content") ?? null,
       robots: robots === null ? null : robots.getAttribute("content"),
       alternates,
       headingRoles: [...document.querySelectorAll("h1,h2,h3,h4,h5,h6")].map((element) => element.tagName),
@@ -117,7 +120,13 @@ function assertPage(observation, response, page, viewport, record, report) {
   report.check(`${label} renders the h1 visibly`, observation.h1Visible);
   report.check(`${label} shows its own source text`, observation.bodyText.includes(page.body), page.body);
   report.check(`${label} declares <html lang>`, observation.lang === page.locale, observation.lang ?? "none");
-  report.check(`${label} sets the document title`, observation.title === page.title, observation.title);
+  // `F3`: the document title names the Page and, when the two differ, the Site — checked against the Site name the same document
+  // publishes in its card, so title, card and graph cannot drift apart without this failing.
+  const expectedTitle =
+    observation.ogSiteName === null || observation.ogSiteName === page.title
+      ? page.title
+      : `${page.title} — ${observation.ogSiteName}`;
+  report.check(`${label} sets the document title`, observation.title === expectedTitle, observation.title);
   report.check(
     `${label} declares the exact canonical`,
     observation.canonical === page.canonical,

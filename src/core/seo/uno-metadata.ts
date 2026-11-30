@@ -82,12 +82,14 @@ export interface UnoPageMetadataView {
 }
 
 /** An absolute HTTPS URL with no credentials, no fragment and no control character. */
-function isAbsoluteHttps(value: string): boolean {
+function isAbsolutePublicationUrl(value: string): boolean {
   if (value.length === 0 || value.length > 2048) return false;
-  if (!/^https:\/\/[^\s"<>`]+$/u.test(value)) return false;
+  if (!/^https?:\/\/[^\s"<>`]+$/u.test(value)) return false;
   try {
     const url = new URL(value);
-    return url.protocol === "https:" && url.username === "" && url.password === "" && url.hash === "";
+    // The scheme is whatever the accepted canonical base declared; a self-hosted installation may serve plain HTTP. What is refused
+    // is an address that is not absolute, carries credentials, or names a fragment — none of which is a destination.
+    return (url.protocol === "https:" || url.protocol === "http:") && url.username === "" && url.password === "" && url.hash === "";
   } catch {
     return false;
   }
@@ -116,14 +118,14 @@ function composeTitle(pageTitle: string, siteTitle: string | null): string {
  * neither.
  */
 export function buildUnoPageMetadataView(input: UnoPageMetadataInput): UnoPageMetadataView | null {
-  if (!isAbsoluteHttps(input.canonicalUrl)) return null;
+  if (!isAbsolutePublicationUrl(input.canonicalUrl)) return null;
   if (!LOCALE.test(input.localeTag)) return null;
   if (input.pageTitle.length === 0 || input.pageTitle.length > UNO_METADATA_LIMITS.titleLength) return null;
 
   const languages: Record<string, string> = {};
   for (const [tag, href] of Object.entries(input.languages)) {
     if (tag !== "x-default" && !LOCALE.test(tag)) return null;
-    if (!isAbsoluteHttps(href)) return null;
+    if (!isAbsolutePublicationUrl(href)) return null;
     languages[tag] = href;
   }
 

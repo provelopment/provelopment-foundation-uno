@@ -109,7 +109,7 @@ describe("the metadata projection", () => {
   });
 
   it("refuses input it cannot publish truthfully", () => {
-    expect(buildUnoPageMetadataView(input({ canonicalUrl: "http://uno.example/en-001" }))).toBeNull();
+    expect(buildUnoPageMetadataView(input({ canonicalUrl: "/en-001" }))).toBeNull();
     expect(buildUnoPageMetadataView(input({ canonicalUrl: "https://user:pass@uno.example/en-001" }))).toBeNull();
     expect(buildUnoPageMetadataView(input({ canonicalUrl: "https://uno.example/en-001#frag" }))).toBeNull();
     expect(buildUnoPageMetadataView(input({ localeTag: "en_US" }))).toBeNull();
@@ -227,7 +227,7 @@ describe("the structured-data refusals and serialization", () => {
   };
 
   it("refuses a graph it cannot state truthfully", () => {
-    expect(buildUnoStructuredData({ ...base, canonicalUrl: "http://uno.example/en-001" }).accepted).toBe(false);
+    expect(buildUnoStructuredData({ ...base, canonicalUrl: "/en-001" }).accepted).toBe(false);
     expect(buildUnoStructuredData({ ...base, pageTitle: " " }).accepted).toBe(false);
     expect(buildUnoStructuredData({ ...base, localeTag: "en_US" }).accepted).toBe(false);
     expect(

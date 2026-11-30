@@ -68,12 +68,14 @@ export type UnoStructuredDataResult =
   | { readonly accepted: false; readonly reason: "structured:invalid-input" };
 
 /** An absolute HTTPS URL with no credentials, no fragment and no control character. */
-function isAbsoluteHttps(value: string): boolean {
+function isAbsolutePublicationUrl(value: string): boolean {
   if (value.length === 0 || value.length > 2048) return false;
-  if (!/^https:\/\/[^\s"<>`]+$/u.test(value)) return false;
+  if (!/^https?:\/\/[^\s"<>`]+$/u.test(value)) return false;
   try {
     const url = new URL(value);
-    return url.protocol === "https:" && url.username === "" && url.password === "" && url.hash === "";
+    // The scheme is whatever the accepted canonical base declared; a self-hosted installation may serve plain HTTP. What is refused
+    // is an address that is not absolute, carries credentials, or names a fragment — none of which is a destination.
+    return (url.protocol === "https:" || url.protocol === "http:") && url.username === "" && url.password === "" && url.hash === "";
   } catch {
     return false;
   }
@@ -128,7 +130,7 @@ function geoNode(geo: UnoGeoCoordinates): UnoJsonLdNode | null {
  * `WebSite` it belongs to, and the `Organization` is that Site's publisher.
  */
 export function buildUnoStructuredData(input: UnoStructuredDataInput): UnoStructuredDataResult {
-  if (!isAbsoluteHttps(input.canonicalUrl)) return { accepted: false, reason: "structured:invalid-input" };
+  if (!isAbsolutePublicationUrl(input.canonicalUrl)) return { accepted: false, reason: "structured:invalid-input" };
   if (!isStatement(input.pageTitle)) return { accepted: false, reason: "structured:invalid-input" };
   if (!/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/u.test(input.localeTag)) {
     return { accepted: false, reason: "structured:invalid-input" };
