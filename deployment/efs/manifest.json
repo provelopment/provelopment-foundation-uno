@@ -6,14 +6,31 @@
         "brand.name": {
           "value": "Foundation Uno",
           "public": false
-        },
-        "contact.email": {
-          "value": "hello@example.com",
-          "public": true,
-          "expose": [
-            "publicContact"
-          ]
         }
+      },
+      "facts": {
+        "emails": [
+          {
+            "ref": "hello",
+            "value": "hello@example.com",
+            "label": "Email the team",
+            "exposure": "public",
+            "expose": [
+              "publicContact"
+            ]
+          }
+        ],
+        "phones": [
+          {
+            "ref": "reception",
+            "value": "+41441234567",
+            "label": "Reception",
+            "exposure": "public",
+            "expose": [
+              "publicContact"
+            ]
+          }
+        ]
       },
       "facets": [
         {

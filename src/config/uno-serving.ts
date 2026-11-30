@@ -1363,6 +1363,8 @@ export function readUnoServingContactFacts(input: {
   readonly routePath: string;
   /** The served Page's own id, the only placement an explicit form declaration may authorise. */
   readonly pageId: string;
+  /** The localized representation being served: the fact branch is qualified down to it, so another locale differs. */
+  readonly localeTag: string;
   readonly sections: unknown;
   /** The served document's own application-link declarations, if it made any. */
   readonly links?: Readonly<Record<string, { readonly key: string }>>;
@@ -1388,6 +1390,8 @@ export function readUnoServingContactFacts(input: {
         manifest: authority.manifest,
         facetId: input.facetId,
         siteId: input.siteId,
+        pageId: input.pageId,
+        localeTag: input.localeTag,
         host: input.host,
         canonicalUrl: input.canonicalUrl,
         publicationPublic: input.publicPage,

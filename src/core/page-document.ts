@@ -51,6 +51,7 @@ import type {
   UnoHeroActionVariant,
   UnoSectionAlign,
 } from "./modules/props-primitives";
+import { parseUnoFactId } from "./efs/property-facts";
 import { classifyAuthorDestination } from "./safe-author-url";
 
 /** The only document version this build accepts. An unknown version refuses; it is never upgraded. */
@@ -233,10 +234,17 @@ export type { UnoContentHeadingProps } from "./modules/builtin/content-heading";
 /** The three closed callout tones, owned by the capability implementation. */
 export type { UnoProseCalloutTone } from "./modules/builtin/content-prose";
 
-/** One document-local application-link declaration: an opaque key only, never a URL and never a resolver. */
+/**
+ * One document-local application-link declaration: an opaque key, and optionally the governed fact it means.
+ *
+ * A key names a capability; `fact` names *which* of the capability's facts this page wants when the capability has more
+ * than one. It is a qualified governed fact id and nothing else — never a URL, never a resolver, never a value — so a
+ * document can select between two published numbers without ever learning what either one is.
+ */
 export interface UnoApplicationLink {
   readonly reference: "applicationLink";
   readonly key: string;
+  readonly fact?: string;
 }
 
 /** One bounded prose list entry, owned by the capability implementation. */
@@ -1265,7 +1273,7 @@ function readDocumentLinks(value: unknown): Readonly<Record<string, UnoApplicati
       throw new RefusedDocument("document:invalid-props");
     }
     const entry = readPlainData(record[id]);
-    if (entry === null || !hasExactlyKeys(entry, ["reference", "key"], [])) {
+    if (entry === null || !hasExactlyKeys(entry, ["reference", "key"], ["fact"])) {
       throw new RefusedDocument("document:invalid-props");
     }
     if (entry["reference"] !== "applicationLink") throw new RefusedDocument("document:invalid-props");
@@ -1273,7 +1281,17 @@ function readDocumentLinks(value: unknown): Readonly<Record<string, UnoApplicati
     if (typeof key !== "string" || key.length === 0 || key.length > 96 || !APPLICATION_LINK_KEY_PATTERN.test(key)) {
       throw new RefusedDocument("document:invalid-props");
     }
-    links[id] = Object.freeze({ reference: "applicationLink" as const, key });
+    // A selection must be a well-formed qualified fact id. A typo is refused here rather than becoming an inert link the
+    // author cannot explain, and nothing about the fact — not its value, not its owner — is read.
+    const selection = entry["fact"];
+    if (selection !== undefined && parseUnoFactId(selection) === null) {
+      throw new RefusedDocument("document:invalid-props");
+    }
+    links[id] = Object.freeze({
+      reference: "applicationLink" as const,
+      key,
+      ...(selection === undefined ? {} : { fact: selection as string }),
+    });
   }
   return Object.freeze(links);
 }

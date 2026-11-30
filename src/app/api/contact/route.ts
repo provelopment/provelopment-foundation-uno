@@ -210,6 +210,7 @@ export async function POST(request: Request): Promise<Response> {
     publicPage: page.delivery.public,
     routePath: claimedPage,
     pageId: page.identity.pageId,
+    localeTag: page.identity.localeTag,
     sections,
   });
 

@@ -113,9 +113,14 @@ and locale — locates that exact branch (never a nearest match, never a sibling
 | Result | Meaning |
 |---|---|
 | `absent` | the branch authored no contact fact at all, so there is nothing to say |
+| `withdrawn` | something was authored and **every** effective fact was then suppressed; carries the qualified suppression record, or the scalar key and the owner whose `null` withdrew it |
 | `resolved` + `source: "governed"` | an additive resolution of authored fact bags |
 | `resolved` + `source: "scalar"` | the compatibility adoption of a nearest-ancestor scalar resolution |
 | `refused` + closed reason | the branch authored something the fact contract refuses |
+
+Every outcome that produced a fact set also carries `unadopted`: the compatibility bridge's closed reasons for an authored
+value the governed contract cannot restate (a national number with no canonical form, an address that is not a mailbox).
+An author therefore learns *why* a value is missing instead of seeing it disappear.
 
 `source` is the field that keeps the two mechanisms honest: an adopted scalar branch reports **one** fact per kind with the
 declaring owner's qualified id, so no caller can mistake it for additive inheritance. A labels-only branch answers
@@ -127,6 +132,29 @@ that authors no contact property keeps its exact plan shape. **A fact confers no
 reported beside a Page that is still served, and a public fact that nobody exposed still projects nowhere. Site and locale
 isolation come for free: the identity is the branch, so a sibling Site's or another locale's facts are unreachable.
 
+## Public contact: one projection, explicit selection
+
+`projectUnoPublicContact` (`src/application/project-uno-public-contact.ts`) is the only path from a fact to a public
+destination. It resolves the served Page's branch, asks `inspectUnoPublicFacts` which facts are eligible (public **and**
+granted `publicContact`), and translates each into a Connect method carrying its qualified `factId`. Nothing else reads a
+contact property for publication: a scalar installation reaches the same function through the compatibility bridge, so
+there is one projection and one publication mechanism.
+
+| Decision | Rule |
+|---|---|
+| eligible | `exposure: "public"` **and** `expose` contains `publicContact`; an internal fact is never described to Connect |
+| one per channel | the channel's destination is its single eligible fact |
+| several per channel | `projection.ambiguous` names the channel; **no** destination is produced, because choosing the first, nearest or newest would publish a fact the owner never selected |
+| explicit selection | a document may name one fact: `links: { "<id>": { reference: "applicationLink", key: "public-contact-telephone", fact: "entity:…#reception" } }`. The id must be a well-formed qualified fact id, and it must be one the projection holds |
+| destination | `mailto:<mailbox>` or `tel:+<digits>` with at most one `;ext=<digits>` — the latter is admitted **only** as a resolver's answer, never as an authored `href` |
+| refusal | `absent` (`not-declared` / `nothing-exposed`), or `unavailable` (`malformed` / `unauthorized` / `scope-mismatch` / `publication-mismatch`); every refusal leaves the renderer's inert text |
+
+Connect's own bound is sixteen methods — the exact sum of the fact contract's eight telephones and eight mailboxes — so a
+bound can never silently drop an authored fact; a declaration above it is `unavailable`, never truncated. A telephone
+extension travels as the registered `;ext=` parameter, and an extension on a mailbox is `malformed`. Public contact stays
+independent of delivery: no fact enables a form, no fact names a recipient, and the transport is read only from operator
+configuration.
+
 ## Verification
 
 | Suite | Covers |
@@ -135,13 +163,16 @@ isolation come for free: the identity is the branch, so a sibling Site's or anot
 | `tests/unit/efs-manifest-facts-authoring.test.ts` | a fact bag at all five tiers, every graph refusal code, the competing-authority policy in both directions, labels beside facts, sibling-branch independence, and an accessor never invoked |
 | `tests/unit/efs-governed-page-facts.test.ts` | a committed fixture manifest resolved additively; two branches with identical child ids; identity mismatches refused; scalar adoption; absent and refused branches; the real planner attaching facts to a served Page, still refusing a draft, and still serving a Page whose facts refuse; the committed installation adopting its own manifest |
 | `tests/unit/efs-manifest-graph.test.ts`, `efs-properties.test.ts`, `efs-uno-published-page.test.ts` | unchanged, and still passing: the scalar contract and the publication authority behave exactly as before |
+| `tests/unit/uno-governed-public-contact.test.ts` | the integrated projection: five-level inheritance, suppression, withdrawal provenance, explicit selection, several eligible facts left inert, extensions, malformed declarations, non-public publication, Site and locale isolation, the document's selection, and the composed serving facts over the committed authority |
+| `tests/unit/uno-connect-contact.test.ts`, `uno-application-links.test.ts` | the governed gate in front of Connect, and the application-link boundary that admits exactly one closed telephone literal |
 
-## What the next increment owns
+## Remaining deficiencies
 
-- Publication: the public contact projection (`project-uno-public-contact`, `readUnoServingContactFacts`) reads
-  `inspectUnoPublicFacts` instead of the scalar resolution, and a `many` answer becomes an authoring refusal the Owner can
-  see rather than a silent pick.
-- Migration: the committed manifest moves its Entity `contact.email` into a governed fact, which becomes possible once the
-  projection reads facts — not before, because a governed fact would otherwise disappear from the public contact surface.
-- Labels: `brand.name` and `contact.name` still have no governed kind. Giving them one, or retiring them, is a vocabulary
-  decision with its own approval.
+- An ambiguous channel is reported (`projection.ambiguous`, `primaryPublicContactHref` answers `null`) but no *author-facing*
+  surface lists it: the author learns of it from a test or from the gate, not from the dashboard. A future increment could
+  report it in the operator's own health surface without exposing the facts themselves.
+- `brand.name` and `contact.name` still have no governed kind. Giving them one, or retiring them, is a vocabulary decision
+  with its own approval.
+- `verify-u05-enabled-states.mjs` is stale relative to the contact **form** (not the contact facts): it expects the older
+  field set and never declared the operator's form enablement, so it cannot pass and is not part of CI. It is out of this
+  increment's scope — the form, its delivery and the enquiry pipeline belong to the SIMPLE/Resend work.

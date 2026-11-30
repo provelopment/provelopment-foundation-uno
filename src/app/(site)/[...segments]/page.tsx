@@ -122,6 +122,7 @@ async function renderPage(
       publicPage: page.delivery.public,
       routePath: page.identity.pathname,
       pageId: page.identity.pageId,
+      localeTag: page.identity.localeTag,
       sections: page.document.pageDocument.sections,
       // The Page's own declarations: the generic resolver turns each application key into a destination, or nothing.
       ...(page.document.pageDocument.links === undefined ? {} : { links: page.document.pageDocument.links }),

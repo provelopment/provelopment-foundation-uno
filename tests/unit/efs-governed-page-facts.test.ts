@@ -410,7 +410,7 @@ describe("governed facts in the published-Page plan", () => {
 });
 
 describe("the committed installation", () => {
-  it("serves the committed Home with its adopted scalar contact fact", async () => {
+  it("serves the committed Home with its governed public contact facts", async () => {
     // The real manifest declares `home.en-001.json`; the fixture root carries that committed content unchanged.
     writeFixture(
       "deployment/efs/content/home.en-001.json",
@@ -422,23 +422,24 @@ describe("the committed installation", () => {
     expect(result.identity.siteId).toBe("main");
     expect(result.facts?.kind).toBe("resolved");
     if (result.facts?.kind !== "resolved") return;
-    expect(result.facts.source).toBe("scalar");
-    expect(result.facts.facts.emails[0]?.value).toBe("hello@example.com");
+    expect(result.facts.source).toBe("governed");
+    expect(result.facts.facts.emails.map((fact) => fact.ref)).toEqual(["hello"]);
+    expect(result.facts.facts.phones.map((fact) => fact.ref)).toEqual(["reception"]);
     expect(result.facts.facts.emails[0]?.expose).toEqual(["publicContact"]);
   });
 
-  it("adopts the committed manifest's scalar contact fact without changing what it means", () => {
+  it("resolves the committed declaration as governed facts with qualified identity", () => {
     const result = factsOf(COMMITTED_MANIFEST, {});
     expect(result.kind).toBe("resolved");
     if (result.kind !== "resolved") return;
-    expect(result.source).toBe("scalar");
-    expect(result.facts.emails).toHaveLength(1);
+    expect(result.source).toBe("governed");
     const email = result.facts.emails[0];
     expect(email?.value).toBe("hello@example.com");
     expect(email?.exposure).toBe("public");
     expect(email?.expose).toEqual(["publicContact"]);
-    expect(email?.id).toBe(`entity:${ENTITY}#contact-email`);
-    // `brand.name` has no governed kind, so the branch carries it as a scalar property only.
-    expect(result.authored[0]?.properties).toEqual(["brand.name", "contact.email"]);
+    expect(email?.id).toBe(`entity:${ENTITY}#hello`);
+    // `brand.name` has no governed kind, so the Entity still carries it as a scalar property only.
+    expect(result.authored[0]?.properties).toEqual(["brand.name"]);
+    expect(result.authored[0]?.facts).toBe(true);
   });
 });

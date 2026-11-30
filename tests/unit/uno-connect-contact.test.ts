@@ -114,30 +114,80 @@ describe("Connect projectPublicContact", () => {
     }
   });
 
-describe("the property exposure gate in front of Connect", () => {
-  const base = { facetId: "foundation", siteId: SITE, host: "example.test", canonicalUrl: REF, publicationPublic: true };
+describe("the governed exposure gate in front of Connect", () => {
+  const base = {
+    facetId: "foundation",
+    siteId: SITE,
+    pageId: "home",
+    localeTag: "en-001",
+    host: "example.test",
+    canonicalUrl: REF,
+    publicationPublic: true,
+  };
 
   /** The committed manifest, read fresh, so the test proves the shipped declaration rather than a fixture. */
   const committed = () => JSON.parse(readFileSync("deployment/efs/manifest.json", "utf8"));
 
-  it("publishes the committed public contact fact with its provenance", () => {
+  it("publishes the committed public contact fact with its qualified identity and provenance", () => {
     const projection = projectUnoPublicContact({ ...base, manifest: committed() });
     expect(projection.kind).toBe("available");
     if (projection.kind !== "available") return;
-    expect(projection.methods[0]?.href).toBe("mailto:hello@example.com");
-    expect(projection.methods[0]?.origin?.level).toBe("entity");
+    const email = projection.methods.find((method) => method.channel === "email");
+    expect(email?.href).toBe("mailto:hello@example.com");
+    expect(email?.origin?.level).toBe("entity");
+    expect(email?.factId).toContain("#hello");
+    expect(projection.ambiguous).toEqual([]);
   });
 
-  it("publishes nothing when the same fact names no exposure surface", () => {
+  it("publishes nothing when no fact names an exposure surface", () => {
     const manifest = committed();
-    delete manifest.entities[0].properties["contact.email"].expose;
+    for (const fact of [...manifest.entities[0].facts.emails, ...manifest.entities[0].facts.phones]) delete fact.expose;
+    expect(projectUnoPublicContact({ ...base, manifest })).toEqual({ kind: "absent", reason: "nothing-exposed" });
+  });
+
+  it("publishes nothing for an internal fact, and nothing at all for a branch with no fact", () => {
+    const manifest = committed();
+    for (const fact of [...manifest.entities[0].facts.emails, ...manifest.entities[0].facts.phones]) {
+      fact.exposure = "internal";
+      // A public grant on an internal fact is refused by the contract, so the grant goes with it.
+      delete fact.expose;
+    }
+    expect(projectUnoPublicContact({ ...base, manifest })).toEqual({ kind: "absent", reason: "nothing-exposed" });
+
+    const empty = committed();
+    delete empty.entities[0].facts;
+    expect(projectUnoPublicContact({ ...base, manifest: empty })).toEqual({ kind: "absent", reason: "not-declared" });
+  });
+
+  it("lets a Site suppression withdraw the Entity grant entirely", () => {
+    const manifest = committed();
+    const id = manifest.entities[0].id;
+    manifest.entities[0].facets[0].sites[0].facts = {
+      suppress: [`entity:${id}#hello`, `entity:${id}#reception`],
+    };
+    // The branch still resolves; what it resolves to is `withdrawn`, which publishes nothing.
     expect(projectUnoPublicContact({ ...base, manifest })).toEqual({ kind: "absent", reason: "not-declared" });
   });
 
-  it("lets a Site suppression win over the Entity grant", () => {
+  it("keeps a suppressed fact out while the other channel still publishes", () => {
     const manifest = committed();
-    manifest.entities[0].facets[0].sites[0].properties = { "contact.email": { value: null, public: false } };
-    expect(projectUnoPublicContact({ ...base, manifest })).toEqual({ kind: "absent", reason: "not-declared" });
+    const id = manifest.entities[0].id;
+    manifest.entities[0].facets[0].sites[0].facts = { suppress: [`entity:${id}#hello`] };
+    const projection = projectUnoPublicContact({ ...base, manifest });
+    expect(projection.kind).toBe("available");
+    if (projection.kind !== "available") return;
+    expect(projection.methods.map((method) => method.channel)).toEqual(["telephone"]);
+  });
+
+  it("refuses to answer for another Page or another locale of the same Site", () => {
+    // `about` authors no fact of its own, so it inherits the Entity's: the branch is what qualifies, not the Site.
+    const about = projectUnoPublicContact({ ...base, pageId: "about", manifest: committed() });
+    expect(about.kind).toBe("available");
+    // A locale the Site never authored is not a branch this graph contains, so nothing is published for it.
+    expect(projectUnoPublicContact({ ...base, localeTag: "de-000", manifest: committed() })).toEqual({
+      kind: "absent",
+      reason: "not-declared",
+    });
   });
 });
 

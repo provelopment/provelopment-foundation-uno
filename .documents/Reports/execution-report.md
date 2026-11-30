@@ -1,11 +1,12 @@
 # Execution Report — Foundation Uno
 
-**Current state.** The module migration is complete, published and live. The governed-property architecture is integrated:
+**Current state.** The module migration is complete, published and live, and the governed-property campaign is complete:
 `P1` built the fact contract and its scalar bridge, `P2` qualified fact identity across the whole EFS hierarchy, made
-governed facts authorable at all five tiers, and resolved them inside the published-Page lifecycle. `750f7a8` is the
-published head: both hosted workflows are green at that exact head on `ubuntu-24.04` and `windows-2025`, and the production
-installation at `https://uno.provelopment.com` serves `/en-001` and `/en-001/about` with health `serving`, exactly as it did
-at `5e3c758`.
+governed facts authorable at all five tiers and resolved them inside the published-Page lifecycle, and `P3` made those
+facts the *only* public contact projection — both channels, explicit selection, through the established application-link
+mechanism. `502c6f5` is the last published head before this increment; it was green on both hosted workflows on
+`ubuntu-24.04` and `windows-2025`, and the production installation at `https://uno.provelopment.com` served `/en-001` and
+`/en-001/about` with health `serving`. This increment's commit is the new head.
 
 
 **How to read this file.** It is a chronological record. The sections after the two "Migration" entries below are the
@@ -48,6 +49,70 @@ carrying `data-uno-document-version` and `uno-json-*` markup; sitemap and robots
 evidenced by the push, the green CI at that head, the documented Git-integration push-to-deploy, and the live behaviour —
 not by a deployment API read.
 
+
+## Migration P3 — the governed public contact projection
+
+**Outcome.** The scalar public contact path is gone. A served Page's public contact destinations are now projected from the
+governed facts of that Page's qualified branch — both telephone and mailbox — and reach the document through the same
+generic application-link mechanism that already existed, with an explicit way to name which fact is meant.
+
+**Complete resolution outcomes** (`src/application/resolve-uno-page-facts.ts`). `absent`, `withdrawn`, `resolved` and
+`refused` are now four distinct results. `withdrawn` exists because a branch whose every fact was suppressed is a
+deliberate state, not an empty one: it carries the qualified suppression record — `factId`, `suppressedPath`, `by` — or, on
+the compatibility path, the scalar key and the owner whose `null` withdrew it. Every outcome that produced a fact set also
+carries `unadopted`, so the bridge's closed reasons for a value it cannot restate (a national number with no canonical
+form, an address that is not a mailbox) survive to the caller instead of vanishing.
+
+**Connect projects governed facts** (`src/application/project-uno-public-contact.ts`, `src/connect/public-contact.ts`).
+The projection resolves the served Page's branch from its **qualified identity including the locale**, asks the contract's
+own `inspectUnoPublicFacts` which facts are eligible (public **and** granted `publicContact`), and translates each into a
+Connect method carrying its qualified `factId`, declaring owner and extension. A scalar installation reaches the same
+function through the bridge, so there is exactly one projection and one publication mechanism. Connect keeps every distinct
+eligible fact, reports `ambiguous` per channel, and `primaryPublicContactHref` answers `null` rather than choosing. Its
+method bound is now sixteen — the exact sum of the contract's eight telephones and eight mailboxes — so a bound can never
+silently drop an authored fact.
+
+**Both channels through the generic link mechanism** (`src/core/links/uno-application-link.ts`,
+`src/core/page-document.ts`, `src/composition/uno-application-links.ts`). Two application keys are composed:
+`public-contact-email` and `public-contact-telephone`. A document may now select a fact explicitly —
+`{ reference: "applicationLink", key: "public-contact-telephone", fact: "entity:…#reception" }` — validated as a
+well-formed qualified fact id, passed to the resolver as an opaque selector, and answered only if the projection holds it;
+without a selection a channel answers only when it holds exactly one eligible fact. The application-link boundary admits a
+`tel:` destination **only** as a resolver's answer and only in the closed shape `tel:+<digits>` with at most one
+`;ext=<digits>`; `classifyAuthorDestination` still refuses every authored `tel:`, so the authoring contract is unchanged.
+An extension travels as the registered `;ext=` parameter, and an extension on a mailbox is `malformed`.
+
+**Authored compatibility and the committed migration** (`deployment/efs/manifest.json`,
+`deployment/efs/content/home.en-001.json`, `scripts/uno-published-baseline.mjs`). The demonstration declaration moved from
+the scalar `contact.email` property to a governed fact (`hello`, public, granted `publicContact`) with no change to its
+public meaning, and the telephone channel joined it (`reception`, public, granted) with a `Call the team` list item on the
+Home Page. The baseline now proves the Entity's facts semantically — the same refs, values, exposures and grants, and no
+extra kind — with mutation cases for a lost grant, a fact flipped to internal, a withdrawn telephone fact and an
+undeclared fact kind. Eleven mutations, all refused.
+
+**Verification.** New `tests/unit/uno-governed-public-contact.test.ts` (**19 cases**): five-level inheritance,
+suppression, withdrawal provenance, internal facts never described, explicit selection, several eligible facts left inert,
+extensions, a canonical-but-unusable number, an unaccepted manifest, an extension on a mailbox, a non-public publication,
+Site and locale isolation, the document's selection validation, and the composed serving seam over the committed
+authority. Updated `uno-connect-contact` (**17**) and `uno-application-links` (**7**) for the governed gate and the closed
+telephone literal. Whole tree: unit **1,638**; declared architecture **47**; boundaries 115 files / 328 edges,
+**0 violations**; `tsc`, ESLint and `next build` clean. Deployment gates: published HTTP + browser **1,388** (including 147
+browser checks), three-Site **181**, JSON slice **478**, consent **997**, distribution **195**, published baseline **4**,
+readiness PASS, trace and function inputs clean, module extension **26**.
+
+**Real-lifecycle evidence.** The committed starter serves
+`<a class="uno-json-list-link" href="mailto:hello@example.com" rel="noreferrer noopener">` and
+`<a class="uno-json-list-link" href="tel:+41441234567" rel="noreferrer noopener">` on `/en-001`, and a real Chromium run
+confirmed both anchors (authored labels, `noopener`, keyboard focus, no private fact anywhere in the document). The gate
+that proves the committed starter now asserts one authorised destination per channel, the closed telephone literal, and
+the absence of any unpublished fact.
+
+**Remaining deficiencies.** An ambiguous channel is reported internally (`ambiguous`, a `null` destination) but no
+author-facing surface lists it: the author learns of it from a test or a gate, not from a dashboard. `brand.name` and
+`contact.name` still have no governed kind. `scripts/verify-u05-enabled-states.mjs` is stale relative to the contact
+**form** — its expected field set predates the current form, and it never declared the operator's form enablement — so it
+cannot pass; it is not part of CI, it concerns the enquiry surface rather than the contact facts, and repairing it belongs
+to the SIMPLE/Resend work.
 
 ## Migration P2 — governed properties in the authoring and serving lifecycle
 

@@ -39,14 +39,42 @@ export const BASELINE_PAGES = Object.freeze([
 ]);
 
 /**
- * The governed properties the committed graph must declare, exactly.
+ * The scalar properties the committed graph must still declare, exactly.
  *
- * `contact.email` is public **and** carries the one exposure token: that pair is the authorisation the public-contact
- * projection requires, so losing either half changes what the product publishes and must fail here.
+ * Only the label remains scalar: `P3` moved the demonstration contact declaration to the governed fact contract, and the
+ * two contact keys no longer appear here. A property that reappears would be a second contact authority, so the key set is
+ * compared exactly rather than merely containing what is expected.
  */
 export const BASELINE_PROPERTIES = Object.freeze({
   "brand.name": Object.freeze({ value: "Foundation Uno", public: false }),
-  "contact.email": Object.freeze({ value: "hello@example.com", public: true, expose: Object.freeze(["publicContact"]) }),
+});
+
+/**
+ * The governed facts the committed graph must declare, exactly.
+ *
+ * The mailbox is public **and** carries the one exposure token — that pair is the authorisation the public-contact
+ * projection requires — and the telephone fact does the same on its own channel. Losing a grant, an exposure or a value
+ * changes what the product publishes, so each is compared here.
+ */
+export const BASELINE_FACTS = Object.freeze({
+  emails: Object.freeze([
+    Object.freeze({
+      ref: "hello",
+      value: "hello@example.com",
+      label: "Email the team",
+      exposure: "public",
+      expose: Object.freeze(["publicContact"]),
+    }),
+  ]),
+  phones: Object.freeze([
+    Object.freeze({
+      ref: "reception",
+      value: "+41441234567",
+      label: "Reception",
+      exposure: "public",
+      expose: Object.freeze(["publicContact"]),
+    }),
+  ]),
 });
 
 /**
@@ -115,6 +143,18 @@ export function manifestSemanticIssue(manifest) {
     return "manifest:unexpected-property";
   }
 
+  // The governed fact bags are proved the same way: the same keys, the same declarations, and nothing extra. A fact the
+  // product publishes cannot change, be withdrawn or be joined by another without this check naming it.
+  if (!isRecord(entity.facts)) return "manifest:entity-facts-missing";
+  for (const kind of ["emails", "phones"]) {
+    const actual = entity.facts[kind];
+    const expected = BASELINE_FACTS[kind];
+    if (!Array.isArray(actual) || !sameValue(actual, expected)) return `manifest:fact:${kind}`;
+  }
+  if (Object.keys(entity.facts).length !== Object.keys(BASELINE_FACTS).length) {
+    return "manifest:unexpected-fact-kind";
+  }
+
   if (!Array.isArray(entity.facets) || entity.facets.length !== 1) return "manifest:expected-one-facet";
   const facet = entity.facets[0];
   if (!isRecord(facet) || facet.id !== BASELINE_FACET_ID) return "manifest:facet-id";
@@ -171,12 +211,18 @@ export function manifestMutationProof(source) {
     {
       rule: "publishes the contact address without its exposure grant",
       mutate: (m) => {
-        delete m.entities[0].properties["contact.email"].expose;
+        delete m.entities[0].facts.emails[0].expose;
       },
     },
     {
-      rule: "flips the contact address back to private",
-      mutate: (m) => (m.entities[0].properties["contact.email"].public = false),
+      rule: "flips the contact address back to internal",
+      mutate: (m) => (m.entities[0].facts.emails[0].exposure = "internal"),
+    },
+    {
+      rule: "withdraws the public telephone fact",
+      mutate: (m) => {
+        m.entities[0].facts.phones = [];
+      },
     },
     {
       rule: "withdraws a Page from publication",
@@ -185,8 +231,12 @@ export function manifestMutationProof(source) {
     { rule: "adds a second Entity", mutate: (m) => m.entities.push(clone(m.entities[0])) },
     { rule: "moves a Page route", mutate: (m) => (m.entities[0].facets[0].sites[0].pages[2].route = ["parts"]) },
     {
-      rule: "adds an undeclared property",
+      rule: "adds a competing scalar contact property",
       mutate: (m) => (m.entities[0].properties["contact.phone"] = { value: "+442079460958", public: false }),
+    },
+    {
+      rule: "adds an undeclared fact kind",
+      mutate: (m) => (m.entities[0].facts.websites = [{ ref: "site", value: "https://example.test", exposure: "public" }]),
     },
     {
       rule: "drops a supported locale",

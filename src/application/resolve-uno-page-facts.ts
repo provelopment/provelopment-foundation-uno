@@ -1,5 +1,5 @@
 /**
- * Foundation Uno — resolve the governed contact facts of one authored Page (`P2`).
+ * Foundation Uno — resolve the governed contact facts of one authored Page (`P2`, completed by `P3`).
  *
  * WHAT THIS IS. The seam between the validated EFS graph and the serving lifecycle. Given the graph the planner already
  * accepted and the **fully qualified** identity of the Page being served — Entity, Facet, Site, Page and locale — it
@@ -9,6 +9,16 @@
  * WHY THE IDENTITY IS THE WHOLE BRANCH. A Page id is unique inside its Site, a Site id inside its Facet, a Facet id
  * inside the single Entity, and a locale inside its Page. Any shorter identity would let two branches collide, and a
  * resolver that accepted one would be resolving somebody else's contact details.
+ *
+ * FOUR OUTCOMES, NOT TWO. `absent` (nothing was authored anywhere in the branch), `withdrawn` (something was authored and
+ * every effective fact was then suppressed), `resolved` (at least one effective fact) and `refused` (an authored
+ * declaration the contract cannot accept). Collapsing `withdrawn` into `absent` would erase exactly the provenance an
+ * owner needs in order to see that their suppression worked, so the two are separate, and `withdrawn` carries the
+ * qualified suppression record — or, on the compatibility path, the scalar key and the owner whose `null` withdrew it.
+ *
+ * DIAGNOSTICS SURVIVE. A branch that cannot be restated in fact form says so: the compatibility bridge's `unadopted`
+ * notes (a national number with no canonical form, an address that is not a mailbox) are returned on every outcome that
+ * produced a fact set, so a caller never has to guess why an authored value is missing.
  *
  * TWO SOURCES, NEVER MIXED. A branch authors either scalar `properties` or governed `facts`; the graph refuses a branch
  * that authors both (`fact:competing-authority`). This function therefore reports **which** mechanism produced the set:
@@ -24,9 +34,10 @@
  * adapter, Next.js or React.
  */
 import type { UnoManifestGraph, UnoManifestRepresentation } from "../core/efs/manifest-graph";
-import type { UnoFactBag } from "../core/efs/property-facts";
 import {
   resolveUnoFactAncestry,
+  type UnoFactBag,
+  type UnoFactOwner,
   type UnoFactRefusal,
   type UnoResolvedFacts,
 } from "../core/efs/property-facts";
@@ -61,14 +72,44 @@ export interface UnoPageFactsAuthoring {
   readonly properties: readonly UnoPropertyKey[];
 }
 
-/** The fact outcome of one Page: nothing authored, one resolved set, or one closed refusal. */
+/** One authored value the governed contract cannot carry, and the closed reason why. */
+export interface UnoPageFactsUnadopted {
+  readonly propertyKey: UnoPropertyKey;
+  readonly reason: UnoFactRefusal;
+}
+
+/** One fact (or scalar key) that was withdrawn, with the provenance of the withdrawal. */
+export type UnoPageFactsWithdrawal =
+  | {
+      readonly source: "governed";
+      readonly factId: string;
+      readonly suppressedPath: readonly UnoFactOwner[];
+      readonly by: readonly UnoFactOwner[];
+    }
+  | {
+      readonly source: "scalar";
+      readonly propertyKey: UnoPropertyKey;
+      /** The owner whose `value: null` withdrew the key — the only owner the scalar cascade still remembers. */
+      readonly by: { readonly level: UnoPropertyLevel; readonly id: string };
+    };
+
+/** The fact outcome of one Page: nothing authored, nothing left, one resolved set, or one closed refusal. */
 export type UnoPageFactsResult =
   | { readonly kind: "absent" }
+  | {
+      readonly kind: "withdrawn";
+      readonly source: UnoPageFactsSource;
+      readonly facts: UnoResolvedFacts;
+      readonly authored: readonly UnoPageFactsAuthoring[];
+      readonly unadopted: readonly UnoPageFactsUnadopted[];
+      readonly withdrawals: readonly UnoPageFactsWithdrawal[];
+    }
   | {
       readonly kind: "resolved";
       readonly source: UnoPageFactsSource;
       readonly facts: UnoResolvedFacts;
       readonly authored: readonly UnoPageFactsAuthoring[];
+      readonly unadopted: readonly UnoPageFactsUnadopted[];
     }
   | { readonly kind: "refused"; readonly reason: UnoFactRefusal };
 
@@ -135,6 +176,16 @@ interface BranchTier {
   readonly properties: UnoPropertyBag | undefined;
 }
 
+/** One mechanism's answer: the fact set, what it could not carry, and what it withdrew. */
+type BranchResolution =
+  | {
+      readonly accepted: true;
+      readonly resolved: UnoResolvedFacts;
+      readonly unadopted: readonly UnoPageFactsUnadopted[];
+      readonly withdrawals: readonly UnoPageFactsWithdrawal[];
+    }
+  | { readonly accepted: false; readonly reason: UnoFactRefusal };
+
 /** The guarded resolution. Every failure returns before a fact set is produced. */
 function analyzePageFacts(graph: UnoManifestGraph, identity: UnoPageFactsIdentity): UnoPageFactsResult {
   const located = locate(graph, identity);
@@ -183,26 +234,38 @@ function analyzePageFacts(graph: UnoManifestGraph, identity: UnoPageFactsIdentit
 
   const resolved = governed ? resolveGoverned(tiers) : resolveScalar(tiers);
   if (!resolved.accepted) return Object.freeze({ kind: "refused" as const, reason: resolved.reason });
-  // A branch that authors only labels owns no contact fact, so the honest answer is "nothing", not an empty set.
-  if (resolved.resolved.phones.length === 0 && resolved.resolved.emails.length === 0) {
+
+  const effective = resolved.resolved.phones.length + resolved.resolved.emails.length;
+  const source = governed ? ("governed" as const) : ("scalar" as const);
+  if (effective === 0) {
+    // Nothing survived, but *why* matters: a branch whose facts were all withdrawn is a deliberate state, and it is
+    // reported with the withdrawal provenance rather than as "nothing was ever authored".
+    if (resolved.withdrawals.length > 0) {
+      return Object.freeze({
+        kind: "withdrawn" as const,
+        source,
+        facts: resolved.resolved,
+        authored: Object.freeze(authored),
+        unadopted: resolved.unadopted,
+        withdrawals: resolved.withdrawals,
+      });
+    }
     return Object.freeze({ kind: "absent" as const });
   }
+
   return Object.freeze({
     kind: "resolved" as const,
-    source: governed ? ("governed" as const) : ("scalar" as const),
+    source,
     facts: resolved.resolved,
     authored: Object.freeze(authored),
+    unadopted: resolved.unadopted,
   });
 }
 
 
 /** The additive resolution of a branch that authored governed facts. */
-function resolveGoverned(
-  tiers: readonly BranchTier[],
-):
-  | { readonly accepted: true; readonly resolved: UnoResolvedFacts }
-  | { readonly accepted: false; readonly reason: UnoFactRefusal } {
-  return resolveUnoFactAncestry(
+function resolveGoverned(tiers: readonly BranchTier[]): BranchResolution {
+  const resolved = resolveUnoFactAncestry(
     tiers.map((tier) =>
       Object.freeze({
         level: tier.level,
@@ -211,6 +274,23 @@ function resolveGoverned(
       }),
     ),
   );
+  if (!resolved.accepted) return { accepted: false, reason: resolved.reason };
+  // Every suppression the governed walk actually applied is reported with both qualified branches, so a branch whose
+  // entire fact set was withdrawn still says exactly what was withdrawn and by whom.
+  const withdrawals: UnoPageFactsWithdrawal[] = resolved.resolved.suppressed.map((entry) =>
+    Object.freeze({
+      source: "governed" as const,
+      factId: entry.id,
+      suppressedPath: entry.suppressedPath,
+      by: entry.by,
+    }),
+  );
+  return {
+    accepted: true,
+    resolved: resolved.resolved,
+    unadopted: Object.freeze([]),
+    withdrawals: Object.freeze(withdrawals),
+  };
 }
 
 /**
@@ -219,12 +299,12 @@ function resolveGoverned(
  * The scalar cascade decides exactly as it always has — nearest declaration wins, omission inherits, `null` suppresses —
  * and its single result per kind is then adopted into governed form, qualified by this branch. That ordering matters: the
  * branch is **not** made additive, because doing so would silently publish numbers the author believed were overridden.
+ *
+ * The cascade's own losses are preserved rather than dropped: a key its `null` withdrew becomes a withdrawal note naming
+ * the owner that withdrew it, and a value the governed contract cannot restate becomes an `unadopted` note with the
+ * contract's closed reason.
  */
-function resolveScalar(
-  tiers: readonly BranchTier[],
-):
-  | { readonly accepted: true; readonly resolved: UnoResolvedFacts }
-  | { readonly accepted: false; readonly reason: UnoFactRefusal } {
+function resolveScalar(tiers: readonly BranchTier[]): BranchResolution {
   const entries: UnoPropertyAncestryEntry[] = tiers.map((tier) =>
     Object.freeze({
       level: tier.level,
@@ -241,9 +321,34 @@ function resolveScalar(
       reason: resolved.reason === "property:unreadable" ? "fact:unreadable" : "fact:invalid-declaration",
     };
   }
+
+  const declared = resolved.resolved.properties;
+  const withdrawals: UnoPageFactsWithdrawal[] = [];
+  for (const propertyKey of ["contact.phone", "contact.email"] as const) {
+    const entry = declared[propertyKey];
+    if (entry === undefined || entry.status !== "suppressed") continue;
+    withdrawals.push(
+      Object.freeze({
+        source: "scalar" as const,
+        propertyKey,
+        by: Object.freeze({ level: entry.origin.level, id: entry.origin.id }),
+      }),
+    );
+  }
+
   const adopted = adoptUnoScalarProperties(
     resolved.resolved,
     tiers.map((tier) => Object.freeze({ level: tier.level, id: tier.id })),
   );
-  return adopted.accepted ? adopted : { accepted: false, reason: adopted.reason };
+  if (!adopted.accepted) return { accepted: false, reason: adopted.reason };
+
+  return {
+    accepted: true,
+    resolved: adopted.resolved,
+    unadopted: Object.freeze(
+      adopted.unadopted.map((note) => Object.freeze({ propertyKey: note.propertyKey, reason: note.reason })),
+    ),
+    withdrawals: Object.freeze(withdrawals),
+  };
 }
+

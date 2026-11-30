@@ -36,8 +36,14 @@ export type PublicContactChannel = (typeof PUBLIC_CONTACT_CHANNELS)[number];
 /** The one exposure token: a fact reaches a public surface only when it names this token explicitly. */
 export const PUBLIC_CONTACT_EXPOSURE = "publicContact" as const;
 
-/** The closed bounds. Each is a limit, never a default. */
-export const PUBLIC_CONTACT_LIMITS = Object.freeze({ methods: 4, labelLength: 80, valueLength: 254 });
+/**
+ * The closed bounds. Each is a limit, never a default.
+ *
+ * `methods` is the sum of the governed contract's two per-channel bounds (eight telephones and eight mailboxes), because
+ * a bound that admitted fewer would silently drop an authored fact rather than refuse the declaration. It stays a bound:
+ * a declaration above it is `unavailable`, never truncated.
+ */
+export const PUBLIC_CONTACT_LIMITS = Object.freeze({ methods: 16, labelLength: 80, valueLength: 254 });
 
 /** One authored method of one Site. */
 export interface PublicContactMethodDeclaration {
@@ -46,6 +52,15 @@ export interface PublicContactMethodDeclaration {
   readonly value: string;
   /** An authored label; when absent the destination itself is the label. */
   readonly label?: string;
+  /**
+   * The qualified identity of the governed fact this method restates, when it came from one.
+   *
+   * It is provenance and the only handle a page may select a method by: a caller that needs one specific number names its
+   * fact id rather than its position, so adding an ancestor's number can never silently change which one is published.
+   */
+  readonly factId?: string;
+  /** A telephone extension: digits only, carried into the `tel:` URI as the registered `;ext=` parameter. */
+  readonly extension?: string;
   /** Exposure tokens. Only `publicContact` is admissible, and it is required for the method to project. */
   readonly expose?: readonly string[];
   /** An explicit suppression: the fact exists but must not be published. */
@@ -86,6 +101,8 @@ export interface PublicContactMethod {
   readonly channel: PublicContactChannel;
   readonly href: string;
   readonly label: string;
+  readonly factId?: string;
+  readonly extension?: string;
   readonly origin?: { readonly level: string; readonly id: string };
 }
 
@@ -98,9 +115,19 @@ export type PublicContactUnavailableReason =
   | "unauthorized"
   | "malformed";
 
-/** The three outcomes. They are not interchangeable. */
+/**
+ * The three outcomes. They are not interchangeable, and `available` still states what is *not* decided.
+ *
+ * `ambiguous` lists the channels with more than one eligible method. Such a channel is deliberately **not** projected to
+ * a single link: choosing the first, the nearest or the newest would publish a fact the owner never selected. A page that
+ * needs one of them must name the fact it means, which the application-link declaration can do.
+ */
 export type PublicContactProjection =
-  | { readonly kind: "available"; readonly methods: readonly PublicContactMethod[] }
+  | {
+      readonly kind: "available";
+      readonly methods: readonly PublicContactMethod[];
+      readonly ambiguous: readonly PublicContactChannel[];
+    }
   | { readonly kind: "absent"; readonly reason: "not-declared" | "nothing-exposed" }
   | {
       readonly kind: "unavailable";
@@ -142,9 +169,16 @@ export function isPublicTelephone(value: unknown): value is string {
   return digits.length >= 7 && digits.length <= 20;
 }
 
+/** A telephone extension: digits only, short, and carried as the registered `;ext=` parameter. */
+const TELEPHONE_EXTENSION_PATTERN = /^[0-9]{1,8}$/u;
+
 /** Build the finished destination for one validated value. Nothing is appended, encoded or rewritten. */
-function destinationFor(channel: PublicContactChannel, value: string): string {
-  return channel === "email" ? `mailto:${value}` : `tel:${value.replace(/[ -]/gu, "")}`;
+function destinationFor(channel: PublicContactChannel, value: string, extension: string | undefined): string {
+  if (channel === "email") return `mailto:${value}`;
+  const number = `tel:${value.replace(/[ -]/gu, "")}`;
+  // `;ext=` is the registered RFC 3966 parameter. Digits only, so the URI cannot carry a second parameter, a `?` or a
+  // `,`, and the destination stays a single literal number.
+  return extension === undefined ? number : `${number};ext=${extension}`;
 }
 
 /** True when a method explicitly exposes itself as public contact. */
@@ -169,16 +203,31 @@ function readMethod(candidate: unknown): MethodRead {
   const valid = method.channel === "email" ? isPublicMailbox(method.value) : isPublicTelephone(method.value);
   if (!valid || typeof method.value !== "string") return { ok: false, skip: false };
 
+  // An extension belongs to a telephone number and to nothing else, and it must be exactly digits.
+  const extension = method.extension;
+  if (extension !== undefined) {
+    if (method.channel !== "telephone") return { ok: false, skip: false };
+    if (typeof extension !== "string" || !TELEPHONE_EXTENSION_PATTERN.test(extension)) {
+      return { ok: false, skip: false };
+    }
+  }
+
   const label =
     typeof method.label === "string" &&
     method.label.trim().length > 0 &&
     method.label.length <= PUBLIC_CONTACT_LIMITS.labelLength
       ? method.label
       : method.value;
-  const destination = destinationFor(method.channel, method.value);
+  const destination = destinationFor(method.channel, method.value, extension);
   if (method.channel === "email" && MAILTO_FORBIDDEN.test(destination.slice("mailto:".length))) {
     return { ok: false, skip: false };
   }
+  // The telephone URI is a closed shape: `tel:+digits` and, at most, one `;ext=<digits>`.
+  if (method.channel === "telephone" && !/^tel:\+[0-9]+(?:;ext=[0-9]{1,8})?$/u.test(destination)) {
+    return { ok: false, skip: false };
+  }
+
+  const factId = typeof method.factId === "string" && method.factId.length > 0 ? method.factId : undefined;
 
   return {
     ok: true,
@@ -186,6 +235,8 @@ function readMethod(candidate: unknown): MethodRead {
       channel: method.channel,
       href: destination,
       label,
+      ...(factId === undefined ? {} : { factId }),
+      ...(extension === undefined ? {} : { extension }),
       ...(method.origin === undefined
         ? {}
         : { origin: Object.freeze({ level: String(method.origin.level), id: String(method.origin.id) }) }),
@@ -247,26 +298,36 @@ export function projectPublicContact(input: {
       if (read.skip) continue;
       return { kind: "unavailable", reason: "malformed" };
     }
-    // One destination per channel: a second address of the same channel is a duplicate, not a choice.
-    if (methods.some((method) => method.channel === read.method.channel)) continue;
+    // One entry per authored fact: the same destination twice is a duplicate, but a second *different* address of the
+    // same channel is a genuine second fact and is kept. Nothing here chooses between them.
+    if (methods.some((method) => method.channel === read.method.channel && method.href === read.method.href)) continue;
     methods.push(read.method);
   }
 
   if (methods.length === 0) return { kind: "absent", reason: "nothing-exposed" };
-  return { kind: "available", methods: Object.freeze(methods) };
+
+  // A channel with more than one eligible fact has no single public destination. The list is reported, so a caller can
+  // see exactly which channel needs an explicit selection, and the projection still states that it is available.
+  const ambiguous: PublicContactChannel[] = [];
+  for (const channel of PUBLIC_CONTACT_CHANNELS) {
+    if (methods.filter((method) => method.channel === channel).length > 1) ambiguous.push(channel);
+  }
+
+  return { kind: "available", methods: Object.freeze(methods), ambiguous: Object.freeze(ambiguous) };
 }
 
 /**
- * The single link a page document can ask for: the Site's primary public destination for one channel.
+ * The single link a page document can ask for without naming a fact: the Site's only public destination for one channel.
  *
- * Authored order is the owner's order, so the first available method of that channel is the primary one. A page
- * has one link slot here, so choosing silently would be worse than choosing first.
+ * An ambiguous channel answers `null` rather than its first method. Choosing would publish a fact the owner never
+ * selected, so a page that means a specific number must name its fact id instead.
  */
 export function primaryPublicContactHref(
   projection: PublicContactProjection,
   channel: PublicContactChannel = "email",
 ): string | null {
   if (projection.kind !== "available") return null;
+  if (projection.ambiguous.includes(channel)) return null;
   for (const method of projection.methods) {
     if (method.channel === channel) return method.href;
   }

@@ -12,9 +12,15 @@
  * declaration id, because it would then be able to address a Page it does not own.
  *
  * WHAT IT REFUSES. A key no resolver knows, a resolver that answers `null`, a destination that is not an admissible
- * absolute `mailto:` or `https:` URL, and a destination containing credentials or a control character. A refused
- * reference is simply absent from the table, so the renderer keeps its inert text: no fallback destination is invented
- * and no error page confirms that a capability exists.
+ * absolute `mailto:` or `https:` URL (or the closed literal telephone form described below), and a destination containing
+ * credentials or a control character. A refused reference is simply absent from the table, so the renderer keeps its
+ * inert text: no fallback destination is invented and no error page confirms that a capability exists.
+ *
+ * WHY A TELEPHONE IS ADMITTED HERE. A `tel:` href is still **not** an authored destination: `classifyAuthorDestination`
+ * refuses it, and an author cannot write one. It is admitted only as the answer of a resolver, built from a governed
+ * public contact fact, and only in one closed shape — `tel:+<digits>` with at most one `;ext=<digits>` — which cannot
+ * carry a second number, a header, a parameter or a separator. That is narrower than every authored form and is the
+ * reason the telephone channel can complete without widening the authoring contract.
  *
  * WHAT IT IS NOT. It is not a router, a redirect, a prefetch or a probe. It performs no I/O and reads no request; the
  * caller supplies resolvers that were composed from infrastructure it already trusts.
@@ -27,12 +33,36 @@ export interface UnoApplicationLinkResolution {
   readonly href: string;
 }
 
+/**
+ * What a declaration asked for beyond its key: the qualified identity of the governed fact it means, when it named one.
+ *
+ * A channel with several eligible facts has no single destination, so a page that means one of them says which. The
+ * selector is opaque to this boundary — it is passed through unchanged — and a resolver that does not need it ignores it.
+ */
+export interface UnoApplicationLinkSelector {
+  readonly fact?: string;
+}
+
 /** A resolver answers for the application keys it owns, or nothing at all. */
-export type UnoApplicationLinkResolver = (key: string) => UnoApplicationLinkResolution | null;
+export type UnoApplicationLinkResolver = (
+  key: string,
+  selector: UnoApplicationLinkSelector,
+) => UnoApplicationLinkResolution | null;
+
+/**
+ * The one admitted telephone destination: `tel:` and a canonical international number, optionally with one extension.
+ *
+ * Digits and the two fixed literals only, so nothing else can be smuggled into the URI — no second number after a comma,
+ * no `?` parameter, no `#` fragment, no whitespace and no percent escape.
+ */
+const TELEPHONE_HREF_PATTERN = /^tel:\+[0-9]{1,15}(?:;ext=[0-9]{1,8})?$/u;
 
 /** True when a resolved destination is admissible for a generic application link. */
 export function isAdmissibleApplicationHref(href: unknown): href is string {
   if (typeof href !== "string") return false;
+  // The telephone form is proved on its own, before the authored-destination classifier sees it: that classifier must keep
+  // refusing every authored `tel:`, and this boundary must admit the one literal a resolver may answer with.
+  if (href.startsWith("tel:")) return TELEPHONE_HREF_PATTERN.test(href);
   const verdict = classifyAuthorDestination(href);
   // Only the two categories the established authoring contract admits: a mailbox and a public `https` URL. `tel:` is
   // deliberately excluded here, exactly as it is excluded from every other authored destination.
@@ -57,8 +87,10 @@ export function isAdmissibleApplicationHref(href: unknown): href is string {
   return true;
 }
 
-/** The declarations one Page carries: id → application key. Only the key crosses into a resolver. */
-export type UnoApplicationLinkDeclarations = Readonly<Record<string, { readonly key: string }>>;
+/** The declarations one Page carries: id → application key, and the fact it selects when it names one. */
+export type UnoApplicationLinkDeclarations = Readonly<
+  Record<string, { readonly key: string; readonly fact?: string }>
+>;
 
 /**
  * Resolve every declared reference once, through the resolver that claims its key.
@@ -77,8 +109,11 @@ export function resolveUnoApplicationLinks(
   for (const [id, declaration] of Object.entries(declarations)) {
     const key = declaration?.key;
     if (typeof key !== "string" || key.length === 0) continue;
+    const selector: UnoApplicationLinkSelector = Object.freeze({
+      ...(typeof declaration?.fact === "string" && declaration.fact.length > 0 ? { fact: declaration.fact } : {}),
+    });
     for (const resolver of resolvers) {
-      const answer = resolver(key);
+      const answer = resolver(key, selector);
       if (answer === null) continue;
       // A resolver may only answer for the key it was asked about, and only with an admissible destination.
       if (answer.key !== key || !isAdmissibleApplicationHref(answer.href)) break;

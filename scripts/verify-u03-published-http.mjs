@@ -583,12 +583,18 @@ async function checkContactEndpoints(base) {
     const response = await request(`${base}${pathname}`);
     served.push({ pathname, body: response.body });
   }
-  // Phase-scoped truth: under the fixture graph no Page carries a form and no destination is invented. The committed
-  // starter’s single authorised destination is proved in its own phase, against the real declaration.
+  // Phase-scoped truth: no served document carries a form, and no destination is invented. A `tel:` destination may
+  // appear only in the one closed literal form (`P3`), and only with the number the committed declaration authorises.
   check(
     "CONTACT the fixture graph carries no form and no invented number",
-    served.every((page) => !/<form/iu.test(page.body) && !/tel:/iu.test(page.body)),
-    served.map((page) => page.pathname).join(", "),
+    served.every((page) => !/<form/iu.test(page.body)) &&
+      served.every(
+        (page) =>
+          (page.body.match(/href="tel:[^"]*"/gu) ?? []).every((anchor) =>
+            /href="tel:\+41441234567(?:;ext=[0-9]{1,8})?"/u.test(anchor),
+          ),
+      ),
+    served.map((page) => page.pathname).join(","),
   );
 
   // --- Analytics: accepted and stored nowhere, refusing everything else -----------------------------
@@ -1661,18 +1667,35 @@ async function committedStarterPhase(nextBin) {
     }
     if (!check("the committed starter server reached readiness", ready, serverOutput.slice(-500))) return;
 
-    // `U05`: against the REAL committed declaration, the Site’s one exposed contact fact becomes exactly one authorised
-    // destination, no form exists, and an unverified submission is refused before any transport.
+    // `P3`: against the REAL committed declaration, the Site's exposed contact facts become exactly one authorised
+    // destination **per channel** — a mailbox and a telephone number, both literal — and no form exists.
     const committedHome = await request(`${base}/en-001`);
-    const committedMailto = (committedHome.body.match(/<a[^>]+href="mailto:[^"]+"/gu) ?? []).length;
+    const committedLinks = committedHome.body.match(/<a[^>]+href="(?:mailto|tel):[^"]+"/gu) ?? [];
+    const committedMailto = committedLinks.filter((anchor) => anchor.includes('href="mailto:')).length;
+    const committedTel = committedLinks.filter((anchor) => anchor.includes('href="tel:')).length;
     check(
-      "CONTACT the committed starter serves exactly one authorised public destination",
+      "CONTACT the committed starter serves exactly one authorised destination per channel",
       committedHome.status === 200 &&
         committedMailto === 1 &&
+        committedTel === 1 &&
         committedHome.body.includes("mailto:hello@example.com") &&
-        !/<form/iu.test(committedHome.body) &&
-        !/tel:/iu.test(committedHome.body),
-      JSON.stringify({ status: committedHome.status, committedMailto }),
+        committedHome.body.includes("tel:+41441234567") &&
+        !/<form/iu.test(committedHome.body),
+      JSON.stringify({ status: committedHome.status, committedMailto, committedTel }),
+    );
+    // The telephone destination is the closed literal form and nothing else: no second number, no parameter, no header.
+    check(
+      "CONTACT the committed telephone destination is one closed literal",
+      committedLinks
+        .filter((anchor) => anchor.includes('href="tel:'))
+        .every((anchor) => /href="tel:\+[0-9]{1,15}(?:;ext=[0-9]{1,8})?"/u.test(anchor)),
+      committedLinks.join(" "),
+    );
+    // No private fact reaches the document: the committed graph's only contact facts are the two public ones.
+    check(
+      "CONTACT the committed document carries no unpublished fact",
+      !/private@example\.com/u.test(committedHome.body) && !/\+41449999999/u.test(committedHome.body),
+      "",
     );
     const committedSubmission = await fetch(`${base}/api/contact`, {
       method: "POST",

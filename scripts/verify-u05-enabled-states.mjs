@@ -662,6 +662,11 @@ export async function main() {
     await runOffState(browser, receiver, report);
     await runSeamRefusal(browser, receiver, report, `http://${HOST}:${receiver.port}/contact`, "uno-synthetic-token");
     await runEnabledState(browser, receiver, report, {
+      // `U05` strengthened: the form is an explicit operator declaration naming this Site and this Page. A configured
+      // transport never enables it, which is exactly what the off and seam runs prove.
+      UNO_CONTACT_FORM_ENABLED: "1",
+      UNO_CONTACT_FORM_SITE: "foundation/main",
+      UNO_CONTACT_FORM_PAGE: "components",
       UNO_CONTACT_WEBHOOK_URL: `http://${HOST}:${receiver.port}/contact`,
       UNO_CONTACT_WEBHOOK_HOSTS: HOST,
       UNO_CONTACT_WEBHOOK_TOKEN: "uno-synthetic-token",
@@ -672,17 +677,30 @@ export async function main() {
       UNO_ANALYTICS_TEST_LOOPBACK: "1",
     });
     await runTimeoutState(browser, receiver, report, {
+      // `U05` strengthened: the form is an explicit operator declaration naming this Site and this Page. A configured
+      // transport never enables it, which is exactly what the off and seam runs prove.
+      UNO_CONTACT_FORM_ENABLED: "1",
+      UNO_CONTACT_FORM_SITE: "foundation/main",
+      UNO_CONTACT_FORM_PAGE: "components",
       UNO_CONTACT_WEBHOOK_URL: `http://${HOST}:${receiver.port}/contact`,
       UNO_CONTACT_WEBHOOK_HOSTS: HOST,
       UNO_CONTACT_WEBHOOK_TEST_LOOPBACK: "1",
       UNO_CONTACT_WEBHOOK_TIMEOUT_MS: "1200",
     });
     await runLimiterState(receiver, report, {
+      // `U05` strengthened: the form is an explicit operator declaration naming this Site and this Page. A configured
+      // transport never enables it, which is exactly what the off and seam runs prove.
+      UNO_CONTACT_FORM_ENABLED: "1",
+      UNO_CONTACT_FORM_SITE: "foundation/main",
+      UNO_CONTACT_FORM_PAGE: "components",
       UNO_CONTACT_WEBHOOK_URL: `http://${HOST}:${receiver.port}/contact`,
       UNO_CONTACT_WEBHOOK_HOSTS: HOST,
       UNO_CONTACT_WEBHOOK_TEST_LOOPBACK: "1",
     });
     await runAnalyticsAndRestore(browser, receiver, report, {
+      UNO_CONTACT_FORM_ENABLED: "1",
+      UNO_CONTACT_FORM_SITE: "foundation/main",
+      UNO_CONTACT_FORM_PAGE: "components",
       UNO_CONTACT_WEBHOOK_URL: `http://${HOST}:${receiver.port}/contact`,
       UNO_CONTACT_WEBHOOK_HOSTS: HOST,
       UNO_CONTACT_WEBHOOK_TEST_LOOPBACK: "1",

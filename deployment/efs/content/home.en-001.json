@@ -65,6 +65,10 @@
           {
             "label": "Email the team",
             "linkId": "public-contact-email"
+          },
+          {
+            "label": "Call the team",
+            "linkId": "public-contact-telephone"
           }
         ]
       }
@@ -74,6 +78,10 @@
     "public-contact-email": {
       "reference": "applicationLink",
       "key": "public-contact-email"
+    },
+    "public-contact-telephone": {
+      "reference": "applicationLink",
+      "key": "public-contact-telephone"
     }
   }
 }

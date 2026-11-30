@@ -43,7 +43,16 @@ describe("the generic application-link boundary", () => {
       "http://example.test/",
       "//evil.example/",
       "https://user:pass@example.test/",
-      "tel:+441234567890",
+      // The telephone form is admitted only in its one closed shape, so every other spelling stays refused.
+      "tel:",
+      "tel:+44 1234 567890",
+      "tel:00441234567890",
+      "tel:+441234567890,123",
+      "tel:+441234567890;ext=",
+      "tel:+441234567890;ext=12;x=1",
+      "tel:+441234567890?x=1",
+      "tel:+441234567890#frag",
+      "tel:+441234567890;ext=123456789",
       "mailto:a@example.test?bcc=evil@example.test",
       "mailto:a@example.test\nBcc: evil@example.test",
       "/relative",
@@ -55,9 +64,34 @@ describe("the generic application-link boundary", () => {
     expect(isAdmissibleApplicationHref("mailto:hello@example.test")).toBe(true);
   });
 
+  it("admits the one literal telephone destination a resolver may compose", () => {
+    expect(isAdmissibleApplicationHref("tel:+41441234567")).toBe(true);
+    expect(isAdmissibleApplicationHref("tel:+41441234567;ext=12")).toBe(true);
+    const table = resolveUnoApplicationLinks(
+      { call: { key: UNO_APPLICATION_KEYS.publicContactTelephone } },
+      [answers(UNO_APPLICATION_KEYS.publicContactTelephone, "tel:+41441234567;ext=12")],
+    );
+    expect(table.get("call")).toBe("tel:+41441234567;ext=12");
+  });
+
+  it("passes a declaration\'s fact selection to the resolver unchanged", () => {
+    const seen: (string | undefined)[] = [];
+    const echo: UnoApplicationLinkResolver = (key, selector) => {
+      seen.push(selector.fact);
+      return selector.fact === undefined ? null : { key, href: "mailto:a@example.test" };
+    };
+    const table = resolveUnoApplicationLinks(
+      { chosen: { key: UNO_APPLICATION_KEYS.publicContactEmail, fact: "entity:e_x#hello" } },
+      [echo],
+    );
+    expect(seen).toEqual(["entity:e_x#hello"]);
+    expect(table.get("chosen")).toBe("mailto:a@example.test");
+  });
+
   it("resolves nothing when the Connect projection is absent, unavailable or scoped elsewhere", () => {
     const absent = projectPublicContact({ authority: authority(), configuration: undefined });
-    expect(createUnoApplicationLinkResolvers({ publicContact: absent })).toHaveLength(1);
+    // One resolver per composed channel, so a key this build cannot answer is not silently claimed by another.
+    expect(createUnoApplicationLinkResolvers({ publicContact: absent })).toHaveLength(2);
     expect(resolveUnoApplicationLinks(declarations, createUnoApplicationLinkResolvers({ publicContact: absent })).size).toBe(0);
 
     const suppressed = projectPublicContact({
