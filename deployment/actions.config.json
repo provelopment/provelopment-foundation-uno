@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "sites": [
+    {
+      "site": { "facetId": "foundation", "siteId": "main" },
+      "maps": { "provider": "google" },
+      "booking": { "provider": "external-url", "url": "https://booking.example.com/foundation-uno" },
+      "places": [
+        {
+          "id": "studio",
+          "exposure": "public",
+          "expose": ["publicLocation", "directions"],
+          "address": {
+            "street": "Sample Street 1",
+            "city": "Beispielstadt",
+            "region": "Beispielkanton",
+            "postalCode": "0000",
+            "country": "Schweiz"
+          },
+          "addressInternational": {
+            "street": "Sample Street 1",
+            "city": "Example City",
+            "region": "Example Region",
+            "postalCode": "0000",
+            "country": "Switzerland"
+          },
+          "mode": "local-international",
+          "geo": { "lat": 47.3742, "lng": 8.5387 },
+          "locales": {
+            "en-001": { "mode": "local-international" }
+          }
+        }
+      ]
+    }
+  ]
+}

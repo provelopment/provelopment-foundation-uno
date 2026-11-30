@@ -21,7 +21,7 @@
  */
 
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -189,6 +189,38 @@ function checkHomePage(home) {
   );
 }
 
+/**
+ * Remove the reserved origin and the Site's own authorised action destinations from one document.
+ *
+ * The declaration is read here rather than restated: a booking URL the operator changed is the URL this gate allows, and a provider
+ * this build does not implement contributes nothing. Returns the remaining text, which must name no other origin at all.
+ */
+function stripAuthorisedActionOrigins(raw) {
+  const reserved = raw.replace(/https?:\/\/uno-starter\.example/gi, "");
+  let config = null;
+  try {
+    // Resolved from this script, not from a working directory: the gate is run from the repository root, but a path that's 
+    // wrong must fail here rather than silently authorise every origin.
+    config = JSON.parse(readFileSync(resolve(import.meta.dirname, "..", "deployment", "actions.config.json"), "utf8"));
+  } catch {
+    return reserved;
+  }
+  const origins = new Set();
+  for (const site of Array.isArray(config?.sites) ? config.sites : []) {
+    if (site?.booking?.provider === "external-url" && typeof site.booking.url === "string") {
+      try {
+        origins.add(new URL(site.booking.url).origin);
+      } catch {
+        // An inadmissible destination authorises nothing, so it contributes no origin.
+      }
+    }
+    if (site?.maps?.provider === "google") origins.add("https://www.google.com");
+  }
+  let stripped = reserved;
+  for (const origin of origins) stripped = stripped.split(origin).join("");
+  return stripped;
+}
+
 /** One published starter Page: real 200, one main, one h1, agreeing canonical/OpenGraph/hreflang metadata. */
 async function checkPublishedPage(base, entry, index) {
   const response = await request(`${base}${entry.path}`);
@@ -218,7 +250,10 @@ async function checkPublishedPage(base, entry, index) {
   check(`${entry.path} is not noindex`, !/<meta[^>]+name="robots"[^>]+noindex/i.test(raw));
   check(
     `${entry.path} keeps the reserved origin out of every other host`,
-    !/https?:\/\/(?!uno-starter\.example)[a-z0-9.-]+/i.test(raw.replace(/https?:\/\/uno-starter\.example/gi, "")),
+    // `F1`: the one exception, stated rather than implied and read from the Site's own declaration. A resolved *action* destination —
+    // the operator's booking page, or the maps origin the selected provider builds — may appear, because the Page links to it
+    // deliberately. Every other origin is still refused, including one an authored link tried to smuggle in.
+    !/https?:\/\/(?!uno-starter\.example)[a-z0-9.-]+/i.test(stripAuthorisedActionOrigins(raw)),
   );
 
   // HEAD must agree with GET and must never stream a body of its own.

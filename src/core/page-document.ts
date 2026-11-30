@@ -244,7 +244,15 @@ export type { UnoProseCalloutTone } from "./modules/builtin/content-prose";
 export interface UnoApplicationLink {
   readonly reference: "applicationLink";
   readonly key: string;
-  readonly fact?: string;
+    readonly fact?: string;
+  /**
+   * `F1`: the id of the authored *place* this reference means, when the capability reads one.
+   *
+   * A place is not a governed contact fact and has no qualified id, so it is selected by the id the Site authored for it,
+   * under its own closed pattern. One declaration means one thing: naming both a fact and a place is refused rather than
+   * resolved by preference.
+   */
+  readonly place?: string;
 }
 
 /** One bounded prose list entry, owned by the capability implementation. */
@@ -668,6 +676,16 @@ const DOCUMENT_OPTIONAL_KEYS: readonly string[] = Object.freeze(["description", 
 
 /** `UNO-WO-103 / R01`: one declaration id — a lowercase hyphenated content slug, at most 64 code points. */
 const APPLICATION_LINK_ID_PATTERN = UNO_APPLICATION_LINK_ID_PATTERN;
+
+/**
+ * `F1`: the closed shape of an authored *place* id.
+ *
+ * A place id is the author's own local name for a physical place inside one Site's declaration, so it is a lowercase slug and
+ * nothing more: no path separator, no colon, no `#`, no whitespace. The place contract applies the same bound; this pattern is
+ * what the *document* is allowed to name, and it is deliberately narrower than a fact id so the two selectors cannot be
+ * confused for one another.
+ */
+const PLACE_ID_PATTERN = /^[a-z0-9][a-z0-9._-]{0,63}$/u;
 
 /** One declared opaque application key: lowercase ASCII words separated by a single dot or hyphen, at most 96. */
 const APPLICATION_LINK_KEY_PATTERN = /^[a-z0-9]+(?:[.-][a-z0-9]+)*$/u;
@@ -1273,7 +1291,7 @@ function readDocumentLinks(value: unknown): Readonly<Record<string, UnoApplicati
       throw new RefusedDocument("document:invalid-props");
     }
     const entry = readPlainData(record[id]);
-    if (entry === null || !hasExactlyKeys(entry, ["reference", "key"], ["fact"])) {
+    if (entry === null || !hasExactlyKeys(entry, ["reference", "key"], ["fact", "place"])) {
       throw new RefusedDocument("document:invalid-props");
     }
     if (entry["reference"] !== "applicationLink") throw new RefusedDocument("document:invalid-props");
@@ -1287,10 +1305,19 @@ function readDocumentLinks(value: unknown): Readonly<Record<string, UnoApplicati
     if (selection !== undefined && parseUnoFactId(selection) === null) {
       throw new RefusedDocument("document:invalid-props");
     }
+    const place = entry["place"];
+    if (place !== undefined && (typeof place !== "string" || !PLACE_ID_PATTERN.test(place))) {
+      throw new RefusedDocument("document:invalid-props");
+    }
+    // A reference means one governed thing. Naming a fact and a place at once is a declaration nobody can satisfy.
+    if (selection !== undefined && place !== undefined) {
+      throw new RefusedDocument("document:invalid-props");
+    }
     links[id] = Object.freeze({
       reference: "applicationLink" as const,
       key,
       ...(selection === undefined ? {} : { fact: selection as string }),
+      ...(place === undefined ? {} : { place: place as string }),
     });
   }
   return Object.freeze(links);

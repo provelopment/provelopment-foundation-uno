@@ -60,7 +60,9 @@ export type UnoEnquiryTransportRefusal =
   | "mail:unauthorized-recipient"
   | "mail:not-configured"
   /** `R2`: a transmitting adapter with no protection that covers more than one process may not operate. */
-  | "mail:abuse-protection-unavailable";
+  | "mail:abuse-protection-unavailable"
+  /** `F1`: a single-instance declaration the platform itself contradicts. */
+  | "mail:protection-contradicted";
 
 /**
  * The transport this installation has, as the selection adapter resolved it.

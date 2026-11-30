@@ -138,7 +138,7 @@ const actionsBinding: UnoModuleRenderer = ({ props, section, context }) => {
                   className="uno-json-action"
                   href={applicationHref}
                   {...(/^https:/iu.test(applicationHref)
-                    ? { rel: "noopener noreferrer", referrerPolicy: "no-referrer" as const }
+                    ? { rel: "noopener noreferrer", referrerPolicy: "no-referrer" as const, target: "_blank" }
                     : {})}
                 >
                   {item.label}
@@ -749,7 +749,14 @@ const proseBinding: UnoModuleRenderer = ({ props, section, context }) => {
               {resolvedHref === undefined ? (
                 <span className={inert ? "uno-json-list-application-label" : undefined}>{item.label}</span>
               ) : (
-                <a className="uno-json-list-link" href={resolvedHref} rel="noreferrer noopener">
+                <a
+                  className="uno-json-list-link"
+                  href={resolvedHref}
+                  rel="noreferrer noopener"
+                  {...(applicationHref !== undefined && /^https:/iu.test(applicationHref)
+                    ? { target: "_blank", referrerPolicy: "no-referrer" as const }
+                    : {})}
+                >
                   {item.label}
                 </a>
               )}

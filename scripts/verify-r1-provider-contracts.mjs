@@ -29,7 +29,7 @@ const { createUnoWebhookMailTransport, toUnoContactWebhookRequest } = await impo
   "../src/adapters/mail/uno-webhook-mail-transport.ts"
 );
 const { readUnoContactContractCompatibility } = await import("../src/core/contact/uno-mail-contract.ts");
-const { readUnoContactProtection, readUnoContactProtectionEligibility } = await import("../src/core/contact/uno-contact-protection.ts");
+const { readUnoContactProtectionEligibility } = await import("../src/core/contact/uno-contact-protection.ts");
 const { UNO_CONTACT_WEBHOOK_ENV, resolveUnoContactWebhookConfig } = await import(
   "../src/adapters/contact/uno-contact-webhook.ts"
 );
@@ -466,7 +466,12 @@ async function checkResend() {
     [{ status: 403 }, { kind: "refused", reason: "mail:unauthorized-sender" }],
     [{ status: 422 }, { kind: "refused", reason: "mail:invalid-message" }],
     [{ status: 429 }, { kind: "refused", reason: "mail:rate-limited" }],
-    [{ status: 500 }, { kind: "refused", reason: "mail:provider-rejected" }],
+    // `F1`: a documented `409` is a refusal with its own reason, and a documented `5xx` is ambiguous — the provider cannot say
+    // whether an email was accepted before it failed, so it is reported as neither sent nor refused.
+    [{ status: 409 }, { kind: "refused", reason: "mail:provider-conflict" }],
+    [{ status: 500 }, { kind: "ambiguous", reason: "mail:provider-unavailable" }],
+    [{ status: 502 }, { kind: "ambiguous", reason: "mail:provider-unavailable" }],
+    [{ status: 418 }, { kind: "refused", reason: "mail:provider-rejected" }],
     ["error", { kind: "ambiguous", reason: "mail:transport-error" }],
   ];
   for (const [answer, expected] of answers) {
@@ -760,30 +765,43 @@ async function runSharedPolicyChecks() {
 }
 /** `R2`: protection eligibility — transmitting needs cover beyond one process, the demonstration needs none. */
 async function checkProtection() {
+  const oneProcess = { multiInstance: false, markers: [] };
+  const manyProcesses = { multiInstance: true, markers: ["VERCEL"] };
+  const single = { status: "declared", declaration: "single-instance", kind: "independent" };
+  const attested = { status: "declared", declaration: "platform", kind: "attested" };
+  const none = { status: "none", declaration: null, kind: null };
+  const invalid = { status: "invalid", declaration: null, kind: null };
+
   report.check(
     "R2_PROTECTION nothing may transmit while the only protection is per-process",
-    readUnoContactProtectionEligibility({ transmits: true, protection: { status: "none", declaration: null } }).ok === false,
+    readUnoContactProtectionEligibility({ transmits: true, protection: none, platform: oneProcess }).ok === false,
     "none",
   );
   report.check(
-    "R2_PROTECTION a declared single instance makes the process limiter the whole protection",
-    readUnoContactProtectionEligibility({ transmits: true, protection: { status: "declared", declaration: "single-instance" } }).ok === true,
+    "R2_PROTECTION an independent single-instance declaration is accepted where nothing contradicts it",
+    readUnoContactProtectionEligibility({ transmits: true, protection: single, platform: oneProcess }).ok === true,
     "single-instance",
   );
   report.check(
-    "R2_PROTECTION a declared platform limit is accepted as the operator's attestation",
-    readUnoContactProtectionEligibility({ transmits: true, protection: { status: "declared", declaration: "platform" } }).ok === true,
-    "platform",
+    "F1_PROTECTION a single-instance declaration is refused on a platform that runs many instances",
+    JSON.stringify(readUnoContactProtectionEligibility({ transmits: true, protection: single, platform: manyProcesses })) ===
+      JSON.stringify({ ok: false, reason: "mail:protection-contradicted" }),
+    "contradicted",
+  );
+  report.check(
+    "F1_PROTECTION an operator attestation survives a platform marker, because it is a statement about that platform",
+    readUnoContactProtectionEligibility({ transmits: true, protection: attested, platform: manyProcesses }).ok === true,
+    "attested",
+  );
+  report.check(
+    "F1_PROTECTION an unrecognised declaration is a typo, not a statement of protection",
+    readUnoContactProtectionEligibility({ transmits: true, protection: invalid, platform: oneProcess }).ok === false,
+    "invalid",
   );
   report.check(
     "R2_PROTECTION the demonstration transmits nothing, so it needs no protection",
-    readUnoContactProtectionEligibility({ transmits: false, protection: { status: "none", declaration: null } }).ok === true,
+    readUnoContactProtectionEligibility({ transmits: false, protection: none, platform: manyProcesses }).ok === true,
     "offline",
-  );
-  report.check(
-    "R2_PROTECTION an unrecognised declaration is a typo, not a statement of protection",
-    readUnoContactProtectionEligibility({ transmits: true, protection: { status: "invalid", declaration: null } }).ok === false,
-    "invalid",
   );
 
   await withEnv({ UNO_CONTACT_TRANSPORT: "resend", RESEND_API_KEY: SYNTHETIC.apiKey, ...POLICY_ENV }, () => {
@@ -794,16 +812,6 @@ async function checkProtection() {
       selection.status === "invalid" ? selection.reason : selection.status,
     );
   });
-  await withEnv(
-    { UNO_CONTACT_TRANSPORT: "resend", RESEND_API_KEY: SYNTHETIC.apiKey, UNO_CONTACT_ABUSE_PROTECTION: "multi", ...POLICY_ENV },
-    () => {
-      report.check(
-        "R2_PROTECTION an unrecognised protection declaration is reported as unrecognised rather than guessed at",
-        selectUnoMailTransport().status === "invalid" && readUnoContactProtection().status === "invalid",
-        readUnoContactProtection().status,
-      );
-    },
-  );
   await withEnv({ UNO_CONTACT_TRANSPORT: "offline" }, () => {
     const selection = selectUnoMailTransport();
     report.check(

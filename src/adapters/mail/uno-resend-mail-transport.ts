@@ -116,11 +116,21 @@ function mapOutcome(outcome: UnoPinnedOutcome): UnoMailOutcome {
   if (status >= 200 && status < 300) {
     return outcome.complete ? { kind: "accepted", providerRef: null } : { kind: "ambiguous", reason: "mail:incomplete-response" };
   }
-  // Known refusals, by the provider's documented contract: validation, credential, sender authorisation, message, quota, service.
+
+  // Known refusals, by the provider's documented contract (https://resend.com/docs/api-reference/errors): the request was
+  // rejected, so nothing was queued and nothing will arrive. The classification is by status because the body is never read.
   if (status === 400 || status === 422) return { kind: "refused", reason: "mail:invalid-message" };
   if (status === 401) return { kind: "refused", reason: "mail:configuration-invalid" };
   if (status === 403) return { kind: "refused", reason: "mail:unauthorized-sender" };
+  // `F1`: `invalid_idempotent_request` and `concurrent_idempotent_requests` are both documented as `409` and both mean the
+  // same thing for us — this key is already attached to a different request, or to a request still in flight. The provider did
+  // not accept *this* message, so it is a refusal with its own reason, not an ambiguous exchange.
+  if (status === 409) return { kind: "refused", reason: "mail:provider-conflict" };
   if (status === 429) return { kind: "refused", reason: "mail:rate-limited" };
+  // `F1`: a documented server-side failure. The documentation says the request failed; it cannot say whether an email was
+  // accepted before the failure, and this build keeps no record that would let it find out. Reported as ambiguous, never as sent
+  // and never as refused.
+  if (status >= 500) return { kind: "ambiguous", reason: "mail:provider-unavailable" };
   return { kind: "refused", reason: "mail:provider-rejected" };
 }
 

@@ -59,6 +59,8 @@ import {
   type UnoContactField,
 } from "../core/modules/builtin/interaction-contact";
 import { resolveUnoApplicationLinks } from "../core/links/uno-application-link";
+import { readUnoActionFacts, type UnoActionFacts } from "./uno-action-capabilities";
+import { createUnoActionResolvers } from "./uno-action-resolvers";
 import { createUnoApplicationLinkResolvers } from "../composition/uno-application-links";
 import { unoPageModulesAdmitted } from "../composition/uno-composition";
 import { resolveUnoAnalyticsForward } from "../adapters/analytics/uno-analytics-forward";
@@ -1424,7 +1426,7 @@ export function readUnoServingContactFacts(input: {
   readonly localeTag: string;
   readonly sections: unknown;
   /** The served document's own application-link declarations, if it made any. */
-  readonly links?: Readonly<Record<string, { readonly key: string }>>;
+  readonly links?: Readonly<Record<string, { readonly key: string; readonly fact?: string; readonly place?: string }>>;
 }): UnoServingContactFacts {
   const selection = selectUnoMailTransport();
   // A capability label, derived from the exact adapter: only the non-transmitting demonstration renders as one.
@@ -1477,6 +1479,8 @@ export function readUnoServingContactFacts(input: {
     }).kind === "allowed";
 
   let applicationLinks: ReadonlyMap<string, string> = new Map<string, string>();
+  // `F1`: the action facts of this Site, kept so the report can say what was offered and why it was not.
+  let actionFacts: UnoActionFacts | null = null;
   try {
     const authority = readAuthority();
     if (authority.mode !== "refused") {
@@ -1493,23 +1497,39 @@ export function readUnoServingContactFacts(input: {
       const projection = inspection.projection;
       publicContactStatus = projection.kind;
       publicContactDiagnostics = inspection.diagnostics;
+      // `F1`: the Site's own action and place declaration. Read once per render, from the same deployment directory the other
+      // authorised configuration uses, and scoped to this Site — the facts of another Site are not in the value the resolvers
+      // receive, so no action can point outside the branch being served.
+      const actions = readUnoActionFacts({ facetId: input.facetId, siteId: input.siteId });
+      actionFacts = actions;
       // Generic resolution: the document's declarations are resolved through the composed resolvers. The renderer never
       // learns an application key, and the Connect module never learns a declaration id.
       applicationLinks = resolveUnoApplicationLinks(
         input.links,
-        createUnoApplicationLinkResolvers({ publicContact: projection }),
+        createUnoApplicationLinkResolvers({
+          publicContact: projection,
+          // `F1`: the action resolvers are built here, where application policy may be imported, and assembled there.
+          actions: createUnoActionResolvers({
+            site: actions.site,
+            locale: input.localeTag,
+            directions: actions.directions,
+            booking: actions.bookingProvider,
+          }),
+        }),
       );
     }
   } catch {
     publicContactStatus = "unavailable";
     publicContactDiagnostics = Object.freeze([Object.freeze({ code: "contact-facts-refused" as const })]);
     applicationLinks = new Map<string, string>();
+    actionFacts = null;
   }
 
   return Object.freeze({
     routePath: input.routePath,
     publicContactStatus,
     publicContactDiagnostics,
+    actions: actionFacts,
     applicationLinks,
     formRef,
     formFields: formDeclaration.fields,

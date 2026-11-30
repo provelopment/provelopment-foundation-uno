@@ -25,6 +25,8 @@ import type {
 export const UNO_APPLICATION_KEYS = Object.freeze({
   publicContactEmail: "public-contact-email",
   publicContactTelephone: "public-contact-telephone",
+  directions: "directions",
+  booking: "booking",
 } as const);
 
 /** The channel each composed key speaks for. */
@@ -65,9 +67,14 @@ function selectMethod(
  * The projection is already scoped to this Site, this Page, this locale and this publication, so a resolver cannot answer
  * for another branch: there is nothing else in it to answer with. An absent, unavailable or withdrawn projection produces
  * resolvers that answer nothing, which is exactly what the renderer's inert fallback already expects.
+ *
+ * `actions` (`F1`) are resolvers the **composition root** built and handed over. This module assembles the list and knows no action
+ * policy, no provider and no place: that keeps the layer honest in both directions — composition never imports an application rule, and
+ * an action resolver never learns which declaration id asked it.
  */
 export function createUnoApplicationLinkResolvers(input: {
   readonly publicContact: PublicContactProjection;
+  readonly actions?: readonly UnoApplicationLinkResolver[];
 }): readonly UnoApplicationLinkResolver[] {
   const resolvers: UnoApplicationLinkResolver[] = [];
   for (const { key, channel } of KEY_CHANNELS) {
@@ -77,5 +84,6 @@ export function createUnoApplicationLinkResolvers(input: {
       return method === null ? null : { key, href: method.href };
     });
   }
+  if (input.actions !== undefined) resolvers.push(...input.actions);
   return Object.freeze(resolvers);
 }

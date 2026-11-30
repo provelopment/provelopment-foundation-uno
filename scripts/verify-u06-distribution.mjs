@@ -379,6 +379,21 @@ function assertReleaseContents(report, releaseDir) {
     report.check(`U06_DOCS the delivery runbook covers ${topic}`, deliveryHeadings.some((h) => h.includes(topic)), topic);
   }
 
+  // `F1`: the Site's action and place declaration is a runtime input, so it must ship beside the other declarations.
+  const actionConfig = join(releaseDir, "deployment/actions.config.json");
+  report.check("U06_RELEASE carries the Site action and place declaration", existsSync(actionConfig), "actions.config.json");
+  if (existsSync(actionConfig)) {
+    const declared = JSON.parse(readFileSync(actionConfig, "utf8"));
+    const booking = declared?.sites?.[0]?.booking;
+    report.check(
+      "U06_RELEASE the shipped action declaration names no credential and no live destination",
+      booking === undefined ||
+        booking.provider === "none" ||
+        /^https:\/\/[A-Za-z0-9.-]*example\.(com|test)(?:\/|$)/u.test(String(booking.url)),
+      String(booking?.url ?? "none"),
+    );
+  }
+
   const example = join(releaseDir, "deployment/uno.env.example");
   report.check("U06_RELEASE carries the configuration example", existsSync(example), "uno.env.example");
   if (existsSync(example)) {

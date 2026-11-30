@@ -214,12 +214,23 @@ jobs:
       # assertion, or grows a way to reach the network.
       # Hermetic check that the operator runbook and the configuration example still match the implementation, that every
       # distributed value is a placeholder, and that the retired configuration names stay retired.
+      # `F1`: maps, directions and external booking, driven through the served Page in a real browser. The gate swaps the Site's
+      # action declaration per state and proves the published markup, the keyboard and the restoration.
+      - name: Maps, directions and external booking (real Page, real browser)
+        run: pnpm test:actions
+        shell: bash
+
       - name: Operator documentation and configuration example
         run: pnpm test:docs
         shell: bash
 
       - name: Private delivery contract (mutation-sensitive)
         run: node --test tests/deployment/r1-provider-contract.test.mjs
+        shell: bash
+
+      # The wiring guard names every clause the contact capability depends on and proves its own sensitivity by removing it.
+      - name: Contact wiring guard (every off-by-default clause, with sensitivity proof)
+        run: node --test tests/deployment/u05-integration-wiring.test.mjs
         shell: bash
 
       - name: Contact lifecycle contract (mutation-sensitive)

@@ -13,7 +13,6 @@ import {
 } from "../../src/core/contact/uno-mail-contract";
 import {
   readUnoContactProtectionEligibility,
-  type UnoContactProtectionDeclaration,
 } from "../../src/core/contact/uno-contact-protection";
 import type { UnoContactField } from "../../src/core/modules/builtin/interaction-contact";
 
@@ -50,30 +49,42 @@ describe("an adapter's contract and a Page's declared selection", () => {
 });
 
 describe("the protection a transmitting adapter requires", () => {
+  const single = { status: "declared", declaration: "single-instance", kind: "independent" } as const;
+  const attested = { status: "declared", declaration: "platform", kind: "attested" } as const;
+  const none = { status: "none", declaration: null, kind: null } as const;
+  const invalid = { status: "invalid", declaration: null, kind: null } as const;
+  const oneProcess = { multiInstance: false, markers: [] } as const;
+  const manyProcesses = { multiInstance: true, markers: ["VERCEL"] } as const;
+
   it("refuses to transmit while the only protection is per-process", () => {
-    expect(readUnoContactProtectionEligibility({ transmits: true, protection: { status: "none", declaration: null } })).toEqual({
+    expect(readUnoContactProtectionEligibility({ transmits: true, protection: none, platform: oneProcess })).toEqual({
       ok: false,
       reason: "mail:abuse-protection-unavailable",
     });
-    expect(readUnoContactProtectionEligibility({ transmits: true, protection: { status: "none", declaration: "none" } }).ok).toBe(false);
-    expect(readUnoContactProtectionEligibility({ transmits: true, protection: { status: "invalid", declaration: null } }).ok).toBe(false);
+    expect(readUnoContactProtectionEligibility({ transmits: true, protection: invalid, platform: oneProcess }).ok).toBe(false);
   });
 
-  it("accepts a declared single instance or a declared platform limit", () => {
-    for (const declaration of ["single-instance", "platform"] as const satisfies readonly UnoContactProtectionDeclaration[]) {
-      expect(
-        readUnoContactProtectionEligibility({ transmits: true, protection: { status: "declared", declaration } }),
-        declaration,
-      ).toEqual({ ok: true });
-    }
+  it("accepts an independent single-instance declaration where the platform does not contradict it", () => {
+    expect(readUnoContactProtectionEligibility({ transmits: true, protection: single, platform: oneProcess })).toEqual({ ok: true });
+  });
+
+  it("refuses a single-instance declaration on a platform that runs many instances", () => {
+    // `F1`: the declaration is contradicted by evidence this build read, so it is not honoured as if it were true.
+    expect(readUnoContactProtectionEligibility({ transmits: true, protection: single, platform: manyProcesses })).toEqual({
+      ok: false,
+      reason: "mail:protection-contradicted",
+    });
+  });
+
+  it("accepts an operator attestation on a multi-instance platform, because that is what it attests to", () => {
+    expect(readUnoContactProtectionEligibility({ transmits: true, protection: attested, platform: manyProcesses })).toEqual({
+      ok: true,
+    });
   });
 
   it("lets the demonstration run with nothing declared, because it transmits nothing", () => {
-    expect(readUnoContactProtectionEligibility({ transmits: false, protection: { status: "none", declaration: null } })).toEqual({
-      ok: true,
-    });
-    expect(readUnoContactProtectionEligibility({ transmits: false, protection: { status: "invalid", declaration: null } })).toEqual({
-      ok: true,
-    });
+    for (const protection of [none, invalid, single, attested]) {
+      expect(readUnoContactProtectionEligibility({ transmits: false, protection, platform: manyProcesses })).toEqual({ ok: true });
+    }
   });
 });

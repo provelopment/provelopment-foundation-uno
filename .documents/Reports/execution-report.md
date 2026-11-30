@@ -50,6 +50,73 @@ evidenced by the push, the green CI at that head, the documented Git-integration
 not by a deployment API read.
 
 
+## Migration F1 — maps, directions and external booking, with the last private-delivery corrections
+
+**Outcome.** Two optional action capabilities are complete and proved through the served Page — **directions** from an authorised public
+place, and **external booking** from validated operator configuration — and the residual private-delivery inconsistencies are resolved.
+Delivery is still **OFF**, nothing was sent, no provider was contacted and no credential exists.
+
+### 1. Residual private delivery
+
+- **A single-instance declaration is refused where the platform proves it false.** Seven platform markers (`VERCEL`, `UNO_HOSTED`,
+  `AWS_LAMBDA_FUNCTION_NAME`, `K_SERVICE`, `KUBERNETES_SERVICE_HOST`, `FLY_APP_NAME`, `RENDER`) are read as evidence *against* that
+  declaration only. A contradicted declaration is `unavailable` with its own reason, `mail:protection-contradicted`, rather than being
+  honoured because it was written down.
+- **Independent and attested protection are now different things.** `single-instance` is the statement Uno can establish for itself;
+  `platform` is the operator's attestation about infrastructure Uno cannot see. The distinction is carried in the value, printed by
+  `pnpm report:contact` ("independent: the process limiter is the whole protection" versus "attested by the operator; Uno cannot verify
+  it"), and only the attestation survives a platform marker — because it is a statement *about* that platform.
+- **Server errors and idempotency conflicts follow the documented contract.** Resend documents `invalid_idempotent_request` and
+  `concurrent_idempotent_requests` as `409`, and documents `5xx` as a server-side failure that cannot say whether an email was accepted.
+  `409` is now a refusal with its own reason (`mail:provider-conflict`); `5xx` is `ambiguous` (`mail:provider-unavailable`), never sent and
+  never refused; `400` joins `422`; `418` remains `mail:provider-rejected`. The 24-hour idempotency window is documented in the runbook.
+
+### 2–4. Maps, directions and booking
+
+- **Place.** A new closed contract (`src/core/geo/uno-place.ts`) validates one authored place: a postal address, an optional
+  Latin/international form of the same address, an optional coordinate, an exposure decision and surface grants. It refuses a control
+  character, a coordinate outside the globe, more than five decimals, an exposure value this build does not implement, an override that
+  changes nothing, and a `local-international` mode with no international address.
+- **Locale and publication.** `resolveUnoPlaceForLocale` merges a per-locale override line by line and never transliterates, guesses a
+  country or fills a missing line from another locale; `projectUnoPublicPlace` publishes only a public place that granted
+  `publicLocation`. Scope is structural: a resolver holds one Site's block, so another Site's place id cannot be selected.
+- **Providers.** `UnoDirectionsProvider` and `UnoBookingProvider` are ports; Google Maps is one keyless adapter (coordinate first, encoded
+  address search second, preferring the international representation when the mode asks for it) and `external-url` is the other, with an
+  explicit `none` adapter for each disabled state.
+- **Configuration.** `deployment/actions.config.json` is validated by a closed contract that keeps **disabled**, **configured** and
+  **invalid** apart, records a refused place instead of dropping it, and is read once per render through the confined reader — the
+  ownership inventory caught the first version reading the filesystem from the composition root, and the seam moved to an adapter.
+- **Integration.** A Page declares an action with an application link and names a place with `place` (a different selector, and a
+  different grammar, from `fact`); the composition root builds the resolvers, `composition` only assembles them, and the existing
+  `content.actions`/`content.prose` bindings render an anchor or inert text. An authorised external destination opens with
+  `target="_blank"` and `rel="noopener noreferrer"`.
+
+### 5. Verification
+
+Unit **1,775**; architecture **47**; boundaries 141 files / 396 edges, 0 violations; tsc, ESLint and `next build` clean.
+`pnpm test:actions` drives the **served** Page through a real production build and Chromium: **52** checks — the coordinate destination,
+the encoded address destination, the international preference, the operator's booking destination, five inert states (provider disabled,
+booking destination refused, place withdrawn, directions surface withheld, no declaration for the Site), no provider script, no iframe,
+no geolocation, keyboard reachability and visible focus, and a digest-checked restore of the committed declaration. Provider contracts
+**113**, request integrity **38**, enabled states **72**, published HTTP+browser **1,389**, U03 HTTP **135**, three-Site **181**, JSON
+slice **478**, consent **997**, distribution **218**, deployment suite **432**, baseline **4**.
+
+**A guard that had never run was found and repaired.** `tests/deployment/u05-integration-wiring.test.mjs` asserted five needles that the
+`C1`–`C4` refactors had made stale, and because the file was not in the hosted pipeline nothing noticed. The needles now name the shipped
+code, the guard passes, and it runs in CI beside the other contact guards.
+
+**Reference evidence.** The behaviour was reconciled against the pinned Foundation reference held locally at
+`provelopment/00.foundation-template` (`src/core/maps.ts`, `src/core/booking.ts`, `src/adapters/maps/google-maps.ts`,
+`src/adapters/booking/*`, `src/application/{direction-link,booking-action}.ts`, `src/components/site/booking-action.tsx`). The reference
+resolves directions from a `BusinessLocation` and throws `BookingMisconfigurationError` for a booking URL that is missing; Uno keeps both
+behaviours *and* refuses an inadmissible destination (`javascript:`, `http:`, credentials, a foreign host) as a state the operator can see,
+which the reference did not check. No equivalence is claimed for anything the reference carries outside these two capabilities.
+
+**Remaining deficiencies.** Abusive traffic remains limited per process unless a platform rule is declared, and `platform` is an
+attestation rather than a proof. No adapter has reached a real provider from this repository. The reference's `business-info` presentation
+(an address block with hours and structured data) is **not** reproduced: `F1` delivers the actions, and the address itself is used to build
+the destination rather than rendered as its own surface. Video providers, SEO and the presentation shell remain subsequent migrations.
+
 ## Migration R2 — operator setup, integration assurance and distribution
 
 **Outcome.** Private delivery is complete, operable and distributable. Delivery stays **off** in this repository, in every

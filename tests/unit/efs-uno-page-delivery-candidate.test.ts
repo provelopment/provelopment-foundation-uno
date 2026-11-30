@@ -153,6 +153,10 @@ describe("the committed Home through the real confined loader", () => {
       "home-contact",
       "home-contact-links",
       "home-enquiry",
+      // `F1`: the authored action surface. Two headings and one list; the list's items are resolved
+      // application links, so the document declares references and never a destination.
+      "home-visit",
+      "home-visit-actions",
     ]);
     expect(result.ifServed.canonicalUrl).toBe("http://localhost:3000/en-001");
     expect(result.ifServed.robots).toBeNull();

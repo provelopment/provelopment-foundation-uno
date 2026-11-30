@@ -41,6 +41,13 @@ export interface UnoApplicationLinkResolution {
  */
 export interface UnoApplicationLinkSelector {
   readonly fact?: string;
+  /**
+   * `F1`: the authored place id a declaration named, when the capability it asks for reads one.
+   *
+   * Opaque here by the same rule as `fact`: this boundary passes it through and never validates, resolves or compares it. A resolver
+   * that has no use for a place ignores it.
+   */
+  readonly place?: string;
 }
 
 /** A resolver answers for the application keys it owns, or nothing at all. */
@@ -89,7 +96,7 @@ export function isAdmissibleApplicationHref(href: unknown): href is string {
 
 /** The declarations one Page carries: id → application key, and the fact it selects when it names one. */
 export type UnoApplicationLinkDeclarations = Readonly<
-  Record<string, { readonly key: string; readonly fact?: string }>
+  Record<string, { readonly key: string; readonly fact?: string; readonly place?: string }>
 >;
 
 /**
@@ -111,6 +118,7 @@ export function resolveUnoApplicationLinks(
     if (typeof key !== "string" || key.length === 0) continue;
     const selector: UnoApplicationLinkSelector = Object.freeze({
       ...(typeof declaration?.fact === "string" && declaration.fact.length > 0 ? { fact: declaration.fact } : {}),
+      ...(typeof declaration?.place === "string" && declaration.place.length > 0 ? { place: declaration.place } : {}),
     });
     for (const resolver of resolvers) {
       const answer = resolver(key, selector);

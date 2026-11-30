@@ -87,6 +87,31 @@
         ],
         "submitLabel": "Send enquiry"
       }
+    },
+    {
+      "id": "home-visit",
+      "module": "content.heading",
+      "props": {
+        "text": "Visit",
+        "level": 2
+      }
+    },
+    {
+      "id": "home-visit-actions",
+      "module": "content.prose",
+      "props": {
+        "variant": "list",
+        "items": [
+          {
+            "label": "Get directions",
+            "linkId": "directions"
+          },
+          {
+            "label": "Book a time",
+            "linkId": "booking"
+          }
+        ]
+      }
     }
   ],
   "links": {
@@ -97,6 +122,15 @@
     "public-contact-telephone": {
       "reference": "applicationLink",
       "key": "public-contact-telephone"
+    },
+    "directions": {
+      "reference": "applicationLink",
+      "key": "directions",
+      "place": "studio"
+    },
+    "booking": {
+      "reference": "applicationLink",
+      "key": "booking"
     }
   }
 }

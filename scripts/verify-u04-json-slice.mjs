@@ -68,6 +68,9 @@ const STARTER_PATHS = Object.freeze([
   `${CONTENT}/home.en-001.json`,
   `${CONTENT}/about.en-001.md`,
   `${CONTENT}/components.en-001.json`,
+  // `F1`: the Site's action and place declaration. A deployment input rather than a starter source: the fixture neither
+  // rewrites nor depends on it, and every fixture Page renders the same sections with or without it.
+  "deployment/actions.config.json",
   // `UNO-WO-078 / R01`: the one exact owner-qualified Page asset the committed Components Page declares.
   "deployment/efs/capsule/e_7a3knkx60eacyhca7a0cr1k6e1/foundation/main/wo078-family-plate.png",
 ]);

@@ -143,7 +143,11 @@ describe("the Resend adapter", () => {
       [{ status: 403 }, { kind: "refused", reason: "mail:unauthorized-sender" }],
       [{ status: 422 }, { kind: "refused", reason: "mail:invalid-message" }],
       [{ status: 429 }, { kind: "refused", reason: "mail:rate-limited" }],
-      [{ status: 500 }, { kind: "refused", reason: "mail:provider-rejected" }],
+      // `F1`: a documented `409` is a refusal with its own reason; a documented `5xx` cannot say whether an email was accepted
+      // before it failed, so it is ambiguous — never sent, never refused.
+      [{ status: 409 }, { kind: "refused", reason: "mail:provider-conflict" }],
+      [{ status: 500 }, { kind: "ambiguous", reason: "mail:provider-unavailable" }],
+      [{ status: 503 }, { kind: "ambiguous", reason: "mail:provider-unavailable" }],
       [{ status: 503, bytes: UNO_RESEND_LIMITS.responseBytes + 1 }, { kind: "ambiguous", reason: "mail:response-too-large" }],
       [{ status: 202, truncated: true }, { kind: "ambiguous", reason: "mail:incomplete-response" }],
       ["error", { kind: "ambiguous", reason: "mail:transport-error" }],

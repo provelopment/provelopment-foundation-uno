@@ -21,7 +21,8 @@ const REQUIRED = Object.freeze([
   ["src/core/contact/uno-contact-submission.ts", 'reason: "contact:too-long"'],
   ["src/core/contact/uno-contact-submission.ts", "const EMAIL_PATTERN"],
   ["src/core/contact/uno-contact-rate-limit.ts", "UNO_CONTACT_RATE_LIMITS"],
-  ["src/core/contact/uno-contact-rate-limit.ts", "buckets.delete(oldestKey)"],
+  // The shipped limiter evicts the least-recently-used key, not the oldest-created one; the guard names the code that exists.
+  ["src/core/contact/uno-contact-rate-limit.ts", "buckets.delete(oldestIdleKey)"],
   ["src/core/efs/uno-public-destination.ts", "export function classifyPublicHttpsDestination"],
   ["src/core/efs/uno-public-destination.ts", "const PRIVATE_IPV4"],
   ["src/core/efs/uno-public-destination.ts", "export function isUnoAllowlistedHost"],
@@ -37,11 +38,23 @@ const REQUIRED = Object.freeze([
   ["src/adapters/net/uno-pinned-https-transport.ts", "destination:address-mismatch"],
   ["src/adapters/contact/uno-contact-webhook.ts", 'return { status: "not-configured" };'],
   ["src/app/api/contact/route.ts", 'export const dynamic = "force-dynamic";'],
-  ["src/app/api/contact/route.ts", 'return answer({ status: "unavailable", reason: policyResult.reason }, 503);'],
+  // The route no longer answers one literal per outcome: it maps the closed outcome through one table, so the guard names the
+  // table entry and the single translation that both produce `503` for `unavailable` and nothing else.
+  ["src/app/api/contact/route.ts", "  unavailable: 503,"],
+  ["src/app/api/contact/route.ts", "return answer({ status: result.kind, reason: result.reason }, STATUS_OF[result.kind]);"],
   ["src/app/api/contact/route.ts", '"cache-control": "no-store"'],
-  ["src/app/api/contact/route.ts", 'contentType.toLowerCase().startsWith("application/json")'],
-  ["src/app/api/contact/route.ts", "isUnoContactSubmissionWithinBodyBound(text)"],
-  ["src/app/api/contact/route.ts", "takeToken(callerKey(request))"],
+  // `C3` replaced the prefix test with an exact media-type reader, which is stricter: a `application/json-patch+json`
+  // body is refused rather than accepted by prefix. The guard names the reader and the refusal that consumes it.
+  ["src/app/api/contact/route.ts", "readUnoJsonMediaType(request.headers.get(\"content-type\"))"],
+  ["src/app/api/contact/route.ts", 'if (!mediaType.accepted) return answer({ status: "unsupported-media-type" }, 415);'],
+  ["src/app/api/contact/route.ts", "const verdict = limiter.take(caller.key);"],
+  ["src/app/api/contact/route.ts", 'return answer({ status: "too-many-requests", retryAfterSeconds }, 429, { "retry-after": String(retryAfterSeconds) });'],
+  // `C3`: one bounded body read under a deadline, and one closed `413` for a body that exceeds the declared bound.
+  ["src/app/api/contact/route.ts", 'if (!body.ok) {'],
+  ["src/app/api/contact/route.ts", 'if (body.reason === "too-large") return answer({ status: "too-large" }, 413);'],
+  // One concurrency gate, one release path: a slot is never leaked by a throw, a timeout or a refusal.
+  ["src/app/api/contact/route.ts", "const release = gate.enter();"],
+  ["src/app/api/contact/route.ts", "release();"],
   ["src/app/api/analytics/route.ts", 'if ("refused" in event) return quiet(400);'],
   ["src/app/api/analytics/route.ts", 'return quiet(503)'],
   ["src/adapters/analytics/uno-analytics-forward.ts", "classifyPublicHttpsDestination(url)"],
@@ -55,7 +68,9 @@ const REQUIRED = Object.freeze([
   ["src/components/uno-interaction-island.tsx", 'role="status"'],
   ["src/app/(site)/[...segments]/page.tsx", "readUnoServingPresentationFacts("],
   ["src/app/(site)/[...segments]/page.tsx", "facts.analyticsPath === null ? null : <UnoAnalyticsBeacon"],
-  ["src/components/uno-page-sections.tsx", "contact?.formEnabled === true &&"],
+  // `C2`: the renderer asks the one eligibility answer the endpoint also asks, so a form is live exactly when a submission would
+  // be accepted — a capability's own flag is no longer enough to present it.
+  ["src/components/uno-page-module-bindings.tsx", "contact?.formAuthorized === true;"],
   ["src/config/uno-serving.ts", 'contactDelivery: resolveUnoContactWebhookConfig().status === "configured"'],
 ]);
 

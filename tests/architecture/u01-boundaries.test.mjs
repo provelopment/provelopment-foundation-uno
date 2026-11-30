@@ -182,6 +182,11 @@ export const LEGACY_ADDRESS_MARKERS = Object.freeze([
  */
 export const ADAPTER_AUTHORED_FILES = Object.freeze([
   'src/adapters/efs/uno-confined-source-reader.ts',
+  'src/adapters/booking/uno-external-booking.ts',
+  'src/adapters/booking/uno-none-booking.ts',
+  'src/adapters/maps/uno-google-maps.ts',
+  'src/adapters/maps/uno-none-maps.ts',
+  'src/adapters/actions/uno-actions-declaration.ts',
   'src/adapters/assets/uno-owned-media-reader.ts',
   // `U05`: the contact webhook adapter. It reads server-only environment values and performs one bounded, allowlisted HTTPS
   // request only when an operator configured it; no core contract and no application use case may import it.
@@ -249,6 +254,12 @@ export const CORE_AUTHORED_FILES = Object.freeze([
   'src/core/contact/uno-contact-enablement.ts',
 'src/core/contact/uno-contact-envelope.ts',
   'src/core/contact/uno-contact-message.ts',
+  'src/core/actions/uno-action-config.ts',
+  'src/core/actions/uno-external-destination.ts',
+  'src/core/geo/uno-place-resolution.ts',
+  'src/core/geo/uno-place.ts',
+  'src/core/ports/uno-booking-provider.ts',
+  'src/core/ports/uno-directions-provider.ts',
   'src/core/contact/uno-mail-contract.ts',
 'src/core/contact/uno-contact-protection.ts',
 'src/core/contact/uno-contact-rate-limit.ts',

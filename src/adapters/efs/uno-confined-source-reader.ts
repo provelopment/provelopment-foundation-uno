@@ -713,7 +713,7 @@ function parseBoundedJson(path: string, cap: number): FixedJsonResult {
  * Each `join` below is spelled with literal components for that reason, and `scripts/verify-u07-function-inputs.mjs` fails the build if
  * a consuming bundle does not physically carry the file.
  */
-export type UnoDeclarationFile = "manifest" | "selection" | "presentation" | "deployment-profile";
+export type UnoDeclarationFile = "manifest" | "selection" | "presentation" | "deployment-profile" | "actions";
 
 /** Read one fixed declaration file through a literal, traceable path. */
 /** The same read, reduced to the parsed value or `null`, for a caller that needs no refusal code. */
@@ -730,12 +730,17 @@ export function readUnoDeclarationJson(root: string, kind: UnoDeclarationFile, c
         ? join(root, "deployment", "uno.config.json")
         : kind === "presentation"
           ? join(root, "deployment", "site.config.json")
-          : join(root, "deployment", "uno.deploy.json");
+          : kind === "actions"
+            ? join(root, "deployment", "actions.config.json")
+            : join(root, "deployment", "uno.deploy.json");
   const components: Record<UnoDeclarationFile, readonly string[]> = {
     manifest: ["deployment", "efs", "manifest.json"],
     selection: ["deployment", "uno.config.json"],
     presentation: ["deployment", "site.config.json"],
     "deployment-profile": ["deployment", "uno.deploy.json"],
+    // `F1`: the Site's action and place declaration. Its path is literal for the same reason as every other declaration here: a
+    // hosting platform follows literal components when it decides what a function carries.
+    actions: ["deployment", "actions.config.json"],
   };
   const walkIssue = componentIssue(root, components[kind]);
   if (walkIssue !== null) return { ok: false, code: walkIssue };

@@ -95,10 +95,16 @@ export type UnoMailRefusalReason =
   | "mail:provider-rejected"
   | "mail:rate-limited"
   | "mail:abuse-protection-unavailable"
+  | "mail:protection-contradicted"
   | "mail:redirect-refused"
   | "mail:response-too-large"
   | "mail:timeout"
-  | "mail:transport-error";
+  | "mail:transport-error"
+  /**
+   * `F1`: the provider reported a server-side failure. Documented refusals are classified by status, but a `5xx` cannot say
+   * whether a message was accepted before the failure, so it is reported as ambiguous rather than sent or refused.
+   */
+  | "mail:provider-conflict";
 
 /**
  * One transport outcome.
@@ -114,7 +120,11 @@ export type UnoMailOutcome =
   | { readonly kind: "refused"; readonly reason: UnoMailRefusalReason }
   | {
       readonly kind: "unavailable";
-      readonly reason: "mail:not-configured" | "mail:configuration-invalid" | "mail:abuse-protection-unavailable";
+      readonly reason:
+        | "mail:not-configured"
+        | "mail:configuration-invalid"
+        | "mail:abuse-protection-unavailable"
+        | "mail:protection-contradicted";
     }
   | {
       readonly kind: "ambiguous";
@@ -124,7 +134,12 @@ export type UnoMailOutcome =
         | "mail:response-too-large"
         | "mail:redirect-refused"
         /** The peer answered and then stopped: whether the message was accepted is unknown. */
-        | "mail:incomplete-response";
+        | "mail:incomplete-response"
+        /**
+         * `F1`: a documented server-side failure. The provider cannot say whether an email was accepted before it failed, and
+         * this build keeps no record that would let it find out.
+         */
+        | "mail:provider-unavailable";
     };
 
 /** The port. One call, one outcome, no state. */
