@@ -263,6 +263,8 @@ export const CORE_AUTHORED_FILES = Object.freeze([
   // `F4`: the interface dictionary and the visitor's language preference are pure core, like every other contract in this list.
   'src/core/i18n/uno-dictionary.ts',
   'src/core/i18n/uno-language-preference.ts',
+  // `F5`: the predicate that decides whether a request may record a preference — pure, header-only, no storage of its own.
+  'src/core/i18n/uno-preference-intent.ts',
   'src/core/ports/uno-booking-provider.ts',
   'src/core/ports/uno-directions-provider.ts',
   'src/core/contact/uno-mail-contract.ts',

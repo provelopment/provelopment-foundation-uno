@@ -84,6 +84,9 @@ export const UNO_DICTIONARY_CATALOGUE = Object.freeze({
   "business.timeZone": Object.freeze([]),
   "business.exceptional": Object.freeze([]),
   "business.social": Object.freeze([]),
+  "layout.label": Object.freeze([]),
+  "layout.narrow": Object.freeze([]),
+  "layout.wide": Object.freeze([]),
   "business.closed": Object.freeze([]),
   "error.home": Object.freeze([]),
 } as const);
@@ -326,6 +329,9 @@ export const UNO_DICTIONARY_REFERENCE: UnoDictionary = Object.freeze({
   "business.timeZone": "Time zone",
   "business.exceptional": "Exceptional hours",
   "business.social": "Elsewhere",
+  "layout.label": "Reading width",
+  "layout.narrow": "Narrow",
+  "layout.wide": "Wide",
   "business.closed": "Closed",
   "error.home": "Go to the homepage",
 });

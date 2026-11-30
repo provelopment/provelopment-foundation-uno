@@ -31,7 +31,7 @@ import { readUnoServingSeoFacts } from "../../../config/uno-seo-facts";
 import { readUnoServingDictionary } from "../../../config/uno-dictionaries";
 import { planUnoLanguageOptions } from "../../../application/plan-uno-language-options";
 import { resolveUnoLanguagePreference } from "../../../core/i18n/uno-language-preference";
-import { UnoSiteFooter, UnoSiteHeader, UnoSiteMain } from "../../../components/uno-site-shell";
+import { UnoSiteFooter, UnoSiteFrame, UnoSiteHeader, UnoSiteMain, UnoSiteNavigation } from "../../../components/uno-site-shell";
 import { readUnoServingBrandMark, readUnoServingContactLinks } from "../../../config/uno-shell-facts";
 import { headers } from "next/headers";
 import {
@@ -224,6 +224,12 @@ async function renderPage(
   const routeSuffix = page.identity.routePath === "" ? "" : `/${page.identity.routePath}`;
   const languageChoiceHref = (localeTag: string) => `/uno-language/${localeTag.toLowerCase()}${routeSuffix}`;
 
+  // `F5`: and the address a width link points at. A Site that declares no width offers no width control, because there would be nothing to override.
+  const layoutHrefOf =
+    navigation.status === 'planned' && navigation.plan.layout !== null
+      ? (layout: 'narrow' | 'wide') => `/uno-layout/${layout}${routeSuffix}`
+      : null;
+
   let body: ReactNode;
   if (page.document.kind === 'json') {
     if (page.document.pageDocument === undefined) notFound();
@@ -294,6 +300,15 @@ async function renderPage(
   });
   const structured = structuredData.accepted ? serializeUnoJsonLd(structuredData.nodes) : null;
 
+  // The content column, built once: the navigation mode changes where it sits, never what it is.
+  const content = (
+    <UnoSiteMain layout={navigation.status === 'planned' ? navigation.plan.layout : null}>
+      <h1>{page.document.title}</h1>
+      {page.document.description !== undefined ? <p>{page.document.description}</p> : null}
+      {body}
+    </UnoSiteMain>
+  );
+
   return (
     <>
       {/* `UNO-WO-129 / R01`: the published shell carries the same skip affordance as the demonstration page, so a keyboard
@@ -302,36 +317,53 @@ async function renderPage(
       <a className="uno-skip-link" href="#main">
         {copy["a11y.skipToContent"]}
       </a>
-      {navigation.status === 'planned' ? (
-        <UnoSiteHeader
-          action={navigation.plan.action}
-          ariaLabel={navigation.plan.ariaLabel}
-          brand={navigation.plan.brand}
-          brandMark={brandMark}
-          choiceHrefOf={languageChoiceHref}
+      {/* `F5`: the composed shell. The frame carries the authored composition, so a `sidebar` renders its navigation as a landmark beside the content
+          and a `bar` keeps it in the header — the same document structure at every viewport, with only its placement adapting. */}
+      <UnoSiteFrame
+        layout={navigation.status === 'planned' ? navigation.plan.layout : null}
+        mode={navigation.status === 'planned' ? navigation.plan.mode : null}
+      >
+        {navigation.status === 'planned' ? (
+          <UnoSiteHeader
+            action={navigation.plan.action}
+            ariaLabel={navigation.plan.ariaLabel}
+            brand={navigation.plan.brand}
+            brandMark={brandMark}
+            choiceHrefOf={languageChoiceHref}
+            copy={copy}
+            currentLocaleTag={page.identity.localeTag}
+            currentTheme={null}
+            entries={navigation.plan.entries}
+            languages={languages}
+            mode={navigation.plan.mode}
+            preferredLocaleTag={preferredLocaleTag}
+            theme={navigation.plan.theme}
+            themeHrefOf={themeHrefOf}
+          />
+        ) : null}
+        {navigation.status === 'planned' && navigation.plan.mode === 'sidebar' ? (
+          <div className="uno-frame__body" data-nav="sidebar">
+            <UnoSiteNavigation
+              ariaLabel={navigation.plan.ariaLabel}
+              copy={copy}
+              entries={navigation.plan.entries}
+              variant="sidebar"
+            />
+            {content}
+          </div>
+        ) : (
+          content
+        )}
+        <UnoSiteFooter
+          business={navigation.status === 'planned' ? navigation.plan.business : null}
+          contact={contactLinks}
           copy={copy}
-          currentLocaleTag={page.identity.localeTag}
-          currentTheme={null}
-          entries={navigation.plan.entries}
-          languages={languages}
-          mode={navigation.plan.mode}
-          preferredLocaleTag={preferredLocaleTag}
-          theme={navigation.plan.theme}
-          themeHrefOf={themeHrefOf}
+          footer={navigation.status === 'planned' ? navigation.plan.footer : null}
+          localeTag={page.identity.localeTag}
+          layoutHrefOf={layoutHrefOf}
+          layout={navigation.status === 'planned' ? navigation.plan.layout : null}
         />
-      ) : null}
-      <UnoSiteMain layout={navigation.status === 'planned' ? navigation.plan.layout : null}>
-        <h1>{page.document.title}</h1>
-        {page.document.description !== undefined ? <p>{page.document.description}</p> : null}
-        {body}
-      </UnoSiteMain>
-      <UnoSiteFooter
-        business={navigation.status === 'planned' ? navigation.plan.business : null}
-        contact={contactLinks}
-        copy={copy}
-        footer={navigation.status === 'planned' ? navigation.plan.footer : null}
-        localeTag={page.identity.localeTag}
-      />
+      </UnoSiteFrame>
       {/* `F3`: the structured-data graph of this Page, when the accepted Page can describe itself truthfully. The serializer escapes `<`,
           `>` and `&`, so the payload cannot terminate the element it lives in; the graph names only facts an owner granted to this surface. */}
       {structured === null ? null : (

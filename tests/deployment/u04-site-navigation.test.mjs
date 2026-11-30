@@ -39,8 +39,11 @@ const REQUIRED = Object.freeze([
   // navigation landmarks are document markup, not a script.
   [
     "src/components/uno-site-shell.tsx",
-    '<nav aria-label={ariaLabel ?? copy["nav.primary"]} className="uno-nav">',
+    '<nav aria-label={ariaLabel ?? copy["nav.primary"]} className="uno-nav" data-variant={variant}>',
   ],
+  // `F5`: the sidebar is a real shell region, so the frame is the thing that decides where the landmark lives.
+  ["src/components/uno-site-shell.tsx", 'data-nav={mode ?? "bar"}'],
+  ["src/app/(site)/[...segments]/page.tsx", '<div className="uno-frame__body" data-nav="sidebar">'],
   ["src/components/uno-site-shell.tsx", 'aria-current={entry.current ? "page" : undefined}'],
   // `F4`: an authored label wins; with none, the served locale's dictionary names the landmark, so the shell never hardcodes English.
   ["src/app/(site)/[...segments]/page.tsx", "ariaLabel={navigation.plan.ariaLabel}"],

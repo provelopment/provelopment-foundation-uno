@@ -77,6 +77,7 @@ const nextConfig: NextConfig = {
     // needs the same declarations in its own bundle.
     '/uno-language/[...target]': UNO_DEPLOYMENT_INPUTS,
     '/uno-theme/[...target]': UNO_DEPLOYMENT_INPUTS,
+    '/uno-layout/[...target]': UNO_DEPLOYMENT_INPUTS,
     '/uno-media/[...segments]': [...UNO_DEPLOYMENT_INPUTS, ...UNO_MEDIA_ZONE_INPUTS],
   },
 };

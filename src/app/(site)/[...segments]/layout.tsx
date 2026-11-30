@@ -29,8 +29,11 @@ import { planUnoServingLanguageEntry } from '../../../config/uno-language-entry'
 import { resolveUnoServingRequest, type UnoServingDecision } from '../../../config/uno-serving';
 import { UNO_LANGUAGE_COOKIE, resolveUnoLanguagePreference } from '../../../core/i18n/uno-language-preference';
 
-/** The one cookie the shell reads for the colour scheme. Written only by `src/app/uno-theme/[...target]/route.ts`. */
+/** The cookie the shell reads for the colour scheme. Written only by `src/app/uno-theme/[...target]/route.ts`. */
 const UNO_THEME_COOKIE = 'uno-theme';
+
+/** The cookie the shell reads for the visitor's own reading width. Written only by `src/app/uno-layout/[...target]/route.ts`. */
+const UNO_LAYOUT_COOKIE = 'uno-layout';
 
 /** The `lang` attribute value: the authored tag itself, or the neutral `en` a refusal already names. */
 function logicalLang(tag: string): string {
@@ -123,9 +126,12 @@ export default async function SiteLayout({
   // unrecognised value means "no override", which is the stylesheet's own `prefers-color-scheme` default.
   const storedTheme = (await cookies()).get(UNO_THEME_COOKIE)?.value;
   const theme = storedTheme === 'light' || storedTheme === 'dark' ? storedTheme : null;
+  // The visitor's reading width. An absent or unrecognised value is no override, and the Site's own declaration applies.
+  const storedLayout = (await cookies()).get(UNO_LAYOUT_COOKIE)?.value;
+  const layout = storedLayout === 'narrow' || storedLayout === 'wide' ? storedLayout : null;
 
   return (
-    <html data-theme={theme ?? undefined} lang={logicalLang(lang)}>
+    <html data-layout={layout ?? undefined} data-theme={theme ?? undefined} lang={logicalLang(lang)}>
       <body>{children}</body>
     </html>
   );

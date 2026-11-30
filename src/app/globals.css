@@ -358,24 +358,93 @@ ol {
   text-decoration: none;
 }
 
-/* --- Modes, controls, body widths and the footer (`F5`) --------------------------- */
+/* --- The shell frame: navigation mode, content width and the footer (`F5`) ------------------------
 
-/* The navigation mode is authored and preserved at every width: `sidebar` is a vertical rail in the shell header, `bar` is a wrapping row.
-   Nothing swaps one for the other at a breakpoint — the rail narrows its gap and keeps its direction, the bar wraps its items. */
-.uno-header[data-nav="sidebar"] .uno-header__row {
-  align-items: flex-start;
-  row-gap: 0.35rem;
+   THE MODE IS THE ARCHITECTURE, THE WIDTH IS THE MEASURE. `data-nav` says which navigation region the document has; `data-layout` says how wide the
+   reading column is. They are independent: a Site may pair a sidebar with a narrow column or a bar with a wide one, and neither value ever changes the
+   other.
+
+   THE MODE SURVIVES EVERY WIDTH. A `sidebar` renders its navigation as a landmark in its own grid column beside the content; where there is no room for
+   a column the same landmark sits above the content and stays vertical. It never becomes a header row, and a `bar` never becomes a rail: the adaptive
+   step moves the region, it does not replace it. */
+
+.uno-frame {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100vh;
 }
 
-.uno-header[data-nav="sidebar"] .uno-nav {
-  flex: 1 1 auto;
+.uno-frame__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem 2.5rem;
+  align-items: start;
+  inline-size: 100%;
 }
 
-.uno-header[data-nav="sidebar"] .uno-nav__list {
+/* One column until there is genuinely room for two: below this the sidebar is the first region of the content flow, still a landmark, still vertical. */
+@media (min-width: 56rem) {
+  .uno-frame__body[data-nav="sidebar"] {
+    grid-template-columns: minmax(11rem, 15rem) minmax(0, 1fr);
+    padding-block-start: 1.5rem;
+  }
+}
+
+.uno-nav[data-variant="sidebar"] {
+  inline-size: 100%;
+  padding-block: 0.5rem 1rem;
+  border-block-end: 1px solid var(--uno-border);
+}
+
+.uno-nav[data-variant="sidebar"] .uno-nav__list {
   flex-direction: column;
   align-items: flex-start;
-  gap: 0.1rem;
+  gap: 0.15rem;
 }
+
+@media (min-width: 56rem) {
+  .uno-nav[data-variant="sidebar"] {
+    position: sticky;
+    inset-block-start: 1rem;
+    padding: 0.75rem 0.75rem 0.75rem 0;
+    border-block-end: 0;
+    border-inline-end: 1px solid var(--uno-border);
+  }
+}
+
+.uno-nav[data-variant="sidebar"] a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding-inline: 0.5rem;
+  border-radius: var(--uno-radius);
+}
+
+.uno-nav[data-variant="sidebar"] a[aria-current="page"] {
+  background-color: var(--uno-accent-soft);
+  color: var(--uno-foreground);
+  font-weight: 600;
+}
+
+/* The visitor's own width wins over the Site's declaration, without the document having to know which one it is honouring. */
+html[data-layout="narrow"] .uno-wide,
+html[data-layout="narrow"] main.uno-wide {
+  max-inline-size: calc(var(--uno-measure) + 6rem);
+}
+
+html[data-layout="wide"] .uno-narrow,
+html[data-layout="wide"] main.uno-narrow {
+  max-inline-size: 78rem;
+}
+
+.uno-layout__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.9rem;
+  padding: 0;
+  list-style: none;
+}
+
 
 /* A control group: the primary action, the colour scheme and the language list share one row and wrap together. */
 .uno-header__controls {

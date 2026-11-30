@@ -450,6 +450,8 @@ test('the next config scopes its includes to the routes that read the declaratio
     "/sitemap.xml",
     // `F5`: the one address that records an explicit language choice plans the same discovery, so it needs the same declarations in its own bundle.
     "/uno-language/[...target]",
+    // `F5`: the width preference re-validates its return path the same way the colour-scheme address does.
+    "/uno-layout/[...target]",
     "/uno-media/[...segments]",
     // `F5`: the colour-scheme address re-validates the address it returns to, so it makes the same serving decision.
     "/uno-theme/[...target]",

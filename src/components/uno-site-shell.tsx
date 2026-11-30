@@ -111,7 +111,62 @@ function ThemeControl({
   );
 }
 
-/** The header landmark: brand, navigation in its authored mode, the primary action, and the two controls. */
+/** One navigation landmark: the same entries, whichever composition the Site authored. */
+export function UnoSiteNavigation({
+  ariaLabel,
+  copy,
+  entries,
+  variant,
+}: {
+  readonly ariaLabel?: string;
+  readonly copy: UnoDictionary;
+  readonly entries: readonly UnoSiteNavigationEntry[];
+  /** `bar` is a wrapping row inside the header; `sidebar` is its own landmark beside the content. */
+  readonly variant: "bar" | "sidebar";
+}) {
+  return (
+    <nav aria-label={ariaLabel ?? copy["nav.primary"]} className="uno-nav" data-variant={variant}>
+      <ul className="uno-nav__list">
+        {entries.map((entry) => (
+          <li key={entry.pageId}>
+            <a aria-current={entry.current ? "page" : undefined} href={entry.href}>
+              {entry.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+/**
+ * The shell frame: header, an optional navigation region, the content column and the footer.
+ *
+ * `F5`: the composition is a layout decision the Site authored, and it survives every viewport width. A `sidebar` renders its navigation as a landmark
+ * **beside** the content — below the header, in its own grid column where there is room for one, above the content where there is not — rather than as a
+ * vertical list tucked inside the header, which was only ever a row that happened to be tall. A `bar` keeps its navigation inside the header. Neither
+ * becomes the other at a breakpoint.
+ *
+ * The frame also carries the content width, which is a *separate* declaration: `narrow` and `wide` are reading widths, and a Site may pair either of them
+ * with either navigation mode.
+ */
+export function UnoSiteFrame({
+  children,
+  layout,
+  mode,
+}: {
+  readonly children: ReactNode;
+  readonly layout: UnoLayout | null;
+  readonly mode: "bar" | "sidebar" | null;
+}) {
+  return (
+    <div className="uno-frame" data-layout={layout ?? "narrow"} data-nav={mode ?? "bar"}>
+      {children}
+    </div>
+  );
+}
+
+/** The header landmark: brand, the primary action, and the two controls. The navigation joins it only in `bar` mode. */
 export function UnoSiteHeader({
   action,
   ariaLabel,
@@ -132,17 +187,8 @@ export function UnoSiteHeader({
     <header className="uno-header" data-nav={mode ?? "bar"} data-theme={theme ?? undefined}>
       <div className="uno-shell uno-header__row">
         {brand === null ? null : <Brand brand={brand} mark={brandMark} />}
-        <nav aria-label={ariaLabel ?? copy["nav.primary"]} className="uno-nav">
-          <ul className="uno-nav__list">
-            {entries.map((entry) => (
-              <li key={entry.pageId}>
-                <a aria-current={entry.current ? "page" : undefined} href={entry.href}>
-                  {entry.label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        {/* In `bar` mode the navigation belongs to the header row; in `sidebar` mode the frame renders it as its own region. */}
+        {mode === "sidebar" ? null : <UnoSiteNavigation ariaLabel={ariaLabel} copy={copy} entries={entries} variant="bar" />}
         <div className="uno-header__controls">
           {action === null ? null : (
             <a className="uno-header__action" href={action.href}>
@@ -316,12 +362,18 @@ export function UnoSiteFooter({
   contact,
   copy,
   footer,
+  layout,
+  layoutHrefOf,
   localeTag,
 }: {
   readonly business: UnoBusiness | null;
   readonly contact: readonly UnoSiteContactFact[];
   readonly copy: UnoDictionary;
   readonly footer: UnoSiteFooterPlan | null;
+  /** The width the Site declared, or `null` when it declared none. */
+  readonly layout: UnoLayout | null;
+  /** The one address that records a visitor's own width, or `null` when this Site declared none to override. */
+  readonly layoutHrefOf: ((layout: UnoLayout) => string) | null;
   readonly localeTag: string;
 }) {
   const hasFacts = contact.length > 0;
@@ -329,7 +381,8 @@ export function UnoSiteFooter({
   const navigation = footer?.navigation ?? null;
   const legal = footer?.legal ?? null;
   const showsFacts = footer?.contact === true && hasFacts;
-  if (navigation === null && legal === null && !showsFacts && business === null) return null;
+  const showsLayout = layoutHrefOf !== null && layout !== null;
+  if (navigation === null && legal === null && !showsFacts && business === null && !showsLayout) return null;
 
   return (
     <footer className="uno-footer">
@@ -349,6 +402,26 @@ export function UnoSiteFooter({
             </ul>
           </section>
         ) : null}
+        {layoutHrefOf === null || layout === null ? null : (
+          // A reading width is the visitor's own comfort, so it is offered beside the other display preferences rather than in the header: the
+          // navigation composition stays the Site's decision, and only the column width is theirs to widen.
+          <nav aria-label={copy["layout.label"]} className="uno-layout">
+            <ul className="uno-layout__list">
+              {(
+                [
+                  { value: "narrow", label: copy["layout.narrow"] },
+                  { value: "wide", label: copy["layout.wide"] },
+                ] as const
+              ).map((option) => (
+                <li key={option.value}>
+                  <a href={layoutHrefOf(option.value)} rel="nofollow">
+                    {option.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
         {business === null ? null : <BusinessPanel business={business} copy={copy} localeTag={localeTag} />}
       </div>
     </footer>

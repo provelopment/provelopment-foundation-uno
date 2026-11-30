@@ -194,12 +194,12 @@ export function planUnoSiteNavigation(input: UnoSiteNavigationInput): UnoSiteNav
     });
   };
 
-  // `F5`: the primary action is independent placement, not a second copy of the navigation. A Page already listed in the navigation is not repeated as
-  // an action, so no two interactive controls on one surface lead to the same destination.
+  // `F5`: the primary action is **independently positioned**, not a second navigation entry — an operator who wants the Page they consider primary to
+  // be reachable from the header as well as from the navigation says so, and the two controls are distinguishable by role and by name. Suppressing it
+  // whenever the navigation happened to contain the same destination silently overruled that decision, and left a Site with no action at all in the
+  // ordinary case where its primary destination is also its first navigation item.
   const actionPageId = declared.shell.primaryActionPageId;
-  const actionCandidate = actionPageId === null ? null : linkOf(actionPageId, Object.freeze({}));
-  const action =
-    actionCandidate !== null && !entries.some((entry) => entry.pageId === actionCandidate.pageId) ? actionCandidate : null;
+  const action = actionPageId === null ? null : linkOf(actionPageId, Object.freeze({}));
 
   const footerDeclaration = declared.shell.footer;
   const footer =

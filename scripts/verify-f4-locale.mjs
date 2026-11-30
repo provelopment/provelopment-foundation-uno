@@ -187,7 +187,10 @@ const GERMAN = {
   "business.timeZone": "Zeitzone",
   "business.exceptional": "Sonderöffnungszeiten",
   "business.social": "Anderswo",
-  "business.closed": "Geschlossen",  "error.home": "Zur Startseite",
+  "business.closed": "Geschlossen",
+  "layout.label": "Lesebreite",
+  "layout.narrow": "Schmal",
+  "layout.wide": "Breit",  "error.home": "Zur Startseite",
 };
 
 /** The German About representation the fixture installs. */

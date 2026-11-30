@@ -41,6 +41,7 @@ const EXCLUDED_PREFIXES: readonly string[] = Object.freeze([
   // own refusal, so the responder must not stand in front of it — exactly as `/api` and `/og` are not.
   '/uno-language',
   '/uno-theme',
+  '/uno-layout',
 ]);
 
 /** The exact paths this responder must never intercept. */

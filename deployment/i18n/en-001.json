@@ -55,5 +55,8 @@
   "business.timeZone": "Time zone",
   "business.exceptional": "Exceptional hours",
   "business.social": "Elsewhere",
-  "business.closed": "Closed"
+  "business.closed": "Closed",
+  "layout.label": "Reading width",
+  "layout.narrow": "Narrow",
+  "layout.wide": "Wide"
 }
