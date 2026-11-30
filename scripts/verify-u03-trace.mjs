@@ -147,6 +147,10 @@ function isAllowedProjectEntry(path) {
 /** Classify one project-relative entry against the bounded allowlist, or `null` when it is bounded. */
 function classify(rawPath) {
   const path = rawPath.startsWith("./") ? rawPath.slice(2) : rawPath;
+  // `F5`: the branding zone is the one public directory a correct trace must name. The shell renders `/brand/<name>` and the image
+  // optimiser reads that authored source file at request time, so a deployment that dropped it would break every Page's header. The exception is
+  // one exact directory and nothing else: `public/`, and every other file an operator keeps there, stays outside the build.
+  if (path.startsWith("public/brand/")) return null;
   if (FORBIDDEN_PROJECT_PREFIXES.some((prefix) => path.startsWith(prefix))) return "trace:private-path";
   if (FORBIDDEN_PROJECT_FILES.includes(path)) return "trace:forbidden-path";
   if (!isAllowedProjectEntry(path)) return "trace:unexpected-project-path";
