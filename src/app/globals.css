@@ -437,6 +437,53 @@ html[data-layout="wide"] main.uno-narrow {
   max-inline-size: 78rem;
 }
 
+/* --- Submissions that look like choices (`F5`) ---------------------------------
+
+   A preference is state, so each choice is a `<form method="post">` with a submit button rather than a link a prefetcher could follow. These rules make a
+   button indistinguishable from the link it replaced: same box, same type, same focus ring, no default chrome. The form itself is a wrapper with no
+   layout of its own, so the row geometry is unchanged. */
+
+.uno-language__form,
+.uno-theme__form,
+.uno-layout__form {
+  display: contents;
+  margin: 0;
+}
+
+.uno-language__link,
+.uno-theme__link,
+.uno-layout__link {
+  appearance: none;
+  border: 0;
+  margin: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  text-align: start;
+}
+
+.uno-language__link:focus-visible,
+.uno-theme__link:focus-visible,
+.uno-layout__link:focus-visible {
+  outline: var(--uno-focus-ring-width, 3px) solid var(--uno-focus);
+  outline-offset: 2px;
+}
+
+.uno-layout__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding-inline: 0.35rem;
+  border-radius: var(--uno-radius);
+  color: var(--uno-muted);
+  font-size: 0.9rem;
+}
+
+.uno-layout__link:hover {
+  background-color: var(--uno-surface-strong);
+  color: var(--uno-foreground);
+}
+
 .uno-business__locations {
   display: grid;
   gap: 0.75rem;

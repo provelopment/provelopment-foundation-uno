@@ -12,6 +12,9 @@
  * PRESENTATION, NOT SUBSTITUTION. The navigation mode is a data attribute, not a different architecture per width: a `sidebar` stays a vertical list at
  * every viewport and only its placement adapts, and a `bar` stays a horizontal row that wraps.
  *
+ * PREFERENCES ARE SUBMITTED, NEVER CRAWLED. The language, scheme and width controls are `<form method="post">` submissions, because a preference is
+ * state: a link a prefetcher or a crawler could follow must never record one. They need no script and carry no storage of their own.
+ *
  * FALLBACKS ARE SILENT AND HONEST. A branding asset the reader could not find renders the wordmark instead of a broken image; a Site with no footer
  * renders no footer landmark; business information exists only as authored.
  */
@@ -77,7 +80,7 @@ function Brand({ brand, mark }: { readonly brand: UnoSiteNavigationBrand; readon
   );
 }
 
-/** The colour-scheme control: three plain links, one marked, rendered only where the Site left the scheme to the visitor. */
+/** The colour-scheme control: three submissions, one marked, rendered only where the Site left the scheme to the visitor. */
 function ThemeControl({
   copy,
   currentTheme,
@@ -97,14 +100,17 @@ function ThemeControl({
       <ul className="uno-theme__list">
         {options.map((option) => (
           <li key={option.value}>
-            <a
-              aria-current={currentTheme === option.value ? "true" : undefined}
-              className="uno-theme__link"
-              href={themeHrefOf(option.value)}
-              rel="nofollow"
-            >
-              {option.label}
-            </a>
+            {/* A scheme is a preference, which is state: it is submitted, never merely followed. The form works without JavaScript and cannot be
+                triggered by a prefetch or a crawl of a link. */}
+            <form action={themeHrefOf(option.value)} className="uno-theme__form" method="post" rel="nofollow">
+              <button
+                aria-current={currentTheme === option.value ? "true" : undefined}
+                className="uno-theme__link"
+                type="submit"
+              >
+                {option.label}
+              </button>
+            </form>
           </li>
         ))}
       </ul>
@@ -452,9 +458,12 @@ export function UnoSiteFooter({
                 ] as const
               ).map((option) => (
                 <li key={option.value}>
-                  <a href={layoutHrefOf(option.value)} rel="nofollow">
-                    {option.label}
-                  </a>
+                  {/* A reading width is a preference like the scheme: submitted, never merely followed. */}
+                  <form action={layoutHrefOf(option.value)} className="uno-layout__form" method="post" rel="nofollow">
+                    <button className="uno-layout__link" type="submit">
+                      {option.label}
+                    </button>
+                  </form>
                 </li>
               ))}
             </ul>

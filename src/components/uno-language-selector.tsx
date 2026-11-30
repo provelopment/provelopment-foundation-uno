@@ -56,18 +56,25 @@ export function UnoLanguageSelector({
           const preferred = !current && entry.localeTag === preferredLocaleTag;
           return (
             <li className="uno-language__item" key={entry.localeTag}>
-              <a
-                aria-current={current ? "true" : undefined}
-                className="uno-language__link"
-                data-uno-preferred={preferred ? "true" : undefined}
-                href={current ? entry.href : choiceHrefOf(entry.localeTag)}
-                rel={current ? undefined : "nofollow"}
-                hrefLang={entry.localeTag}
-                lang={entry.localeTag}
-                {...(current ? {} : { "data-uno-language-choice": entry.localeTag })}
-              >
-                {entry.name}
-              </a>
+              {current ? (
+                // The representation being read is a statement, not a choice: it marks itself and offers nothing to submit.
+                <a aria-current="true" className="uno-language__link" href={entry.href} hrefLang={entry.localeTag} lang={entry.localeTag}>
+                  {entry.name}
+                </a>
+              ) : (
+                // Every other representation is one POST away. Reading the address with GET changes nothing.
+                <form action={choiceHrefOf(entry.localeTag)} className="uno-language__form" method="post" rel="nofollow">
+                  <button
+                    className="uno-language__link"
+                    data-uno-language-choice={entry.localeTag}
+                    data-uno-preferred={preferred ? "true" : undefined}
+                    lang={entry.localeTag}
+                    type="submit"
+                  >
+                    {entry.name}
+                  </button>
+                </form>
+              )}
               {current ? <span className="uno-language__current">{copy["language.current"]}</span> : null}
               {preferred ? <span className="uno-language__preferred">{copy["language.preferred"]}</span> : null}
             </li>

@@ -126,6 +126,24 @@ async function startServer(port) {
   }
 }
 
+/** One raw POST: the method a preference form submits with. */
+function rawPost(port, path, headers = {}) {
+  return new Promise((done, fail) => {
+    const request = httpRequest(
+      { host: HOST, port, path, method: "POST", headers: { host: AUTHORITY, ...headers } },
+      (response) => {
+        let text = "";
+        response.setEncoding("utf8");
+        response.on("data", (chunk) => (text += chunk));
+        response.on("end", () => done({ status: response.statusCode, headers: response.headers, text }));
+      },
+    );
+    request.on("error", fail);
+    request.setTimeout(20_000, () => request.destroy(new Error("timeout")));
+    request.end();
+  });
+}
+
 /** The `Set-Cookie` value a response carried, reduced to `name=value`, or `null`. */
 function cookieOf(response) {
   const header = response.headers["set-cookie"];
@@ -151,6 +169,21 @@ function locationOf(response) {
 function attrOf(tag, name) {
   const match = new RegExp(`\\s${name}\\s*=\\s*"([^"]*)"`, "iu").exec(tag);
   return match === null ? null : match[1];
+}
+
+/** The form whose body carries `marker`, or `null`. The marker is on the control the visitor presses; the destination is the form's own. */
+function formOf(html, marker) {
+  for (const [whole] of html.matchAll(/<form[^>]*>[\s\S]*?<\/form>/gu)) {
+    if (whole.includes(marker)) return whole.slice(0, whole.indexOf(">") + 1);
+  }
+  return null;
+}
+
+/** Every form in `html` whose action names one of `prefixes`, as tags. */
+function formsTargeting(html, prefixes) {
+  return [...html.matchAll(/<form[^>]*>/gu)]
+    .map((match) => match[0])
+    .filter((tag) => prefixes.some((prefix) => (attrOf(tag, "action") ?? "").startsWith(prefix)));
 }
 
 /** The one tag in `html` that carries `marker`, or `null`. */
@@ -189,9 +222,29 @@ async function checkStarter(port) {
   check("F5_BRANDING the brand name is the Site's authored name", header.includes("Foundation Uno"));
 
   check("F5_SHELL the colour-scheme control offers exactly three options", (header.match(/class="uno-theme__link"/gu) ?? []).length === 3);
-  check("F5_SHELL every scheme option is the recording address", header.includes('href="/uno-theme/light"') && header.includes('href="/uno-theme/dark"') && header.includes('href="/uno-theme/auto"'));
-  check("F5_SHELL the width control is offered in the footer", /class="uno-layout"[\s\S]*href="\/uno-layout\/wide"/u.test(footer));
-  check("F5_SHELL the preference links are not offered to a crawler", (html.match(/href="\/uno-(theme|layout)\/[^"]+" rel="nofollow"/gu) ?? []).length === 5);
+  const themeForms = formsTargeting(header, ["/uno-theme/"]);
+  check(
+    "F5_SHELL every scheme option is a submission to the recording address",
+    ["light", "dark", "auto"].every((value) => themeForms.some((tag) => attrOf(tag, "action") === `/uno-theme/${value}`)),
+    JSON.stringify(themeForms.map((tag) => attrOf(tag, "action"))),
+  );
+  check(
+    "F5_SHELL every scheme option is submitted rather than followed",
+    themeForms.length === 3 && themeForms.every((tag) => (attrOf(tag, "method") ?? "").toLowerCase() === "post"),
+  );
+  const widthForms = formsTargeting(footer, ["/uno-layout/"]);
+  check(
+    "F5_SHELL the width control is offered in the footer",
+    ["narrow", "wide"].every((value) => widthForms.some((tag) => attrOf(tag, "action") === `/uno-layout/${value}`)),
+    JSON.stringify(widthForms.map((tag) => attrOf(tag, "action"))),
+  );
+  check("F5_SHELL the width control is submitted rather than followed", widthForms.every((tag) => (attrOf(tag, "method") ?? "").toLowerCase() === "post"));
+  const preferenceForms = formsTargeting(html, ["/uno-theme/", "/uno-layout/", "/uno-language/"]);
+  check(
+    "F5_SHELL no preference form is offered to a crawler as a destination",
+    preferenceForms.length === 5 && preferenceForms.every((tag) => (attrOf(tag, "rel") ?? "").split(/\s+/u).includes("nofollow")),
+    `${preferenceForms.length}`,
+  );
 
   check("F5_FOOTER the footer landmark is rendered", footer.length > 0);
   check("F5_FOOTER the footer navigation keeps its dictionary name", /<nav aria-label="Footer" class="uno-footer__nav">/u.test(footer));
@@ -205,37 +258,56 @@ async function checkStarter(port) {
   check("F5_BUSINESS no business information is invented", !footer.includes("Opening hours") && !footer.includes("Organization"));
 }
 
-/** Phase 2: the three preference addresses and the locale-less entry. */
+/**
+ * Phase 2: the three preference addresses and the locale-less entry.
+ *
+ * A preference is **state**, so the addresses only answer `POST`: a `GET` must be safe, and a link a prefetcher, a prerenderer or a crawler follows must
+ * never decide a visitor's language. Every assertion below is about that boundary as much as about the destination.
+ */
 async function checkPreferences(port) {
-  const chosen = await rawGet(port, "/uno-language/en-001/about", DELIBERATE);
-  check("F5_CHOICE a deliberate choice answers a temporary redirect", chosen.status === 303, String(chosen.status));
+  const chosen = await rawPost(port, "/uno-language/en-001/about", DELIBERATE);
+  check("F5_CHOICE a submitted choice answers a temporary redirect", chosen.status === 303, String(chosen.status));
   check("F5_CHOICE it lands on the canonical path of that representation", locationOf(chosen) === "/en-001/about", String(locationOf(chosen)));
   check("F5_CHOICE it records exactly one first-party cookie", cookieOf(chosen) === "uno-language=en-001", String(cookieOf(chosen)));
   check("F5_CHOICE the answer is never cached", chosen.headers["cache-control"] === "no-store");
   check("F5_CHOICE the answer is never indexed", String(chosen.headers["x-robots-tag"] ?? "").includes("noindex"));
 
+  // Reading the address with the web's safe method must change nothing at all — no destination, no cookie.
+  for (const [label, headers] of [
+    ["a plain GET", {}],
+    ["a crawler GET", { "sec-fetch-site": "none", "sec-fetch-mode": "navigate", "sec-fetch-dest": "document" }],
+    ["a prefetch GET", { ...DELIBERATE, "sec-purpose": "prefetch" }],
+  ]) {
+    const response = await rawGet(port, "/uno-language/en-001/about", headers);
+    check(`F5_CHOICE ${label} is refused as a state change`, response.status === 405, String(response.status));
+    check(`F5_CHOICE ${label} names the method that may change it`, String(response.headers.allow ?? "") === "POST", String(response.headers.allow));
+    check(`F5_CHOICE ${label} records no preference`, cookieOf(response) === null, String(cookieOf(response)));
+  }
+
+  // A submission that is not a deliberate same-origin navigation records nothing, whatever its destination.
   for (const [label, headers] of [
     ["a prefetch", { ...DELIBERATE, "sec-purpose": "prefetch" }],
     ["a prerender", { ...DELIBERATE, "sec-purpose": "prerender" }],
-    ["a crawler", { "sec-fetch-site": "none", "sec-fetch-mode": "navigate", "sec-fetch-dest": "document" }],
     ["a foreign origin", { ...DELIBERATE, "sec-fetch-site": "cross-site" }],
-    ["a script navigation", { ...DELIBERATE, "sec-fetch-user": "?0" }],
-    ["an RSC payload", { ...DELIBERATE, "sec-fetch-mode": "cors", "sec-fetch-dest": "empty" }],
+    ["a sibling origin", { ...DELIBERATE, "sec-fetch-site": "same-site" }],
+    ["a framed submission", { ...DELIBERATE, "sec-fetch-dest": "iframe" }],
   ]) {
-    const response = await rawGet(port, "/uno-language/en-001/about", headers);
-    check(`F5_CHOICE ${label} still reaches the destination`, response.status === 303 && locationOf(response) === "/en-001/about", `${response.status} ${locationOf(response)}`);
+    const response = await rawPost(port, "/uno-language/en-001/about", headers);
     check(`F5_CHOICE ${label} records no preference`, cookieOf(response) === null, String(cookieOf(response)));
   }
-  const plain = await rawGet(port, "/uno-language/en-001/about");
-  check("F5_CHOICE a client without fetch metadata records the choice", cookieOf(plain) === "uno-language=en-001", String(cookieOf(plain)));
+  // A client that sends no fetch metadata at all is a client that submitted the form: absence is unknown, not suspicious.
+  const plain = await rawPost(port, "/uno-language/en-001/about");
+  check("F5_CHOICE a submission without fetch metadata records the choice", cookieOf(plain) === "uno-language=en-001", String(cookieOf(plain)));
 
-  const theme = await rawGet(port, "/uno-theme/dark/en-001", DELIBERATE);
-  check("F5_THEME a deliberate scheme choice records it", theme.status === 303 && cookieOf(theme) === "uno-theme=dark", `${theme.status} ${cookieOf(theme)}`);
+  const theme = await rawPost(port, "/uno-theme/dark/en-001", DELIBERATE);
+  check("F5_THEME a submitted scheme choice records it", theme.status === 303 && cookieOf(theme) === "uno-theme=dark", `${theme.status} ${cookieOf(theme)}`);
   check("F5_THEME it returns to the Page it was given", locationOf(theme) === "/en-001");
-  check("F5_THEME a prefetched scheme choice records nothing", cookieOf(await rawGet(port, "/uno-theme/dark/en-001", { ...DELIBERATE, "sec-purpose": "prefetch" })) === null);
-  const width = await rawGet(port, "/uno-layout/wide/en-001/about", DELIBERATE);
-  check("F5_WIDTH a deliberate width choice records it", width.status === 303 && cookieOf(width) === "uno-layout=wide", `${width.status} ${cookieOf(width)}`);
+  check("F5_THEME a prefetched scheme submission records nothing", cookieOf(await rawPost(port, "/uno-theme/dark/en-001", { ...DELIBERATE, "sec-purpose": "prefetch" })) === null);
+  check("F5_THEME a GET on the scheme address is refused as a state change", (await rawGet(port, "/uno-theme/dark/en-001")).status === 405);
+  const width = await rawPost(port, "/uno-layout/wide/en-001/about", DELIBERATE);
+  check("F5_WIDTH a submitted width choice records it", width.status === 303 && cookieOf(width) === "uno-layout=wide", `${width.status} ${cookieOf(width)}`);
   check("F5_WIDTH it returns to the Page it was given", locationOf(width) === "/en-001/about");
+  check("F5_WIDTH a GET on the width address is refused as a state change", (await rawGet(port, "/uno-layout/wide/en-001/about")).status === 405);
 
   for (const [label, path] of [
     ["a locale this Page is not published in", "/uno-language/de-ch/about"],
@@ -244,11 +316,14 @@ async function checkPreferences(port) {
     ["an unknown scheme", "/uno-theme/neon/en-001"],
     ["an unknown width", "/uno-layout/huge/en-001"],
   ]) {
-    const response = await rawGet(port, path, DELIBERATE);
+    const response = await rawPost(port, path, DELIBERATE);
     check(`F5_REFUSAL ${label} is refused`, response.status === 404, String(response.status));
     check(`F5_REFUSAL the refusal of ${label} records nothing`, cookieOf(response) === null);
   }
+}
 
+/** Phase 2b: the locale-less entry, and the preference the document states without letting a Page read a cookie. */
+async function checkEntry(port) {
   const entry = await rawGet(port, "/about");
   check("F5_ENTRY a locale-less Page path is entered", entry.status === 307, String(entry.status));
   check("F5_ENTRY it lands on the declared default representation", locationOf(entry) === "/en-001/about", String(locationOf(entry)));
@@ -393,18 +468,24 @@ async function checkFixture(port) {
     header.includes('class="uno-header__action"') && /<li><a[^>]*href="\/en-001\/about"/u.test(html),
   );
   check("F5_FIXTURE the dictionary names the landmark when the Site authors none", /<nav aria-label="Primary" class="uno-nav" data-variant="sidebar">/u.test(html));
-  const choiceTag = tagWith(html, 'data-uno-language-choice="de-CH"');
-  check("F5_FIXTURE the language control records the choice for this Page", choiceTag !== null);
-  check("F5_FIXTURE the choice names the German representation of this Page", (attrOf(choiceTag ?? "", "href") ?? attrOf(choiceTag ?? "", "action")) === "/uno-language/de-ch/about", String(choiceTag));
+  const choiceButton = tagWith(html, 'data-uno-language-choice="de-CH"');
+  const choiceForm = formOf(html, 'data-uno-language-choice="de-CH"');
+  check("F5_FIXTURE the language control records the choice for this Page", choiceButton !== null && choiceForm !== null);
+  check(
+    "F5_FIXTURE the choice names the German representation of this Page",
+    attrOf(choiceForm ?? "", "action") === "/uno-language/de-ch/about",
+    String(attrOf(choiceForm ?? "", "action")),
+  );
+  check("F5_FIXTURE the choice is a submission", (attrOf(choiceForm ?? "", "method") ?? "").toLowerCase() === "post");
   check(
     "F5_FIXTURE the choice states its destination language",
-    String(attrOf(choiceTag ?? "", "hreflang") ?? attrOf(choiceTag ?? "", "lang") ?? "").toLowerCase() === "de-ch",
-    String(choiceTag),
+    String(attrOf(choiceButton ?? "", "lang") ?? "").toLowerCase() === "de-ch",
+    String(attrOf(choiceButton ?? "", "lang")),
   );
   check(
     "F5_FIXTURE the choice is not offered to a crawler as a destination",
-    (attrOf(choiceTag ?? "", "rel") ?? "").split(/\s+/u).includes("nofollow"),
-    String(attrOf(choiceTag ?? "", "rel")),
+    (attrOf(choiceForm ?? "", "rel") ?? "").split(/\s+/u).includes("nofollow"),
+    String(attrOf(choiceForm ?? "", "rel")),
   );
 
   check("F5_FIXTURE the business panel is present", footer.includes('id="uno-business-heading"'));
@@ -435,7 +516,7 @@ async function checkGerman(port) {
   check("F5_LOCALE the German Page uses the German dictionary", html.includes("Zum Hauptinhalt springen"));
   check("F5_LOCALE the German Page labels the business panel in German", html.includes("Öffnungszeiten") && html.includes("Standorte"));
   check("F5_LOCALE the German Page states the closure in German", html.includes("Geschlossen"));
-  check("F5_LOCALE the German Page offers the English representation", html.includes('href="/uno-language/en-001/about"'));
+  check("F5_LOCALE the German Page offers the English representation", formsTargeting(html, ["/uno-language/en-001/about"]).length === 1);
 
   check("F5_PRECEDENCE a saved choice wins", locationOf(await rawGet(port, "/about", { cookie: "uno-language=de-CH" })) === "/de-ch/about");
   check("F5_PRECEDENCE the declared short-locale key maps the header", locationOf(await rawGet(port, "/about", { "accept-language": "de" })) === "/de-ch/about");
@@ -443,10 +524,10 @@ async function checkGerman(port) {
   const explicit = await rawGet(port, "/de-ch/about", { cookie: "uno-language=en-001" });
   check("F5_PRECEDENCE an explicit locale URL beats every preference", explicit.status === 200, String(explicit.status));
   check("F5_PRECEDENCE an explicit locale URL is never redirected", explicit.headers.location === undefined);
-  const chosen = await rawGet(port, "/uno-language/de-ch/about", DELIBERATE);
+  const chosen = await rawPost(port, "/uno-language/de-ch/about", DELIBERATE);
   check("F5_PRECEDENCE the explicit choice lands on the German representation", locationOf(chosen) === "/de-ch/about", String(locationOf(chosen)));
   check("F5_PRECEDENCE the choice is recorded", cookieOf(chosen) === "uno-language=de-CH", String(cookieOf(chosen)));
-  check("F5_PRECEDENCE a Page published in one locale refuses the other", (await rawGet(port, "/uno-language/de-ch/components", DELIBERATE)).status === 404);
+  check("F5_PRECEDENCE a Page published in one locale refuses the other", (await rawPost(port, "/uno-language/de-ch/components", DELIBERATE)).status === 404);
 }
 
 /** Phase 4: Chromium at four CSS widths in both colour schemes, with keyboard, reduced motion and overflow. */
@@ -530,6 +611,67 @@ async function checkUnlisted(port) {
   check("F5_UNLISTED the Page itself still answers while unlisted", (await rawGet(port, "/en-001/about")).status === 200);
 }
 
+/**
+ * Phase 6: recovery, and the language each recovery surface is allowed to claim.
+ *
+ * A refusal names no Page, so it has no locale of its own — but it does have the authority it arrived on, and when one Site is bound to that authority its
+ * **declared** default locale is a fact the refusal may speak. The copy is therefore wrapped in the tag it is actually written in. A boundary that renders
+ * after the tree has failed has no locale at all, so it states the reference language explicitly rather than guessing.
+ */
+async function checkRecovery(port) {
+  // An unknown path never reaches a document: the byte-stable responder refuses it first, in the reference language, with a way home. That document
+  // names no Site, so it claims no Site's language — which is exactly the fallback the tree-level refusal would use anyway.
+  const refused = await rawGet(port, "/nowhere");
+  check("F5_RECOVERY an unknown path is refused", refused.status === 404, String(refused.status));
+  check("F5_RECOVERY the refusal states the reference language it writes", /<html[^>]*lang="en"/u.test(refused.text));
+  check("F5_RECOVERY the refusal names no other language than the one it writes", (refused.text.match(/lang="([^"]*)"/gu) ?? []).every((attribute) => attribute === 'lang="en"'), JSON.stringify(refused.text.match(/lang="([^"]*)"/gu)));
+  check("F5_RECOVERY the refusal still returns a way home", /href="\/"/u.test(refused.text));
+  // The approved refusal is a real 404 that is never stored; it carries no `noindex` directive because a 404 is already outside any crawl index, and
+  // the accepted F3 headers are not widened here for the sake of a gate.
+  check(
+    "F5_RECOVERY the refusal is a real 404 that is never cached",
+    refused.status === 404 && String(refused.headers["cache-control"] ?? "").includes("no-store"),
+    String(refused.headers["cache-control"]),
+  );
+  check("F5_RECOVERY the refusal is the approved hardened document", String(refused.headers["content-security-policy"] ?? "").includes("default-src 'none'"));
+
+  // The two recovery surfaces a build cannot render are verified as source, and each is held to the language it may claim.
+  const boundary = readFileSync(join(ROOT, "src/app/(site)/[...segments]/error.tsx"), "utf8");
+  check("F5_RECOVERY the boundary is the one client component it must be", boundary.trimStart().startsWith("'use client';"));
+  check("F5_RECOVERY the boundary labels its copy in the language it writes", /<div lang="en" role="alert">/u.test(boundary));
+  check("F5_RECOVERY the boundary renders the product's reference words", boundary.includes("UNO_DICTIONARY_REFERENCE"));
+  check("F5_RECOVERY the boundary offers a retry that resets rather than reloads", boundary.includes("onClick={reset}"));
+  check("F5_RECOVERY the boundary reads no dictionary of a Site it cannot know", !/readUnoServingDictionary|useLocale/u.test(boundary));
+  check("F5_RECOVERY the boundary stores nothing and fetches nothing", !/fetch\(|localStorage|sessionStorage|document\.cookie/u.test(boundary));
+
+  // The refusal document *can* be localized where the authority names one Site, and it says so with its copy rather than inheriting a label.
+  const notFound = readFileSync(join(ROOT, "src/app/not-found.tsx"), "utf8");
+  const presentation = readFileSync(join(ROOT, "src/config/uno-not-found-copy.ts"), "utf8");
+  check("F5_RECOVERY the refusal document labels its copy with the language it received", /<div lang=\{lang\}>/u.test(notFound));
+  check(
+    "F5_RECOVERY the refusal resolves the Site's declared default, never the request",
+    // Code, not prose: the module must not import a request reader at all, so no header and no cookie can reach it.
+    presentation.includes("discovery.plan.defaultLocale") &&
+      !presentation.includes("next/headers") &&
+      !/cookies\s*\(/u.test(presentation),
+  );
+  check("F5_RECOVERY a declared default with no dictionary falls back to the reference set", presentation.includes('resolved.source === "reference"'));
+  check("F5_RECOVERY the reference set is labelled with its own language", presentation.includes('lang: "en"'));
+}
+
+/** Phase 7: the branding asset contract, read the way the shell reads it. */
+async function checkBranding(port) {
+  const html = (await rawGet(port, "/en-001")).text;
+  const marks = [...html.matchAll(/<img\b[^>]*>/gu)].map((match) => match[0]);
+  const headerMark = marks.find((tag) => /uno-brand__mark/u.test(tag));
+  check("F5_BRANDING the header renders exactly one mark", marks.length === 1, String(marks.length));
+  check("F5_BRANDING the mark is served from the one brand prefix", (attrOf(headerMark ?? "", "src") ?? "").startsWith("/brand/"), String(attrOf(headerMark ?? "", "src")));
+  check("F5_BRANDING the mark declares its rendered size", attrOf(headerMark ?? "", "width") !== null && attrOf(headerMark ?? "", "height") !== null);
+  check("F5_BRANDING the mark carries an empty alternative beside the Site's name", attrOf(headerMark ?? "", "alt") === "", String(attrOf(headerMark ?? "", "alt")));
+  check("F5_BRANDING the mark is hidden from assistive technology that already has the name", attrOf(headerMark ?? "", "aria-hidden") === "true");
+  check("F5_BRANDING no document declares an asset outside the brand prefix", !/src="\/(?!brand\/|_next\/)[^"]*\.svg"/u.test(html));
+}
+
 async function main() {
   const port = await freePort();
   const restores = [];
@@ -545,9 +687,11 @@ async function main() {
 
     // 1. The committed starter, exactly as it ships.
     await checkStarter(port);
+    await checkBranding(port);
 
-    // 2. The three preference addresses and the locale-less entry.
+    // 2. The three preference addresses, the submission boundary that guards them, and the locale-less entry.
     await checkPreferences(port);
+    await checkEntry(port);
 
     // 3. The fixture installation. The server reads the declarations per request, so no rebuild is needed between phases.
     restores.push(install(MANIFEST, `${JSON.stringify(fixtureManifest(JSON.parse(readFileSync(MANIFEST, "utf8"))), null, 2)}\n`));
@@ -567,6 +711,7 @@ async function main() {
     await checkDiagnostic(port);
     await checkFixture(port);
     await checkGerman(port);
+    await checkRecovery(port);
     await checkBrowser(port);
 
   } finally {

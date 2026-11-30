@@ -1,15 +1,16 @@
 /**
  * Foundation Uno — the one address that records a width preference (`F5`).
  *
- * WHAT THIS IS. `GET /uno-layout/<narrow|wide>/<route-path>`: the destination of the two width links the footer offers. It records the choice in one
+ * WHAT THIS IS. `POST /uno-layout/<narrow|wide>/<route-path>`: the destination of the two width forms the footer offers. It records the choice in one
  * first-party cookie and answers `303` back to the Page it was given.
  *
  * WHY WIDTH IS A SEPARATE ADDRESS FROM NAVIGATION MODE. The navigation composition is a **Site** decision — it changes which landmark exists and where —
  * while a reading width is a visitor's own comfort at their own screen. Keeping them apart means the visitor can widen the column without ever moving the
  * Site's navigation, and the Site's declared width still applies to everyone who has not chosen otherwise.
  *
- * The same deliberate-interaction rule as the other two preference addresses applies (`readUnoPreferenceIntent`): a prefetch, a prerender or a crawler is
- * sent on to the Page it named, and nothing is written on its behalf.
+ * The same rule as the other two preference addresses applies: this is a `POST`, because a preference is state, and a `GET` that writes one could be
+ * triggered by a prefetch or a crawl. `GET` answers `405`. Even a `POST` records nothing unless it is a deliberate same-origin submission
+ * (`readUnoPreferenceIntent`).
  */
 import { NextResponse, type NextRequest } from 'next/server';
 
@@ -29,7 +30,20 @@ function refusal(): NextResponse {
   return new NextResponse(UNO_APPROVED_404_HTML, { status: 404, headers: { ...UNO_APPROVED_404_HEADERS } });
 }
 
-export async function GET(
+/** A `GET` changes nothing: the address exists only to receive a submission. */
+export function GET(): NextResponse {
+  return new NextResponse(null, {
+    status: 405,
+    headers: {
+      allow: 'POST',
+      'cache-control': 'no-store',
+      'referrer-policy': 'same-origin',
+      'x-robots-tag': 'noindex, nofollow',
+    },
+  });
+}
+
+export async function POST(
   request: NextRequest,
   context: { params: Promise<{ target?: readonly string[] }> },
 ): Promise<NextResponse> {

@@ -282,17 +282,29 @@ function attr(html, pattern) {
     .replaceAll("&amp;", "&");
 }
 
-/** The `src`/`href` of every language link in one document, with the attributes that make it truthful. */
+/**
+ * Every offered language representation in one document, with the attributes that make it truthful.
+ *
+ * `F5`: a language choice is a **submission**, not a link — a preference is state, and a link a prefetcher or a crawler could follow must not set one. So
+ * the destination is the submitting form's `action`, the label is its button's text, and the language is the button's own `lang`. The assertions are
+ * unchanged in substance: one entry per other representation, naming the same Page in its own language.
+ */
 function languageLinks(html) {
   const links = [];
-  for (const [tag] of html.matchAll(/<a[^>]*data-uno-language-choice[^>]*>[\s\S]*?<\/a>/gu)) {
+  for (const [whole] of html.matchAll(/<form[^>]*>[\s\S]*?<\/form>/gu)) {
+    // The control must be inside *this* form: a lazy span across two forms would pair one form's destination with another form's button.
+    if (!whole.includes("data-uno-language-choice=")) continue;
+    const form = whole.slice(0, whole.indexOf(">") + 1);
+    const button = /<button[^>]*>/u.exec(whole)?.[0] ?? "";
     links.push({
-      tag,
-      href: attr(tag, /href="([^"]*)"/u),
-      hreflang: attr(tag, /hreflang="([^"]*)"/iu),
-      lang: attr(tag, /lang="([^"]*)"/u),
-      preferred: /data-uno-preferred="true"/u.test(tag),
-      label: tag.replace(/^<a[^>]*>/u, "").replace(/<\/a>$/u, "").trim(),
+      tag: whole,
+      form,
+      href: attr(form, /action="([^"]*)"/u),
+      hreflang: attr(button, /hreflang="([^"]*)"/iu),
+      lang: attr(button, /lang="([^"]*)"/u),
+      preferred: /data-uno-preferred="true"/u.test(button),
+      label: (whole.match(/<button[^>]*>[\s\S]*?<\/button>/u)?.[0] ?? "").replace(/^<button[^>]*>|<\/button>$/gu, "").trim(),
+      submit: /method="post"/iu.test(form),
     });
   }
   return links;
@@ -469,9 +481,14 @@ async function main() {
         String(englishLinks[0]?.href),
       );
       check(
-        "F4_LOCALES the offered link states its destination language",
-        englishLinks[0]?.hreflang === "de-CH" && englishLinks[0]?.lang === "de-CH",
-        JSON.stringify(englishLinks[0]),
+        "F4_LOCALES the offered control states its destination language",
+        englishLinks[0]?.lang === "de-CH" && englishLinks[0]?.hreflang === null,
+        JSON.stringify({ lang: englishLinks[0]?.lang, hreflang: englishLinks[0]?.hreflang }),
+      );
+      check(
+        "F4_LOCALES the offered control is a submission, not a link a prefetcher could follow",
+        englishLinks[0]?.submit === true,
+        String(englishLinks[0]?.submit),
       );
       check("F4_LOCALES the offered link is labelled in its own language", englishLinks[0]?.label === "Deutsch", String(englishLinks[0]?.label));
       check(

@@ -1,24 +1,29 @@
 /**
  * Foundation Uno — the one address that records an explicit language choice (`F5`).
  *
- * WHAT THIS IS. `GET /uno-language/<locale-key>/<route-path>`: the destination of every language link the shell renders. It resolves the choice
+ * WHAT THIS IS. `POST /uno-language/<locale-key>/<route-path>`: the destination of every language control the shell renders. It resolves the choice
  * against the publication, records it in one first-party cookie, and answers `303` to the representation's **canonical path**.
  *
- * WHY A ROUTE AND NOT A SCRIPT OR A QUERY. Three properties, all of which the alternatives lose:
+ * WHY A **POST** AND NOT A GET LINK. A preference is state: it outlives the navigation that set it, and it changes what every later locale-less address
+ * resolves to. A `GET` that writes it is state-changing, and the web's own rules say a GET must be safe — which means a prefetcher, a prerenderer, a
+ * crawler, a link checker or a browser's speculative fetch could set a visitor's language without the visitor doing anything at all. The control is
+ * therefore a real form: a `<form method="post">` with a submit button, which works with JavaScript disabled, needs no client island, and cannot be
+ * triggered by following a link. `GET` on this address answers `405` and writes nothing, so an old link or a crawl can never change a preference.
  *
- *  - the links work with JavaScript disabled, and no second client boundary is opened;
+ * WHY A ROUTE AND NOT A SCRIPT. Three properties, all of which the alternatives lose:
+ *
+ *  - the form works with JavaScript disabled, and no second client boundary is opened;
  *  - the published Page never reads a cookie, so what a Page serves cannot vary by one (`tests/architecture/u01-boundaries.test.mjs` proves it);
- *  - the destination is derived from the publication plan, never from the request, so this surface cannot redirect to an unpublished, unlisted,
+ *  - the destination is derived from the publication plan, never from the request body, so this surface cannot redirect to an unpublished, unlisted,
  *    foreign-Site or unknown address — it can only send a visitor to a representation the plan already contains.
  *
- * WHAT IT DOES NOT DO. It never chooses on the visitor's behalf: the locale key and the route path both come from a link the shell rendered, and if the
+ * WHAT IT DOES NOT DO. It never chooses on the visitor's behalf: the locale key and the route path both come from a control the shell rendered, and if the
  * pair is not a published representation the answer is the approved 404, not a nearest match. It sets exactly one cookie, with no identifier in it, and
- * clears nothing else. It records that cookie **only** for a deliberate same-origin navigation (`readUnoPreferenceIntent`): a prefetch, a prerender, a
- * crawler or a foreign site is sent on to the destination it asked for, but nothing is stored for it.
+ * clears nothing else. Even a POST records nothing unless the request is a deliberate same-origin navigation (`readUnoPreferenceIntent`), so a foreign
+ * origin cannot pin this visitor's language either.
  *
  * The cookie is deliberately **not** `Secure` and not `HttpOnly`: a self-hosted installation may serve plain HTTP, and this value is a preference the
- * same origin's own documents must be able to read when a future shell chooses to. It carries no visitor identity, only a locale tag the publication
- * authored.
+ * same origin's own documents must be able to read. It carries no visitor identity, only a locale tag the publication authored.
  */
 import { NextResponse, type NextRequest } from 'next/server';
 
@@ -35,7 +40,25 @@ function refusal(): NextResponse {
   return new NextResponse(UNO_APPROVED_404_HTML, { status: 404, headers: { ...UNO_APPROVED_404_HEADERS } });
 }
 
-export async function GET(
+/**
+ * A `GET` on this address changes nothing.
+ *
+ * The address still *exists* — it is where the browser resolves a submission to — but reading it with a method the web defines as safe must never write
+ * state, so the answer is `405` with the one method that may, and the answer is uncacheable and unindexable like the rest of the preference surface.
+ */
+export function GET(): NextResponse {
+  return new NextResponse(null, {
+    status: 405,
+    headers: {
+      allow: 'POST',
+      'cache-control': 'no-store',
+      'referrer-policy': 'same-origin',
+      'x-robots-tag': 'noindex, nofollow',
+    },
+  });
+}
+
+export async function POST(
   request: NextRequest,
   context: { params: Promise<{ target?: readonly string[] }> },
 ): Promise<NextResponse> {

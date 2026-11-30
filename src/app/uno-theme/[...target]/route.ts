@@ -29,7 +29,20 @@ function refusal(): NextResponse {
   return new NextResponse(UNO_APPROVED_404_HTML, { status: 404, headers: { ...UNO_APPROVED_404_HEADERS } });
 }
 
-export async function GET(
+/** A `GET` changes nothing: the address exists only to receive a submission. */
+export function GET(): NextResponse {
+  return new NextResponse(null, {
+    status: 405,
+    headers: {
+      allow: 'POST',
+      'cache-control': 'no-store',
+      'referrer-policy': 'same-origin',
+      'x-robots-tag': 'noindex, nofollow',
+    },
+  });
+}
+
+export async function POST(
   request: NextRequest,
   context: { params: Promise<{ target?: readonly string[] }> },
 ): Promise<NextResponse> {
@@ -44,8 +57,8 @@ export async function GET(
   if (decision.kind !== 'page') return refusal();
 
   const response = NextResponse.redirect(new URL(decision.page.identity.pathname, request.nextUrl.origin), 303);
-  // The same rule as the language address: a colour scheme is recorded only when a person asked for it on this origin. A prefetch or a crawler still
-  // reaches the Page, and the document simply keeps following the visitor's own operating-system preference.
+  // The same rule as the language address: a colour scheme is recorded only when a person submitted this form on this origin. A prefetch or a foreign
+  // origin still reaches the Page, and the document simply keeps following the visitor's own operating-system preference.
   if (readUnoPreferenceIntent(request.headers) === 'deliberate') {
     response.cookies.set({
       name: THEME_COOKIE,
