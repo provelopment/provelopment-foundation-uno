@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { projectUnoPublicContact } from "../../src/application/project-uno-public-contact";
+import { inspectUnoPublicContact, projectUnoPublicContact } from "../../src/application/project-uno-public-contact";
 import { resolveUnoPageFacts } from "../../src/application/resolve-uno-page-facts";
 import { createUnoApplicationLinkResolvers, UNO_APPLICATION_KEYS } from "../../src/composition/uno-application-links";
 import { primaryPublicContactHref } from "../../src/connect";
@@ -104,6 +104,20 @@ function project(
     canonicalUrl: REF,
     publicationPublic: overrides.publicationPublic ?? true,
   });
+}
+
+/** The projection input for one manifest and Page, so the inspection can be asserted directly. */
+function projectionInput(manifest: unknown) {
+  return {
+    manifest,
+    facetId: "foundation",
+    siteId: SITE,
+    pageId: "home",
+    localeTag: "en-001",
+    host: "example.test",
+    canonicalUrl: REF,
+    publicationPublic: true,
+  };
 }
 
 /** Resolve declarations through the resolvers this build composes. */
@@ -461,6 +475,7 @@ describe("the composed serving facts", () => {
     // This is the composed seam the route uses: the committed manifest on disk, the same resolvers, the same table.
     const { readUnoServingContactFacts } = await import("../../src/config/uno-serving");
     const facts = readUnoServingContactFacts({
+      entityId: "e_7a3knkx60eacyhca7a0cr1k6e1",
       facetId: "foundation",
       siteId: "main",
       host: "uno.provelopment.com",
@@ -479,8 +494,12 @@ describe("the composed serving facts", () => {
     expect(facts.publicContactStatus).toBe("available");
     expect(facts.applicationLinks.get("email")).toBe("mailto:hello@example.com");
     expect(facts.applicationLinks.get("call")).toBe("tel:+41441234567");
-    // The public facts enable no form and no transport: that stays an explicit operator declaration.
+    // The public facts enable no form and no transport: that stays an explicit operator declaration, and the shared
+    // policy is what the renderer asks.
     expect(facts.formEnabled).toBe(false);
+    expect(facts.formAuthorized).toBe(false);
+    // The committed starter publishes one fact per channel, so nothing about its public contact is ambiguous.
+    expect(facts.publicContactDiagnostics).toEqual([]);
     expect(facts.placement).toBe("undeclared");
     expect(facts.formRef).toBeNull();
   });
@@ -488,6 +507,7 @@ describe("the composed serving facts", () => {
   it("answers no application link for a page or locale the authority does not serve", async () => {
     const { readUnoServingContactFacts } = await import("../../src/config/uno-serving");
     const facts = readUnoServingContactFacts({
+      entityId: "e_7a3knkx60eacyhca7a0cr1k6e1",
       facetId: "foundation",
       siteId: "main",
       host: "uno.provelopment.com",
@@ -501,5 +521,88 @@ describe("the composed serving facts", () => {
     });
     // The Page does not exist in the committed graph, so the branch publishes nothing and the link stays inert.
     expect(facts.applicationLinks.size).toBe(0);
+  });
+});
+
+describe("residual governed fact diagnostics", () => {
+  /** A scalar phone that the governed contract cannot restate: a national number with no canonical form. */
+  const NATIONAL = { value: "044 123 45 67", public: true, expose: ["publicContact"] };
+  /** A scalar mailbox the contract can restate. */
+  const MAILBOX = { value: "hello@example.com", public: true, expose: ["publicContact"] };
+
+  it("keeps the unadopted diagnostics of a branch with no effective fact left", () => {
+    const manifest = manifestOf({ entity: { properties: { "contact.phone": NATIONAL } } });
+    expect(project(manifest)).toEqual({ kind: "absent", reason: "not-declared" });
+    expect(inspectUnoPublicContact({ ...projectionInput(manifest) }).diagnostics).toEqual([
+      { code: "contact-facts-unusable" },
+    ]);
+
+    // The internal resolution names the value and the closed reason, and distinguishes this from an empty branch.
+    const validated = validateUnoManifestGraph(manifest);
+    expect(validated.accepted).toBe(true);
+    if (!validated.accepted) return;
+    const resolved = resolveUnoPageFacts({
+      graph: validated.graph,
+      identity: { entityId: ENTITY, facetId: "foundation", siteId: SITE, pageId: "home", localeTag: "en-001" },
+    });
+    expect(resolved.kind).toBe("unusable");
+    if (resolved.kind !== "unusable") return;
+    expect(resolved.source).toBe("scalar");
+    expect(resolved.unadopted).toEqual([{ propertyKey: "contact.phone", reason: "fact:invalid-phone" }]);
+    expect(resolved.withdrawals).toEqual([]);
+  });
+
+  it("keeps a withdrawal diagnostic even when another fact remains effective", () => {
+    const manifest = manifestOf({
+      entity: { properties: { "contact.phone": MAILBOX, "contact.email": MAILBOX } },
+      // The Site withdraws the phone by name; the mailbox survives.
+      site: { properties: { "contact.phone": { value: null, public: false } } },
+    });
+    const projection = project(manifest);
+    expect(projection.kind).toBe("available");
+    if (projection.kind !== "available") return;
+    expect(projection.methods.map((method) => method.channel)).toEqual(["email"]);
+
+    const validated = validateUnoManifestGraph(manifest);
+    if (!validated.accepted) return;
+    const resolved = resolveUnoPageFacts({
+      graph: validated.graph,
+      identity: { entityId: ENTITY, facetId: "foundation", siteId: SITE, pageId: "home", localeTag: "en-001" },
+    });
+    expect(resolved.kind).toBe("resolved");
+    if (resolved.kind !== "resolved") return;
+    expect(resolved.withdrawals).toEqual([{ source: "scalar", propertyKey: "contact.phone", by: { level: "site", id: SITE } }]);
+    expect(resolved.unadopted).toEqual([]);
+  });
+
+  it("names an ambiguous channel without naming a value", () => {
+    const manifest = manifestOf({
+      entity: { facts: { emails: [PUBLIC_EMAIL("hello", "hello@example.com")] } },
+      pages: [page("home", { page: { facts: { emails: [PUBLIC_EMAIL("home", "home@example.com")] } } })],
+    });
+    const inspection = inspectUnoPublicContact(projectionInput(manifest));
+    expect(inspection.projection.kind).toBe("available");
+    expect(inspection.diagnostics).toEqual([{ code: "contact-facts-ambiguous", channels: ["email"] }]);
+    // Nothing in the diagnostic can carry a value: it is a code and a channel name.
+    const rendered = JSON.stringify(inspection.diagnostics);
+    for (const secret of ["hello@example.com", "home@example.com", ENTITY, "#hello"]) {
+      expect(rendered).not.toContain(secret);
+    }
+  });
+
+  it("distinguishes an unexposed fact from no fact at all", () => {
+    const unexposed = manifestOf({ entity: { facts: { emails: [{ ref: "hello", value: "hello@example.com", exposure: "public" }] } } });
+    expect(inspectUnoPublicContact(projectionInput(unexposed)).diagnostics).toEqual([
+      { code: "contact-facts-unexposed" },
+    ]);
+    const none = manifestOf({});
+    expect(inspectUnoPublicContact(projectionInput(none)).diagnostics).toEqual([{ code: "contact-facts-none" }]);
+    const withdrawn = manifestOf({
+      entity: { facts: { emails: [PUBLIC_EMAIL("hello", "hello@example.com")] } },
+      site: { facts: { suppress: [`entity:${ENTITY}#hello`] } },
+    });
+    expect(inspectUnoPublicContact(projectionInput(withdrawn)).diagnostics).toEqual([
+      { code: "contact-facts-withdrawn" },
+    ]);
   });
 });

@@ -105,11 +105,21 @@ export type UnoPageFactsResult =
       readonly withdrawals: readonly UnoPageFactsWithdrawal[];
     }
   | {
+      readonly kind: "unusable";
+      readonly source: UnoPageFactsSource;
+      readonly facts: UnoResolvedFacts;
+      readonly authored: readonly UnoPageFactsAuthoring[];
+      readonly unadopted: readonly UnoPageFactsUnadopted[];
+      readonly withdrawals: readonly UnoPageFactsWithdrawal[];
+    }
+  | {
       readonly kind: "resolved";
       readonly source: UnoPageFactsSource;
       readonly facts: UnoResolvedFacts;
       readonly authored: readonly UnoPageFactsAuthoring[];
       readonly unadopted: readonly UnoPageFactsUnadopted[];
+      /** The facts this branch withdrew, even when other facts remain effective. */
+      readonly withdrawals: readonly UnoPageFactsWithdrawal[];
     }
   | { readonly kind: "refused"; readonly reason: UnoFactRefusal };
 
@@ -237,29 +247,23 @@ function analyzePageFacts(graph: UnoManifestGraph, identity: UnoPageFactsIdentit
 
   const effective = resolved.resolved.phones.length + resolved.resolved.emails.length;
   const source = governed ? ("governed" as const) : ("scalar" as const);
-  if (effective === 0) {
-    // Nothing survived, but *why* matters: a branch whose facts were all withdrawn is a deliberate state, and it is
-    // reported with the withdrawal provenance rather than as "nothing was ever authored".
-    if (resolved.withdrawals.length > 0) {
-      return Object.freeze({
-        kind: "withdrawn" as const,
-        source,
-        facts: resolved.resolved,
-        authored: Object.freeze(authored),
-        unadopted: resolved.unadopted,
-        withdrawals: resolved.withdrawals,
-      });
-    }
-    return Object.freeze({ kind: "absent" as const });
-  }
-
-  return Object.freeze({
-    kind: "resolved" as const,
+  const base = {
     source,
     facts: resolved.resolved,
     authored: Object.freeze(authored),
     unadopted: resolved.unadopted,
-  });
+    withdrawals: resolved.withdrawals,
+  };
+  if (effective === 0) {
+    // Nothing survived, but *why* matters. A branch whose facts were all withdrawn is a deliberate state, and a branch
+    // whose only authored values the governed contract cannot restate is an authoring fault: both are named, with their
+    // provenance, rather than being flattened into "nothing was ever authored".
+    if (resolved.withdrawals.length > 0) return Object.freeze({ kind: "withdrawn" as const, ...base });
+    if (resolved.unadopted.length > 0) return Object.freeze({ kind: "unusable" as const, ...base });
+    return Object.freeze({ kind: "absent" as const });
+  }
+
+  return Object.freeze({ kind: "resolved" as const, ...base });
 }
 
 

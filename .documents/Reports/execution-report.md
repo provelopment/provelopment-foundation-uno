@@ -50,6 +50,67 @@ evidenced by the push, the green CI at that head, the documented Git-integration
 not by a deployment API read.
 
 
+## Migration C1 — the SIMPLE enquiry use case and one shared authorization
+
+**Outcome.** The enquiry transaction now has a proper hexagonal shape: one application use case owns it, three inward-owned
+ports hide the outside world, the HTTP handler only does HTTP, and rendering and submission evaluate one eligibility chain.
+Delivery remains off, no provider was activated and no message was transmitted.
+
+**Residual governed fact corrections.** `resolveUnoPageFacts` reports five outcomes — `absent`, `withdrawn`, `unusable`,
+`resolved`, `refused`. `unusable` is the state that used to vanish: a branch authored a value the governed contract cannot
+restate, so the bridge's `unadopted` diagnostics are returned instead of an empty answer. `withdrawals` now travels on
+`resolved` as well, so a Site that withdraws one number while another stays published still says what it withdrew. Both are
+proved in `uno-governed-public-contact`. Ambiguity finally has a voice: `inspectUnoPublicContact` returns closed,
+value-free diagnostics (`contact-facts-none`/`-withdrawn`/`-unusable`/`-unexposed`/`-refused`/`-ambiguous` with channel
+names only), which `readUnoServingContactFacts` exposes and the committed starter reports as empty. No new interface, no
+value, no fact id, no owner. `brand.name` and `contact.name` are untouched.
+
+**The use case** (`src/application/submit-uno-contact-enquiry.ts`). Claims, publication, declaration, enablement,
+authorization, field validation, composition, the private policy and exactly one send — in that order, with every refusal
+returning before the next step. It imports no framework, no request, no environment and no provider; everything arrives
+through `src/core/ports/uno-enquiry-ports.ts` (publication, enablement, delivery). The handler
+(`src/app/api/contact/route.ts`) now decides media type, origin, limiter and body bound and then maps the closed outcome to
+a status: 202/202/400/413/409/403/503/502/504. `src/config/uno-contact-enquiry.ts` is the composition root, because the
+boundary gate forbids `src/composition` from seeing the application layer at all.
+
+**One shared authorization.** `evaluateEligibility` is the single ordered chain (served → public → declared → Site enabled
+→ form enabled → placement → transport), called by both `authorizeUnoContactRender` and `authorizeUnoContactSubmission`,
+which additionally compares the three claims first. `uno-contact-enablement.ts` derives `site`/`form`/`placement` once, and
+both the renderer and the use case use it. An allowed submission binds a **complete** identity: Entity, Facet, Site, Page,
+representation, publication and form reference. The reconciliation has teeth: a served but non-public Page now hides its
+form, because a submission from it would be refused, and the renderer asks one question (`formAuthorized`) instead of
+re-deriving three.
+
+**Private delivery independence, structurally.** The enquiry path no longer reads the public contact projection at all —
+the publication port returns only identity and the declared form reference, and the enablement port reads the operator's own
+declaration, policy and transport. A `mailto:` cannot enable a form; a form cannot publish an address; a fact cannot change
+a recipient. The delivery port re-reads the transport selection and refuses a mismatch rather than sending through another
+adapter, so exactly one authorised attempt happens, with no queue, retry, fallback or store.
+
+**Verification.** New `tests/unit/uno-contact-enquiry.test.ts` (**23 cases**) drives the use case through fake ports: the
+accepted envelope, honest offline acceptance, both Reply-To policies, transport refusal/unavailability/ambiguity/throw,
+every claim failure, Site and Page isolation, enablement and placement, the policy refusal before any send, the field
+contract, and the independence of recipients from the payload. New
+`tests/unit/uno-contact-authorization-equivalence.test.ts` enumerates all **648** combinations of the seven eligibility
+inputs and proves render and submit agree on `kind`, `reason` and `outcome`, plus "a claim never widens eligibility" and
+the non-public-Page fix. Whole tree: unit **1,671**; declared architecture **47** (two new core files declared); boundaries
+119 files / 341 edges, **0 violations**; `tsc`, ESLint and `next build` clean. Deployment gates: published HTTP + browser
+**1,388**, three-Site **181**, JSON slice **478**, consent **997**, distribution **195**, published baseline **4**, trace
+OK (10 project entries), function inputs clean, readiness PASS.
+
+**Integrated evidence through the real lifecycle, with delivery OFF.** With the operator's declaration enabled for
+`foundation/main` on `components` and `UNO_CONTACT_TRANSPORT=offline`, the production build rendered the form, and a real
+HTTP submission carrying the Page's own form reference and the served path was answered `202 accepted-not-sent` — accepted
+by the offline demonstration, nothing transmitted. Foreign form and Site claims answered 403 as themselves, a Page with no
+form answered 409 `off`, an unknown field answered 400, a submission with no Page claim answered 403 before the authority
+was consulted, and the committed document was byte-identical afterwards (11/11 checks).
+
+**Remaining deficiencies.** `scripts/verify-u05-enabled-states.mjs` cannot pass: it predates the four-field form, never
+declared the operator's enablement and never configured a delivery policy, so it is stale rather than failing; it is not in
+CI and rewriting it belongs to the enquiry-interface increment. The four-field interface, distributed abuse protection and
+the Resend adapter remain subsequent migrations, and the contact diagnostics still have no rendered or operator surface
+beyond the serving facts and the gates.
+
 ## Migration P3 — the governed public contact projection
 
 **Outcome.** The scalar public contact path is gone. A served Page's public contact destinations are now projected from the

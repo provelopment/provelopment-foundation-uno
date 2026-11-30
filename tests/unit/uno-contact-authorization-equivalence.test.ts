@@ -1,0 +1,137 @@
+/**
+ * `C1`: render and submission authorization are one policy.
+ *
+ * The two entry points must agree on eligibility for every combination of the facts they are given, or a Page can present a
+ * form it will refuse, or hide a form it would accept. This suite enumerates the whole grid rather than sampling it, and it
+ * separately proves that a claim never widens eligibility: a mismatched claim is refused even when the Page is eligible.
+ */
+import { describe, expect, it } from "vitest";
+
+import {
+  authorizeUnoContactRender,
+  authorizeUnoContactSubmission,
+  type UnoContactEnablement,
+  type UnoContactFormDeclaration,
+  type UnoContactPublicationFacts,
+} from "../../src/core/contact/uno-contact-authorization";
+
+/** The complete proved identity one enquiry is authorised for. */
+const publication = (overrides: Partial<UnoContactPublicationFacts> = {}): UnoContactPublicationFacts => ({
+  served: true,
+  public: true,
+  entityId: "e_7a3knkx60eacyhca7a0cr1k6e1",
+  facetId: "foundation",
+  siteId: "main",
+  pageId: "contact",
+  routePath: "/en-001/contact",
+  localeTag: "en-001",
+  publicationState: "published",
+  ...overrides,
+});
+
+const declaration = (overrides: Partial<UnoContactFormDeclaration> = {}): UnoContactFormDeclaration => ({
+  declared: true,
+  formRef: "contact-form",
+  ...overrides,
+});
+
+const enablement = (overrides: Partial<UnoContactEnablement> = {}): UnoContactEnablement => ({
+  site: "enabled",
+  form: "enabled",
+  placement: "authorized",
+  transport: "provider",
+  ...overrides,
+});
+
+describe("the shared eligibility grid", () => {
+  it("allows render exactly when it allows a matching submission", () => {
+    const booleans = [true, false] as const;
+    const sites = ["enabled", "disabled", "undeclared"] as const;
+    const forms = ["enabled", "disabled", "undeclared"] as const;
+    const placements = ["authorized", "unauthorized", "undeclared"] as const;
+    const transports = ["provider", "offline", "none"] as const;
+
+    let cases = 0;
+    for (const served of booleans) {
+      for (const isPublic of booleans) {
+        for (const declared of booleans) {
+          for (const site of sites) {
+            for (const form of forms) {
+              for (const placement of placements) {
+                for (const transport of transports) {
+                  cases += 1;
+                  const proved = publication({ served, public: isPublic });
+                  const declaredForm = declaration({ declared, formRef: declared ? "contact-form" : null });
+                  const authored = enablement({ site, form, placement, transport });
+
+                  const render = authorizeUnoContactRender({
+                    publication: proved,
+                    declaration: declaredForm,
+                    enablement: authored,
+                  });
+                  const submit = authorizeUnoContactSubmission({
+                    publication: proved,
+                    declaration: declaredForm,
+                    enablement: authored,
+                    submission: {
+                      formRef: declared ? "contact-form" : null,
+                      page: proved.routePath,
+                      siteId: proved.siteId,
+                    },
+                  });
+                  const label = JSON.stringify({ served, isPublic, declared, site, form, placement, transport });
+                  expect(render.kind, label).toBe(submit.kind);
+                  if (render.kind === "refused" && submit.kind === "refused") {
+                    expect(render.reason, label).toBe(submit.reason);
+                    expect(render.outcome, label).toBe(submit.outcome);
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    // 2 × 2 × 2 × 3 × 3 × 3 × 3: the grid is exhaustive rather than illustrative.
+    expect(cases).toBe(648);
+  });
+
+  it("never lets a claim widen eligibility", () => {
+    const proved = publication();
+    for (const submission of [
+      { formRef: "another-form", page: proved.routePath, siteId: proved.siteId },
+      { formRef: "contact-form", page: "/en-001", siteId: proved.siteId },
+      { formRef: "contact-form", page: proved.routePath, siteId: "other" },
+      { formRef: null, page: null, siteId: null },
+    ]) {
+      const decision = authorizeUnoContactSubmission({
+        publication: proved,
+        declaration: declaration(),
+        enablement: enablement(),
+        submission,
+      });
+      expect(decision.kind, JSON.stringify(submission)).toBe("refused");
+    }
+  });
+
+  it("hides the form on a Page that is served but not public", () => {
+    // The reconciliation `C1` adds: the renderer used to ignore the publication decision, so an unlisted Page could show a
+    // form whose every submission would be refused. It now evaluates the same chain.
+    const proved = publication({ public: false });
+    const render = authorizeUnoContactRender({
+      publication: proved,
+      declaration: declaration(),
+      enablement: enablement(),
+    });
+    expect(render).toMatchObject({ kind: "refused", outcome: "unauthorized", reason: "contact:publication-unproven" });
+  });
+
+  it("answers a missing transport as unavailable rather than as success", () => {
+    const decision = authorizeUnoContactRender({
+      publication: publication(),
+      declaration: declaration(),
+      enablement: enablement({ transport: "none" }),
+    });
+    expect(decision).toMatchObject({ kind: "refused", outcome: "unavailable", reason: "contact:transport-unavailable" });
+  });
+});

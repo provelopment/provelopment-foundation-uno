@@ -197,18 +197,31 @@ describe("the shared contact authorization policy", () => {
     public: true,
     siteId: SITE,
     facetId: "foundation",
+    entityId: "e_7a3knkx60eacyhca7a0cr1k6e1",
+    pageId: "contact",
     routePath: "/en-001/contact",
     localeTag: "en-001",
+    publicationState: "published" as const,
   };
   const declaration = { declared: true, formRef: "contact-form" };
   const enabled = { site: "enabled", form: "enabled", placement: "authorized", transport: "provider" } as const;
   const submission = { formRef: "contact-form", page: "/en-001/contact", siteId: SITE };
 
-  it("allows exactly the submission the served Page declared, and binds the server identity", () => {
+  it("allows exactly the submission the served Page declared, and binds the complete server identity", () => {
     const decision = authorizeUnoContactSubmission({ publication, declaration, enablement: enabled, submission });
     expect(decision.kind).toBe("allowed");
     if (decision.kind !== "allowed") return;
-    expect(decision.identity).toMatchObject({ siteId: SITE, formRef: "contact-form", transport: "provider" });
+    expect(decision.identity).toEqual({
+      entityId: publication.entityId,
+      facetId: "foundation",
+      siteId: SITE,
+      pageId: "contact",
+      formRef: "contact-form",
+      routePath: "/en-001/contact",
+      localeTag: "en-001",
+      publicationState: "published",
+      transport: "provider",
+    });
   });
 
   it("refuses an unproven publication, a foreign form, an invented path and a disabled Site", () => {
@@ -247,11 +260,14 @@ describe("the shared contact authorization policy", () => {
 
 describe("the composed message and the localized copy", () => {
   const identity = {
+    entityId: "e_7a3knkx60eacyhca7a0cr1k6e1",
     siteId: SITE,
     facetId: "foundation",
+    pageId: "contact",
     formRef: "contact-form",
     routePath: "/en-001/contact",
     localeTag: "en-001",
+    publicationState: "published" as const,
     transport: "provider" as const,
   };
 

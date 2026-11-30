@@ -114,13 +114,16 @@ and locale — locates that exact branch (never a nearest match, never a sibling
 |---|---|
 | `absent` | the branch authored no contact fact at all, so there is nothing to say |
 | `withdrawn` | something was authored and **every** effective fact was then suppressed; carries the qualified suppression record, or the scalar key and the owner whose `null` withdrew it |
+| `unusable` | something was authored, nothing effective survived, and the reason is a value the governed contract cannot restate; carries the bridge's `unadopted` diagnostics instead of disappearing |
 | `resolved` + `source: "governed"` | an additive resolution of authored fact bags |
 | `resolved` + `source: "scalar"` | the compatibility adoption of a nearest-ancestor scalar resolution |
 | `refused` + closed reason | the branch authored something the fact contract refuses |
 
-Every outcome that produced a fact set also carries `unadopted`: the compatibility bridge's closed reasons for an authored
-value the governed contract cannot restate (a national number with no canonical form, an address that is not a mailbox).
-An author therefore learns *why* a value is missing instead of seeing it disappear.
+Every outcome that produced a fact set also carries `unadopted` — the compatibility bridge's closed reasons for an
+authored value the governed contract cannot restate (a national number with no canonical form, an address that is not a
+mailbox) — and `withdrawals`, the scalar and governed suppressions the branch applied. Both survive when other facts remain
+effective, so a Site that withdraws one number while another stays published still says what it withdrew and why the other
+value is missing.
 
 `source` is the field that keeps the two mechanisms honest: an adopted scalar branch reports **one** fact per kind with the
 declaring owner's qualified id, so no caller can mistake it for additive inheritance. A labels-only branch answers
@@ -163,16 +166,17 @@ configuration.
 | `tests/unit/efs-manifest-facts-authoring.test.ts` | a fact bag at all five tiers, every graph refusal code, the competing-authority policy in both directions, labels beside facts, sibling-branch independence, and an accessor never invoked |
 | `tests/unit/efs-governed-page-facts.test.ts` | a committed fixture manifest resolved additively; two branches with identical child ids; identity mismatches refused; scalar adoption; absent and refused branches; the real planner attaching facts to a served Page, still refusing a draft, and still serving a Page whose facts refuse; the committed installation adopting its own manifest |
 | `tests/unit/efs-manifest-graph.test.ts`, `efs-properties.test.ts`, `efs-uno-published-page.test.ts` | unchanged, and still passing: the scalar contract and the publication authority behave exactly as before |
-| `tests/unit/uno-governed-public-contact.test.ts` | the integrated projection: five-level inheritance, suppression, withdrawal provenance, explicit selection, several eligible facts left inert, extensions, malformed declarations, non-public publication, Site and locale isolation, the document's selection, and the composed serving facts over the committed authority |
+| `tests/unit/uno-governed-public-contact.test.ts` | the integrated projection: five-level inheritance, suppression, withdrawal provenance, explicit selection, several eligible facts left inert, extensions, malformed declarations, non-public publication, Site and locale isolation, the document's selection, the closed diagnostics, and the composed serving facts over the committed authority |
 | `tests/unit/uno-connect-contact.test.ts`, `uno-application-links.test.ts` | the governed gate in front of Connect, and the application-link boundary that admits exactly one closed telephone literal |
+| `tests/unit/uno-contact-enquiry.test.ts`, `uno-contact-authorization-equivalence.test.ts` | the enquiry use case through its ports, and the exhaustive proof that render and submission are one policy |
 
 ## Remaining deficiencies
 
-- An ambiguous channel is reported (`projection.ambiguous`, `primaryPublicContactHref` answers `null`) but no *author-facing*
-  surface lists it: the author learns of it from a test or from the gate, not from the dashboard. A future increment could
+- An ambiguous channel is now *named* (`publicContactDiagnostics`: `contact-facts-ambiguous` plus the channel), but no
+  rendered or operator surface displays it: the author or operator reads it from a test or a gate. A future increment could
   report it in the operator's own health surface without exposing the facts themselves.
 - `brand.name` and `contact.name` still have no governed kind. Giving them one, or retiring them, is a vocabulary decision
   with its own approval.
 - `verify-u05-enabled-states.mjs` is stale relative to the contact **form** (not the contact facts): it expects the older
-  field set and never declared the operator's form enablement, so it cannot pass and is not part of CI. It is out of this
-  increment's scope — the form, its delivery and the enquiry pipeline belong to the SIMPLE/Resend work.
+  field set, never declared the operator's form enablement and never configured a delivery policy, so it cannot pass and is
+  not part of CI. It is out of this increment's scope — see `.documents/Architecture/contact-enquiry.md`.

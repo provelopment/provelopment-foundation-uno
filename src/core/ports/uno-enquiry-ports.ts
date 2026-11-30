@@ -1,0 +1,103 @@
+/**
+ * Foundation Uno — the enquiry ports (`C1`).
+ *
+ * WHAT THIS IS. The inward-owned contracts the contact enquiry use case depends on, and nothing more. The use case decides
+ * *whether* an enquiry may be attempted; these ports answer only what it cannot know: which Page the server actually serves
+ * at a claimed address, what the operator enabled, and how one composed message may leave the process.
+ *
+ * WHY THEY LIVE IN CORE. Core is the innermost layer, and `src/core/ports/uno-mail-transport.ts` already established the
+ * convention: a port is owned by the layer that needs it, and the adapters satisfy it. Nothing here names Next.js, a
+ * request, an environment variable or a provider.
+ *
+ * WHAT THEY DELIBERATELY DO NOT EXPOSE. Public contact facts. An enquiry's authorization and its private delivery policy
+ * never read the governed public contact projection, so publishing a `mailto:` cannot enable a form and enabling a form
+ * cannot publish an address.
+ */
+import type { UnoMailMessage, UnoMailOutcome } from "./uno-mail-transport";
+import type { UnoContactPolicyResult } from "../contact/uno-contact-delivery-policy";
+
+/**
+ * One Page the server re-established for a claimed address. Every field is proved by the publication authority; the
+ * `formRef` comes from that Page's own validated document.
+ */
+export interface UnoEnquiryServedPage {
+  readonly entityId: string;
+  readonly facetId: string;
+  readonly siteId: string;
+  readonly pageId: string;
+  readonly localeTag: string;
+  /** The Page's own route path, as the planner proved it — the value a submission's page claim must equal. */
+  readonly routePath: string;
+  readonly canonicalUrl: string;
+  /** True only when the Page's own delivery decision is public. */
+  readonly public: boolean;
+  /** The stable form reference the Page declared, or `null` when it declared none or more than one. */
+  readonly formRef: string | null;
+}
+
+/** What the publication authority answers for one claimed address. */
+export type UnoEnquiryPublicationResolution =
+  | { readonly status: "served"; readonly page: UnoEnquiryServedPage }
+  | { readonly status: "refused" };
+
+/** The publication port: re-establish the Page for a claimed host and pathname. */
+export interface UnoEnquiryPublicationPort {
+  resolve(input: { readonly host: string; readonly pathname: string }): Promise<UnoEnquiryPublicationResolution>;
+}
+
+/** Why a transport could not be selected. Closed, and the operator's own reason. */
+export type UnoEnquiryTransportRefusal =
+  | "mail:configuration-invalid"
+  | "mail:unauthorized-sender"
+  | "mail:unauthorized-recipient"
+  | "mail:not-configured";
+
+/**
+ * The transport this installation has, as the selection adapter resolved it.
+ *
+ * `invalid` is kept apart from `absent` because an operator who configured a provider badly must be told what is wrong,
+ * not merely that nothing was attempted. Both are refusals: neither can send.
+ */
+export type UnoEnquiryTransportAvailability =
+  | { readonly kind: "selected"; readonly transport: "offline" | "provider" }
+  | { readonly kind: "absent" }
+  | { readonly kind: "invalid"; readonly reason: UnoEnquiryTransportRefusal };
+
+/** What the operator configured for this installation's form and transport. */
+export interface UnoEnquiryEnablement {
+  /** The validated private delivery policy, or the closed reason there is none. */
+  readonly policy: UnoContactPolicyResult;
+  /** The explicit form declaration: whether a form may exist, for which Site, and on which Page. */
+  readonly form: {
+    readonly declared: boolean;
+    readonly site: string | null;
+    readonly page: string | null;
+  };
+  /** The transport this installation selected, or why it has none. */
+  readonly transport: UnoEnquiryTransportAvailability;
+}
+
+/** The enablement port: read the operator's declaration, policy and transport once. */
+export interface UnoEnquiryEnablementPort {
+  read(): UnoEnquiryEnablement;
+}
+
+/**
+ * The delivery port: one policy read and at most one send.
+ *
+ * `send` is called at most once per authorised enquiry, by the use case, with the fully composed message and the
+ * server-decided envelope. There is no queue, no retry, no fallback adapter and no persistence behind this port.
+ */
+export interface UnoEnquiryDeliveryPort {
+  send(input: {
+    readonly message: UnoMailMessage;
+    readonly transport: "offline" | "provider";
+  }): Promise<UnoMailOutcome>;
+}
+
+/** Everything one enquiry needs from the outside world. */
+export interface UnoEnquiryPorts {
+  readonly publication: UnoEnquiryPublicationPort;
+  readonly enablement: UnoEnquiryEnablementPort;
+  readonly delivery: UnoEnquiryDeliveryPort;
+}

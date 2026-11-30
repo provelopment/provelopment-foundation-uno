@@ -1,18 +1,21 @@
 /**
- * Foundation Uno — the shared contact authorization policy (`U05`, strengthened).
+ * Foundation Uno — the shared contact authorization policy (`U05`, reconciled by `C1`).
  *
- * WHAT THIS IS. ONE decision, used by the renderer and by the submission handler, that answers whether a contact
- * form may be shown and whether one submission may be attempted. Render and submit therefore cannot disagree:
- * they are the same function over the same facts.
+ * WHAT THIS IS. ONE ordered decision over server-proved facts, used by the renderer and by the submission use case. A
+ * form may be shown exactly when a submission would be eligible, so render and submit cannot disagree: the eligibility
+ * chain below exists once, and both entry points evaluate it.
  *
- * THE AUTHORITY IS THE SERVER'S. A submission carries a claimed form reference and a claimed page path, and
- * neither is trusted. The handler re-establishes the publication for the Page it actually served, reads the form
- * reference from that Page's own validated document, and refuses a claim that differs. A client cannot post to a
- * disabled Site, a Page it never received, another Site's form, or a path it invented.
+ * THE AUTHORITY IS THE SERVER'S. A submission carries a claimed Page path, form reference and Site, and none of the three
+ * is trusted. The submission re-establishes the Page through the same publication authority that served it, reads the form
+ * reference from that Page's own validated document, and refuses a claim that differs. A client cannot post to a disabled
+ * Site, a Page it never received, another Site's or another locale's form, or a path it invented.
  *
- * WHAT IT IS NOT. It is not a transport, a limiter, a validator of field content, or an identity system. It reads
- * no request, no clock, no environment and no filesystem; the caller supplies every fact and keeps every side
- * effect.
+ * WHAT A DECISION CARRIES. An allowed submission is bound to a **complete** identity — Entity, Facet, Site, Page,
+ * representation, publication and form reference — every field of which came from the server. The message composer and the
+ * delivery policy read that identity and nothing from the request.
+ *
+ * WHAT IT IS NOT. It is not a transport, a limiter, a validator of field content, or an identity system. It reads no
+ * request, no clock, no environment and no filesystem; the caller supplies every fact and keeps every side effect.
  */
 
 /** Why a form or a submission is not allowed. Closed, and safe to answer with. */
@@ -41,17 +44,28 @@ export const UNO_CONTACT_REFUSAL_REASONS: readonly UnoContactRefusalReason[] = O
 /** The public outcome of a refusal: `off` is a deliberate configuration, `unavailable` an operator problem. */
 export type UnoContactRefusalOutcome = "off" | "unavailable" | "unauthorized";
 
-/** The publication facts the server established for the request it served. Never from the client. */
+/**
+ * The complete publication identity the server established for the request it served. Never from the client.
+ *
+ * Entity, Facet, Site, Page, representation and publication state are all present because an enquiry is authorised for one
+ * exact branch: a sibling Site, another locale of the same Page, or a withdrawn publication is a different address, not a
+ * variant of this one.
+ */
 export interface UnoContactPublicationFacts {
   /** True only when the Page itself was planned and served for this request. */
   readonly served: boolean;
-  /** True only when that Page is public. */
+  /** True only when that Page's delivery decision is public. */
   readonly public: boolean;
-  readonly siteId: string;
+  readonly entityId: string;
   readonly facetId: string;
+  readonly siteId: string;
+  readonly pageId: string;
   /** The Page's own route path, as the planner proved it. */
   readonly routePath: string;
+  /** The localized representation being served. */
   readonly localeTag: string;
+  /** The publication state the planner accepted. A served Page is always `published`. */
+  readonly publicationState: "published";
 }
 
 /** The form declaration read from the served Page's validated document. */
@@ -77,11 +91,14 @@ export interface UnoContactEnablement {
 
 /** The identity one authorised submission is bound to. Every field came from the server. */
 export interface UnoContactFormIdentity {
-  readonly siteId: string;
+  readonly entityId: string;
   readonly facetId: string;
+  readonly siteId: string;
+  readonly pageId: string;
   readonly formRef: string;
   readonly routePath: string;
   readonly localeTag: string;
+  readonly publicationState: "published";
   readonly transport: "offline" | "provider";
 }
 
@@ -108,43 +125,64 @@ function allowed(input: {
   return Object.freeze({
     kind: "allowed",
     identity: Object.freeze({
-      siteId: input.publication.siteId,
+      entityId: input.publication.entityId,
       facetId: input.publication.facetId,
+      siteId: input.publication.siteId,
+      pageId: input.publication.pageId,
       formRef,
       routePath: input.publication.routePath,
       localeTag: input.publication.localeTag,
+      publicationState: input.publication.publicationState,
       transport,
     }),
   });
 }
 
 /**
- * Decide whether the contact surface is available at all, for a render that has no submission.
+ * The one eligibility chain. Both entry points evaluate exactly this, in this order.
  *
- * This is the renderer's question, and it is the same policy: an unproven publication, an undeclared form, a
- * disabled Site or form, and a missing transport all hide the live form. The renderer shows the honest notice
- * instead, so "delivery is off" stays a structural fact rather than a client-side assumption.
+ * The order is deliberate: prove the publication, then the declaration, then the authored enablement, then the transport.
+ * A refusal names the first failed step only, so the answer can never be used to probe a later one.
+ */
+function evaluateEligibility(input: {
+  readonly publication: UnoContactPublicationFacts;
+  readonly declaration: UnoContactFormDeclaration;
+  readonly enablement: UnoContactEnablement;
+}): UnoContactAuthorization {
+  if (input.publication.served !== true) return refuse("unauthorized", "contact:publication-unproven");
+  // A Page that is served but not public cannot accept an enquiry, and a form that must not accept one must not be shown.
+  if (input.publication.public !== true) return refuse("unauthorized", "contact:publication-unproven");
+  if (input.declaration.declared !== true) return refuse("off", "contact:form-undeclared");
+  if (input.enablement.site !== "enabled") return refuse("off", "contact:site-disabled");
+  if (input.enablement.form !== "enabled") return refuse("off", "contact:form-disabled");
+  // A form that is not placed on this Page is not a configuration that is merely off: a submission to it is an
+  // authority failure, exactly as it was before the chains were unified.
+  if (input.enablement.placement !== "authorized") return refuse("unauthorized", "contact:form-placement");
+  if (input.enablement.transport === "none") return refuse("unavailable", "contact:transport-unavailable");
+  return allowed(input);
+}
+
+/**
+ * Decide whether the contact surface may be presented as operational.
+ *
+ * This is the renderer's question and it is the same chain the submission evaluates: a Page that is unproven, not public,
+ * declares no form, sits on an undeclared or disabled Site, is not the Page the operator placed the form on, or has no
+ * transport shows the honest notice instead of a live form. "Delivery is off" therefore stays a structural fact rather
+ * than a client assumption.
  */
 export function authorizeUnoContactRender(input: {
   readonly publication: UnoContactPublicationFacts;
   readonly declaration: UnoContactFormDeclaration;
   readonly enablement: UnoContactEnablement;
 }): UnoContactAuthorization {
-  const { publication, declaration, enablement } = input;
-  if (publication.served !== true) return refuse("unauthorized", "contact:publication-unproven");
-  if (declaration.declared !== true) return refuse("off", "contact:form-undeclared");
-  if (enablement.site !== "enabled") return refuse("off", "contact:site-disabled");
-  if (enablement.form !== "enabled") return refuse("off", "contact:form-disabled");
-  if (enablement.placement !== "authorized") return refuse("off", "contact:form-placement");
-  return allowed({ publication, declaration, enablement });
+  return evaluateEligibility(input);
 }
 
 /**
  * Decide whether one submission may be attempted.
  *
- * The order is deliberate: prove the publication, then the declaration, then the two client claims, then the
- * authored enablement, then the transport. A refusal names the first failed step only, so the answer can never be
- * used to probe a later one.
+ * The three client claims are compared with the proved identity first — a claim can only disagree with the server and be
+ * refused, never widen what the server established — and the shared eligibility chain then runs unchanged.
  */
 export function authorizeUnoContactSubmission(input: {
   readonly publication: UnoContactPublicationFacts;
@@ -171,8 +209,5 @@ export function authorizeUnoContactSubmission(input: {
   if (submission.siteId !== null && submission.siteId !== publication.siteId) {
     return refuse("unauthorized", "contact:publication-unproven");
   }
-  if (enablement.site !== "enabled") return refuse("off", "contact:site-disabled");
-  if (enablement.form !== "enabled") return refuse("off", "contact:form-disabled");
-  if (enablement.placement !== "authorized") return refuse("unauthorized", "contact:form-placement");
-  return allowed({ publication, declaration, enablement });
+  return evaluateEligibility({ publication, declaration, enablement });
 }

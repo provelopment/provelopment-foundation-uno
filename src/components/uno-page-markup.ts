@@ -40,6 +40,13 @@ export interface UnoSectionContact {
   readonly formEnabled: boolean;
   /** True only when that declaration names this Page as the form's placement. */
   readonly placement: "authorized" | "unauthorized" | "undeclared";
+  /**
+   * The one question the renderer asks: would the shared contact policy accept a submission from this Page right now?
+   *
+   * It is answered by the same eligibility chain the enquiry use case evaluates, so a form is never presented as
+   * operational on a Page that could not accept the submission it offers.
+   */
+  readonly formAuthorized: boolean;
   readonly transport: "offline" | "provider" | "none";
   readonly routePath: string;
   readonly localeTag: string;

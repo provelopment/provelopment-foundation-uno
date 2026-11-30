@@ -1,33 +1,24 @@
 /**
- * Foundation Uno — the contact submission endpoint (`U05`, strengthened).
+ * Foundation Uno — the contact submission endpoint (`U05`, thinned by `C1`).
  *
- * WHAT THIS IS. One server-only App Router handler. It re-establishes the publication for the Page the visitor
- * says it used, reads the form reference from that Page's own validated document, applies the shared authorization
- * policy, validates the bounded submission, composes one plain-text message and hands it to exactly one transport
- * adapter — once.
+ * WHAT THIS IS. One server-only App Router handler and nothing else: it decides the media type, proves the request's origin
+ * against its own host, spends a rate-limit token, reads a bounded body, parses it and hands the verified host plus the
+ * untrusted payload to the enquiry use case. It then maps the use case's closed outcome onto HTTP statuses.
  *
- * THE CLIENT IS NEVER THE AUTHORITY. The posted page path, form reference and Site are *claims*. The handler plans
- * the Page through the same publication authority that served it, refuses a claim that disagrees with what the
- * server proved, and reads the form identity from the Page itself instead of trusting a hidden field.
+ * WHAT IT IS NOT. It is not the place where an enquiry is authorized, composed or delivered. That decision lives in
+ * `src/application/submit-uno-contact-enquiry.ts` behind three inward-owned ports, and the installation's adapters satisfy
+ * those ports in `src/config/uno-contact-enquiry.ts`. Nothing here reads a manifest, an environment variable or a transport.
  *
- * HONESTY. `accepted` means a provider accepted the message; `accepted-not-sent` means the offline demonstration
- * took it and nothing left the process; `refused` means a known refusal; `ambiguous` means the result is unknown.
- * There is no retry, no queue, no store and no fallback adapter: one authorised attempt, one outcome.
+ * HONESTY. The answer vocabulary is the use case's own: `accepted`, `accepted-not-sent`, `invalid`, `off`, `unauthorized`,
+ * `unavailable`, `refused`, `ambiguous`. There is no retry, no queue, no store and no fallback adapter.
  *
- * PRIVACY. Nothing is logged — not the body, a field, the caller's address, the recipient or the key. The response
- * is `no-store`, carries no cookie and echoes no value.
+ * PRIVACY. Nothing is logged — not the body, a field, the caller's address, the recipient or the key. The response is
+ * `no-store`, carries no cookie and echoes no value.
  */
-import {
-  isUnoContactSubmissionWithinBodyBound,
-  UNO_CONTACT_LIMITS,
-  validateUnoContactSubmission,
-} from "../../../core/contact/uno-contact-submission";
+import { isUnoContactSubmissionWithinBodyBound, UNO_CONTACT_LIMITS } from "../../../core/contact/uno-contact-submission";
 import { createUnoContactRateLimiter } from "../../../core/contact/uno-contact-rate-limit";
-import { authorizeUnoContactSubmission } from "../../../core/contact/uno-contact-authorization";
-import { composeUnoContactMessage } from "../../../core/contact/uno-contact-message";
-import { planUnoServingPage, readUnoServingContactFacts } from "../../../config/uno-serving";
-import { selectUnoMailTransport } from "../../../adapters/mail/uno-mail-transport-selection";
-import { readUnoContactPolicy } from "../../../adapters/mail/uno-contact-delivery-environment";
+import { submitUnoServingContactEnquiry } from "../../../config/uno-contact-enquiry";
+import type { UnoEnquiryResult } from "../../../application/submit-uno-contact-enquiry";
 
 /** Nothing about this route may be cached, prerendered or shared between visitors. */
 export const dynamic = "force-dynamic";
@@ -106,7 +97,6 @@ function originAgrees(request: Request, host: string): boolean {
   }
 }
 
-
 /** Read the body as a bounded stream: stop reading the moment the declared bound is exceeded. */
 async function readBoundedBody(
   request: Request,
@@ -148,11 +138,30 @@ async function readBoundedBody(
   return { ok: true, text };
 }
 
-/** One bounded claim from the body: a string of at most `limit` characters matching `pattern`, or `null`. */
-function claim(value: unknown, limit: number, pattern: RegExp): string | null {
-  return typeof value === "string" && value.length > 0 && value.length <= limit && pattern.test(value) ? value : null;
-}
+/** The HTTP status each closed outcome is answered with. Nothing else may be invented here. */
+const STATUS_OF: Readonly<Record<UnoEnquiryResult["kind"], number>> = Object.freeze({
+  accepted: 202,
+  "not-sent": 202,
+  invalid: 400,
+  "too-large": 413,
+  off: 409,
+  unauthorized: 403,
+  unavailable: 503,
+  refused: 502,
+  ambiguous: 504,
+});
 
+/** Translate one closed use-case outcome into one closed HTTP answer. */
+function answerFor(result: UnoEnquiryResult): Response {
+  switch (result.kind) {
+    case "accepted":
+      return answer({ status: "accepted" }, STATUS_OF.accepted);
+    case "not-sent":
+      return answer({ status: "accepted-not-sent" }, STATUS_OF["not-sent"]);
+    default:
+      return answer({ status: result.kind, reason: result.reason }, STATUS_OF[result.kind]);
+  }
+}
 
 /** Accept one submission. The only side effect in the product that can reach a third party. */
 export async function POST(request: Request): Promise<Response> {
@@ -182,111 +191,10 @@ export async function POST(request: Request): Promise<Response> {
   } catch {
     return answer({ status: "invalid", reason: "contact:not-an-object" }, 400);
   }
-  const record =
-    typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : null;
-  if (record === null) return answer({ status: "invalid", reason: "contact:not-an-object" }, 400);
 
-  // The three routing claims, bounded and shape-checked before anything is planned.
-  const claimedPage = claim(record["page"], 160, /^\/[A-Za-z0-9/_-]{0,120}$/u);
-  const claimedForm = claim(record["formRef"], 64, /^[a-z0-9][a-z0-9-]{0,63}$/u);
-  const claimedSite =
-    record["siteId"] === undefined ? null : claim(record["siteId"], 64, /^[a-z0-9][a-z0-9-]{0,63}$/u);
-  if (claimedPage === null) return answer({ status: "unauthorized", reason: "contact:page-mismatch" }, 403);
-
-  // Re-establish the publication the visitor claims to have used. A refusal here ends the request.
-  const planned = await planUnoServingPage({ host, pathname: claimedPage });
-  if (planned.status !== "served") {
-    return answer({ status: "unauthorized", reason: "contact:publication-unproven" }, 403);
-  }
-  const page = planned.page;
-  const sections = page.document.kind === "json" ? page.document.pageDocument?.sections : undefined;
-  const facts = readUnoServingContactFacts({
-    facetId: page.identity.facetId,
-    siteId: page.identity.siteId,
-    host,
-    canonicalUrl: page.delivery.canonicalUrl,
-    publicPage: page.delivery.public,
-    routePath: claimedPage,
-    pageId: page.identity.pageId,
-    localeTag: page.identity.localeTag,
-    sections,
-  });
-
-  const authorization = authorizeUnoContactSubmission({
-    publication: {
-      served: true,
-      public: page.delivery.public,
-      siteId: page.identity.siteId,
-      facetId: page.identity.facetId,
-      routePath: claimedPage,
-      localeTag: page.identity.localeTag,
-    },
-    declaration: { declared: facts.formRef !== null, formRef: facts.formRef },
-    enablement: {
-      site: facts.formEnabled ? "enabled" : "undeclared",
-      form: facts.formRef === null ? "undeclared" : "enabled",
-      placement: facts.placement,
-      transport: facts.transport,
-    },
-    submission: { formRef: claimedForm, page: claimedPage, siteId: claimedSite },
-  });
-  if (authorization.kind === "refused") {
-    const status = authorization.outcome === "unavailable" ? 503 : authorization.outcome === "off" ? 409 : 403;
-    return answer({ status: authorization.outcome, reason: authorization.reason }, status);
-  }
-  const identity = authorization.identity;
-
-  // The closed field contract still owns shape: the routing claims are removed and every other key must be known.
-  const submissionInput = Object.fromEntries(
-    Object.entries(record).filter(([key]) => key !== "page" && key !== "formRef" && key !== "siteId"),
-  );
-  const validated = validateUnoContactSubmission(submissionInput);
-  if (!validated.accepted) return answer({ status: "invalid", reason: validated.reason }, 400);
-
-  const composed = composeUnoContactMessage({ identity, submission: validated.submission, siteName: null });
-  if (!composed.ok) return answer({ status: "invalid", reason: composed.reason }, 413);
-
-  const selection = selectUnoMailTransport();
-  if (selection.status !== "selected") {
-    return answer(
-      { status: "unavailable", reason: selection.status === "invalid" ? selection.reason : "mail:not-configured" },
-      503,
-    );
-  }
-
-  // The delivery policy is server configuration, independent of every public contact fact: the recipient, the sender
-  // and whether a Reply-To is used are decided here and nowhere else.
-  const policyResult = readUnoContactPolicy();
-  if (!policyResult.ok) {
-    return answer({ status: "unavailable", reason: policyResult.reason }, 503);
-  }
-  const policy = policyResult.policy;
-
-  const outcome = await selection.transport.send({
-    to: policy.recipients,
-    from: policy.sender,
-    ...(policy.replyTo === "visitor" ? { replyTo: validated.submission.email } : {}),
-    subject: composed.message.subject,
-    text: composed.message.text,
-    idempotencyKey: composed.message.idempotencyKey,
-  });
-
-  switch (outcome.kind) {
-    case "accepted":
-      return answer({ status: "accepted" }, 202);
-    case "offline-accepted":
-      return answer({ status: "accepted-not-sent" }, 202);
-    case "refused":
-      return answer({ status: "refused", reason: outcome.reason }, 502);
-    case "unavailable":
-      return answer({ status: "unavailable", reason: outcome.reason }, 503);
-    default:
-      return answer({ status: "ambiguous", reason: outcome.reason }, 504);
-  }
+  // Everything past this line is the use case's decision: this handler has no authority of its own to give.
+  return answerFor(await submitUnoServingContactEnquiry({ host, payload: parsed }));
 }
-
 
 /** Every other method is refused by name, with the one method this endpoint implements. */
 function refuseMethod(): Response {
@@ -317,4 +225,3 @@ export function DELETE(): Response {
 export function OPTIONS(): Response {
   return refuseMethod();
 }
-

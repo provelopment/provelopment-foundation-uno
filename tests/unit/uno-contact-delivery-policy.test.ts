@@ -63,10 +63,13 @@ describe("explicit form enablement and placement", () => {
   const publication = {
     served: true,
     public: true,
-    siteId: "main",
+    entityId: "e_7a3knkx60eacyhca7a0cr1k6e1",
     facetId: "foundation",
+    siteId: "main",
+    pageId: "contact",
     routePath: "/en-001/contact",
     localeTag: "en-001",
+    publicationState: "published" as const,
   };
   const declaration = { declared: true, formRef: "home-contact-form" };
   const submission = { formRef: "home-contact-form", page: "/en-001/contact", siteId: "main" };

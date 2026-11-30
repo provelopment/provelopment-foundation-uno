@@ -1175,9 +1175,8 @@ const contactBinding: UnoModuleRenderer = ({ props, section, context }) => {
     liveFormRef !== null &&
     liveFormRef === section.id &&
     livePath !== "" &&
-    contact?.formEnabled === true &&
-    contact.placement === "authorized" &&
-    contact.transport !== "none";
+    // One question, answered by the shared policy: a form is shown exactly when a submission would be accepted here.
+    contact?.formAuthorized === true;
   return (
     <section aria-labelledby={heading === undefined ? undefined : headingId} className="uno-json-contact" id={section.id}>
       {heading === undefined ? null : (

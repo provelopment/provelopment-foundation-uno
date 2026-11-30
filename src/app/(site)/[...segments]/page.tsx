@@ -115,6 +115,7 @@ async function renderPage(
     // `U05`: the contact facts come from the same served plan this Page was built from, so the form posts the real
     // route path and the Page's own form reference rather than a section-derived guess.
     const contact = readUnoServingContactFacts({
+      entityId: page.identity.entityId,
       facetId: page.identity.facetId,
       siteId: page.identity.siteId,
       host,
@@ -134,6 +135,7 @@ async function renderPage(
           applicationLinks: contact.applicationLinks,
           formRef: contact.formRef,
           formEnabled: contact.formEnabled,
+          formAuthorized: contact.formAuthorized,
           placement: contact.placement,
           transport: contact.transport,
           routePath: contact.routePath,

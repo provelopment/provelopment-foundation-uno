@@ -48,7 +48,9 @@ import {
 } from "../core/efs/uno-presentation";
 import { planUnoSiteNavigation, type UnoSiteNavigationOutcome } from "../application/plan-uno-site-navigation";
 import { resolveUnoContactWebhookConfig } from "../adapters/contact/uno-contact-webhook";
-import { projectUnoPublicContact } from "../application/project-uno-public-contact";
+import { inspectUnoPublicContact } from "../application/project-uno-public-contact";
+import { authorizeUnoContactRender } from "../core/contact/uno-contact-authorization";
+import { evaluateUnoContactEnablement } from "../core/contact/uno-contact-enablement";
 import { selectUnoMailTransport } from "../adapters/mail/uno-mail-transport-selection";
 import { readUnoContactFormEnablement } from "../adapters/mail/uno-contact-delivery-environment";
 import { resolveUnoApplicationLinks } from "../core/links/uno-application-link";
@@ -1325,13 +1327,37 @@ export interface UnoServingContactFacts {
    */
   readonly applicationLinks: ReadonlyMap<string, string>;
   readonly publicContactStatus: "available" | "absent" | "unavailable";
+  /**
+   * Closed, value-free diagnostics about the public contact projection (`C1`).
+   *
+   * They exist so an ambiguous or unusable contact configuration is *named* to an author or operator instead of silently
+   * publishing nothing. Each entry carries a closed code and, at most, the channel names it concerns: no address, no number,
+   * no fact id and no owner ever appears here, and no administration surface is implied.
+   */
+  readonly publicContactDiagnostics: readonly UnoPublicContactDiagnostic[];
   readonly formRef: string | null;
   /** True only when an operator explicitly enabled a form for THIS Site. A contact fact never enables one. */
   readonly formEnabled: boolean;
   /** True only when that declaration names THIS Page as the form's placement. */
   readonly placement: "authorized" | "unauthorized" | "undeclared";
+  /**
+   * The renderer's single question: would the shared policy accept a submission from this Page right now?
+   *
+   * It is the same chain the enquiry use case evaluates, so a form is never presented as operational on a Page that could
+   * not accept the submission it offers.
+   */
+  readonly formAuthorized: boolean;
   readonly transport: "offline" | "provider" | "none";
 }
+
+/** One closed public-contact diagnostic. Codes and channel names only; never a value, an id or an owner. */
+export type UnoPublicContactDiagnostic =
+  | { readonly code: "contact-facts-none" }
+  | { readonly code: "contact-facts-withdrawn" }
+  | { readonly code: "contact-facts-unusable" }
+  | { readonly code: "contact-facts-unexposed" }
+  | { readonly code: "contact-facts-refused" }
+  | { readonly code: "contact-facts-ambiguous"; readonly channels: readonly ("email" | "telephone")[] };
 
 /** Collect every declared contact module id in one validated document, in document order. */
 function collectContactFormIds(node: unknown, into: string[]): void {
@@ -1355,6 +1381,7 @@ export function readUnoContactFormRef(sections: unknown): string | null {
 
 /** Resolve the U05 contact facts for one served Page. Never throws; any failure means "nothing published, no form". */
 export function readUnoServingContactFacts(input: {
+  readonly entityId: string;
   readonly facetId: string;
   readonly siteId: string;
   readonly host: string;
@@ -1373,20 +1400,45 @@ export function readUnoServingContactFacts(input: {
   const transport: "offline" | "provider" | "none" = selection.status === "selected" ? selection.kind : "none";
 
   let publicContactStatus: UnoServingContactFacts["publicContactStatus"] = "absent";
-  // `U05` strengthened: enablement is an explicit operator declaration naming this Site and this Page. A public or
-  // private contact fact never enables a form, which is why nothing below reads a property for it.
-  const formDeclaration = readUnoContactFormEnablement();
-  const formEnabled = formDeclaration.declared && formDeclaration.site === `${input.facetId}/${input.siteId}`;
-  const placement: UnoServingContactFacts["placement"] = !formEnabled
-    ? "undeclared"
-    : formDeclaration.page === input.pageId
-      ? "authorized"
-      : "unauthorized";
+  let publicContactDiagnostics: readonly UnoPublicContactDiagnostic[] = Object.freeze([
+    Object.freeze({ code: "contact-facts-none" as const }),
+  ]);
+  // `C1`: enablement is evaluated by the same pure policy the enquiry use case uses, so the form is shown exactly when a
+  // submission would be accepted. A public or private contact fact never enables a form.
+  const formRef = readUnoContactFormRef(input.sections);
+  const declaration = { declared: formRef !== null, formRef };
+  const enablement = evaluateUnoContactEnablement({
+    declaration,
+    operator: readUnoContactFormEnablement(),
+    facetId: input.facetId,
+    siteId: input.siteId,
+    pageId: input.pageId,
+    transport,
+  });
+  const formEnabled = enablement.site === "enabled";
+  const placement = enablement.placement;
+  const formAuthorized =
+    authorizeUnoContactRender({
+      publication: {
+        served: true,
+        public: input.publicPage,
+        entityId: input.entityId,
+        facetId: input.facetId,
+        siteId: input.siteId,
+        pageId: input.pageId,
+        routePath: input.routePath,
+        localeTag: input.localeTag,
+        publicationState: "published",
+      },
+      declaration,
+      enablement,
+    }).kind === "allowed";
+
   let applicationLinks: ReadonlyMap<string, string> = new Map<string, string>();
   try {
     const authority = readAuthority();
     if (authority.mode !== "refused") {
-      const projection = projectUnoPublicContact({
+      const inspection = inspectUnoPublicContact({
         manifest: authority.manifest,
         facetId: input.facetId,
         siteId: input.siteId,
@@ -1396,27 +1448,31 @@ export function readUnoServingContactFacts(input: {
         canonicalUrl: input.canonicalUrl,
         publicationPublic: input.publicPage,
       });
+      const projection = inspection.projection;
       publicContactStatus = projection.kind;
+      publicContactDiagnostics = inspection.diagnostics;
       // Generic resolution: the document's declarations are resolved through the composed resolvers. The renderer never
       // learns an application key, and the Connect module never learns a declaration id.
       applicationLinks = resolveUnoApplicationLinks(
         input.links,
         createUnoApplicationLinkResolvers({ publicContact: projection }),
       );
-
     }
   } catch {
     publicContactStatus = "unavailable";
+    publicContactDiagnostics = Object.freeze([Object.freeze({ code: "contact-facts-refused" as const })]);
     applicationLinks = new Map<string, string>();
   }
 
   return Object.freeze({
     routePath: input.routePath,
     publicContactStatus,
+    publicContactDiagnostics,
     applicationLinks,
-    formRef: readUnoContactFormRef(input.sections),
+    formRef,
     formEnabled,
     placement,
+    formAuthorized,
     transport,
   });
 }

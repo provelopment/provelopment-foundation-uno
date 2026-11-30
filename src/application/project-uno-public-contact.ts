@@ -71,6 +71,27 @@ function resolveFacts(graph: UnoManifestGraph, input: UnoPublicContactInput): Un
 }
 
 
+/** One closed public-contact diagnostic. Codes and channel names only; never a value, an id or an owner. */
+export type UnoPublicContactDiagnosticCode =
+  | "contact-facts-none"
+  | "contact-facts-withdrawn"
+  | "contact-facts-unusable"
+  | "contact-facts-unexposed"
+  | "contact-facts-refused"
+  | "contact-facts-ambiguous";
+
+/** One inspection: the publication decision, plus what an author or operator should know about it. */
+export interface UnoPublicContactInspection {
+  readonly projection: PublicContactProjection;
+  readonly diagnostics: readonly (
+    | { readonly code: Exclude<UnoPublicContactDiagnosticCode, "contact-facts-ambiguous"> }
+    | {
+        readonly code: "contact-facts-ambiguous";
+        readonly channels: readonly ("email" | "telephone")[];
+      }
+  )[];
+}
+
 /**
  * Project the public contact facts of one served Page.
  *
@@ -84,21 +105,44 @@ function resolveFacts(graph: UnoManifestGraph, input: UnoPublicContactInput): Un
  * function's, so the ambiguity survives all the way to the layer that can act on it.
  */
 export function projectUnoPublicContact(input: UnoPublicContactInput): PublicContactProjection {
+  return inspectUnoPublicContact(input).projection;
+}
+
+/**
+ * Project the public contact facts of one served Page, and say — in closed codes only — why they are what they are.
+ *
+ * The diagnostics are the author's and the operator's answer to "why does my page publish nothing?", and they are the
+ * answer to an **ambiguous** channel in particular: several eligible facts on one channel is a deliberate refusal to
+ * choose, not an absence, and an author needs to be told that rather than left guessing. Nothing here can carry a value,
+ * an address, a fact id or an owner.
+ */
+export function inspectUnoPublicContact(input: UnoPublicContactInput): UnoPublicContactInspection {
   const validated = validateUnoManifestGraph(input.manifest);
   // A manifest the graph refuses is not an installation that offers nothing: the declaration itself is unusable, and
   // saying so is the difference between "we publish no contact details" and "our contact details are broken".
-  if (!validated.accepted) return { kind: "unavailable", reason: "malformed" };
+  if (!validated.accepted) {
+    return {
+      projection: { kind: "unavailable", reason: "malformed" },
+      diagnostics: [{ code: "contact-facts-refused" }],
+    };
+  }
 
   const facts = resolveFacts(validated.graph, input);
-  if (facts === null || facts.kind === "absent" || facts.kind === "withdrawn") {
-    return { kind: "absent", reason: "not-declared" };
+  if (facts === null || facts.kind === "absent") {
+    return { projection: { kind: "absent", reason: "not-declared" }, diagnostics: [{ code: "contact-facts-none" }] };
+  }
+  if (facts.kind === "withdrawn") {
+    return { projection: { kind: "absent", reason: "not-declared" }, diagnostics: [{ code: "contact-facts-withdrawn" }] };
+  }
+  if (facts.kind === "unusable") {
+    return { projection: { kind: "absent", reason: "not-declared" }, diagnostics: [{ code: "contact-facts-unusable" }] };
   }
   if (facts.kind === "refused") {
     // An identity this graph does not contain is not a broken declaration: it is a branch that publishes nothing. Every
     // other refusal is the author's to fix, and only then is the installation reported as unavailable.
     return facts.reason === "fact:invalid-id"
-      ? { kind: "absent", reason: "not-declared" }
-      : { kind: "unavailable", reason: "malformed" };
+      ? { projection: { kind: "absent", reason: "not-declared" }, diagnostics: [{ code: "contact-facts-none" }] }
+      : { projection: { kind: "unavailable", reason: "malformed" }, diagnostics: [{ code: "contact-facts-refused" }] };
   }
 
   // Eligibility has exactly one definition, and it is the contract's: public exposure **and** the named
@@ -114,7 +158,9 @@ export function projectUnoPublicContact(input: UnoPublicContactInput): PublicCon
     // A fact that exists but exposes no public surface is a different state from no fact at all, and the author is told
     // which — without being told what the internal value is.
     const anyFact = facts.facts.phones.length + facts.facts.emails.length > 0;
-    return { kind: "absent", reason: anyFact ? "nothing-exposed" : "not-declared" };
+    return anyFact
+      ? { projection: { kind: "absent", reason: "nothing-exposed" }, diagnostics: [{ code: "contact-facts-unexposed" }] }
+      : { projection: { kind: "absent", reason: "not-declared" }, diagnostics: [{ code: "contact-facts-none" }] };
   }
 
   const methods: PublicContactMethodDeclaration[] = [];
@@ -135,13 +181,15 @@ export function projectUnoPublicContact(input: UnoPublicContactInput): PublicCon
   const site = entity?.facets
     .find((candidate) => candidate.id === input.facetId)
     ?.sites.find((candidate) => candidate.id === input.siteId);
-  if (entity === undefined || site === undefined) return { kind: "absent", reason: "not-declared" };
+  if (entity === undefined || site === undefined) {
+    return { projection: { kind: "absent", reason: "not-declared" }, diagnostics: [{ code: "contact-facts-none" }] };
+  }
 
   const configuration: PublicContactConfiguration = {
     sites: { [site.id]: { siteId: site.id, authorizationRef: input.canonicalUrl, methods } },
   };
 
-  return projectPublicContact({
+  const projection = projectPublicContact({
     authority: {
       deploymentId: input.host,
       ownerId: entity.id,
@@ -151,5 +199,18 @@ export function projectUnoPublicContact(input: UnoPublicContactInput): PublicCon
     },
     configuration,
   });
+
+  // An ambiguous channel is the one diagnostic that needs a subject: several eligible facts on one channel is a deliberate
+  // refusal to choose, and the author must be told which channel to disambiguate. Only the channel names are reported.
+  if (projection.kind === "available" && projection.ambiguous.length > 0) {
+    return {
+      projection,
+      diagnostics: [{ code: "contact-facts-ambiguous", channels: projection.ambiguous }],
+    };
+  }
+  if (projection.kind === "unavailable") {
+    return { projection, diagnostics: [{ code: "contact-facts-refused" }] };
+  }
+  return { projection, diagnostics: [] };
 }
 
