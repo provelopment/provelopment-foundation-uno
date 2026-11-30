@@ -141,6 +141,24 @@ function locationOf(response) {
   return String(header).replace(/^https?:\/\/[^/]+/u, "");
 }
 
+/**
+ * One attribute of one tag, read semantically.
+ *
+ * Attribute *names* in HTML are case-insensitive and their *order* carries no meaning, so a gate that matched a serialized tag would fail the moment a
+ * framework emitted `hrefLang` instead of `hreflang` or a component listed `rel` before `href`. This reader asks the only question the contract makes:
+ * does this tag carry this attribute, and with what value.
+ */
+function attrOf(tag, name) {
+  const match = new RegExp(`\\s${name}\\s*=\\s*"([^"]*)"`, "iu").exec(tag);
+  return match === null ? null : match[1];
+}
+
+/** The one tag in `html` that carries `marker`, or `null`. */
+function tagWith(html, marker) {
+  const match = new RegExp(`<(?:a|form|button)\\b[^>]*${marker}[^>]*>`, "iu").exec(html);
+  return match === null ? null : match[0];
+}
+
 /** The one `main` landmark, the header and the footer of one document, as text, for structural assertions. */
 function regions(html) {
   const main = /<main\b[\s\S]*?<\/main>/u.exec(html)?.[0] ?? "";
@@ -317,8 +335,8 @@ function germanDictionary() {
       "a11y.skipToContent": "Zum Hauptinhalt springen",
       "nav.primary": "Hauptnavigation",
       "language.name": "Deutsch",
-      "business.heading": "Geschaeftsangaben",
-      "business.hours": "Oeffnungszeiten",
+      "business.heading": "Geschäftsangaben",
+      "business.hours": "Öffnungszeiten",
       "business.timeZone": "Zeitzone",
       "business.exceptional": "Sonderzeiten",
       "business.social": "Anderswo",
@@ -329,6 +347,30 @@ function germanDictionary() {
     null,
     2,
   )}\n`;
+}
+
+/** Print evidence for one investigation. Only runs when `F5_DEBUG` is set, and never affects an assertion. */
+function dump(label, value) {
+  if (process.env.F5_DEBUG !== "1") return;
+  process.stdout.write(`\n--- ${label}\n${String(value).replace(/\s+/gu, " ").slice(0, 1600)}\n`);
+}
+
+async function checkDiagnostic(port) {
+  if (process.env.F5_DEBUG !== "1") return;
+  const english = await rawGet(port, "/en-001/about");
+  const html = english.text;
+  const items = [...html.matchAll(/<li class="uno-language__item"[\s\S]*?<\/li>/gu)].map((match) => match[0]);
+  dump("language items", items.join("\n"));
+  const social = /<ul class="uno-business__social"[\s\S]*?<\/ul>/u.exec(html)?.[0] ?? "no social list";
+  dump("social list", social);
+  const labels = [...html.matchAll(/class="uno-business__label">([^<]*)</gu)].map((match) => match[1]);
+  dump("business labels", JSON.stringify(labels));
+  const saved = await rawGet(port, "/about", { cookie: "uno-language=de-CH" });
+  dump("saved choice entry", `${saved.status} ${locationOf(saved)}`);
+  const german = await rawGet(port, "/de-ch/about");
+  dump("german page", `${german.status} ${/<html[^>]*>/u.exec(german.text)?.[0] ?? ""}`);
+  const germanLabels = [...german.text.matchAll(/class="uno-business__label">([^<]*)</gu)].map((match) => match[1]);
+  dump("german business labels", JSON.stringify(germanLabels));
 }
 
 /** Phase 3: the fixture installation — two locales, a sidebar, a wide column, an action, business information, a refused asset. */
@@ -351,16 +393,35 @@ async function checkFixture(port) {
     header.includes('class="uno-header__action"') && /<li><a[^>]*href="\/en-001\/about"/u.test(html),
   );
   check("F5_FIXTURE the dictionary names the landmark when the Site authors none", /<nav aria-label="Primary" class="uno-nav" data-variant="sidebar">/u.test(html));
-  check("F5_FIXTURE the language link records the choice for this Page", html.includes('href="/uno-language/de-ch/about"'));
-  check("F5_FIXTURE the language link states its destination language", html.includes('hreflang="de-CH"'));
-  check("F5_FIXTURE the language link is not offered as a crawlable destination", /href="\/uno-language\/de-ch\/about" rel="nofollow"/u.test(html));
+  const choiceTag = tagWith(html, 'data-uno-language-choice="de-CH"');
+  check("F5_FIXTURE the language control records the choice for this Page", choiceTag !== null);
+  check("F5_FIXTURE the choice names the German representation of this Page", (attrOf(choiceTag ?? "", "href") ?? attrOf(choiceTag ?? "", "action")) === "/uno-language/de-ch/about", String(choiceTag));
+  check(
+    "F5_FIXTURE the choice states its destination language",
+    String(attrOf(choiceTag ?? "", "hreflang") ?? attrOf(choiceTag ?? "", "lang") ?? "").toLowerCase() === "de-ch",
+    String(choiceTag),
+  );
+  check(
+    "F5_FIXTURE the choice is not offered to a crawler as a destination",
+    (attrOf(choiceTag ?? "", "rel") ?? "").split(/\s+/u).includes("nofollow"),
+    String(attrOf(choiceTag ?? "", "rel")),
+  );
 
   check("F5_FIXTURE the business panel is present", footer.includes('id="uno-business-heading"'));
   check("F5_FIXTURE the classification is the authored one", footer.includes(">Organization<"));
   check("F5_FIXTURE the hours are stated in the authored zone", footer.includes("Europe/Zurich") && /\d{1,2}:\d{2}\s?(am|pm)|\d{1,2}:\d{2}/u.test(footer));
   check("F5_FIXTURE the weekday names come from the served locale", /Monday|Mon/u.test(footer));
   check("F5_FIXTURE the exceptional day is stated with its reason", footer.includes("2026-12-25") && footer.includes("Feiertag"));
-  check("F5_FIXTURE the social identity is external and unfollowed", /rel="noopener noreferrer nofollow"[^>]*href="https:\/\/github\.com\/provelopment"/u.test(footer));
+  const socialTag = tagWith(footer, 'href="https://github.com/provelopment"');
+  check("F5_FIXTURE the social identity is the authored destination", socialTag !== null);
+  check("F5_FIXTURE the social identity opens away from this document", attrOf(socialTag ?? "", "target") === "_blank");
+  check(
+    "F5_FIXTURE the social identity carries no endorsement either way",
+    (attrOf(socialTag ?? "", "rel") ?? "").split(/\s+/u).includes("noopener") &&
+      (attrOf(socialTag ?? "", "rel") ?? "").split(/\s+/u).includes("noreferrer") &&
+      (attrOf(socialTag ?? "", "rel") ?? "").split(/\s+/u).includes("nofollow"),
+    String(attrOf(socialTag ?? "", "rel")),
+  );
   check("F5_FIXTURE a refused brand asset renders no image", !html.includes("absent-mark.svg"));
   check("F5_FIXTURE the wordmark still names the Site", header.includes(">Foundation Uno<"));
 }
@@ -503,6 +564,7 @@ async function main() {
     await new Promise((done) => setTimeout(done, 500));
     server = await startServer(port);
 
+    await checkDiagnostic(port);
     await checkFixture(port);
     await checkGerman(port);
     await checkBrowser(port);

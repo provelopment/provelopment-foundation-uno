@@ -110,7 +110,9 @@ export default async function SiteLayout({
       })),
       declared: entry.languagePreferences,
       defaultLocale: entry.defaultLocale ?? '',
-      cookie: (await cookies()).get(UNO_LANGUAGE_COOKIE)?.value ?? null,
+      // The serialized header, not a bare value: the resolver parses one cookie out of a header (`readUnoLanguageCookie`), so handing it a value
+      // meant no saved choice was ever recognised and every locale-less address fell through to the declared default.
+      cookie: (await headers()).get('cookie') ?? null,
       acceptLanguage: (await headers()).get('accept-language') ?? null,
     });
     if (preference.status !== 'none') {
