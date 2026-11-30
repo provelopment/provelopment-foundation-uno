@@ -180,13 +180,17 @@ leaves the server. To enable it, set server-only environment variables:
 
 | Variable | Meaning |
 | --- | --- |
+| `UNO_CONTACT_TRANSPORT` | exactly one of `offline` (non-transmitting demonstration), `resend` (one direct provider attempt) or `webhook` (one POST of the inquiry contract to your own receiver). Absent means no transport, and a configured adapter never selects itself |
+| `UNO_CONTACT_ABUSE_PROTECTION` | `single-instance` or `platform`. Required by any adapter that can transmit, because the built-in limiter is per process. Absent means transmitting delivery is refused |
 | `UNO_CONTACT_WEBHOOK_URL` | public `https` endpoint that receives one validated submission |
 | `UNO_CONTACT_WEBHOOK_HOSTS` | comma-separated allowlist; the destination host must match an entry or a subdomain of one |
 | `UNO_CONTACT_WEBHOOK_TOKEN` | optional bearer token sent to that endpoint |
-| `UNO_CONTACT_TRANSPORT` | `offline` (non-transmitting demonstration) or `resend` (one direct provider attempt). Absent means no transport |
+| `UNO_CONTACT_RECIPIENT`, `UNO_CONTACT_SENDER`, `UNO_CONTACT_SENDER_DOMAINS`, `UNO_CONTACT_REPLY_TO` | the private delivery policy: the only authority for the envelope, re-confirmed by both transmitting adapters immediately before transmission |
 
-The Resend adapter and the full operator runbook (account security, subdomain, SPF/DKIM/DMARC, key creation, secret storage,
-environment separation, rotation, revocation and incident response) are documented in `.documents/Architecture/connect-mail.md`;
+The Resend adapter and the complete private-delivery runbook (selection, protection eligibility, form enablement, the private
+policy, account security, subdomain, SPF/DKIM/DMARC, key creation and storage, environment separation, the versioned webhook
+contract, response classification, privacy and retention, quotas, rotation, revocation, rollback and incident response) is
+`.documents/Architecture/connect-mail.md`;
 placeholder configuration is in `deployment/uno.env.example`. No key is shipped and delivery stays off until an operator sets one.
 
 The destination is resolved before it is dialled, every resolved address is classified, and any private, loopback, link-local,

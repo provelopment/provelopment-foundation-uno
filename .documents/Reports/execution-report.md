@@ -50,6 +50,72 @@ evidenced by the push, the green CI at that head, the documented Git-integration
 not by a deployment API read.
 
 
+## Migration R2 — operator setup, integration assurance and distribution
+
+**Outcome.** Private delivery is complete, operable and distributable. Delivery stays **off** in this repository, in every
+packaged release and in production; no credential, provider call, DNS change or transmission was made.
+
+**Residual integration, resolved.**
+
+- *Contract compatibility.* The webhook contract required name, subject and message, so a Page whose form declared a two-field
+  selection would have been authorised and then refused at the last moment. The enquiry facts are now optional in the same order
+  the form declares them, the contract carries `fields` so a receiver distinguishes an absent field from an empty one, and a new
+  pure policy (`uno-mail-contract.ts`) answers whether the selected adapter can carry the declaration at all. That answer is a
+  step in the shared eligibility chain, so the renderer and the endpoint refuse together — proven over **2,592** combinations,
+  up from 1,296.
+- *Complete provenance.* The message port and the webhook contract now carry the whole qualified branch — Entity, Facet, Site,
+  Page, representation, the Page's own served path, its canonical address, the declared form reference and the publication
+  state — taken from the identity the authorization bound, so nothing is re-derived and no adapter may rewrite it.
+- *One envelope rule.* The webhook adapter transmitted without re-reading the private policy, which `R1` had fixed only for
+  Resend. `confirmUnoContactEnvelope` is now the single check both transmitting adapters perform immediately before opening a
+  connection: recipients, sender, the Reply-To decision and the header-bound subject, against the policy as it is *now*.
+- *Connector cleanup.* The resolution race left its timer behind when the resolver won, and socket and request listeners
+  survived every outcome. Every timer the connector creates is cleared on every path, every outcome releases the socket and the
+  request, and the gate measures pending timers across answered, truncated, failed and timed-out exchanges. The deadline stays
+  referenced and is cleared rather than `unref`ed: an unreferenced timer would turn a bounded wait into an unbounded one in an
+  idle process, which the first version of this change did and the gate caught.
+- *Classification.* A non-`2xx` status is the provider's decision and is now a refusal even when its body did not finish; only an
+  answer that could not be bounded, or a `2xx` that never completed, is ambiguous. `400` joins `422` as `mail:invalid-message`,
+  and `429` is its own closed reason.
+- *Documentation.* The port comment, the runbook and the operator guide no longer imply duplicate-request protection: two
+  identical submissions are two attempts with two identifiers and two possible deliveries.
+
+**Production protection eligibility.** The built-in limiter is per process and always was. Transmitting delivery now requires
+`UNO_CONTACT_ABUSE_PROTECTION` to declare either `single-instance` (the process limiter *is* the whole protection) or `platform`
+(rate limiting and WAF rules in front of every instance). With nothing declared, a configured provider is `invalid` /
+`mail:abuse-protection-unavailable`, the form is not presented, the endpoint answers `unavailable`, and `pnpm report:contact`
+names what is missing. `platform` is recorded as the operator's attestation — Uno cannot verify a platform rule and does not
+pretend to. The `offline` demonstration needs nothing, because it sends nothing.
+
+**Operator configuration.** `.documents/Architecture/connect-mail.md` is now a complete runbook: fourteen sections covering
+defaults, the three adapters, form enablement, the private policy, protection eligibility, Resend account and domain setup with
+MFA, SPF, DKIM and DMARC, key scoping and environment separation, secret storage, rotation and revocation, the versioned webhook
+contract with receiver requirements, the closed outcome table, the full configuration surface, privacy and retention, quotas,
+testing, disablement, rollback, incident response, distribution and the official references. `deployment/uno.env.example`
+carries every name with placeholder values only; the retired second allowlist (`UNO_CONTACT_FROM`, `UNO_CONTACT_TO`,
+`UNO_CONTACT_FROM_DOMAINS`) is gone from the example and from the runbook's configuration table, and `OPERATIONS.md` points at
+the runbook and names the protection variable.
+
+**Licensing and distribution.** The generated `NOTICE.md` now states where the operator runbook lives and that delivery is OFF
+in the distribution, beside the existing Owner-direction record for the incorporated Connect module and the runtime dependency
+licences. The distribution gate proves the release carries the runbook and the configuration example, that the example selects
+no transport and declares no protection, that it holds no credential-shaped value and no address outside the documented
+placeholder domains, and that the notice states OFF — on top of the two clean-room installations, the upgrade and the rollback
+it already performed.
+
+**Verification.** Unit **1,736**; architecture **47**; boundaries 127 files / 362 edges, 0 violations; tsc, ESLint and
+`next build` clean. Provider contracts **110** (was 72) — selection, substitution refusal, destination protection, exact
+requests, the versioned contract, complete provenance, contract compatibility, the shared envelope rule, protection
+eligibility, timer hygiene and secret isolation. Operator documentation contract **4**. Distribution **216** (was 195).
+Request integrity **38**, enabled states **72**, lifecycle contract **6**, diagnostics **3**, published HTTP+browser **1,388**,
+U03 HTTP **135**, three-Site **181**, JSON slice **478**, consent **997**, extension **26**, trace OK, function inputs clean,
+readiness PASS, baseline **4**.
+
+**Remaining limitations.** Abuse protection is per process unless a platform rule is declared, and `platform` is an attestation
+rather than a proof. No adapter has ever reached a real provider from this repository: the contracts are proved against
+deterministic answers, not against Resend. Delivery stays OFF here, so the operator's first live send is theirs to make, with one
+recipient they control.
+
 ## Migration R1 — private delivery adapters, completed and proved
 
 **Outcome.** The three delivery adapters are complete, explicitly selected, bound to one attempt each, and verified against

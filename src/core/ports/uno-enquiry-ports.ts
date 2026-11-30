@@ -58,7 +58,9 @@ export type UnoEnquiryTransportRefusal =
   | "mail:configuration-invalid"
   | "mail:unauthorized-sender"
   | "mail:unauthorized-recipient"
-  | "mail:not-configured";
+  | "mail:not-configured"
+  /** `R2`: a transmitting adapter with no protection that covers more than one process may not operate. */
+  | "mail:abuse-protection-unavailable";
 
 /**
  * The transport this installation has, as the selection adapter resolved it.

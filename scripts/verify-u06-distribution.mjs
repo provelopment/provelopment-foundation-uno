@@ -353,6 +353,62 @@ function assertReleaseContents(report, releaseDir) {
     report.check(`U06_DOCS the operator guide covers ${topic}`, headings.some((heading) => heading.includes(topic)), topic);
   }
   report.check("U06_DOCS the operator guide says why an installation must not be a link", /not symlinks or junctions/u.test(guide));
+
+  // `R2`: the distribution carries the private-delivery runbook and a configuration example that cannot send anything.
+  const deliveryGuide = join(releaseDir, ".documents/Architecture/connect-mail.md");
+  report.check("U06_RELEASE carries the private-delivery runbook", existsSync(deliveryGuide), "connect-mail.md");
+  const deliveryHeadings = existsSync(deliveryGuide)
+    ? readFileSync(deliveryGuide, "utf8").split(String.fromCharCode(10)).filter((line) => line.startsWith("## "))
+    : [];
+  for (const topic of [
+    "What is on by default",
+    "The three transports",
+    "Enabling the form",
+    "The private delivery policy",
+    "Protection eligibility",
+    "Resend: account, domain and keys",
+    "The webhook",
+    "Truthful outcomes",
+    "The complete configuration surface",
+    "Privacy, consent, retention",
+    "Quotas and cost controls",
+    "Controlled testing, disablement, rollback",
+    "Distribution: install, upgrade, rollback",
+    "References",
+  ]) {
+    report.check(`U06_DOCS the delivery runbook covers ${topic}`, deliveryHeadings.some((h) => h.includes(topic)), topic);
+  }
+
+  const example = join(releaseDir, "deployment/uno.env.example");
+  report.check("U06_RELEASE carries the configuration example", existsSync(example), "uno.env.example");
+  if (existsSync(example)) {
+    const env = readFileSync(example, "utf8");
+    report.check(
+      "U06_DEFAULT the shipped configuration selects no transport",
+      /^UNO_CONTACT_TRANSPORT=\s*$/mu.test(env),
+      "transport unset",
+    );
+    report.check(
+      "U06_DEFAULT the shipped configuration declares no abuse protection, so nothing may transmit",
+      /^UNO_CONTACT_ABUSE_PROTECTION=\s*$/mu.test(env),
+      "protection unset",
+    );
+    report.check(
+      "U06_DEFAULT the shipped configuration carries no credential or live destination",
+      !/re_[A-Za-z0-9]/u.test(env) && !/UNO_CONTACT_WEBHOOK_URL=https/u.test(env) && /^UNO_CONTACT_WEBHOOK_URL=\s*$/mu.test(env),
+      "placeholders only",
+    );
+    report.check(
+      "U06_DEFAULT every address in the configuration example is a placeholder domain",
+      [...env.matchAll(/@([A-Za-z0-9.-]+)/gu)].every(([, host]) => /example\.(com|test)$/u.test(String(host))),
+      "placeholder addresses",
+    );
+  }
+  report.check(
+    "U06_DEFAULT the release declares delivery OFF in its notice",
+    /Delivery is \*\*OFF\*\*/u.test(notice),
+    "notice states OFF",
+  );
 }
 
 /**

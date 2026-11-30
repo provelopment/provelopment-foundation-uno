@@ -163,13 +163,21 @@ export function createUnoPinnedTransport(options: {
     if (remaining() === 0) return { kind: "timeout" };
 
     let answers: readonly UnoResolvedTarget[] | null;
+    // `R2`: this race used to leave its timer behind when the resolver won, so every attempt leaked one handle until the
+    // deadline expired. It is now cleared whichever way the race ends — and deliberately *not* `unref`ed, because a timer that
+    // cannot fire in an idle process would turn a bounded wait into an unbounded one.
+    let raceTimer: ReturnType<typeof setTimeout> | undefined;
     try {
       answers = await Promise.race([
         resolveBounded(resolve, host),
-        new Promise<null>((done) => setTimeout(() => done(null), remaining())),
+        new Promise<null>((done) => {
+          raceTimer = setTimeout(() => done(null), remaining());
+        }),
       ]);
     } catch {
       return { kind: "refused", reason: "destination:dns-unresolved" };
+    } finally {
+      if (raceTimer !== undefined) clearTimeout(raceTimer);
     }
     if (answers === null) return { kind: "refused", reason: "destination:dns-timeout" };
     if (answers.length === 0) return { kind: "refused", reason: "destination:dns-unresolved" };
@@ -198,21 +206,41 @@ export function createUnoPinnedTransport(options: {
     return new Promise<UnoPinnedOutcome>((done) => {
       let settled = false;
       let outgoing: ReturnType<UnoRequestFunction> | null = null;
+      // A socket as this connector uses it: two independent checks, and a way to be released without leaving listeners.
+      type UnoPinnedSocket = NodeJS.ReadWriteStream & {
+        readonly remoteAddress?: string | undefined;
+        once(event: "connect" | "timeout", listener: () => void): unknown;
+        destroy(): void;
+        removeAllListeners(): unknown;
+      };
+      let socket: UnoPinnedSocket | null = null;
+      /**
+       * The one way this exchange ends. Every outcome releases the deadline timer, the socket listeners and the socket itself, and
+       * then reports — so a refused, answered, truncated or timed-out exchange leaves nothing behind to run later, and nothing
+       * that could keep a process alive.
+       */
       const finish = (outcome: UnoPinnedOutcome) => {
         if (settled) return;
         settled = true;
         clearTimeout(deadline);
-        done(outcome);
-      };
-
-      const deadline = setTimeout(() => {
-        finish({ kind: "timeout" });
         try {
+          socket?.removeAllListeners();
+          socket?.destroy();
+        } catch {
+          // The socket may already be gone; the outcome is what matters.
+        }
+        try {
+          outgoing?.removeAllListeners();
           outgoing?.destroy();
         } catch {
           // The request may already be closed; the outcome is what matters.
         }
-      }, Math.max(1, remaining()));
+        done(outcome);
+      };
+
+      // The deadline must be able to fire: it is the only thing that ends a silent peer. `finish` clears it on every other path,
+      // so a completed, refused or failed exchange leaves no timer behind.
+      const deadline = setTimeout(() => finish({ kind: "timeout" }), Math.max(1, remaining()));
 
       const call = request(
         {
@@ -236,29 +264,25 @@ export function createUnoPinnedTransport(options: {
           const status = response.statusCode ?? 0;
           void readBounded(response).then(({ bodyBytes, complete }) => {
             finish({ kind: "response", status, bodyBytes, complete });
-            response.destroy();
           });
           response.on("error", () => finish({ kind: "error" }));
         },
       );
       outgoing = call;
 
-      call.on("socket", (socket) => {
+      call.on("socket", (opened: typeof socket) => {
+        socket = opened;
         // Second, independent check: the socket must be connected to the address that was validated.
-        socket.once("connect", () => {
-          const remote = socket.remoteAddress ?? "";
+        opened?.once("connect", () => {
+          const remote = opened.remoteAddress ?? "";
           const verdict = classifyResolvedAddress(remote);
           const seamLoopback = init.allowLoopback === true && isLoopback(remote) && isLoopback(target.address);
           const sameAddress = remote === target.address || seamLoopback;
           if ((!verdict.public && !seamLoopback) || !sameAddress) {
             finish({ kind: "refused", reason: verdict.public ? "destination:address-mismatch" : verdict.reason });
-            socket.destroy();
           }
         });
-        socket.once("timeout", () => {
-          finish({ kind: "timeout" });
-          socket.destroy();
-        });
+        opened?.once("timeout", () => finish({ kind: "timeout" }));
       });
 
       call.on("error", () => finish({ kind: "error" }));

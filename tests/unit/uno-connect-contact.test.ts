@@ -204,7 +204,7 @@ describe("the shared contact authorization policy", () => {
     publicationState: "published" as const,
   };
   const declaration = { declared: true, formRef: "contact-form" };
-  const enabled = { site: "enabled", form: "enabled", placement: "authorized", transport: "provider", delivery: "configured" } as const;
+  const enabled = { site: "enabled", form: "enabled", placement: "authorized", transport: "provider", delivery: "configured" as const, contract: "compatible" } as const;
   const submission = { formRef: "contact-form", page: "/en-001/contact", siteId: SITE };
 
   it("allows exactly the submission the served Page declared, and binds the complete server identity", () => {
@@ -232,7 +232,7 @@ describe("the shared contact authorization policy", () => {
       [{ submission: { ...submission, siteId: "other" } }, "contact:publication-unproven"],
       [{ enablement: { ...enabled, site: "disabled" } }, "contact:site-disabled"],
       [{ enablement: { ...enabled, form: "undeclared" } }, "contact:form-disabled"],
-      [{ enablement: { ...enabled, transport: "none", delivery: "configured" as const } }, "contact:transport-unavailable"],
+      [{ enablement: { ...enabled, transport: "none", delivery: "configured" as const, contract: "compatible" as const } }, "contact:transport-unavailable"],
     ];
     for (const [override, reason] of cases) {
       const decision = authorizeUnoContactSubmission({
@@ -251,7 +251,7 @@ describe("the shared contact authorization policy", () => {
   it("hides the render surface for exactly the same facts that hide the submit path", () => {
     expect(authorizeUnoContactRender({ publication, declaration, enablement: enabled }).kind).toBe("allowed");
     expect(
-      authorizeUnoContactRender({ publication, declaration, enablement: { ...enabled, transport: "none", delivery: "configured" as const } }),
+      authorizeUnoContactRender({ publication, declaration, enablement: { ...enabled, transport: "none", delivery: "configured" as const, contract: "compatible" as const } }),
     ).toMatchObject({ kind: "refused", outcome: "unavailable" });
   });
 });
@@ -268,7 +268,7 @@ describe("the composed message and the localized copy", () => {
     routePath: "/en-001/contact",
     localeTag: "en-001",
     publicationState: "published" as const,
-    transport: "provider" as const, delivery: "configured" as const,
+    transport: "provider" as const, delivery: "configured" as const, contract: "compatible" as const,
   };
 
   it("keeps a single-line subject, a plain-text body and the attempt identifier it was given", () => {

@@ -14,7 +14,10 @@
  * outcome the pinned connector produced. A message without the enquiry and its provenance is refused rather than rendered, because
  * this adapter has nothing to invent them from.
  */
+import { confirmUnoContactEnvelope } from "../../core/contact/uno-contact-envelope";
+import { UNO_MAIL_CONTRACT_FIELDS } from "../../core/contact/uno-mail-contract";
 import type { UnoMailMessage, UnoMailOutcome, UnoMailTransport } from "../../core/ports/uno-mail-transport";
+import { readUnoContactPolicy } from "./uno-contact-delivery-environment";
 import {
   UNO_CONTACT_WEBHOOK_CONTRACT,
   createUnoContactTransport,
@@ -34,24 +37,38 @@ export function toUnoContactWebhookRequest(message: UnoMailMessage): UnoContactW
   const enquiry = message.enquiry;
   const provenance = message.provenance;
   if (enquiry === undefined || provenance === undefined) return null;
-  if (enquiry.name.length === 0 || enquiry.subject.length === 0 || enquiry.message.length === 0) return null;
+
+  // The declared fields, in the approved order, with only those the visitor was actually asked for. A field that is present but
+  // empty is refused rather than forwarded: an empty subject is not a subject the visitor chose to leave blank.
+  const fields = UNO_MAIL_CONTRACT_FIELDS.filter((field) => enquiry[field] !== undefined);
+  if (fields.length === 0) return null;
+  for (const field of fields) {
+    const value = enquiry[field];
+    if (typeof value !== "string" || value.length === 0) return null;
+  }
+
   return Object.freeze({
     source: UNO_CONTACT_WEBHOOK_CONTRACT.source,
     version: UNO_CONTACT_WEBHOOK_CONTRACT.version,
     attempt: Object.freeze({ id: message.idempotencyKey }),
     page: Object.freeze({
-      path: provenance.path,
+      entityId: provenance.entityId,
+      facetId: provenance.facetId,
       siteId: provenance.siteId,
       pageId: provenance.pageId,
       locale: provenance.localeTag,
+      path: provenance.path,
       canonicalUrl: provenance.canonicalUrl,
+      formRef: provenance.formRef,
+      publication: provenance.publication,
     }),
     enquiry: Object.freeze({
-      name: enquiry.name,
+      ...(enquiry.name === undefined ? {} : { name: enquiry.name }),
       ...(enquiry.email === undefined ? {} : { email: enquiry.email }),
-      subject: enquiry.subject,
-      message: enquiry.message,
+      ...(enquiry.subject === undefined ? {} : { subject: enquiry.subject }),
+      ...(enquiry.message === undefined ? {} : { message: enquiry.message }),
     }),
+    fields: Object.freeze(fields),
     envelope: Object.freeze({
       to: Object.freeze([...message.to]),
       from: message.from,
@@ -66,6 +83,7 @@ export function toUnoContactWebhookRequest(message: UnoMailMessage): UnoContactW
 /** The webhook transport: one POST of the contract to the operator's allowlisted receiver. */
 export function createUnoWebhookMailTransport(
   transport: UnoContactTransport = createUnoContactTransport(),
+  readPolicy: () => ReturnType<typeof readUnoContactPolicy> = readUnoContactPolicy,
 ): UnoMailTransport {
   return Object.freeze({
     name: "webhook" as const,
@@ -76,6 +94,13 @@ export function createUnoWebhookMailTransport(
       if (configuration.status !== "configured") {
         return { kind: "unavailable", reason: "mail:configuration-invalid" };
       }
+
+      // `R2`: the same envelope confirmation the provider adapter performs, immediately before transmission. A receiver the
+      // operator runs is still an outward message, and the private policy is still the only authority for who it reaches.
+      const policy = readPolicy();
+      if (!policy.ok) return { kind: "unavailable", reason: "mail:configuration-invalid" };
+      const envelope = confirmUnoContactEnvelope({ message, policy: policy.policy });
+      if (!envelope.ok) return { kind: "refused", reason: envelope.reason };
 
       const request = toUnoContactWebhookRequest(message);
       if (request === null) return { kind: "refused", reason: "mail:invalid-message" };

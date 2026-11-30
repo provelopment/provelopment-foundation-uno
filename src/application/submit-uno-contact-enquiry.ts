@@ -27,6 +27,7 @@
 import { authorizeUnoContactSubmission } from "../core/contact/uno-contact-authorization";
 import { evaluateUnoContactEnablement } from "../core/contact/uno-contact-enablement";
 import { composeUnoContactMessage } from "../core/contact/uno-contact-message";
+import { readUnoContactContractCompatibility } from "../core/contact/uno-mail-contract";
 import { validateUnoContactSubmission } from "../core/contact/uno-contact-submission";
 import type { UnoMailMessage } from "../core/ports/uno-mail-transport";
 import type { UnoEnquiryPorts, UnoEnquiryServedPage } from "../core/ports/uno-enquiry-ports";
@@ -173,6 +174,12 @@ export async function submitUnoContactEnquiry(
     pageId: page.pageId,
     transport: enablement.transport.kind === "selected" ? enablement.transport.transport : "none",
     delivery: enablement.policy.ok ? "configured" : "invalid",
+    // `R2`: the adapter must be able to carry the selection this very Page declared, or the form it renders would accept an
+    // enquiry its own adapter could not express.
+    contract: readUnoContactContractCompatibility({
+      adapter: enablement.transport.kind === "selected" ? enablement.transport.adapter : null,
+      fields: page.fields,
+    }),
   });
 
   const authorization = authorizeUnoContactSubmission({
@@ -255,12 +262,18 @@ export async function submitUnoContactEnquiry(
       subject: fields.subject ?? "",
       message: fields.message ?? "",
     }),
+    // `R2`: the complete qualified branch the authorization bound — Entity, Facet, Site, Page, representation, publication
+    // and the declared form — so a receiver files an enquiry against the exact address it came from.
     provenance: Object.freeze({
-      siteId: page.siteId,
-      pageId: page.pageId,
-      localeTag: page.localeTag,
-      path: page.routePath,
+      entityId: identity.entityId,
+      facetId: identity.facetId,
+      siteId: identity.siteId,
+      pageId: identity.pageId,
+      localeTag: identity.localeTag,
+      path: identity.routePath,
       canonicalUrl: page.canonicalUrl,
+      formRef: identity.formRef,
+      publication: identity.publicationState,
     }),
   });
 

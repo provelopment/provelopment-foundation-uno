@@ -41,6 +41,7 @@ const enablement = (overrides: Partial<UnoContactEnablement> = {}): UnoContactEn
   placement: "authorized",
   transport: "provider",
   delivery: "configured",
+  contract: "compatible",
   ...overrides,
 });
 
@@ -52,6 +53,9 @@ describe("the shared eligibility grid", () => {
     const placements = ["authorized", "unauthorized", "undeclared"] as const;
     const transports = ["provider", "offline", "none"] as const;
     const deliveries = ["configured", "invalid"] as const;
+    // `R2`: whether the selected adapter can carry the declared contract is now part of the same chain, so it is part of the
+    // same grid: 1,296 combinations become 2,592 and the two entry points still agree in every one.
+    const contracts = ["compatible", "incompatible"] as const;
 
     let cases = 0;
     for (const served of booleans) {
@@ -62,31 +66,33 @@ describe("the shared eligibility grid", () => {
               for (const placement of placements) {
                 for (const transport of transports) {
                   for (const delivery of deliveries) {
-                  cases += 1;
-                  const proved = publication({ served, public: isPublic });
-                  const declaredForm = declaration({ declared, formRef: declared ? "contact-form" : null });
-                  const authored = enablement({ site, form, placement, transport, delivery });
+                    for (const contract of contracts) {
+                    cases += 1;
+                    const proved = publication({ served, public: isPublic });
+                    const declaredForm = declaration({ declared, formRef: declared ? "contact-form" : null });
+                    const authored = enablement({ site, form, placement, transport, delivery, contract });
 
-                  const render = authorizeUnoContactRender({
-                    publication: proved,
-                    declaration: declaredForm,
-                    enablement: authored,
-                  });
-                  const submit = authorizeUnoContactSubmission({
-                    publication: proved,
-                    declaration: declaredForm,
-                    enablement: authored,
-                    submission: {
-                      formRef: declared ? "contact-form" : null,
-                      page: proved.routePath,
-                      siteId: proved.siteId,
-                    },
-                  });
-                  const label = JSON.stringify({ served, isPublic, declared, site, form, placement, transport, delivery });
-                  expect(render.kind, label).toBe(submit.kind);
-                  if (render.kind === "refused" && submit.kind === "refused") {
-                    expect(render.reason, label).toBe(submit.reason);
-                    expect(render.outcome, label).toBe(submit.outcome);
+                    const render = authorizeUnoContactRender({
+                      publication: proved,
+                      declaration: declaredForm,
+                      enablement: authored,
+                    });
+                    const submit = authorizeUnoContactSubmission({
+                      publication: proved,
+                      declaration: declaredForm,
+                      enablement: authored,
+                      submission: {
+                        formRef: declared ? "contact-form" : null,
+                        page: proved.routePath,
+                        siteId: proved.siteId,
+                      },
+                    });
+                    const label = JSON.stringify({ served, isPublic, declared, site, form, placement, transport, delivery, contract });
+                    expect(render.kind, label).toBe(submit.kind);
+                    if (render.kind === "refused" && submit.kind === "refused") {
+                      expect(render.reason, label).toBe(submit.reason);
+                      expect(render.outcome, label).toBe(submit.outcome);
+                    }
                   }
                   }
                 }
@@ -96,8 +102,8 @@ describe("the shared eligibility grid", () => {
         }
       }
     }
-    // 2 × 2 × 2 × 3 × 3 × 3 × 3 × 2: the grid is exhaustive rather than illustrative.
-    expect(cases).toBe(1296);
+    // 2 × 2 × 2 × 3 × 3 × 3 × 3 × 2 × 2: the grid is exhaustive rather than illustrative.
+    expect(cases).toBe(2592);
   });
 
   it("never lets a claim widen eligibility", () => {

@@ -28,6 +28,8 @@ const { UNO_RESEND_ENDPOINT, UNO_RESEND_LIMITS, createUnoResendMailTransport, re
 const { createUnoWebhookMailTransport, toUnoContactWebhookRequest } = await import(
   "../src/adapters/mail/uno-webhook-mail-transport.ts"
 );
+const { readUnoContactContractCompatibility } = await import("../src/core/contact/uno-mail-contract.ts");
+const { readUnoContactProtection, readUnoContactProtectionEligibility } = await import("../src/core/contact/uno-contact-protection.ts");
 const { UNO_CONTACT_WEBHOOK_ENV, resolveUnoContactWebhookConfig } = await import(
   "../src/adapters/contact/uno-contact-webhook.ts"
 );
@@ -61,11 +63,15 @@ const MESSAGE = Object.freeze({
   idempotencyKey: "7d0c1d4e-0a55-4f5b-9a4c-3f0f8f0b1c2d",
   enquiry: Object.freeze({ name: "Ada", email: "visitor@gate-visitor.test", subject: "Question", message: "Hello." }),
   provenance: Object.freeze({
+    entityId: "foundation",
+    facetId: "public",
     siteId: "main",
     pageId: "home",
     localeTag: "en-001",
     path: "/en-001",
     canonicalUrl: "https://uno.example/en-001",
+    formRef: "home-enquiry",
+    publication: "published",
   }),
 });
 
@@ -84,6 +90,7 @@ async function withEnv(env, run) {
   const before = new Map();
   for (const name of [
     "UNO_CONTACT_TRANSPORT",
+    "UNO_CONTACT_ABUSE_PROTECTION",
     "RESEND_API_KEY",
     "UNO_CONTACT_RECIPIENT",
     "UNO_CONTACT_SENDER",
@@ -195,12 +202,14 @@ function resendAdapter(answer, { apiKey = SYNTHETIC.apiKey } = {}) {
 }
 
 /** Build the webhook adapter over one answered request, with the synthetic destination. */
-async function webhookAdapter(answer, extraEnv = {}) {
+async function webhookAdapter(answer, policyReader = () => POLICY) {
   const recorded = fakeRequest(answer);
-  const transport = createUnoWebhookMailTransport((url, init) =>
-    createUnoPinnedTransport({ resolve: publicResolver, request: recorded.fn })(url, init),
+  const transport = createUnoWebhookMailTransport(
+    (url, init) => createUnoPinnedTransport({ resolve: publicResolver, request: recorded.fn })(url, init),
+    // `R2`: a receiver the operator runs is still an outward message, so the same private policy decides its envelope.
+    policyReader,
   );
-  return { transport, recorded, extraEnv };
+  return { transport, recorded };
 }
 
 
@@ -231,7 +240,7 @@ async function checkSelection() {
     );
   });
 
-  await withEnv({ UNO_CONTACT_TRANSPORT: "webhook", ...WEBHOOK_ENV }, () => {
+  await withEnv({ UNO_CONTACT_TRANSPORT: "webhook", UNO_CONTACT_ABUSE_PROTECTION: "single-instance", ...WEBHOOK_ENV }, () => {
     const selection = selectUnoMailTransport();
     report.check(
       "R1_SELECT the webhook is selected only by name",
@@ -268,7 +277,7 @@ async function checkSelection() {
     );
   });
 
-  await withEnv({ UNO_CONTACT_TRANSPORT: "resend", RESEND_API_KEY: SYNTHETIC.apiKey, ...POLICY_ENV }, () => {
+  await withEnv({ UNO_CONTACT_TRANSPORT: "resend", RESEND_API_KEY: SYNTHETIC.apiKey, UNO_CONTACT_ABUSE_PROTECTION: "single-instance", ...POLICY_ENV }, () => {
     const selection = selectUnoMailTransport();
     report.check(
       "R1_SELECT a provider with a key and a usable policy is selected",
@@ -558,7 +567,7 @@ async function checkWebhook() {
 
   // One accepted delivery, through the real connector and a fixed public resolver.
   const accepted = await webhookAdapter({ status: 204 });
-  await withEnv({ UNO_CONTACT_TRANSPORT: "webhook", ...WEBHOOK_ENV }, async () => {
+  await withEnv({ UNO_CONTACT_TRANSPORT: "webhook", UNO_CONTACT_ABUSE_PROTECTION: "single-instance", ...WEBHOOK_ENV }, async () => {
     const outcome = await accepted.transport.send(MESSAGE);
     report.check(
       "R1_WEBHOOK a 2xx is provider acceptance, and never a delivery claim",
@@ -594,7 +603,7 @@ async function checkWebhook() {
     ["silence", "silent", { kind: "ambiguous", reason: "mail:timeout" }],
     ["a broken exchange", "error", { kind: "ambiguous", reason: "mail:transport-error" }],
   ]) {
-    await withEnv({ UNO_CONTACT_TRANSPORT: "webhook", ...WEBHOOK_ENV, [UNO_CONTACT_WEBHOOK_ENV.timeoutMs]: "50" }, async () => {
+    await withEnv({ UNO_CONTACT_TRANSPORT: "webhook", UNO_CONTACT_ABUSE_PROTECTION: "single-instance", ...WEBHOOK_ENV, [UNO_CONTACT_WEBHOOK_ENV.timeoutMs]: "50" }, async () => {
       const adapted = await webhookAdapter(answer);
       const outcome = await adapted.transport.send(MESSAGE);
       report.check(
@@ -626,6 +635,236 @@ async function checkWebhook() {
 
 
 /**
+ * `R2`: the integration properties — contract compatibility, complete provenance, the shared envelope rule and protection
+ * eligibility.
+ */
+async function checkIntegration() {
+  // --- The contract a form declares and the contract an adapter carries must agree, everywhere. -----------------------------
+  const four = ["name", "email", "subject", "message"];
+  for (const adapter of ["offline", "resend", "webhook"]) {
+    report.check(
+      `R2_CONTRACT ${adapter} carries the complete approved contract`,
+      readUnoContactContractCompatibility({ adapter, fields: four }) === "compatible",
+      adapter,
+    );
+    for (const subset of [["name"], ["email"], ["message"], ["name", "email"], ["subject", "message"]]) {
+      report.check(
+        `R2_CONTRACT ${adapter} carries the declared subset ${subset.join("+")}`,
+        readUnoContactContractCompatibility({ adapter, fields: subset }) === "compatible",
+        subset.join("+"),
+      );
+    }
+  }
+  report.check(
+    "R2_CONTRACT a Page that declares no field is not a form any adapter may present",
+    readUnoContactContractCompatibility({ adapter: "webhook", fields: [] }) === "incompatible",
+    "empty selection",
+  );
+  report.check(
+    "R2_CONTRACT no adapter at all is incompatible rather than permissive",
+    readUnoContactContractCompatibility({ adapter: null, fields: four }) === "incompatible",
+    "no adapter",
+  );
+
+  // --- The webhook contract expresses a two-field selection without inventing a field. --------------------------------------
+  const twoField = { ...MESSAGE, enquiry: Object.freeze({ email: "visitor@gate-visitor.test", message: "Hello." }) };
+  const projected = toUnoContactWebhookRequest(twoField);
+  report.check(
+    "R2_CONTRACT a two-field enquiry is projected exactly, with no invented subject or name",
+    projected !== null &&
+      JSON.stringify(projected.fields) === JSON.stringify(["email", "message"]) &&
+      projected.enquiry.subject === undefined &&
+      projected.enquiry.name === undefined,
+    JSON.stringify(projected?.fields),
+  );
+  report.check(
+    "R2_CONTRACT the projection refuses a declared field that is present but empty",
+    toUnoContactWebhookRequest({ ...MESSAGE, enquiry: { ...MESSAGE.enquiry, subject: "" } }) === null,
+    "empty subject",
+  );
+
+  // --- Complete qualified provenance travels with every enquiry. ------------------------------------------------------------
+  report.check(
+    "R2_PROVENANCE the contract carries Entity, Facet, Site, Page, representation, path, canonical address, form and publication",
+    projected !== null &&
+      projected.page.entityId === MESSAGE.provenance.entityId &&
+      projected.page.facetId === MESSAGE.provenance.facetId &&
+      projected.page.siteId === MESSAGE.provenance.siteId &&
+      projected.page.pageId === MESSAGE.provenance.pageId &&
+      projected.page.locale === MESSAGE.provenance.localeTag &&
+      projected.page.path === MESSAGE.provenance.path &&
+      projected.page.canonicalUrl === MESSAGE.provenance.canonicalUrl &&
+      projected.page.formRef === MESSAGE.provenance.formRef &&
+      projected.page.publication === "published",
+    JSON.stringify(projected?.page),
+  );
+}
+
+/**
+ * `R2`: the shared envelope rule, applied by every transmitting adapter immediately before it transmits.
+ */
+async function checkSharedPolicy() {
+  // The destination must be configured for the policy question to be reached at all: an unconfigured adapter answers
+  // `not-configured` before it looks at an envelope.
+  return withEnv({ ...WEBHOOK_ENV }, runSharedPolicyChecks);
+}
+
+async function runSharedPolicyChecks() {
+  const withdrawn = { ok: false, reason: "contact:policy-not-configured" };
+
+  const providerRecorded = fakeRequest({ status: 202 });
+  const provider = createUnoResendMailTransport({
+    request: providerRecorded.fn,
+    resolve: publicResolver,
+    configuration: () => ({ status: "configured", config: { apiKey: SYNTHETIC.apiKey } }),
+    policy: () => withdrawn,
+  });
+  const providerOutcome = await provider.send(MESSAGE);
+  report.check(
+    "R2_POLICY the provider adapter refuses to transmit when the private policy is no longer usable",
+    providerOutcome.kind === "unavailable" && providerOutcome.reason === "mail:configuration-invalid" &&
+      providerRecorded.calls.length === 0,
+    JSON.stringify(providerOutcome),
+  );
+
+  const receiver = await webhookAdapter({ status: 204 }, () => withdrawn);
+  const receiverOutcome = await receiver.transport.send(MESSAGE);
+  report.check(
+    "R2_POLICY the webhook adapter refuses to transmit when the private policy is no longer usable",
+    receiverOutcome.kind === "unavailable" && receiverOutcome.reason === "mail:configuration-invalid" &&
+      receiver.recorded.calls.length === 0,
+    JSON.stringify(receiverOutcome),
+  );
+
+  // A policy that authorises a different envelope is a refusal, not a rewrite: the message is never edited to fit.
+  const foreign = {
+    ok: true,
+    policy: { recipients: ["other@gate-recipient.test"], sender: SYNTHETIC.sender, replyTo: "visitor" },
+  };
+  const foreignRecorded = fakeRequest({ status: 202 });
+  const foreignProvider = createUnoResendMailTransport({
+    request: foreignRecorded.fn,
+    resolve: publicResolver,
+    configuration: () => ({ status: "configured", config: { apiKey: SYNTHETIC.apiKey } }),
+    policy: () => foreign,
+  });
+  const foreignReceiver = await webhookAdapter({ status: 204 }, () => foreign);
+  report.check(
+    "R2_POLICY both transmitting adapters refuse an envelope the policy does not authorise",
+    (await foreignProvider.send(MESSAGE)).reason === "mail:unauthorized-recipient" &&
+      (await foreignReceiver.transport.send(MESSAGE)).reason === "mail:unauthorized-recipient" &&
+      foreignRecorded.calls.length === 0 &&
+      foreignReceiver.recorded.calls.length === 0,
+    "both refused",
+  );
+}
+/** `R2`: protection eligibility — transmitting needs cover beyond one process, the demonstration needs none. */
+async function checkProtection() {
+  report.check(
+    "R2_PROTECTION nothing may transmit while the only protection is per-process",
+    readUnoContactProtectionEligibility({ transmits: true, protection: { status: "none", declaration: null } }).ok === false,
+    "none",
+  );
+  report.check(
+    "R2_PROTECTION a declared single instance makes the process limiter the whole protection",
+    readUnoContactProtectionEligibility({ transmits: true, protection: { status: "declared", declaration: "single-instance" } }).ok === true,
+    "single-instance",
+  );
+  report.check(
+    "R2_PROTECTION a declared platform limit is accepted as the operator's attestation",
+    readUnoContactProtectionEligibility({ transmits: true, protection: { status: "declared", declaration: "platform" } }).ok === true,
+    "platform",
+  );
+  report.check(
+    "R2_PROTECTION the demonstration transmits nothing, so it needs no protection",
+    readUnoContactProtectionEligibility({ transmits: false, protection: { status: "none", declaration: null } }).ok === true,
+    "offline",
+  );
+  report.check(
+    "R2_PROTECTION an unrecognised declaration is a typo, not a statement of protection",
+    readUnoContactProtectionEligibility({ transmits: true, protection: { status: "invalid", declaration: null } }).ok === false,
+    "invalid",
+  );
+
+  await withEnv({ UNO_CONTACT_TRANSPORT: "resend", RESEND_API_KEY: SYNTHETIC.apiKey, ...POLICY_ENV }, () => {
+    const selection = selectUnoMailTransport();
+    report.check(
+      "R2_PROTECTION a fully configured provider without a protection declaration selects nothing, and says why",
+      selection.status === "invalid" && selection.reason === "mail:abuse-protection-unavailable",
+      selection.status === "invalid" ? selection.reason : selection.status,
+    );
+  });
+  await withEnv(
+    { UNO_CONTACT_TRANSPORT: "resend", RESEND_API_KEY: SYNTHETIC.apiKey, UNO_CONTACT_ABUSE_PROTECTION: "multi", ...POLICY_ENV },
+    () => {
+      report.check(
+        "R2_PROTECTION an unrecognised protection declaration is reported as unrecognised rather than guessed at",
+        selectUnoMailTransport().status === "invalid" && readUnoContactProtection().status === "invalid",
+        readUnoContactProtection().status,
+      );
+    },
+  );
+  await withEnv({ UNO_CONTACT_TRANSPORT: "offline" }, () => {
+    const selection = selectUnoMailTransport();
+    report.check(
+      "R2_PROTECTION the non-transmitting demonstration stays available with no protection declared",
+      selection.status === "selected" && selection.adapter === "offline" && selection.transmits === false,
+      selection.status,
+    );
+  });
+}
+
+/**
+ * `R2`: the connector leaves no timer *pending* after it answers, whatever it answered.
+ *
+ * A timer stops counting when it fires or when it is cleared, so this measures what an operator cares about: work scheduled and
+ * still waiting to happen after the exchange has reported its outcome.
+ */
+async function checkConnectorHygiene() {
+  const realSetTimeout = globalThis.setTimeout;
+  const realClearTimeout = globalThis.clearTimeout;
+  const pending = new Set();
+  const byHandle = new Map();
+  globalThis.setTimeout = ((handler, ms, ...rest) => {
+    const record = {};
+    const wrapped = (...args) => {
+      pending.delete(record);
+      byHandle.delete(record.handle);
+      return handler(...args);
+    };
+    record.handle = realSetTimeout(wrapped, ms, ...rest);
+    pending.add(record);
+    byHandle.set(record.handle, record);
+    return record.handle;
+  });
+  globalThis.clearTimeout = ((handle) => {
+    const record = byHandle.get(handle);
+    if (record !== undefined) {
+      pending.delete(record);
+      byHandle.delete(handle);
+    }
+    return realClearTimeout(handle);
+  });
+  try {
+    for (const [answer, label] of [
+      [{ status: 202, bytes: 2 }, "an answered exchange"],
+      [{ status: 202, truncated: true }, "a truncated exchange"],
+      ["error", "a failed exchange"],
+      ["silent", "a timed-out exchange"],
+    ]) {
+      const adapted = resendAdapter(answer);
+      await adapted.transport.send(MESSAGE);
+      // Let any zero-delay timer the recorder used run, so only genuinely pending work is counted.
+      await new Promise((done) => realSetTimeout(done, 20));
+      report.check(`R2_CLEANUP ${label} leaves no timer pending`, pending.size === 0, `${pending.size} pending`);
+    }
+  } finally {
+    globalThis.setTimeout = realSetTimeout;
+    globalThis.clearTimeout = realClearTimeout;
+  }
+}
+
+/**
  * Secret isolation: the whole run is executed with synthetic credentials, and the gate's own output is searched for every one of them.
  * Nothing here prints a value — the check is that the modules under test never put one where a report could pick it up.
  */
@@ -654,5 +893,9 @@ await checkSelection();
 await checkConnector();
 await checkResend();
 await checkWebhook();
+await checkIntegration();
+await checkSharedPolicy();
+await checkProtection();
+await checkConnectorHygiene();
 checkSecretIsolation();
 finish();

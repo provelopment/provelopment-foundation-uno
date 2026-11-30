@@ -75,7 +75,7 @@ describe("explicit form enablement and placement", () => {
   const submission = { formRef: "home-contact-form", page: "/en-001/contact", siteId: "main" };
 
   it("does not render or accept a form that no operator enabled, however the Site's facts read", () => {
-    const disabled = { site: "undeclared" as const, form: "enabled" as const, placement: "undeclared" as const, transport: "provider" as const, delivery: "configured" as const };
+    const disabled = { site: "undeclared" as const, form: "enabled" as const, placement: "undeclared" as const, transport: "provider" as const, delivery: "configured" as const, contract: "compatible" as const };
     expect(authorizeUnoContactRender({ publication, declaration, enablement: disabled })).toMatchObject({
       kind: "refused",
       reason: "contact:site-disabled",
@@ -87,7 +87,7 @@ describe("explicit form enablement and placement", () => {
   });
 
   it("refuses a form that is enabled but not placed on this Page", () => {
-    const unplaced = { site: "enabled" as const, form: "enabled" as const, placement: "unauthorized" as const, transport: "provider" as const, delivery: "configured" as const };
+    const unplaced = { site: "enabled" as const, form: "enabled" as const, placement: "unauthorized" as const, transport: "provider" as const, delivery: "configured" as const, contract: "compatible" as const };
     expect(authorizeUnoContactRender({ publication, declaration, enablement: unplaced })).toMatchObject({
       kind: "refused",
       reason: "contact:form-placement",
@@ -100,7 +100,7 @@ describe("explicit form enablement and placement", () => {
   });
 
   it("accepts only the fully declared, placed and transported case", () => {
-    const enabled = { site: "enabled" as const, form: "enabled" as const, placement: "authorized" as const, transport: "provider" as const, delivery: "configured" as const };
+    const enabled = { site: "enabled" as const, form: "enabled" as const, placement: "authorized" as const, transport: "provider" as const, delivery: "configured" as const, contract: "compatible" as const };
     expect(authorizeUnoContactRender({ publication, declaration, enablement: enabled }).kind).toBe("allowed");
     expect(authorizeUnoContactSubmission({ publication, declaration, enablement: enabled, submission }).kind).toBe("allowed");
   });

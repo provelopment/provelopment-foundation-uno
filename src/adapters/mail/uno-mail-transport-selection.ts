@@ -16,6 +16,7 @@
  */
 import type { UnoMailAdapter, UnoMailOutcome, UnoMailTransport } from "../../core/ports/uno-mail-transport";
 import { readUnoContactPolicy } from "./uno-contact-delivery-environment";
+import { readUnoContactProtection, readUnoContactProtectionEligibility } from "../../core/contact/uno-contact-protection";
 import { createUnoOfflineMailTransport } from "./uno-offline-mail-transport";
 import { createUnoResendMailTransport, resolveUnoResendConfig } from "./uno-resend-mail-transport";
 import { createUnoWebhookMailTransport } from "./uno-webhook-mail-transport";
@@ -36,7 +37,8 @@ export type UnoMailSelection =
         | "mail:configuration-invalid"
         | "mail:unauthorized-sender"
         | "mail:unauthorized-recipient"
-        | "mail:not-configured";
+        | "mail:not-configured"
+        | "mail:abuse-protection-unavailable";
       /** Adapters whose configuration is present but which were not selected, so an operator can see what is unused. */
       readonly inert: readonly UnoMailAdapter[];
     }
@@ -91,6 +93,9 @@ export function selectUnoMailTransport(): UnoMailSelection {
     if (configuration.status !== "configured") {
       return { status: "invalid", reason: "mail:configuration-invalid", inert };
     }
+    // `R2`: a transmitting adapter needs protection that covers every process that could run this form.
+    const protection = readUnoContactProtectionEligibility({ transmits: true, protection: readUnoContactProtection() });
+    if (!protection.ok) return { status: "invalid", reason: protection.reason, inert };
     return { status: "selected", adapter: "webhook", transmits: true, transport: createUnoWebhookMailTransport(), inert };
   }
 
@@ -112,6 +117,9 @@ export function selectUnoMailTransport(): UnoMailSelection {
     if (configuration.status !== "configured") {
       return { status: "invalid", reason: "mail:configuration-invalid", inert };
     }
+    // `R2`: the same protection eligibility the webhook branch applies, because it is a property of transmitting, not of a provider.
+    const protection = readUnoContactProtectionEligibility({ transmits: true, protection: readUnoContactProtection() });
+    if (!protection.ok) return { status: "invalid", reason: protection.reason, inert };
     return { status: "selected", adapter: "resend", transmits: true, transport: createUnoResendMailTransport(), inert };
   }
 
@@ -136,7 +144,14 @@ export function bindUnoSelectedTransport(
   const selection = selectUnoMailTransport();
   if (selection.status === "none") return { ok: false, outcome: { kind: "unavailable", reason: "mail:not-configured" } };
   // A configured-but-unusable adapter is an operator refusal, not an outage: the closed vocabulary says which.
-  if (selection.status === "invalid") return { ok: false, outcome: { kind: "refused", reason: selection.reason } };
+  if (selection.status === "invalid") {
+    // A protection refusal is not the operator's mistake about a provider: nothing is configured wrongly, something is absent,
+    // so the honest answer is `unavailable` (the endpoint may work once it is declared) rather than a provider refusal.
+    if (selection.reason === "mail:abuse-protection-unavailable") {
+      return { ok: false, outcome: { kind: "unavailable", reason: "mail:abuse-protection-unavailable" } };
+    }
+    return { ok: false, outcome: { kind: "refused", reason: selection.reason } };
+  }
   if (selection.adapter !== adapter) return { ok: false, outcome: { kind: "refused", reason: "mail:configuration-invalid" } };
   return { ok: true, transport: selection.transport };
 }

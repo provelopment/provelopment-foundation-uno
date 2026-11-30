@@ -50,6 +50,7 @@ import { planUnoSiteNavigation, type UnoSiteNavigationOutcome } from "../applica
 import { resolveUnoContactWebhookConfig } from "../adapters/contact/uno-contact-webhook";
 import { inspectUnoPublicContact } from "../application/project-uno-public-contact";
 import { authorizeUnoContactRender } from "../core/contact/uno-contact-authorization";
+import { readUnoContactContractCompatibility } from "../core/contact/uno-mail-contract";
 import { evaluateUnoContactEnablement } from "../core/contact/uno-contact-enablement";
 import { selectUnoMailTransport } from "../adapters/mail/uno-mail-transport-selection";
 import { readUnoContactFormEnablement, readUnoContactPolicy } from "../adapters/mail/uno-contact-delivery-environment";
@@ -1449,6 +1450,12 @@ export function readUnoServingContactFacts(input: {
     // The renderer asks the same question the submission does, so an unusable private policy hides the form rather than
     // promising a transaction the endpoint would refuse.
     delivery: readUnoContactPolicy().ok ? "configured" : "invalid",
+    // `R2`: and so does the contract question — an adapter that cannot carry the fields this Page's own form declares must never
+    // be shown as a working form. Both paths read the same table out of `uno-mail-contract.ts`.
+    contract: readUnoContactContractCompatibility({
+      adapter: selection.status === "selected" ? selection.adapter : null,
+      fields: formDeclaration.fields,
+    }),
   });
   const formEnabled = enablement.site === "enabled";
   const placement = enablement.placement;

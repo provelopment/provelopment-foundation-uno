@@ -29,6 +29,7 @@ export type UnoContactRefusalReason =
   | "contact:form-placement"
   | "contact:transport-unavailable"
   | "contact:delivery-unconfigured"
+  | "contact:contract-incompatible"
   | "contact:claim-malformed";
 
 /** The closed vocabulary as data, so a caller can enumerate it without copying literals. */
@@ -42,6 +43,7 @@ export const UNO_CONTACT_REFUSAL_REASONS: readonly UnoContactRefusalReason[] = O
   "contact:form-placement",
   "contact:transport-unavailable",
   "contact:delivery-unconfigured",
+  "contact:contract-incompatible",
   "contact:claim-malformed",
 ] as const);
 
@@ -98,6 +100,13 @@ export interface UnoContactEnablement {
    * cannot be established has nowhere to send, so it is not a form this Page may present as operational.
    */
   readonly delivery: "configured" | "invalid";
+  /**
+   * Whether the selected adapter can carry the contract this Page declares (`R2`).
+   *
+   * `incompatible` means the form offers a field the selected adapter's outbound contract cannot express: the submission
+   * would be authorised and then refused at the last moment, so it must not be presented as operational at all.
+   */
+  readonly contract: "compatible" | "incompatible";
 }
 
 /** The identity one authorised submission is bound to. Every field came from the server. */
@@ -173,6 +182,9 @@ function evaluateEligibility(input: {
   // A transport with no usable private policy has nowhere to deliver: presenting the form would promise a transaction that
   // cannot complete. This is the one condition `C2` reconciles between the renderer and the submission.
   if (input.enablement.delivery !== "configured") return refuse("unavailable", "contact:delivery-unconfigured");
+  // `R2`: an adapter that cannot carry the declared contract has nowhere to put the enquiry. The check is last because it
+  // is only meaningful once an adapter and a policy exist, and it is the same answer the renderer asks.
+  if (input.enablement.contract !== "compatible") return refuse("unavailable", "contact:contract-incompatible");
   return allowed(input);
 }
 

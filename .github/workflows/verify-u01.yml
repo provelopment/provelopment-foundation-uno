@@ -212,6 +212,12 @@ jobs:
 
       # Hermetic guard for the gate above: it fails if the gate stops running on both hosts, becomes conditional, loses an
       # assertion, or grows a way to reach the network.
+      # Hermetic check that the operator runbook and the configuration example still match the implementation, that every
+      # distributed value is a placeholder, and that the retired configuration names stay retired.
+      - name: Operator documentation and configuration example
+        run: pnpm test:docs
+        shell: bash
+
       - name: Private delivery contract (mutation-sensitive)
         run: node --test tests/deployment/r1-provider-contract.test.mjs
         shell: bash

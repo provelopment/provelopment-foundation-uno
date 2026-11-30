@@ -25,11 +25,14 @@ export type UnoMailAdapter = "resend" | "offline" | "webhook";
  * block are two projections of one submission, and neither is derived from the other.
  */
 export interface UnoMailEnquiry {
-  readonly name: string;
-  /** Present only when the Page's declared field selection included it and the visitor supplied one. */
+  /**
+   * The declared fields, exactly as the Page's own form offered them. A field the form did not offer is absent rather than
+   * empty, so a two-field enquiry is expressible and no adapter has to invent a subject or an address to satisfy a shape.
+   */
+  readonly name?: string;
   readonly email?: string;
-  readonly subject: string;
-  readonly message: string;
+  readonly subject?: string;
+  readonly message?: string;
 }
 
 /**
@@ -39,12 +42,20 @@ export interface UnoMailEnquiry {
  * transport metadata: nothing here is invented by an adapter, and no adapter may rewrite it.
  */
 export interface UnoMailProvenance {
+  /** The complete qualified branch the enquiry was authorised for: Entity, Facet, Site, Page and representation. */
+  readonly entityId: string;
+  readonly facetId: string;
   readonly siteId: string;
   readonly pageId: string;
+  /** The representation served: the locale tag the planner qualified the fact branch to. */
   readonly localeTag: string;
   /** The Page's own served path, exactly as the submission's page claim had to equal it. */
   readonly path: string;
   readonly canonicalUrl: string;
+  /** The form reference the Page declared, which is the form this enquiry came from. */
+  readonly formRef: string;
+  /** The publication state the planner accepted. A served Page is always `published`. */
+  readonly publication: "published";
 }
 
 /** One fully composed message. Every field is server-decided; none is visitor-controlled except `replyTo`, which is validated. */
@@ -60,8 +71,12 @@ export interface UnoMailMessage {
   /** The plain-text body. No HTML, no attachments, no headers. */
   readonly text: string;
   /**
-   * An opaque, non-PII key for one authorised attempt, so a duplicate request cannot become a duplicate message.
-   * It is derived from the attempt, never from the visitor's identity, and carries no address or body content.
+   * An opaque, non-PII key naming one authorised attempt.
+   *
+   * It is minted for the attempt, never derived from the visitor's identity, and carries no address or body content. It is
+   * **not** a duplicate-request guard: this build keeps no record of a previous attempt, so two identical submissions are two
+   * attempts with two keys and two possible deliveries. It exists so a provider that remembers keys for a window is not sent
+   * the same attempt twice by a retried exchange.
    */
   readonly idempotencyKey: string;
   /** The validated visitor fields, for a transport that forwards them as fields rather than as one rendering. */
@@ -79,6 +94,7 @@ export type UnoMailRefusalReason =
   | "mail:unauthorized-recipient"
   | "mail:provider-rejected"
   | "mail:rate-limited"
+  | "mail:abuse-protection-unavailable"
   | "mail:redirect-refused"
   | "mail:response-too-large"
   | "mail:timeout"
@@ -96,7 +112,10 @@ export type UnoMailOutcome =
   | { readonly kind: "accepted"; readonly providerRef: string | null }
   | { readonly kind: "offline-accepted" }
   | { readonly kind: "refused"; readonly reason: UnoMailRefusalReason }
-  | { readonly kind: "unavailable"; readonly reason: "mail:not-configured" | "mail:configuration-invalid" }
+  | {
+      readonly kind: "unavailable";
+      readonly reason: "mail:not-configured" | "mail:configuration-invalid" | "mail:abuse-protection-unavailable";
+    }
   | {
       readonly kind: "ambiguous";
       readonly reason:

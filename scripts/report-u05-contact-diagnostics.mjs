@@ -35,6 +35,7 @@ const { readUnoContactPolicy, readUnoContactFormEnablement } = await import(
   "../src/adapters/mail/uno-contact-delivery-environment.ts",
 );
 const { selectUnoMailTransport } = await import("../src/adapters/mail/uno-mail-transport-selection.ts");
+const { readUnoContactProtection } = await import("../src/core/contact/uno-contact-protection.ts");
 
 const args = new Set(process.argv.slice(2));
 const vocabularyOnly = args.has("--vocabulary");
@@ -93,6 +94,17 @@ function state() {
   );
   console.log(`  delivery policy    ${policy.ok ? "usable (recipient, sender and Reply-To are not printed)" : `unusable: ${policy.reason}`}`);
   console.log(`  in-flight ceiling  ${readUnoContactConcurrencyCeiling(process.env)}`);
+  // `R2`: a transmitting adapter needs protection that covers every process, and the report says which one is claimed.
+  const protection = readUnoContactProtection();
+  console.log(
+    `  abuse protection   ${
+      protection.status === "declared"
+        ? `${protection.declaration}`
+        : protection.status === "invalid"
+          ? "declared but unrecognised: use single-instance or platform"
+          : "none declared — a per-process limiter only, so nothing may transmit"
+    }`,
+  );
   if (transport.inert.length > 0) {
     console.log(`  configured, unused ${transport.inert.join(", ")} — selected only by UNO_CONTACT_TRANSPORT`);
   }

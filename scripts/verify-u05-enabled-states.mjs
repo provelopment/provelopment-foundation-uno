@@ -679,6 +679,8 @@ function webhookEnv(port, extra = {}) {
   return enabledEnv({
     // `R1`: the webhook is an adapter an operator selects by name. It is never activated by the presence of a destination.
     UNO_CONTACT_TRANSPORT: "webhook",
+    // `R2`: a transmitting adapter is eligible only with protection that covers every process; this gate runs one.
+    UNO_CONTACT_ABUSE_PROTECTION: "single-instance",
     UNO_CONTACT_WEBHOOK_URL: `http://${HOST}:${port}/deliver`,
     UNO_CONTACT_WEBHOOK_HOSTS: HOST,
     UNO_CONTACT_WEBHOOK_TEST_LOOPBACK: "1",

@@ -14,6 +14,7 @@
  * publication or by a transport.
  */
 import type { UnoContactEnablement, UnoContactFormDeclaration } from "./uno-contact-authorization";
+import type { UnoContactContractCompatibility } from "./uno-mail-contract";
 
 /** The operator's explicit declaration, exactly as an adapter read it from the environment. */
 export interface UnoContactOperatorDeclaration {
@@ -47,6 +48,7 @@ export function evaluateUnoContactEnablement(input: {
   readonly pageId: string;
   readonly transport: UnoContactTransportAvailability;
   readonly delivery: UnoContactDeliveryAvailability;
+  readonly contract: UnoContactContractCompatibility;
 }): UnoContactEnablement {
   const siteEnabled = input.operator.declared && input.operator.site === `${input.facetId}/${input.siteId}`;
   const site: UnoContactEnablement["site"] = siteEnabled ? "enabled" : "undeclared";
@@ -56,5 +58,12 @@ export function evaluateUnoContactEnablement(input: {
     : input.operator.page === input.pageId
       ? "authorized"
       : "unauthorized";
-  return Object.freeze({ site, form, placement, transport: input.transport, delivery: input.delivery });
+  return Object.freeze({
+    site,
+    form,
+    placement,
+    transport: input.transport,
+    delivery: input.delivery,
+    contract: input.contract,
+  });
 }

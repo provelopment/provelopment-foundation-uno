@@ -21,7 +21,7 @@
  * is counted and never parsed, so no provider text, identifier or error can be echoed, logged or stored — which is also why
  * `providerRef` is always `null` here.
  */
-import { isUnoMailAddress } from "../../core/contact/uno-contact-address";
+import { confirmUnoContactEnvelope } from "../../core/contact/uno-contact-envelope";
 import type { UnoMailMessage, UnoMailOutcome, UnoMailTransport } from "../../core/ports/uno-mail-transport";
 import {
   UNO_PINNED_HTTPS_LIMITS,
@@ -106,27 +106,24 @@ function mapOutcome(outcome: UnoPinnedOutcome): UnoMailOutcome {
   if (outcome.kind === "error") return { kind: "ambiguous", reason: "mail:transport-error" };
 
   const status = outcome.status;
-  // An answer past its bound, and an answer that never ended, are both unknown results — named separately, because an
-  // operator acts differently on each.
+  // `R2`: the status line is the provider's decision, and the body never changes it — we do not read the body, and a truncated
+  // error body does not make a refusal uncertain. What *is* uncertain is an answer we could not bound, or a `2xx` whose exchange
+  // never finished: in both cases the provider may or may not have acted, so neither is reported as acceptance.
   if (outcome.bodyBytes > UNO_PINNED_HTTPS_LIMITS.responseBytes) {
     return { kind: "ambiguous", reason: "mail:response-too-large" };
   }
-  if (!outcome.complete) return { kind: "ambiguous", reason: "mail:incomplete-response" };
   if (status >= 300 && status < 400) return { kind: "ambiguous", reason: "mail:redirect-refused" };
-  if (status >= 200 && status < 300) return { kind: "accepted", providerRef: null };
+  if (status >= 200 && status < 300) {
+    return outcome.complete ? { kind: "accepted", providerRef: null } : { kind: "ambiguous", reason: "mail:incomplete-response" };
+  }
+  // Known refusals, by the provider's documented contract: validation, credential, sender authorisation, message, quota, service.
+  if (status === 400 || status === 422) return { kind: "refused", reason: "mail:invalid-message" };
   if (status === 401) return { kind: "refused", reason: "mail:configuration-invalid" };
   if (status === 403) return { kind: "refused", reason: "mail:unauthorized-sender" };
-  if (status === 422) return { kind: "refused", reason: "mail:invalid-message" };
   if (status === 429) return { kind: "refused", reason: "mail:rate-limited" };
   return { kind: "refused", reason: "mail:provider-rejected" };
 }
 
-/** True when two recipient lists name the same set of addresses. */
-function sameRecipients(left: readonly string[], right: readonly string[]): boolean {
-  if (left.length !== right.length) return false;
-  const sorted = [...right].sort();
-  return [...left].sort().every((entry, index) => entry === sorted[index]);
-}
 
 /**
  * Create the Resend adapter.
@@ -162,24 +159,10 @@ export function createUnoResendMailTransport(options: {
       // rather than a message sent to an address the operator has since withdrawn.
       const policy = readPolicy();
       if (!policy.ok) return { kind: "unavailable", reason: "mail:configuration-invalid" };
-      if (!sameRecipients(message.to, policy.policy.recipients)) {
-        return { kind: "refused", reason: "mail:unauthorized-recipient" };
-      }
-      if (!isUnoMailAddress(message.from) || message.from !== policy.policy.sender) {
-        return { kind: "refused", reason: "mail:unauthorized-sender" };
-      }
-      if (message.replyTo !== undefined && !isUnoMailAddress(message.replyTo)) {
-        return { kind: "refused", reason: "mail:invalid-message" };
-      }
-      if (message.replyTo !== undefined && policy.policy.replyTo !== "visitor") {
-        return { kind: "refused", reason: "mail:invalid-message" };
-      }
-      if (
-        message.subject.length === 0 ||
-        message.subject.length > UNO_RESEND_LIMITS.subjectChars ||
-        /[\r\n]/u.test(message.subject) ||
-        message.text.length === 0
-      ) {
+      // `R2`: the one envelope rule every transmitting adapter applies, immediately before it composes a request.
+      const envelope = confirmUnoContactEnvelope({ message, policy: policy.policy });
+      if (!envelope.ok) return { kind: "refused", reason: envelope.reason };
+      if (message.subject.length > UNO_RESEND_LIMITS.subjectChars || message.text.length === 0) {
         return { kind: "refused", reason: "mail:invalid-message" };
       }
 

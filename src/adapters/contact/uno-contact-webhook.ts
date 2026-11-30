@@ -176,21 +176,34 @@ export interface UnoContactWebhookRequest {
   readonly version: 1;
   /** The opaque identifier of this one attempt. Not a Page, not a subject, not a delivery guarantee. */
   readonly attempt: { readonly id: string };
-  /** The qualified publication facts: which Site, which Page, which locale, and the Page's own served path. */
+  /**
+   * The complete qualified provenance: which Entity, Facet, Site, Page and representation the enquiry was authorised for, the
+   * Page's own served path, its canonical address, the form it came from and the publication state. Nothing here is invented by
+   * an adapter; every value is what the publication authority proved.
+   */
   readonly page: {
-    readonly path: string;
+    readonly entityId: string;
+    readonly facetId: string;
     readonly siteId: string;
     readonly pageId: string;
     readonly locale: string;
+    readonly path: string;
     readonly canonicalUrl: string;
+    readonly formRef: string;
+    readonly publication: "published";
   };
-  /** The validated visitor fields, exactly as the contract accepted them. */
+  /**
+   * The validated visitor fields, exactly as the contract accepted them. A field the Page's form did not offer is absent: the
+   * receiver is never sent an empty string standing in for something nobody was asked.
+   */
   readonly enquiry: {
-    readonly name: string;
+    readonly name?: string;
     readonly email?: string;
-    readonly subject: string;
-    readonly message: string;
+    readonly subject?: string;
+    readonly message?: string;
   };
+  /** The declared fields, in the approved order, so an absent field is distinguishable from one nobody filled in. */
+  readonly fields: readonly string[];
   /** The envelope the operator's own private policy authorised. Presented for the receiver's use; not re-sent by this adapter. */
   readonly envelope: {
     readonly to: readonly string[];
@@ -265,10 +278,12 @@ export async function deliverUnoContactWebhook(
   }
 
   if (outcome.status >= 300 && outcome.status < 400) return { status: "redirect-refused", httpStatus: outcome.status };
-  if (outcome.status < 200 || outcome.status > 299) return { status: "provider-rejected", httpStatus: outcome.status };
+  // `R2`: an answer we could not bound is not an answer we will act on, whatever its status.
   if (outcome.bodyBytes > UNO_CONTACT_WEBHOOK_LIMITS.responseBytes) {
     return { status: "response-too-large", httpStatus: outcome.status };
   }
+  // A non-2xx status is the receiver's decision, and a truncated error body does not soften it.
+  if (outcome.status < 200 || outcome.status > 299) return { status: "provider-rejected", httpStatus: outcome.status };
   // A 2xx that never finished is not an acceptance: the receiver may or may not have acted.
   if (!outcome.complete) return { status: "incomplete-response", httpStatus: outcome.status };
   return { status: "accepted", httpStatus: outcome.status };
