@@ -99,7 +99,7 @@ describe("the presentation configuration is a closed envelope", () => {
   it("refuses a Site entry with an unknown key, a malformed identifier or a duplicate Site", () => {
     const base = { site: { facetId: "foundation", siteId: "main" } };
     expect(validateUnoPresentationConfig({ version: 1, sites: [{ ...base, footer: {} }] }))
-      .toMatchObject({ accepted: false, reason: "presentation:site-invalid" });
+      .toMatchObject({ accepted: false, reason: "presentation:footer-invalid" });
     expect(validateUnoPresentationConfig({ version: 1, sites: [{ site: { facetId: "Foundation", siteId: "main" } }] }))
       .toMatchObject({ accepted: false, reason: "presentation:site-invalid" });
     expect(validateUnoPresentationConfig({ version: 1, sites: [base, base] }))
@@ -146,7 +146,7 @@ describe("the presentation configuration is a closed envelope", () => {
     expect(Object.isFrozen(accepted)).toBe(true);
     expect(Object.isFrozen(accepted.sites)).toBe(true);
     expect(Object.isFrozen(accepted.sites[0]?.navigation?.items)).toBe(true);
-    expect(UNO_PRESENTATION_REFUSAL_REASONS).toHaveLength(12);
+    expect(UNO_PRESENTATION_REFUSAL_REASONS).toHaveLength(16);
   });
 });
 

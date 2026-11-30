@@ -22,6 +22,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 import { UNO_APPROVED_404_HEADERS, UNO_APPROVED_404_HTML } from './config/uno-not-found-response';
 import { validateUnoSafeRedirectQuery } from './config/uno-safe-redirect-query';
+import { planUnoServingLanguageEntry } from './config/uno-language-entry';
 import { resolveUnoServingRequest } from './config/uno-serving';
 
 /** The exact prefixes this responder must never intercept. */
@@ -30,7 +31,17 @@ import { resolveUnoServingRequest } from './config/uno-serving';
 // `/og` is a generated asset surface (`F3`): the card route performs the *same* serving decision on the Page path it names, and a
 // refused, unpublished or unlisted Page answers its own 404 there. Standing this responder in front of it would have refused every
 // card before the route could make that decision, which is how a correct rule applied one layer too early becomes a broken image.
-const EXCLUDED_PREFIXES: readonly string[] = Object.freeze(['/_next', '/uno-media', '/.well-known', '/api', '/og']);
+const EXCLUDED_PREFIXES: readonly string[] = Object.freeze([
+  '/_next',
+  '/uno-media',
+  '/.well-known',
+  '/api',
+  '/og',
+  // `F5`: the one address that records an explicit language choice. It is a route handler that performs its own publication check and its
+  // own refusal, so the responder must not stand in front of it — exactly as `/api` and `/og` are not.
+  '/uno-language',
+  '/uno-theme',
+]);
 
 /** The exact paths this responder must never intercept. */
 const EXCLUDED_PATHS: readonly string[] = Object.freeze([
@@ -88,7 +99,12 @@ async function decide(request: NextRequest, pathname: string): Promise<NextRespo
   // platform bundles this responder separately from the Page, and a bundling omission must never become an outage: continuing leaves
   // the Page — which owns the same decision and the same declarations — as the authority, and its own 404 is still a real 404.
   if (decision.kind === 'refused') {
-    return decision.reason === 'serving:authority-unavailable' ? NextResponse.next() : approvedRefusal();
+    if (decision.reason === 'serving:authority-unavailable') return NextResponse.next();
+    // `F5`: an address that names no locale may still be an **entry** into a published Page. Whether it is, is decided from the publication plan
+    // alone — this responder reads no cookie and no `Accept-Language`, so it can say "this path is a Page, let the document resolve the visitor's
+    // preference" without becoming a negotiation authority. A path that is not a Page is still refused here, before any document renders.
+    const entry = await planUnoServingLanguageEntry(request.headers.get('host') ?? '', pathname);
+    return entry.status === 'planned' ? NextResponse.next() : approvedRefusal();
   }
   if (decision.kind === 'page') return NextResponse.next();
 

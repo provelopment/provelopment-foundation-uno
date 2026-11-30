@@ -893,9 +893,44 @@ export async function resolveUnoServingAlias(localeKey: unknown, hostInput?: unk
   return { status: "redirect", location: target.page.delivery.canonicalUrl };
 }
 
+/**
+ * One published discovery entry, decorated with the Site and locale policy that produced it (`F5`).
+ *
+ * The public entry already carries the Page and locale identifiers; decorating it here keeps the *authority* beside the address, so a surface that
+ * must answer "which representations does this Page have, and which is the Site's declared default" reads one entry instead of re-deriving the Site.
+ * The decoration is added by the planner that planned the entry, never by a caller.
+ */
+export interface UnoServingDiscoveryEntry extends UnoPublicDiscoveryEntry {
+  readonly site: { readonly facetId: string; readonly siteId: string };
+  readonly defaultLocale: string;
+  /** The Site's declared short-locale mapping, used only to interpret a key — never to invent a locale. */
+  readonly languagePreferences: Readonly<Record<string, string>>;
+}
+
+/** Decorate one Site's entries with the authority that produced them. */
+function decorateEntries(
+  entries: readonly UnoPublicDiscoveryEntry[],
+  site: { readonly facetId: string; readonly siteId: string },
+  policy: {
+    readonly defaultLocale: string;
+    readonly languagePreferences: Readonly<Record<string, string>>;
+  },
+): readonly UnoServingDiscoveryEntry[] {
+  return Object.freeze(
+    entries.map((entry) =>
+      Object.freeze({
+        ...entry,
+        site: Object.freeze({ facetId: site.facetId, siteId: site.siteId }),
+        defaultLocale: policy.defaultLocale,
+        languagePreferences: policy.languagePreferences,
+      }),
+    ),
+  );
+}
+
 /** The host-scoped discovery plan: entries already planned per Site, so no entry can span two Sites. */
 export interface UnoServingDiscoveryPlan {
-  readonly entries: readonly UnoPublicDiscoveryEntry[];
+  readonly entries: readonly UnoServingDiscoveryEntry[];
   readonly sitemapUrls: readonly string[];
   /** The one selected Site of a legacy declaration; a qualified plan has no single Site to name. */
   readonly site?: { readonly entityId: string; readonly facetId: string; readonly siteId: string };
@@ -973,7 +1008,7 @@ async function planOneSiteDiscovery(
   });
   if (!plan.accepted) return null;
   return Object.freeze({
-    entries: Object.freeze([...plan.entries]) as readonly UnoPublicDiscoveryEntry[],
+    entries: decorateEntries(plan.entries, { facetId: binding.facetId, siteId: binding.siteId }, stored.localePolicy),
     sitemapUrls: Object.freeze([...plan.sitemapUrls]) as readonly string[],
   });
 }
@@ -998,7 +1033,7 @@ export async function planUnoServingDiscovery(hostInput?: unknown): Promise<UnoS
     const index = buildUnoSiteRouteIndex(authority.manifest, authority.selection);
     if (!index.accepted) return { status: "unavailable", reason: "serving:authority-unavailable" };
 
-    const entries: UnoPublicDiscoveryEntry[] = [];
+    const entries: UnoServingDiscoveryEntry[] = [];
     const sitemapUrls: string[] = [];
     for (const binding of bindings) {
       const candidates = index.candidates.filter(
@@ -1015,7 +1050,7 @@ export async function planUnoServingDiscovery(hostInput?: unknown): Promise<UnoS
     return {
       status: "planned",
       plan: Object.freeze({
-        entries: Object.freeze(entries) as readonly UnoPublicDiscoveryEntry[],
+        entries: Object.freeze(entries) as readonly UnoServingDiscoveryEntry[],
         sitemapUrls: Object.freeze(sitemapUrls) as readonly string[],
       }),
     };
@@ -1055,7 +1090,11 @@ export async function planUnoServingDiscovery(hostInput?: unknown): Promise<UnoS
   return {
     status: "planned",
     plan: Object.freeze({
-      entries: Object.freeze([...plan.entries]) as readonly UnoPublicDiscoveryEntry[],
+      entries: decorateEntries(
+        plan.entries,
+        { facetId: plan.site.facetId, siteId: plan.site.siteId },
+        stored.localePolicy,
+      ),
       sitemapUrls: Object.freeze([...plan.sitemapUrls]) as readonly string[],
       site: plan.site,
       defaultLocale: plan.defaultLocale,

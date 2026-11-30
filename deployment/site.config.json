@@ -4,6 +4,13 @@
     {
       "site": { "facetId": "foundation", "siteId": "main" },
       "brand": { "name": "Foundation Uno", "homePage": "home" },
+      "mode": "bar",
+      "layout": "narrow",
+      "theme": "auto",
+      "branding": {
+        "header": { "zone": "brand", "path": "uno-logo.svg" },
+        "icon": { "zone": "brand", "path": "uno-logo.svg" }
+      },
       "seo": {
         "title": "Foundation Uno",
         "descriptions": {
@@ -12,12 +19,13 @@
       },
       "navigation": {
         "ariaLabel": "Primary",
-        "items": [
-          { "page": "home" },
-          { "page": "about" },
-          { "page": "components" }
-        ]
+        "items": [{ "page": "home" }, { "page": "about" }, { "page": "components" }]
+      },
+      "footer": {
+        "navigation": { "items": [{ "page": "home" }, { "page": "components" }] },
+        "contact": true
       }
     }
   ]
 }
+

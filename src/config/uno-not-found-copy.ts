@@ -30,6 +30,9 @@ export async function readUnoNotFoundCopy(host: string): Promise<UnoDictionary> 
       localeTag: defaultLocale,
       defaultLocale,
     });
+    // A refusal names no Page, so it also names no authored locale: when the Site's declared default has no dictionary, the neutral reference set
+    // answers — the same language the byte-stable responder document uses.
+    if (!resolved.ok) return UNO_DICTIONARY_REFERENCE;
     return resolved.source === "reference" ? UNO_DICTIONARY_REFERENCE : resolved.dictionary;
   } catch {
     return UNO_DICTIONARY_REFERENCE;

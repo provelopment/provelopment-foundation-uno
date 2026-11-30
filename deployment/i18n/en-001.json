@@ -42,5 +42,18 @@
   "error.title": "This page could not be shown",
   "error.body": "Something failed while this page was being prepared. Nothing was changed.",
   "error.retry": "Try again",
-  "error.home": "Go to the homepage"
+  "error.home": "Go to the homepage",
+  "footer.nav": "Footer",
+  "footer.legal": "Legal",
+  "footer.contact": "Contact",
+  "theme.label": "Colour scheme",
+  "theme.light": "Light",
+  "theme.dark": "Dark",
+  "theme.auto": "System",
+  "business.heading": "Business information",
+  "business.hours": "Opening hours",
+  "business.timeZone": "Time zone",
+  "business.exceptional": "Exceptional hours",
+  "business.social": "Elsewhere",
+  "business.closed": "Closed"
 }

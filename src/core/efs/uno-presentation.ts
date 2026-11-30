@@ -18,15 +18,33 @@ import {
   type UnoAnalyticsVerdict,
 } from "../analytics/uno-analytics";
 import { readUnoSiteSeo, type UnoSiteSeo } from "../seo/uno-site-seo";
+import {
+  readUnoBranding,
+  readUnoBusiness,
+  readUnoFooter,
+  readUnoLayout,
+  readUnoNavigationMode,
+  readUnoPageReference,
+  readUnoTheme,
+  UNO_SHELL_REFUSALS,
+  type UnoShellDeclaration,
+} from "./uno-presentation-shell";
 
 /** The one accepted version. A different version refuses rather than being read optimistically. */
 export const UNO_PRESENTATION_CONFIG_VERSION = 1;
 
-/** Declared bounds. Each is a limit that refuses instead of truncating. */
+/**
+ * Declared bounds.
+ *
+ * `F5` removed two ceilings that had no security meaning: the number of Sites one file may describe, and the number of authored locales one navigation
+ * item may label. Neither bounded a resource — a Site entry is a few dozen bytes and a label map is bounded by the file itself — and both refused a
+ * legitimate installation (a shared installation with many Sites, a Page published in many languages). What remains is what actually costs something:
+ * how many entries one navigation may render, how long one authored string may be, and a **total** budget on authored label entries across the file, so
+ * one enormous label map cannot become an unbounded parse.
+ */
 export const UNO_PRESENTATION_LIMITS = Object.freeze({
-  sites: 64,
   items: 24,
-  labelOverrides: 8,
+  labelEntries: 4096,
   labelLength: 64,
   nameLength: 96,
   ariaLabelLength: 48,
@@ -48,7 +66,12 @@ export type UnoPresentationRefusal =
   /** `U05`: a present analytics declaration that the analytics contract refused. */
   | "presentation:analytics-invalid"
   /** `F3`: a present `seo` block that the Site-SEO contract refused. */
-  | "presentation:seo-invalid";
+  | "presentation:seo-invalid"
+  /** `F5`: a present shell declaration the shell contract refused. */
+  | "presentation:shell-invalid"
+  | "presentation:asset-invalid"
+  | "presentation:footer-invalid"
+  | "presentation:business-invalid";
 
 /** The same vocabulary as frozen data, so a caller can assert membership without copying literals. */
 export const UNO_PRESENTATION_REFUSAL_REASONS: readonly UnoPresentationRefusal[] = Object.freeze([
@@ -64,6 +87,10 @@ export const UNO_PRESENTATION_REFUSAL_REASONS: readonly UnoPresentationRefusal[]
   "presentation:label-invalid",
   "presentation:text-invalid",
   "presentation:seo-invalid",
+  "presentation:shell-invalid",
+  "presentation:asset-invalid",
+  "presentation:footer-invalid",
+  "presentation:business-invalid",
 ] as const);
 
 /** One Site the presentation file speaks about: the same pair the manifest and the selection already use. */
@@ -103,6 +130,11 @@ export interface UnoPresentationSite {
   readonly analytics: UnoAnalyticsVerdict | null;
   /** `F3`: the Site title and per-locale descriptions an operator authored, or `null` when the Site authored none. */
   readonly seo: UnoSiteSeo | null;
+  /**
+   * `F5`: the shell composition this Site declared — navigation mode, layout, colour scheme, branding assets, footer and business information. Every
+   * field is `null` when the Site authored none, so "absent" stays distinguishable from "authored as empty" all the way to the renderer.
+   */
+  readonly shell: UnoShellDeclaration;
 }
 
 /** The validated whole file. */
@@ -160,8 +192,16 @@ function readSiteKey(value: unknown): UnoPresentationSiteKey | null {
   return Object.freeze({ facetId, siteId });
 }
 
+/** Whether one shell outcome is the closed refusal of its family rather than a valid value of the same type. */
+function isUnoShellRefusal(value: unknown): value is string {
+  return typeof value === "string" && (UNO_SHELL_REFUSALS as readonly string[]).includes(value);
+}
+
 /** Validate one navigation reference and its optional authored labels. */
-function readItem(value: unknown): UnoPresentationNavigationItem | UnoPresentationRefusal {
+function readItem(
+  value: unknown,
+  budget: { labels: number },
+): UnoPresentationNavigationItem | UnoPresentationRefusal {
   if (!isRecord(value)) return "presentation:item-invalid";
   if (!hasExactly(value, ["page", "labels"], ["page"])) return "presentation:item-invalid";
   const { page, labels } = value;
@@ -169,19 +209,24 @@ function readItem(value: unknown): UnoPresentationNavigationItem | UnoPresentati
   const overrides: Record<string, string> = {};
   if (labels !== undefined) {
     if (!isRecord(labels)) return "presentation:label-invalid";
-    const entries = Object.entries(labels);
-    if (entries.length > UNO_PRESENTATION_LIMITS.labelOverrides) return "presentation:label-invalid";
-    for (const [localeTag, label] of entries) {
+    for (const [localeTag, label] of Object.entries(labels)) {
       if (!LOCALE.test(localeTag)) return "presentation:label-invalid";
       if (!isUnoDisplayText(label, UNO_PRESENTATION_LIMITS.labelLength)) return "presentation:label-invalid";
       overrides[localeTag] = label;
     }
+    // `F5`: a **total** budget across the file, not a per-item ceiling on authored locales. One item may label as many languages as the Site
+    // publishes; the file as a whole stays inside a bound the parser can afford.
+    budget.labels += Object.keys(overrides).length;
+    if (budget.labels > UNO_PRESENTATION_LIMITS.labelEntries) return "presentation:label-invalid";
   }
   return Object.freeze({ pageId: page, labels: Object.freeze(overrides) });
 }
 
 /** Validate the navigation envelope of one Site. `null` (omitted) means: no navigation for this Site. */
-function readNavigation(value: unknown): UnoPresentationNavigation | UnoPresentationRefusal | null {
+function readNavigation(
+  value: unknown,
+  budget: { labels: number },
+): UnoPresentationNavigation | UnoPresentationRefusal | null {
   if (!isRecord(value)) return "presentation:navigation-invalid";
   if (!hasExactly(value, ["ariaLabel", "items"], ["items"])) return "presentation:navigation-invalid";
   let ariaLabel: string | undefined;
@@ -196,7 +241,7 @@ function readNavigation(value: unknown): UnoPresentationNavigation | UnoPresenta
   const items: UnoPresentationNavigationItem[] = [];
   const seen = new Set<string>();
   for (const candidate of value.items) {
-    const item = readItem(candidate);
+    const item = readItem(candidate, budget);
     if (typeof item === "string") return item;
     if (seen.has(item.pageId)) return "presentation:duplicate-item";
     seen.add(item.pageId);
@@ -221,7 +266,26 @@ function readBrand(value: unknown): UnoPresentationBrand | UnoPresentationRefusa
 /** Validate one Site entry: the Site key plus its optional branding and navigation. */
 function readSite(value: unknown): UnoPresentationSite | UnoPresentationRefusal {
   if (!isRecord(value)) return "presentation:site-invalid";
-  if (!hasExactly(value, ["site", "brand", "navigation", "analytics", "seo"], ["site"])) {
+  if (
+    !hasExactly(
+      value,
+      [
+        "site",
+        "brand",
+        "navigation",
+        "analytics",
+        "seo",
+        "mode",
+        "primaryAction",
+        "layout",
+        "theme",
+        "branding",
+        "footer",
+        "business",
+      ],
+      ["site"],
+    )
+  ) {
     return "presentation:site-invalid";
   }
   const site = readSiteKey(value.site);
@@ -234,9 +298,11 @@ function readSite(value: unknown): UnoPresentationSite | UnoPresentationRefusal 
     brand = read;
   }
 
+  // `F5`: one label budget per Site entry, shared by the header navigation and the footer's two link sets.
+  const budget = { labels: 0 };
   let navigation: UnoPresentationNavigation | null = null;
   if (value.navigation !== undefined) {
-    const read = readNavigation(value.navigation);
+    const read = readNavigation(value.navigation, budget);
     if (typeof read === "string") return read;
     navigation = read;
   }
@@ -262,7 +328,33 @@ function readSite(value: unknown): UnoPresentationSite | UnoPresentationRefusal 
     seo = declared.seo;
   }
 
-  return Object.freeze({ site, brand, navigation, analytics, seo });
+  // `F5`: the shell declarations. Each is optional and each refusal names its own family, so an operator is told which part of the file to fix.
+  const mode = readUnoNavigationMode(value.mode);
+  if (isUnoShellRefusal(mode)) return "presentation:shell-invalid";
+  const primaryAction = readUnoPageReference(value.primaryAction);
+  if (isUnoShellRefusal(primaryAction)) return "presentation:shell-invalid";
+  const layout = readUnoLayout(value.layout);
+  if (isUnoShellRefusal(layout)) return "presentation:shell-invalid";
+  const theme = readUnoTheme(value.theme);
+  if (isUnoShellRefusal(theme)) return "presentation:shell-invalid";
+  const branding = readUnoBranding(value.branding);
+  if (isUnoShellRefusal(branding)) return "presentation:asset-invalid";
+  const footer = readUnoFooter(value.footer);
+  if (isUnoShellRefusal(footer)) return "presentation:footer-invalid";
+  const business = readUnoBusiness(value.business);
+  if (isUnoShellRefusal(business)) return "presentation:business-invalid";
+
+  const shell: UnoShellDeclaration = Object.freeze({
+    navigationMode: mode,
+    primaryActionPageId: primaryAction,
+    layout,
+    theme,
+    branding,
+    footer,
+    business,
+  });
+
+  return Object.freeze({ site, brand, navigation, analytics, seo, shell });
 }
 
 /**
@@ -279,8 +371,11 @@ export function validateUnoPresentationConfig(value: unknown): UnoPresentationCo
   if (value.version !== UNO_PRESENTATION_CONFIG_VERSION) {
     return { accepted: false, reason: "presentation:version-invalid" };
   }
+  // `F5`: no ceiling on how many Sites one file may describe. A Site entry is a bounded number of bounded strings, and the file itself is read through
+  // one byte ceiling, so the parse is already bounded by the resource that actually costs something. Refusing the 65th Site of a shared installation
+  // protected nothing and made a legitimate deployment impossible.
   if (!Array.isArray(value.sites)) return { accepted: false, reason: "presentation:site-invalid" };
-  if (value.sites.length > UNO_PRESENTATION_LIMITS.sites) return { accepted: false, reason: "presentation:too-many" };
+  if (value.sites.length === 0) return { accepted: false, reason: "presentation:site-invalid" };
 
   const sites: UnoPresentationSite[] = [];
   const seen = new Set<string>();

@@ -1,0 +1,57 @@
+/**
+ * Foundation Uno — the one address that records a colour-scheme choice (`F5`).
+ *
+ * WHAT THIS IS. `GET /uno-theme/<light|dark|auto>/<route-path>`: the destination of the shell's three colour-scheme links when a Site leaves the scheme to
+ * the visitor. It records the choice in one first-party cookie and answers `303` back to the address the visitor came from.
+ *
+ * WHY IT IS SEPARATE FROM THE LANGUAGE ADDRESS. A colour scheme is not a publication fact and names no representation: the return path is a Page the
+ * resolver already serves, and it is re-checked here rather than trusted. Nothing else is stored, no identifier is written, and a refused path answers the
+ * approved 404 rather than a redirect somewhere plausible.
+ *
+ * WHY NO COOKIE IS READ HERE. Writing is the whole mechanism. The document that renders next reads it in the shell (`src/app/(site)/[...segments]/layout.tsx`),
+ * so the Page itself still reads no cookie and a document's content still cannot vary by one.
+ */
+import { NextResponse, type NextRequest } from 'next/server';
+
+import { UNO_APPROVED_404_HEADERS, UNO_APPROVED_404_HTML } from '../../../config/uno-not-found-response';
+import { resolveUnoServingRequest } from '../../../config/uno-serving';
+import { UNO_THEMES } from '../../../core/efs/uno-presentation-shell';
+
+/** One year, path-wide: a preference, not a session. */
+const MAX_AGE_SECONDS = 31_536_000;
+
+/** The cookie the shell reads. Named here because this is the only place that writes it. */
+const THEME_COOKIE = 'uno-theme';
+
+/** The approved refusal: the same neutral document every other refusal uses. */
+function refusal(): NextResponse {
+  return new NextResponse(UNO_APPROVED_404_HTML, { status: 404, headers: { ...UNO_APPROVED_404_HEADERS } });
+}
+
+export async function GET(
+  request: NextRequest,
+  context: { params: Promise<{ target?: readonly string[] }> },
+): Promise<NextResponse> {
+  const { target } = await context.params;
+  const segments = target ?? [];
+  const [value, ...route] = segments;
+  if (value === undefined || !(UNO_THEMES as readonly string[]).includes(value)) return refusal();
+
+  // The return path must be an address this authority already serves, or nothing: a colour choice may never become a redirect to a foreign destination.
+  const pathname = route.length === 0 ? '/' : `/${route.join('/')}`;
+  const decision = await resolveUnoServingRequest({ host: request.headers.get('host') ?? '', pathname });
+  if (decision.kind !== 'page') return refusal();
+
+  const response = NextResponse.redirect(new URL(decision.page.identity.pathname, request.nextUrl.origin), 303);
+  response.cookies.set({
+    name: THEME_COOKIE,
+    value,
+    path: '/',
+    maxAge: MAX_AGE_SECONDS,
+    sameSite: 'lax',
+  });
+  response.headers.set('Cache-Control', 'no-store');
+  response.headers.set('Referrer-Policy', 'same-origin');
+  response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  return response;
+}

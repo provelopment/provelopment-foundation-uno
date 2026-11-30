@@ -31,7 +31,8 @@ import { readUnoServingSeoFacts } from "../../../config/uno-seo-facts";
 import { readUnoServingDictionary } from "../../../config/uno-dictionaries";
 import { planUnoLanguageOptions } from "../../../application/plan-uno-language-options";
 import { resolveUnoLanguagePreference } from "../../../core/i18n/uno-language-preference";
-import { UnoLanguageSelector } from "../../../components/uno-language-selector";
+import { UnoSiteFooter, UnoSiteHeader, UnoSiteMain } from "../../../components/uno-site-shell";
+import { readUnoServingBrandMark, readUnoServingContactLinks } from "../../../config/uno-shell-facts";
 import { headers } from "next/headers";
 import {
   planUnoServingDiscovery,
@@ -175,6 +176,10 @@ async function renderPage(
     localeTag: page.identity.localeTag,
     defaultLocale: page.delivery.defaultLocale,
   });
+  // A Page is *not* rendered in another language's words. When neither its own locale nor the Site's declared default has a dictionary, no
+  // translation exists and English chrome on a German Page would be indistinguishable from an authored one, so the Page is refused like a document
+  // that cannot be prepared — loudly, with the reason recorded, rather than served as a mistranslation.
+  if (!dictionary.ok) notFound();
   const copy = dictionary.dictionary;
 
   // `F4`: the published locales of *this* Page, from the same plan the metadata alternates come from. An unlisted Page advertises no alternates and
@@ -195,7 +200,7 @@ async function renderPage(
         localeTag,
         defaultLocale: page.delivery.defaultLocale,
       });
-      return own.source === "exact" ? own.dictionary["language.name"] : null;
+      return own.ok && own.source === "exact" ? own.dictionary["language.name"] : null;
     },
   });
 
@@ -213,6 +218,11 @@ async function renderPage(
     acceptLanguage: requestHeaders.get("accept-language") ?? null,
   });
   const preferredLocaleTag = preference.status === "none" ? null : preference.localeTag;
+
+  // `F5`: the address a language link points at. It names this Page's route path and the target locale key, both of which the shell already holds;
+  // the route resolves the pair against the publication again, so a hand-written address is refused exactly like an unpublished one.
+  const routeSuffix = page.identity.routePath === "" ? "" : `/${page.identity.routePath}`;
+  const languageChoiceHref = (localeTag: string) => `/uno-language/${localeTag.toLowerCase()}${routeSuffix}`;
 
   let body: ReactNode;
   if (page.document.kind === 'json') {
@@ -259,6 +269,17 @@ async function renderPage(
     body = <UnoSafeMarkdownPage blocks={parsed.blocks} />;
   }
 
+  // `F5`: the shell's own two reads. The brand mark is a confined file the reader proved exists — an absent one renders the wordmark instead of a broken
+  // image; the contact links are only the facts an owner granted to `publicContact`, never the ones granted to structured data.
+  const brandMark =
+    navigation.status === 'planned' ? readUnoServingBrandMark(navigation.plan.branding?.header ?? null) : null;
+  const contactLinks = readUnoServingContactLinks(page);
+  // A colour-scheme control exists only where the Site left the scheme to the visitor. A fixed scheme is stated by the document and needs no control.
+  const themeHrefOf =
+    navigation.status === 'planned' && navigation.plan.theme === 'auto'
+      ? (value: 'light' | 'dark' | 'auto') => `/uno-theme/${value}${routeSuffix}`
+      : null;
+
   // `F3`: the SEO facts of this Page — Site title and per-locale description, the social image, and the publisher facts an owner granted to
   // the structured-data surface. Read once, from the same accepted Page the body renders.
   const seo = readUnoServingSeoFacts(page, media);
@@ -282,42 +303,35 @@ async function renderPage(
         {copy["a11y.skipToContent"]}
       </a>
       {navigation.status === 'planned' ? (
-        <header className="uno-header">
-          <div className="uno-shell uno-header__row">
-            {navigation.plan.brand === null ? null : navigation.plan.brand.href === null ? (
-              <p className="uno-brand">
-                <span className="uno-brand__name">{navigation.plan.brand.name}</span>
-              </p>
-            ) : (
-              <a className="uno-brand" href={navigation.plan.brand.href}>
-                <span className="uno-brand__name">{navigation.plan.brand.name}</span>
-              </a>
-            )}
-            <nav className="uno-nav" aria-label={navigation.plan.ariaLabel ?? copy["nav.primary"]}>
-              <ul>
-                {navigation.plan.entries.map((entry) => (
-                  <li key={entry.pageId}>
-                    <a href={entry.href} aria-current={entry.current ? 'page' : undefined}>
-                      {entry.label}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-            <UnoLanguageSelector
-              copy={copy}
-              currentLocaleTag={page.identity.localeTag}
-              entries={languages}
-              preferredLocaleTag={preferredLocaleTag}
-            />
-          </div>
-        </header>
+        <UnoSiteHeader
+          action={navigation.plan.action}
+          ariaLabel={navigation.plan.ariaLabel}
+          brand={navigation.plan.brand}
+          brandMark={brandMark}
+          choiceHrefOf={languageChoiceHref}
+          copy={copy}
+          currentLocaleTag={page.identity.localeTag}
+          currentTheme={null}
+          entries={navigation.plan.entries}
+          languages={languages}
+          mode={navigation.plan.mode}
+          preferredLocaleTag={preferredLocaleTag}
+          theme={navigation.plan.theme}
+          themeHrefOf={themeHrefOf}
+        />
       ) : null}
-      <main className="uno-shell uno-narrow" id="main">
+      <UnoSiteMain layout={navigation.status === 'planned' ? navigation.plan.layout : null}>
         <h1>{page.document.title}</h1>
         {page.document.description !== undefined ? <p>{page.document.description}</p> : null}
         {body}
-      </main>
+      </UnoSiteMain>
+      <UnoSiteFooter
+        business={navigation.status === 'planned' ? navigation.plan.business : null}
+        contact={contactLinks}
+        copy={copy}
+        footer={navigation.status === 'planned' ? navigation.plan.footer : null}
+        localeTag={page.identity.localeTag}
+      />
       {/* `F3`: the structured-data graph of this Page, when the accepted Page can describe itself truthfully. The serializer escapes `<`,
           `>` and `&`, so the payload cannot terminate the element it lives in; the graph names only facts an owner granted to this surface. */}
       {structured === null ? null : (

@@ -9,12 +9,14 @@
  * entry is a public Page of this Site in another locale; an unlisted representation contributes nothing, a sibling Site contributes nothing, and
  * a locale the Site does not publish cannot appear because nobody offered it.
  *
- * WHAT IT IS NOT. It is not a locale negotiation: it never redirects, never guesses a language, and never turns a saved preference into a
- * destination. Selecting a link is a plain navigation to an address the publication already authorized; the one client behaviour is remembering
+ * WHAT IT IS NOT. It is not a locale negotiation: it never redirects, never guesses a language, and never turns a saved preference into a document.
+ * The served representation is whatever the address names; the mark beside another destination is the visitor's stated preference, never a choice
+ * made for them.
  *
- * NO SCRIPT, NO STORAGE. The links are real anchors in the server-rendered document, so the selector works with JavaScript disabled, and the
- * product stores no preference at all — no cookie, no storage, no identifier. The mark beside a destination comes from the request's own language
- * header, mapped through the Site's declared short-locale keys, and from nothing the visitor cannot see in the address bar.
+ * NO SCRIPT, AND ONE NARROW FIRST-PARTY MECHANISM. The links are real anchors in the server-rendered document, so the selector works with JavaScript
+ * disabled. Each destination points at `/uno-language/<locale-key>/<route-path>` — one same-origin address that records the explicit choice and answers
+ * `303` to that representation's canonical path (`F5`). No script, no client island, no storage on the Page: the Page still reads no cookie, so what it
+ * serves cannot vary by one, and the only cookie in the product is written by that one address.
  */
 import type { UnoSiteLanguageEntry } from "../application/plan-uno-language-options";
 import { UNO_DICTIONARY_REFERENCE, type UnoDictionary } from "../core/i18n/uno-dictionary";
@@ -28,6 +30,11 @@ export interface UnoLanguageSelectorProps {
   readonly copy: UnoDictionary;
   /** The locale this visitor appears to prefer, when the resolver found one. Marked, never followed. */
   readonly preferredLocaleTag: string | null;
+  /**
+   * The one address that records an explicit choice of one destination (`F5`). A function rather than a fixed shape, because only the caller knows the
+   * Page's own route path: the selector never assembles an address from publication identifiers it happens to hold.
+   */
+  readonly choiceHrefOf: (localeTag: string) => string;
 }
 
 /** Render the selector, or nothing at all when this Page has only one representation. */
@@ -36,6 +43,7 @@ export function UnoLanguageSelector({
   entries,
   copy,
   preferredLocaleTag,
+  choiceHrefOf,
 }: UnoLanguageSelectorProps) {
   // A single destination is not a choice: an installed base with one locale renders no language control at all.
   if (entries.length < 2) return null;
@@ -52,7 +60,7 @@ export function UnoLanguageSelector({
                 aria-current={current ? "true" : undefined}
                 className="uno-language__link"
                 data-uno-preferred={preferred ? "true" : undefined}
-                href={entry.href}
+                href={current ? entry.href : choiceHrefOf(entry.localeTag)}
                 hrefLang={entry.localeTag}
                 lang={entry.localeTag}
                 {...(current ? {} : { "data-uno-language-choice": entry.localeTag })}

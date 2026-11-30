@@ -1,0 +1,355 @@
+/**
+ * Foundation Uno — the presentation shell: header, body column and footer (`F5`).
+ *
+ * WHAT THIS IS. Inert server components. They render the composition one Site declared — the brand, the navigation in the authored mode, the language and
+ * colour-scheme controls, the independent primary action, the footer's link sets, the governed contact facts and the business information the owner stated
+ * — and they render nothing they were not given.
+ *
+ * WHAT IT IS NOT. It holds no publication authority: every link it draws was resolved from an **accepted public Page** of this Site in this locale by the
+ * planner, so an unpublished, unlisted or foreign Page is simply absent. It reads no file, no environment and no clock, and it contains no client
+ * boundary: the header and footer are part of the document, and the only script in the product stays the interaction island.
+ *
+ * PRESENTATION, NOT SUBSTITUTION. The navigation mode is a data attribute, not a different architecture per width: a `sidebar` stays a vertical list at
+ * every viewport and only its placement adapts, and a `bar` stays a horizontal row that wraps.
+ *
+ * FALLBACKS ARE SILENT AND HONEST. A branding asset the reader could not find renders the wordmark instead of a broken image; a Site with no footer
+ * renders no footer landmark; business information exists only as authored.
+ */
+import Image from "next/image";
+import type { ReactNode } from "react";
+
+import type {
+  UnoSiteFooterPlan,
+  UnoSiteNavigationBrand,
+  UnoSiteNavigationEntry,
+} from "../application/plan-uno-site-navigation";
+import type { UnoSiteLanguageEntry } from "../application/plan-uno-language-options";
+import type { UnoBusiness, UnoLayout, UnoTheme } from "../core/efs/uno-presentation-shell";
+import type { UnoDictionary } from "../core/i18n/uno-dictionary";
+import { UnoLanguageSelector } from "./uno-language-selector";
+
+/** One resolved branding slot: a servable `src`, or `null` when the declared file was not there. */
+export interface UnoSiteBrandMark {
+  readonly src: string;
+}
+
+/** The colour scheme the document is currently presenting. */
+export type UnoSiteThemeValue = "light" | "dark" | "auto";
+
+/** What the header was given, all of it already planned and already resolved. */
+export interface UnoSiteHeaderProps {
+  readonly action: UnoSiteNavigationEntry | null;
+  readonly ariaLabel?: string;
+  readonly brand: UnoSiteNavigationBrand | null;
+  readonly brandMark: UnoSiteBrandMark | null;
+  readonly choiceHrefOf: (localeTag: string) => string;
+  readonly copy: UnoDictionary;
+  readonly currentLocaleTag: string;
+  readonly currentTheme: UnoSiteThemeValue | null;
+  readonly entries: readonly UnoSiteNavigationEntry[];
+  readonly languages: readonly UnoSiteLanguageEntry[];
+  readonly mode: "bar" | "sidebar" | null;
+  readonly preferredLocaleTag: string | null;
+  readonly theme: UnoTheme | null;
+  /** The one address that records a colour-scheme choice, or `null` when this Site fixed the scheme and offers no control. */
+  readonly themeHrefOf: ((theme: UnoSiteThemeValue) => string) | null;
+}
+
+/** The brand: a link when the home Page is eligible, a paragraph when it is not, and never an empty anchor. */
+function Brand({ brand, mark }: { readonly brand: UnoSiteNavigationBrand; readonly mark: UnoSiteBrandMark | null }) {
+  const content = (
+    <>
+      {/* An authored, confined asset. It is decorative *because* the name beside it is the label, so the mark never becomes an unnamed image. */}
+      {mark === null ? null : (
+        // The same pipeline the demonstration page uses for its mark: a fixed intrinsic size, nothing optimised at request time, no remote loader.
+        <Image alt="" aria-hidden="true" className="uno-brand__mark" height={30} src={mark.src} unoptimized width={30} />
+      )}
+      <span className="uno-brand__name">{brand.name}</span>
+    </>
+  );
+  return brand.href === null ? (
+    <p className="uno-brand">{content}</p>
+  ) : (
+    <a className="uno-brand" href={brand.href}>
+      {content}
+    </a>
+  );
+}
+
+/** The colour-scheme control: three plain links, one marked, rendered only where the Site left the scheme to the visitor. */
+function ThemeControl({
+  copy,
+  currentTheme,
+  themeHrefOf,
+}: {
+  readonly copy: UnoDictionary;
+  readonly currentTheme: UnoSiteThemeValue | null;
+  readonly themeHrefOf: (theme: UnoSiteThemeValue) => string;
+}) {
+  const options: readonly { readonly value: UnoSiteThemeValue; readonly label: string }[] = [
+    { value: "light", label: copy["theme.light"] },
+    { value: "dark", label: copy["theme.dark"] },
+    { value: "auto", label: copy["theme.auto"] },
+  ];
+  return (
+    <nav aria-label={copy["theme.label"]} className="uno-theme">
+      <ul className="uno-theme__list">
+        {options.map((option) => (
+          <li key={option.value}>
+            <a
+              aria-current={currentTheme === option.value ? "true" : undefined}
+              className="uno-theme__link"
+              href={themeHrefOf(option.value)}
+            >
+              {option.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+/** The header landmark: brand, navigation in its authored mode, the primary action, and the two controls. */
+export function UnoSiteHeader({
+  action,
+  ariaLabel,
+  brand,
+  brandMark,
+  choiceHrefOf,
+  copy,
+  currentLocaleTag,
+  currentTheme,
+  entries,
+  languages,
+  mode,
+  preferredLocaleTag,
+  theme,
+  themeHrefOf,
+}: UnoSiteHeaderProps) {
+  return (
+    <header className="uno-header" data-nav={mode ?? "bar"} data-theme={theme ?? undefined}>
+      <div className="uno-shell uno-header__row">
+        {brand === null ? null : <Brand brand={brand} mark={brandMark} />}
+        <nav aria-label={ariaLabel ?? copy["nav.primary"]} className="uno-nav">
+          <ul className="uno-nav__list">
+            {entries.map((entry) => (
+              <li key={entry.pageId}>
+                <a aria-current={entry.current ? "page" : undefined} href={entry.href}>
+                  {entry.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div className="uno-header__controls">
+          {action === null ? null : (
+            <a className="uno-header__action" href={action.href}>
+              {action.label}
+            </a>
+          )}
+          {themeHrefOf === null ? null : <ThemeControl copy={copy} currentTheme={currentTheme} themeHrefOf={themeHrefOf} />}
+          <UnoLanguageSelector
+            choiceHrefOf={choiceHrefOf}
+            copy={copy}
+            currentLocaleTag={currentLocaleTag}
+            entries={languages}
+            preferredLocaleTag={preferredLocaleTag}
+          />
+        </div>
+      </div>
+    </header>
+  );
+}
+
+/** The document body column: the one authored width a Site may choose, and the one `<main>` the document renders. */
+export function UnoSiteMain({ children, layout }: { readonly children: ReactNode; readonly layout: UnoLayout | null }) {
+  return (
+    <main className={layout === "wide" ? "uno-shell uno-wide" : "uno-shell uno-narrow"} id="main">
+      {children}
+    </main>
+  );
+}
+
+/** One footer link set: a named navigation landmark, or nothing when the Site authored none. */
+function FooterLinks({
+  fallbackLabel,
+  set,
+}: {
+  readonly fallbackLabel: string;
+  readonly set: { readonly ariaLabel?: string; readonly links: readonly UnoSiteNavigationEntry[] };
+}) {
+  return (
+    <nav aria-label={set.ariaLabel ?? fallbackLabel} className="uno-footer__nav">
+      <ul>
+        {set.links.map((link) => (
+          <li key={link.pageId}>
+            <a href={link.href}>{link.label}</a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+/** One human-readable time in the Site's own zone, or the authored `HH:MM` when this runtime cannot use the zone. */
+function timeIn(localeTag: string, timeZone: string, time: string): string {
+  const [hours, minutes] = time.split(":");
+  const reference = new Date(Date.UTC(2024, 0, 1, Number(hours ?? 0), Number(minutes ?? 0)));
+  try {
+    return new Intl.DateTimeFormat(localeTag, { hour: "2-digit", minute: "2-digit", timeZone, timeZoneName: "short" }).format(
+      reference,
+    );
+  } catch {
+    return time;
+  }
+}
+
+/** One authored calendar date in the Site's own zone, or the authored `YYYY-MM-DD` when this runtime cannot use the zone. */
+function dateIn(localeTag: string, timeZone: string, date: string): string {
+  const reference = new Date(`${date}T12:00:00Z`);
+  if (Number.isNaN(reference.getTime())) return date;
+  try {
+    return new Intl.DateTimeFormat(localeTag, { dateStyle: "long", timeZone }).format(reference);
+  } catch {
+    return date;
+  }
+}
+
+/** Whole weekday names in the served locale, from the runtime's own CLDR data rather than invented or hand-translated. */
+function weekdayNames(localeTag: string): readonly string[] {
+  const formatter = new Intl.DateTimeFormat(localeTag, { weekday: "long", timeZone: "UTC" });
+  // 2024-01-01 was a Monday, so index 0 is Monday and index 6 is Sunday — the order the contract numbers days in.
+  const monday = Date.UTC(2024, 0, 1, 12);
+  return Object.freeze(Array.from({ length: 7 }, (_unused, index) => formatter.format(new Date(monday + index * 86_400_000))));
+}
+
+/** The business information an owner stated: classification, hours with their zone, exceptional days and social identities. */
+function BusinessPanel({
+  business,
+  copy,
+  localeTag,
+}: {
+  readonly business: UnoBusiness;
+  readonly copy: UnoDictionary;
+  readonly localeTag: string;
+}) {
+  const weekdays = weekdayNames(localeTag);
+  const zone = business.timeZone ?? "UTC";
+  return (
+    <section aria-labelledby="uno-business-heading" className="uno-business">
+      <h2 className="uno-business__heading" id="uno-business-heading">
+        {copy["business.heading"]}
+      </h2>
+      {/* The classification is the schema.org type an owner chose, shown as authored: it is a name, not a translation. */}
+      {business.classification === null ? null : (
+        <p className="uno-business__classification">{business.classification}</p>
+      )}
+      {business.hours.length === 0 ? null : (
+        <>
+          <h3 className="uno-business__label">{copy["business.hours"]}</h3>
+          <dl className="uno-business__hours">
+            {business.hours.map((row) => (
+              <div key={`${row.days.join("-")}-${row.opens}`}>
+                <dt>{row.days.map((day) => weekdays[day] ?? String(day)).join(", ")}</dt>
+                <dd>{`${timeIn(localeTag, zone, row.opens)} – ${timeIn(localeTag, zone, row.closes)}`}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="uno-business__zone">
+            {copy["business.timeZone"]}: <time>{business.timeZone}</time>
+          </p>
+        </>
+      )}
+      {business.exceptional.length === 0 ? null : (
+        <>
+          <h3 className="uno-business__label">{copy["business.exceptional"]}</h3>
+          <ul className="uno-business__exceptions">
+            {business.exceptional.map((entry) => (
+              <li key={entry.date}>
+                <time dateTime={entry.date}>{dateIn(localeTag, zone, entry.date)}</time>
+                {": "}
+                {entry.closed
+                  ? copy["business.closed"]
+                  : `${timeIn(localeTag, zone, entry.opens ?? "00:00")} – ${timeIn(localeTag, zone, entry.closes ?? "00:00")}`}
+                {entry.note === null ? null : ` (${entry.note})`}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {business.social.length === 0 ? null : (
+        <>
+          <h3 className="uno-business__label">{copy["business.social"]}</h3>
+          <ul className="uno-business__social">
+            {business.social.map((identity) => (
+              <li key={identity.network}>
+                {/* An identity the owner published. `rel` states that this document neither vouches for nor is vouched for by the destination. */}
+                <a href={identity.href} rel="noopener noreferrer nofollow" target="_blank">
+                  {identity.network}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** One governed public contact fact, already resolved to a safe `href` by the caller. */
+export interface UnoSiteContactFact {
+  readonly href: string;
+  readonly label: string;
+  readonly text: string;
+}
+
+/**
+ * The footer landmark, or nothing at all.
+ *
+ * A Site with no footer content and no business information renders **no** footer: an empty landmark is one more thing to tab past. A footer whose every
+ * item was ineligible likewise disappears rather than leaving a heading with nothing under it.
+ */
+export function UnoSiteFooter({
+  business,
+  contact,
+  copy,
+  footer,
+  localeTag,
+}: {
+  readonly business: UnoBusiness | null;
+  readonly contact: readonly UnoSiteContactFact[];
+  readonly copy: UnoDictionary;
+  readonly footer: UnoSiteFooterPlan | null;
+  readonly localeTag: string;
+}) {
+  const hasFacts = contact.length > 0;
+  if (footer === null && business === null) return null;
+  const navigation = footer?.navigation ?? null;
+  const legal = footer?.legal ?? null;
+  const showsFacts = footer?.contact === true && hasFacts;
+  if (navigation === null && legal === null && !showsFacts && business === null) return null;
+
+  return (
+    <footer className="uno-footer">
+      <div className="uno-shell uno-footer__row">
+        {navigation === null ? null : <FooterLinks fallbackLabel={copy["footer.nav"]} set={navigation} />}
+        {legal === null ? null : <FooterLinks fallbackLabel={copy["footer.legal"]} set={legal} />}
+        {showsFacts ? (
+          <section aria-label={copy["footer.contact"]} className="uno-footer__contact">
+            <ul>
+              {contact.map((fact) => (
+                <li key={fact.href}>
+                  <a href={fact.href}>
+                    {fact.label}: {fact.text}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+        {business === null ? null : <BusinessPanel business={business} copy={copy} localeTag={localeTag} />}
+      </div>
+    </footer>
+  );
+}

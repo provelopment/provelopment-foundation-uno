@@ -72,6 +72,19 @@ export const UNO_DICTIONARY_CATALOGUE = Object.freeze({
   "error.title": Object.freeze([]),
   "error.body": Object.freeze([]),
   "error.retry": Object.freeze([]),
+  "footer.nav": Object.freeze([]),
+  "footer.legal": Object.freeze([]),
+  "footer.contact": Object.freeze([]),
+  "theme.label": Object.freeze([]),
+  "theme.light": Object.freeze([]),
+  "theme.dark": Object.freeze([]),
+  "theme.auto": Object.freeze([]),
+  "business.heading": Object.freeze([]),
+  "business.hours": Object.freeze([]),
+  "business.timeZone": Object.freeze([]),
+  "business.exceptional": Object.freeze([]),
+  "business.social": Object.freeze([]),
+  "business.closed": Object.freeze([]),
   "error.home": Object.freeze([]),
 } as const);
 
@@ -245,6 +258,16 @@ export function formatUnoDictionaryText(
  * the last resort for an installation that has not authored a dictionary at all. A deployment that relies on it is reported as doing so —
  * it is a migration baseline, not a translation strategy.
  */
+/**
+ * The locale the compiled reference set is written in.
+ *
+ * The reference is the product's own English vocabulary. It is a legitimate answer for a Page written in **that** language, and it is never a
+ * legitimate answer for a Page written in another one: English chrome on a German Page is not a translation a visitor can tell from an authored one.
+ * Stating the reference's locale here lets every caller compare languages instead of assuming them.
+ */
+export const UNO_DICTIONARY_REFERENCE_LOCALE = "en-001";
+
+/** The complete set of product words, in the reference locale. Complete by construction: the catalogue and this object are checked together. */
 export const UNO_DICTIONARY_REFERENCE: UnoDictionary = Object.freeze({
   "a11y.skipToContent": "Skip to main content",
   "nav.primary": "Primary",
@@ -291,5 +314,18 @@ export const UNO_DICTIONARY_REFERENCE: UnoDictionary = Object.freeze({
   "error.title": "This page could not be shown",
   "error.body": "Something failed while this page was being prepared. Nothing was changed.",
   "error.retry": "Try again",
+  "footer.nav": "Footer",
+  "footer.legal": "Legal",
+  "footer.contact": "Contact",
+  "theme.label": "Colour scheme",
+  "theme.light": "Light",
+  "theme.dark": "Dark",
+  "theme.auto": "System",
+  "business.heading": "Business information",
+  "business.hours": "Opening hours",
+  "business.timeZone": "Time zone",
+  "business.exceptional": "Exceptional hours",
+  "business.social": "Elsewhere",
+  "business.closed": "Closed",
   "error.home": "Go to the homepage",
 });

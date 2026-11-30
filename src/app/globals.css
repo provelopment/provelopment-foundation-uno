@@ -118,8 +118,35 @@
   --uno-shadow: 0 1px 2px rgb(16 22 32 / 6%), 0 12px 32px -24px rgb(16 22 32 / 35%);
 }
 
+/**
+ * The dark palette, stated once and used twice (`F5`).
+ *
+ * Before `F5` the palette existed only inside `prefers-color-scheme`, so a Site could not offer a scheme control at all. The declarations are now their own
+ * rule keyed on the document attribute, and the media query applies the same rule only when the document states **no** preference: the visitor's own
+ * setting is the default, an explicit choice wins over it, and neither can be defeated by the other's cascade order.
+ */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --uno-background: #0c1118;
+  --uno-surface: #141b24;
+  --uno-surface-strong: #1b2430;
+  --uno-foreground: #eef2f8;
+  --uno-muted: #a9b4c4;
+  --uno-border: #27313f;
+  --uno-accent: #6fd3c9;
+  --uno-accent-soft: #14312f;
+  --uno-accent-contrast: #05231f;
+  --uno-focus: #8ce7dc;
+  --uno-shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 18px 40px -28px rgb(0 0 0 / 70%);
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme]) {
+    color-scheme: dark;
     --uno-background: #0c1118;
     --uno-surface: #141b24;
     --uno-surface-strong: #1b2430;
@@ -330,6 +357,169 @@ ol {
   font-weight: 500;
   text-decoration: none;
 }
+
+/* --- Modes, controls, body widths and the footer (`F5`) --------------------------- */
+
+/* The navigation mode is authored and preserved at every width: `sidebar` is a vertical rail in the shell header, `bar` is a wrapping row.
+   Nothing swaps one for the other at a breakpoint — the rail narrows its gap and keeps its direction, the bar wraps its items. */
+.uno-header[data-nav="sidebar"] .uno-header__row {
+  align-items: flex-start;
+  row-gap: 0.35rem;
+}
+
+.uno-header[data-nav="sidebar"] .uno-nav {
+  flex: 1 1 auto;
+}
+
+.uno-header[data-nav="sidebar"] .uno-nav__list {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+}
+
+/* A control group: the primary action, the colour scheme and the language list share one row and wrap together. */
+.uno-header__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+
+/* The primary action is independent placement, so it is a filled control rather than a fourth link in the list. */
+.uno-header__action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding-inline: 0.9rem;
+  border-radius: var(--uno-radius);
+  background-color: var(--uno-accent);
+  color: var(--uno-accent-contrast);
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.uno-header__action:hover {
+  background-color: var(--uno-foreground);
+  color: var(--uno-background);
+}
+
+.uno-theme__list {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0;
+  list-style: none;
+}
+
+.uno-theme__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding-inline: 0.5rem;
+  border-radius: var(--uno-radius);
+  color: var(--uno-muted);
+  font-size: 0.85rem;
+  text-decoration: none;
+}
+
+.uno-theme__link:hover {
+  background-color: var(--uno-surface-strong);
+  color: var(--uno-foreground);
+}
+
+.uno-theme__link[aria-current="true"] {
+  color: var(--uno-foreground);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 0.15em;
+  text-underline-offset: 0.35em;
+}
+
+/* The two authored widths. `narrow` is a reading measure, `wide` fills the shell. */
+.uno-wide {
+  max-inline-size: 78rem;
+}
+
+.uno-footer {
+  margin-block-start: 3rem;
+  border-top: 1px solid var(--uno-border);
+  background-color: var(--uno-surface);
+}
+
+.uno-footer__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem 3rem;
+  padding-block: 2rem;
+}
+
+.uno-footer__nav ul,
+.uno-footer__contact ul,
+.uno-business__social ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.uno-footer a,
+.uno-business a {
+  color: var(--uno-foreground);
+  text-underline-offset: 0.25em;
+}
+
+.uno-business {
+  flex: 1 1 22rem;
+  max-inline-size: 32rem;
+}
+
+.uno-business__heading {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  letter-spacing: 0.02em;
+}
+
+.uno-business__label {
+  margin: 1rem 0 0.35rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--uno-muted);
+}
+
+.uno-business__hours div {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: space-between;
+  padding-block: 0.15rem;
+  border-bottom: 1px solid var(--uno-border);
+}
+
+.uno-business__hours dd,
+.uno-business__exceptions,
+.uno-business__zone {
+  margin: 0;
+  color: var(--uno-muted);
+  font-size: 0.9rem;
+}
+
+.uno-business__exceptions {
+  padding-inline-start: 1.1rem;
+}
+
+/* Below the shell's narrowest comfortable width the controls stack rather than overflow the row. */
+@media (max-width: 26rem) {
+  .uno-header__controls {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .uno-header__row {
+    padding-block: 0.75rem;
+  }
+}
+
 
 .uno-language__link:hover {
   background-color: var(--uno-surface-strong);

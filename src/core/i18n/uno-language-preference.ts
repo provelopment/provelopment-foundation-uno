@@ -39,8 +39,17 @@ export const UNO_LANGUAGE_PREFERENCE_LIMITS = Object.freeze({
 /** The cookie name a saved choice is stored under. First-party, non-tracking, and read only for this one purpose. */
 export const UNO_LANGUAGE_COOKIE = "uno-language";
 
-/** One `Accept-Language` range: a language with optional subtags, and an optional quality. */
-const RANGE = /^([a-z]{1,3}(?:-[a-z0-9]{1,8})*)(?:\s*;\s*q=([0-9](?:\.[0-9]{0,3})?))?$/u;
+/** One `Accept-Language` language range: a language with optional subtags. `*` names no destination and is not a range here. */
+const RANGE_TAG = /^[a-z]{1,3}(?:-[a-z0-9]{1,8})*$/u;
+
+/**
+ * A quality value, exactly as RFC 9110 spells it: `0`, `0.` with up to three digits, `1`, or `1.` with up to three zeroes.
+ *
+ * A weight outside this shape is **malformed**, not a number to be coerced. `q=2`, `q=banana`, `q=1.0001` and `q=-1` are refused as weights, so a
+ * header cannot promote a range by writing nonsense where a preference goes.
+ */
+const RANGE_QUALITY = /^(?:0(?:\.\d{1,3})?|1(?:\.0{1,3})?)$/u;
+
 
 /** Read one cookie value from a `Cookie` header, or `null` when it is absent, duplicated or malformed. */
 export function readUnoLanguageCookie(header: unknown): string | null {
@@ -78,6 +87,35 @@ function savedLocale(
   return offered.find((destination) => destination.localeTag === mapped)?.localeTag ?? null;
 }
 
+/** One parsed range: its tag, and its quality — or `null` when the weight was malformed and the range cannot be ranked at all. */
+interface UnoLanuageRange {
+  readonly tag: string;
+  readonly quality: number | null;
+}
+
+/**
+ * Parse one `Accept-Language` member.
+ *
+ * The tag is the first parameter; the weight is the **first** `q` parameter. Any other parameter is irrelevant to a preference and is ignored, so
+ * `de;level=1` is still `de`. A malformed weight does not become `1` and does not become `0`: the whole range becomes unrankable, because a
+ * preference the visitor expressed in bytes we cannot read is not a preference we may promote.
+ */
+function parseRange(raw: string): UnoLanuageRange | null {
+  const members = raw.split(";");
+  const tag = (members[0] ?? "").trim().toLowerCase();
+  if (!RANGE_TAG.test(tag)) return null;
+  let quality: number | null = 1;
+  for (const member of members.slice(1)) {
+    const separator = member.indexOf("=");
+    if (separator < 0) continue;
+    if (member.slice(0, separator).trim().toLowerCase() !== "q") continue;
+    const weight = member.slice(separator + 1).trim().toLowerCase();
+    quality = RANGE_QUALITY.test(weight) ? Number(weight) : null;
+    break;
+  }
+  return { tag, quality };
+}
+
 /** The offered locales one header names, in quality order, with ties kept in the order the visitor wrote them. */
 function headerLocales(
   header: string,
@@ -87,11 +125,9 @@ function headerLocales(
   const ranked: { readonly tag: string; readonly quality: number; readonly index: number }[] = [];
   const ranges = header.split(",").slice(0, UNO_LANGUAGE_PREFERENCE_LIMITS.ranges);
   for (const [index, raw] of ranges.entries()) {
-    const match = RANGE.exec(raw.trim().toLowerCase());
-    if (match === null) continue;
-    const range = match[1];
-    const quality = match[2] === undefined ? 1 : Number(match[2]);
-    if (range === undefined || !Number.isFinite(quality) || quality <= 0) continue;
+    const parsed = parseRange(raw.trim());
+    if (parsed === null || parsed.quality === null || parsed.quality <= 0) continue;
+    const range = parsed.tag;
     // A declared short-locale mapping wins over a bare language match, because the Site said which locale that key means.
     const mapped = declared[range];
     const candidate =
@@ -100,7 +136,7 @@ function headerLocales(
         : offered.find((destination) => destination.localeTag.toLowerCase() === range);
     if (candidate === undefined) continue;
     if (ranked.some((entry) => entry.tag === candidate.localeTag)) continue;
-    ranked.push({ tag: candidate.localeTag, quality, index });
+    ranked.push({ tag: candidate.localeTag, quality: parsed.quality, index });
   }
   ranked.sort((left, right) => right.quality - left.quality || left.index - right.index);
   return Object.freeze(ranked.map((entry) => entry.tag));

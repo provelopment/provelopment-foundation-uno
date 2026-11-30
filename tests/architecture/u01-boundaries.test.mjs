@@ -190,6 +190,7 @@ export const ADAPTER_AUTHORED_FILES = Object.freeze([
   'src/adapters/maps/uno-none-maps.ts',
   'src/adapters/actions/uno-actions-declaration.ts',
   'src/adapters/assets/uno-owned-media-reader.ts',
+  'src/adapters/brand/uno-brand-asset.ts',
   // `U05`: the contact webhook adapter. It reads server-only environment values and performs one bounded, allowlisted HTTPS
   // request only when an operator configured it; no core contract and no application use case may import it.
   'src/adapters/contact/uno-contact-webhook.ts',
@@ -282,6 +283,8 @@ export const CORE_AUTHORED_FILES = Object.freeze([
   'src/core/efs/uno-locales.ts',
   'src/core/efs/uno-page-header.ts',
   'src/core/efs/uno-presentation.ts',
+  // `F5`: the shell, branding, footer and business-information declarations are pure contracts, validated without a file or a request.
+  'src/core/efs/uno-presentation-shell.ts',
   'src/core/efs/uno-public-destination.ts',
   'src/core/efs/uno-route-address.ts',
   'src/core/links/uno-application-link.ts',
@@ -1439,12 +1442,25 @@ test('only the thin request edge reads a request header', () => {
   // The document layout is the one named thin edge: it reads the raw `Host` header exactly once and hands it, unchanged and
   // untrusted, to the composition. Nothing else in the product may read a header, a cookie, a forwarded authority or the
   // environment, so no second authority surface can appear later.
+  //
+  // `F5` reconciled this rule with one approved capability instead of deleting it. The edge now *resolves a preference* for a locale-less address
+  // and for the document's colour scheme, which is the only way a visitor's saved choice can be honoured without making a Page read a cookie. What
+  // the rule protected is unchanged and still asserted: no forwarded authority, no environment, no publication decision, and no second surface that
+  // could read either — the refusal responder in `src/proxy.ts` still never sees a cookie or a language header, so two visitors asking for the same
+  // unpublished address still get the same refusal.
   const EDGE = 'src/app/(site)/[...segments]/layout.tsx';
   const edge = stripComments(readFileSync(resolve(ROOT, EDGE), 'utf8'));
   assert.match(edge, /next\/headers/u, 'the thin edge imports the header reader');
   assert.match(edge, /headers\(\)/u, 'the thin edge reads the request headers');
-  for (const forbidden of ['x-forwarded', 'cookies(', 'process.env', 'Accept-Language']) {
+  for (const forbidden of ['x-forwarded', 'process.env']) {
     assert.equal(edge.includes(forbidden), false, `the thin edge must not read ${forbidden}`);
+  }
+  for (const required of ['resolveUnoLanguagePreference', 'UNO_LANGUAGE_COOKIE', 'UNO_THEME_COOKIE', 'headers()']) {
+    assert.equal(edge.includes(required), true, `the thin edge resolves ${required}`);
+  }
+  // A preference is not a publication decision: the edge may not plan a choice target, raise a refusal or read the working directory.
+  for (const forbidden of ['planUnoServingLanguageChoice', 'notFound()', 'process.cwd']) {
+    assert.equal(edge.includes(forbidden), false, `the thin edge must not ${forbidden}`);
   }
 
   // No composition, kernel, application or adapter module reads a raw header: the key is always an argument.
@@ -1504,16 +1520,19 @@ test('the locale, robots and sitemap surfaces consume only the server compositio
     }
   }
 
-  // The published document layout owns the document language and nothing else: no canonical, no analytics, no redirect. Its
-  // `lang` is the **authored full tag** of the accepted qualified Page decision (`(UNO-WO-095 / R01)`), for the legacy
-  // one-Site form exactly as for a multi-Site one, and a refusal falls back to the neutral error-document language rather
-  // than claiming a published locale.
+  // The published document layout owns the document language and the visitor's two preferences. Its `lang` is the **authored full tag** of the accepted
+  // qualified Page decision (`(UNO-WO-095 / R01)`), for the legacy one-Site form exactly as for a multi-Site one, and a refusal falls back to the neutral
+  // error-document language rather than claiming a published locale. `F5` allowed it one redirect — the locale-less entry — so the rule now forbids what
+  // it was actually protecting against: a redirect to a **literal** destination, which would make the layout a routing authority of its own.
   const siteLayout = stripComments(readFileSync(resolve(ROOT, 'src/app/(site)/[...segments]/layout.tsx'), 'utf8'));
   assert.match(siteLayout, /identity\.localeTag/u);
-  assert.match(siteLayout, /<html lang=\{/u);
-  for (const forbidden of ['<Analytics', 'rel="canonical"', 'hreflang', 'redirect(', 'process.env', 'Accept-Language']) {
+  assert.match(siteLayout, /<html[^>]*lang=\{/u);
+  for (const forbidden of ['<Analytics', 'rel="canonical"', 'hreflang', 'process.env']) {
     assert.equal(siteLayout.includes(forbidden), false, `the document layout must not contain ${forbidden}`);
   }
+  // A redirect is only ever the preference's own destination, never a string the layout wrote down.
+  assert.equal(/redirect\(\s*['"`]/u.test(siteLayout), false, 'the document layout must not redirect to a literal destination');
+  assert.equal(siteLayout.includes('resolveUnoLanguagePreference'), true, 'the entry redirect is the preference resolution');
   // The group carries an approved 404 boundary of its own, so a refused address never depends on the framework shell.
   assert.equal(existsSync(resolve(ROOT, 'src/app/(site)/not-found.tsx')), true);
 
@@ -1687,6 +1706,8 @@ test('the U03 fixture transaction is used only by the sanctioned test runner', (
     // `node:fs` import appear somewhere else.
     [
       'src/adapters/assets/uno-owned-media-reader.ts',
+      // `F5`: one fixed directory of branding artwork, one validated file name, existence only — no bytes and no content route.
+      'src/adapters/brand/uno-brand-asset.ts',
       'src/adapters/efs/uno-confined-source-reader.ts',
       'src/adapters/i18n/uno-dictionary-reader.ts',
     ],

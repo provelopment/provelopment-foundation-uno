@@ -68,6 +68,20 @@ export interface UnoPublicDiscoveryAlternate {
   readonly href: string;
 }
 
+/**
+ * The part of one discovery entry an entry-scoped surface reads (`F5`): the Page, the locale, the address, and the Site and locale policy that
+ * produced it. The composition root decorates each planned entry with that policy, so a caller never re-derives whose Page it is looking at.
+ */
+export interface UnoDiscoveryEntryView {
+  readonly pageId: string;
+  readonly routePath: string;
+  readonly localeTag: string;
+  readonly canonicalUrl: string;
+  readonly site: { readonly facetId: string; readonly siteId: string };
+  readonly defaultLocale: string;
+  readonly languagePreferences: Readonly<Record<string, string>>;
+}
+
 /** One public, published canonical entry. */
 export interface UnoPublicDiscoveryEntry {
   readonly pageId: string;

@@ -1,0 +1,459 @@
+/**
+ * Foundation Uno — the shell, branding, footer and business-information declarations (`F5`).
+ *
+ * WHAT THIS IS. The pure validators for the parts of `deployment/site.config.json` that describe **how one Site is presented**: the navigation's
+ * composition, the document layout, the colour scheme, the branding assets, the footer and the business information an owner chose to publish.
+ *
+ * WHAT IT IS NOT. None of it is authority. A navigation item names a Page id, and the planner resolves it against the accepted public Pages of the Site
+ * in the served locale; a Page that is not published there produces **no entry**, never a link and never a refusal. No value here can publish,
+ * unpublish, unlist, redirect, translate or bind a Site, and nothing reads a file, a clock, an environment or the network.
+ *
+ * ABSENT IS NORMAL. Every key is optional and an omitted one composes nothing: no footer, no business panel, no logo — not an empty box and not a
+ * fabricated fact. A **present and malformed** value refuses the whole presentation, because a half-read shell would show one Site's structure under
+ * another Site's authority.
+ *
+ * NO INVENTED BUSINESS INFORMATION. Classification, hours, time zones, exceptional hours and social identities exist only when an operator authored
+ * them. There is no default classification, no time zone guessed from a locale, no "open 9–5" and no social handle derived from a domain name: each of
+ * those would be the product asserting something about a business it was never told.
+ */
+
+/** The supported navigation compositions. The mode is preserved at every viewport width; only its presentation adapts. */
+export const UNO_NAVIGATION_MODES = Object.freeze(["bar", "sidebar"] as const);
+export type UnoNavigationMode = (typeof UNO_NAVIGATION_MODES)[number];
+
+/** The document widths a Site may author. `narrow` is a reading column; `wide` is a full shell. */
+export const UNO_LAYOUTS = Object.freeze(["narrow", "wide"] as const);
+export type UnoLayout = (typeof UNO_LAYOUTS)[number];
+
+/** The colour schemes. `auto` follows the visitor's own preference and offers a control; a fixed scheme offers none. */
+export const UNO_THEMES = Object.freeze(["light", "dark", "auto"] as const);
+export type UnoTheme = (typeof UNO_THEMES)[number];
+
+/** The closed business classifications an owner may state. Nothing is inferred when none is authored. */
+export const UNO_BUSINESS_CLASSIFICATIONS = Object.freeze(["Organization", "LocalBusiness", "OnlineBusiness"] as const);
+export type UnoBusinessClassification = (typeof UNO_BUSINESS_CLASSIFICATIONS)[number];
+
+/** The closed set of social networks a Site may name. A link to anything else is an unclassified destination and is refused. */
+export const UNO_SOCIAL_NETWORKS = Object.freeze(["github", "linkedin", "mastodon", "instagram", "youtube"] as const);
+export type UnoSocialNetwork = (typeof UNO_SOCIAL_NETWORKS)[number];
+
+/** One branding asset: an owned-media zone and a path inside it. Confinement and existence are proved when it is resolved. */
+export interface UnoBrandAsset {
+  readonly zone: string;
+  readonly path: string;
+}
+
+/** The branding of one Site. Each slot is independent: a header logo without a footer logo is a complete declaration. */
+export interface UnoBranding {
+  readonly header: UnoBrandAsset | null;
+  readonly footer: UnoBrandAsset | null;
+  readonly icon: UnoBrandAsset | null;
+}
+
+/** One opening-hours declaration: whole days, and a local time range authored as `HH:MM` in the Site's declared zone. */
+export interface UnoBusinessHours {
+  readonly days: readonly number[];
+  readonly opens: string;
+  readonly closes: string;
+}
+
+/** One exceptional day: closed, or different hours, and optionally the reason an owner chose to state. */
+export interface UnoBusinessException {
+  readonly date: string;
+  readonly closed: boolean;
+  readonly opens: string | null;
+  readonly closes: string | null;
+  readonly note: string | null;
+}
+
+/** One social identity: a declared network and the address the owner published. */
+export interface UnoSocialIdentity {
+  readonly network: UnoSocialNetwork;
+  readonly href: string;
+}
+
+/** The business information an owner stated. Every field is optional; none is derived. */
+export interface UnoBusiness {
+  readonly classification: UnoBusinessClassification | null;
+  readonly timeZone: string | null;
+  readonly hours: readonly UnoBusinessHours[];
+  readonly exceptional: readonly UnoBusinessException[];
+  readonly social: readonly UnoSocialIdentity[];
+}
+
+/** One footer link set, with an optional authored accessible name. */
+export interface UnoFooterNavigation {
+  readonly ariaLabel?: string;
+  readonly items: readonly UnoFooterItem[];
+}
+
+/** One footer reference: a Page id, with optional authored labels keyed by authored locale tag. */
+export interface UnoFooterItem {
+  readonly pageId: string;
+  readonly labels: Readonly<Record<string, string>>;
+}
+
+/** The footer of one Site: its own navigation, its legal-document links, and whether the governed contact facts are shown. */
+export interface UnoFooter {
+  readonly navigation: UnoFooterNavigation | null;
+  readonly legal: UnoFooterNavigation | null;
+  readonly contact: boolean;
+}
+
+/** The shell composition of one Site, as declared. Every value is the authored one; nothing is defaulted here. */
+export interface UnoShellDeclaration {
+  readonly navigationMode: UnoNavigationMode | null;
+  readonly primaryActionPageId: string | null;
+  readonly layout: UnoLayout | null;
+  readonly theme: UnoTheme | null;
+  readonly branding: UnoBranding | null;
+  readonly footer: UnoFooter | null;
+  readonly business: UnoBusiness | null;
+}
+
+
+/** Declared bounds for the shell declarations. Each refuses rather than truncating; none is a ceiling on Sites or on authored locales. */
+export const UNO_SHELL_LIMITS = Object.freeze({
+  businessHours: 21,
+  businessExceptions: 32,
+  socialIdentities: 12,
+  footerItems: 16,
+  /** A **total** budget on authored footer labels across the file, not a per-item locale ceiling. */
+  footerLabelEntries: 1024,
+  labelLength: 64,
+  noteLength: 160,
+});
+
+/** A closed refusal for one shell declaration. The envelope turns it into its own `presentation:*` reason. */
+export type UnoShellRefusal =
+  | "presentation:shell-invalid"
+  | "presentation:asset-invalid"
+  | "presentation:business-invalid"
+  | "presentation:footer-invalid";
+
+/** The closed vocabulary as frozen data, so a caller can assert membership without copying literals. */
+export const UNO_SHELL_REFUSALS: readonly UnoShellRefusal[] = Object.freeze([
+  "presentation:shell-invalid",
+  "presentation:asset-invalid",
+  "presentation:business-invalid",
+  "presentation:footer-invalid",
+]);
+
+/** One plain object check that refuses arrays and `null`. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Exact own keys, so an envelope can never carry a field nobody validated. */
+function hasExactly(value: Record<string, unknown>, allowed: readonly string[], required: readonly string[]): boolean {
+  for (const key of Object.keys(value)) if (!allowed.includes(key)) return false;
+  for (const key of required) if (!(key in value)) return false;
+  return true;
+}
+
+/** One token of a closed set. */
+function isOneOf<T extends string>(set: readonly T[], value: unknown): value is T {
+  return typeof value === "string" && (set as readonly string[]).includes(value);
+}
+
+/** Bounded display text: the same rule the presentation envelope uses for an authored name. */
+function isText(value: unknown, limit: number): value is string {
+  return (
+    typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= limit &&
+    value.trim() === value &&
+    !/[\u0000-\u001f\u007f]/u.test(value)
+  );
+}
+
+/** A lowercase identifier token: the same shape the manifest and the presentation use for a Page id. */
+const ID = /^[a-z0-9][a-z0-9._-]{0,63}$/u;
+
+/** An owned-media zone name: one lowercase token, so a path can never escape its zone by naming one. */
+const ZONE = /^[a-z0-9][a-z0-9._-]{0,31}$/u;
+
+/** A relative asset path: no scheme, no leading slash, no parent traversal, no backslash. */
+const ASSET_PATH = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,255}$/u;
+
+/** A local time of day, `HH:MM`, 00:00–23:59. */
+const TIME = /^([01][0-9]|2[0-3]):[0-5][0-9]$/u;
+
+/** A calendar date, `YYYY-MM-DD`. */
+const DATE = /^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$/u;
+
+/** An IANA time-zone name: at least one segment, and no space, path or control character. */
+const TIME_ZONE = /^[A-Za-z][A-Za-z0-9_+-]{0,63}(?:\/[A-Za-z0-9_+-]{1,63}){0,3}$/u;
+
+/** One navigation mode, or `null` when the Site authored none. */
+export function readUnoNavigationMode(value: unknown): UnoNavigationMode | UnoShellRefusal | null {
+  if (value === undefined) return null;
+  return isOneOf(UNO_NAVIGATION_MODES, value) ? value : "presentation:shell-invalid";
+}
+
+/** One layout, or `null` when the Site authored none. */
+export function readUnoLayout(value: unknown): UnoLayout | UnoShellRefusal | null {
+  if (value === undefined) return null;
+  return isOneOf(UNO_LAYOUTS, value) ? value : "presentation:shell-invalid";
+}
+
+/** One colour scheme, or `null` when the Site authored none. */
+export function readUnoTheme(value: unknown): UnoTheme | UnoShellRefusal | null {
+  if (value === undefined) return null;
+  return isOneOf(UNO_THEMES, value) ? value : "presentation:shell-invalid";
+}
+
+/** One authored Page id, or `null`. */
+
+/** One authored label map: bounded keys, bounded values, and a total budget the caller accumulates. */
+function readLabels(value: unknown): Readonly<Record<string, string>> | UnoShellRefusal {
+  if (!isRecord(value)) return "presentation:footer-invalid";
+  const labels: Record<string, string> = {};
+  for (const [key, label] of Object.entries(value)) {
+    if (!/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/u.test(key)) return "presentation:footer-invalid";
+    if (!isText(label, UNO_SHELL_LIMITS.labelLength)) return "presentation:footer-invalid";
+    labels[key] = label;
+  }
+  return Object.freeze(labels);
+}
+
+/** One footer link set: Page references only, duplicate-free, and inside the declared rendering budget. */
+function readFooterNavigation(value: unknown, budget: { labels: number }): UnoFooterNavigation | UnoShellRefusal {
+  if (!isRecord(value)) return "presentation:footer-invalid";
+  if (!hasExactly(value, ["ariaLabel", "items"], ["items"])) return "presentation:footer-invalid";
+  let ariaLabel: string | undefined;
+  if (value.ariaLabel !== undefined) {
+    if (!isText(value.ariaLabel, UNO_SHELL_LIMITS.labelLength)) return "presentation:footer-invalid";
+    ariaLabel = value.ariaLabel;
+  }
+  if (!Array.isArray(value.items) || value.items.length === 0) return "presentation:footer-invalid";
+  if (value.items.length > UNO_SHELL_LIMITS.footerItems) return "presentation:footer-invalid";
+  const items: UnoFooterItem[] = [];
+  const seen = new Set<string>();
+  for (const candidate of value.items) {
+    if (!isRecord(candidate)) return "presentation:footer-invalid";
+    if (!hasExactly(candidate, ["page", "labels"], ["page"])) return "presentation:footer-invalid";
+    if (typeof candidate.page !== "string" || !ID.test(candidate.page)) return "presentation:footer-invalid";
+    if (seen.has(candidate.page)) return "presentation:footer-invalid";
+    seen.add(candidate.page);
+    const labels = candidate.labels === undefined ? Object.freeze({}) : readLabels(candidate.labels);
+    if (typeof labels === "string") return "presentation:footer-invalid";
+    budget.labels += Object.keys(labels).length;
+    if (budget.labels > UNO_SHELL_LIMITS.footerLabelEntries) return "presentation:footer-invalid";
+    items.push(Object.freeze({ pageId: candidate.page, labels }));
+  }
+  return Object.freeze({ ...(ariaLabel === undefined ? {} : { ariaLabel }), items: Object.freeze(items) });
+}
+
+/** The optional footer envelope. */
+export function readUnoFooter(value: unknown): UnoFooter | UnoShellRefusal | null {
+  if (value === undefined) return null;
+  if (!isRecord(value)) return "presentation:footer-invalid";
+  if (!hasExactly(value, ["navigation", "legal", "contact"], [])) return "presentation:footer-invalid";
+  const budget = { labels: 0 };
+  const navigation = value.navigation === undefined ? null : readFooterNavigation(value.navigation, budget);
+  if (typeof navigation === "string") return "presentation:footer-invalid";
+  const legal = value.legal === undefined ? null : readFooterNavigation(value.legal, budget);
+  if (typeof legal === "string") return "presentation:footer-invalid";
+  let contact = false;
+  if (value.contact !== undefined) {
+    if (typeof value.contact !== "boolean") return "presentation:footer-invalid";
+    contact = value.contact;
+  }
+  // A footer that shows nothing is not a footer: an empty shell would only add a landmark to skip past.
+  if (navigation === null && legal === null && !contact) return "presentation:footer-invalid";
+  return Object.freeze({ navigation, legal, contact });
+}
+
+/** One opening-hours row: one or more distinct weekdays, and an ordered local range. */
+function readHours(value: unknown): UnoBusinessHours | UnoShellRefusal {
+  if (!isRecord(value)) return "presentation:business-invalid";
+  if (!hasExactly(value, ["days", "opens", "closes"], ["days", "opens", "closes"])) return "presentation:business-invalid";
+  if (!Array.isArray(value.days) || value.days.length === 0 || value.days.length > 7) return "presentation:business-invalid";
+  const days: number[] = [];
+  for (const day of value.days) {
+    if (typeof day !== "number" || !Number.isInteger(day) || day < 0 || day > 6) return "presentation:business-invalid";
+    if (days.includes(day)) return "presentation:business-invalid";
+    days.push(day);
+  }
+  if (typeof value.opens !== "string" || !TIME.test(value.opens)) return "presentation:business-invalid";
+  if (typeof value.closes !== "string" || !TIME.test(value.closes)) return "presentation:business-invalid";
+  if (value.opens >= value.closes) return "presentation:business-invalid";
+  return Object.freeze({
+    days: Object.freeze([...days].sort((left, right) => left - right)),
+    opens: value.opens,
+    closes: value.closes,
+  });
+}
+
+/** One exceptional day: closed, or a different range; never both, and never neither. */
+function readException(value: unknown): UnoBusinessException | UnoShellRefusal {
+  if (!isRecord(value)) return "presentation:business-invalid";
+  if (!hasExactly(value, ["date", "closed", "opens", "closes", "note"], ["date"])) return "presentation:business-invalid";
+  if (typeof value.date !== "string" || !DATE.test(value.date)) return "presentation:business-invalid";
+  if (value.closed !== undefined && typeof value.closed !== "boolean") return "presentation:business-invalid";
+  const closed = value.closed === true;
+  const hasRange = value.opens !== undefined || value.closes !== undefined;
+  if (closed && hasRange) return "presentation:business-invalid";
+  let opens: string | null = null;
+  let closes: string | null = null;
+  if (hasRange) {
+    if (typeof value.opens !== "string" || !TIME.test(value.opens)) return "presentation:business-invalid";
+    if (typeof value.closes !== "string" || !TIME.test(value.closes)) return "presentation:business-invalid";
+    if (value.opens >= value.closes) return "presentation:business-invalid";
+    opens = value.opens;
+    closes = value.closes;
+  } else if (!closed) {
+    // An exception that is neither closed nor a range states nothing; refusing beats rendering an empty row.
+    return "presentation:business-invalid";
+  }
+  let note: string | null = null;
+  if (value.note !== undefined) {
+    if (!isText(value.note, UNO_SHELL_LIMITS.noteLength)) return "presentation:business-invalid";
+    note = value.note;
+  }
+  return Object.freeze({ date: value.date, closed, opens, closes, note });
+}
+
+/** One social identity: a declared network and an absolute `https` address with no credentials and no fragment. */
+function readSocial(value: unknown): UnoSocialIdentity | UnoShellRefusal {
+  if (!isRecord(value)) return "presentation:business-invalid";
+  if (!hasExactly(value, ["network", "href"], ["network", "href"])) return "presentation:business-invalid";
+  if (!isOneOf(UNO_SOCIAL_NETWORKS, value.network)) return "presentation:business-invalid";
+  if (typeof value.href !== "string" || value.href.length > 512) return "presentation:business-invalid";
+  let url: URL;
+  try {
+    url = new URL(value.href);
+  } catch {
+    return "presentation:business-invalid";
+  }
+  if (url.protocol !== "https:" || url.username !== "" || url.password !== "" || url.hash !== "") {
+    return "presentation:business-invalid";
+  }
+  return Object.freeze({ network: value.network, href: url.toString() });
+}
+
+/** The optional business envelope. Every field states something an owner was told; none is derived from another. */
+export function readUnoBusiness(value: unknown): UnoBusiness | UnoShellRefusal | null {
+  if (value === undefined) return null;
+  if (!isRecord(value)) return "presentation:business-invalid";
+  if (!hasExactly(value, ["classification", "timeZone", "hours", "exceptional", "social"], [])) {
+    return "presentation:business-invalid";
+  }
+
+  let classification: UnoBusinessClassification | null = null;
+  if (value.classification !== undefined) {
+    if (!isOneOf(UNO_BUSINESS_CLASSIFICATIONS, value.classification)) return "presentation:business-invalid";
+    classification = value.classification;
+  }
+
+  let timeZone: string | null = null;
+  if (value.timeZone !== undefined) {
+    if (typeof value.timeZone !== "string" || !TIME_ZONE.test(value.timeZone)) return "presentation:business-invalid";
+    timeZone = value.timeZone;
+  }
+
+  const hours: UnoBusinessHours[] = [];
+  if (value.hours !== undefined) {
+    if (!Array.isArray(value.hours) || value.hours.length === 0) return "presentation:business-invalid";
+    if (value.hours.length > UNO_SHELL_LIMITS.businessHours) return "presentation:business-invalid";
+    const covered = new Set<number>();
+    for (const candidate of value.hours) {
+      const row = readHours(candidate);
+      if (typeof row === "string") return "presentation:business-invalid";
+      // Two rows for one weekday are two claims about the same day; neither may win silently.
+      for (const day of row.days) {
+        if (covered.has(day)) return "presentation:business-invalid";
+        covered.add(day);
+      }
+      hours.push(row);
+    }
+    // Hours without a zone would be presented in a time the owner never stated, so the pair is required together.
+    if (timeZone === null) return "presentation:business-invalid";
+  }
+
+  const exceptional: UnoBusinessException[] = [];
+  if (value.exceptional !== undefined) {
+    if (!Array.isArray(value.exceptional) || value.exceptional.length === 0) return "presentation:business-invalid";
+    if (value.exceptional.length > UNO_SHELL_LIMITS.businessExceptions) return "presentation:business-invalid";
+    const dates = new Set<string>();
+    for (const candidate of value.exceptional) {
+      const entry = readException(candidate);
+      if (typeof entry === "string") return "presentation:business-invalid";
+      if (dates.has(entry.date)) return "presentation:business-invalid";
+      dates.add(entry.date);
+      exceptional.push(entry);
+    }
+    if (timeZone === null) return "presentation:business-invalid";
+  }
+
+  const social: UnoSocialIdentity[] = [];
+  if (value.social !== undefined) {
+    if (!Array.isArray(value.social) || value.social.length === 0) return "presentation:business-invalid";
+    if (value.social.length > UNO_SHELL_LIMITS.socialIdentities) return "presentation:business-invalid";
+    const networks = new Set<string>();
+    for (const candidate of value.social) {
+      const identity = readSocial(candidate);
+      if (typeof identity === "string") return "presentation:business-invalid";
+      if (networks.has(identity.network)) return "presentation:business-invalid";
+      networks.add(identity.network);
+      social.push(identity);
+    }
+  }
+
+  if (
+    classification === null &&
+    timeZone === null &&
+    hours.length === 0 &&
+    exceptional.length === 0 &&
+    social.length === 0
+  ) {
+    return "presentation:business-invalid";
+  }
+
+  return Object.freeze({
+    classification,
+    timeZone,
+    hours: Object.freeze([...hours].sort((left, right) => (left.days[0] ?? 0) - (right.days[0] ?? 0))),
+    exceptional: Object.freeze([...exceptional].sort((left, right) => left.date.localeCompare(right.date))),
+    social: Object.freeze(social),
+  });
+}
+
+
+export function readUnoPageReference(value: unknown): string | UnoShellRefusal | null {
+  if (value === undefined) return null;
+  if (typeof value !== "string" || !ID.test(value)) return "presentation:shell-invalid";
+  return value;
+}
+
+/** One branding asset: a zone that names nothing but a token, and a path that cannot leave it. */
+function readBrandAsset(value: unknown): UnoBrandAsset | UnoShellRefusal {
+  if (!isRecord(value)) return "presentation:asset-invalid";
+  if (!hasExactly(value, ["zone", "path"], ["zone", "path"])) return "presentation:asset-invalid";
+  const { zone, path } = value;
+  if (typeof zone !== "string" || !ZONE.test(zone)) return "presentation:asset-invalid";
+  if (typeof path !== "string" || !ASSET_PATH.test(path)) return "presentation:asset-invalid";
+  if (path.includes("//") || path.includes("..") || path.includes("\\")) return "presentation:asset-invalid";
+  return Object.freeze({ zone, path });
+}
+
+/** The optional branding envelope. */
+export function readUnoBranding(value: unknown): UnoBranding | UnoShellRefusal | null {
+  if (value === undefined) return null;
+  if (!isRecord(value)) return "presentation:asset-invalid";
+  if (!hasExactly(value, ["header", "footer", "icon"], [])) return "presentation:asset-invalid";
+  const slots: { header: UnoBrandAsset | null; footer: UnoBrandAsset | null; icon: UnoBrandAsset | null } = {
+    header: null,
+    footer: null,
+    icon: null,
+  };
+  for (const slot of ["header", "footer", "icon"] as const) {
+    const declared = value[slot];
+    if (declared === undefined) continue;
+    const read = readBrandAsset(declared);
+    if (typeof read === "string") return read;
+    slots[slot] = read;
+  }
+  return Object.freeze(slots);
+}

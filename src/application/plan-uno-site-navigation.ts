@@ -23,6 +23,14 @@ import {
   type UnoPresentationConfig,
   type UnoPresentationSiteKey,
 } from "../core/efs/uno-presentation";
+import type {
+  UnoBranding,
+  UnoBusiness,
+  UnoFooterNavigation,
+  UnoLayout,
+  UnoNavigationMode,
+  UnoTheme,
+} from "../core/efs/uno-presentation-shell";
 import type { UnoPublishedPageAccepted } from "./plan-uno-published-page";
 
 /** Declared bounds: a wider label or href refuses rather than being truncated. */
@@ -57,11 +65,37 @@ export interface UnoSiteNavigationBrand {
   readonly href: string | null;
 }
 
-/** The planned shell navigation. */
+/** One planned footer link set: resolved links only, so a footer can never show a destination the Site does not publish. */
+export interface UnoSiteFooterLinkSet {
+  readonly ariaLabel?: string;
+  readonly links: readonly UnoSiteNavigationEntry[];
+}
+
+/** The planned footer. Each set is `null` when the Site authored none, or when every item it named was ineligible. */
+export interface UnoSiteFooterPlan {
+  readonly navigation: UnoSiteFooterLinkSet | null;
+  readonly legal: UnoSiteFooterLinkSet | null;
+  readonly contact: boolean;
+}
+
+/** The planned shell navigation and composition. */
 export interface UnoSiteNavigationPlan {
   readonly ariaLabel?: string;
   readonly brand: UnoSiteNavigationBrand | null;
   readonly entries: readonly UnoSiteNavigationEntry[];
+  /**
+   * `F5`: the declared composition. `null` means the Site authored nothing and the shell uses its own documented presentation (a bar, a reading column,
+   * the visitor's own colour scheme), which is a presentation default and never a claim about the Site.
+   */
+  readonly mode: UnoNavigationMode | null;
+  readonly layout: UnoLayout | null;
+  readonly theme: UnoTheme | null;
+  /** The independent primary action, or `null` when undeclared, ineligible, or already one of the navigation entries. */
+  readonly action: UnoSiteNavigationEntry | null;
+  readonly footer: UnoSiteFooterPlan | null;
+  readonly business: UnoBusiness | null;
+  /** The declared branding assets. Resolution to a servable `src` happens in the composition root, which owns the confined reader. */
+  readonly branding: UnoBranding | null;
 }
 
 /** The tagged outcome. */
@@ -128,6 +162,57 @@ export function planUnoSiteNavigation(input: UnoSiteNavigationInput): UnoSiteNav
   }
   if (entries.length === 0) return { status: "absent", reason: "navigation:no-eligible-entry" };
 
+  /** Resolve one authored Page reference against the eligible Pages of this Site and locale, or nothing. */
+  const linkOf = (pageId: string, labels: Readonly<Record<string, string>>): UnoSiteNavigationEntry | null => {
+    const page = byPageId.get(pageId);
+    if (page === undefined) return null;
+    const label = labelOf(page, labels);
+    if (label === null) return null;
+    return Object.freeze({
+      pageId: page.identity.pageId,
+      href: page.identity.pathname,
+      label,
+      current: page.identity.pageId === input.currentPageId && page.identity.pathname === input.currentPathname,
+    });
+  };
+
+  const footerSetOf = (declared: UnoFooterNavigation | null): UnoSiteFooterLinkSet | null => {
+    if (declared === null) return null;
+    const links: UnoSiteNavigationEntry[] = [];
+    const seen = new Set<string>();
+    for (const item of declared.items) {
+      if (links.length >= UNO_SITE_NAVIGATION_LIMITS.entries) break;
+      const link = linkOf(item.pageId, item.labels);
+      if (link === null || seen.has(link.pageId)) continue;
+      seen.add(link.pageId);
+      links.push(link);
+    }
+    if (links.length === 0) return null;
+    return Object.freeze({
+      ...(declared.ariaLabel === undefined ? {} : { ariaLabel: declared.ariaLabel }),
+      links: Object.freeze(links),
+    });
+  };
+
+  // `F5`: the primary action is independent placement, not a second copy of the navigation. A Page already listed in the navigation is not repeated as
+  // an action, so no two interactive controls on one surface lead to the same destination.
+  const actionPageId = declared.shell.primaryActionPageId;
+  const actionCandidate = actionPageId === null ? null : linkOf(actionPageId, Object.freeze({}));
+  const action =
+    actionCandidate !== null && !entries.some((entry) => entry.pageId === actionCandidate.pageId) ? actionCandidate : null;
+
+  const footerDeclaration = declared.shell.footer;
+  const footer =
+    footerDeclaration === null
+      ? null
+      : Object.freeze({
+          navigation: footerSetOf(footerDeclaration.navigation),
+          legal: footerSetOf(footerDeclaration.legal),
+          contact: footerDeclaration.contact,
+        });
+  const footerIsEmpty =
+    footer === null || (footer.navigation === null && footer.legal === null && footer.contact === false);
+
   const brandName = declared.brand?.name ?? null;
   const homePageId = declared.brand?.homePageId ?? null;
   const homeEntry = homePageId === null ? undefined : entries.find((entry) => entry.pageId === homePageId);
@@ -142,6 +227,13 @@ export function planUnoSiteNavigation(input: UnoSiteNavigationInput): UnoSiteNav
       ...(declared.navigation.ariaLabel === undefined ? {} : { ariaLabel: declared.navigation.ariaLabel }),
       brand,
       entries: Object.freeze(entries),
+      mode: declared.shell.navigationMode,
+      layout: declared.shell.layout,
+      theme: declared.shell.theme,
+      action,
+      footer: footerIsEmpty ? null : footer,
+      business: declared.shell.business,
+      branding: declared.shell.branding,
     }),
   };
 }
