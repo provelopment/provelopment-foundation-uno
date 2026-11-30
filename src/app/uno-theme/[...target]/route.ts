@@ -16,6 +16,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { UNO_APPROVED_404_HEADERS, UNO_APPROVED_404_HTML } from '../../../config/uno-not-found-response';
 import { resolveUnoServingRequest } from '../../../config/uno-serving';
 import { UNO_THEMES } from '../../../core/efs/uno-presentation-shell';
+import { readUnoPreferenceIntent } from '../../../core/i18n/uno-preference-intent';
 
 /** One year, path-wide: a preference, not a session. */
 const MAX_AGE_SECONDS = 31_536_000;
@@ -43,13 +44,17 @@ export async function GET(
   if (decision.kind !== 'page') return refusal();
 
   const response = NextResponse.redirect(new URL(decision.page.identity.pathname, request.nextUrl.origin), 303);
-  response.cookies.set({
-    name: THEME_COOKIE,
-    value,
-    path: '/',
-    maxAge: MAX_AGE_SECONDS,
-    sameSite: 'lax',
-  });
+  // The same rule as the language address: a colour scheme is recorded only when a person asked for it on this origin. A prefetch or a crawler still
+  // reaches the Page, and the document simply keeps following the visitor's own operating-system preference.
+  if (readUnoPreferenceIntent(request.headers) === 'deliberate') {
+    response.cookies.set({
+      name: THEME_COOKIE,
+      value,
+      path: '/',
+      maxAge: MAX_AGE_SECONDS,
+      sameSite: 'lax',
+    });
+  }
   response.headers.set('Cache-Control', 'no-store');
   response.headers.set('Referrer-Policy', 'same-origin');
   response.headers.set('X-Robots-Tag', 'noindex, nofollow');

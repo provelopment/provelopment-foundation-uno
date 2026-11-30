@@ -61,6 +61,7 @@ export function UnoLanguageSelector({
                 className="uno-language__link"
                 data-uno-preferred={preferred ? "true" : undefined}
                 href={current ? entry.href : choiceHrefOf(entry.localeTag)}
+                rel={current ? undefined : "nofollow"}
                 hrefLang={entry.localeTag}
                 lang={entry.localeTag}
                 {...(current ? {} : { "data-uno-language-choice": entry.localeTag })}

@@ -100,6 +100,7 @@ function ThemeControl({
               aria-current={currentTheme === option.value ? "true" : undefined}
               className="uno-theme__link"
               href={themeHrefOf(option.value)}
+              rel="nofollow"
             >
               {option.label}
             </a>

@@ -217,6 +217,37 @@ describe("the language preference", () => {
     ).toEqual({ status: "default", localeTag: "en-001" });
   });
 
+  it("refuses a malformed weight instead of promoting it", () => {
+    // `F5`: a weight outside the RFC's shape is not a number to be coerced. `q=2` would have promoted German above everything; `q=banana` used to
+    // drop the whole range, which lost a preference the visitor clearly stated. Both are now *unrankable* — the range names nothing, and nothing else
+    // changes.
+    for (const malformed of ["de;q=2", "de;q=banana", "de;q=-1", "de;q=1.0001", "de;q="]) {
+      expect(
+        resolveUnoLanguagePreference({ offered, declared, defaultLocale: "en-001", cookie: null, acceptLanguage: malformed }),
+      ).toEqual({ status: "default", localeTag: "en-001" });
+    }
+    // A well-formed weight beside a malformed one still ranks on its own merit, so one broken parameter cannot silence a header.
+    expect(
+      resolveUnoLanguagePreference({
+        offered,
+        declared,
+        defaultLocale: "en-001",
+        cookie: null,
+        acceptLanguage: "de;q=2, en;q=0.3",
+      }),
+    ).toEqual({ status: "header", localeTag: "en-001" });
+    // An unknown parameter is irrelevant to a preference, and does not invalidate the weight beside it.
+    expect(
+      resolveUnoLanguagePreference({
+        offered,
+        declared,
+        defaultLocale: "en-001",
+        cookie: null,
+        acceptLanguage: "de;level=1;q=0.8, en;q=0.2",
+      }),
+    ).toEqual({ status: "header", localeTag: "de-CH" });
+  });
+
   it("answers nothing when the Page offers nothing", () => {
     expect(
       resolveUnoLanguagePreference({ offered: [], declared, defaultLocale: "en-001", cookie: null, acceptLanguage: "de" }),

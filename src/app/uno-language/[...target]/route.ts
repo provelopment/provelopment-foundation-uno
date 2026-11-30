@@ -13,7 +13,8 @@
  *
  * WHAT IT DOES NOT DO. It never chooses on the visitor's behalf: the locale key and the route path both come from a link the shell rendered, and if the
  * pair is not a published representation the answer is the approved 404, not a nearest match. It sets exactly one cookie, with no identifier in it, and
- * clears nothing else.
+ * clears nothing else. It records that cookie **only** for a deliberate same-origin navigation (`readUnoPreferenceIntent`): a prefetch, a prerender, a
+ * crawler or a foreign site is sent on to the destination it asked for, but nothing is stored for it.
  *
  * The cookie is deliberately **not** `Secure` and not `HttpOnly`: a self-hosted installation may serve plain HTTP, and this value is a preference the
  * same origin's own documents must be able to read when a future shell chooses to. It carries no visitor identity, only a locale tag the publication
@@ -24,6 +25,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { UNO_APPROVED_404_HEADERS, UNO_APPROVED_404_HTML } from '../../../config/uno-not-found-response';
 import { planUnoServingLanguageChoice } from '../../../config/uno-language-entry';
 import { UNO_LANGUAGE_COOKIE } from '../../../core/i18n/uno-language-preference';
+import { readUnoPreferenceIntent } from '../../../core/i18n/uno-preference-intent';
 
 /** One year, path-wide: a preference, not a session. */
 const MAX_AGE_SECONDS = 31_536_000;
@@ -48,13 +50,19 @@ export async function GET(
 
   const destination = new URL(choice.choice.path, request.nextUrl.origin);
   const response = NextResponse.redirect(destination, 303);
-  response.cookies.set({
-    name: UNO_LANGUAGE_COOKIE,
-    value: choice.choice.localeTag,
-    path: '/',
-    maxAge: MAX_AGE_SECONDS,
-    sameSite: 'lax',
-  });
+
+  // Only a deliberate same-origin navigation records a choice. A prefetcher, a prerenderer, a crawler following the link, a foreign site or a
+  // navigation without user activation still gets the destination it named — the link must never look broken — but nothing is written on its behalf,
+  // because none of those is a visitor deciding a language.
+  if (readUnoPreferenceIntent(request.headers) === 'deliberate') {
+    response.cookies.set({
+      name: UNO_LANGUAGE_COOKIE,
+      value: choice.choice.localeTag,
+      path: '/',
+      maxAge: MAX_AGE_SECONDS,
+      sameSite: 'lax',
+    });
+  }
   response.headers.set('Cache-Control', 'no-store');
   response.headers.set('Referrer-Policy', 'same-origin');
   response.headers.set('X-Robots-Tag', 'noindex, nofollow');
