@@ -196,7 +196,9 @@ function checkHomePage(home) {
  * this build does not implement contributes nothing. Returns the remaining text, which must name no other origin at all.
  */
 function stripAuthorisedActionOrigins(raw) {
-  const reserved = raw.replace(/https?:\/\/uno-starter\.example/gi, "");
+  // `F3`: the structured-data payload names the schema.org *vocabulary* in `@context`. A vocabulary identifier is a name, not a
+  // destination — nothing is fetched — so it is removed before the origin scan, exactly as the canonical origin is.
+  const reserved = raw.replace(/https?:\/\/uno-starter\.example/gi, "").replace(/https?:\/\/schema\.org/gi, "");
   let config = null;
   try {
     // Resolved from this script, not from a working directory: the gate is run from the repository root, but a path that's 
