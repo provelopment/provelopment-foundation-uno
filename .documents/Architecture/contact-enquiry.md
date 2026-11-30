@@ -115,6 +115,62 @@ may present as operational — the renderer hides it and the endpoint answers `u
   list. The recipient, sender, transport selection and every credential stay on the server, and the enabled-state gate
   asserts that neither configured address appears in the served HTML or the scripts.
 
+## Request integrity at the boundary (`C3`)
+
+Four facts are established before a byte of a submission is read, by one pure module
+(`src/core/contact/uno-request-integrity.ts`) so the rules are testable without a server:
+
+| Fact | Rule |
+|---|---|
+| Media type | Exactly `application/json`, optionally with a UTF-8 `charset`. `application/jsonp`, `application/json-patch+json`, `application/ld+json` and `charset=latin1` are refused — prefix matching is what let a JSON-shaped type be decoded here and something else downstream |
+| Trust | `VERCEL=1` (set by the platform) or an explicit `UNO_TRUST_FORWARDED_HEADERS=1`; absent both, forwarded headers are **never read for identity** |
+| Host | The forwarded host under proved trust, otherwise the request's own host; anything that is not a host shape is ignored rather than carried |
+| Origin | Absent is admitted (a non-browser client); present must parse, be http(s) and name the host the request actually arrived on. `Origin: null` is refused |
+
+**Forwarded headers are claims, not facts.** Honouring `x-forwarded-for` without proving who wrote it lets one client claim every address
+in the world and never spend a limiter token. So without proved trust every caller shares one bucket, and the gate proves exactly that:
+five submissions from five *claimed* addresses are accepted, the sixth is refused, and a freshly forged address changes nothing.
+
+**Omission and malformation are different answers**, and the claims are a tagged union rather than a string sentinel: an explicit
+`"siteId": null` is a supplied claim that says nothing (`contact:claim-malformed`), not an omission, and a claim whose text happens to
+be `malformed` cannot collide with an internal marker because the marker is a tag.
+
+## Bounded request handling (`C3`)
+
+`src/core/contact/uno-request-body.ts` reads at most 8 KB and at most 5 s, whichever comes first. The declared `content-length` is a
+cheap pre-filter (it can refuse without reading), never the real limit, because a header can be absent, wrong or a lie. Bytes are
+decoded as strict UTF-8 — a lenient decoder silently rewrites what it could not read — and whichever way the read ends, the reader is
+cancelled and its lock released exactly once. An abandoned body is answered `408`; an oversized one `413`; a caller that disconnected is
+never processed on its behalf.
+
+The field contract refuses what a decoder cannot round-trip: control characters, line breaks in single-line fields, and **unpaired
+surrogates** (`contact:invalid-encoding`), which JSON can spell but UTF-8 cannot carry — the platform would substitute U+FFFD, so what was
+validated and what a transport sends would differ.
+
+## Abuse and concurrency, stated accurately (`C3`)
+
+Two mechanisms, both bounded, both with the scope written into their types:
+
+- **Rate:** `createUnoContactRateLimiter` — five submissions per caller per minute, a 2,048-bucket map, and a refusal that names itself
+  (`spent` or `saturated`). When the map is full it evicts only a bucket that has *fully refilled* — one carrying no state — and if none
+  is idle it refuses the unknown caller. Rotating keys therefore cannot buy attempts, which is what the previous eviction policy allowed.
+- **Concurrency:** `createUnoContactConcurrencyGate` — 24 enquiries in flight per process, refusing at the ceiling with a retry hint. It
+  never queues: a queue is unbounded memory by another name.
+
+**Neither is distributed, and nothing claims otherwise.** `UnoAbuseLimiter.scope` is `"process"`, so N instances permit up to N times the
+burst and a restart starts empty. A shared limiter would need shared infrastructure (a KV counter or an edge rate-limit rule); none is
+provisioned, no credential is read, and `src/core/ports/uno-abuse-limiter.ts` is where such an implementation would attach and report
+`scope: "shared"`. The gate proves the process-local behaviour it actually has: 24 interrupted requests hold the ceiling, the 25th is
+refused at capacity, and every slot is released by itself.
+
+## One opaque attempt identity (`C3`)
+
+Each authorised attempt is named by `crypto.randomUUID()` from the platform's own generator, minted after every refusal, carried verbatim
+into the composition and onto the one transport attempt. It replaces a content-derived FNV key, which made two people who wrote the same
+words — or merely the same *lengths* — share one identity. The identifier carries nothing about the visitor, is never logged, and is not
+an exactly-once mechanism: there is no retry, no queue and no cross-instance delivery claim, and two identical enquiries are two
+enquiries.
+
 ## Private delivery is independent, and single
 
 Nothing on the enquiry path reads a public contact fact: the publication port returns only the Page identity and its declared
@@ -137,9 +193,13 @@ publishes nothing instead of inferring it. The committed starter reports none.
 ## What this increment deliberately did not do
 
 - The Resend provider adapter: unchanged, and delivery stays off in production.
-- Distributed abuse protection. `C2` fixed the stale enabled-state gate instead of widening it: the gate now drives the
-  committed Page through the offline transport, and the wider enabled-state integration plus the final hosted pipeline
-  coverage belong to `C4`.
+- **Distributed** abuse protection. `C3` made the process-local limiter honest and hard to evade, and documented the seam a shared
+  limiter would satisfy, but it provisioned nothing: there is no shared counter, no edge rule and no credential. The wider
+  enabled-state integration and the final hosted pipeline coverage belong to `C4`.
+
+`scripts/verify-u05-request-integrity.mjs` (`C3`, 33 checks) proves the boundary over real HTTP: the exact media type, the origin
+decision, both trust modes, oversized and interrupted bodies, the concurrency ceiling refusing and recovering, the spent and saturated
+limiter, and that two identical enquiries are two enquiries.
 
 `scripts/verify-u05-enabled-states.mjs` was rewritten by `C2` and passes: it drives the committed Home Page through the
 non-transmitting offline transport and proves the off state, the four-field interface, accessibility, the endpoint's own

@@ -1,0 +1,569 @@
+/**
+ * Foundation Uno — request integrity, bounded input and abuse protection (`C3`).
+ *
+ * WHAT THIS IS. The HTTP-level proof of the contact boundary, executed against the **real production build** with the
+ * non-transmitting offline transport. It drives the endpoint through `fetch` and through raw sockets, so what it measures is
+ * what a client can actually do rather than what a unit harness allows.
+ *
+ * WHAT IT PROVES.
+ *   - the exact media type is required, and no JSON-shaped prefix is accepted in its place;
+ *   - an absent origin is admitted while a foreign, `null` or unparseable origin is refused;
+ *   - a forged `x-forwarded-host` changes nothing when trust is not proved, and does change the host when it is;
+ *   - a rotating forged `x-forwarded-for` buys no extra attempts when trust is not proved, while distinct trusted callers get
+ *     their own buckets;
+ *   - an oversized request is refused from its declared length and from its streamed bytes;
+ *   - a request that dribbles its body is abandoned at the read deadline rather than held;
+ *   - the in-flight ceiling refuses at capacity instead of queueing, and recovers when the slots are released;
+ *   - the limiter refuses a spent caller with a retry hint;
+ *   - two identical enquiries are both accepted, because neither is deduplicated by content;
+ *   - nothing is transmitted anywhere: every accepted answer says the demonstration did not send a message.
+ *
+ * WHAT IT DOES NOT DO. No provider, no credential, no transmission, no publication. Attempt identity is asserted at unit level
+ * (the identifier never reaches a client, and the offline transport has nowhere to report it); this gate asserts the observable
+ * consequence — that identical submissions are independent.
+ */
+import { spawn } from "node:child_process";
+import { connect } from "node:net";
+import { createServer as createNetServer } from "node:net";
+import { resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+
+const ROOT = process.cwd();
+const HOST = "127.0.0.1";
+const READY_TIMEOUT_MS = 120_000;
+const PAGE_PATH = "/en-001";
+const FORM_REF = "home-enquiry";
+const RECIPIENT = "inbox@uno-synthetic.test";
+const SENDER = "website@uno-synthetic.test";
+
+/** A tiny reporter, matching the shape the other gates print. */
+function createReport() {
+  const passes = [];
+  const failures = [];
+  return {
+    passes,
+    failures,
+    check(name, condition, detail) {
+      if (condition) passes.push(name);
+      else failures.push(detail === undefined ? name : `${name} — ${detail}`);
+    },
+  };
+}
+
+/** A free loopback port, asked of the platform rather than guessed. */
+function freePort() {
+  return new Promise((done, fail) => {
+    const probe = createNetServer();
+    probe.once("error", fail);
+    probe.listen(0, HOST, () => {
+      const address = probe.address();
+      const port = typeof address === "object" && address !== null ? address.port : 0;
+      probe.close(() => done(port));
+    });
+  });
+}
+
+/** Start the production server with one environment, and wait until it answers the Home Page. */
+async function startServer(env) {
+  const port = await freePort();
+  const child = spawn(
+    process.execPath,
+    [resolve(ROOT, "node_modules/next/dist/bin/next"), "start", "-H", HOST, "-p", String(port)],
+    {
+      cwd: ROOT,
+      stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, NODE_ENV: "production", ...env },
+      windowsHide: true,
+    },
+  );
+  let output = "";
+  child.stdout.on("data", (chunk) => {
+    output += String(chunk);
+  });
+  child.stderr.on("data", (chunk) => {
+    output += String(chunk);
+  });
+  const base = `http://${HOST}:${port}`;
+  const started = Date.now();
+  for (;;) {
+    if (Date.now() - started > READY_TIMEOUT_MS) throw new Error(`server did not start: ${output.slice(-2000)}`);
+    try {
+      const response = await fetch(`${base}${PAGE_PATH}`, { redirect: "manual", signal: AbortSignal.timeout(15_000) });
+      if (response.status === 200) return { child, base, port, stop: () => child.kill() };
+    } catch {
+      // Not listening yet.
+    }
+    await delay(250);
+  }
+}
+
+/** The synthetic operator configuration: an offline transport, a usable policy and this Site's form. */
+function operatorEnv(extra = {}) {
+  return {
+    UNO_CONTACT_FORM_ENABLED: "1",
+    UNO_CONTACT_FORM_SITE: "foundation/main",
+    UNO_CONTACT_FORM_PAGE: "home",
+    UNO_CONTACT_TRANSPORT: "offline",
+    UNO_CONTACT_RECIPIENT: RECIPIENT,
+    UNO_CONTACT_SENDER: SENDER,
+    UNO_CONTACT_SENDER_DOMAINS: "uno-synthetic.test",
+    ...extra,
+  };
+}
+
+/** One well-formed four-field payload for the served Page. */
+function payload(overrides = {}) {
+  return {
+    name: "Ada Lovelace",
+    email: "ada@example.com",
+    subject: "A request-integrity probe",
+    message: "A synthetic message used only by the request-integrity proof.",
+    page: PAGE_PATH,
+    formRef: FORM_REF,
+    siteId: "main",
+    ...overrides,
+  };
+}
+
+/** One POST with explicit headers, so media type, origin and forwarded values are the variables under test. */
+async function post(base, options = {}) {
+  const {
+    body = payload(),
+    headers = {},
+    mediaType = "application/json",
+    raw = null,
+  } = options;
+  const response = await fetch(`${base}/api/contact`, {
+    method: "POST",
+    headers: {
+      ...(mediaType === null ? {} : { "content-type": mediaType }),
+      ...headers,
+    },
+    body: raw === null ? JSON.stringify(body) : raw,
+    redirect: "manual",
+    signal: AbortSignal.timeout(20_000),
+  });
+  return { status: response.status, body: await response.json().catch(() => ({})), headers: response.headers };
+}
+
+/**
+ * One raw HTTP/1.1 request over a socket, written directly so this gate can send a length that lies, a body that dribbles, and
+ * a request that never finishes — none of which `fetch` will do.
+ */
+function rawRequest(port, { head, chunks = [], holdMs = 0, close = true }) {
+  return new Promise((done, fail) => {
+    const socket = connect(port, HOST);
+    const parts = [];
+    let settled = false;
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      done(value);
+    };
+    socket.setEncoding("utf8");
+    socket.on("data", (chunk) => parts.push(chunk));
+    socket.on("error", (error) => {
+      if (!settled) fail(error);
+    });
+    socket.on("close", () => finish({ text: parts.join(""), socket }));
+    socket.on("connect", async () => {
+      socket.write(head);
+      for (const chunk of chunks) {
+        socket.write(chunk);
+        if (holdMs > 0) await delay(holdMs);
+      }
+      if (close) socket.end();
+      else finish({ text: "", socket });
+    });
+  });
+}
+
+/** A raw request whose body is never finished: the read deadline is the only thing that can end it. */
+function stalledRequest(port, { body = payload(), timeoutMs = 20_000, headers = {} } = {}) {
+  return new Promise((done) => {
+    const socket = connect(port, HOST);
+    const parts = [];
+    let settled = false;
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      try {
+        socket.destroy();
+      } catch {
+        // Already gone.
+      }
+      done(value);
+    };
+    socket.setEncoding("utf8");
+    socket.on("data", (chunk) => parts.push(chunk));
+    socket.on("error", () => finish({ text: parts.join(""), closed: true }));
+    socket.on("close", () => finish({ text: parts.join(""), closed: true }));
+    const timer = setTimeout(() => finish({ text: parts.join(""), closed: false, timedOut: true }), timeoutMs);
+    socket.on("close", () => clearTimeout(timer));
+    socket.on("connect", () => {
+      const text = JSON.stringify(body);
+      // A declared length with half the bytes: the server must not wait for the rest indefinitely.
+      const extra = Object.entries(headers)
+        .map(([name, value]) => `${name}: ${value}\r\n`)
+        .join("");
+      socket.write(
+        `POST /api/contact HTTP/1.1\r\nHost: ${HOST}:${port}\r\ncontent-type: application/json\r\ncontent-length: ${text.length}\r\n${extra}connection: keep-alive\r\n\r\n${text.slice(0, Math.floor(text.length / 2))}`,
+      );
+    });
+  });
+}
+
+
+/** Media type, origin and the request's own host: the cheap refusals. */
+async function checkBoundaryRules(base, report) {
+  const accepted = await post(base, { headers: { "x-forwarded-for": "198.51.100.10" } });
+  report.check(
+    "C3_MEDIA an application/json submission is accepted and not transmitted",
+    accepted.status === 202 && accepted.body.status === "accepted-not-sent",
+    `${accepted.status} ${JSON.stringify(accepted.body)}`,
+  );
+
+  for (const mediaType of [
+    "application/jsonp",
+    "application/json-patch+json",
+    "application/ld+json",
+    "text/plain",
+    "application/x-www-form-urlencoded",
+    "application/json; charset=latin1",
+    "multipart/form-data; boundary=x",
+    null,
+  ]) {
+    const refused = await post(base, {
+      mediaType,
+      headers: { "x-forwarded-for": "198.51.100.11" },
+    });
+    report.check(
+      `C3_MEDIA ${String(mediaType)} is refused as an unsupported media type`,
+      refused.status === 415 && refused.body.status === "unsupported-media-type",
+      `${refused.status} ${JSON.stringify(refused.body)}`,
+    );
+  }
+
+  const withCharset = await post(base, {
+    mediaType: "application/json; charset=UTF-8",
+    headers: { "x-forwarded-for": "198.51.100.12" },
+  });
+  report.check(
+    "C3_MEDIA a UTF-8 charset parameter is accepted",
+    withCharset.status === 202,
+    `${withCharset.status} ${JSON.stringify(withCharset.body)}`,
+  );
+
+  const foreign = await post(base, {
+    headers: { origin: "https://attacker.example", "x-forwarded-for": "198.51.100.13" },
+  });
+  report.check(
+    "C3_ORIGIN a foreign origin is refused before the body is read",
+    foreign.status === 403 && foreign.body.reason === "contact:origin-refused",
+    `${foreign.status} ${JSON.stringify(foreign.body)}`,
+  );
+
+  const nullOrigin = await post(base, { headers: { origin: "null", "x-forwarded-for": "198.51.100.14" } });
+  report.check(
+    "C3_ORIGIN a null origin is refused",
+    nullOrigin.status === 403 && nullOrigin.body.reason === "contact:origin-refused",
+    `${nullOrigin.status} ${JSON.stringify(nullOrigin.body)}`,
+  );
+
+  const agreeing = await post(base, {
+    headers: { origin: `http://${HOST}:${new URL(base).port}`, "x-forwarded-for": "198.51.100.15" },
+  });
+  report.check(
+    "C3_ORIGIN an origin naming the served host is admitted",
+    agreeing.status === 202,
+    `${agreeing.status} ${JSON.stringify(agreeing.body)}`,
+  );
+
+  const noOrigin = await post(base, { headers: { "x-forwarded-for": "198.51.100.16" } });
+  report.check("C3_ORIGIN an absent origin is admitted", noOrigin.status === 202, String(noOrigin.status));
+
+  // A forged forwarded host must not move the request to another Site when trust is not proved: the claim for the real Page
+  // still succeeds, and a claim for the forged host's Page does not gain anything.
+  const forgedHost = await post(base, {
+    headers: { "x-forwarded-host": "attacker.example", "x-forwarded-for": "198.51.100.17" },
+  });
+  report.check(
+    "C3_FORWARDED a forged forwarded host does not change which Page is served",
+    forgedHost.status === 202,
+    `${forgedHost.status} ${JSON.stringify(forgedHost.body)}`,
+  );
+}
+
+
+/**
+ * Without proved trust, every caller shares one bucket.
+ *
+ * This is the whole anti-spoofing argument in one run: five submissions from five different *claimed* addresses are accepted,
+ * the sixth is refused, and a freshly forged address changes nothing — because no header was read for identity at all.
+ */
+async function checkUntrustedSharedBucket(base, report) {
+  const statuses = [];
+  for (let index = 0; index < 5; index += 1) {
+    const response = await post(base, {
+      headers: {
+        "x-forwarded-for": `203.0.113.${10 + index}`,
+        "x-real-ip": `203.0.113.${10 + index}`,
+        // A forged host as well: with no proved trust it must not move the request anywhere either.
+        ...(index === 0 ? { "x-forwarded-host": "attacker.example" } : {}),
+      },
+    });
+    statuses.push(response.status);
+  }
+  report.check(
+    "C3_TRUST without proved trust, five submissions from five claimed addresses are accepted",
+    statuses.every((status) => status === 202),
+    JSON.stringify(statuses),
+  );
+
+  const sixth = await post(base, { headers: { "x-forwarded-for": "203.0.113.200", "x-real-ip": "203.0.113.200" } });
+  report.check(
+    "C3_TRUST a sixth submission with a freshly forged address is still refused: the bucket is shared",
+    sixth.status === 429 && sixth.body.status === "too-many-requests",
+    `${sixth.status} ${JSON.stringify(sixth.body)}`,
+  );
+  report.check(
+    "C3_TRUST a refusal carries a retry hint rather than an invented success",
+    Number(sixth.headers.get("retry-after") ?? 0) > 0,
+    String(sixth.headers.get("retry-after")),
+  );
+}
+
+/** With proved trust, the platform's headers are believed — and distinct callers get distinct buckets. */
+async function checkTrustedIsolation(base, report) {
+  // The forwarded host is now the host the request is believed to have arrived on, and the origin is compared with *that*.
+  // Sending both makes them agree, which is only possible if the forwarded host was believed.
+  const forgedAgreeing = await post(base, {
+    headers: {
+      "x-forwarded-host": "attacker.example",
+      origin: "https://attacker.example",
+      "x-forwarded-for": "198.51.100.40",
+    },
+  });
+  report.check(
+    "C3_TRUST with proved trust the forwarded host is what the origin is compared with",
+    forgedAgreeing.status === 202,
+    `${forgedAgreeing.status} ${JSON.stringify(forgedAgreeing.body)}`,
+  );
+  // The same origin without the forwarded host names a host this request did not arrive on.
+  const forgedAlone = await post(base, {
+    headers: { origin: "https://attacker.example", "x-forwarded-for": "198.51.100.43" },
+  });
+  report.check(
+    "C3_TRUST without the forwarded host the same origin is refused",
+    forgedAlone.status === 403 && forgedAlone.body.reason === "contact:origin-refused",
+    `${forgedAlone.status} ${JSON.stringify(forgedAlone.body)}`,
+  );
+
+  const first = [];
+  for (let index = 0; index < 6; index += 1) {
+    const response = await post(base, { headers: { "x-forwarded-for": "198.51.100.41" } });
+    first.push(response.status);
+  }
+  report.check(
+    "C3_TRUST one trusted caller spends its own burst and is refused with a retry hint",
+    first.slice(0, 5).every((status) => status === 202) && first[5] === 429,
+    JSON.stringify(first),
+  );
+
+  const second = [];
+  for (let index = 0; index < 5; index += 1) {
+    const response = await post(base, { headers: { "x-forwarded-for": "198.51.100.42" } });
+    second.push(response.status);
+  }
+  report.check(
+    "C3_TRUST another trusted caller is unaffected by the first one's spent burst",
+    second.every((status) => status === 202),
+    JSON.stringify(second),
+  );
+}
+
+
+
+/** Bounded input: an oversized request is refused from its declaration and from its streamed bytes. */
+async function checkBoundedInput(base, report) {
+  const oversized = "x".repeat(12 * 1024);
+  const declared = await post(base, {
+    body: { ...payload(), message: oversized },
+    headers: { "x-forwarded-for": "198.51.100.50" },
+  });
+  report.check(
+    "C3_BOUND an oversized submission is refused as too large",
+    declared.status === 413 && declared.body.status === "too-large",
+    `${declared.status} ${JSON.stringify(declared.body)}`,
+  );
+
+  // A raw request that lies about its length is still bounded by the streamed bytes.
+  const port = new URL(base).port;
+  const big = JSON.stringify({ ...payload(), message: oversized });
+  const streamed = await rawRequest(port, {
+    head:
+      `POST /api/contact HTTP/1.1\r\nHost: ${HOST}:${port}\r\ncontent-type: application/json\r\n` +
+      `content-length: ${big.length}\r\nx-forwarded-for: 198.51.100.51\r\nconnection: close\r\n\r\n`,
+    chunks: [big.slice(0, 4096), big.slice(4096)],
+    holdMs: 10,
+  });
+  report.check(
+    "C3_BOUND a streamed body past the bound is refused as too large",
+    /^HTTP\/1\.1 413/u.test(streamed.text),
+    streamed.text.split("\r\n")[0] ?? "no response",
+  );
+
+  const malformed = await post(base, {
+    raw: "{not json",
+    headers: { "x-forwarded-for": "198.51.100.52" },
+  });
+  report.check(
+    "C3_BOUND malformed JSON is refused as an invalid submission",
+    malformed.status === 400 && malformed.body.reason === "contact:not-an-object",
+    `${malformed.status} ${JSON.stringify(malformed.body)}`,
+  );
+
+  const empty = await post(base, { raw: "", headers: { "x-forwarded-for": "198.51.100.53" } });
+  report.check(
+    "C3_BOUND an empty body is refused without reaching the use case",
+    empty.status === 400,
+    `${empty.status} ${JSON.stringify(empty.body)}`,
+  );
+}
+
+/**
+ * A request that never finishes its body is abandoned at the read deadline.
+ *
+ * The deadline is proven exactly (including the refusal it returns and the slot it releases) by the unit suite, because an
+ * interrupted request cannot be answered on its own connection: the HTTP layer withholds a response until the request body it
+ * is still parsing completes, so what this gate proves is the part that matters operationally — the interrupted request is
+ * never accepted, it never blocks the endpoint, and the process is serving normally afterwards.
+ */
+async function checkInterruptedRequest(base, report) {
+  const pending = stalledRequest(new URL(base).port, {
+    timeoutMs: 8_000,
+    headers: { "x-forwarded-for": "198.51.100.60" },
+  });
+
+  await delay(300);
+  const concurrent = await post(base, { headers: { "x-forwarded-for": "198.51.100.61" } });
+  report.check(
+    "C3_SLOW an interrupted body does not block the endpoint for anyone else",
+    concurrent.status === 202,
+    `${concurrent.status} ${JSON.stringify(concurrent.body)}`,
+  );
+
+  const interrupted = await pending;
+  report.check(
+    "C3_SLOW an interrupted submission is never accepted",
+    !/HTTP\/1\.1 202/u.test(interrupted.text),
+    interrupted.text.split("\r\n")[0] ?? "no response (queued by the HTTP layer)",
+  );
+
+  const after = await post(base, { headers: { "x-forwarded-for": "198.51.100.62" } });
+  report.check(
+    "C3_SLOW the endpoint is serving normally after the deadline passed",
+    after.status === 202,
+    `${after.status} ${JSON.stringify(after.body)}`,
+  );
+}
+
+/** The in-flight ceiling refuses at capacity, then recovers when the slots are released. */
+async function checkConcurrencyCeiling(base, report) {
+  const port = new URL(base).port;
+  // The declared ceiling is 24. Each interrupted request carries its own caller key so it spends its own limiter token and
+  // holds its own slot; they are opened one at a time so the ceiling is crossed only once every slot is genuinely held.
+  const stalled = [];
+  for (let index = 0; index < 24; index += 1) {
+    stalled.push(
+      stalledRequest(port, { timeoutMs: 9_000, headers: { "x-forwarded-for": `198.51.100.${100 + index}` } }),
+    );
+    await delay(25);
+  }
+  await delay(400);
+
+  const atCapacity = await post(base, { headers: { "x-forwarded-for": "198.51.100.79" } });
+  report.check(
+    "C3_CONCURRENCY the endpoint refuses at its in-flight ceiling instead of queueing",
+    atCapacity.status === 503 && atCapacity.body.status === "at-capacity",
+    `${atCapacity.status} ${JSON.stringify(atCapacity.body)}`,
+  );
+  report.check(
+    "C3_CONCURRENCY the refusal carries a retry hint",
+    Number(atCapacity.headers.get("retry-after") ?? 0) > 0,
+    String(atCapacity.headers.get("retry-after")),
+  );
+
+  // Let every stalled read hit its deadline and release its slot.
+  await Promise.all(stalled);
+  await delay(500);
+  const recovered = await post(base, { headers: { "x-forwarded-for": "198.51.100.71" } });
+  report.check(
+    "C3_CONCURRENCY every slot is released again, so the endpoint recovers by itself",
+    recovered.status === 202,
+    `${recovered.status} ${JSON.stringify(recovered.body)}`,
+  );
+}
+
+/** Two identical enquiries are two enquiries: nothing is deduplicated by content. */
+async function checkIndependentSubmissions(base, report) {
+  const identical = payload({
+    name: "Grace Hopper",
+    email: "grace@example.com",
+    subject: "Same words",
+    message: "The same message, twice, from the same person.",
+  });
+  const first = await post(base, { body: identical, headers: { "x-forwarded-for": "198.51.100.80" } });
+  const second = await post(base, { body: identical, headers: { "x-forwarded-for": "198.51.100.80" } });
+  report.check(
+    "C3_IDENTITY two identical enquiries are both accepted, because neither is deduplicated by content",
+    first.status === 202 &&
+      second.status === 202 &&
+      first.body.status === "accepted-not-sent" &&
+      second.body.status === "accepted-not-sent",
+    `${first.status}/${second.status}`,
+  );
+}
+
+/** Print the report and set the exit code. */
+function finish(report) {
+  for (const name of report.passes) console.log(`  PASS  ${name}`);
+  for (const name of report.failures) console.log(`FAIL  ${name}`);
+  console.log(`verify-u05-request-integrity: ${report.passes.length} passed, ${report.failures.length} failed`);
+  if (report.failures.length > 0) process.exitCode = 1;
+}
+
+/**
+ * Drive both trust modes.
+ *
+ * Two servers, because the trust decision is read per process: the first runs with no trust declared and proves that a forged
+ * header buys nothing, the second declares the platform trust the deployment actually has and proves that the same headers are
+ * then believed — and that distinct callers are isolated.
+ */
+async function main() {
+  const report = createReport();
+
+  const untrusted = await startServer(operatorEnv());
+  try {
+    await checkUntrustedSharedBucket(untrusted.base, report);
+  } finally {
+    untrusted.stop();
+  }
+
+  const trusted = await startServer(operatorEnv({ UNO_TRUST_FORWARDED_HEADERS: "1" }));
+  try {
+    await checkBoundaryRules(trusted.base, report);
+    await checkTrustedIsolation(trusted.base, report);
+    await checkBoundedInput(trusted.base, report);
+    await checkIndependentSubmissions(trusted.base, report);
+    await checkInterruptedRequest(trusted.base, report);
+    await checkConcurrencyCeiling(trusted.base, report);
+  } finally {
+    trusted.stop();
+  }
+
+  finish(report);
+}
+
+await main();
+

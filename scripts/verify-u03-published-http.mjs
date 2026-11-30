@@ -1647,7 +1647,10 @@ async function committedStarterPhase(nextBin) {
   const child = spawn(process.execPath, [nextBin, "start", "-H", HOST, "-p", String(starterPort)], {
     cwd: ROOT,
     stdio: ["ignore", "pipe", "pipe"],
-    env: { ...process.env, NODE_ENV: "production" },
+    // `C3`: this phase drives the contact endpoint's own semantics, including its per-caller limiter, so it declares the same
+    // platform trust the deployment has. Without it every request would share one bucket by design — which is the correct
+    // behaviour for an unproved proxy, and not the behaviour this phase is measuring.
+    env: { ...process.env, NODE_ENV: "production", UNO_TRUST_FORWARDED_HEADERS: "1" },
     windowsHide: true,
   });
   let serverOutput = "";
@@ -2106,7 +2109,10 @@ async function main() {
     child = spawn(process.execPath, [nextBin, "start", "-H", HOST, "-p", String(port)], {
       cwd: ROOT,
       stdio: ["ignore", "pipe", "pipe"],
-      env: { ...process.env, NODE_ENV: "production" },
+      // `C3`: the fixture phase drives the same contact endpoint, so it declares the deployment's platform trust for the
+      // same reason the committed phase does: a limiter that cannot tell callers apart is the correct behaviour for an
+      // unproved proxy, and not the behaviour being measured here.
+      env: { ...process.env, NODE_ENV: "production", UNO_TRUST_FORWARDED_HEADERS: "1" },
       windowsHide: true,
     });
     let serverOutput = "";

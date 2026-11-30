@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 
 import { submitUnoContactEnquiry, type UnoEnquiryResult } from "../../src/application/submit-uno-contact-enquiry";
 import type {
+  UnoEnquiryAttemptIdentityPort,
   UnoEnquiryDeliveryPort,
   UnoEnquiryEnablement,
   UnoEnquiryPorts,
@@ -74,6 +75,8 @@ async function run(options: {
   readonly policy?: UnoEnquiryEnablement["policy"];
   readonly outcome?: UnoMailOutcome;
   readonly throws?: boolean;
+  readonly attemptIds?: readonly string[];
+  readonly attemptThrows?: boolean;
 } = {}): Promise<Harness> {
   const sent: UnoMailMessage[] = [];
   const transports: ("offline" | "provider")[] = [];
@@ -94,6 +97,18 @@ async function run(options: {
     },
   };
 
+  // The attempt identities are supplied, never derived: a fixture list makes each minted value assertable.
+  const attemptIds = [...(options.attemptIds ?? ["11111111-2222-4333-8444-555555555555"])];
+  let minted = 0;
+  const attemptIdentity: UnoEnquiryAttemptIdentityPort = {
+    next() {
+      if (options.attemptThrows === true) throw new Error("no entropy");
+      const value = attemptIds[minted] ?? `99999999-0000-4000-8000-${String(minted).padStart(12, "0")}`;
+      minted += 1;
+      return value;
+    },
+  };
+
   const ports: UnoEnquiryPorts = {
     publication: {
       async resolve(input) {
@@ -104,6 +119,7 @@ async function run(options: {
     },
     enablement: { read: () => enablement },
     delivery,
+    attemptIdentity,
   };
 
   const result = await submitUnoContactEnquiry(
@@ -131,7 +147,9 @@ describe("the authorised enquiry transaction", () => {
     expect(message?.text).toContain("Name: Ada Lovelace");
     expect(message?.text).toContain(`Page: ${ROUTE}`);
     expect(message?.text).toContain("Locale: en-001");
-    expect(message?.idempotencyKey).toMatch(/^uno-[0-9a-f]{8}$/u);
+    // `C3`: the identifier is the opaque one the port minted, carried verbatim onto the one attempt.
+    expect(message?.idempotencyKey).toBe("11111111-2222-4333-8444-555555555555");
+    expect(message?.idempotencyKey).not.toContain("ada");
   });
 
   it("reports the offline demonstration honestly, and still sends nothing itself", async () => {
@@ -229,6 +247,32 @@ describe("claims are never authority", () => {
 
     const agreeing = await run({ payload: { ...FIELDS, siteId: "main" } });
     expect(agreeing.result).toEqual({ kind: "accepted" });
+  });
+
+  it("refuses an explicitly null claim as supplied-and-malformed, never as omitted (`C3`)", async () => {
+    // `undefined` is absence; `null` is a claim the client chose to send, and one that says nothing. Reading it as absent
+    // would let a client probe the endpoint with a value that is neither a value nor an omission.
+    for (const claim of [null]) {
+      for (const key of ["page", "formRef", "siteId"] as const) {
+        const harness = await run({ payload: { ...FIELDS, [key]: claim } });
+        expect(harness.result, key).toEqual({ kind: "unauthorized", reason: "contact:claim-malformed" });
+        expect(harness.sent, key).toHaveLength(0);
+        expect(harness.asked, key).toHaveLength(0);
+      }
+    }
+  });
+
+  it("cannot confuse a legitimate identifier with the internal refusal marker (`C3`)", async () => {
+    // The claims are a tagged union, so the literal text "malformed" is just a value: it matches no claim shape, and is
+    // answered as a mismatch rather than as the internal marker it happens to spell.
+    const page = await run({ payload: { ...FIELDS, page: "/malformed" } });
+    // A well-formed path that simply is not the served Page: refused as a mismatch, never as the marker it spells.
+    expect(page.result).toEqual({ kind: "unauthorized", reason: "contact:page-mismatch" });
+    expect(page.result).not.toMatchObject({ reason: "contact:claim-malformed" });
+    const form = await run({ payload: { ...FIELDS, formRef: "malformed", siteId: "main" } });
+    expect(form.result).toEqual({ kind: "unauthorized", reason: "contact:form-mismatch" });
+    const site = await run({ payload: { ...FIELDS, siteId: "malformed" } });
+    expect(site.result).toEqual({ kind: "unauthorized", reason: "contact:publication-unproven" });
   });
 
   it("refuses a Site claim that is supplied but malformed, rather than reading it as absent", async () => {
@@ -403,6 +447,47 @@ describe("the four-field contract is the Page's own declaration", () => {
     const message = harness.sent[0];
     expect(message?.text).not.toContain("Subject:");
     expect(message?.subject).toBe(`contact — ${ROUTE}`);
+  });
+});
+
+describe("one opaque attempt identity per authorised attempt (`C3`)", () => {
+  it("gives two identical enquiries their own identity, so neither can look like a duplicate", async () => {
+    // The same person, the same words, the same lengths: nothing about the submission may be the identity.
+    const ids: readonly [string, string] = ["aaaaaaaa-1111-4111-8111-111111111111", "bbbbbbbb-2222-4222-8222-222222222222"];
+    const first = await run({ attemptIds: [ids[0]] });
+    const second = await run({ attemptIds: [ids[1]] });
+    expect(first.result).toEqual({ kind: "accepted" });
+    expect(second.result).toEqual({ kind: "accepted" });
+    expect(first.sent[0]?.idempotencyKey).toBe(ids[0]);
+    expect(second.sent[0]?.idempotencyKey).toBe(ids[1]);
+    expect(first.sent[0]?.idempotencyKey).not.toBe(second.sent[0]?.idempotencyKey);
+  });
+
+  it("carries no submitted value", async () => {
+    const id = "cccccccc-3333-4333-8333-333333333333";
+    const harness = await run({ attemptIds: [id] });
+    const key = harness.sent[0]?.idempotencyKey ?? "";
+    expect(key).toBe(id);
+    for (const value of ["ada@example.test", "Ada Lovelace", "A question about the starter", ROUTE, "main"]) {
+      expect(key).not.toContain(value);
+    }
+  });
+
+  it("refuses to attempt delivery when the identifier cannot be trusted", async () => {
+    const unavailable = await run({ attemptThrows: true });
+    expect(unavailable.result).toEqual({ kind: "unavailable", reason: "contact:attempt-unavailable" });
+    expect(unavailable.sent).toHaveLength(0);
+
+    const malformed = await run({ attemptIds: ["uno-1a2b3c4d"] });
+    expect(malformed.result).toEqual({ kind: "unavailable", reason: "contact:attempt-invalid" });
+    expect(malformed.sent).toHaveLength(0);
+  });
+
+  it("never mints an identity for an enquiry that was refused before delivery", async () => {
+    // A generator that throws proves the question: if the port were asked, the answer would be `attempt-unavailable`.
+    const refused = await run({ payload: { ...FIELDS, siteId: "other" }, attemptThrows: true });
+    expect(refused.result).toEqual({ kind: "unauthorized", reason: "contact:publication-unproven" });
+    expect(refused.sent).toHaveLength(0);
   });
 });
 

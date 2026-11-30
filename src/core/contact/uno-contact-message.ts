@@ -9,6 +9,10 @@
  * recipient list the caller already allowlisted, one sender the operator configured, one `Reply-To` that was
  * validated as a mailbox, one subject and one text body. A newline can never enter a subject or an address, because
  * the submission contract refuses controls and the composition strips line breaks from the two header-bound values.
+ *
+ * ATTEMPT IDENTITY (`C3`). The identifier of one attempt arrives from the caller and is carried through unchanged. Nothing
+ * here derives it, hashes it or remembers it: a content-derived key would make two people who wrote the same words — or the
+ * same lengths — share one identity, and that is precisely the mistake this replaces.
  */
 import type { UnoContactFormIdentity } from "./uno-contact-authorization";
 import type { UnoContactSubmissionValues } from "./uno-contact-submission";
@@ -25,33 +29,39 @@ export interface UnoContactMessageInput {
   readonly submission: UnoContactSubmissionValues;
   /** The Site's authored display name, used only to make the subject readable. */
   readonly siteName: string | null;
+  /**
+   * The opaque identifier of this attempt, minted by the caller from a cryptographic source (`C3`).
+   *
+   * It is an input rather than something composed here, because anything derived from the submission would make two people
+   * who wrote similar words look like one attempt. It is carried unchanged onto the message and nothing is derived from it.
+   */
+  readonly attemptId: string;
 }
 
 /** The composed parts. The transport adds envelope fields it owns. */
 export interface UnoContactComposedMessage {
   readonly subject: string;
   readonly text: string;
-  readonly idempotencyKey: string;
+  /** The attempt identifier, carried through verbatim so every part of one attempt agrees on it. */
+  readonly attemptId: string;
 }
 
-/** A composed message, or the one bounded refusal. */
+/** A composed message, or one of the two bounded refusals. */
 export type UnoContactCompositionResult =
   | { readonly ok: true; readonly message: UnoContactComposedMessage }
-  | { readonly ok: false; readonly reason: "contact:message-too-large" };
+  | { readonly ok: false; readonly reason: "contact:message-too-large" | "contact:attempt-invalid" };
 
 /** Fold every line break and control out of a header-bound value. The input contract already refused them. */
 function singleLine(value: string): string {
   return value.replace(/[\r\n\t\u0000-\u001f\u007f]+/gu, " ").replace(/\s{2,}/gu, " ").trim();
 }
 
-/** FNV-1a over the attempt's own values: stable, non-reversible enough to carry no address, and non-PII by design. */
-function opaqueKey(seed: string): string {
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < seed.length; index += 1) {
-    hash ^= seed.charCodeAt(index) & 0xff;
-    hash = Math.imul(hash, 0x01000193) >>> 0;
-  }
-  return `uno-${hash.toString(16).padStart(8, "0")}`;
+/** The shape an attempt identifier must have: opaque, bounded, and safe in a header or a URL. */
+const ATTEMPT_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{15,63}$/u;
+
+/** True when the caller's attempt identifier is one this contract will carry. */
+export function isUnoContactAttemptId(value: unknown): value is string {
+  return typeof value === "string" && ATTEMPT_ID_PATTERN.test(value);
 }
 
 /**
@@ -67,6 +77,9 @@ function opaqueKey(seed: string): string {
  * produces no empty `Subject:` line.
  */
 export function composeUnoContactMessage(input: UnoContactMessageInput): UnoContactCompositionResult {
+  // The identifier is the caller's, verbatim. A malformed one is refused rather than replaced: substituting an identifier
+  // here would quietly give two different attempts the same name.
+  if (!isUnoContactAttemptId(input.attemptId)) return { ok: false, reason: "contact:attempt-invalid" };
   const site = input.siteName === null ? "" : `${singleLine(input.siteName)} `;
   const visitorSubject =
     input.submission.subject === undefined ? "contact" : singleLine(input.submission.subject) || "contact";
@@ -91,18 +104,5 @@ export function composeUnoContactMessage(input: UnoContactMessageInput): UnoCont
     return { ok: false, reason: "contact:message-too-large" };
   }
 
-  return {
-    ok: true,
-    message: Object.freeze({
-      subject,
-      text,
-      // The key covers the attempt's identity and content, so a retried request collapses and two different
-      // messages never share a key. It carries no readable address.
-      idempotencyKey: opaqueKey(
-        `${input.identity.siteId}|${input.identity.formRef}|${input.identity.routePath}|${input.submission.email ?? ""}|${
-          input.submission.subject?.length ?? 0
-        }|${input.submission.message?.length ?? 0}`,
-      ),
-    }),
-  };
+  return { ok: true, message: Object.freeze({ subject, text, attemptId: input.attemptId }) };
 }

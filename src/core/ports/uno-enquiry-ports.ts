@@ -103,9 +103,27 @@ export interface UnoEnquiryDeliveryPort {
   }): Promise<UnoMailOutcome>;
 }
 
+/**
+ * The attempt-identity port: one opaque identifier per authorised delivery attempt (`C3`).
+ *
+ * WHY A PORT. The identifier must be unpredictable and independent of what the visitor wrote, so it cannot be derived from
+ * the submission: two different people who happen to send the same words, from the same address, with the same lengths must
+ * never be mistaken for one attempt. It must also be the same value from the moment it is minted until the transport reads it.
+ * A generator supplied here keeps the use case free of a random source (and therefore testable and deterministic), while the
+ * production composition root binds the platform's own cryptographic generator.
+ *
+ * WHAT IT MUST BE. Non-PII, high-entropy, and unique per attempt. A generator has no authority to deduplicate, retry or
+ * remember: this is an identifier, never an exactly-once guarantee.
+ */
+export interface UnoEnquiryAttemptIdentityPort {
+  /** Mint one opaque identifier for one authorised attempt. Bounded and URL/header-safe. */
+  next(): string;
+}
+
 /** Everything one enquiry needs from the outside world. */
 export interface UnoEnquiryPorts {
   readonly publication: UnoEnquiryPublicationPort;
   readonly enablement: UnoEnquiryEnablementPort;
   readonly delivery: UnoEnquiryDeliveryPort;
+  readonly attemptIdentity: UnoEnquiryAttemptIdentityPort;
 }

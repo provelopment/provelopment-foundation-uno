@@ -83,9 +83,21 @@ Copy `deployment/uno.env.example` and fill it in a secret store. The names are e
 | `UNO_CONTACT_FORM_ENABLED` | `1`/`true` to allow a form at all |
 | `UNO_CONTACT_FORM_SITE` | the exact `facetId/siteId` the form may serve |
 | `UNO_CONTACT_FORM_PAGE` | the exact Page id whose declared form may submit |
+| `UNO_TRUST_FORWARDED_HEADERS` | `1` only when the proxy in front of this process **overwrites** `x-forwarded-host`, `x-forwarded-for` and `x-real-ip` |
 
 The adapter refuses a delivery when any of these is missing, malformed, or names a sender outside the listed
 domains. It refuses rather than falling back.
+
+## Trusted proxy and rate limiting (`C3`)
+
+`UNO_TRUST_FORWARDED_HEADERS` is a statement about your infrastructure, not a convenience switch. Set it **only** when a proxy you
+control rewrites the forwarded headers on every request; the deployment platform sets `VERCEL=1`, which is trusted automatically
+because the edge does the rewriting itself. With no proved trust the endpoint does not read a forwarded header for identity at all
+and every caller shares one limiter bucket — the safe answer, because otherwise one client could claim every address in the world.
+
+Rate limiting is **per process**: five submissions per caller per minute in this instance, and a deployment of N concurrent
+instances permits up to N times that. A restart starts empty. Nothing in this build is a distributed limiter, and no response
+claims to be. The per-process ceiling of 24 in-flight enquiries is likewise local.
 
 ## Behaviour an operator can rely on
 

@@ -142,7 +142,7 @@ describe("a contact submission is a closed shape with declared bounds", () => {
   it("bounds the serialized body, and publishes its closed vocabulary", () => {
     expect(isUnoContactSubmissionWithinBodyBound("x".repeat(UNO_CONTACT_LIMITS.bodyBytes))).toBe(true);
     expect(isUnoContactSubmissionWithinBodyBound("x".repeat(UNO_CONTACT_LIMITS.bodyBytes + 1))).toBe(false);
-    expect(UNO_CONTACT_REFUSAL_REASONS).toHaveLength(10);
+    expect(UNO_CONTACT_REFUSAL_REASONS).toHaveLength(11);
   });
 });
 
@@ -156,6 +156,7 @@ describe("abuse protection is bounded and forgets rather than grows", () => {
     const refused = take("caller");
     expect(refused.allowed).toBe(false);
     if (refused.allowed) return;
+    expect(refused.reason).toBe("spent");
     expect(refused.retryAfterMs).toBeGreaterThan(0);
     expect(refused.retryAfterMs).toBeLessThanOrEqual(UNO_CONTACT_RATE_LIMITS.windowMs);
   });
@@ -170,14 +171,34 @@ describe("abuse protection is bounded and forgets rather than grows", () => {
     expect(take("first").allowed).toBe(true);
   });
 
-  it("never lets a flood of distinct keys grow the map without limit", () => {
+  it("refuses an unknown caller once the map is full of live debt, instead of evicting it", () => {
+    // `C3`: rotating keys must not buy attempts. With every bucket still holding a debt, the limiter is saturated and says
+    // so — it never manufactures room by forgetting a caller that is still inside its window.
     let clock = 0;
     const take = createUnoContactRateLimiter(() => clock);
-    for (let index = 0; index < UNO_CONTACT_RATE_LIMITS.keys + 500; index += 1) {
+    for (let index = 0; index < UNO_CONTACT_RATE_LIMITS.keys; index += 1) {
       clock += 1;
       expect(take(`caller-${index}`).allowed).toBe(true);
     }
-    // The limiter is still usable for a fresh caller after 2,548 distinct keys were seen.
+    clock += 1;
+    const saturated = take("never-seen-before");
+    expect(saturated.allowed).toBe(false);
+    if (saturated.allowed) return;
+    expect(saturated.reason).toBe("saturated");
+    expect(saturated.retryAfterMs).toBeGreaterThan(0);
+    // And it stays bounded: the map never grew past its ceiling.
+    expect(take(`caller-0`).allowed).toBe(true);
+  });
+
+  it("admits a fresh caller again once a bucket has fully refilled", () => {
+    let clock = 0;
+    const take = createUnoContactRateLimiter(() => clock);
+    for (let index = 0; index < UNO_CONTACT_RATE_LIMITS.keys; index += 1) {
+      clock += 1;
+      take(`caller-${index}`);
+    }
+    // Every bucket is now idle: the oldest carries no state, so evicting it costs nothing and a new caller is admitted.
+    clock += UNO_CONTACT_RATE_LIMITS.windowMs + 1;
     expect(take("fresh").allowed).toBe(true);
   });
 });

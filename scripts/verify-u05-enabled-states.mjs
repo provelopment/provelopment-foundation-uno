@@ -196,7 +196,9 @@ async function post(base, payload, headers = {}) {
     method: "POST",
     headers: {
       "content-type": "application/json",
-      "x-forwarded-for": `198.51.100.${String(caller).padStart(3, "0")}`,
+      // A distinct, well-formed address per scenario. Octets are never zero-padded: `198.51.100.007` is not an address
+      // literal this boundary accepts, and a caller it cannot name is a caller it deliberately shares a bucket with.
+      "x-forwarded-for": `198.51.${Math.floor(caller / 200)}.${(caller % 200) + 10}`,
       ...headers,
     },
     body: typeof payload === "string" ? payload : JSON.stringify(payload),
@@ -673,6 +675,9 @@ function enabledEnv(extra = {}) {
     UNO_CONTACT_RECIPIENT: RECIPIENT,
     UNO_CONTACT_SENDER: SENDER,
     UNO_CONTACT_SENDER_DOMAINS: "uno-synthetic.test",
+    // `C3`: this gate stands in for the platform deployment, where the edge overwrites the forwarded headers. Declaring the
+    // trust is what makes each scenario its own caller; without it every request shares one bucket by design.
+    UNO_TRUST_FORWARDED_HEADERS: "1",
     ...extra,
   };
 }

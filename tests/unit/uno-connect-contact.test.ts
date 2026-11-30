@@ -271,18 +271,30 @@ describe("the composed message and the localized copy", () => {
     transport: "provider" as const, delivery: "configured" as const,
   };
 
-  it("keeps a single-line subject, a plain-text body and a stable non-PII key", () => {
+  it("keeps a single-line subject, a plain-text body and the attempt identifier it was given", () => {
+    const attemptId = "3f6c1d9e-7b2a-4c58-9f10-8a4b6c2d5e07";
     const composed = composeUnoContactMessage({
       identity,
       submission: { name: "Ada", email: "ada@example.test", message: "Hello\nthere" },
       siteName: "Example\nSite",
+      attemptId,
     });
     expect(composed.ok).toBe(true);
     if (!composed.ok) return;
     expect(composed.message.subject).not.toMatch(/[\r\n]/u);
     expect(composed.message.text).toContain("Name: Ada");
-    expect(composed.message.idempotencyKey).toMatch(/^uno-[0-9a-f]{8}$/u);
-    expect(composed.message.idempotencyKey).not.toContain("ada");
+    // `C3`: the identifier is the caller's opaque value, carried verbatim — never derived from what was written.
+    expect(composed.message.attemptId).toBe(attemptId);
+    expect(composed.message.attemptId).not.toContain("ada");
+  });
+
+  it("refuses an attempt identifier that is not opaque, rather than inventing one", () => {
+    for (const attemptId of ["", "uno-1a2b3c4d", "has spaces here in it", 42 as unknown as string, "x".repeat(80)]) {
+      expect(composeUnoContactMessage({ identity, submission: { name: "Ada" }, siteName: null, attemptId })).toEqual({
+        ok: false,
+        reason: "contact:attempt-invalid",
+      });
+    }
   });
 
   it("refuses a body past the declared bound", () => {
@@ -291,6 +303,7 @@ describe("the composed message and the localized copy", () => {
         identity,
         submission: { name: "Ada", email: "ada@example.test", message: "x".repeat(9000) },
         siteName: null,
+        attemptId: "3f6c1d9e-7b2a-4c58-9f10-8a4b6c2d5e07",
       }),
     ).toEqual({ ok: false, reason: "contact:message-too-large" });
   });

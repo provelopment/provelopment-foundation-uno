@@ -1,22 +1,39 @@
 /**
- * Foundation Uno — the contact submission endpoint (`U05`, thinned by `C1`).
+ * Foundation Uno — the contact submission endpoint (`U05`, hardened by `C3`).
  *
- * WHAT THIS IS. One server-only App Router handler and nothing else: it decides the media type, proves the request's origin
- * against its own host, spends a rate-limit token, reads a bounded body, parses it and hands the verified host plus the
- * untrusted payload to the enquiry use case. It then maps the use case's closed outcome onto HTTP statuses.
+ * WHAT THIS IS. One server-only App Router handler and nothing else: it establishes the four request-integrity facts, spends
+ * one limiter token, takes one concurrency slot, reads a bounded body under a deadline, parses it and hands the verified host
+ * plus the untrusted payload to the enquiry use case. It then maps the use case's closed outcome onto HTTP statuses.
+ *
+ * REQUEST INTEGRITY (`C3`). Every decision here is made by one pure module, `core/contact/uno-request-integrity.ts`, so the
+ * rules are testable without a server: an exact `application/json` media type (never a prefix match), a host that comes from
+ * the platform only when the platform is what this process is actually running behind, a caller identity that is read from a
+ * forwarded header **only** under that same proved trust, and an `Origin` that must name the host the request arrived on.
  *
  * WHAT IT IS NOT. It is not the place where an enquiry is authorized, composed or delivered. That decision lives in
- * `src/application/submit-uno-contact-enquiry.ts` behind three inward-owned ports, and the installation's adapters satisfy
- * those ports in `src/config/uno-contact-enquiry.ts`. Nothing here reads a manifest, an environment variable or a transport.
+ * `src/application/submit-uno-contact-enquiry.ts` behind its ports, and the installation's adapters satisfy them in
+ * `src/config/uno-contact-enquiry.ts`. Nothing here reads a manifest, an environment variable other than the platform flag,
+ * or a transport.
  *
  * HONESTY. The answer vocabulary is the use case's own: `accepted`, `accepted-not-sent`, `invalid`, `off`, `unauthorized`,
- * `unavailable`, `refused`, `ambiguous`. There is no retry, no queue, no store and no fallback adapter.
+ * `unavailable`, `refused`, `ambiguous`, plus this boundary's own `too-many-requests`, `at-capacity`, `request-timeout`,
+ * `too-large`, `unsupported-media-type` and `method-not-allowed`. There is no retry, no queue, no store and no fallback.
  *
- * PRIVACY. Nothing is logged — not the body, a field, the caller's address, the recipient or the key. The response is
- * `no-store`, carries no cookie and echoes no value.
+ * PRIVACY. Nothing is logged — not the body, a field, the caller's address, the recipient or the attempt identifier. The
+ * response is `no-store`, carries no cookie and echoes no value.
  */
-import { isUnoContactSubmissionWithinBodyBound, UNO_CONTACT_LIMITS } from "../../../core/contact/uno-contact-submission";
+import { readUnoRequestText } from "../../../core/contact/uno-request-body";
+import {
+  readUnoCallerIdentity,
+  readUnoDeclaredLength,
+  readUnoForwardedTrust,
+  readUnoJsonMediaType,
+  readUnoOrigin,
+  readUnoRequestHost,
+} from "../../../core/contact/uno-request-integrity";
+import { createUnoContactConcurrencyGate } from "../../../core/contact/uno-contact-concurrency";
 import { createUnoContactRateLimiter } from "../../../core/contact/uno-contact-rate-limit";
+import type { UnoAbuseLimiter } from "../../../core/ports/uno-abuse-limiter";
 import { submitUnoServingContactEnquiry } from "../../../config/uno-contact-enquiry";
 import type { UnoEnquiryResult } from "../../../application/submit-uno-contact-enquiry";
 
@@ -24,8 +41,17 @@ import type { UnoEnquiryResult } from "../../../application/submit-uno-contact-e
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-/** One bounded limiter for the process. The caller key is never stored beyond the bucket map. */
-const takeToken = createUnoContactRateLimiter();
+/**
+ * One bounded limiter for this process, behind the port that names its scope.
+ *
+ * `scope: "process"` is the honest description of what this protects: one process, one bucket map, one burst. A deployment of
+ * N concurrent instances permits up to N times the burst, and a restart starts empty. No shared limiter is configured and no
+ * answer from this endpoint claims otherwise — see `src/core/ports/uno-abuse-limiter.ts`.
+ */
+const limiter: UnoAbuseLimiter = Object.freeze({ scope: "process" as const, take: createUnoContactRateLimiter() });
+
+/** One bounded in-flight ceiling for this process, so slow clients cannot hold unbounded bodies and sockets. */
+const gate = createUnoContactConcurrencyGate();
 
 /** The closed response vocabulary of the endpoint. */
 type UnoContactResponse =
@@ -40,6 +66,9 @@ type UnoContactResponse =
   | { readonly status: "too-many-requests"; readonly retryAfterSeconds: number }
   | { readonly status: "unsupported-media-type" }
   | { readonly status: "too-large" }
+  | { readonly status: "request-timeout" }
+  | { readonly status: "request-aborted" }
+  | { readonly status: "at-capacity"; readonly retryAfterSeconds: number }
   | { readonly status: "method-not-allowed" };
 
 /** Emit one closed JSON answer, never cached and never echoed. */
@@ -53,89 +82,6 @@ function answer(body: UnoContactResponse, status: number, extra: Record<string, 
       ...extra,
     },
   });
-}
-
-/** A bounded, non-identifying caller key: the first forwarded address when present, else one shared bucket. */
-function callerKey(request: Request): string {
-  try {
-    const forwarded = request.headers.get("x-forwarded-for");
-    if (forwarded === null) return "unidentified";
-    const first = forwarded.split(",")[0]?.trim() ?? "";
-    return first.length > 0 && first.length <= 64 ? first : "unidentified";
-  } catch {
-    return "unidentified";
-  }
-}
-
-/** The verified request host, preferring the platform's forwarded host over the internal address. */
-function requestHost(request: Request): string {
-  try {
-    const forwarded = request.headers.get("x-forwarded-host");
-    if (forwarded !== null) {
-      const first = forwarded.split(",")[0]?.trim() ?? "";
-      if (first.length > 0 && first.length <= 255) return first;
-    }
-    return new URL(request.url).host;
-  } catch {
-    return "";
-  }
-}
-
-/**
- * Request integrity: when a browser sends `Origin`, its host must be the host this request arrived on.
- *
- * An absent `Origin` is not refused — a non-browser client legitimately sends none, and the only effect of this
- * endpoint is one message to the Site's own recipient.
- */
-function originAgrees(request: Request, host: string): boolean {
-  try {
-    const origin = request.headers.get("origin");
-    if (origin === null) return true;
-    return new URL(origin).host === host;
-  } catch {
-    return false;
-  }
-}
-
-/** Read the body as a bounded stream: stop reading the moment the declared bound is exceeded. */
-async function readBoundedBody(
-  request: Request,
-): Promise<{ readonly ok: true; readonly text: string } | { readonly ok: false; readonly reason: "too-large" | "unreadable" }> {
-  const body = request.body;
-  if (body === null) return { ok: false, reason: "unreadable" };
-  const reader = body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (value === undefined) continue;
-      total += value.byteLength;
-      if (total > UNO_CONTACT_LIMITS.bodyBytes) {
-        await reader.cancel().catch(() => undefined);
-        return { ok: false, reason: "too-large" };
-      }
-      chunks.push(value);
-    }
-  } catch {
-    return { ok: false, reason: "unreadable" };
-  }
-
-  const buffer = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    buffer.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  let text: string;
-  try {
-    text = new TextDecoder("utf-8", { fatal: true }).decode(buffer);
-  } catch {
-    return { ok: false, reason: "unreadable" };
-  }
-  if (!isUnoContactSubmissionWithinBodyBound(text)) return { ok: false, reason: "too-large" };
-  return { ok: true, text };
 }
 
 /** The HTTP status each closed outcome is answered with. Nothing else may be invented here. */
@@ -163,37 +109,77 @@ function answerFor(result: UnoEnquiryResult): Response {
   }
 }
 
-/** Accept one submission. The only side effect in the product that can reach a third party. */
+/**
+ * Accept one submission. The only side effect in the product that can reach a third party.
+ *
+ * The order is deliberate: everything cheap and everything that can refuse without reading a byte happens first — media type,
+ * trust, host, origin, limiter token, concurrency slot — so an unauthorised or over-budget request never gets as far as
+ * allocating a buffer.
+ */
 export async function POST(request: Request): Promise<Response> {
-  const contentType = request.headers.get("content-type") ?? "";
-  if (!contentType.toLowerCase().startsWith("application/json")) return answer({ status: "unsupported-media-type" }, 415);
+  const mediaType = readUnoJsonMediaType(request.headers.get("content-type"));
+  if (!mediaType.accepted) return answer({ status: "unsupported-media-type" }, 415);
 
-  const host = requestHost(request);
+  const { trust } = readUnoForwardedTrust(process.env);
+  let urlHost = "";
+  try {
+    urlHost = new URL(request.url).host;
+  } catch {
+    urlHost = "";
+  }
+  const host = readUnoRequestHost({
+    urlHost,
+    forwardedHost: request.headers.get("x-forwarded-host"),
+    trust,
+  });
   if (host.length === 0) return answer({ status: "unauthorized", reason: "contact:publication-unproven" }, 403);
-  if (!originAgrees(request, host)) return answer({ status: "unauthorized", reason: "contact:origin-refused" }, 403);
 
-  const verdict = takeToken(callerKey(request));
+  if (readUnoOrigin({ origin: request.headers.get("origin"), host }) === "refused") {
+    return answer({ status: "unauthorized", reason: "contact:origin-refused" }, 403);
+  }
+
+  const caller = readUnoCallerIdentity({
+    forwardedFor: request.headers.get("x-forwarded-for"),
+    realIp: request.headers.get("x-real-ip"),
+    trust,
+  });
+  const verdict = limiter.take(caller.key);
   if (!verdict.allowed) {
     const retryAfterSeconds = Math.max(1, Math.ceil(verdict.retryAfterMs / 1000));
     return answer({ status: "too-many-requests", retryAfterSeconds }, 429, { "retry-after": String(retryAfterSeconds) });
   }
 
-  const body = await readBoundedBody(request);
-  if (!body.ok) {
-    return body.reason === "too-large"
-      ? answer({ status: "too-large" }, 413)
-      : answer({ status: "invalid", reason: "contact:not-an-object" }, 400);
-  }
+  const release = gate.enter();
+  if (release === null) return answer({ status: "at-capacity", retryAfterSeconds: 1 }, 503, { "retry-after": "1" });
 
-  let parsed: unknown;
   try {
-    parsed = JSON.parse(body.text) as unknown;
-  } catch {
-    return answer({ status: "invalid", reason: "contact:not-an-object" }, 400);
-  }
+    const body = await readUnoRequestText({
+      body: request.body,
+      declaredLength: readUnoDeclaredLength(request.headers.get("content-length")),
+      signal: request.signal,
+    });
+    if (!body.ok) {
+      // Each refusal is answered as itself: a body we never finished reading is not a malformed submission, and saying so
+      // would invite a client to retry a request the server deliberately abandoned.
+      if (body.reason === "too-large") return answer({ status: "too-large" }, 413);
+      if (body.reason === "timeout") return answer({ status: "request-timeout" }, 408);
+      if (body.reason === "aborted") return answer({ status: "request-aborted" }, 408);
+      return answer({ status: "invalid", reason: "contact:not-an-object" }, 400);
+    }
 
-  // Everything past this line is the use case's decision: this handler has no authority of its own to give.
-  return answerFor(await submitUnoServingContactEnquiry({ host, payload: parsed }));
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(body.text) as unknown;
+    } catch {
+      return answer({ status: "invalid", reason: "contact:not-an-object" }, 400);
+    }
+
+    // Everything past this line is the use case's decision: this handler has no authority of its own to give.
+    return answerFor(await submitUnoServingContactEnquiry({ host, payload: parsed }));
+  } finally {
+    // One release path, idempotent, whatever happened above — a slot is never leaked by a throw, a timeout or a refusal.
+    release();
+  }
 }
 
 /** Every other method is refused by name, with the one method this endpoint implements. */

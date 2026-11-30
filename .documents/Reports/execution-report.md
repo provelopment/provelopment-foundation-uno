@@ -50,6 +50,63 @@ evidenced by the push, the green CI at that head, the documented Git-integration
 not by a deployment API read.
 
 
+## Migration C3 — request integrity, bounded handling, abuse protection and attempt identity
+
+**Outcome.** The contact boundary now establishes its own integrity before it reads a byte, bounds every resource it touches,
+refuses to present process-local limits as distributed protection, and names each authorised attempt with an opaque
+identifier instead of a hash of what the visitor wrote. Delivery remains off; nothing was transmitted.
+
+**Request integrity is one pure module.** `src/core/contact/uno-request-integrity.ts` answers four questions and nothing else.
+The media type is compared **exactly** — `application/json`, optionally `charset=utf-8` — so `application/jsonp`,
+`application/json-patch+json`, `application/ld+json` and `charset=latin1` are refused instead of being decoded as JSON. Trust is
+*derived from the deployment*: `VERCEL=1`, or an operator's explicit `UNO_TRUST_FORWARDED_HEADERS=1`, and otherwise **no
+forwarded header is read for identity at all**. That last clause is the security fix: previously a client could rotate
+`x-forwarded-for` to obtain a fresh bucket per request, so the limiter was optional in practice. The `Origin` must parse, be
+http(s) and name the host the request actually arrived on; `Origin: null` is refused.
+
+**Claims cannot be confused, and `null` is not an omission.** The three routing claims are now a tagged union
+(`omitted`/`malformed`/`supplied`) rather than `string | null | "malformed"`, so a legitimate claim whose text is literally
+`malformed` can never collide with the internal marker. An explicit `"siteId": null` is a supplied claim that says nothing and is
+refused as `contact:claim-malformed`; only an absent key is an omission.
+
+**Bounded handling.** `src/core/contact/uno-request-body.ts` reads at most 8 KB and at most 5 s, refuses from a declared length
+without reading when it can, decodes strict UTF-8, and cancels plus releases the reader exactly once on every path. `408` is
+returned for a body abandoned at the deadline, `413` for an oversized one, and a disconnected caller is never processed on its
+behalf. The field contract additionally refuses unpaired surrogates (`contact:invalid-encoding`): JSON can spell them and UTF-8
+cannot carry them, so the platform would silently substitute U+FFFD between validation and transport.
+
+**Abuse and concurrency, with the scope in the type.** The limiter gained a reason (`spent` | `saturated`) and a saturation rule
+that evicts only a bucket that has fully refilled; when none is idle it refuses the unknown caller rather than manufacturing room,
+which closes the key-rotation bypass the previous eviction policy allowed. A new `createUnoContactConcurrencyGate` caps 24
+in-flight enquiries per process and refuses at the ceiling instead of queueing. `UnoAbuseLimiter.scope` is `"process"`, so no
+code — and no document — can call this distributed: N instances permit up to N× the burst and a restart starts empty. A shared
+limiter would need shared infrastructure; none was provisioned, no credential is read, and `src/core/ports/uno-abuse-limiter.ts`
+is the seam where one would report `scope: "shared"`.
+
+**Opaque attempt identity.** The FNV key derived from Site, form, route, address and message lengths is gone. Each authorised
+attempt is named by `crypto.randomUUID()` from the platform generator, minted only after every refusal and carried verbatim into
+the composition (`attemptId`) and onto the one transport attempt. Two people who write the same words — or the same lengths — are
+two attempts. A generator that fails or returns a malformed value refuses the attempt (`unavailable`) rather than inventing an
+identifier, and there is still no retry, no queue and no cross-instance exactly-once claim.
+
+**Verification.** Unit **1,715** (up from 1,681, including new suites for request integrity, the bounded reader, the concurrency
+gate and the attempt identity); architecture **47**; boundaries 123 files / 348 edges, **0 violations**; `tsc`, ESLint and
+`next build` clean. Deployment gates: published HTTP + browser **1,388**, U03 HTTP **135**, three-Site **181**, JSON slice
+**478**, consent **997**, distribution **195**, enabled states **54**, and the new `scripts/verify-u05-request-integrity.mjs`
+**33/33** — exact media types, origin decisions, both trust modes (a forged address buys nothing unproved; distinct trusted
+callers are isolated), oversized declared and streamed bodies, an interrupted body that blocks nobody and is never accepted, the
+concurrency ceiling refusing at capacity and recovering by itself, the spent and saturated limiter with retry hints, and two
+identical enquiries both accepted.
+
+**Two verified limits worth stating.** An interrupted request cannot be answered on its own connection: the HTTP layer withholds
+the response until the body it is parsing completes, so the `408` is proven at unit level (with a real stalled stream and a real
+cancellation) while the gate proves the operational consequence — no acceptance, no blocking, full recovery. And the concurrency
+ceiling is per process, like the limiter.
+
+**Remaining deficiencies.** Distributed abuse protection is still not provisioned (deliberately, and documented as such); the
+Resend adapter is untouched with delivery off; the wider enabled-state integration and final hosted pipeline coverage remain
+`C4`.
+
 ## Migration C2 — the four-field enquiry contract and its accessible localised interface
 
 **Outcome.** The approved enquiry contract is complete end to end — Name, Email, Subject, Message — declared once in the

@@ -13,8 +13,10 @@
  * its declared form reference; the enablement port reads the operator's own configuration. Publishing an address therefore
  * cannot enable a form, and enabling a form cannot publish an address.
  */
+import { randomUUID } from "node:crypto";
 import { submitUnoContactEnquiry, type UnoEnquiryResult } from "../application/submit-uno-contact-enquiry";
 import type {
+  UnoEnquiryAttemptIdentityPort,
   UnoEnquiryDeliveryPort,
   UnoEnquiryEnablement,
   UnoEnquiryEnablementPort,
@@ -94,11 +96,25 @@ const deliveryPort: UnoEnquiryDeliveryPort = {
   },
 };
 
+/**
+ * The attempt-identity adapter: the platform's own cryptographic generator (`C3`).
+ *
+ * A version-4 UUID is unpredictable, carries 122 bits of entropy, names nothing about the visitor and is safe in a header. It
+ * is minted per authorised attempt and never persisted, deduplicated or compared with another attempt: the identifier is not
+ * an exactly-once mechanism and this process makes no such claim.
+ */
+const attemptIdentityPort: UnoEnquiryAttemptIdentityPort = Object.freeze({
+  next(): string {
+    return randomUUID();
+  },
+});
+
 /** The ports this build satisfies, frozen so a caller cannot replace one at runtime. */
 const PORTS: UnoEnquiryPorts = Object.freeze({
   publication: publicationPort,
   enablement: enablementPort,
   delivery: deliveryPort,
+  attemptIdentity: attemptIdentityPort,
 });
 
 /**

@@ -50,6 +50,7 @@ export type UnoContactRefusal =
   | "contact:empty"
   | "contact:too-long"
   | "contact:control-character"
+  | "contact:invalid-encoding"
   | "contact:email-invalid"
   | "contact:honeypot-filled";
 
@@ -63,6 +64,7 @@ export const UNO_CONTACT_REFUSAL_REASONS: readonly UnoContactRefusal[] = Object.
   "contact:empty",
   "contact:too-long",
   "contact:control-character",
+  "contact:invalid-encoding",
   "contact:email-invalid",
   "contact:honeypot-filled",
 ] as const);
@@ -93,6 +95,15 @@ export type UnoContactSubmissionResult = UnoContactSubmissionAccepted | UnoConta
 
 /** C0/C1 controls and DEL. Tab and line feed are admitted inside the message only, and folded before use. */
 const CONTROL_PATTERN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/u;
+
+/**
+ * A UTF-16 code unit that is half of a surrogate pair.
+ *
+ * JSON can spell one with a `\uD800`-style escape, and a lone half cannot be encoded as UTF-8: the platform would silently
+ * substitute U+FFFD, so what was validated and what a transport carries would differ. It is refused for the same reason a
+ * control character is — one value must never mean two things.
+ */
+const UNPAIRED_SURROGATE_PATTERN = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u;
 
 /**
  * A conservative mailbox: a dot-atom local part and a dotted domain of ordinary labels. Deliberately narrower than RFC 5322,
@@ -135,6 +146,7 @@ function readText(
   const raw = source[key];
   if (typeof raw !== "string") return { ok: false, reason: "contact:not-text" };
   if (CONTROL_PATTERN.test(raw)) return { ok: false, reason: "contact:control-character" };
+  if (UNPAIRED_SURROGATE_PATTERN.test(raw)) return { ok: false, reason: "contact:invalid-encoding" };
   if (!allowLineFeeds && /[\n\r]/u.test(raw)) return { ok: false, reason: "contact:control-character" };
   const value = normalize(raw);
   if (value.length === 0) return { ok: false, reason: "contact:empty" };
