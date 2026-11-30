@@ -50,6 +50,10 @@ const ALLOWED_PROJECT_PREFIXES = Object.freeze([
   // The hosting repository's own deployment profile (`U07`): a bounded declaration the Page reads to learn the origin it is served on.
   // It is never shipped in the distributable artefact; it exists in this build because this repository is also a hosting repository.
   "deployment/uno.deploy.json",
+  // `F5`: the branding zone is the one public directory the build traces, and it must be — the image optimiser reads the authored source file at
+  // request time, so a shell that renders `/brand/<name>` cannot work from a deployment that dropped it. The prefix admits that directory exactly,
+  // never `public/` itself: nothing else an operator keeps there becomes a build input.
+  "public/brand/",
   `${CONTENT_ROOT}/`,
 ]);
 
