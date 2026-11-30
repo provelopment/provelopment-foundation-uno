@@ -9,12 +9,13 @@ import { describe, expect, it } from "vitest";
 import {
   UNO_REQUEST_INTEGRITY_LIMITS,
   UNO_SHARED_CALLER_KEY,
+  canonicalizeUnoCallerAddress,
   readUnoCallerIdentity,
   readUnoDeclaredLength,
   readUnoForwardedTrust,
   readUnoJsonMediaType,
   readUnoOrigin,
-  readUnoRequestHost,
+  readUnoRequestOrigin,
 } from "../../src/core/contact/uno-request-integrity";
 
 describe("the media type is compared exactly, never by prefix", () => {
@@ -74,39 +75,86 @@ describe("forwarded-header trust is derived from the deployment, never assumed",
   });
 });
 
-describe("the host is platform-provided only under proved trust", () => {
-  it("prefers the forwarded host on the platform, and falls back to the request's own host", () => {
-    expect(readUnoRequestHost({ urlHost: "10.0.0.7:3000", forwardedHost: "uno.example", trust: "platform" })).toBe(
-      "uno.example",
-    );
-    expect(readUnoRequestHost({ urlHost: "uno.example", forwardedHost: null, trust: "platform" })).toBe("uno.example");
-    // A forwarded value that is not a host at all is ignored rather than carried.
-    expect(readUnoRequestHost({ urlHost: "uno.example", forwardedHost: "not a host/path", trust: "platform" })).toBe(
-      "uno.example",
-    );
-    expect(readUnoRequestHost({ urlHost: "uno.example", forwardedHost: "x".repeat(300), trust: "platform" })).toBe(
-      "uno.example",
-    );
+describe("the request origin is platform-provided only under proved trust", () => {
+  it("prefers the forwarded host and scheme on the platform, and falls back to the request's own origin", () => {
+    expect(
+      readUnoRequestOrigin({
+        urlScheme: "http",
+        urlHost: "10.0.0.7:3000",
+        forwardedHost: "uno.example",
+        forwardedProto: "https",
+        trust: "platform",
+      }),
+    ).toEqual({ scheme: "https", host: "uno.example" });
+
+    // No forwarded scheme: the request's own scheme is the only evidence, and the host still stands.
+    expect(
+      readUnoRequestOrigin({
+        urlScheme: "http",
+        urlHost: "10.0.0.7:3000",
+        forwardedHost: "uno.example",
+        forwardedProto: null,
+        trust: "platform",
+      }),
+    ).toEqual({ scheme: "http", host: "uno.example" });
+
+    // A forwarded value that is not a host or not a scheme is ignored rather than carried.
+    const forged: readonly (readonly [string | null, string | null])[] = [
+      ["not a host/path", "https"],
+      ["x".repeat(300), "https"],
+      ["uno.example", "ftp"],
+      [null, "https"],
+    ];
+    for (const [forwardedHost, forwardedProto] of forged) {
+      expect(
+        readUnoRequestOrigin({
+          urlScheme: "http",
+          urlHost: "uno.example",
+          forwardedHost,
+          forwardedProto,
+          trust: "platform",
+        }),
+      ).toEqual({ scheme: "http", host: "uno.example" });
+    }
   });
 
-  it("ignores a forged forwarded host entirely without proved trust", () => {
-    expect(readUnoRequestHost({ urlHost: "uno.example", forwardedHost: "attacker.example", trust: "untrusted" })).toBe(
-      "uno.example",
-    );
-    // The attacker cannot even influence the answer by malforming it.
-    expect(readUnoRequestHost({ urlHost: "uno.example", forwardedHost: "../../etc/passwd", trust: "untrusted" })).toBe(
-      "uno.example",
-    );
+  it("ignores a forged forwarded origin entirely without proved trust", () => {
+    for (const forwardedHost of ["attacker.example", "../../etc/passwd", null]) {
+      expect(
+        readUnoRequestOrigin({
+          urlScheme: "http",
+          urlHost: "uno.example",
+          forwardedHost,
+          forwardedProto: "https",
+          trust: "untrusted",
+        }),
+        String(forwardedHost),
+      ).toEqual({ scheme: "http", host: "uno.example" });
+    }
   });
 
-  it("answers an empty host when the request's own host is unusable", () => {
-    expect(readUnoRequestHost({ urlHost: "", forwardedHost: null, trust: "untrusted" })).toBe("");
-    expect(readUnoRequestHost({ urlHost: "-bad-", forwardedHost: null, trust: "untrusted" })).toBe("");
-    expect(readUnoRequestHost({ urlHost: "a".repeat(300), forwardedHost: null, trust: "platform" })).toBe("");
+  it("answers nothing when the request's own origin is unusable", () => {
+    const unusable: readonly (readonly [string, string])[] = [
+      ["http", ""],
+      ["http", "-bad-"],
+      ["http", "a".repeat(300)],
+      ["ftp", "uno.example"],
+      ["", "uno.example"],
+    ];
+    for (const [urlScheme, urlHost] of unusable) {
+      expect(
+        readUnoRequestOrigin({
+          urlScheme,
+          urlHost,
+          forwardedHost: null,
+          forwardedProto: null,
+          trust: "untrusted",
+        }),
+        `${urlScheme}://${urlHost}`,
+      ).toBeNull();
+    }
   });
 });
-
-
 
 describe("the caller is only attributed when a trusted proxy said who it is", () => {
   it("reads the platform's own headers under proved trust", () => {
@@ -155,15 +203,19 @@ describe("the caller is only attributed when a trusted proxy said who it is", ()
   });
 });
 
-describe("origin agreement", () => {
-  it("admits an absent origin and the exact host, in any case", () => {
-    expect(readUnoOrigin({ origin: null, host: "uno.example" })).toBe("absent");
-    expect(readUnoOrigin({ origin: "https://uno.example", host: "uno.example" })).toBe("agrees");
-    expect(readUnoOrigin({ origin: "http://UNO.example", host: "uno.example" })).toBe("agrees");
-    expect(readUnoOrigin({ origin: "http://127.0.0.1:3000", host: "127.0.0.1:3000" })).toBe("agrees");
+describe("origin agreement compares the whole origin, not only its hostname", () => {
+  const request = { scheme: "https" as const, host: "uno.example" };
+
+  it("admits an absent origin and the exact scheme, host and port", () => {
+    expect(readUnoOrigin({ origin: null, request })).toBe("absent");
+    expect(readUnoOrigin({ origin: "https://uno.example", request })).toBe("agrees");
+    expect(readUnoOrigin({ origin: "https://UNO.example", request })).toBe("agrees");
+    expect(readUnoOrigin({ origin: "http://127.0.0.1:3000", request: { scheme: "http", host: "127.0.0.1:3000" } })).toBe(
+      "agrees",
+    );
   });
 
-  it("refuses a foreign host, a null origin, a non-HTTP scheme and an unparseable value", () => {
+  it("refuses a downgrade, another port, another host and everything unparseable", () => {
     for (const origin of [
       "https://attacker.example",
       "null",
@@ -172,10 +224,19 @@ describe("origin agreement", () => {
       "not a url",
       "",
       "https://uno.example.evil.test",
+      // The same hostname on another scheme and on another port is another origin.
+      "http://uno.example",
       "https://uno.example:8443",
     ]) {
-      expect(readUnoOrigin({ origin, host: "uno.example" }), origin).toBe("refused");
+      expect(readUnoOrigin({ origin, request }), origin).toBe("refused");
     }
+  });
+
+  it("accepts the loopback origin a local proof actually runs on", () => {
+    const local = { scheme: "http" as const, host: "127.0.0.1:4321" };
+    expect(readUnoOrigin({ origin: "http://127.0.0.1:4321", request: local })).toBe("agrees");
+    expect(readUnoOrigin({ origin: "http://127.0.0.1:4322", request: local })).toBe("refused");
+    expect(readUnoOrigin({ origin: "https://127.0.0.1:4321", request: local })).toBe("refused");
   });
 });
 
@@ -187,6 +248,67 @@ describe("the declared length is a hint, bounded and never authoritative", () =>
     for (const header of [null, "", "-1", "1e3", "0x10", "12.5", "1234567890123456", "abc"]) {
       expect(readUnoDeclaredLength(header as string | null), String(header)).toBeNull();
     }
+  });
+});
+
+describe("equivalent address spellings are one caller (`C4`)", () => {
+  it("canonicalises every IPv6 form of one address to the same key", () => {
+    const forms = [
+      "2001:db8::1",
+      "2001:DB8::1",
+      "2001:0db8:0000:0000:0000:0000:0000:0001",
+      "2001:db8:0:0:0:0:0:1",
+      "[2001:db8::1]",
+      "  2001:db8::1  ",
+    ];
+    const canonical = forms.map((form) => canonicalizeUnoCallerAddress(form));
+    expect(canonical).toEqual(forms.map(() => "2001:db8::1"));
+  });
+
+  it("compresses only the longest run and keeps the rest literal", () => {
+    expect(canonicalizeUnoCallerAddress("2001:0:0:1:0:0:0:1")).toBe("2001:0:0:1::1");
+    expect(canonicalizeUnoCallerAddress("fe80:0:0:0:1:0:0:1")).toBe("fe80::1:0:0:1");
+    expect(canonicalizeUnoCallerAddress("::1")).toBe("::1");
+    expect(canonicalizeUnoCallerAddress("::")).toBe("::");
+    // A single zero group is not compressed, because writing it out is shorter.
+    expect(canonicalizeUnoCallerAddress("2001:db8:1:2:3:4:5:0")).toBe("2001:db8:1:2:3:4:5:0");
+  });
+
+  it("reads an IPv4-mapped address as the IPv4 address it names", () => {
+    expect(canonicalizeUnoCallerAddress("::ffff:198.51.100.7")).toBe("198.51.100.7");
+    expect(canonicalizeUnoCallerAddress("0:0:0:0:0:ffff:198.51.100.7")).toBe("198.51.100.7");
+    expect(canonicalizeUnoCallerAddress("::ffff:c633:6407")).toBe("198.51.100.7");
+  });
+
+  it("refuses what is not an address literal this module can name", () => {
+    for (const value of [
+      "",
+      "   ",
+      "not-an-ip",
+      "999.1.1.1",
+      "198.51.100.007",
+      "2001:db8::1%eth0",
+      "2001::db8::1",
+      "2001:db8:1:2:3:4:5",
+      "2001:db8:1:2:3:4:5:6:7",
+      "2001:db8:::1",
+      "12345::1",
+      "x".repeat(80),
+      42,
+      null,
+      undefined,
+    ]) {
+      expect(canonicalizeUnoCallerAddress(value), String(value)).toBe("");
+    }
+  });
+
+  it("gives one bucket to every spelling of one caller, and none to a respelling of another", () => {
+    expect(readUnoCallerIdentity({ forwardedFor: "2001:DB8::1", realIp: null, trust: "platform" }).key).toBe(
+      readUnoCallerIdentity({ forwardedFor: "2001:db8:0:0::1", realIp: null, trust: "platform" }).key,
+    );
+    expect(readUnoCallerIdentity({ forwardedFor: "2001:db8::1", realIp: null, trust: "platform" }).key).not.toBe(
+      readUnoCallerIdentity({ forwardedFor: "2001:db8::2", realIp: null, trust: "platform" }).key,
+    );
   });
 });
 

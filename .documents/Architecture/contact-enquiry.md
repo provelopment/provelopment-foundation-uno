@@ -171,6 +171,42 @@ words — or merely the same *lengths* — share one identity. The identifier ca
 an exactly-once mechanism: there is no retry, no queue and no cross-instance delivery claim, and two identical enquiries are two
 enquiries.
 
+## The whole origin, and one name per caller (`C4`)
+
+Two residual gaps were closed at the boundary. An origin is now compared on **scheme, host and port** against the origin the request
+actually arrived on — under proved trust the forwarded host *and* `x-forwarded-proto`, otherwise the request's own URL — so
+`http://uno.example` is not `https://uno.example` and `https://uno.example:8443` is not `https://uno.example`. And caller addresses are
+**canonicalised** before they become a bucket key: `2001:DB8:0:0:0:0:0:1`, `2001:db8::1` and `[2001:db8::1]` are one caller, an
+IPv4-mapped `::ffff:192.0.2.9` is `192.0.2.9`, and a zone identifier, a leading-zero octet or any other unnameable shape is refused
+rather than keyed. A limiter keyed on text is a limiter a client can spell its way around.
+
+Cleanup after a refusal is bounded too. Cancelling a stream is a courtesy to the producer, not a precondition for answering: a
+stream that ignores `cancel` is abandoned after `cleanupMs` instead of awaited, so a client cannot extend the read deadline — or hold
+its concurrency slot — by refusing to finish.
+
+## One closed vocabulary, and an operator report that cannot leak (`C4`)
+
+`src/core/contact/uno-contact-answers.ts` is the complete list of answers the endpoint can give, with the HTTP status and one sentence
+each. The route is typed against it, so the vocabulary a client can receive and the vocabulary an operator is told about cannot drift.
+
+`pnpm report:contact` prints that vocabulary, the declared bounds, and this installation's *state*: whether forwarded headers are
+trusted and why, which Site and Page the form is enabled for, which transport is selected and whether it transmits, whether the private
+policy is usable, and the in-flight ceiling — then answers the only question an operator actually has, "would a form be presented".
+It names no recipient, sender, token, URL or caller address, by construction and by test, and it opens no socket.
+
+## The lifecycle, proven end to end (`C4`)
+
+`scripts/verify-u05-enabled-states.mjs` now walks the whole SIMPLE transaction through the real build and real Chromium: delivery off;
+the authorised four-field form; offline acceptance that says nothing was sent; invalid fields and unauthorised claims; a form placed on
+another Page and a form enabled for another *Site* (the revoked case); an unusable policy; a **refusal** and an **ambiguous** outcome
+through deterministic loopback transports, where the receiver also proves that two identical submissions carried two different attempt
+identifiers; the read deadline with an interrupted body; the abuse limit; and the in-flight ceiling refusing at capacity and recovering by
+itself. Every byte it installs is restored and asserted identical.
+
+Both that gate and the request-integrity gate are executed by the hosted pipeline on both operating systems, and
+`tests/deployment/u05-lifecycle-contract.test.mjs` fails if either stops being executed, becomes conditional, loses one of its
+assertions, transmits, or stops restoring what it installs.
+
 ## Private delivery is independent, and single
 
 Nothing on the enquiry path reads a public contact fact: the publication port returns only the Page identity and its declared

@@ -50,6 +50,58 @@ evidenced by the push, the green CI at that head, the documented Git-integration
 not by a deployment API read.
 
 
+## Migration C4 — enabled-state integration and permanent verification
+
+**Outcome.** Connect SIMPLE is complete and continuously verified: the request boundary now compares a whole origin and names one
+caller per address, the complete enquiry lifecycle is exercised through the real production build and real Chromium, and both
+proofs run on every change on both hosted operating systems instead of by hand. Delivery remains off; nothing was transmitted.
+
+**Residual request-security gaps, closed.** An `Origin` is compared on **scheme, host and port** against the origin the request
+actually arrived on — the forwarded host and `x-forwarded-proto` under proved trust, the request's own URL otherwise — so a downgrade
+or another port is another origin and is refused. Caller addresses are **canonicalised** before they key a bucket: every correct
+spelling of one IPv6 address is one caller, an IPv4-mapped address is the IPv4 address it names, and a zone identifier or a
+leading-zero octet is refused rather than keyed, so a client can no longer spell its way into a fresh burst. Cleanup after a refusal
+is bounded: a stream that ignores `cancel` is abandoned after 250 ms rather than awaited, so neither the read deadline nor the
+concurrency slot can be extended by a producer that refuses to finish.
+
+**The lifecycle, proven through the real application.** `scripts/verify-u05-enabled-states.mjs` grew from 54 to **71** checks and now
+walks the whole transaction: delivery off; the authorised four-field form with its labels, order, identifiers, described-by wiring,
+alert summary, focus movement and per-field errors; local refusal of a malformed mailbox with no request at all; offline acceptance
+that states nothing was sent; the endpoint's own refusals (malformed mailbox, empty subject, header-injecting subject, unknown field,
+foreign form, malformed Site claim, a Page that declares no form); a form placed on another Page and a form enabled for another
+**Site** (the revoked case); an unusable private policy; a **known refusal** and an **ambiguous outcome** through deterministic
+loopback transports, where the same receiver also proves that two identical submissions carried two different attempt identifiers
+and that the identifier contains nothing the visitor wrote; the read deadline with an interrupted body that blocks nobody and is
+never accepted; the abuse limit; and the in-flight ceiling refusing at capacity and recovering by itself — all of it restored and
+digest-verified afterwards.
+
+**Permanent verification.** `.github/workflows/verify-u01.yml` now runs both contact gates on `ubuntu-24.04` and `windows-2025`
+unconditionally, runs the module-extensibility gate that had never been wired, and runs two new hermetic contract tests.
+`tests/deployment/u05-lifecycle-contract.test.mjs` reads the runners, the workflow and the manifest and fails if either gate stops
+being executed, becomes conditional, loses one of its named assertions, selects the provider transport, names a provider endpoint,
+configures a provider credential, stops restoring the presentation from its captured bytes, or starts writing the committed Page
+content. `tests/deployment/u05-diagnostics.test.mjs` runs the operator report with a synthetic installation and fails if a recipient,
+sender, domain, token or URL appears in its output.
+
+**Safe operator diagnostics.** `src/core/contact/uno-contact-answers.ts` is now the single closed vocabulary of endpoint answers, with
+the HTTP status and meaning of each, and the route is typed against it. `pnpm report:contact` prints that vocabulary, the declared
+bounds and this installation's state — forwarded-header trust and why, the Site and Page the form is enabled for, the selected
+transport and whether it transmits, the usability of the private policy, the in-flight ceiling — and then answers whether a form
+would be presented. It opens no socket, reads no request and prints no address, token or URL.
+
+**One new operator knob, bounded.** `UNO_CONTACT_MAX_IN_FLIGHT` declares the per-process in-flight ceiling within `1`..`256`
+(default 24); an unusable value falls back to the default, so a mistake can only make the endpoint stricter. The lifecycle gate
+lowers it to one to prove the refusal and the recovery deterministically.
+
+**Verification at this commit.** Unit **1,726**; architecture **47**; boundaries 124 files / 349 edges, **0 violations**; `tsc`,
+ESLint and `next build` clean. Gates: published HTTP + browser **1,388**, U03 HTTP **135**, three-Site **181**, JSON slice **478**,
+consent **997**, distribution **195**, extension **26**, enabled states **71**, request integrity **38**, lifecycle contract **2**,
+diagnostics contract **3**, trace OK, function inputs clean, readiness PASS, baseline **4**.
+
+**Remaining limitations.** Abuse protection is still **process-local** and is described that way everywhere: N concurrent instances
+permit up to N× the burst, a restart starts empty, and no shared limiter is provisioned. Delivery is off in normal production and
+distribution; the Resend and webhook adapters remain unexercised against a real provider, which is `R1`'s work.
+
 ## Migration C3 — request integrity, bounded handling, abuse protection and attempt identity
 
 **Outcome.** The contact boundary now establishes its own integrity before it reads a byte, bounds every resource it touches,

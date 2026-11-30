@@ -133,6 +133,10 @@ jobs:
         run: pnpm test:boundaries
         shell: bash
 
+      - name: Module extensibility (the bounded extension surface)
+        run: pnpm test:extension
+        shell: bash
+
       - name: Lint
         run: pnpm lint
         shell: bash
@@ -172,6 +176,38 @@ jobs:
       # that is how a published Page came to refuse its own address on the live domain while this checkout served it.
       - name: Function-input contract (packaged bundles carry what they read)
         run: node scripts/verify-u07-function-inputs.mjs --self-test && node scripts/verify-u07-function-inputs.mjs
+        shell: bash
+
+      # Blocking contact request-integrity gate (`C4`). It serves the REAL production output on loopback with the
+      # non-transmitting offline transport and drives the endpoint through `fetch` and raw sockets: the exact JSON media
+      # type, an origin compared on scheme, host and port, both forwarded-header trust modes, caller canonicalisation,
+      # declared and streamed body bounds, interrupted bodies, and the in-flight ceiling refusing and recovering. No
+      # provider, no credential and no transmission is involved.
+      - name: Contact request integrity (media type, origin, trust, bounds, capacity)
+        run: pnpm test:contact
+        shell: bash
+
+      # Blocking contact lifecycle gate (`C4`). It serves the same real build and drives real Chromium through the whole
+      # SIMPLE lifecycle: delivery off, the authorized four-field form, offline acceptance, invalid submissions and
+      # unauthorized claims, a revoked Page and Site placement, an unusable delivery policy, a known refusal and an
+      # ambiguous outcome through deterministic loopback transports, the read deadline, the abuse limit and the
+      # concurrency ceiling — then restores every byte it touched and asserts it identical.
+      - name: Contact lifecycle (enabled states, refused and ambiguous transports, real Chromium)
+        run: pnpm test:contact:states
+        shell: bash
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: .temp/uno-u03-browsers
+
+      # Hermetic guard for the two gates above and this workflow: it fails if either gate stops being executed on both
+      # hosts, becomes conditional, loses an assertion, transmits, or stops restoring what it installs.
+      - name: Contact lifecycle contract (mutation-sensitive)
+        run: node --test tests/deployment/u05-lifecycle-contract.test.mjs
+        shell: bash
+
+      # The closed diagnostics an operator needs, printed from the same modules the endpoint uses and redacted by
+      # construction: no recipient, sender, token, URL or caller address can appear in it.
+      - name: Contact diagnostics report (offline, redacted)
+        run: pnpm report:contact && node --test tests/deployment/u05-diagnostics.test.mjs
         shell: bash
 
       - name: Run production HTTP (English demonstration)

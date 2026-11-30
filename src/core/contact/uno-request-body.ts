@@ -25,6 +25,13 @@ export const UNO_REQUEST_BODY_LIMITS = Object.freeze({
   readTimeoutMs: 5_000,
   /** How many chunks are retained before the reader gives up on a fragmented body. */
   chunks: 512,
+  /**
+   * How long a refusal may wait for a stream to finish cancelling.
+   *
+   * Cancelling a web stream is a courtesy to the producer, not a precondition for answering the request: a stream that never
+   * settles must not extend the read deadline or keep the caller's concurrency slot, so cleanup is bounded and abandoned.
+   */
+  cleanupMs: 250,
 });
 
 /** One closed answer: the text, or the single reason it was refused. */
@@ -47,6 +54,23 @@ function deadline(ms: number): { readonly promise: Promise<never>; readonly canc
       if (timer !== undefined) clearTimeout(timer);
     },
   };
+}
+
+/**
+ * Wait for `work`, but never longer than `ms`.
+ *
+ * Used for cancellation only. A producer that ignores `cancel` would otherwise hold the request open after its deadline had
+ * already passed, which is exactly the unbounded resource this module exists to prevent; the work is abandoned instead of
+ * awaited, and the rejection is swallowed because it can no longer change the answer.
+ */
+async function settleWithin(work: Promise<unknown> | undefined, ms: number): Promise<void> {
+  if (work === undefined) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, ms);
+  });
+  await Promise.race([work.then(() => undefined, () => undefined), limit]);
+  if (timer !== undefined) clearTimeout(timer);
 }
 
 /**
@@ -100,10 +124,14 @@ export async function readUnoRequestText(input: {
   } finally {
     timer.cancel();
     input.signal?.removeEventListener("abort", onAbort);
-    // Exactly one release path: cancel the stream we no longer want and drop the lock we took. Both are idempotent here
-    // because a cancelled reader refuses further reads rather than throwing into a caller.
-    await reader.cancel().catch(() => undefined);
-    reader.releaseLock();
+    // Exactly one release path, and it is bounded: cancel the stream we no longer want, drop the lock we took, and never wait
+    // longer than `cleanupMs` for either. A producer that ignores cancellation is abandoned rather than trusted to finish.
+    await settleWithin(reader.cancel(), UNO_REQUEST_BODY_LIMITS.cleanupMs);
+    try {
+      reader.releaseLock();
+    } catch {
+      // A stream already cancelled and released is exactly the state this wants; there is nothing to repair.
+    }
   }
 
   // A caller that went away while its bytes were arriving is gone: the submission is not processed on its behalf.

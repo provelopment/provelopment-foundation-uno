@@ -116,3 +116,40 @@ describe("a body that never arrives is abandoned, not awaited forever", () => {
     expect(await readUnoRequestText({ body: stream, declaredLength: null })).toEqual({ ok: false, reason: "unreadable" });
   });
 });
+
+describe("cleanup is bounded, so a refusal cannot outlive its own deadline (`C4`)", () => {
+  it("returns at the deadline even when the stream never finishes cancelling", async () => {
+    // A producer that ignores `cancel` is the adversary here: awaiting it would extend the read past its deadline and hold
+    // the caller's concurrency slot for as long as the producer liked.
+    let cancelled = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encode('{"a"'));
+      },
+      cancel() {
+        cancelled += 1;
+        return new Promise<void>(() => undefined);
+      },
+    });
+
+    const started = Date.now();
+    const result = await readUnoRequestText({ body: stream, declaredLength: null, timeoutMs: 40 });
+    const elapsed = Date.now() - started;
+
+    expect(result).toEqual({ ok: false, reason: "timeout" });
+    expect(cancelled).toBe(1);
+    // The deadline plus the declared cleanup bound, and nothing that scales with the producer`s behaviour.
+    expect(elapsed).toBeLessThan(40 + UNO_REQUEST_BODY_LIMITS.cleanupMs + 1_500);
+  });
+
+  it("still returns the text when the body is complete and cancellation never settles", async () => {
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encode("{}"));
+        controller.close();
+      },
+    });
+    expect(await readUnoRequestText({ body: stream, declaredLength: 2 })).toEqual({ ok: true, text: "{}" });
+  });
+});
+

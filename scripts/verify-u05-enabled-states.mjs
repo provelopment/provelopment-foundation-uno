@@ -23,7 +23,7 @@ import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { createServer as createNetServer } from "node:net";
+import { connect, createServer as createNetServer } from "node:net";
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -229,6 +229,51 @@ async function waitForAnalytics(port, expected) {
     await delay(100);
   }
   return (await stats(port)).analytics;
+}
+
+/**
+ * A raw request whose body is never finished, so the only thing that can end it is the read deadline.
+ *
+ * `fetch` cannot express this: it always completes the body it declared. The socket deliberately sends headers and half the
+ * bytes, then waits — which is the shape of a client that opens a submission and stalls.
+ */
+function stalledRequest(port, { body = { page: PAGE_PATH }, timeoutMs = 9000, headers = {} } = {}) {
+  return new Promise((done) => {
+    const socket = connect(port, HOST);
+    const parts = [];
+    let settled = false;
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      try {
+        socket.destroy();
+      } catch {
+        // Already gone.
+      }
+      done(value);
+    };
+    socket.setEncoding("utf8");
+    socket.on("data", (chunk) => parts.push(chunk));
+    socket.on("error", () => finish({ text: parts.join(""), closed: true }));
+    socket.on("close", () => finish({ text: parts.join(""), closed: true }));
+    const timer = setTimeout(() => finish({ text: parts.join(""), timedOut: true }), timeoutMs);
+    socket.on("close", () => clearTimeout(timer));
+    socket.on("connect", () => {
+      const text = JSON.stringify(body);
+      const extra = Object.entries(headers)
+        .map(([name, value]) => `${name}: ${value}` + "\r\n")
+        .join("");
+      socket.write(
+        `POST /api/contact HTTP/1.1` + "\r\n" +
+          `Host: ${HOST}:${port}` + "\r\n" +
+          `content-type: application/json` + "\r\n" +
+          `content-length: ${text.length}` + "\r\n" +
+          extra +
+          `connection: keep-alive` + "\r\n" + "\r\n" +
+          text.slice(0, Math.floor(text.length / 2)),
+      );
+    });
+  });
 }
 
 /** One Page view in the shipped state: delivery off, and the interface still truthful. */
@@ -596,6 +641,77 @@ async function runForeignPlacement(browser, report, env) {
   }
 }
 
+/**
+ * A deterministic transport receiver for the webhook adapter (`C4`).
+ *
+ * `reject` answers `500` to every delivery, which the adapter reports as `provider-rejected` and the endpoint as a refusal;
+ * `silent` accepts the request and never answers, which the adapter reports as a timeout and the endpoint as ambiguous. Neither
+ * is a provider, neither leaves this machine, and both are the documented `UNO_CONTACT_WEBHOOK_TEST_LOOPBACK` seam.
+ */
+function startTransportReceiver(mode) {
+  const deliveries = [];
+  const server = createServer((request, response) => {
+    const chunks = [];
+    request.on("data", (chunk) => chunks.push(chunk));
+    request.on("end", () => {
+      deliveries.push({ method: request.method, body: Buffer.concat(chunks).toString("utf8") });
+      if (mode === "reject") {
+        response.writeHead(500, { "content-type": "text/plain" });
+        response.end("refused by the deterministic receiver");
+        return;
+      }
+      // `silent`: hold the exchange open until the adapter`s own deadline expires.
+    });
+    request.on("error", () => undefined);
+  });
+  return new Promise((done, fail) => {
+    server.once("error", fail);
+    server.listen(0, HOST, () => {
+      const address = server.address();
+      const port = typeof address === "object" && address !== null ? address.port : 0;
+      done({ server, port, deliveries });
+    });
+  });
+}
+
+/** The operator configuration for the webhook transport, which the selector picks up when no other transport is named. */
+function webhookEnv(port, extra = {}) {
+  return enabledEnv({
+    // An empty selector is no selector, so the pre-existing webhook configuration is what answers.
+    UNO_CONTACT_TRANSPORT: "",
+    UNO_CONTACT_WEBHOOK_URL: `http://${HOST}:${port}/deliver`,
+    UNO_CONTACT_WEBHOOK_HOSTS: HOST,
+    UNO_CONTACT_WEBHOOK_TEST_LOOPBACK: "1",
+    ...extra,
+  });
+}
+
+/** Wait until the status region reports a settled outcome rather than the sending state.
+ *
+ * The transport under test may answer slowly on purpose — the silent receiver only ends at its own deadline — so "the visitor
+ * was told" is only meaningful once the endpoint has answered.
+ */
+async function waitForSettledOutcome(page, timeoutMs = 15000) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const status = await statusOf(page);
+    if (status.outcome !== "" && status.outcome !== "sending" && status.outcome !== "idle") return status;
+    if (Date.now() > deadline) return status;
+    await delay(100);
+  }
+}
+
+/** Submit through the live form and report the outcome the visitor was shown. */
+async function submitThroughForm(page) {
+  await page.waitForSelector(".uno-contact-form", { timeout: 15000 });
+  await page.fill(`#uno-contact-form-${FORM_REF}-name`, "Ada Lovelace");
+  await page.fill(`#uno-contact-form-${FORM_REF}-email`, "ada@example.com");
+  await page.fill(`#uno-contact-form-${FORM_REF}-subject`, "A transport outcome");
+  await page.fill(`#uno-contact-form-${FORM_REF}-message`, "A synthetic message used to prove one transport outcome.");
+  await page.click(".uno-contact-submit");
+  return waitForSettledOutcome(page);
+}
+
 /** The bounded limiter refuses the sixth rapid submission from one caller. */
 async function runLimiter(report, env) {
   const server = await startServer(env);
@@ -624,6 +740,241 @@ async function runLimiter(report, env) {
     );
   } finally {
     server.stop();
+  }
+}
+
+/**
+ * A declaration that names another Site is a declaration this Site cannot use (`C4`).
+ *
+ * This is the revoked case: the Page still declares its form, and the operator still enabled one, but the enablement names a
+ * different Site — so nothing is presented here, and the endpoint refuses the same claim the hidden form could not make.
+ */
+async function runForeignSite(browser, report, env) {
+  const server = await startServer(env);
+  try {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    const record = watch(page, server.base);
+    await page.goto(`${server.base}${PAGE_PATH}`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".uno-json-contact", { timeout: 15000 });
+    report.check("U05_REVOKED a form enabled for another Site is not presented here", (await page.$$(".uno-contact-form")).length === 0);
+    report.check("U05_REVOKED the visitor is asked for nothing", record.api.length === 0, record.api.join(", "));
+
+    const refused = await post(server.base, {
+      name: "Ada",
+      email: "ada@example.com",
+      subject: "Revoked",
+      message: "x",
+      page: PAGE_PATH,
+      formRef: FORM_REF,
+      siteId: "main",
+    });
+    report.check(
+      "U05_REVOKED the endpoint reports the form as switched off for this Site",
+      refused.status === 409 && refused.body.status === "off" && refused.body.reason === "contact:site-disabled",
+      `${refused.status} ${JSON.stringify(refused.body)}`,
+    );
+    await context.close();
+  } finally {
+    server.stop();
+  }
+}
+
+/**
+ * The read deadline and the in-flight ceiling, against the real endpoint (`C4`).
+ *
+ * The ceiling is declared as one for this run, which is the operator knob doing exactly what it exists for: the refusal and the
+ * recovery become observable without opening two dozen sockets. One interrupted request holds the only slot until its read
+ * deadline passes, and the endpoint proves both halves — refused while the slot is held, serving again afterwards.
+ */
+async function runDeadlineAndCapacity(browser, report, env) {
+  const server = await startServer(env);
+  try {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    await page.goto(`${server.base}${PAGE_PATH}`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".uno-contact-form", { timeout: 15000 });
+
+    const stalled = stalledRequest(new URL(server.base).port, {
+      timeoutMs: 9000,
+      headers: { "x-forwarded-for": "198.51.100.90" },
+    });
+    await delay(400);
+
+    const atCapacity = await post(server.base, {
+      name: "Ada",
+      email: "ada@example.com",
+      subject: "Capacity",
+      message: "x",
+      page: PAGE_PATH,
+      formRef: FORM_REF,
+      siteId: "main",
+    });
+    report.check(
+      "U05_DEADLINE with one enquiry in flight at a declared ceiling of one, the next is refused as at capacity",
+      atCapacity.status === 503 && atCapacity.body.status === "at-capacity",
+      `${atCapacity.status} ${JSON.stringify(atCapacity.body)}`,
+    );
+
+    const interrupted = await stalled;
+    report.check(
+      "U05_DEADLINE an interrupted submission is never accepted",
+      !/HTTP\/1\.1 202/u.test(interrupted.text),
+      interrupted.text.split("\r\n")[0] ?? "no response (queued by the HTTP layer)",
+    );
+
+    // The slot is released at the deadline, so the same endpoint accepts an ordinary enquiry again.
+    let recovered = null;
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      recovered = await post(server.base, {
+        name: "Ada",
+        email: "ada@example.com",
+        subject: "Recovered",
+        message: "x",
+        page: PAGE_PATH,
+        formRef: FORM_REF,
+        siteId: "main",
+      });
+      if (recovered.status !== 503) break;
+      await delay(250);
+    }
+    report.check(
+      "U05_DEADLINE the slot is released at the deadline and the endpoint serves again by itself",
+      recovered?.status === 202,
+      `${recovered?.status} ${JSON.stringify(recovered?.body ?? {})}`,
+    );
+    await context.close();
+  } finally {
+    server.stop();
+  }
+}
+
+
+/**
+ * The deterministic transport outcomes: a known refusal, an unknown result, and the attempt identity behind both (`C4`).
+ *
+ * Nothing here is a provider and nothing leaves the machine: one loopback receiver refuses every delivery, another never
+ * answers. What the visitor sees is what the endpoint reported, and what the receiver saw is what the transport was given.
+ */
+async function runTransportOutcomes(browser, report) {
+  const rejecting = await startTransportReceiver("reject");
+  const silent = await startTransportReceiver("silent");
+  try {
+    // --- Refused: the transport answered, and the answer was no --------------------------------------------------------
+    const refusing = await startServer(webhookEnv(rejecting.port));
+    try {
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      const page = await context.newPage();
+      await page.goto(`${refusing.base}${PAGE_PATH}`, { waitUntil: "domcontentloaded" });
+      const status = await submitThroughForm(page);
+      report.check(
+        "U05_TRANSPORT a refused delivery is reported to the visitor as a refusal",
+        status.outcome === "refused" && status.text.includes("refused this message"),
+        JSON.stringify(status),
+      );
+      report.check(
+        "U05_TRANSPORT the refusal never claims the message was sent or delivered",
+        !/sent to|delivered|handed to the mail service/iu.test(status.text),
+        status.text,
+      );
+
+      // The same enquiry, twice, through the same server: two attempts, two identities.
+      const second = await submitThroughForm(page);
+      report.check(
+        "U05_TRANSPORT a second attempt is refused on its own terms rather than deduplicated",
+        second.outcome === "refused",
+        JSON.stringify(second),
+      );
+
+      const seen = rejecting.deliveries;
+      report.check(
+        "U05_TRANSPORT the transport received exactly one delivery per attempt",
+        seen.length === 2,
+        String(seen.length),
+      );
+      const ids = seen.map((delivery) => {
+        try {
+          return JSON.parse(delivery.body).page;
+        } catch {
+          return "";
+        }
+      });
+      report.check(
+        "U05_TRANSPORT each attempt carried its own opaque identifier, minted for that attempt",
+        ids.length === 2 &&
+          ids.every((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(String(id))) &&
+          ids[0] !== ids[1],
+        JSON.stringify(ids),
+      );
+      report.check(
+        "U05_TRANSPORT the attempt identifier carries nothing the visitor wrote",
+        ids.every((id) => !String(id).includes("ada") && !String(id).includes("example.com")),
+        JSON.stringify(ids),
+      );
+
+      const serverAnswer = await post(refusing.base, {
+        name: "Ada",
+        email: "ada@example.com",
+        subject: "Endpoint refusal",
+        message: "x",
+        page: PAGE_PATH,
+        formRef: FORM_REF,
+        siteId: "main",
+      });
+      report.check(
+        "U05_TRANSPORT the endpoint names a refused delivery as a refusal, without provider detail",
+        serverAnswer.status === 502 && serverAnswer.body.status === "refused" && serverAnswer.body.reason === "mail:provider-rejected",
+        `${serverAnswer.status} ${JSON.stringify(serverAnswer.body)}`,
+      );
+      await context.close();
+    } finally {
+      refusing.stop();
+    }
+
+    // --- Ambiguous: the transport never answered --------------------------------------------------------------
+    const silentServer = await startServer(webhookEnv(silent.port, { UNO_CONTACT_WEBHOOK_TIMEOUT_MS: "300" }));
+    try {
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      const page = await context.newPage();
+      await page.goto(`${silentServer.base}${PAGE_PATH}`, { waitUntil: "domcontentloaded" });
+      const status = await submitThroughForm(page);
+      report.check(
+        "U05_TRANSPORT an unanswered delivery is reported as an unknown result, never as success",
+        status.outcome === "ambiguous" && status.text.includes("unknown"),
+        JSON.stringify(status),
+      );
+      report.check(
+        "U05_TRANSPORT the ambiguous outcome tells the visitor the message may not have been sent",
+        /may not have been sent/iu.test(status.text),
+        status.text,
+      );
+
+      const answer = await post(silentServer.base, {
+        name: "Ada",
+        email: "ada@example.com",
+        subject: "Endpoint ambiguity",
+        message: "x",
+        page: PAGE_PATH,
+        formRef: FORM_REF,
+        siteId: "main",
+      });
+      report.check(
+        "U05_TRANSPORT the endpoint answers a timeout as ambiguous, and never retries it",
+        answer.status === 504 && answer.body.status === "ambiguous" && answer.body.reason === "mail:timeout",
+        `${answer.status} ${JSON.stringify(answer.body)}`,
+      );
+      report.check(
+        "U05_TRANSPORT the ambiguous attempt is attempted exactly once",
+        silent.deliveries.length === 2,
+        String(silent.deliveries.length),
+      );
+      await context.close();
+    } finally {
+      silentServer.stop();
+    }
+  } finally {
+    rejecting.server.close();
+    silent.server.close();
   }
 }
 
@@ -736,7 +1087,10 @@ async function main() {
     await runEnabledState(browser, report, enabledEnv());
     await runUnavailablePolicy(browser, report, enabledEnv({ UNO_CONTACT_RECIPIENT: "", UNO_CONTACT_SENDER: "" }));
     await runForeignPlacement(browser, report, enabledEnv({ UNO_CONTACT_FORM_PAGE: "components" }));
+    await runForeignSite(browser, report, enabledEnv({ UNO_CONTACT_FORM_SITE: "foundation/other" }));
     await runLimiter(report, enabledEnv());
+    await runDeadlineAndCapacity(browser, report, enabledEnv({ UNO_CONTACT_MAX_IN_FLIGHT: "1" }));
+    await runTransportOutcomes(browser, report);
     await runAnalytics(
       browser,
       report,

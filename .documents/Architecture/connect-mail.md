@@ -83,7 +83,8 @@ Copy `deployment/uno.env.example` and fill it in a secret store. The names are e
 | `UNO_CONTACT_FORM_ENABLED` | `1`/`true` to allow a form at all |
 | `UNO_CONTACT_FORM_SITE` | the exact `facetId/siteId` the form may serve |
 | `UNO_CONTACT_FORM_PAGE` | the exact Page id whose declared form may submit |
-| `UNO_TRUST_FORWARDED_HEADERS` | `1` only when the proxy in front of this process **overwrites** `x-forwarded-host`, `x-forwarded-for` and `x-real-ip` |
+| `UNO_TRUST_FORWARDED_HEADERS` | `1` only when the proxy in front of this process **overwrites** `x-forwarded-host`, `x-forwarded-proto`, `x-forwarded-for` and `x-real-ip` |
+| `UNO_CONTACT_MAX_IN_FLIGHT` | how many enquiries may be in flight in one process: `1`..`256`, default `24` |
 
 The adapter refuses a delivery when any of these is missing, malformed, or names a sender outside the listed
 domains. It refuses rather than falling back.
@@ -97,7 +98,16 @@ and every caller shares one limiter bucket — the safe answer, because otherwis
 
 Rate limiting is **per process**: five submissions per caller per minute in this instance, and a deployment of N concurrent
 instances permits up to N times that. A restart starts empty. Nothing in this build is a distributed limiter, and no response
-claims to be. The per-process ceiling of 24 in-flight enquiries is likewise local.
+claims to be. The per-process ceiling of 24 in-flight enquiries is likewise local. It may be lowered with `UNO_CONTACT_MAX_IN_FLIGHT` — a
+value outside `1`..`256` falls back to the default, so a mistake can only make it stricter — and a verification gate lowers it to
+one so that the refusal and the recovery are observable without opening two dozen sockets.
+
+## Reading the configuration without a request (`C4`)
+
+`pnpm report:contact` prints the endpoint's closed answer vocabulary, its declared bounds, and this installation's state — whether
+forwarded headers are trusted and why, which Site and Page the form is enabled for, which transport is selected and whether it
+transmits, whether the private policy is usable — and then says whether a form would be presented. Run it with the same environment
+the server runs with. It prints no recipient, sender, token, URL or caller address, and it sends nothing.
 
 ## Behaviour an operator can rely on
 

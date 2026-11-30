@@ -241,6 +241,7 @@ export const CORE_AUTHORED_FILES = Object.freeze([
   'src/core/analytics/uno-analytics.ts',
   'src/core/assets/uno-owned-media.ts',
   'src/core/contact/uno-contact-address.ts',
+  'src/core/contact/uno-contact-answers.ts',
   'src/core/contact/uno-contact-authorization.ts',
   'src/core/contact/uno-contact-concurrency.ts',
   'src/core/contact/uno-contact-copy.ts',

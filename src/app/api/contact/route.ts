@@ -29,9 +29,14 @@ import {
   readUnoForwardedTrust,
   readUnoJsonMediaType,
   readUnoOrigin,
-  readUnoRequestHost,
+  readUnoRequestOrigin,
 } from "../../../core/contact/uno-request-integrity";
-import { createUnoContactConcurrencyGate } from "../../../core/contact/uno-contact-concurrency";
+import {
+  createUnoContactConcurrencyGate,
+  readUnoContactConcurrencyCeiling,
+} from "../../../core/contact/uno-contact-concurrency";
+import { UNO_CONTACT_ANSWERS } from "../../../core/contact/uno-contact-answers";
+import type { UnoContactAnswer } from "../../../core/contact/uno-contact-answers";
 import { createUnoContactRateLimiter } from "../../../core/contact/uno-contact-rate-limit";
 import type { UnoAbuseLimiter } from "../../../core/ports/uno-abuse-limiter";
 import { submitUnoServingContactEnquiry } from "../../../config/uno-contact-enquiry";
@@ -50,10 +55,15 @@ export const runtime = "nodejs";
  */
 const limiter: UnoAbuseLimiter = Object.freeze({ scope: "process" as const, take: createUnoContactRateLimiter() });
 
-/** One bounded in-flight ceiling for this process, so slow clients cannot hold unbounded bodies and sockets. */
-const gate = createUnoContactConcurrencyGate();
+/**
+ * One bounded in-flight ceiling for this process, so slow clients cannot hold unbounded bodies and sockets.
+ *
+ * The ceiling is read once, from the operator's declaration, and clamped: a value that cannot be parsed or that exceeds the
+ * maximum falls back to the default, so a misconfiguration can only make this stricter.
+ */
+const gate = createUnoContactConcurrencyGate(readUnoContactConcurrencyCeiling(process.env));
 
-/** The closed response vocabulary of the endpoint. */
+/** The closed response vocabulary of the endpoint, typed against `uno-contact-answers.ts` so the two cannot drift. */
 type UnoContactResponse =
   | { readonly status: "accepted" }
   | { readonly status: "accepted-not-sent" }
@@ -70,6 +80,10 @@ type UnoContactResponse =
   | { readonly status: "request-aborted" }
   | { readonly status: "at-capacity"; readonly retryAfterSeconds: number }
   | { readonly status: "method-not-allowed" };
+
+/** A compile-time guard: every answer this handler can emit is in the shared closed list. */
+const ANSWERS: readonly UnoContactAnswer[] = UNO_CONTACT_ANSWERS;
+void ANSWERS;
 
 /** Emit one closed JSON answer, never cached and never echoed. */
 function answer(body: UnoContactResponse, status: number, extra: Record<string, string> = {}): Response {
@@ -121,20 +135,23 @@ export async function POST(request: Request): Promise<Response> {
   if (!mediaType.accepted) return answer({ status: "unsupported-media-type" }, 415);
 
   const { trust } = readUnoForwardedTrust(process.env);
-  let urlHost = "";
+  let url: URL | null = null;
   try {
-    urlHost = new URL(request.url).host;
+    url = new URL(request.url);
   } catch {
-    urlHost = "";
+    url = null;
   }
-  const host = readUnoRequestHost({
-    urlHost,
+  const origin = readUnoRequestOrigin({
+    urlScheme: url?.protocol.replace(":", "") ?? "",
+    urlHost: url?.host ?? "",
     forwardedHost: request.headers.get("x-forwarded-host"),
+    forwardedProto: request.headers.get("x-forwarded-proto"),
     trust,
   });
-  if (host.length === 0) return answer({ status: "unauthorized", reason: "contact:publication-unproven" }, 403);
+  if (origin === null) return answer({ status: "unauthorized", reason: "contact:publication-unproven" }, 403);
+  const host = origin.host;
 
-  if (readUnoOrigin({ origin: request.headers.get("origin"), host }) === "refused") {
+  if (readUnoOrigin({ origin: request.headers.get("origin"), request: origin }) === "refused") {
     return answer({ status: "unauthorized", reason: "contact:origin-refused" }, 403);
   }
 

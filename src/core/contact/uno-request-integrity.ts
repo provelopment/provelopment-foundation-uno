@@ -108,24 +108,43 @@ function firstForwardedEntry(header: string | null): string {
   return first.length <= UNO_REQUEST_INTEGRITY_LIMITS.hostChars ? first : "";
 }
 
+/** The origin a request actually arrived on: the scheme, the host, and the port the host carries. */
+export interface UnoRequestOrigin {
+  readonly scheme: "http" | "https";
+  /** `host` and `port` together, exactly as a URL spells them (`uno.example`, `127.0.0.1:3000`). */
+  readonly host: string;
+}
+
+/** Read one forwarded scheme, bounded to the two this endpoint can mean. */
+function forwardedScheme(header: string | null): "http" | "https" | null {
+  const entry = firstForwardedEntry(header).toLowerCase();
+  return entry === "http" || entry === "https" ? entry : null;
+}
+
 /**
- * The host this request actually arrived for.
+ * The origin this request actually arrived on.
  *
- * With proved trust the platform's forwarded host wins and the internal address is only a fallback; without it the request's
- * own URL host is the only evidence, and the forwarded header is not read at all — a forged one has no effect because it is
- * never consulted.
+ * With proved trust the platform's own forwarded host and scheme win, and the request's URL is only a fallback; without trust
+ * the forwarded headers are not read at all, so a forged one has no effect because it is never consulted. The port is part of
+ * `host`, so `https://uno.example` and `https://uno.example:8443` are different origins and are compared as such.
  */
-export function readUnoRequestHost(input: {
+export function readUnoRequestOrigin(input: {
+  readonly urlScheme: string;
   readonly urlHost: string;
   readonly forwardedHost: string | null;
+  readonly forwardedProto: string | null;
   readonly trust: UnoForwardedTrust;
-}): string {
+}): UnoRequestOrigin | null {
   const urlHost = typeof input.urlHost === "string" ? input.urlHost.trim() : "";
+  const ownScheme = input.urlScheme === "http" || input.urlScheme === "https" ? input.urlScheme : null;
+
   if (input.trust === "platform") {
     const forwarded = firstForwardedEntry(input.forwardedHost);
-    if (isHostShaped(forwarded)) return forwarded;
+    const scheme = forwardedScheme(input.forwardedProto) ?? ownScheme;
+    if (isHostShaped(forwarded) && scheme !== null) return Object.freeze({ scheme, host: forwarded });
   }
-  return isHostShaped(urlHost) ? urlHost : "";
+
+  return isHostShaped(urlHost) && ownScheme !== null ? Object.freeze({ scheme: ownScheme, host: urlHost }) : null;
 }
 
 
@@ -133,13 +152,17 @@ export function readUnoRequestHost(input: {
 export type UnoOriginVerdict = "absent" | "agrees" | "refused";
 
 /**
- * Compare the `Origin` header with the host the request arrived on.
+ * Compare the `Origin` header with the origin the request actually arrived on.
  *
- * An absent origin is admitted: a non-browser client legitimately sends none, and the only effect of this endpoint is one
- * message to the Site's own operator-configured recipient. A *present* origin must parse, must be http or https, and must
- * name this exact host; `Origin: null`, a foreign host and an unparseable value are all refused.
+ * An absent origin is admitted: a non-browser client legitimately sends none, and the only effect of this endpoint is one message
+ * to the Site's own operator-configured recipient. A *present* origin must parse, and must name the same **scheme, host and
+ * port** — a downgrade from `https` to `http`, a different port, a foreign host, `Origin: null` and an unparseable value are all
+ * refused, because an origin that merely shares a hostname is a different origin.
  */
-export function readUnoOrigin(input: { readonly origin: string | null; readonly host: string }): UnoOriginVerdict {
+export function readUnoOrigin(input: {
+  readonly origin: string | null;
+  readonly request: UnoRequestOrigin;
+}): UnoOriginVerdict {
   if (input.origin === null) return "absent";
   if (typeof input.origin !== "string" || input.origin.length === 0) return "refused";
   let parsed: URL;
@@ -149,16 +172,14 @@ export function readUnoOrigin(input: { readonly origin: string | null; readonly 
     return "refused";
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "refused";
-  if (input.host.length === 0) return "refused";
-  return parsed.host.toLowerCase() === input.host.toLowerCase() ? "agrees" : "refused";
+  if (input.request.host.length === 0) return "refused";
+  if (parsed.protocol !== `${input.request.scheme}:`) return "refused";
+  return parsed.host.toLowerCase() === input.request.host.toLowerCase() ? "agrees" : "refused";
 }
 
-/** An IPv4 literal, an IPv6 literal, or nothing: the only shapes a caller identifier may take. */
+/** An IPv4 literal in its one canonical form: four octets, no leading zeros. */
 const IPV4_PATTERN =
   /^(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?:\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}$/u;
-// An IPv6 literal must carry at least one colon and at least one hex digit; without that requirement a dotted
-// string such as `999.1.1.1` would pass as one, and a malformed forwarded value would become a bucket key.
-const IPV6_PATTERN = /^(?=.*:)(?=.*[0-9A-Fa-f])[0-9A-Fa-f:.]{2,45}$/u;
 
 /** The caller key used when no trustworthy identifier exists: one shared bucket for every unattributable request. */
 export const UNO_SHARED_CALLER_KEY = "unidentified";
@@ -178,16 +199,104 @@ function firstAddress(header: string | null): string {
   if (typeof header !== "string") return "";
   const entries = header.split(",").slice(0, UNO_REQUEST_INTEGRITY_LIMITS.forwardedEntries);
   for (const entry of entries) {
-    const candidate = entry.trim().replace(/^\[|\]$/gu, "");
+    const candidate = entry.trim();
     if (candidate.length === 0 || candidate.length > UNO_REQUEST_INTEGRITY_LIMITS.callerChars) continue;
-    if (IPV4_PATTERN.test(candidate) || IPV6_PATTERN.test(candidate)) return candidate;
+    const canonical = canonicalizeUnoCallerAddress(candidate);
+    if (canonical.length > 0) return canonical;
   }
   return "";
 }
 
-/** True when `value` is an address literal this module is willing to key a bucket on. */
-function isAddressLiteral(value: string): boolean {
-  return value.length > 0 && value.length <= UNO_REQUEST_INTEGRITY_LIMITS.callerChars && (IPV4_PATTERN.test(value) || IPV6_PATTERN.test(value));
+/** One 16-bit group of an IPv6 address, or `null` when the text is not one. */
+function readGroup(value: string): number | null {
+  if (!/^[0-9A-Fa-f]{1,4}$/u.test(value)) return null;
+  return Number.parseInt(value, 16);
+}
+
+/** Serialise eight groups the way RFC 5952 writes them: lowercase, no leading zeros, one longest zero run compressed. */
+function serializeGroups(groups: readonly number[]): string {
+  let bestStart = -1;
+  let bestLength = 0;
+  for (let index = 0; index < groups.length; index += 1) {
+    if (groups[index] !== 0) continue;
+    let run = 0;
+    while (index + run < groups.length && groups[index + run] === 0) run += 1;
+    if (run > bestLength && run >= 2) {
+      bestStart = index;
+      bestLength = run;
+    }
+    index += run - 1;
+  }
+  const written = groups.map((group) => group.toString(16));
+  if (bestStart < 0) return written.join(":");
+  return `${written.slice(0, bestStart).join(":")}::${written.slice(bestStart + bestLength).join(":")}`;
+}
+
+/**
+ * Canonicalise one caller address, or answer `""` when the text is not an address literal.
+ *
+ * Canonicalisation is what makes the limiter a limiter: `2001:DB8:0:0:0:0:0:1`, `2001:db8::1` and `[2001:db8::1]` are one
+ * caller, and an IPv4-mapped IPv6 address is the IPv4 address it maps — so no client can hold two buckets by respelling one
+ * address. A zone identifier, a leading-zero octet and every other shape are refused outright: an address this module cannot
+ * name is not evidence of identity.
+ */
+export function canonicalizeUnoCallerAddress(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const text = value.trim().replace(/^\[|\]$/gu, "");
+  if (text.length === 0 || text.length > UNO_REQUEST_INTEGRITY_LIMITS.callerChars) return "";
+  if (IPV4_PATTERN.test(text)) return text;
+  if (!text.includes(":")) return "";
+  // A zone identifier names an interface, not a peer, and is not part of an address literal.
+  if (text.includes("%")) return "";
+
+  // An address that ends in a dotted quad (`::ffff:198.51.100.7`) is written as two more hex groups, so one parser reads
+  // both spellings of the same address.
+  const dotted = /^(.*:)(\d{1,3}(?:\.\d{1,3}){3})$/u.exec(text);
+  let normalised = text;
+  if (dotted !== null) {
+    const quad = dotted[2] ?? "";
+    if (!IPV4_PATTERN.test(quad)) return "";
+    const octets = quad.split(".").map((octet) => Number.parseInt(octet, 10));
+    const high = ((octets[0] ?? 0) << 8) | (octets[1] ?? 0);
+    const low = ((octets[2] ?? 0) << 8) | (octets[3] ?? 0);
+    normalised = `${dotted[1] ?? ""}${high.toString(16)}:${low.toString(16)}`;
+  }
+
+  const halves = normalised.split("::");
+  if (halves.length > 2) return "";
+  const parseSide = (side: string): number[] | null => {
+    if (side.length === 0) return [];
+    const groups: number[] = [];
+    for (const part of side.split(":")) {
+      const group = readGroup(part);
+      if (group === null) return null;
+      groups.push(group);
+    }
+    return groups;
+  };
+  const head = parseSide(halves[0] ?? "");
+  const tail = halves.length === 2 ? parseSide(halves[1] ?? "") : [];
+  if (head === null || tail === null) return "";
+
+  let groups: number[];
+  if (halves.length === 2) {
+    const missing = 8 - head.length - tail.length;
+    if (missing < 1) return "";
+    groups = [...head, ...new Array<number>(missing).fill(0), ...tail];
+  } else {
+    if (head.length !== 8) return "";
+    groups = head;
+  }
+
+  // An IPv4-mapped address is the IPv4 address it names.
+  const [g0, g1, g2, g3, g4, g5, g6, g7] = groups;
+  const mapped =
+    g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0xffff
+      ? `${(g6 ?? 0) >> 8}.${(g6 ?? 0) & 0xff}.${(g7 ?? 0) >> 8}.${(g7 ?? 0) & 0xff}`
+      : null;
+  if (mapped !== null) return IPV4_PATTERN.test(mapped) ? mapped : "";
+
+  return serializeGroups(groups);
 }
 
 /**
@@ -207,8 +316,8 @@ export function readUnoCallerIdentity(input: {
   const forwarded = firstAddress(input.forwardedFor);
   if (forwarded.length > 0) return Object.freeze({ key: forwarded, identified: true, source: "forwarded-for" });
 
-  const real = typeof input.realIp === "string" ? input.realIp.trim() : "";
-  if (isAddressLiteral(real)) return Object.freeze({ key: real, identified: true, source: "real-ip" });
+  const real = canonicalizeUnoCallerAddress(input.realIp);
+  if (real.length > 0) return Object.freeze({ key: real, identified: true, source: "real-ip" });
 
   return Object.freeze({ key: UNO_SHARED_CALLER_KEY, identified: false, source: "shared" });
 }

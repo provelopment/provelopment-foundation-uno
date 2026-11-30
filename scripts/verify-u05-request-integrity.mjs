@@ -280,7 +280,28 @@ async function checkBoundaryRules(base, report) {
   );
 
   const noOrigin = await post(base, { headers: { "x-forwarded-for": "198.51.100.16" } });
-  report.check("C3_ORIGIN an absent origin is admitted", noOrigin.status === 202, String(noOrigin.status));
+  report.check("C4_ORIGIN an absent origin is admitted", noOrigin.status === 202, String(noOrigin.status));
+
+  // `C4`: the whole origin is compared. The same host and port on another scheme, and the same host on another port, are
+  // different origins and are refused.
+  const port = new URL(base).port;
+  const downgraded = await post(base, {
+    headers: { origin: `https://${HOST}:${port}`, "x-forwarded-for": "198.51.100.18" },
+  });
+  report.check(
+    "C4_ORIGIN an origin on another scheme for the same host and port is refused",
+    downgraded.status === 403 && downgraded.body.reason === "contact:origin-refused",
+    `${downgraded.status} ${JSON.stringify(downgraded.body)}`,
+  );
+
+  const otherPort = await post(base, {
+    headers: { origin: `http://${HOST}:${Number(port) + 1}`, "x-forwarded-for": "198.51.100.19" },
+  });
+  report.check(
+    "C4_ORIGIN an origin on another port for the same host is refused",
+    otherPort.status === 403 && otherPort.body.reason === "contact:origin-refused",
+    `${otherPort.status} ${JSON.stringify(otherPort.body)}`,
+  );
 
   // A forged forwarded host must not move the request to another Site when trust is not proved: the claim for the real Page
   // still succeeds, and a claim for the forged host's Page does not gain anything.
@@ -335,20 +356,31 @@ async function checkUntrustedSharedBucket(base, report) {
 
 /** With proved trust, the platform's headers are believed — and distinct callers get distinct buckets. */
 async function checkTrustedIsolation(base, report) {
-  // The forwarded host is now the host the request is believed to have arrived on, and the origin is compared with *that*.
-  // Sending both makes them agree, which is only possible if the forwarded host was believed.
-  const forgedAgreeing = await post(base, {
+  // `C4`: under proved trust the forwarded *scheme* is believed too, so it is what the origin is compared with.
+  const httpsForged = await post(base, {
     headers: {
       "x-forwarded-host": "attacker.example",
+      "x-forwarded-proto": "https",
       origin: "https://attacker.example",
-      "x-forwarded-for": "198.51.100.40",
+      "x-forwarded-for": "198.51.100.39",
+    },
+  });
+  const httpMismatch = await post(base, {
+    headers: {
+      "x-forwarded-host": "attacker.example",
+      "x-forwarded-proto": "https",
+      origin: "http://attacker.example",
+      "x-forwarded-for": "198.51.100.38",
     },
   });
   report.check(
-    "C3_TRUST with proved trust the forwarded host is what the origin is compared with",
-    forgedAgreeing.status === 202,
-    `${forgedAgreeing.status} ${JSON.stringify(forgedAgreeing.body)}`,
+    "C4_TRUST the forwarded scheme participates in the origin comparison",
+    httpsForged.status === 202 && httpMismatch.status === 403 && httpMismatch.body.reason === "contact:origin-refused",
+    `${httpsForged.status}/${httpMismatch.status}`,
   );
+
+  // The forwarded host and scheme are now the origin the request is believed to have arrived on (`C4`), and the origin header
+  // is compared with *that* — see the scheme pair below, which only passes if both forwarded values were believed.
   // The same origin without the forwarded host names a host this request did not arrive on.
   const forgedAlone = await post(base, {
     headers: { origin: "https://attacker.example", "x-forwarded-for": "198.51.100.43" },
@@ -505,6 +537,57 @@ async function checkConcurrencyCeiling(base, report) {
   );
 }
 
+/**
+ * One caller in six spellings is one bucket (`C4`).
+ *
+ * IPv6 has many correct ways to write one address. A limiter keyed on the text rather than the address would hand out a fresh
+ * bucket for each spelling, which is the same bypass as a forged header by a cheaper route.
+ */
+async function checkAddressCanonicalisation(base, report) {
+  const spellings = [
+    "2001:db8::7",
+    "2001:DB8::7",
+    "2001:0db8:0000:0000:0000:0000:0000:0007",
+    "2001:db8:0:0:0:0:0:7",
+    "[2001:db8::7]",
+  ];
+  const statuses = [];
+  for (const spelling of spellings) {
+    const response = await post(base, { headers: { "x-forwarded-for": spelling } });
+    statuses.push(response.status);
+  }
+  const sixth = await post(base, { headers: { "x-forwarded-for": "2001:0DB8:0:0::0007" } });
+  report.check(
+    "C4_ADDRESS every spelling of one IPv6 caller spends the same burst",
+    statuses.every((status) => status === 202) && sixth.status === 429,
+    `${JSON.stringify(statuses)} then ${sixth.status}`,
+  );
+
+  // An IPv4-mapped address is the IPv4 address it names, and shares its bucket.
+  const mapped = [];
+  for (const spelling of ["192.0.2.9", "::ffff:192.0.2.9", "::ffff:c000:209"]) {
+    const response = await post(base, { headers: { "x-forwarded-for": spelling } });
+    mapped.push(response.status);
+  }
+  report.check(
+    "C4_ADDRESS an IPv4-mapped address and its IPv4 form are one caller",
+    mapped.every((status) => status === 202),
+    JSON.stringify(mapped),
+  );
+
+  const remaining = [];
+  for (const spelling of ["0:0:0:0:0:ffff:c000:209", "::FFFF:192.0.2.9"]) {
+    const response = await post(base, { headers: { "x-forwarded-for": spelling } });
+    remaining.push(response.status);
+  }
+  const exhausted = await post(base, { headers: { "x-forwarded-for": "192.0.2.9" } });
+  report.check(
+    "C4_ADDRESS the mapped caller is refused once that one address has spent its burst",
+    remaining.every((status) => status === 202) && exhausted.status === 429,
+    `${JSON.stringify(remaining)} then ${exhausted.status}`,
+  );
+}
+
 /** Two identical enquiries are two enquiries: nothing is deduplicated by content. */
 async function checkIndependentSubmissions(base, report) {
   const identical = payload({
@@ -556,6 +639,7 @@ async function main() {
     await checkTrustedIsolation(trusted.base, report);
     await checkBoundedInput(trusted.base, report);
     await checkIndependentSubmissions(trusted.base, report);
+    await checkAddressCanonicalisation(trusted.base, report);
     await checkInterruptedRequest(trusted.base, report);
     await checkConcurrencyCeiling(trusted.base, report);
   } finally {
