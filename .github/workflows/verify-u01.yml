@@ -136,6 +136,8 @@ jobs:
       - name: Module extensibility (the bounded extension surface)
         run: pnpm test:extension
         shell: bash
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: .temp/uno-u03-browsers
 
       - name: Lint
         run: pnpm lint

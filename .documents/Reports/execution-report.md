@@ -80,7 +80,10 @@ unconditionally, runs the module-extensibility gate that had never been wired, a
 `tests/deployment/u05-lifecycle-contract.test.mjs` reads the runners, the workflow and the manifest and fails if either gate stops
 being executed, becomes conditional, loses one of its named assertions, selects the provider transport, names a provider endpoint,
 configures a provider credential, stops restoring the presentation from its captured bytes, or starts writing the committed Page
-content. `tests/deployment/u05-diagnostics.test.mjs` runs the operator report with a synthetic installation and fails if a recipient,
+content. Wiring the module-extensibility gate — which had never run in CI — exposed exactly the failure it guards: it launches Chromium and
+had no browser pin, so it failed on a clean runner. The pin is now declared on the step and asserted by the contract test, which is
+the general rule: a browser-driven gate without the installation the workflow made is a gate that only passes on a developer`s
+machine. `tests/deployment/u05-diagnostics.test.mjs` runs the operator report with a synthetic installation and fails if a recipient,
 sender, domain, token or URL appears in its output.
 
 **Safe operator diagnostics.** `src/core/contact/uno-contact-answers.ts` is now the single closed vocabulary of endpoint answers, with
@@ -95,7 +98,7 @@ lowers it to one to prove the refusal and the recovery deterministically.
 
 **Verification at this commit.** Unit **1,726**; architecture **47**; boundaries 124 files / 349 edges, **0 violations**; `tsc`,
 ESLint and `next build` clean. Gates: published HTTP + browser **1,388**, U03 HTTP **135**, three-Site **181**, JSON slice **478**,
-consent **997**, distribution **195**, extension **26**, enabled states **71**, request integrity **38**, lifecycle contract **2**,
+consent **997**, distribution **195**, extension **26**, enabled states **71**, request integrity **38**, lifecycle contract **6**,
 diagnostics contract **3**, trace OK, function inputs clean, readiness PASS, baseline **4**.
 
 **Remaining limitations.** Abuse protection is still **process-local** and is described that way everywhere: N concurrent instances

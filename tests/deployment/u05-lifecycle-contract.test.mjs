@@ -172,3 +172,14 @@ test("the request-integrity gate still proves integrity, bounds and abuse protec
   assert.ok(!/UNO_CONTACT_RESEND_/u.test(INTEGRITY), "the gate must never configure a provider credential");
 });
 
+test("every browser-driven gate is pinned to the repository-local browser", () => {
+  // A gate that launches Chromium without the installation the workflow made earlier fails only on a clean runner, which is
+  // exactly the failure that reaches production unnoticed. The pin is part of the proof, so it is asserted here.
+  const lines = WORKFLOW.split("\n");
+  for (const script of ["pnpm test:extension", "pnpm test:contact:states", "node scripts/verify-u03-published-http.mjs"]) {
+    const index = lines.findIndex((line) => line.includes(`run: ${script}`));
+    assert.notEqual(index, -1, `the workflow must run ${script}`);
+    const block = lines.slice(index, index + 6).join("\n");
+    assert.ok(block.includes("PLAYWRIGHT_BROWSERS_PATH"), `${script} must be pinned to the installed browser`);
+  }
+});
