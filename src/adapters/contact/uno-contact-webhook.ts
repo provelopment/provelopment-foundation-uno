@@ -23,7 +23,6 @@
  * IMPORT-CONTROL. This module is imported only by the contact route handler, which is server-only. It imports no React and no client
  * component, and it reads `process.env` inside the call rather than at module scope, so no value is baked into a build.
  */
-import type { UnoContactSubmissionAccepted } from "../../core/contact/uno-contact-submission";
 import {
   classifyPublicHttpsDestination,
   isUnoAllowlistedHost,
@@ -60,6 +59,7 @@ export type UnoContactDeliveryStatus =
   | "provider-rejected"
   | "redirect-refused"
   | "response-too-large"
+  | "incomplete-response"
   | "refused-destination"
   | "timeout"
   | "network-error";
@@ -124,7 +124,10 @@ export function resolveUnoContactWebhookConfig(): {
   const allowlist = allowlistText.split(",").map((entry) => entry.trim()).filter((entry) => entry.length > 0);
   if (allowlist.length === 0) return { status: "configuration-invalid", reason: "contact:allowlist-missing" };
 
-  const testLoopback = readEnv(UNO_CONTACT_WEBHOOK_ENV.testLoopback) === "1";
+  // `R1`: the loopback seam exists for verification and is refused wherever a hosted platform marker is present, so a
+  // deployment can never be pointed at a process on its own machine — and a local gate still can.
+  const hosted = readEnv("VERCEL") === "1" || readEnv("UNO_HOSTED") === "1";
+  const testLoopback = readEnv(UNO_CONTACT_WEBHOOK_ENV.testLoopback) === "1" && !hosted;
   const destination = classifyPublicHttpsDestination(url);
   if (!destination.accepted) {
     // The seam admits exactly one extra shape — a loopback literal — and nothing else about the policy changes.
@@ -157,13 +160,49 @@ export function resolveUnoContactWebhookConfig(): {
   };
 }
 
-/** The exact body forwarded: the three validated fields plus the Page path they were authored on. No address, no agent, no clock. */
-export interface UnoContactDeliveryPayload {
-  /** A bounded, non-authoritative Page path supplied by the form, matching `^/[A-Za-z0-9/_-]{0,120}$`. */
-  readonly page: string;
-  // The validated fields, never the caller's request.
-  readonly submission: UnoContactSubmissionAccepted["submission"];
+/**
+ * The Foundation inquiry webhook contract, version 1 (`R1`).
+ *
+ * WHAT THIS IS. The exact document an operator's receiver is sent. Every field means what it says: the enquiry fields are the
+ * validated fields the visitor authored, the page fields are the provenance the publication authority proved, and the attempt is
+ * its own opaque identifier. An earlier version of this adapter put the attempt identifier in `page` and the subject and text into
+ * `submission.name` and `submission.message`; that is gone, because a receiver could not tell a Page path from a request key.
+ *
+ * WHY A VERSION. A receiver that has to change its parser needs to know which shape it is reading, and an adapter that changes the
+ * shape without saying so is a silent break. `version` is a literal, so a reader can narrow on it.
+ */
+export interface UnoContactWebhookRequest {
+  readonly source: "uno-contact";
+  readonly version: 1;
+  /** The opaque identifier of this one attempt. Not a Page, not a subject, not a delivery guarantee. */
+  readonly attempt: { readonly id: string };
+  /** The qualified publication facts: which Site, which Page, which locale, and the Page's own served path. */
+  readonly page: {
+    readonly path: string;
+    readonly siteId: string;
+    readonly pageId: string;
+    readonly locale: string;
+    readonly canonicalUrl: string;
+  };
+  /** The validated visitor fields, exactly as the contract accepted them. */
+  readonly enquiry: {
+    readonly name: string;
+    readonly email?: string;
+    readonly subject: string;
+    readonly message: string;
+  };
+  /** The envelope the operator's own private policy authorised. Presented for the receiver's use; not re-sent by this adapter. */
+  readonly envelope: {
+    readonly to: readonly string[];
+    readonly from: string;
+    readonly replyTo?: string;
+    readonly subject: string;
+    readonly text: string;
+  };
 }
+
+/** The closed destination of the contract: one endpoint, one version, no negotiation. */
+export const UNO_CONTACT_WEBHOOK_CONTRACT = Object.freeze({ source: "uno-contact", version: 1 } as const);
 
 /** The injected connector: the pinned sender, or a recorder in a test. */
 export type UnoContactTransport = (
@@ -187,8 +226,8 @@ export type UnoContactTransport = (
  * refused destination is `refused-destination`; an expired exchange is `timeout`; anything else is `network-error`. Nothing about
  * the submission is logged or returned, and the peer's body is never echoed.
  */
-export async function deliverUnoContactSubmission(
-  payload: UnoContactDeliveryPayload,
+export async function deliverUnoContactWebhook(
+  request: UnoContactWebhookRequest,
   transport: UnoContactTransport,
 ): Promise<UnoContactDeliveryOutcome> {
   const resolved = resolveUnoContactWebhookConfig();
@@ -197,11 +236,8 @@ export async function deliverUnoContactSubmission(
     return { status: "configuration-invalid", reason: resolved.reason ?? "contact:configuration-invalid" };
   }
 
-  const body = JSON.stringify({
-    source: "uno-contact",
-    page: payload.page,
-    submission: payload.submission,
-  });
+  // One document, one shape: the contract itself is the body, bounded before it is serialized.
+  const body = JSON.stringify(request);
   if (new TextEncoder().encode(body).length > UNO_CONTACT_WEBHOOK_LIMITS.requestBytes) {
     return { status: "configuration-invalid", reason: "contact:payload-too-large" };
   }
@@ -233,6 +269,8 @@ export async function deliverUnoContactSubmission(
   if (outcome.bodyBytes > UNO_CONTACT_WEBHOOK_LIMITS.responseBytes) {
     return { status: "response-too-large", httpStatus: outcome.status };
   }
+  // A 2xx that never finished is not an acceptance: the receiver may or may not have acted.
+  if (!outcome.complete) return { status: "incomplete-response", httpStatus: outcome.status };
   return { status: "accepted", httpStatus: outcome.status };
 }
 

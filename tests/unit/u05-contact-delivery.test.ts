@@ -27,15 +27,31 @@ import {
 import {
   UNO_CONTACT_WEBHOOK_ENV,
   UNO_CONTACT_WEBHOOK_LIMITS,
-  deliverUnoContactSubmission,
+  deliverUnoContactWebhook,
   resolveUnoContactWebhookConfig,
   type UnoContactTransport,
+  type UnoContactWebhookRequest,
 } from "../../src/adapters/contact/uno-contact-webhook";
 
 /** A minimal accepted submission for the delivery tests. */
-const SUBMISSION = Object.freeze({
-  page: "/en-001/about",
-  submission: Object.freeze({ name: "Ada", email: "ada@example.com", message: "Hello." }),
+const SUBMISSION: UnoContactWebhookRequest = Object.freeze({
+  source: "uno-contact" as const,
+  version: 1 as const,
+  attempt: Object.freeze({ id: "7d0c1d4e-0a55-4f5b-9a4c-3f0f8f0b1c2d" }),
+  page: Object.freeze({
+    path: "/en-001/about",
+    siteId: "main",
+    pageId: "about",
+    locale: "en-001",
+    canonicalUrl: "https://uno.example/en-001/about",
+  }),
+  enquiry: Object.freeze({ name: "Ada", email: "ada@example.com", subject: "Question", message: "Hello." }),
+  envelope: Object.freeze({
+    to: Object.freeze(["inbox@uno.example"]),
+    from: "website@uno.example",
+    subject: "Question",
+    text: "Hello.",
+  }),
 });
 
 /** Set the three webhook variables for one test, and always restore them afterwards. */
@@ -265,7 +281,7 @@ describe("a server never opens a socket to a private address", () => {
 describe("delivery is off by default, and every transport outcome is closed", () => {
   it("opens no connector at all when nothing is configured", async () => {
     const transport = vi.fn() as unknown as UnoContactTransport;
-    const outcome = await deliverUnoContactSubmission(SUBMISSION, transport);
+    const outcome = await deliverUnoContactWebhook(SUBMISSION, transport);
     expect(outcome).toEqual({ status: "not-configured" });
     expect(transport).not.toHaveBeenCalled();
     expect(resolveUnoContactWebhookConfig()).toEqual({ status: "not-configured" });
@@ -275,16 +291,16 @@ describe("delivery is off by default, and every transport outcome is closed", ()
     const transport = vi.fn() as unknown as UnoContactTransport;
     // A loopback destination is refused while the documented test seam is off, which is the only way it can be reached.
     configure("https://127.0.0.1/collect", "127.0.0.1");
-    expect(await deliverUnoContactSubmission(SUBMISSION, transport))
+    expect(await deliverUnoContactWebhook(SUBMISSION, transport))
       .toMatchObject({ status: "configuration-invalid" });
     configure("http://127.0.0.1:9000/collect", "127.0.0.1");
-    expect(await deliverUnoContactSubmission(SUBMISSION, transport))
+    expect(await deliverUnoContactWebhook(SUBMISSION, transport))
       .toEqual({ status: "configuration-invalid", reason: "destination:not-https" });
     configure("https://hooks.example.com/collect", "other.example.com");
-    expect(await deliverUnoContactSubmission(SUBMISSION, transport))
+    expect(await deliverUnoContactWebhook(SUBMISSION, transport))
       .toEqual({ status: "configuration-invalid", reason: "destination:not-allowlisted" });
     configure("https://hooks.example.com/collect", "");
-    expect(await deliverUnoContactSubmission(SUBMISSION, transport))
+    expect(await deliverUnoContactWebhook(SUBMISSION, transport))
       .toEqual({ status: "configuration-invalid", reason: "contact:allowlist-missing" });
     expect(transport).not.toHaveBeenCalled();
   });
@@ -292,26 +308,23 @@ describe("delivery is off by default, and every transport outcome is closed", ()
   it("accepts only a 2xx, and never follows a redirect", async () => {
     configure("https://hooks.example.com/collect", "hooks.example.com", "s3cret");
 
-    const accepted = vi.fn(async () => ({ kind: "response" as const, status: 202, bodyBytes: 0 }));
-    expect(await deliverUnoContactSubmission(SUBMISSION, accepted)).toEqual({ status: "accepted", httpStatus: 202 });
+    const accepted = vi.fn(async () => ({ kind: "response" as const, complete: true, status: 202, bodyBytes: 0 }));
+    expect(await deliverUnoContactWebhook(SUBMISSION, accepted)).toEqual({ status: "accepted", httpStatus: 202 });
     const [url, init] = accepted.mock.calls[0] as unknown as [string, Record<string, unknown>];
     expect(url).toBe("https://hooks.example.com/collect");
     expect(init["method"]).toBe("POST");
     expect(init["allowLoopback"]).toBe(false);
     expect(init["totalTimeoutMs"]).toBe(UNO_CONTACT_WEBHOOK_LIMITS.timeoutMs);
     expect((init["headers"] as Record<string, string>)["authorization"]).toBe("Bearer s3cret");
-    expect(JSON.parse(String(init["body"]))).toEqual({
-      source: "uno-contact",
-      page: "/en-001/about",
-      submission: { name: "Ada", email: "ada@example.com", message: "Hello." },
-    });
+    // `R1`: the body is the contract itself — provenance, enquiry fields and attempt id in their own places.
+    expect(JSON.parse(String(init["body"]))).toEqual(SUBMISSION);
 
-    const redirect = vi.fn(async () => ({ kind: "response" as const, status: 302, bodyBytes: 0 }));
-    expect(await deliverUnoContactSubmission(SUBMISSION, redirect))
+    const redirect = vi.fn(async () => ({ kind: "response" as const, complete: true, status: 302, bodyBytes: 0 }));
+    expect(await deliverUnoContactWebhook(SUBMISSION, redirect))
       .toEqual({ status: "redirect-refused", httpStatus: 302 });
 
-    const rejected = vi.fn(async () => ({ kind: "response" as const, status: 422, bodyBytes: 2 }));
-    expect(await deliverUnoContactSubmission(SUBMISSION, rejected))
+    const rejected = vi.fn(async () => ({ kind: "response" as const, complete: true, status: 422, bodyBytes: 2 }));
+    expect(await deliverUnoContactWebhook(SUBMISSION, rejected))
       .toEqual({ status: "provider-rejected", httpStatus: 422 });
   });
 
@@ -319,24 +332,24 @@ describe("delivery is off by default, and every transport outcome is closed", ()
     configure("https://hooks.example.com/collect", "hooks.example.com");
 
     const refused = vi.fn(async () => ({ kind: "refused" as const, reason: "destination:private-address" }));
-    expect(await deliverUnoContactSubmission(SUBMISSION, refused))
+    expect(await deliverUnoContactWebhook(SUBMISSION, refused))
       .toEqual({ status: "refused-destination", reason: "destination:private-address" });
 
     const timeout = vi.fn(async () => ({ kind: "timeout" as const }));
-    expect(await deliverUnoContactSubmission(SUBMISSION, timeout)).toEqual({ status: "timeout" });
+    expect(await deliverUnoContactWebhook(SUBMISSION, timeout)).toEqual({ status: "timeout" });
 
     const failure = vi.fn(async () => ({ kind: "error" as const }));
-    expect(await deliverUnoContactSubmission(SUBMISSION, failure)).toEqual({ status: "network-error" });
+    expect(await deliverUnoContactWebhook(SUBMISSION, failure)).toEqual({ status: "network-error" });
 
-    const oversized = vi.fn(async () => ({ kind: "response" as const, status: 200, bodyBytes: 4096 }));
-    expect(await deliverUnoContactSubmission(SUBMISSION, oversized))
+    const oversized = vi.fn(async () => ({ kind: "response" as const, complete: true, status: 200, bodyBytes: 4096 }));
+    expect(await deliverUnoContactWebhook(SUBMISSION, oversized))
       .toEqual({ status: "response-too-large", httpStatus: 200 });
   });
 
   it("never puts the submission or the credential in an error path", async () => {
     configure("https://hooks.example.com/collect", "hooks.example.com", "s3cret");
     const failure = vi.fn(async () => ({ kind: "error" as const }));
-    const outcome = await deliverUnoContactSubmission(SUBMISSION, failure);
+    const outcome = await deliverUnoContactWebhook(SUBMISSION, failure);
     const serialized = JSON.stringify(outcome);
     expect(serialized).not.toContain("ada@example.com");
     expect(serialized).not.toContain("Hello.");

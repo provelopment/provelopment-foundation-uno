@@ -24,7 +24,7 @@ import type {
   UnoEnquiryPublicationPort,
 } from "../core/ports/uno-enquiry-ports";
 import { readUnoContactFormEnablement, readUnoContactPolicy } from "../adapters/mail/uno-contact-delivery-environment";
-import { selectUnoMailTransport } from "../adapters/mail/uno-mail-transport-selection";
+import { bindUnoSelectedTransport, selectUnoMailTransport } from "../adapters/mail/uno-mail-transport-selection";
 import { planUnoServingPage, readUnoContactFormDeclaration } from "./uno-serving";
 
 /** The published-Page authority, as the submission path needs it. */
@@ -64,7 +64,11 @@ const enablementPort: UnoEnquiryEnablementPort = {
     const selection = selectUnoMailTransport();
     const transport: UnoEnquiryEnablement["transport"] =
       selection.status === "selected"
-        ? Object.freeze({ kind: "selected" as const, transport: selection.kind })
+        ? Object.freeze({
+            kind: "selected" as const,
+            transport: selection.transmits ? ("provider" as const) : ("offline" as const),
+            adapter: selection.adapter,
+          })
         : selection.status === "invalid"
           ? Object.freeze({ kind: "invalid" as const, reason: selection.reason })
           : Object.freeze({ kind: "absent" as const });
@@ -85,14 +89,11 @@ const enablementPort: UnoEnquiryEnablementPort = {
  */
 const deliveryPort: UnoEnquiryDeliveryPort = {
   async send(input) {
-    const selection = selectUnoMailTransport();
-    if (selection.status === "none") return { kind: "unavailable", reason: "mail:not-configured" };
-    // A configured-but-unusable provider is an operator refusal, not an outage: the closed vocabulary says which.
-    if (selection.status === "invalid") return { kind: "refused", reason: selection.reason };
-    if (selection.kind !== input.transport) {
-      return { kind: "refused", reason: "mail:configuration-invalid" };
-    }
-    return selection.transport.send(input.message);
+    // One binding rule, shared with the verification gate: the attempt names the adapter, and a selection that changed since the
+    // authorization read is refused rather than delivering through the other one.
+    const bound = bindUnoSelectedTransport(input.adapter);
+    if (!bound.ok) return bound.outcome;
+    return bound.transport.send(input.message);
   },
 };
 

@@ -9,7 +9,7 @@ on. Nothing here is required to run Foundation Uno.
 | --- | --- | --- |
 | Public contact facts (`mailto:` / `tel:` projection) | publishes only what a Site authors and explicitly exposes | `contact.email` / `contact.phone` with `public: true` **and** `expose: ["publicContact"]` |
 | SIMPLE contact form | inert notice | an authored `interaction.contact` section, a Site-authored contact fact, and a selected transport |
-| Mail transport | none | `UNO_CONTACT_TRANSPORT` (`offline` or `resend`), or a previously configured webhook |
+| Mail transport | none | `UNO_CONTACT_TRANSPORT` naming exactly one adapter: `offline`, `resend` or `webhook` |
 | Contact form | absent | explicit `UNO_CONTACT_FORM_ENABLED`, `UNO_CONTACT_FORM_SITE`, `UNO_CONTACT_FORM_PAGE` **and** a private delivery policy |
 | Private delivery policy | unset | `UNO_CONTACT_RECIPIENT`, `UNO_CONTACT_SENDER`, `UNO_CONTACT_SENDER_DOMAINS`, `UNO_CONTACT_REPLY_TO` |
 | Analytics | off | an authored analytics declaration **and** an operator destination |
@@ -21,10 +21,10 @@ never publishes a contact address, and publishing an address never enables a for
 
 | Selection | Transmits | Outcome for an accepted submission |
 | --- | --- | --- |
-| unset, nothing else configured | no | `unavailable` — nothing is sent or stored |
+| unset | no | `unavailable` — nothing is sent or stored, even if a receiver or a key is configured |
 | `offline` | **no** | `accepted-not-sent` — the whole path is exercised and the visitor is told nothing was sent |
 | `resend` | yes, once | `accepted` — the provider accepted the message for delivery |
-| a pre-existing `UNO_CONTACT_WEBHOOK_URL` | yes, once | `accepted` — the allowlisted receiver answered 2xx |
+| `webhook` | yes, once | `accepted` — the operator's allowlisted receiver answered 2xx |
 
 There is no queue, no retry, no scheduler and no persistence. One authorised submission makes exactly one attempt.
 
@@ -45,9 +45,12 @@ There is no queue, no retry, no scheduler and no persistence. One authorised sub
    visitor can never choose either: their address is only ever a `Reply-To`.
 7. **Environment separation.** Production keys and domains in production only. A preview deployment should run
    `offline`; it should never be able to send real mail.
-8. **Idempotency.** Every attempt carries an opaque, non-PII `Idempotency-Key` derived from the attempt, so a
-   duplicated request cannot become a duplicated message. This is not a claim of cross-instance exactly-once
-   delivery. See <https://resend.com/changelog/idempotency-keys>.
+8. **Attempt identity, and what it is not.** Every attempt carries an opaque, non-PII `Idempotency-Key` minted for that one
+   attempt. It is **not** a duplicate-request guarantee: this build keeps no record of a previous attempt, so two identical
+   submissions are two attempts with two keys, two messages and two possible deliveries. The key exists so that a provider
+   which *does* remember keys within a window — Resend does, briefly — is not sent the same attempt twice by a retried
+   network exchange. A retry loop, a queue, a deduplicating store and any cross-instance exactly-once claim are all absent by
+   design. See <https://resend.com/changelog/idempotency-keys>.
 
 ## What a form needs before it can appear (`C2`)
 
@@ -71,11 +74,8 @@ Copy `deployment/uno.env.example` and fill it in a secret store. The names are e
 
 | Name | Purpose |
 | --- | --- |
-| `UNO_CONTACT_TRANSPORT` | `offline` or `resend`. Absent means no transport. |
+| `UNO_CONTACT_TRANSPORT` | exactly one of `offline`, `resend`, `webhook`. Absent means no transport. |
 | `RESEND_API_KEY` | the sending-only key (`re_…`). Server only. |
-| `UNO_CONTACT_FROM` | the verified sender: `Name <noreply@mail.example.com>` |
-| `UNO_CONTACT_TO` | comma-separated server-allowlisted recipients (maximum 5) |
-| `UNO_CONTACT_FROM_DOMAINS` | comma-separated domains the sender must belong to |
 | `UNO_CONTACT_RECIPIENT` | the private recipient list (maximum 5). Never rendered, never returned |
 | `UNO_CONTACT_SENDER` | the private sender. Must belong to a listed domain |
 | `UNO_CONTACT_SENDER_DOMAINS` | the domains a sender may belong to |
@@ -88,6 +88,38 @@ Copy `deployment/uno.env.example` and fill it in a secret store. The names are e
 
 The adapter refuses a delivery when any of these is missing, malformed, or names a sender outside the listed
 domains. It refuses rather than falling back.
+
+## The webhook, as the Foundation inquiry contract (`R1`)
+
+An operator who runs their own receiver selects `UNO_CONTACT_TRANSPORT=webhook` and configures one destination:
+
+| Name | Purpose |
+| --- | --- |
+| `UNO_CONTACT_WEBHOOK_URL` | the exact HTTPS destination. It must be allowlisted and public; a redirect is refused |
+| `UNO_CONTACT_WEBHOOK_HOSTS` | the hosts this destination may belong to |
+| `UNO_CONTACT_WEBHOOK_TOKEN` | optional bearer token. Sent only in `authorization`, never in the body |
+
+The receiver is sent one document, `version: 1`, and every field means what it says:
+
+```json
+{
+  "source": "uno-contact",
+  "version": 1,
+  "attempt": { "id": "<opaque uuid>" },
+  "page": { "path": "/en-001", "siteId": "main", "pageId": "home", "locale": "en-001", "canonicalUrl": "https://…/en-001" },
+  "enquiry": { "name": "…", "email": "…", "subject": "…", "message": "…" },
+  "envelope": { "to": ["…"], "from": "…", "replyTo": "…", "subject": "…", "text": "…" }
+}
+```
+
+`page.path` is the Page's own served path — the same value a submission's page claim had to equal — and `attempt.id` is this one
+attempt's identifier. Neither stands in for the other, and no visitor field is repurposed to carry transport metadata. A receiver
+that answers `2xx` is reported as `accepted`; `3xx`, a truncated answer, an oversized answer, silence and a broken exchange are all
+`ambiguous`, because the result is then genuinely unknown.
+
+A configured destination that is not selected is **inert**: it receives nothing, and `pnpm report:contact` lists it as configured
+but unused. The loopback seam (`UNO_CONTACT_WEBHOOK_TEST_LOOPBACK`) is for local verification only and is refused whenever a hosted
+deployment marker (`VERCEL=1`, `UNO_HOSTED=1`) is present.
 
 ## Trusted proxy and rate limiting (`C3`)
 

@@ -85,14 +85,17 @@ function state() {
   console.log(
     `  transport          ${
       transport.status === "selected"
-        ? `${transport.kind}${transport.kind === "offline" ? " (non-transmitting)" : " (transmits)"}`
+        ? `${transport.adapter} (${transport.transmits ? "transmits" : "non-transmitting"})`
         : transport.status === "invalid"
-          ? `configured but unusable: ${transport.reason}`
-          : "none"
+          ? `requested but unusable: ${transport.reason}`
+          : "none selected"
     }`,
   );
   console.log(`  delivery policy    ${policy.ok ? "usable (recipient, sender and Reply-To are not printed)" : `unusable: ${policy.reason}`}`);
   console.log(`  in-flight ceiling  ${readUnoContactConcurrencyCeiling(process.env)}`);
+  if (transport.inert.length > 0) {
+    console.log(`  configured, unused ${transport.inert.join(", ")} — selected only by UNO_CONTACT_TRANSPORT`);
+  }
 
   const ready = form.declared && transport.status === "selected" && policy.ok;
   console.log(`\n  a form would be presented: ${ready ? "yes" : "no"}`);

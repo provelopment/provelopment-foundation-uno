@@ -50,6 +50,62 @@ evidenced by the push, the green CI at that head, the documented Git-integration
 not by a deployment API read.
 
 
+## Migration R1 — private delivery adapters, completed and proved
+
+**Outcome.** The three delivery adapters are complete, explicitly selected, bound to one attempt each, and verified against
+deterministic provider answers. Delivery remains **off** in normal production and distribution; no key, no provider call, no DNS
+change and no transmission was made.
+
+**One coherent selection mechanism.** `UNO_CONTACT_TRANSPORT` now names exactly one of `offline`, `resend` or `webhook`. The
+defect this migration removed was implicit activation: a configured `UNO_CONTACT_WEBHOOK_URL` used to *select itself* when no
+selector was set, so an installation that had never named a transport began transmitting because a URL appeared in its
+environment. A configured-but-unselected adapter is now **inert** — reported by `pnpm report:contact`, able to send nothing, and
+refused if an attempt names it. Selection is fail-closed: an unknown selector is a refusal, a provider named without a key or
+without a usable policy is `invalid` with the operator's own reason, and there is still no fallback from one adapter to another.
+
+**An attempt is bound to the exact adapter.** The enablement port now carries the selected adapter beside the capability class the
+authorization policy judges, and `bindUnoSelectedTransport` is the one place the substitution rule lives: a selection that changed
+between the authorization read and the delivery call is refused, so an attempt authorised for a feed can never be delivered by a
+receiver — or by a different provider, which a bare `provider` label could not even express.
+
+**The connector, reconciled.** The whole exchange is bounded from its first instruction rather than from its first socket, so
+resolution, connection, request and answer share one deadline; resolution has its own declared bound and a resolver that never
+answers is a refusal (`destination:dns-timeout`) before anything is sent. Every answer now reports whether it actually ended, so a
+truncated response is `mail:incomplete-response` and an oversized one is `mail:response-too-large` — both ambiguous, neither
+mistaken for acceptance. SSRF protection, validated-address pinning, TLS verification by name, destination allowlisting and
+redirect refusal are unchanged. The verification-only loopback seam is now refused whenever a hosted deployment marker
+(`VERCEL=1`, `UNO_HOSTED=1`) is present.
+
+**The Resend adapter, completed.** One fixed destination, one server-only credential, plain text only, the attempt as
+`Idempotency-Key`, and no provider body ever parsed — `providerRef` stays `null` because nothing is read. The envelope is no longer
+configured twice: `UNO_CONTACT_FROM`, `UNO_CONTACT_TO` and `UNO_CONTACT_FROM_DOMAINS` are gone, and the adapter confirms each
+message against the single private delivery policy instead, so an installation can no longer be authorised to deliver and refused
+by its own adapter. The status contract is complete: `401` a rejected credential, `403` an unauthorised sender, `422` a refused
+message, `429` `mail:rate-limited`, other non-2xx `provider-rejected`, `3xx`, truncation, oversize and silence ambiguous.
+
+**The webhook, as a contract.** The adapter used to send the attempt identifier in `page` and the subject and text in a
+submission's `name` and `message`. It now sends `version: 1` of the Foundation inquiry contract: `attempt.id`, the qualified
+`page` provenance (path, Site, Page, locale, canonical URL), the `enquiry` fields as authored, and the authorised `envelope`.
+No field is repurposed, and a message without provenance is refused rather than rendered.
+
+**One attempt, and no more.** Every path makes exactly one exchange. There is no queue, no retry, no fallback adapter, no
+persistence and no deduplicating store — which is why the documentation no longer implies duplicate-request protection: two
+identical submissions are two attempts with two identifiers and two possible deliveries, and the `Idempotency-Key` exists only so
+a provider that remembers keys for a window is not sent the *same* attempt twice.
+
+**Verification.** The new hermetic gate `scripts/verify-r1-provider-contracts.mjs` proves **72** checks — selection and inertness,
+substitution refusal, private/loopback/link-local/mapped/mixed-answer refusal before any socket, the bounded resolver, the pinned
+address actually dialled, unpooled and redirect-free options, the exact Resend body and headers, the whole status table, the
+versioned inquiry contract, hosted-seam refusal and secret isolation — with no socket, no name and no real credential. Its own
+contract test (`tests/deployment/r1-provider-contract.test.mjs`, 3 checks) fails if the gate stops running on both hosts, becomes
+conditional, loses an assertion, or grows a way to reach the network. Both are executed by the hosted pipeline on both operating
+systems.
+
+**Remaining limitations.** Abuse protection is still **process-local** and described that way. Delivery is off in normal
+production and distribution, and no adapter has ever spoken to a real provider: this migration proves what the installation can
+*do*, not what a provider would *answer*. Operator setup, packaged documentation for the new contract and the end-to-end
+integration assurance are `R2`.
+
 ## Migration C4 — enabled-state integration and permanent verification
 
 **Outcome.** Connect SIMPLE is complete and continuously verified: the request boundary now compares a whole origin and names one

@@ -173,6 +173,10 @@ export function readUnoOrigin(input: {
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "refused";
   if (input.request.host.length === 0) return "refused";
+  // An `Origin` header is an origin and nothing else (`C4` review): a URL that merely starts with this host — a path, a query,
+  // a fragment, or embedded credentials — is not this origin, and accepting it would let a document served elsewhere pass.
+  if (parsed.username !== "" || parsed.password !== "" || parsed.search !== "" || parsed.hash !== "") return "refused";
+  if (parsed.pathname !== "/") return "refused";
   if (parsed.protocol !== `${input.request.scheme}:`) return "refused";
   return parsed.host.toLowerCase() === input.request.host.toLowerCase() ? "agrees" : "refused";
 }

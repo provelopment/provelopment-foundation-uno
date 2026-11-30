@@ -25,6 +25,13 @@ import { classifyResolvedAddress } from "../../core/efs/uno-public-destination";
 
 /** The declared connector bounds. Each is a limit, not a default. */
 export const UNO_PINNED_HTTPS_LIMITS = Object.freeze({
+  /**
+   * How long the name may take to resolve.
+   *
+   * Resolution happens *before* a socket exists, so without its own bound a resolver that never answers would hold the attempt
+   * open until the platform killed it — and the total deadline below could not help, because it would not have started yet.
+   */
+  resolveTimeoutMs: 2000,
   connectTimeoutMs: 4000,
   totalTimeoutMs: 8000,
   responseBytes: 2048,
@@ -45,7 +52,7 @@ export type UnoRequestFunction = typeof httpsRequest;
 
 /** The closed outcome of one connection attempt. A refusal means no socket was opened and nothing was sent. */
 export type UnoPinnedOutcome =
-  | { readonly kind: "response"; readonly status: number; readonly bodyBytes: number }
+  | { readonly kind: "response"; readonly status: number; readonly bodyBytes: number; readonly complete: boolean }
   | { readonly kind: "refused"; readonly reason: string }
   | { readonly kind: "timeout" }
   | { readonly kind: "error" };
@@ -73,20 +80,51 @@ function isLoopback(address: string): boolean {
   return text === "127.0.0.1" || text === "::1" || text === "::ffff:127.0.0.1";
 }
 
-/** Read at most the declared number of bytes from a response, then stop listening. */
-function readBounded(response: IncomingMessage): Promise<number> {
+/** Read at most the declared number of bytes from a response, and say whether the response actually ended. */
+function readBounded(response: IncomingMessage): Promise<{ readonly bodyBytes: number; readonly complete: boolean }> {
   return new Promise((resolve) => {
     let total = 0;
+    let settled = false;
+    const finish = (complete: boolean) => {
+      if (settled) return;
+      settled = true;
+      resolve({ bodyBytes: total, complete });
+    };
     response.on("data", (chunk: Buffer) => {
       total += chunk.length;
       if (total > UNO_PINNED_HTTPS_LIMITS.responseBytes) {
         response.destroy();
-        resolve(total);
+        finish(false);
       }
     });
-    response.on("end", () => resolve(total));
-    response.on("error", () => resolve(total));
+    response.on("end", () => finish(true));
+    // A truncated answer is not an answer: the peer stopped mid-body, and whether it acted on the request is unknown.
+    response.on("aborted", () => finish(false));
+    response.on("close", () => finish(false));
+    response.on("error", () => finish(false));
   });
+}
+
+/**
+ * Resolve one host, bounded.
+ *
+ * The resolver is the first thing an attempt touches and the last thing it can wait on, so it is raced against its own deadline
+ * rather than trusted: a name service that never answers is indistinguishable, from here, from a destination that does not exist,
+ * and both are answered as a refusal before anything is sent.
+ */
+async function resolveBounded(
+  resolve: UnoHostResolver,
+  host: string,
+): Promise<readonly UnoResolvedTarget[] | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<null>((done) => {
+    timer = setTimeout(() => done(null), UNO_PINNED_HTTPS_LIMITS.resolveTimeoutMs);
+  });
+  try {
+    return await Promise.race([resolve(host), deadline]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
 }
 
 /**
@@ -102,6 +140,12 @@ export function createUnoPinnedTransport(options: {
   const resolve = options.resolve ?? unoDefaultResolver;
 
   return async function send(url: string, init: UnoPinnedRequestInit): Promise<UnoPinnedOutcome> {
+    // The whole exchange is bounded from the first instruction, not from the first socket: resolution, connection, request and
+    // answer share one deadline, so no phase can borrow time from another.
+    const startedAt = Date.now();
+    const totalTimeoutMs = init.totalTimeoutMs ?? UNO_PINNED_HTTPS_LIMITS.totalTimeoutMs;
+    const remaining = (): number => Math.max(0, totalTimeoutMs - (Date.now() - startedAt));
+
     let parsed: URL;
     try {
       parsed = new URL(url);
@@ -115,14 +159,21 @@ export function createUnoPinnedTransport(options: {
 
     const host = parsed.hostname.toLowerCase();
     if (host.length === 0) return { kind: "refused", reason: "destination:unsafe-syntax" };
+    // A destination this connector would dial must fit inside the time left for it; otherwise nothing is attempted at all.
+    if (remaining() === 0) return { kind: "timeout" };
 
-    let answers: readonly UnoResolvedTarget[];
+    let answers: readonly UnoResolvedTarget[] | null;
     try {
-      answers = await resolve(host);
+      answers = await Promise.race([
+        resolveBounded(resolve, host),
+        new Promise<null>((done) => setTimeout(() => done(null), remaining())),
+      ]);
     } catch {
       return { kind: "refused", reason: "destination:dns-unresolved" };
     }
+    if (answers === null) return { kind: "refused", reason: "destination:dns-timeout" };
     if (answers.length === 0) return { kind: "refused", reason: "destination:dns-unresolved" };
+    if (remaining() === 0) return { kind: "timeout" };
 
     // Every answer must be public: a name that answers with one public and one private address is refused outright, so no ordering,
     // retry or happy-eyeballs policy can ever reach the private one.
@@ -161,7 +212,7 @@ export function createUnoPinnedTransport(options: {
         } catch {
           // The request may already be closed; the outcome is what matters.
         }
-      }, init.totalTimeoutMs ?? UNO_PINNED_HTTPS_LIMITS.totalTimeoutMs);
+      }, Math.max(1, remaining()));
 
       const call = request(
         {
@@ -183,8 +234,8 @@ export function createUnoPinnedTransport(options: {
         },
         (response) => {
           const status = response.statusCode ?? 0;
-          void readBounded(response).then((bodyBytes) => {
-            finish({ kind: "response", status, bodyBytes });
+          void readBounded(response).then(({ bodyBytes, complete }) => {
+            finish({ kind: "response", status, bodyBytes, complete });
             response.destroy();
           });
           response.on("error", () => finish({ kind: "error" }));

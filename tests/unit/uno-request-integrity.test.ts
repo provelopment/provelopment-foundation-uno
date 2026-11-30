@@ -312,3 +312,31 @@ describe("equivalent address spellings are one caller (`C4`)", () => {
   });
 });
 
+describe("an Origin header is an origin and nothing else (`R1`)", () => {
+  const request = { scheme: "https" as const, host: "uno.example" };
+
+  it("refuses a URL that merely starts with this host", () => {
+    for (const origin of [
+      "https://uno.example/path",
+      "https://uno.example/a/b?x=1",
+      "https://uno.example?x=1",
+      "https://uno.example#fragment",
+      "https://user:pass@uno.example",
+      "https://user@uno.example",
+      "https://uno.example/",
+    ]) {
+      // A trailing slash is the one shape every browser may send, and it parses to the same origin.
+      if (origin === "https://uno.example/") {
+        expect(readUnoOrigin({ origin, request }), origin).toBe("agrees");
+        continue;
+      }
+      expect(readUnoOrigin({ origin, request }), origin).toBe("refused");
+    }
+  });
+
+  it("still admits the bare origin in any case, and a default port", () => {
+    expect(readUnoOrigin({ origin: "https://uno.example", request })).toBe("agrees");
+    expect(readUnoOrigin({ origin: "https://UNO.EXAMPLE", request })).toBe("agrees");
+    expect(readUnoOrigin({ origin: "https://uno.example:443", request })).toBe("agrees");
+  });
+});

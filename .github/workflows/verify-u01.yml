@@ -202,6 +202,20 @@ jobs:
 
       # Hermetic guard for the two gates above and this workflow: it fails if either gate stops being executed on both
       # hosts, becomes conditional, loses an assertion, transmits, or stops restoring what it installs.
+      # Blocking private-delivery gate (`R1`). Three adapters and the connector they share, proved with deterministic
+      # provider answers: explicit selection, substitution refusal, destination protection, pinned addresses, bounded and
+      # unpooled exchanges, the exact Resend request, the versioned inquiry contract, and one attempt per submission. It
+      # opens no socket, resolves no name and holds no real credential.
+      - name: Private delivery provider contracts (Resend, webhook, pinned connector)
+        run: pnpm test:providers
+        shell: bash
+
+      # Hermetic guard for the gate above: it fails if the gate stops running on both hosts, becomes conditional, loses an
+      # assertion, or grows a way to reach the network.
+      - name: Private delivery contract (mutation-sensitive)
+        run: node --test tests/deployment/r1-provider-contract.test.mjs
+        shell: bash
+
       - name: Contact lifecycle contract (mutation-sensitive)
         run: node --test tests/deployment/u05-lifecycle-contract.test.mjs
         shell: bash

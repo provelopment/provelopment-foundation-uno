@@ -196,6 +196,12 @@ export async function submitUnoContactEnquiry(
     return { kind: authorization.outcome, reason: authorization.reason };
   }
   const identity = authorization.identity;
+  // Authorization proved a transport exists and may transmit or is the demonstration; this names *which* one, and it is the
+  // value the one attempt is bound to.
+  if (enablement.transport.kind !== "selected") {
+    return { kind: "unavailable", reason: "mail:not-configured" };
+  }
+  const adapter = enablement.transport.adapter;
 
   // The page's own declaration owns shape: the routing claims are removed, only the declared fields are accepted, and every
   // other key is refused by the field contract.
@@ -232,6 +238,7 @@ export async function submitUnoContactEnquiry(
   if (!policy.ok) return { kind: "unavailable", reason: policy.reason };
 
   const visitorEmail = validated.submission.email;
+  const fields = validated.submission;
   const message: UnoMailMessage = Object.freeze({
     to: policy.policy.recipients,
     from: policy.policy.sender,
@@ -240,12 +247,29 @@ export async function submitUnoContactEnquiry(
     text: composed.message.text,
     // The same attempt identifier the composition produced, carried onto the one transport attempt unchanged.
     idempotencyKey: composed.message.attemptId,
+    // `R1`: the enquiry itself and where it was authored, so a transport that forwards structured fields has no reason to
+    // smuggle one field into another. Both are the validated values, never a reparse of the composed text.
+    enquiry: Object.freeze({
+      name: fields.name ?? "",
+      ...(visitorEmail === undefined ? {} : { email: visitorEmail }),
+      subject: fields.subject ?? "",
+      message: fields.message ?? "",
+    }),
+    provenance: Object.freeze({
+      siteId: page.siteId,
+      pageId: page.pageId,
+      localeTag: page.localeTag,
+      path: page.routePath,
+      canonicalUrl: page.canonicalUrl,
+    }),
   });
 
   // One authorised attempt. The outcome is reported as the transport reported it and is never retried.
   let outcome;
   try {
-    outcome = await ports.delivery.send({ message, transport: identity.transport });
+    // `R1`: the attempt is bound to the exact adapter the authorization read, not to a capability class. The delivery port
+    // re-reads the selection and refuses a mismatch, so a change between the two reads can never substitute an adapter.
+    outcome = await ports.delivery.send({ message, adapter });
   } catch {
     return { kind: "ambiguous", reason: "mail:transport-error" };
   }

@@ -15,7 +15,7 @@ import type {
   UnoEnquiryPorts,
   UnoEnquiryServedPage,
 } from "../../src/core/ports/uno-enquiry-ports";
-import type { UnoMailMessage, UnoMailOutcome } from "../../src/core/ports/uno-mail-transport";
+import type { UnoMailAdapter, UnoMailMessage, UnoMailOutcome } from "../../src/core/ports/uno-mail-transport";
 
 const HOST = "example.test";
 const ROUTE = "/en-001/contact";
@@ -62,7 +62,7 @@ const FIELDS = Object.freeze({
 interface Harness {
   readonly result: UnoEnquiryResult;
   readonly sent: readonly UnoMailMessage[];
-  readonly transports: readonly ("offline" | "provider")[];
+  readonly adapters: readonly UnoMailAdapter[];
   readonly asked: readonly { readonly host: string; readonly pathname: string }[];
 }
 
@@ -79,19 +79,21 @@ async function run(options: {
   readonly attemptThrows?: boolean;
 } = {}): Promise<Harness> {
   const sent: UnoMailMessage[] = [];
-  const transports: ("offline" | "provider")[] = [];
+  const adapters: UnoMailAdapter[] = [];
   const asked: { host: string; pathname: string }[] = [];
 
   const enablement: UnoEnquiryEnablement = Object.freeze({
     policy: options.policy ?? POLICY,
     form: options.form ?? OPERATOR,
-    transport: options.transport ?? Object.freeze({ kind: "selected" as const, transport: "provider" as const }),
+    transport:
+      options.transport ??
+      Object.freeze({ kind: "selected" as const, transport: "provider" as const, adapter: "resend" as const }),
   });
 
   const delivery: UnoEnquiryDeliveryPort = {
     async send(input) {
       sent.push(input.message);
-      transports.push(input.transport);
+      adapters.push(input.adapter);
       if (options.throws === true) throw new Error("transport exploded");
       return options.outcome ?? { kind: "accepted", providerRef: "ref-1" };
     },
@@ -126,7 +128,7 @@ async function run(options: {
     { host: HOST, payload: options.payload === undefined ? { ...FIELDS } : options.payload },
     ports,
   );
-  return { result, sent, transports, asked };
+  return { result, sent, adapters, asked };
 }
 
 describe("the authorised enquiry transaction", () => {
@@ -134,7 +136,7 @@ describe("the authorised enquiry transaction", () => {
     const harness = await run();
     expect(harness.result).toEqual({ kind: "accepted" });
     expect(harness.sent).toHaveLength(1);
-    expect(harness.transports).toEqual(["provider"]);
+    expect(harness.adapters).toEqual(["resend"]);
 
     const message = harness.sent[0];
     expect(message?.to).toEqual(["inbox@example.test"]);

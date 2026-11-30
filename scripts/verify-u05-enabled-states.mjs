@@ -677,8 +677,8 @@ function startTransportReceiver(mode) {
 /** The operator configuration for the webhook transport, which the selector picks up when no other transport is named. */
 function webhookEnv(port, extra = {}) {
   return enabledEnv({
-    // An empty selector is no selector, so the pre-existing webhook configuration is what answers.
-    UNO_CONTACT_TRANSPORT: "",
+    // `R1`: the webhook is an adapter an operator selects by name. It is never activated by the presence of a destination.
+    UNO_CONTACT_TRANSPORT: "webhook",
     UNO_CONTACT_WEBHOOK_URL: `http://${HOST}:${port}/deliver`,
     UNO_CONTACT_WEBHOOK_HOSTS: HOST,
     UNO_CONTACT_WEBHOOK_TEST_LOOPBACK: "1",
@@ -892,13 +892,20 @@ async function runTransportOutcomes(browser, report) {
         seen.length === 2,
         String(seen.length),
       );
-      const ids = seen.map((delivery) => {
+      // `R1`: the receiver is sent the contract, so the attempt identifier is its own field and the Page path stays a Page path.
+      const bodies = seen.map((delivery) => {
         try {
-          return JSON.parse(delivery.body).page;
+          return JSON.parse(delivery.body);
         } catch {
-          return "";
+          return {};
         }
       });
+      const ids = bodies.map((body) => body?.attempt?.id);
+      report.check(
+        "U05_TRANSPORT the receiver is sent the Page provenance, not the attempt identifier in its place",
+        bodies.every((body) => body?.page?.path === PAGE_PATH && body?.page?.siteId === "main" && body?.enquiry?.subject === "A transport outcome"),
+        JSON.stringify(bodies.map((body) => body?.page)),
+      );
       report.check(
         "U05_TRANSPORT each attempt carried its own opaque identifier, minted for that attempt",
         ids.length === 2 &&

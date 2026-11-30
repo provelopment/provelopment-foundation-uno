@@ -13,7 +13,7 @@
  * never read the governed public contact projection, so publishing a `mailto:` cannot enable a form and enabling a form
  * cannot publish an address.
  */
-import type { UnoMailMessage, UnoMailOutcome } from "./uno-mail-transport";
+import type { UnoMailAdapter, UnoMailMessage, UnoMailOutcome } from "./uno-mail-transport";
 import type { UnoContactPolicyResult } from "../contact/uno-contact-delivery-policy";
 import type { UnoContactField } from "../modules/builtin/interaction-contact";
 
@@ -67,7 +67,20 @@ export type UnoEnquiryTransportRefusal =
  * not merely that nothing was attempted. Both are refusals: neither can send.
  */
 export type UnoEnquiryTransportAvailability =
-  | { readonly kind: "selected"; readonly transport: "offline" | "provider" }
+  | {
+      readonly kind: "selected";
+      /** The capability class the authorization policy judges: an offline adapter cannot transmit, a provider one can. */
+      readonly transport: "offline" | "provider";
+      /**
+       * The exact adapter selected, and the value the delivery port is bound to.
+       *
+       * WHY BOTH. The policy asks a capability question — may anything leave this process — and must not grow a case per
+       * provider. The attempt asks an identity question — *which* adapter was authorised — because an offline acceptance and a
+       * provider acceptance are different facts, and so are two different providers. Binding the attempt to this value means a
+       * selection change between the two reads is refused rather than silently delivering through the other adapter.
+       */
+      readonly adapter: UnoMailAdapter;
+    }
   | { readonly kind: "absent" }
   | { readonly kind: "invalid"; readonly reason: UnoEnquiryTransportRefusal };
 
@@ -99,7 +112,8 @@ export interface UnoEnquiryEnablementPort {
 export interface UnoEnquiryDeliveryPort {
   send(input: {
     readonly message: UnoMailMessage;
-    readonly transport: "offline" | "provider";
+    /** The exact adapter the authorization named. A different selection is refused, never substituted. */
+    readonly adapter: UnoMailAdapter;
   }): Promise<UnoMailOutcome>;
 }
 

@@ -1426,7 +1426,9 @@ export function readUnoServingContactFacts(input: {
   readonly links?: Readonly<Record<string, { readonly key: string }>>;
 }): UnoServingContactFacts {
   const selection = selectUnoMailTransport();
-  const transport: "offline" | "provider" | "none" = selection.status === "selected" ? selection.kind : "none";
+  // A capability label, derived from the exact adapter: only the non-transmitting demonstration renders as one.
+  const transport: "offline" | "provider" | "none" =
+    selection.status === "selected" ? (selection.transmits ? "provider" : "offline") : "none";
 
   let publicContactStatus: UnoServingContactFacts["publicContactStatus"] = "absent";
   let publicContactDiagnostics: readonly UnoPublicContactDiagnostic[] = Object.freeze([
