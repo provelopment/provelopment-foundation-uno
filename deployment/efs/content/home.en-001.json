@@ -72,6 +72,21 @@
           }
         ]
       }
+    },
+    {
+      "id": "home-enquiry",
+      "module": "interaction.contact",
+      "props": {
+        "heading": "Send an enquiry",
+        "description": "Four fields and no account. Nothing is stored by this page.",
+        "fields": [
+          "name",
+          "email",
+          "subject",
+          "message"
+        ],
+        "submitLabel": "Send enquiry"
+      }
     }
   ],
   "links": {

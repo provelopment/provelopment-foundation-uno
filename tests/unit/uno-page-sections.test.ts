@@ -1167,7 +1167,11 @@ describe("the eleven remaining module renderers", () => {
           {
             id: "contact",
             module: "interaction.contact",
-            props: { heading: "Talk to us", fields: ["name", "email", "message"], submitLabel: "Send" },
+            props: {
+              heading: "Talk to us",
+              fields: ["name", "email", "subject", "message"],
+              submitLabel: "Send",
+            },
           },
         ],
       },
@@ -1176,6 +1180,9 @@ describe("the eleven remaining module renderers", () => {
     expect(html).toContain("Delivery is switched off");
     expect(html).toContain("Talk to us");
     expect(html).toContain("<label");
+    // The four approved fields, in the approved order, each with its own visible label.
+    const labels = [...html.matchAll(/<label[^>]*>([^<]+)<\/label>/gu)].map((match) => (match[1] ?? "").trim());
+    expect(labels).toEqual(["Name", "Email", "Subject", "Message"]);
     expect(html).toContain("disabled");
     // There is no form, no action and no transport anywhere in this module.
     expect(html.includes("<form")).toBe(false);

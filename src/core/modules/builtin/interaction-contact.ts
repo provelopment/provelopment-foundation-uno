@@ -16,8 +16,27 @@ import { UNO_PAGE_DOCUMENT_LIMITS } from "../document-limits";
 import type { UnoModuleContract, UnoModulePropsReading, UnoModuleReadContext } from "../module-contract";
 import { UNO_MODULE_CONTRACT_VERSION, UnoModuleRefusalSignal } from "../module-contract";
 
-/** The three closed contact fields, in the only order a form may present them. */
-export type UnoContactField = "name" | "email" | "message";
+/** The capability id, so every consumer names it once. */
+export const UNO_CONTACT_CAPABILITY_ID = "interaction.contact" as const;
+
+/**
+ * The approved enquiry contract: four closed fields, in the only order a form may present them (`C2`).
+ *
+ * The order is part of the contract rather than a preference: a declaration is a *subsequence* of this list, so the form a
+ * Page presents and the submission the endpoint accepts always agree on which fields exist and where they appear.
+ */
+export const UNO_CONTACT_FIELDS = Object.freeze(["name", "email", "subject", "message"] as const);
+
+/** One of the four approved enquiry fields. */
+export type UnoContactField = (typeof UNO_CONTACT_FIELDS)[number];
+
+/**
+ * The complete approved contract, used where a selection is absent but the contract still applies (validation default).
+ *
+ * A *document* that names no fields declares no form: `props: {}` is the acknowledged, non-operational contact surface the
+ * family samples rely on, and it renders the honest notice with no controls.
+ */
+export const UNO_CONTACT_DEFAULT_FIELDS: readonly UnoContactField[] = UNO_CONTACT_FIELDS;
 
 /** `interaction.contact` props: an optional heading, description, field selection and submit label. */
 export interface UnoInteractionContactProps {
@@ -38,22 +57,27 @@ function optionalText(
   return authored.readText(value, maxCodePoints, allowNewlines);
 }
 
-/** One bounded, duplicate-free field list. Absent means "no fields", never "all fields". */
+/**
+ * One bounded, duplicate-free field selection, in the approved order.
+ *
+ * Absent means "this module declares no form": the acknowledged contact surface that renders the honest notice and offers
+ * no controls. A present selection is never "whatever the author typed first". A selection
+ * that names an unapproved field, repeats one, or lists the approved ones out of order is refused at document validation, so
+ * no form can present a field the endpoint would not accept in that position.
+ */
 function readFields(value: unknown): readonly UnoContactField[] | undefined {
   if (value === undefined) return undefined;
-  if (!Array.isArray(value) || value.length < 1 || value.length > 3) {
+  if (!Array.isArray(value) || value.length < 1 || value.length > UNO_CONTACT_FIELDS.length) {
     throw new UnoModuleRefusalSignal("document:invalid-props");
   }
   const fields: UnoContactField[] = [];
-  const seen = new Set<string>();
+  let cursor = -1;
   for (let index = 0; index < value.length; index += 1) {
     const field = value[index];
-    if (field !== "name" && field !== "email" && field !== "message") {
-      throw new UnoModuleRefusalSignal("document:invalid-props");
-    }
-    if (seen.has(field)) throw new UnoModuleRefusalSignal("document:invalid-props");
-    seen.add(field);
-    fields.push(field);
+    const position = UNO_CONTACT_FIELDS.indexOf(field as UnoContactField);
+    if (position <= cursor) throw new UnoModuleRefusalSignal("document:invalid-props");
+    cursor = position;
+    fields.push(field as UnoContactField);
   }
   return Object.freeze(fields);
 }

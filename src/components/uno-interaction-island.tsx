@@ -349,16 +349,41 @@ export function UnoExternalVideoIsland({
 import type { UnoContactField } from "../core/page-document";
 import { unoContactLengthHint, type UnoContactCopy } from "../core/contact/uno-contact-copy";
 
-/** The declared client bounds, matching the contract the endpoint enforces. */
+/** The declared client bounds, matching the contract the endpoint enforces, for every approved field. */
 const FIELD_LIMITS: Readonly<Record<UnoContactField, number>> = Object.freeze({
   name: 100,
   email: 254,
+  subject: 160,
   message: 4000,
 });
 
 /** The readable label of one field, from the active localized copy set. */
 function fieldLabel(copy: UnoContactCopy, field: UnoContactField): string {
-  return field === "name" ? copy.labelName : field === "email" ? copy.labelEmail : copy.labelMessage;
+  switch (field) {
+    case "name":
+      return copy.labelName;
+    case "email":
+      return copy.labelEmail;
+    case "subject":
+      return copy.labelSubject;
+    default:
+      return copy.labelMessage;
+  }
+}
+
+/**
+ * One field's client-side problem, as a closed kind rather than a sentence.
+ *
+ * The sentence is assembled from the localized copy at render time, so a translation can never change the shape of the
+ * interface, and the same kind drives both the inline message and the error summary's link.
+ */
+type FieldProblem = "required" | "email" | "too-long";
+
+/** The localized sentence for one field's problem: the field's own name, then what is wrong with it. */
+function fieldProblemText(copy: UnoContactCopy, field: UnoContactField, problem: FieldProblem): string {
+  if (problem === "email") return `${fieldLabel(copy, field)} ${copy.fieldEmailInvalid}.`;
+  if (problem === "too-long") return `${fieldLabel(copy, field)} ${copy.fieldTooLong}.`;
+  return `${fieldLabel(copy, field)} ${copy.fieldRequired}.`;
 }
 
 /**
@@ -393,18 +418,26 @@ export interface UnoContactFormProps {
 }
 
 
-/** Render one form control with its label, hint and error wiring. */
+/**
+ * Render one form control with its label, its hint and its error wiring.
+ *
+ * Every identifier is derived from the form's own id, so two contact forms on one Page cannot collide, and every control is
+ * reachable by its label alone: the label is bound with `htmlFor`, the hint and the error are both named by
+ * `aria-describedby`, and `aria-invalid` is set only while that control actually has a problem.
+ */
 function Field(props: {
+  readonly formId: string;
   readonly field: UnoContactField;
   readonly value: string;
-  readonly invalid: boolean;
+  readonly problem: FieldProblem | undefined;
   readonly copy: UnoContactCopy;
   readonly onChange: (value: string) => void;
 }) {
-  const { field, value, invalid, copy, onChange } = props;
-  const id = `uno-contact-${field}`;
+  const { formId, field, value, problem, copy, onChange } = props;
+  const id = `${formId}-${field}`;
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
+  const invalid = problem !== undefined;
   const shared = {
     id,
     name: field,
@@ -414,58 +447,68 @@ function Field(props: {
     "aria-describedby": invalid ? `${hintId} ${errorId}` : hintId,
     onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onChange(event.target.value),
   } as const;
+  const hint = field === "message" ? unoContactLengthHint(copy, FIELD_LIMITS[field]) : copy.requiredHint;
 
   return (
     <div className="uno-contact-field">
+      <label htmlFor={id}>{fieldLabel(copy, field)}</label>
       {field === "message" ? (
-        <>
-          <label htmlFor={id}>{fieldLabel(copy, field)}</label>
-          <textarea {...shared} maxLength={FIELD_LIMITS[field]} rows={6} />
-        </>
+        <textarea {...shared} maxLength={FIELD_LIMITS[field]} rows={6} />
       ) : (
-        <>
-          <label htmlFor={id}>{fieldLabel(copy, field)}</label>
-          <input
-            {...shared}
-            autoComplete={field === "name" ? "name" : "email"}
-            maxLength={FIELD_LIMITS[field]}
-            type={field === "email" ? "email" : "text"}
-          />
-        </>
+        <input
+          {...shared}
+          autoComplete={field === "name" ? "name" : field === "email" ? "email" : "off"}
+          maxLength={FIELD_LIMITS[field]}
+          type={field === "email" ? "email" : "text"}
+        />
       )}
       <p className="uno-contact-hint" id={hintId}>
-        {field === "message" ? unoContactLengthHint(copy, FIELD_LIMITS[field]) : copy.requiredHint}
+        {hint}
       </p>
-      {invalid ? (
+      {problem === undefined ? null : (
         <p className="uno-contact-error" id={errorId}>
-          {fieldLabel(copy, field)} {field === "email" ? copy.fieldEmailInvalid : copy.fieldRequired}.
+          {fieldProblemText(copy, field, problem)}
         </p>
-      ) : null}
+      )}
     </div>
   );
 }
 
-/** The form itself: three fields, one submit control, one status region and one honest outcome. */
+/**
+ * The form itself: the fields the Page declared, one submit control, one honest status region and an accessible summary.
+ *
+ * ACCESSIBILITY. Every control has a bound label and a hint; a control with a problem is marked `aria-invalid` and described
+ * by its own error sentence. Submitting an incomplete form renders a summary that lists each problem as a link to its field,
+ * and focus moves to that summary, so a keyboard or screen-reader visitor is told what to fix rather than left at the button.
+ * Every other outcome moves focus to the status region, which is also a polite live region, so the answer is announced.
+ *
+ * HONESTY. `accepted` and `accepted-not-sent` are different sentences and different `data-outcome` values; neither claims a
+ * receipt. `ambiguous` never renders as success.
+ */
 export function UnoContactForm({ fields, submitLabel, page, formRef, siteId, copy }: UnoContactFormProps) {
-  const [values, setValues] = useState<Record<UnoContactField, string>>({ name: "", email: "", message: "" });
-  const [invalid, setInvalid] = useState<readonly UnoContactField[]>([]);
+  const [values, setValues] = useState<Partial<Record<UnoContactField, string>>>({});
+  const [problems, setProblems] = useState<Partial<Record<UnoContactField, FieldProblem>>>({});
   const [outcome, setOutcome] = useState<Outcome>({ kind: "idle" });
   const [honeypot, setHoneypot] = useState("");
   const summaryRef = useRef<HTMLDivElement | null>(null);
+  const statusRef = useRef<HTMLParagraphElement | null>(null);
   const formId = `uno-contact-form-${formRef}`;
+  const summaryHeadingId = `${formId}-summary-heading`;
 
   const sending = outcome.kind === "sending";
+  const valueOf = (field: UnoContactField): string => values[field] ?? "";
 
   /** Validate locally first, so an obviously incomplete form never reaches the network. */
-  function localProblems(): readonly UnoContactField[] {
-    const problems: UnoContactField[] = [];
+  function localProblems(): Partial<Record<UnoContactField, FieldProblem>> {
+    const found: Partial<Record<UnoContactField, FieldProblem>> = {};
     for (const field of fields) {
-      if (values[field].trim().length === 0) problems.push(field);
-      else if (field === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(values[field].trim())) problems.push(field);
+      const value = valueOf(field).trim();
+      if (value.length === 0) found[field] = "required";
+      else if (field === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(value)) found[field] = "email";
+      else if ([...value].length > FIELD_LIMITS[field]) found[field] = "too-long";
     }
-    return problems;
+    return found;
   }
-
   function statusText(): string {
     switch (outcome.kind) {
       case "sending":
@@ -491,9 +534,9 @@ export function UnoContactForm({ fields, submitLabel, page, formRef, siteId, cop
 
   async function submit(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    const problems = localProblems();
-    setInvalid(problems);
-    if (problems.length > 0) {
+    const found = localProblems();
+    setProblems(found);
+    if (fields.some((field) => found[field] !== undefined)) {
       // The summary is rendered by this very update, so focus moves once it exists rather than pointing at nothing.
       setOutcome({ kind: "invalid", message: copy.statusInvalid });
       requestAnimationFrame(() => summaryRef.current?.focus());
@@ -502,18 +545,12 @@ export function UnoContactForm({ fields, submitLabel, page, formRef, siteId, cop
 
     setOutcome({ kind: "sending" });
     try {
+      const payload: Record<string, string> = { website: honeypot, page, formRef, siteId };
+      for (const field of fields) payload[field] = valueOf(field);
       const response = await fetch("/api/contact", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          name: values.name,
-          email: values.email,
-          message: values.message,
-          website: honeypot,
-          page,
-          formRef,
-          siteId,
-        }),
+        body: JSON.stringify(payload),
         cache: "no-store",
         credentials: "omit",
         redirect: "manual",
@@ -533,17 +570,43 @@ export function UnoContactForm({ fields, submitLabel, page, formRef, siteId, cop
       // A transport failure is ambiguous — never a success and never a retry loop.
       setOutcome({ kind: "ambiguous" });
     }
+    // The status region carries the answer; move focus to it so the outcome is read out rather than silently updated.
+    requestAnimationFrame(() => statusRef.current?.focus());
   }
 
-  return (
-    <form className="uno-contact-form" id={formId} noValidate onSubmit={submit}>
-      <div aria-live="polite" className="uno-contact-status" role="status">
-        {statusText()}
-      </div>
+  const failing = fields.filter((field) => problems[field] !== undefined);
 
-      {outcome.kind === "invalid" ? (
-        <div className="uno-contact-summary" ref={summaryRef} role="alert" tabIndex={-1}>
-          {outcome.message}
+  return (
+    <form aria-busy={sending ? true : undefined} className="uno-contact-form" id={formId} noValidate onSubmit={submit}>
+      <p
+        aria-live="polite"
+        className="uno-contact-status"
+        data-outcome={outcome.kind}
+        ref={statusRef}
+        role="status"
+        tabIndex={-1}
+      >
+        {statusText()}
+      </p>
+
+      {outcome.kind === "invalid" && failing.length > 0 ? (
+        <div
+          aria-labelledby={summaryHeadingId}
+          className="uno-contact-summary"
+          ref={summaryRef}
+          role="alert"
+          tabIndex={-1}
+        >
+          <p className="uno-contact-summary-heading" id={summaryHeadingId}>
+            {copy.summaryHeading}
+          </p>
+          <ul className="uno-contact-summary-list">
+            {failing.map((field) => (
+              <li key={field}>
+                <a href={`#${formId}-${field}`}>{fieldProblemText(copy, field, problems[field] as FieldProblem)}</a>
+              </li>
+            ))}
+          </ul>
         </div>
       ) : null}
 
@@ -551,10 +614,11 @@ export function UnoContactForm({ fields, submitLabel, page, formRef, siteId, cop
         <Field
           copy={copy}
           field={field}
-          invalid={invalid.includes(field)}
+          formId={formId}
           key={field}
           onChange={(value) => setValues((current) => ({ ...current, [field]: value }))}
-          value={values[field]}
+          problem={problems[field]}
+          value={valueOf(field)}
         />
       ))}
 
@@ -577,7 +641,6 @@ export function UnoContactForm({ fields, submitLabel, page, formRef, siteId, cop
     </form>
   );
 }
-
 
 /**
  * `U05`: the opt-in analytics beacon. It renders nothing, and only when an operator authored an enabled declaration does it post

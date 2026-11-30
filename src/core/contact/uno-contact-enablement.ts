@@ -28,12 +28,16 @@ export interface UnoContactOperatorDeclaration {
 /** The transport an operator configured for this installation. */
 export type UnoContactTransportAvailability = "offline" | "provider" | "none";
 
+/** Whether the operator's own validated private delivery policy is usable at all. */
+export type UnoContactDeliveryAvailability = "configured" | "invalid";
+
 /**
  * Evaluate one Page's enablement.
  *
  * `site` answers whether the operator enabled the Site this Page belongs to; `form` answers whether the Page itself
- * declared its one form; `placement` answers whether the operator named this very Page as the form's placement. The three
- * are separate because they fail differently, and the shared policy reports whichever failed first.
+ * declared its one form; `placement` answers whether the operator named this very Page as the form's placement; `delivery`
+ * answers whether the private policy can actually deliver. The four are separate because they fail differently, and the
+ * shared policy reports whichever failed first.
  */
 export function evaluateUnoContactEnablement(input: {
   readonly declaration: UnoContactFormDeclaration;
@@ -42,6 +46,7 @@ export function evaluateUnoContactEnablement(input: {
   readonly siteId: string;
   readonly pageId: string;
   readonly transport: UnoContactTransportAvailability;
+  readonly delivery: UnoContactDeliveryAvailability;
 }): UnoContactEnablement {
   const siteEnabled = input.operator.declared && input.operator.site === `${input.facetId}/${input.siteId}`;
   const site: UnoContactEnablement["site"] = siteEnabled ? "enabled" : "undeclared";
@@ -51,5 +56,5 @@ export function evaluateUnoContactEnablement(input: {
     : input.operator.page === input.pageId
       ? "authorized"
       : "unauthorized";
-  return Object.freeze({ site, form, placement, transport: input.transport });
+  return Object.freeze({ site, form, placement, transport: input.transport, delivery: input.delivery });
 }

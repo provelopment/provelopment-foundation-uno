@@ -2194,6 +2194,18 @@ describe("readUnoPageDocument — the eleven remaining owned modules", () => {
       expectRefusal(probe("interaction.contact", { fields: ["phone"] }), "document:invalid-props");
       expectRefusal(probe("interaction.contact", { fields: [] }), "document:invalid-props");
     });
+
+    it("accepts the approved four-field enquiry contract, in the approved order only", () => {
+      const four = ["name", "email", "subject", "message"];
+      expect(readUnoPageDocument(probe("interaction.contact", { fields: four })).accepted).toBe(true);
+      // Any subsequence is a valid form; the order is the contract, not a preference.
+      expect(readUnoPageDocument(probe("interaction.contact", { fields: ["name", "subject", "message"] })).accepted).toBe(true);
+      expect(readUnoPageDocument(probe("interaction.contact", { fields: ["subject"] })).accepted).toBe(true);
+      // `email` before `name`, `subject` after `message`, and a fifth field are all refused.
+      expectRefusal(probe("interaction.contact", { fields: ["email", "name"] }), "document:invalid-props");
+      expectRefusal(probe("interaction.contact", { fields: ["name", "message", "subject"] }), "document:invalid-props");
+      expectRefusal(probe("interaction.contact", { fields: [...four, "phone"] }), "document:invalid-props");
+    });
   });
 
 

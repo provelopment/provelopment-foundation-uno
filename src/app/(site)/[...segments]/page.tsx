@@ -134,6 +134,7 @@ async function renderPage(
           siteId: page.identity.siteId,
           applicationLinks: contact.applicationLinks,
           formRef: contact.formRef,
+          formFields: contact.formFields,
           formEnabled: contact.formEnabled,
           formAuthorized: contact.formAuthorized,
           placement: contact.placement,

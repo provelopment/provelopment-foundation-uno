@@ -15,6 +15,7 @@
  */
 import type { UnoMailMessage, UnoMailOutcome } from "./uno-mail-transport";
 import type { UnoContactPolicyResult } from "../contact/uno-contact-delivery-policy";
+import type { UnoContactField } from "../modules/builtin/interaction-contact";
 
 /**
  * One Page the server re-established for a claimed address. Every field is proved by the publication authority; the
@@ -33,6 +34,13 @@ export interface UnoEnquiryServedPage {
   readonly public: boolean;
   /** The stable form reference the Page declared, or `null` when it declared none or more than one. */
   readonly formRef: string | null;
+  /**
+   * The field selection that form declared, in the approved order. Absent means the complete four-field contract.
+   *
+   * It is read from the same validated document as the form reference, so the fields the visitor was shown and the fields
+   * the submission must carry are one list rather than two that agree by convention.
+   */
+  readonly fields: readonly UnoContactField[];
 }
 
 /** What the publication authority answers for one claimed address. */

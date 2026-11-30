@@ -52,7 +52,11 @@ import { inspectUnoPublicContact } from "../application/project-uno-public-conta
 import { authorizeUnoContactRender } from "../core/contact/uno-contact-authorization";
 import { evaluateUnoContactEnablement } from "../core/contact/uno-contact-enablement";
 import { selectUnoMailTransport } from "../adapters/mail/uno-mail-transport-selection";
-import { readUnoContactFormEnablement } from "../adapters/mail/uno-contact-delivery-environment";
+import { readUnoContactFormEnablement, readUnoContactPolicy } from "../adapters/mail/uno-contact-delivery-environment";
+import {
+  UNO_CONTACT_CAPABILITY_ID,
+  type UnoContactField,
+} from "../core/modules/builtin/interaction-contact";
 import { resolveUnoApplicationLinks } from "../core/links/uno-application-link";
 import { createUnoApplicationLinkResolvers } from "../composition/uno-application-links";
 import { unoPageModulesAdmitted } from "../composition/uno-composition";
@@ -1336,6 +1340,8 @@ export interface UnoServingContactFacts {
    */
   readonly publicContactDiagnostics: readonly UnoPublicContactDiagnostic[];
   readonly formRef: string | null;
+  /** The field selection the Page declares, in the approved order, so the form renders exactly what it accepts. */
+  readonly formFields: readonly UnoContactField[];
   /** True only when an operator explicitly enabled a form for THIS Site. A contact fact never enables one. */
   readonly formEnabled: boolean;
   /** True only when that declaration names THIS Page as the form's placement. */
@@ -1359,24 +1365,47 @@ export type UnoPublicContactDiagnostic =
   | { readonly code: "contact-facts-refused" }
   | { readonly code: "contact-facts-ambiguous"; readonly channels: readonly ("email" | "telephone")[] };
 
-/** Collect every declared contact module id in one validated document, in document order. */
-function collectContactFormIds(node: unknown, into: string[]): void {
-  if (typeof node !== "object" || node === null) return;
-  const record = node as { readonly module?: unknown; readonly id?: unknown; readonly children?: unknown };
-  if (record.module === "interaction.contact" && typeof record.id === "string") into.push(record.id);
-  if (Array.isArray(record.children)) {
-    for (const child of record.children) collectContactFormIds(child, into);
-  }
-}
-
 /** The one stable form reference a Page declares, or `null` when it declares none or more than one. */
 export function readUnoContactFormRef(sections: unknown): string | null {
-  if (!Array.isArray(sections)) return null;
-  const ids: string[] = [];
-  for (const section of sections) collectContactFormIds(section, ids);
-  // Two contact modules on one Page have no unambiguous identity, so the form stays unavailable rather than
-  // guessing which one a submission meant.
-  return ids.length === 1 ? (ids[0] ?? null) : null;
+  return readUnoContactFormDeclaration(sections).formRef;
+}
+
+/** The form declaration of one validated document: its stable reference and the fields it offers (`C2`). */
+export interface UnoServingContactFormDeclaration {
+  /** `null` when the Page declares no contact module, or more than one. */
+  readonly formRef: string | null;
+  /** The field selection, in the approved order; empty when the module declared no form of its own. */
+  readonly fields: readonly UnoContactField[];
+}
+
+/**
+ * Read the one contact form a Page declares, with the exact field selection it authored.
+ *
+ * Both values come from the Page's own validated document, so the form a visitor was shown, the submission the endpoint
+ * accepts and the message it composes are three views of one declaration rather than three agreements by convention.
+ */
+export function readUnoContactFormDeclaration(sections: unknown): UnoServingContactFormDeclaration {
+  const fallback: UnoServingContactFormDeclaration = Object.freeze({ formRef: null, fields: Object.freeze([]) });
+  if (!Array.isArray(sections)) return fallback;
+  const forms: UnoServingContactFormDeclaration[] = [];
+  const collect = (node: unknown): void => {
+    if (typeof node !== "object" || node === null) return;
+    const record = node as { readonly module?: unknown; readonly id?: unknown; readonly props?: unknown; readonly children?: unknown };
+    if (record.module === UNO_CONTACT_CAPABILITY_ID && typeof record.id === "string") {
+      const props = record.props as { readonly fields?: readonly UnoContactField[] } | undefined;
+      const fields: readonly UnoContactField[] = Array.isArray(props?.fields) ? props.fields : [];
+      // A contact module that selects no field is an acknowledged surface, not a form: it renders the honest notice and the
+      // endpoint treats the Page as declaring no form, so nothing can be submitted through it.
+      if (fields.length > 0) forms.push(Object.freeze({ formRef: record.id, fields: Object.freeze([...fields]) }));
+    }
+    if (Array.isArray(record.children)) {
+      for (const child of record.children) collect(child);
+    }
+  };
+  for (const section of sections) collect(section);
+  // Two contact modules on one Page have no unambiguous identity, so the form stays unavailable rather than guessing which
+  // one a submission meant. Its field selection is then irrelevant.
+  return forms.length === 1 ? (forms[0] ?? fallback) : fallback;
 }
 
 /** Resolve the U05 contact facts for one served Page. Never throws; any failure means "nothing published, no form". */
@@ -1405,7 +1434,8 @@ export function readUnoServingContactFacts(input: {
   ]);
   // `C1`: enablement is evaluated by the same pure policy the enquiry use case uses, so the form is shown exactly when a
   // submission would be accepted. A public or private contact fact never enables a form.
-  const formRef = readUnoContactFormRef(input.sections);
+  const formDeclaration = readUnoContactFormDeclaration(input.sections);
+  const formRef = formDeclaration.formRef;
   const declaration = { declared: formRef !== null, formRef };
   const enablement = evaluateUnoContactEnablement({
     declaration,
@@ -1414,6 +1444,9 @@ export function readUnoServingContactFacts(input: {
     siteId: input.siteId,
     pageId: input.pageId,
     transport,
+    // The renderer asks the same question the submission does, so an unusable private policy hides the form rather than
+    // promising a transaction the endpoint would refuse.
+    delivery: readUnoContactPolicy().ok ? "configured" : "invalid",
   });
   const formEnabled = enablement.site === "enabled";
   const placement = enablement.placement;
@@ -1470,6 +1503,7 @@ export function readUnoServingContactFacts(input: {
     publicContactDiagnostics,
     applicationLinks,
     formRef,
+    formFields: formDeclaration.fields,
     formEnabled,
     placement,
     formAuthorized,

@@ -1,9 +1,15 @@
 /**
- * Foundation Uno — the contact submission contract (`U05`).
+ * Foundation Uno — the contact submission contract (`U05`, four fields by `C2`).
  *
- * WHAT THIS IS. One pure, closed description of what a contact submission may contain: three authored fields with declared
- * bounds and a fixed shape, plus the one closed refusal vocabulary for everything else. It decides *shape*, never delivery:
- * nothing here sends, stores, logs or authorises a transport, and an accepted submission is not a delivered message.
+ * WHAT THIS IS. One pure, closed description of what a contact submission may contain: the fields one served Page's form
+ * declared, with declared bounds and a fixed shape, plus the one closed refusal vocabulary for everything else. It decides
+ * *shape*, never delivery: nothing here sends, stores, logs or authorises a transport, and an accepted submission is not a
+ * delivered message.
+ *
+ * THE DECLARATION IS THE CONTRACT. The caller passes the field selection the served Page's own validated document declared
+ * (name, email, subject, message — in that order, possibly fewer). A field the form did not offer is not accepted, and a
+ * field the form did offer is required: the client's rendering and the server's expectation are the same list, read from the
+ * same declaration.
  *
  * THE BOUNDS ARE LIMITS, NOT DEFAULTS. A field at its limit is accepted, one code point past it is refused — never truncated,
  * never padded, never re-encoded. Values are normalized (outer whitespace removed, CRLF folded to LF) so what is validated is
@@ -11,23 +17,25 @@
  * mean one thing here and another in a mail header or a JSON body is never admitted.
  *
  * HOSTILE INPUT. The parameter is `unknown` and every read is guarded, so a Proxy trap, an accessor or a non-object becomes a
- * bounded refusal instead of a throw. Only the three known keys plus one optional honeypot are read; anything else refuses the
+ * bounded refusal instead of a throw. Only the declared fields plus one optional honeypot are read; anything else refuses the
  * whole submission rather than being ignored, so a caller cannot smuggle an extra field into a downstream request.
  */
-import type { UnoContactField } from "../page-document";
+import { UNO_CONTACT_DEFAULT_FIELDS, type UnoContactField } from "../modules/builtin/interaction-contact";
 
 /** The declared field bounds, in Unicode code points. */
 export const UNO_CONTACT_LIMITS = Object.freeze({
   nameCodePoints: 100,
   emailCodePoints: 254,
+  subjectCodePoints: 160,
   messageCodePoints: 4000,
   bodyBytes: 8 * 1024,
 });
 
-/** The exact keys one submission may carry: the closed fields, plus the honeypot no real person fills in. */
+/** Every key one submission may carry: the four approved fields, plus the honeypot no real person fills in. */
 export const UNO_CONTACT_SUBMISSION_KEYS: readonly string[] = Object.freeze([
   "name",
   "email",
+  "subject",
   "message",
   "website",
 ] as const);
@@ -36,6 +44,7 @@ export const UNO_CONTACT_SUBMISSION_KEYS: readonly string[] = Object.freeze([
 export type UnoContactRefusal =
   | "contact:not-an-object"
   | "contact:unknown-field"
+  | "contact:undeclared-field"
   | "contact:missing-field"
   | "contact:not-text"
   | "contact:empty"
@@ -48,6 +57,7 @@ export type UnoContactRefusal =
 export const UNO_CONTACT_REFUSAL_REASONS: readonly UnoContactRefusal[] = Object.freeze([
   "contact:not-an-object",
   "contact:unknown-field",
+  "contact:undeclared-field",
   "contact:missing-field",
   "contact:not-text",
   "contact:empty",
@@ -57,14 +67,18 @@ export const UNO_CONTACT_REFUSAL_REASONS: readonly UnoContactRefusal[] = Object.
   "contact:honeypot-filled",
 ] as const);
 
+/** The normalized values of one accepted submission: exactly the fields the form declared. */
+export interface UnoContactSubmissionValues {
+  readonly name?: string;
+  readonly email?: string;
+  readonly subject?: string;
+  readonly message?: string;
+}
+
 /** An accepted submission: normalized values, in the order the form declares them. */
 export interface UnoContactSubmissionAccepted {
   readonly accepted: true;
-  readonly submission: {
-    readonly name: string;
-    readonly email: string;
-    readonly message: string;
-  };
+  readonly submission: UnoContactSubmissionValues;
   /** The fields the form offered, so a caller can report which ones carried a value. */
   readonly fields: readonly UnoContactField[];
 }
@@ -128,20 +142,36 @@ function readText(
   return { ok: true, value };
 }
 
+/** One declared field's bound and whether it may carry line feeds. */
+const FIELD_RULES: Readonly<Record<UnoContactField, { readonly limit: number; readonly multiline: boolean }>> =
+  Object.freeze({
+    name: Object.freeze({ limit: UNO_CONTACT_LIMITS.nameCodePoints, multiline: false }),
+    email: Object.freeze({ limit: UNO_CONTACT_LIMITS.emailCodePoints, multiline: false }),
+    subject: Object.freeze({ limit: UNO_CONTACT_LIMITS.subjectCodePoints, multiline: false }),
+    message: Object.freeze({ limit: UNO_CONTACT_LIMITS.messageCodePoints, multiline: true }),
+  });
+
 /**
- * Validate one contact submission.
+ * Validate one contact submission against the field selection its form declared.
  *
  * The honeypot is checked first: a filled trap is refused before any field is read, so a bot's payload never reaches a
- * transport, and the refusal never echoes what it contained.
+ * transport, and the refusal never echoes what it contained. A key that is not an approved field is `unknown-field`; a key
+ * that is approved but was not offered by this form is `undeclared-field`, so a caller cannot post `subject` to a form that
+ * never asked for one.
  */
-export function validateUnoContactSubmission(input: unknown): UnoContactSubmissionResult {
+export function validateUnoContactSubmission(
+  input: unknown,
+  declared: readonly UnoContactField[] = UNO_CONTACT_DEFAULT_FIELDS,
+): UnoContactSubmissionResult {
   if (typeof input !== "object" || input === null || Array.isArray(input)) return rejected("contact:not-an-object");
+  const fields = declared.filter((field, index) => declared.indexOf(field) === index);
 
   let source: Record<string, unknown>;
   try {
     source = input as Record<string, unknown>;
     for (const key of Object.keys(source)) {
       if (!UNO_CONTACT_SUBMISSION_KEYS.includes(key)) return rejected("contact:unknown-field");
+      if (key !== "website" && !fields.includes(key as UnoContactField)) return rejected("contact:undeclared-field");
     }
     const trap = source["website"];
     if (trap !== undefined && trap !== null && trap !== "") return rejected("contact:honeypot-filled");
@@ -149,18 +179,19 @@ export function validateUnoContactSubmission(input: unknown): UnoContactSubmissi
     return rejected("contact:not-an-object");
   }
 
-  const name = readText(source, "name", UNO_CONTACT_LIMITS.nameCodePoints, false);
-  if (!name.ok) return rejected(name.reason);
-  const email = readText(source, "email", UNO_CONTACT_LIMITS.emailCodePoints, false);
-  if (!email.ok) return rejected(email.reason);
-  if (!EMAIL_PATTERN.test(email.value)) return rejected("contact:email-invalid");
-  const message = readText(source, "message", UNO_CONTACT_LIMITS.messageCodePoints, true);
-  if (!message.ok) return rejected(message.reason);
+  const values: Record<string, string> = {};
+  for (const field of fields) {
+    const rule = FIELD_RULES[field];
+    const read = readText(source, field, rule.limit, rule.multiline);
+    if (!read.ok) return rejected(read.reason);
+    if (field === "email" && !EMAIL_PATTERN.test(read.value)) return rejected("contact:email-invalid");
+    values[field] = read.value;
+  }
 
   return {
     accepted: true,
-    submission: Object.freeze({ name: name.value, email: email.value, message: message.value }),
-    fields: Object.freeze(["name", "email", "message"] as const),
+    submission: Object.freeze(values) as UnoContactSubmissionValues,
+    fields: Object.freeze([...fields]),
   };
 }
 

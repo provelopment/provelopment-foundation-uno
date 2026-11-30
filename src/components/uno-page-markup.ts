@@ -10,6 +10,7 @@
  * accepted document output or an already-resolved server projection.
  */
 import { readUnoFamilyMarkdown, type UnoFamilyBlock } from "../core/page-document";
+import type { UnoContactField } from "../core/modules/builtin/interaction-contact";
 import type { UnoPageMedia, UnoSectionMedia } from "../core/assets/uno-owned-media";
 
 /** The exact intrinsic heading element for each authored level; `h1` is deliberately absent. */
@@ -36,6 +37,8 @@ export interface UnoSectionContact {
    */
   readonly applicationLinks: ReadonlyMap<string, string>;
   readonly formRef: string | null;
+  /** The field selection the Page declares, in the approved order; the live form renders exactly this list. */
+  readonly formFields: readonly UnoContactField[];
   /** True only when an operator explicitly enabled a form for this Site. A contact fact never enables one. */
   readonly formEnabled: boolean;
   /** True only when that declaration names this Page as the form's placement. */

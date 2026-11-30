@@ -18,12 +18,14 @@ export const UNO_CONTACT_COPY_KEYS = Object.freeze([
   "formHeading",
   "labelName",
   "labelEmail",
+  "labelSubject",
   "labelMessage",
   "requiredHint",
   "lengthHint",
   "submit",
   "sending",
   "statusInvalid",
+  "summaryHeading",
   "statusOff",
   "statusUnavailable",
   "statusNotSent",
@@ -33,6 +35,7 @@ export const UNO_CONTACT_COPY_KEYS = Object.freeze([
   "statusAmbiguous",
   "fieldRequired",
   "fieldEmailInvalid",
+  "fieldTooLong",
 ] as const);
 
 export type UnoContactCopyKey = (typeof UNO_CONTACT_COPY_KEYS)[number];
@@ -45,12 +48,14 @@ const ENGLISH: UnoContactCopy = Object.freeze({
   formHeading: "Send a message",
   labelName: "Name",
   labelEmail: "Email",
+  labelSubject: "Subject",
   labelMessage: "Message",
   requiredHint: "Required.",
   lengthHint: "Up to {count} characters.",
   submit: "Send message",
   sending: "Sending this message now.",
   statusInvalid: "Some fields need attention before this can be sent.",
+  summaryHeading: "Check these fields",
   statusOff: "Delivery is switched off. Nothing entered here is sent or stored.",
   statusUnavailable: "Messaging is not available right now. Nothing was sent.",
   statusNotSent: "This message was not sent. Nothing has been stored.",
@@ -60,6 +65,7 @@ const ENGLISH: UnoContactCopy = Object.freeze({
   statusAmbiguous: "The result is unknown. The message may not have been sent, so please try again later.",
   fieldRequired: "needs a value",
   fieldEmailInvalid: "needs an address in the form name@example.com",
+  fieldTooLong: "is too long",
 });
 
 /**
@@ -70,12 +76,14 @@ const SPANISH: UnoContactCopy = Object.freeze({
   formHeading: "Enviar un mensaje",
   labelName: "Nombre",
   labelEmail: "Correo electrónico",
+  labelSubject: "Asunto",
   labelMessage: "Mensaje",
   requiredHint: "Obligatorio.",
   lengthHint: "Hasta {count} caracteres.",
   submit: "Enviar mensaje",
   sending: "Enviando este mensaje.",
   statusInvalid: "Algunos campos necesitan atención antes de enviar.",
+  summaryHeading: "Revisa estos campos",
   statusOff: "El envío está desactivado. Nada de lo escrito aquí se envía ni se guarda.",
   statusUnavailable: "La mensajería no está disponible ahora. No se envió nada.",
   statusNotSent: "Este mensaje no se envió. No se ha guardado nada.",
@@ -85,6 +93,7 @@ const SPANISH: UnoContactCopy = Object.freeze({
   statusAmbiguous: "El resultado es desconocido. Es posible que el mensaje no se haya enviado.",
   fieldRequired: "necesita un valor",
   fieldEmailInvalid: "necesita una dirección con el formato nombre@ejemplo.com",
+  fieldTooLong: "es demasiado largo",
 });
 
 /** The language subtag Uno currently translates. An absent language falls back to English. */

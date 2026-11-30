@@ -30,6 +30,7 @@ const PAGE: UnoEnquiryServedPage = Object.freeze({
   canonicalUrl: `https://${HOST}${ROUTE}`,
   public: true,
   formRef: "contact-form",
+  fields: Object.freeze(["name", "email", "subject", "message"] as const),
 });
 
 /** A usable private delivery policy: one recipient, one authorized sender, visitor Reply-To. */
@@ -49,6 +50,7 @@ const OPERATOR = Object.freeze({ declared: true, site: "foundation/main", page: 
 const FIELDS = Object.freeze({
   name: "Ada Lovelace",
   email: "ada@example.test",
+  subject: "A question about the starter",
   message: "A question about the starter.",
   page: ROUTE,
   formRef: "contact-form",
@@ -123,7 +125,9 @@ describe("the authorised enquiry transaction", () => {
     expect(message?.from).toBe("website@example.test");
     // The visitor's own address is used only as Reply-To, and only because the policy said `visitor`.
     expect(message?.replyTo).toBe("ada@example.test");
-    expect(message?.subject).toBe(`contact — ${ROUTE}`);
+    // The mail subject is server-composed from the Site, the visitor's own subject and the proved Page.
+    expect(message?.subject).toBe(`A question about the starter — ${ROUTE}`);
+    expect(message?.text).toContain("Subject: A question about the starter");
     expect(message?.text).toContain("Name: Ada Lovelace");
     expect(message?.text).toContain(`Page: ${ROUTE}`);
     expect(message?.text).toContain("Locale: en-001");
@@ -181,9 +185,14 @@ describe("claims are never authority", () => {
   });
 
   it("refuses a missing or malformed Page claim before the authority is asked", async () => {
-    for (const page of [undefined, "", "en-001", "/en-001?x=1", "/".padEnd(200, "a")]) {
+    // Omitted and malformed are different answers (`C2`): the Page claim is required, so leaving it out is a mismatch,
+    // while sending something unreadable is refused as a malformed claim rather than being read as absent.
+    const omitted = await run({ payload: { ...FIELDS, page: undefined } });
+    expect(omitted.result).toEqual({ kind: "unauthorized", reason: "contact:page-mismatch" });
+    expect(omitted.asked).toHaveLength(0);
+    for (const page of ["", "en-001", "/en-001?x=1", "/".padEnd(200, "a")]) {
       const harness = await run({ payload: { ...FIELDS, page } });
-      expect(harness.result, String(page)).toEqual({ kind: "unauthorized", reason: "contact:page-mismatch" });
+      expect(harness.result, String(page)).toEqual({ kind: "unauthorized", reason: "contact:claim-malformed" });
       expect(harness.asked, String(page)).toHaveLength(0);
     }
   });
@@ -195,10 +204,14 @@ describe("claims are never authority", () => {
   });
 
   it("refuses a form claim that is not the form this Page declared", async () => {
-    for (const formRef of [undefined, "", "another-form", "contact-form "]) {
+    const omitted = await run({ payload: { ...FIELDS, formRef: undefined } });
+    expect(omitted.result).toEqual({ kind: "unauthorized", reason: "contact:form-mismatch" });
+    const wrong = await run({ payload: { ...FIELDS, formRef: "another-form" } });
+    expect(wrong.result).toEqual({ kind: "unauthorized", reason: "contact:form-mismatch" });
+    for (const formRef of ["", "contact-form ", "Contact-Form"]) {
       const harness = await run({ payload: { ...FIELDS, formRef } });
-      expect(harness.result, String(formRef)).toEqual({ kind: "unauthorized", reason: "contact:form-mismatch" });
-      expect(harness.sent).toHaveLength(0);
+      expect(harness.result, String(formRef)).toEqual({ kind: "unauthorized", reason: "contact:claim-malformed" });
+      expect(harness.sent, String(formRef)).toHaveLength(0);
     }
   });
 
@@ -218,10 +231,27 @@ describe("claims are never authority", () => {
     expect(agreeing.result).toEqual({ kind: "accepted" });
   });
 
-  it("ignores a claim that is not even a bounded slug", async () => {
-    const harness = await run({ payload: { ...FIELDS, siteId: "MAIN;DROP" } });
-    // A malformed Site claim is not a claim at all, so the served Site stands and the enquiry proceeds.
-    expect(harness.result).toEqual({ kind: "accepted" });
+  it("refuses a Site claim that is supplied but malformed, rather than reading it as absent", async () => {
+    // `C2`: an unreadable claim is not the same thing as an omitted one. The optional Site may be left out; it may not be
+    // sent as garbage, because a claim that cannot be compared cannot be treated as agreement.
+    for (const siteId of ["MAIN;DROP", "", 42, { id: "main" }, ["main"]]) {
+      const harness = await run({ payload: { ...FIELDS, siteId } });
+      expect(harness.result, JSON.stringify(siteId)).toEqual({ kind: "unauthorized", reason: "contact:claim-malformed" });
+      expect(harness.sent, JSON.stringify(siteId)).toHaveLength(0);
+    }
+    // An omitted Site is still legitimate: it is optional, and the served identity supplies it.
+    expect((await run({ payload: { ...FIELDS, siteId: undefined } })).result).toEqual({ kind: "accepted" });
+  });
+
+  it("refuses a Page or form claim that is supplied but malformed", async () => {
+    expect((await run({ payload: { ...FIELDS, page: 42 } })).result).toEqual({
+      kind: "unauthorized",
+      reason: "contact:claim-malformed",
+    });
+    expect((await run({ payload: { ...FIELDS, formRef: ["contact-form"] } })).result).toEqual({
+      kind: "unauthorized",
+      reason: "contact:claim-malformed",
+    });
   });
 });
 
@@ -326,3 +356,53 @@ describe("private delivery is independent of public contact", () => {
     expect(harness.sent[0]?.from).toBe("website@example.test");
   });
 });
+
+describe("the four-field contract is the Page's own declaration", () => {
+  it("requires a subject when the form asks for one", async () => {
+    const withoutSubject: Record<string, unknown> = { ...FIELDS };
+    delete withoutSubject["subject"];
+    expect((await run({ payload: withoutSubject })).result).toEqual({ kind: "invalid", reason: "contact:missing-field" });
+    expect((await run({ payload: { ...FIELDS, subject: "   " } })).result).toEqual({ kind: "invalid", reason: "contact:empty" });
+  });
+
+  it("refuses a subject carrying a line break, which is the only way a header could be split", async () => {
+    const attempts = [
+      ["Invoice", "Bcc: attacker@example.test"].join("\n"),
+      ["Subject", "X-Evil: 1"].join("\r\n"),
+    ];
+    for (const subject of attempts) {
+      expect((await run({ payload: { ...FIELDS, subject } })).result, JSON.stringify(subject)).toEqual({
+        kind: "invalid",
+        reason: "contact:control-character",
+      });
+    }
+  });
+
+  it("folds an interior tab instead of letting it reach the composed header", async () => {
+    const harness = await run({ payload: { ...FIELDS, subject: ["Question", "about", "pricing"].join("\t") } });
+    expect(harness.result).toEqual({ kind: "accepted" });
+    const subject = harness.sent[0]?.subject ?? "";
+    expect(subject).not.toContain("\t");
+    expect(subject).toBe(`Question about pricing — ${ROUTE}`);
+  });
+
+  it("refuses a field the Page's form did not offer", async () => {
+    const three = Object.freeze({ ...PAGE, fields: Object.freeze(["name", "email", "message"] as const) });
+    expect((await run({ page: three })).result).toEqual({ kind: "invalid", reason: "contact:undeclared-field" });
+    const withoutSubject: Record<string, unknown> = { ...FIELDS };
+    delete withoutSubject["subject"];
+    expect((await run({ page: three, payload: withoutSubject })).result).toEqual({ kind: "accepted" });
+  });
+
+  it("composes the message from exactly the fields the form declared", async () => {
+    const three = Object.freeze({ ...PAGE, fields: Object.freeze(["name", "email", "message"] as const) });
+    const withoutSubject: Record<string, unknown> = { ...FIELDS };
+    delete withoutSubject["subject"];
+    const harness = await run({ page: three, payload: withoutSubject });
+    expect(harness.result).toEqual({ kind: "accepted" });
+    const message = harness.sent[0];
+    expect(message?.text).not.toContain("Subject:");
+    expect(message?.subject).toBe(`contact — ${ROUTE}`);
+  });
+});
+

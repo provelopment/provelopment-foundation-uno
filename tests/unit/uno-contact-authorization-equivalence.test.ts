@@ -40,6 +40,7 @@ const enablement = (overrides: Partial<UnoContactEnablement> = {}): UnoContactEn
   form: "enabled",
   placement: "authorized",
   transport: "provider",
+  delivery: "configured",
   ...overrides,
 });
 
@@ -50,6 +51,7 @@ describe("the shared eligibility grid", () => {
     const forms = ["enabled", "disabled", "undeclared"] as const;
     const placements = ["authorized", "unauthorized", "undeclared"] as const;
     const transports = ["provider", "offline", "none"] as const;
+    const deliveries = ["configured", "invalid"] as const;
 
     let cases = 0;
     for (const served of booleans) {
@@ -59,10 +61,11 @@ describe("the shared eligibility grid", () => {
             for (const form of forms) {
               for (const placement of placements) {
                 for (const transport of transports) {
+                  for (const delivery of deliveries) {
                   cases += 1;
                   const proved = publication({ served, public: isPublic });
                   const declaredForm = declaration({ declared, formRef: declared ? "contact-form" : null });
-                  const authored = enablement({ site, form, placement, transport });
+                  const authored = enablement({ site, form, placement, transport, delivery });
 
                   const render = authorizeUnoContactRender({
                     publication: proved,
@@ -79,11 +82,12 @@ describe("the shared eligibility grid", () => {
                       siteId: proved.siteId,
                     },
                   });
-                  const label = JSON.stringify({ served, isPublic, declared, site, form, placement, transport });
+                  const label = JSON.stringify({ served, isPublic, declared, site, form, placement, transport, delivery });
                   expect(render.kind, label).toBe(submit.kind);
                   if (render.kind === "refused" && submit.kind === "refused") {
                     expect(render.reason, label).toBe(submit.reason);
                     expect(render.outcome, label).toBe(submit.outcome);
+                  }
                   }
                 }
               }
@@ -92,8 +96,8 @@ describe("the shared eligibility grid", () => {
         }
       }
     }
-    // 2 × 2 × 2 × 3 × 3 × 3 × 3: the grid is exhaustive rather than illustrative.
-    expect(cases).toBe(648);
+    // 2 × 2 × 2 × 3 × 3 × 3 × 3 × 2: the grid is exhaustive rather than illustrative.
+    expect(cases).toBe(1296);
   });
 
   it("never lets a claim widen eligibility", () => {
@@ -124,6 +128,22 @@ describe("the shared eligibility grid", () => {
       enablement: enablement(),
     });
     expect(render).toMatchObject({ kind: "refused", outcome: "unauthorized", reason: "contact:publication-unproven" });
+  });
+
+  it("hides the form when the private delivery policy cannot deliver", () => {
+    // `C2`: a transport with no usable policy has nowhere to send, so the form is not presented as operational.
+    for (const delivery of ["invalid"] as const) {
+      const proved = publication();
+      const render = authorizeUnoContactRender({ publication: proved, declaration: declaration(), enablement: enablement({ delivery }) });
+      const submit = authorizeUnoContactSubmission({
+        publication: proved,
+        declaration: declaration(),
+        enablement: enablement({ delivery }),
+        submission: { formRef: "contact-form", page: proved.routePath, siteId: proved.siteId },
+      });
+      expect(render).toMatchObject({ kind: "refused", outcome: "unavailable", reason: "contact:delivery-unconfigured" });
+      expect(submit).toMatchObject({ kind: "refused", outcome: "unavailable", reason: "contact:delivery-unconfigured" });
+    }
   });
 
   it("answers a missing transport as unavailable rather than as success", () => {

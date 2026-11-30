@@ -23,7 +23,7 @@ import type {
 } from "../core/ports/uno-enquiry-ports";
 import { readUnoContactFormEnablement, readUnoContactPolicy } from "../adapters/mail/uno-contact-delivery-environment";
 import { selectUnoMailTransport } from "../adapters/mail/uno-mail-transport-selection";
-import { planUnoServingPage, readUnoContactFormRef } from "./uno-serving";
+import { planUnoServingPage, readUnoContactFormDeclaration } from "./uno-serving";
 
 /** The published-Page authority, as the submission path needs it. */
 const publicationPort: UnoEnquiryPublicationPort = {
@@ -45,7 +45,7 @@ const publicationPort: UnoEnquiryPublicationPort = {
         routePath: page.identity.pathname,
         canonicalUrl: page.delivery.canonicalUrl,
         public: page.delivery.public,
-        formRef: readUnoContactFormRef(sections),
+        ...readUnoContactFormDeclaration(sections),
       }),
     };
   },

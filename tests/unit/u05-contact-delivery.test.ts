@@ -54,10 +54,11 @@ afterEach(() => {
 });
 
 describe("a contact submission is a closed shape with declared bounds", () => {
-  it("accepts exactly the three fields, normalized and unchanged in meaning", () => {
+  it("accepts exactly the declared fields, normalized and unchanged in meaning", () => {
     const result = validateUnoContactSubmission({
       name: "  Ada Lovelace  ",
       email: "ada@example.com",
+      subject: "  A question  ",
       message: "First line\r\nSecond line  \r\n",
     });
     expect(result.accepted).toBe(true);
@@ -65,9 +66,22 @@ describe("a contact submission is a closed shape with declared bounds", () => {
     expect(result.submission).toEqual({
       name: "Ada Lovelace",
       email: "ada@example.com",
+      subject: "A question",
       message: "First line\nSecond line",
     });
-    expect(result.fields).toEqual(["name", "email", "message"]);
+    // A declaration that names no fields presents the complete approved contract.
+    expect(result.fields).toEqual(["name", "email", "subject", "message"]);
+  });
+
+  it("validates against the declaration the Page made, and refuses a field it did not offer", () => {
+    const three = ["name", "email", "message"] as const;
+    expect(validateUnoContactSubmission({ name: "Ada", email: "a@b.co", message: "x" }, three))
+      .toMatchObject({ accepted: true, fields: ["name", "email", "message"] });
+    expect(validateUnoContactSubmission({ name: "Ada", email: "a@b.co", subject: "x", message: "x" }, three))
+      .toMatchObject({ accepted: false, reason: "contact:undeclared-field" });
+    // And a field the declaration *does* offer is required, not optional.
+    expect(validateUnoContactSubmission({ name: "Ada", email: "a@b.co", message: "x" }))
+      .toMatchObject({ accepted: false, reason: "contact:missing-field" });
   });
 
   it("refuses an extra field rather than ignoring it", () => {
@@ -84,17 +98,26 @@ describe("a contact submission is a closed shape with declared bounds", () => {
     const atLimit = validateUnoContactSubmission({
       name: "n".repeat(UNO_CONTACT_LIMITS.nameCodePoints),
       email: "a@b.co",
+      subject: "s".repeat(UNO_CONTACT_LIMITS.subjectCodePoints),
       message: "m".repeat(UNO_CONTACT_LIMITS.messageCodePoints),
     });
     expect(atLimit.accepted).toBe(true);
     expect(validateUnoContactSubmission({
+      name: "Ada",
+      email: "a@b.co",
+      subject: "s".repeat(UNO_CONTACT_LIMITS.subjectCodePoints + 1),
+      message: "m",
+    })).toMatchObject({ accepted: false, reason: "contact:too-long" });
+    expect(validateUnoContactSubmission({
       name: "n".repeat(UNO_CONTACT_LIMITS.nameCodePoints + 1),
       email: "a@b.co",
+      subject: "s",
       message: "m",
     })).toMatchObject({ accepted: false, reason: "contact:too-long" });
     expect(validateUnoContactSubmission({
       name: "Ada",
       email: "a@b.co",
+      subject: "s",
       message: "m".repeat(UNO_CONTACT_LIMITS.messageCodePoints + 1),
     })).toMatchObject({ accepted: false, reason: "contact:too-long" });
   });
@@ -119,7 +142,7 @@ describe("a contact submission is a closed shape with declared bounds", () => {
   it("bounds the serialized body, and publishes its closed vocabulary", () => {
     expect(isUnoContactSubmissionWithinBodyBound("x".repeat(UNO_CONTACT_LIMITS.bodyBytes))).toBe(true);
     expect(isUnoContactSubmissionWithinBodyBound("x".repeat(UNO_CONTACT_LIMITS.bodyBytes + 1))).toBe(false);
-    expect(UNO_CONTACT_REFUSAL_REASONS).toHaveLength(9);
+    expect(UNO_CONTACT_REFUSAL_REASONS).toHaveLength(10);
   });
 });
 

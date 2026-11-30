@@ -23,10 +23,7 @@ import type { UnoContentActionsProps } from "../core/modules/builtin/content-act
 import type { UnoDesignMotionProps } from "../core/modules/builtin/design-motion";
 import type { UnoDesignWatermarkProps } from "../core/modules/builtin/design-watermark";
 import type { UnoInteractionAccordionProps } from "../core/modules/builtin/interaction-accordion";
-import type {
-  UnoContactField,
-  UnoInteractionContactProps,
-} from "../core/modules/builtin/interaction-contact";
+import type { UnoContactField, UnoInteractionContactProps } from "../core/modules/builtin/interaction-contact";
 import type { UnoInteractionModalProps } from "../core/modules/builtin/interaction-modal";
 import type { UnoInteractionTabsProps } from "../core/modules/builtin/interaction-tabs";
 import type { UnoMediaCarouselProps } from "../core/modules/builtin/media-carousel";
@@ -1145,6 +1142,7 @@ const modalBinding: UnoModuleRenderer = ({ props, section }) => {
 const CONTACT_FIELD_LABELS = Object.freeze({
   name: "Name",
   email: "Email",
+  subject: "Subject",
   message: "Message",
 } as const);
 
@@ -1188,7 +1186,7 @@ const contactBinding: UnoModuleRenderer = ({ props, section, context }) => {
       {live ? (
         <UnoContactForm
           copy={copy}
-          fields={selected}
+          fields={contact?.formFields ?? selected}
           formRef={liveFormRef}
           page={livePath}
           siteId={liveSiteId}

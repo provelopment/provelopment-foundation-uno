@@ -503,10 +503,11 @@ async function checkContactEndpoints(base) {
   );
 
   // A claim for a Page that is served but declares no contact form is a deliberate `off`, not a failure: nothing was sent
-  // and the answer says so. This is the shipped state of the starter.
+  // and the answer says so. The About Page declares no contact module in either phase of this gate, so the property under
+  // test — a Page that offers no form accepts nothing — is exercised on a Page that genuinely has none.
   const declaredNothing = await postJson(
     "/api/contact",
-    { ...valid, page: "/en-001", formRef: "home", siteId: "main" },
+    { ...valid, page: "/en-001/about", formRef: "contact-form", siteId: "main" },
     { "x-forwarded-for": "198.51.100.2" },
   );
   const declaredBody = await declaredNothing.json();

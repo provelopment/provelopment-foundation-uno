@@ -27,7 +27,9 @@ export type UnoContactRefusalReason =
   | "contact:site-disabled"
   | "contact:form-disabled"
   | "contact:form-placement"
-  | "contact:transport-unavailable";
+  | "contact:transport-unavailable"
+  | "contact:delivery-unconfigured"
+  | "contact:claim-malformed";
 
 /** The closed vocabulary as data, so a caller can enumerate it without copying literals. */
 export const UNO_CONTACT_REFUSAL_REASONS: readonly UnoContactRefusalReason[] = Object.freeze([
@@ -39,6 +41,8 @@ export const UNO_CONTACT_REFUSAL_REASONS: readonly UnoContactRefusalReason[] = O
   "contact:form-disabled",
   "contact:form-placement",
   "contact:transport-unavailable",
+  "contact:delivery-unconfigured",
+  "contact:claim-malformed",
 ] as const);
 
 /** The public outcome of a refusal: `off` is a deliberate configuration, `unavailable` an operator problem. */
@@ -87,6 +91,13 @@ export interface UnoContactEnablement {
   readonly placement: "authorized" | "unauthorized" | "undeclared";
   /** `none` means no transport is configured, so the honest answer is `unavailable`, never a fake success. */
   readonly transport: "offline" | "provider" | "none";
+  /**
+   * Whether the validated private delivery policy is usable.
+   *
+   * `invalid` covers absent, malformed and unauthorised configuration alike: a form whose recipients, sender or Reply-To
+   * cannot be established has nowhere to send, so it is not a form this Page may present as operational.
+   */
+  readonly delivery: "configured" | "invalid";
 }
 
 /** The identity one authorised submission is bound to. Every field came from the server. */
@@ -159,6 +170,9 @@ function evaluateEligibility(input: {
   // authority failure, exactly as it was before the chains were unified.
   if (input.enablement.placement !== "authorized") return refuse("unauthorized", "contact:form-placement");
   if (input.enablement.transport === "none") return refuse("unavailable", "contact:transport-unavailable");
+  // A transport with no usable private policy has nowhere to deliver: presenting the form would promise a transaction that
+  // cannot complete. This is the one condition `C2` reconciles between the renderer and the submission.
+  if (input.enablement.delivery !== "configured") return refuse("unavailable", "contact:delivery-unconfigured");
   return allowed(input);
 }
 

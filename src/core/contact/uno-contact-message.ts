@@ -11,6 +11,7 @@
  * the submission contract refuses controls and the composition strips line breaks from the two header-bound values.
  */
 import type { UnoContactFormIdentity } from "./uno-contact-authorization";
+import type { UnoContactSubmissionValues } from "./uno-contact-submission";
 
 /** The declared bounds. Each is a limit, never a default. */
 export const UNO_CONTACT_MESSAGE_LIMITS = Object.freeze({
@@ -18,10 +19,10 @@ export const UNO_CONTACT_MESSAGE_LIMITS = Object.freeze({
   textBytes: 8 * 1024,
 });
 
-/** The values a composition needs, all already validated. */
+/** The values a composition needs, all already validated. Only the fields the form declared are present. */
 export interface UnoContactMessageInput {
   readonly identity: UnoContactFormIdentity;
-  readonly submission: { readonly name: string; readonly email: string; readonly message: string };
+  readonly submission: UnoContactSubmissionValues;
   /** The Site's authored display name, used only to make the subject readable. */
   readonly siteName: string | null;
 }
@@ -56,23 +57,35 @@ function opaqueKey(seed: string): string {
 /**
  * Compose one message from an authorised identity and a validated submission.
  *
- * The subject names the Site and the Page the message came from — server facts, never a client claim — so an
- * operator can route it without the visitor describing anything. The body is plain text with the three values,
- * labelled with the same words the form used.
+ * The mail subject is **server-composed**, always: the Site's authored name (never visitor copy), the visitor's own subject
+ * when the form asked for one, and the Page the message came from. The visitor's subject is folded to a single line and the
+ * whole value is bounded, so no visitor value can become a header: there is exactly one subject, one recipient list, one
+ * sender and one `Reply-To`, and no field of this message can name a second.
+ *
+ * The body is plain text. It labels exactly the values the form declared, in the approved order, and then the two server
+ * facts an operator needs to route the message. Nothing is labelled that the visitor did not provide, so a three-field form
+ * produces no empty `Subject:` line.
  */
 export function composeUnoContactMessage(input: UnoContactMessageInput): UnoContactCompositionResult {
   const site = input.siteName === null ? "" : `${singleLine(input.siteName)} `;
-  const subject = singleLine(`${site}contact — ${input.identity.routePath}`).slice(0, UNO_CONTACT_MESSAGE_LIMITS.subjectCodePoints);
+  const visitorSubject =
+    input.submission.subject === undefined ? "contact" : singleLine(input.submission.subject) || "contact";
+  const subject = singleLine(`${site}${visitorSubject} — ${input.identity.routePath}`).slice(
+    0,
+    UNO_CONTACT_MESSAGE_LIMITS.subjectCodePoints,
+  );
   if (subject.length === 0) return { ok: false, reason: "contact:message-too-large" };
 
-  const text = [
-    `Name: ${input.submission.name}`,
-    `Email: ${input.submission.email}`,
-    `Page: ${input.identity.routePath}`,
-    `Locale: ${input.identity.localeTag}`,
-    "",
-    input.submission.message,
-  ].join("\n");
+  const header: string[] = [];
+  if (input.submission.name !== undefined) header.push(`Name: ${singleLine(input.submission.name)}`);
+  if (input.submission.email !== undefined) header.push(`Email: ${singleLine(input.submission.email)}`);
+  if (input.submission.subject !== undefined) header.push(`Subject: ${singleLine(input.submission.subject)}`);
+  header.push(`Page: ${input.identity.routePath}`, `Locale: ${input.identity.localeTag}`);
+
+  const text =
+    input.submission.message === undefined
+      ? header.join("\n")
+      : [...header, "", input.submission.message].join("\n");
 
   if (new TextEncoder().encode(text).length > UNO_CONTACT_MESSAGE_LIMITS.textBytes) {
     return { ok: false, reason: "contact:message-too-large" };
@@ -86,7 +99,9 @@ export function composeUnoContactMessage(input: UnoContactMessageInput): UnoCont
       // The key covers the attempt's identity and content, so a retried request collapses and two different
       // messages never share a key. It carries no readable address.
       idempotencyKey: opaqueKey(
-        `${input.identity.siteId}|${input.identity.formRef}|${input.identity.routePath}|${input.submission.email}|${input.submission.message.length}`,
+        `${input.identity.siteId}|${input.identity.formRef}|${input.identity.routePath}|${input.submission.email ?? ""}|${
+          input.submission.subject?.length ?? 0
+        }|${input.submission.message?.length ?? 0}`,
       ),
     }),
   };

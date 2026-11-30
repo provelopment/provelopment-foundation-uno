@@ -50,6 +50,64 @@ evidenced by the push, the green CI at that head, the documented Git-integration
 not by a deployment API read.
 
 
+## Migration C2 — the four-field enquiry contract and its accessible localised interface
+
+**Outcome.** The approved enquiry contract is complete end to end — Name, Email, Subject, Message — declared once in the
+Page's own document and read by the renderer, the endpoint and the composer. The interface is accessible, localised by the
+proven locale and truthful about the offline demonstration. Delivery remains off; nothing was transmitted and no provider
+was activated.
+
+**Form authorisation includes the private policy.** The shared eligibility chain gained one step after the transport: the
+validated private delivery policy. A transport with no usable policy has nowhere to deliver, so the renderer hides the form
+and the endpoint answers `unavailable` with the policy's own reason. `evaluateUnoContactEnablement` now carries
+`delivery: "configured" | "invalid"`, and both entry points read it from the same place. The equivalence grid grew to
+**1,296** combinations and still proves render and submit agree on `kind`, `reason` and `outcome`.
+
+**Omission and malformation are different answers.** The optional Site claim may be left out and the served identity supplies
+it; a Site claim that is *supplied* and unreadable (`"MAIN;DROP"`, `42`, an object) is refused as `contact:claim-malformed`
+rather than being read as absent, so a client cannot probe the endpoint by sending garbage. The Page and form claims remain
+required, so omitting one is a mismatch.
+
+**The contract is the declaration.** `interaction.contact` now carries the four approved fields, and a selection must be a
+subsequence of them or is refused at document validation (`document:invalid-props`). A module that selects no field declares
+no form: it renders the honest notice with no controls, which is what the committed family sample relies on. The declaration
+travels through the publication port as `fields`, so `validateUnoContactSubmission` requires exactly the fields the visitor
+was shown, refuses a field the form did not offer (`contact:undeclared-field`) and a missing one (`contact:missing-field`).
+The committed Home Page now declares `home-enquiry` with the four fields; no other committed Page changed.
+
+**Composition stays server-composed and injection-proof.** The visitor's subject reaches the *body* as `Subject:` and the
+*mail subject* only through a server-composed string — Site name, the folded single-line subject, the Page — bounded to 160
+code points. There is exactly one subject, one recipient list, one sender and at most one `Reply-To`, so a second of any of
+them cannot exist. A line break in a single-line field is refused; an interior tab is accepted and folded.
+
+**Accessibility and localisation.** Four bound labels in the approved order, a hint per control, `aria-invalid` plus a
+per-field error sentence named by `aria-describedby`, form-scoped unique ids (`uno-contact-form-<formRef>-<field>`), a
+`role="alert"` summary that lists each problem as a link to its field and receives focus, and a polite live status region
+that receives focus for every other outcome. `data-outcome` distinguishes every closed answer, and `accepted-not-sent` says
+in words that the demonstration did not send a message while `accepted` says only that the mail service took it, with receipt
+unconfirmed. The copy table gained `labelSubject`, `summaryHeading` and `fieldTooLong`, complete in English and Spanish.
+
+**Verification.** Unit **1,681**; declared architecture **47**; boundaries 119 files / 345 edges, **0 violations**; `tsc`,
+ESLint and `next build` clean. Deployment gates: published HTTP + browser **1,388**, U03 HTTP **135**, three-Site **181**,
+JSON slice **478**, consent **997**, distribution **195**, published baseline **4**, trace OK, function inputs clean,
+readiness PASS, extension **26** (re-run after the commit, because that gate requires a clean tree).
+
+**The enabled-state gate is repaired, not weakened.** `scripts/verify-u05-enabled-states.mjs` now drives the **committed**
+Home Page — no content is rewritten — through the production build and Chromium with `UNO_CONTACT_TRANSPORT=offline`, and
+passes **54/54**: the off state and its read-only controls, the four labelled fields in order with unique scoped ids and the
+expected tab order, the empty-submit summary with focus and per-field errors, a local mailbox refusal that asks the endpoint
+for nothing, an authorised enquiry reported as `accepted-not-sent` and never as delivered, six endpoint-level refusals
+(malformed mailbox, empty subject, control character, unknown field, foreign form, supplied-but-malformed Site), a Page with
+no form, an unusable policy that hides the form and answers `unavailable`, a form placed on another Page, five accepted and
+the sixth limited, no cookie, neither configured address in the HTML or scripts, and byte-identical restoration of the
+presentation. The one published-gate assertion this contract invalidated was re-pointed at a Page that genuinely declares no
+form, so it still proves the same property.
+
+**Remaining deficiencies.** The four-field interface ships with the fields a Page declares; the wider enabled-state
+integration and the final hosted pipeline coverage remain `C4`. Distributed abuse protection is still the process-local
+limiter, and the Resend adapter is untouched, with delivery off. The contact diagnostics still have no rendered or operator
+surface beyond the serving facts and the gates.
+
 ## Migration C1 — the SIMPLE enquiry use case and one shared authorization
 
 **Outcome.** The enquiry transaction now has a proper hexagonal shape: one application use case owns it, three inward-owned

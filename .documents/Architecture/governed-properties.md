@@ -177,6 +177,6 @@ configuration.
   report it in the operator's own health surface without exposing the facts themselves.
 - `brand.name` and `contact.name` still have no governed kind. Giving them one, or retiring them, is a vocabulary decision
   with its own approval.
-- `verify-u05-enabled-states.mjs` is stale relative to the contact **form** (not the contact facts): it expects the older
-  field set, never declared the operator's form enablement and never configured a delivery policy, so it cannot pass and is
-  not part of CI. It is out of this increment's scope — see `.documents/Architecture/contact-enquiry.md`.
+- `verify-u05-enabled-states.mjs` was repaired by `C2` against the completed four-field contract and passes (`54/54`); see
+  `.documents/Architecture/contact-enquiry.md`. What remains outside it is the wider enabled-state integration and the final
+  hosted pipeline coverage, which belong to `C4`.

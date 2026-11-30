@@ -49,6 +49,22 @@ There is no queue, no retry, no scheduler and no persistence. One authorised sub
    duplicated request cannot become a duplicated message. This is not a claim of cross-instance exactly-once
    delivery. See <https://resend.com/changelog/idempotency-keys>.
 
+## What a form needs before it can appear (`C2`)
+
+Three things, all explicit, and the form appears only when all three hold:
+
+1. **A declaration in the Page.** The Page's own document must offer an `interaction.contact` module with a field selection —
+   the committed Home Page's `home-enquiry` offers the approved four: name, email, subject, message. A module that selects no
+   field is an acknowledged contact surface, not a form: it renders the notice and accepts nothing.
+2. **The operator's enablement.** `UNO_CONTACT_FORM_ENABLED=1` with `UNO_CONTACT_FORM_SITE` naming this `facetId/siteId` and
+   `UNO_CONTACT_FORM_PAGE` naming this Page id. Any of the three missing or different means no form on this Page.
+3. **A usable private policy and a transport.** The recipients, the sender and the allowed sender domains must validate, and a
+   transport must be selected. A configured-but-unusable provider now hides the form rather than promising a transaction the
+   endpoint would refuse.
+
+When any of these is absent the Page states that delivery is off and the endpoint answers `off` (409) or `unavailable` (503)
+with a closed reason — never a success, never a silent failure.
+
 ## Configuration names
 
 Copy `deployment/uno.env.example` and fill it in a secret store. The names are exact and the adapter reads no others.
