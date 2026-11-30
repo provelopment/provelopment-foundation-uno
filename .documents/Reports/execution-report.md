@@ -98,7 +98,7 @@ every OpenGraph and Twitter field, the generated card fetched and parsed from it
 the Page with its real dimensions and byte identity, the graph parsed as a crawler parses it, discovery consistency, four refusals, an
 unlisted Page with no card, locale isolation, hostile authored values, and byte-for-byte restoration of every fixture.
 
-Unit **1,793**; architecture **47**; deployment **434**; boundaries and extension unchanged; typecheck, ESLint and `next build` clean.
+Unit **1,793**; architecture **47**; deployment suite **434** (the workflow contract **38**, now covering a browser gate that declares no browser and a browser gate that does); consent **997**; published HTTP and browser **1,389**; multisite **181**; contract HTTP **135**; JSON slice **478**; states **72**; providers **113**; integrity **38**; actions **52**; media **65**; distribution **218**; extension **26**; function inputs **6**; trace, readiness, boundaries, typecheck, ESLint and `next build` clean.
 
 **Remaining deficiencies.** No `sameAs`, `logo`, `openingHours` or business classification — each needs an authorized fact Uno does not have.
 Media-control copy is still English-only. The generated card uses the platform's default font: a branded typeface is an owned asset with its
