@@ -24,6 +24,11 @@ const SERVING = "src/config/uno-serving.ts";
 const PROXY = "src/proxy.ts";
 const QUERY_HELPER = "src/config/uno-safe-redirect-query.ts";
 
+/** The workflow's named scripts, so a `pnpm <name>` step can be resolved to the file it runs. */
+function packageScripts() {
+  return JSON.parse(read("package.json")).scripts ?? {};
+}
+
 /** Read one repository file as text with normalised newlines; a missing file is a failure, never a skip. */
 function read(relativePath) {
   return readFileSync(resolve(ROOT, relativePath), "utf8").replace(/\r\n/gu, "\n");
@@ -129,6 +134,81 @@ const REQUIRED_STEPS = Object.freeze([
   "node scripts/verify-u03-multisite-http.mjs",
 ]);
 
+/** Whether one file's source names Playwright at all, in any of the forms this repository uses. */
+function sourceLaunchesBrowser(source) {
+  return (
+    source.includes('"playwright"') ||
+    source.includes("'playwright'") ||
+    source.includes("playwright-core") ||
+    source.includes("chromium.launch")
+  );
+}
+
+/**
+ * Whether one gate launches a pinned Chromium, following its own local imports.
+ *
+ * Most gates in this repository reach Chromium through a shared helper (`scripts/verify-u03-browser.mjs`,
+ * `scripts/u04/cards-native-evidence.mjs`) rather than importing Playwright themselves, so asking only the entry file would miss them —
+ * and a rule that misses the common shape is worse than no rule, because it reads green. The walk is bounded (four hops, twenty-four
+ * files), follows only relative `.mjs` specifiers, and resolves them against the importing file's own directory.
+ */
+function gateLaunchesBrowser(entry, depth = 0, seen = new Set()) {
+  if (depth > 4 || seen.size >= 24 || seen.has(entry)) return false;
+  seen.add(entry);
+  let source = "";
+  try {
+    source = read(entry);
+  } catch {
+    return false;
+  }
+  if (sourceLaunchesBrowser(source)) return true;
+  for (const [, specifier] of source.matchAll(/from "([^"]+)"|import\("([^"]+)"\)/gu)) {
+    if (typeof specifier !== "string" || !specifier.startsWith(".")) continue;
+    const target = resolve(ROOT, entry, "..", specifier);
+    if (!target.startsWith(ROOT) || !target.endsWith(".mjs")) continue;
+    const relative = target.slice(ROOT.length + 1).split("\\").join("/");
+    if (gateLaunchesBrowser(relative, depth + 1, seen)) return true;
+  }
+  return false;
+}
+
+/**
+ * Every gate that launches a pinned headless Chromium, discovered rather than listed.
+ *
+ * A closed list can only describe the gates that existed when it was written, which is exactly how `F1`'s action gate reached both
+ * hosts without the browser path. This resolves what a step actually runs — a `scripts/*.mjs` by name, or a `pnpm` script through
+ * `package.json` — and asks the file whether it launches a browser. A gate added tomorrow is covered the day it is added.
+ */
+function stepLaunchesBrowser(step, packageScripts) {
+  const files = new Set();
+  for (const [file] of step.matchAll(/scripts\/[\w.-]+\.mjs/gu)) files.add(file);
+  for (const [, script] of step.matchAll(/pnpm (?:run )?([\w:.-]+)/gu)) {
+    const command = packageScripts[script];
+    if (typeof command !== "string") continue;
+    for (const [file] of command.matchAll(/scripts\/[\w.-]+\.mjs/gu)) files.add(file);
+  }
+  for (const file of files) {
+    if (gateLaunchesBrowser(file)) return true;
+  }
+  return false;
+}
+
+/** One workflow step: its text, split at the step indentation the file already uses. */
+function workflowSteps(text) {
+  const steps = [];
+  let current = null;
+  for (const line of text.split("\n")) {
+    if (/^\s{6}- /.test(line)) {
+      if (current !== null) steps.push(current);
+      current = { body: line };
+      continue;
+    }
+    if (current !== null) current.body += `\n${line}`;
+  }
+  if (current !== null) steps.push(current);
+  return steps;
+}
+
 /**
  * The CI contract. The two commands must appear as real `run:` steps in the existing both-OS verify workflow, with the
  * Playwright browser path, and without any escape hatch that could make them non-blocking.
@@ -141,6 +221,13 @@ function analyseWorkflow(text) {
   if (positions.some((position) => position < 0)) add("workflow:step-missing");
   if (positions[0] >= 0 && positions[1] >= 0 && positions[0] > positions[1]) add("workflow:step-order");
   if (!/PLAYWRIGHT_BROWSERS_PATH:\s*\.temp\/uno-u03-browsers/u.test(text)) add("workflow:playwright-path");
+  // `F2`: a browser path that exists *somewhere* in the file is not the same as one on the step that launches a browser. Every
+  // step running a gate that opens Chromium must carry it, or that gate fails on `chromium.launch()` alone — which is exactly how
+  // `F1`'s action gate went red on both hosts while this rule said the workflow was fine.
+  for (const step of workflowSteps(text)) {
+    if (!stepLaunchesBrowser(step.body, packageScripts())) continue;
+    if (!/PLAYWRIGHT_BROWSERS_PATH:\s*\.temp\/uno-u03-browsers/u.test(step.body)) add("workflow:step-playwright-path");
+  }
   if (/continue-on-error/u.test(text)) add("workflow:continue-on-error");
   if (/if:\s*false/u.test(text)) add("workflow:if-false");
   if (!/ubuntu-24\.04/u.test(text)) add("workflow:ubuntu-leg");
@@ -377,6 +464,34 @@ test("the workflow contract rejects a non-blocking escape hatch", () => {
   const verdict = analyseWorkflow(mutated);
   assert.equal(verdict.ok, false);
   assert.ok(verdict.problems.includes("workflow:continue-on-error"));
+});
+
+test("the workflow contract rejects a browser-driven step that omits the pinned Playwright path", () => {
+  // `F2`: the mutation removes the env from the action gate only. The file still contains the path elsewhere, so only a per-step rule
+  // can see the omission — and that omission is exactly what made both hosts red at `c208476`.
+  const original = read(WORKFLOW);
+  const start = original.indexOf("run: pnpm test:actions");
+  assert.ok(start > 0, "the action gate must be a real step");
+  const env = original.indexOf("PLAYWRIGHT_BROWSERS_PATH: .temp/uno-u03-browsers", start);
+  assert.ok(env > start, "the action gate must currently declare the path");
+  const needle = "PLAYWRIGHT_BROWSERS_PATH: .temp/uno-u03-browsers";
+  const mutated = original.slice(0, env) + original.slice(env + needle.length);
+  const verdict = analyseWorkflow(mutated);
+  assert.equal(verdict.ok, false);
+  assert.ok(verdict.problems.includes("workflow:step-playwright-path"));
+});
+
+test("a newly introduced browser-driven gate without the path is refused by name", () => {
+  // The rule has to catch a gate that does not exist yet, or it only ever describes today.
+  const original = read(WORKFLOW);
+  const injected = original.replace(
+    "      - name: Operator documentation and configuration example",
+    "      - name: A new browser gate\n        run: node scripts/verify-u04-cards-native.mjs\n        shell: bash\n\n      - name: Operator documentation and configuration example",
+  );
+  assert.notEqual(injected, original);
+  const verdict = analyseWorkflow(injected);
+  assert.equal(verdict.ok, false);
+  assert.ok(verdict.problems.includes("workflow:step-playwright-path"));
 });
 
 test("the workflow contract rejects a missing Playwright browser path", () => {

@@ -49,6 +49,7 @@ function mediaDocument(): unknown {
           asset: { zone: "page", path: "clip.mp4" },
           captions: { zone: "page", path: "clip.vtt" },
           title: "A clip",
+          captionsLang: "en",
           poster: { zone: "page", path: "poster.png" },
         },
       },

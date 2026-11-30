@@ -50,6 +50,71 @@ evidenced by the push, the green CI at that head, the documented Git-integration
 not by a deployment API read.
 
 
+## Migration F2 — media provider completion, native playback, and the F1 verification correction
+
+**Outcome.** The F1 verification is coherent again — the hosted failure is fixed, the contract that should have caught it now does, and the
+report says what actually happened. Both media halves are complete and proved through the served Page: the **consent-gated external embed**
+for four providers, and the **owned native player** with its poster, caption track, image, gallery and carousel. Delivery is still **OFF**,
+nothing was sent, no provider was contacted and no credential exists.
+
+### 1. The F1 verification correction
+
+- **The hosted failure, named.** The `c208476` push produced two runs: *Uno Bootstrap Verify* passed; *Verify U01 baseline* failed on both
+  hosts (`46377353644`) because the new `pnpm test:actions` step had no `PLAYWRIGHT_BROWSERS_PATH`, so Playwright found no browser and
+  `chromium.launch()` failed. The step now declares the same repository-local pinned Chromium every other browser gate uses.
+- **The contract that missed it.** The workflow rule matched `PLAYWRIGHT_BROWSERS_PATH` *anywhere in the file*, so one gate's omission read
+  green. It is now **per step** and it **discovers** browser gates instead of listing them: a step's commands are resolved — a
+  `scripts/*.mjs` by name, or a `pnpm` script through `package.json` — and each file is asked, following its own relative imports up to four
+  hops, whether it names Playwright. Two mutation probes prove the rule: removing the env from the action step fails it, and a *newly
+  invented* browser step without the env fails it by name.
+- **The Site ceiling.** `UNO_ACTIONS_LIMITS.sites = 64` was a product decision wearing a security bound's clothes. It is gone: a declaration
+  may name as many Sites as its manifest declares, and what bounds the work is what bounds all parsing here — the 64 KiB cap on the file,
+  checked when it is read. A destination longer than its bound is now **refused rather than truncated**, because a URL cut at an arbitrary
+  byte is a different URL.
+- **Protection diagnostics.** The report line now separates what Uno verified from what an operator declared: "single-instance: the
+  process-local limiter is verified present; that this is the only process is the operator's declaration", and a platform marker is reported
+  as contradicting that declaration rather than as a warning beside it.
+
+### 2–4. Media
+
+**Reconciliation.** The reference and Uno's implementation were read side by side, and the findings are recorded as three different things in
+`.documents/Architecture/connect-media.md`: requirements already present and preserved (four providers, exact grammars, fixed endpoints,
+`youtube-nocookie`, Vimeo `dnt=1`, owned purposes and zones, signature checks, byte caps, the media locator), defects corrected, and
+functionality outside scope (presentation shell, structured data, provider SDKs). Two real defects came out of it; one known deficiency is
+left recorded rather than hidden.
+
+- **The caption track lied about its language.** The renderer emitted `srclang="en"` for every native video in every locale. A native video
+  now **requires** `captionsLang` — a closed BCP-47 shape, refused when absent or malformed — and may carry `captionsLabel`; the track states
+  both. Ten malformed tags and five valid ones are asserted at the document boundary.
+- **"Unload video" dropped focus.** The handler focused the activation control while it was unmounted, so focus fell to the document root. The
+  return is now committed in an effect keyed on the loaded state, and the browser gate proves it.
+- **Consent is now observed, not inferred.** No gate had ever watched the network. Loading the Page is proved to attempt **zero**
+  off-loopback requests, to contain no frame and no provider resource hint; activating one control with the keyboard attempts **exactly** that
+  provider's fixed embed URL; unloading removes the frame, returns focus and attempts nothing further. Off-loopback requests are aborted at the
+  interception layer, so the gate reports what the browser *would* ask for and no provider is a CI dependency.
+
+**Kept, deliberately.** All 22 module capabilities, the governed properties, Connect SIMPLE, private delivery and the F1 action links are
+unchanged; `F2` added no module, no dependency and no client bundle.
+
+### 5. Verification
+
+`pnpm test:media` — **65 checks** over a real build, a real server and Chromium: four provider destinations with their own fallbacks; no
+frame, provider resource or third-party resource hint before consent; zero requests before consent; keyboard activation mounting exactly the
+focused provider's sandboxed URL; unload removing the frame, returning focus and attempting nothing more; an unknown provider refusing the
+document; the native player with `controls`, `playsinline`, `preload="metadata"`, an authored name, an owned poster and one
+`<track kind="captions" default srclang="de" label="Untertitel">`; the poster and caption track fetched from the real route and proved to be a
+real PNG and real WebVTT; two undeclared media occurrences refused with `404`; an image with an authored alternative; a gallery as a real
+list; and a carousel advanced from the keyboard with its live position. The committed Home document is restored byte-for-byte and every
+fixture asset removed.
+
+Unit **1,776**; architecture **47**; deployment suite **434** (the workflow contract **38**, including the two new mutation probes);
+boundaries 141 files / 396 edges, 0 violations; extension **26**; distribution **218**; readiness PASS; tsc, ESLint and `next build` clean.
+
+**Remaining deficiencies.** Media-control copy ("Previous image", "Image 1 of 2") is still English-only: the localisation contract covers
+contact copy, and extending it is a separate change. The reference's `business-info` address surface and structured data remain
+unimplemented (SEO and the presentation shell are later migrations). No external provider has ever been reached from this repository —
+deliberately, and no gate requires one.
+
 ## Migration F1 — maps, directions and external booking, with the last private-delivery corrections
 
 **Outcome.** Two optional action capabilities are complete and proved through the served Page — **directions** from an authorised public
@@ -91,7 +156,13 @@ Delivery is still **OFF**, nothing was sent, no provider was contacted and no cr
   `content.actions`/`content.prose` bindings render an anchor or inert text. An authorised external destination opens with
   `target="_blank"` and `rel="noopener noreferrer"`.
 
-### 5. Verification
+### 5. Verification — and the hosted result, corrected by `F2`
+
+The `c208476` push produced **two** workflow runs. *Uno Bootstrap Verify* passed; *Verify U01 baseline* **failed on both hosts**
+(`ubuntu-24.04`, `windows-2025`, run `46377353644`) because the new `pnpm test:actions` step did not receive
+`PLAYWRIGHT_BROWSERS_PATH`, so Playwright looked in the default cache and `chromium.launch()` failed. The wording this replaces claimed
+both jobs were green; that was read from the wrong run and was wrong. `F2` fixes the step, extends the workflow contract so the omission
+cannot recur, and records the real conclusions.
 
 Unit **1,775**; architecture **47**; boundaries 141 files / 396 edges, 0 violations; tsc, ESLint and `next build` clean.
 `pnpm test:actions` drives the **served** Page through a real production build and Chromium: **52** checks — the coordinate destination,

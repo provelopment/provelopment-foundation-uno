@@ -279,6 +279,8 @@ export function UnoExternalVideoIsland({
 }: UnoExternalVideoIslandProps) {
   const [loaded, setLoaded] = useState(false);
   const activateRef = useRef<HTMLButtonElement>(null);
+  // `F2`: whether a session has ever been open, so the focus return below cannot fire on the first render.
+  const wasLoaded = useRef(false);
 
   const load = useCallback(() => {
     setLoaded(true);
@@ -286,9 +288,24 @@ export function UnoExternalVideoIsland({
 
   const unload = useCallback(() => {
     setLoaded(false);
-    // Return focus to the control that started the session, so the visitor is never dropped at the document root.
-    activateRef.current?.focus();
   }, []);
+
+  /**
+   * Return focus to the control that started the session.
+   *
+   * It has to happen *after* the commit: on the render that resets `loaded`, the activation control does not exist yet, so a call from
+   * the click handler finds a null ref and the visitor is dropped at the document root. The previous version did exactly that, and the
+   * gate caught it.
+   */
+  useEffect(() => {
+    if (loaded) {
+      wasLoaded.current = true;
+      return;
+    }
+    if (!wasLoaded.current) return;
+    wasLoaded.current = false;
+    activateRef.current?.focus();
+  }, [loaded]);
 
   return (
     <div className="uno-video-consent" data-uno-embed-id={id} data-uno-embed-provider={provider}>

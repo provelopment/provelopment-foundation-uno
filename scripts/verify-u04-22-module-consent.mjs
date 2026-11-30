@@ -854,6 +854,8 @@ function allModulesDocument(generatedIntegrity) {
         captions: { zone: "page", path: MEDIA.captions },
         poster: { zone: "page", path: MEDIA.poster },
         title: "Synthetic MP4 transport",
+        // `F2`: a native video states the language of its cues, and the document now requires it.
+        captionsLang: "en",
       }),
       // `UNO-WO-053 / R01`: the second native container on the same Page, sharing the VTT and poster fixtures so their
       // occurrence numbers must differ per section.
@@ -862,6 +864,7 @@ function allModulesDocument(generatedIntegrity) {
         captions: { zone: "page", path: MEDIA.captions },
         poster: { zone: "page", path: MEDIA.poster },
         title: "WebM transport fixture",
+        captionsLang: "en",
       }),
     ],
   };

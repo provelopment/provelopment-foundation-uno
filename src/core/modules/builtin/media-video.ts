@@ -19,11 +19,30 @@ import { isUnoVideoProvider, readUnoVideoEmbed, type UnoVideoProvider } from "..
 import type { UnoModuleContract, UnoModulePropsReading, UnoModuleReadContext } from "../module-contract";
 import { UNO_MODULE_CONTRACT_VERSION, UnoModuleRefusalSignal } from "../module-contract";
 
+/**
+ * The closed shape of a caption-track language tag (`F2`).
+ *
+ * A language subtag of two or three letters, then zero or more subtags of two to eight alphanumerics. Narrower than BCP-47 on
+ * purpose: a grandfathered or private-use tag would need its own researched contract, and a tag this build cannot describe is one
+ * it should refuse rather than pass to a player.
+ */
+const CAPTIONS_LANG = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/u;
+
 /** `media.video` props: one owned video, its **required** owned caption track and an authored accessible name. */
 export interface UnoMediaVideoProps {
   readonly asset: UnoOwnedAssetRef;
   readonly captions: UnoOwnedAssetRef;
   readonly title: string;
+  /**
+   * `F2`: the caption track's own language, as a BCP-47 tag, **required**.
+   *
+   * A `<track>` without a truthful `srclang` tells a screen reader that cues are in a language they may not be in — the previous
+   * constant `en` did exactly that on every Page in every locale. Caption language is a property of the cues, not of the interface,
+   * so the author states it and the renderer cannot guess it.
+   */
+  readonly captionsLang: string;
+  /** The caption track's own label, for the player's track menu. Optional: the renderer has one neutral default. */
+  readonly captionsLabel?: string;
   readonly poster?: UnoOwnedAssetRef;
   readonly description?: string;
 }
@@ -105,18 +124,33 @@ function readNative(
 ): UnoMediaVideoProps {
   const { authored } = context;
   const limits = authored.limits;
-  if (!authored.hasExactlyKeys(props, ["asset", "captions", "title"], ["poster", "description"])) {
+  if (
+    !authored.hasExactlyKeys(
+      props,
+      ["asset", "captions", "title", "captionsLang"],
+      ["captionsLabel", "poster", "description"],
+    )
+  ) {
     throw new UnoModuleRefusalSignal("document:invalid-props");
   }
   const asset = authored.readOwnedAsset(props["asset"], "video");
   const captions = authored.readOwnedAsset(props["captions"], "captions");
   const title = authored.readText(props["title"], limits.labelCodePoints, false);
+  // The caption language is a closed BCP-47 shape, not free text: a tag that is not one would be silently ignored by the player and
+  // would misdescribe the cues to a screen reader.
+  const captionsLang = props["captionsLang"];
+  if (typeof captionsLang !== "string" || !CAPTIONS_LANG.test(captionsLang)) {
+    throw new UnoModuleRefusalSignal("document:invalid-props");
+  }
+  const captionsLabel = authored.optionalText(props["captionsLabel"], limits.labelCodePoints, false);
   const poster = props["poster"] === undefined ? undefined : authored.readOwnedAsset(props["poster"], "poster");
   const description = authored.optionalText(props["description"], limits.textCodePoints, true);
   return {
     asset,
     captions,
     title,
+    captionsLang,
+    ...(captionsLabel === undefined ? {} : { captionsLabel }),
     ...(poster === undefined ? {} : { poster }),
     ...(description === undefined ? {} : { description }),
   };

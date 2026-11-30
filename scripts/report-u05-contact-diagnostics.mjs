@@ -102,7 +102,7 @@ function state() {
       protection.status === "declared"
         ? protection.kind === "attested"
           ? "platform (attested by the operator; Uno cannot verify it)"
-          : "single-instance (independent: the process limiter is the whole protection)"
+          : "single-instance: the process-local limiter is verified present; that this is the only process is the operator's declaration"
         : protection.status === "invalid"
           ? "declared but unrecognised: use single-instance or platform"
           : "none declared — a per-process limiter only, so nothing may transmit"

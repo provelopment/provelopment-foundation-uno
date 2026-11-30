@@ -1532,6 +1532,8 @@ describe("media.video — external consent placeholder", () => {
               asset: { zone: "page", path: "wo042-clip.mp4" },
               captions: { zone: "page", path: "wo042-clip.vtt" },
               title: "An owned clip",
+              // `F2`: a native video states the language of its cues; the document refuses one that does not.
+              captionsLang: "en",
             },
           },
         ],

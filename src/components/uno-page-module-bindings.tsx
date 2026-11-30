@@ -1015,7 +1015,15 @@ const videoBinding: UnoModuleRenderer = ({ props, section, context }) => {
       >
         <source src={resolved.video.src} type={resolved.video.type} />
         {/* A required, owned caption track: the video is never published without one. */}
-        <track default kind="captions" label="Captions" src={resolved.captions.src} srcLang="en" />
+        {/* The track states its own language, authored rather than assumed: `srclang` is what tells a screen reader which
+            language the cues are in, and a constant was a claim the cues may not support. */}
+        <track
+          default
+          kind="captions"
+          label={video.captionsLabel ?? "Captions"}
+          src={resolved.captions.src}
+          srcLang={video.captionsLang}
+        />
       </video>
       {video.description === undefined ? null : (
         <figcaption className="uno-json-media-caption">{video.description}</figcaption>

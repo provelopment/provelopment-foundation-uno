@@ -27,7 +27,15 @@ import type { UnoDestinationRefusal } from "./uno-external-destination";
 export const UNO_ACTIONS_CONFIG_VERSION = 1;
 
 /** The declared bounds. */
-export const UNO_ACTIONS_LIMITS = Object.freeze({ sites: 64, urlLength: 2048 });
+/**
+ * The declared bounds.
+ *
+ * There is deliberately **no Site count**: a product may publish as many Sites as its manifest declares, and a numbered ceiling
+ * on them would be a product decision dressed as a security bound. What bounds this file is work, and work is bounded by bytes —
+ * the declaration is read once under a 64 KiB cap, so every loop below is proportional to a bounded input. A destination and a
+ * place list are bounded per Site because they bound one Site's own cost.
+ */
+export const UNO_ACTIONS_LIMITS = Object.freeze({ urlLength: 2048 });
 
 /** The providers this build implements. A value outside these lists is invalid, never silently disabled. */
 export const UNO_MAPS_PROVIDERS = Object.freeze(["google"] as const);
@@ -38,7 +46,6 @@ export type UnoActionsRefusal =
   | "actions:not-object"
   | "actions:unknown-field"
   | "actions:version"
-  | "actions:too-many-sites"
   | "actions:site-invalid"
   | "actions:duplicate-site"
   | "actions:maps-invalid"
@@ -141,7 +148,11 @@ function readSiteEntry(
     } else if (provider === "external-url") {
       const url = block["url"];
       if (typeof url !== "string" || url.trim().length === 0) return { ok: false, reason: "actions:booking-url-required" };
-      booking = { kind: "configured", url: url.trim().slice(0, UNO_ACTIONS_LIMITS.urlLength) };
+      // Refused, never truncated: a destination cut at an arbitrary byte is a different destination, and publishing it would point a
+      // visitor somewhere the operator never wrote.
+      const trimmed = url.trim();
+      if (trimmed.length > UNO_ACTIONS_LIMITS.urlLength) return { ok: false, reason: "actions:booking-invalid" };
+      booking = { kind: "configured", url: trimmed };
     } else {
       return { ok: false, reason: "actions:booking-invalid" };
     }
@@ -184,9 +195,8 @@ export function readUnoActionsConfig(value: unknown): UnoActionsConfigResult {
   }
   if (value["version"] !== UNO_ACTIONS_CONFIG_VERSION) return { ok: false, reason: "actions:version" };
   const rawSites = value["sites"];
-  if (!Array.isArray(rawSites) || rawSites.length > UNO_ACTIONS_LIMITS.sites) {
-    return { ok: false, reason: "actions:too-many-sites" };
-  }
+  // No product-level Site ceiling: the file itself is size-capped when it is read, which is the resource bound that matters.
+  if (!Array.isArray(rawSites)) return { ok: false, reason: "actions:not-object" };
   const sites: UnoActionSiteConfig[] = [];
   for (const entry of rawSites) {
     const read = readSiteEntry(entry);

@@ -219,6 +219,19 @@ jobs:
       - name: Maps, directions and external booking (real Page, real browser)
         run: pnpm test:actions
         shell: bash
+        env:
+          # The same repository-local pinned Chromium every other browser-driven gate uses. Without it Playwright looks in the
+          # default cache, finds nothing, and the gate fails on its first `chromium.launch()`.
+          PLAYWRIGHT_BROWSERS_PATH: .temp/uno-u03-browsers
+
+      # `F2`: the media capability, driven through the served Page in a real browser. Consent first — the gate records and aborts every
+      # off-loopback request, so it can state that loading the Page contacted no provider and that activating one control attempted
+      # exactly that provider's fixed embed URL. No provider is a dependency of this run.
+      - name: Media providers, consent and native playback (real Page, real browser)
+        run: pnpm test:media
+        shell: bash
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: .temp/uno-u03-browsers
 
       - name: Operator documentation and configuration example
         run: pnpm test:docs

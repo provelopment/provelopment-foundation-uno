@@ -1700,6 +1700,7 @@ describe("readUnoPageDocument — the eleven remaining owned modules", () => {
             asset: asset("clip.mp4"),
             captions: asset("clip.vtt"),
             title: "A clip",
+            captionsLang: "en",
             poster: asset("poster.webp"),
           }),
         ).accepted,
@@ -1714,6 +1715,28 @@ describe("readUnoPageDocument — the eleven remaining owned modules", () => {
         "document:invalid-props",
       );
       expectRefusal(probe("media.video", { asset: asset("clip.mp4"), title: "A" }), "document:invalid-props");
+    });
+
+    it("requires a truthful caption language and refuses a tag that is not one", () => {
+      // `F2`: the track's language used to be the constant `en`, which misdescribed the cues on every Page in every locale.
+      expectRefusal(
+        probe("media.video", { asset: asset("clip.mp4"), captions: asset("clip.vtt"), title: "A clip" }),
+        "document:invalid-props",
+      );
+      for (const bad of ["", "EN", "english", "en_US", "e", "en-", "-en", "en--GB", "en-GB;x", " en"]) {
+        expectRefusal(
+          probe("media.video", { asset: asset("clip.mp4"), captions: asset("clip.vtt"), title: "A clip", captionsLang: bad }),
+          "document:invalid-props",
+        );
+      }
+      for (const good of ["en", "de", "pt-BR", "zh-Hant-TW", "de-CH-1901"]) {
+        expect(
+          readUnoPageDocument(
+            probe("media.video", { asset: asset("clip.mp4"), captions: asset("clip.vtt"), title: "A clip", captionsLang: good }),
+          ).accepted,
+          good,
+        ).toBe(true);
+      }
     });
   });
 

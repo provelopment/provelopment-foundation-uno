@@ -82,6 +82,7 @@ describe("the migrated capability set", () => {
           asset: { zone: "page", path: "a.mp4" },
           captions: { zone: "page", path: "a.vtt" },
           title: "A clip",
+          captionsLang: "en",
         },
       },
       {
