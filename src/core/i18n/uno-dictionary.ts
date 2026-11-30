@@ -172,7 +172,8 @@ export function readUnoDictionary(value: unknown): UnoDictionaryResult {
   for (const key of CATALOGUE_KEYS) {
     if (!Object.prototype.hasOwnProperty.call(value, key)) return refuse({ reason: "i18n:missing-key", key });
   }
-  const dictionary = Object.create(null) as Record<string, string>;
+  // A plain object, not a null-prototype record: this value crosses the client boundary, and React can only serialise an ordinary object.
+  const dictionary: Record<string, string> = {};
   for (const key of CATALOGUE_KEYS) {
     const text = value[key];
     if (!isCopy(text)) return refuse({ reason: "i18n:invalid-text", key });
@@ -190,7 +191,7 @@ export function readUnoDictionary(value: unknown): UnoDictionaryResult {
  */
 export function readUnoDictionaryOverride(value: unknown): UnoDictionaryOverrideResult {
   if (!value || isRecord(value) !== true) return refuse({ reason: "i18n:invalid-override" });
-  const override = Object.create(null) as Record<string, string>;
+  const override: Record<string, string> = {};
   for (const key of CATALOGUE_KEYS) {
     if (!Object.prototype.hasOwnProperty.call(value, key)) continue;
     const text = value[key];

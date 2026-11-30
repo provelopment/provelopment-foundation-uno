@@ -196,7 +196,8 @@ async function main() {
     check("F3_CARD og:image:height is declared", meta(html, "property", "og:image:height") === "630");
     check(
       "F3_CARD the image alt text describes the card",
-      meta(html, "property", "og:image:alt") === "Foundation Uno: Foundation Uno (en-001)",
+      // `F4`: the card names the Site once when the Site title *is* the Page title, so it never reads "X: X".
+      meta(html, "property", "og:image:alt") === "Foundation Uno (en-001)",
       String(meta(html, "property", "og:image:alt")),
     );
     check(
