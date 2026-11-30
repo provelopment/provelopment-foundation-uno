@@ -59,6 +59,9 @@ export function readUnoServingPublicLocations(page: UnoPublishedPageAccepted): r
       if (!place.expose.includes("publicLocation")) continue;
       const resolved = resolveUnoPlaceForLocale(place, page.identity.localeTag);
       if (resolved === null) continue;
+      // The mode the owner declared decides which form a visitor reads — the same rule the machine-readable graph follows. Falling back to the local
+      // form is not a substitution when the mode never promised two.
+      const address = resolved.mode === "local-international" ? (resolved.addressInternational ?? resolved.address) : resolved.address;
 
       // A directions link exists only where the grant exists and the provider answers; the place id is the selection, never a guess.
       let directions: string | null = null;
@@ -72,7 +75,7 @@ export function readUnoServingPublicLocations(page: UnoPublishedPageAccepted): r
         if (action.kind === "link") directions = action.href;
       }
 
-      locations.push(Object.freeze({ id: place.id, lines: addressLines(resolved.address), directions }));
+      locations.push(Object.freeze({ id: place.id, lines: addressLines(address), directions }));
     }
     return Object.freeze(locations);
   } catch {
