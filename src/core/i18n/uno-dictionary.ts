@@ -1,0 +1,294 @@
+/**
+ * Foundation Uno — the one interface-copy dictionary (`F4`).
+ *
+ * WHAT THIS IS. Uno's complete, closed vocabulary of **platform interface strings**: the words the product itself says — navigation and
+ * accessibility labels, language selection, contact fields and transactional outcomes, video consent and unload, carousel controls, the
+ * not-found and recovery presentations. One catalogue, one validator, one formatting rule, so a deployment can author a translation and a
+ * component can ask for a key without either side inventing a second vocabulary.
+ *
+ * WHAT IT IS NOT. It is not authored content. Page titles, section copy, action labels and place descriptions are the adopter's words, live in
+ * the adopter's documents and are localized by the adopter authoring a representation — they are never dictionary keys. Mixing the two is how
+ * a product ends up "translating" a customer's prose.
+ *
+ * WHY A CLOSED CATALOGUE AND NOT A FLAT MAP. A dictionary is only useful if it is *complete*: one missing key is a visible English sentence in
+ * the middle of a Spanish page. So every key is declared here with the placeholders it may carry, a dictionary must supply **every** key, an
+ * unknown key is refused rather than ignored, and a translation that drops or renames a `{token}` is refused because formatting it would
+ * either throw or silently print braces.
+ *
+ * NO INFERENCE. Nothing here derives one locale from another: a dictionary describes exactly one locale, named by the file it came from, and
+ * this module never looks at a language subtag to decide what a translation means.
+ *
+ * PURITY. Framework-free, dependency-free, no file, environment, clock, network or request. Importing it executes nothing.
+ */
+
+/**
+ * The catalogue: every key, and the placeholder names that key's text may carry, in the order they read.
+ *
+ * A key with no placeholders is a complete sentence or label; a key with placeholders is formatted by `formatUnoDictionaryText`, which is the
+ * only place a brace is interpreted.
+ */
+export const UNO_DICTIONARY_CATALOGUE = Object.freeze({
+  "a11y.skipToContent": Object.freeze([]),
+  "nav.primary": Object.freeze([]),
+  "language.label": Object.freeze([]),
+  "language.name": Object.freeze([]),
+  "language.current": Object.freeze([]),
+  /** The annotation beside a destination the visitor appears to prefer; a statement, not a second link label. */
+  "language.preferred": Object.freeze([]),
+  "carousel.label": Object.freeze([]),
+  "carousel.previous": Object.freeze([]),
+  "carousel.next": Object.freeze([]),
+  "carousel.position": Object.freeze(["index", "count"]),
+  "video.activate": Object.freeze(["provider"]),
+  "video.openOn": Object.freeze(["provider"]),
+  "video.unload": Object.freeze([]),
+  "video.restricted": Object.freeze(["provider"]),
+  "video.consent": Object.freeze(["provider"]),
+  "contact.formHeading": Object.freeze([]),
+  "contact.labelName": Object.freeze([]),
+  "contact.labelEmail": Object.freeze([]),
+  "contact.labelSubject": Object.freeze([]),
+  "contact.labelMessage": Object.freeze([]),
+  "contact.requiredHint": Object.freeze([]),
+  "contact.lengthHint": Object.freeze(["count"]),
+  "contact.submit": Object.freeze([]),
+  "contact.sending": Object.freeze([]),
+  "contact.statusInvalid": Object.freeze([]),
+  "contact.summaryHeading": Object.freeze([]),
+  "contact.statusOff": Object.freeze([]),
+  "contact.statusUnavailable": Object.freeze([]),
+  "contact.statusNotSent": Object.freeze([]),
+  "contact.statusOfflineAccepted": Object.freeze([]),
+  "contact.statusProviderAccepted": Object.freeze([]),
+  "contact.statusRefused": Object.freeze([]),
+  "contact.statusAmbiguous": Object.freeze([]),
+  "contact.fieldRequired": Object.freeze([]),
+  "contact.fieldEmailInvalid": Object.freeze([]),
+  "contact.fieldTooLong": Object.freeze([]),
+  "contact.honeypot": Object.freeze([]),
+  "notFound.title": Object.freeze([]),
+  "notFound.body": Object.freeze([]),
+  "notFound.home": Object.freeze([]),
+  "error.title": Object.freeze([]),
+  "error.body": Object.freeze([]),
+  "error.retry": Object.freeze([]),
+  "error.home": Object.freeze([]),
+} as const);
+
+/** Every key of the catalogue. */
+export type UnoDictionaryKey = keyof typeof UNO_DICTIONARY_CATALOGUE;
+
+/** The declared bounds. Each refuses rather than truncating. */
+export const UNO_DICTIONARY_LIMITS = Object.freeze({
+  textLength: 300,
+  keys: Object.keys(UNO_DICTIONARY_CATALOGUE).length,
+});
+
+/** The closed refusal vocabulary: one literal per failure family, plus the key that failed. */
+export type UnoDictionaryRefusal =
+  | "i18n:not-object"
+  | "i18n:unknown-key"
+  | "i18n:missing-key"
+  | "i18n:invalid-text"
+  | "i18n:placeholder-mismatch"
+  | "i18n:invalid-override";
+
+/** One refusal with the key it concerns, when a key is what failed. Never carries a value. */
+export interface UnoDictionaryIssue {
+  readonly reason: UnoDictionaryRefusal;
+  readonly key?: string;
+}
+
+/** One complete dictionary. Every catalogue key is present, so a component can never meet a hole. */
+export type UnoDictionary = Readonly<Record<UnoDictionaryKey, string>>;
+
+/** A partial translation: only keys the catalogue already defines may appear. */
+export type UnoDictionaryOverride = Readonly<Partial<Record<UnoDictionaryKey, string>>>;
+
+/** The tagged results. */
+export type UnoDictionaryResult =
+  | { readonly ok: true; readonly dictionary: UnoDictionary }
+  | { readonly ok: false; readonly issue: UnoDictionaryIssue };
+
+
+/** A plain own-data record, or `null`. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+/** One authored interface string: bounded, trimmed, no control character and no line break. */
+function isCopy(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= UNO_DICTIONARY_LIMITS.textLength &&
+    value.trim() === value &&
+    !/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(value)
+  );
+}
+
+/** Every `{token}` a string names, deduplicated and sorted, so two spellings of the same set compare equal. */
+export function unoDictionaryPlaceholders(value: string): readonly string[] {
+  const found = new Set<string>();
+  for (const [, token] of value.matchAll(/\{([a-z][a-z0-9]*)\}/gu)) {
+    if (token !== undefined) found.add(token);
+  }
+  return Object.freeze([...found].sort());
+}
+
+/** Whether one value carries exactly the placeholders its key declares. */
+function placeholdersMatch(key: UnoDictionaryKey, value: string): boolean {
+  const expected = [...UNO_DICTIONARY_CATALOGUE[key]].sort();
+  const actual = unoDictionaryPlaceholders(value);
+  return expected.length === actual.length && expected.every((token, index) => token === actual[index]);
+}
+
+/** A key is one the catalogue declares; anything else is refused rather than ignored. */
+function isDictionaryKey(value: unknown): value is UnoDictionaryKey {
+  return typeof value === "string" && Object.prototype.hasOwnProperty.call(UNO_DICTIONARY_CATALOGUE, value);
+}
+
+/** The catalogue keys, in declaration order, so diagnostics and formatting are deterministic. */
+const CATALOGUE_KEYS = Object.freeze(Object.keys(UNO_DICTIONARY_CATALOGUE) as readonly UnoDictionaryKey[]);
+
+/** Refuse one candidate with one closed reason. */
+function refuse(issue: UnoDictionaryIssue): { readonly ok: false; readonly issue: UnoDictionaryIssue } {
+  return { ok: false, issue: Object.freeze({ ...issue }) };
+}
+
+/**
+ * Validate one **complete** dictionary.
+ *
+ * Order of refusal is fixed: not-an-object, then the first unknown key, then the first missing key, then the first malformed text, then the
+ * first placeholder mismatch — so a caller can say exactly which of the five mistakes was made, and a repair never has to guess.
+ */
+export function readUnoDictionary(value: unknown): UnoDictionaryResult {
+  if (!value || isRecord(value) !== true) return refuse({ reason: "i18n:not-object" });
+  for (const key of Object.keys(value)) {
+    if (!isDictionaryKey(key)) return refuse({ reason: "i18n:unknown-key", key });
+  }
+  for (const key of CATALOGUE_KEYS) {
+    if (!Object.prototype.hasOwnProperty.call(value, key)) return refuse({ reason: "i18n:missing-key", key });
+  }
+  const dictionary = Object.create(null) as Record<string, string>;
+  for (const key of CATALOGUE_KEYS) {
+    const text = value[key];
+    if (!isCopy(text)) return refuse({ reason: "i18n:invalid-text", key });
+    if (!placeholdersMatch(key, text)) return refuse({ reason: "i18n:placeholder-mismatch", key });
+    dictionary[key] = text;
+  }
+  return { ok: true, dictionary: Object.freeze(dictionary) as UnoDictionary };
+}
+
+/**
+ * Validate one Site **override**: a partial dictionary that may only name catalogue keys.
+ *
+ * An override is not a dictionary and is never treated as one; it is the Site's own wording for some of the keys, layered over the shared
+ * dictionary for the same locale.
+ */
+export function readUnoDictionaryOverride(value: unknown): UnoDictionaryOverrideResult {
+  if (!value || isRecord(value) !== true) return refuse({ reason: "i18n:invalid-override" });
+  const override = Object.create(null) as Record<string, string>;
+  for (const key of CATALOGUE_KEYS) {
+    if (!Object.prototype.hasOwnProperty.call(value, key)) continue;
+    const text = value[key];
+    if (!isCopy(text)) return refuse({ reason: "i18n:invalid-text", key });
+    if (!placeholdersMatch(key, text)) return refuse({ reason: "i18n:placeholder-mismatch", key });
+    override[key] = text;
+  }
+  for (const key of Object.keys(value)) {
+    if (!isDictionaryKey(key)) return refuse({ reason: "i18n:unknown-key", key });
+  }
+  return { ok: true, override: Object.freeze(override) as UnoDictionaryOverride };
+}
+
+/** The Site's effective dictionary: the shared set with this Site's wording applied over it. */
+export function applyUnoDictionaryOverride(
+  dictionary: UnoDictionary,
+  override: UnoDictionaryOverride,
+): UnoDictionary {
+  return Object.freeze({ ...dictionary, ...override });
+}
+
+export type UnoDictionaryOverrideResult =
+  | { readonly ok: true; readonly override: UnoDictionaryOverride }
+  | { readonly ok: false; readonly issue: UnoDictionaryIssue };
+
+
+/**
+ * Format one keyed string for display.
+ *
+ * A placeholder's value is inserted as text and never re-scanned, so a substitution cannot introduce a second placeholder. An absent value
+ * renders the token's own name in braces, which is visibly wrong in a way a visitor can report — the alternative, an empty string, reads as a
+ * finished sentence that quietly lost its subject.
+ */
+export function formatUnoDictionaryText(
+  dictionary: UnoDictionary,
+  key: UnoDictionaryKey,
+  values: Readonly<Record<string, string | number>> = {},
+): string {
+  const template = dictionary[key];
+  return template.replace(/\{([a-z][a-z0-9]*)\}/gu, (_match, token: string) => {
+    const value = values[token];
+    if (value === undefined) return `{${token}}`;
+    return typeof value === "number" ? String(Number.isFinite(value) ? Math.floor(value) : 0) : value;
+  });
+}
+
+/**
+ * The English reference set.
+ *
+ * It is the catalogue made real: the reviewed wording Uno ships, the set every authored dictionary is measured against for completeness, and
+ * the last resort for an installation that has not authored a dictionary at all. A deployment that relies on it is reported as doing so —
+ * it is a migration baseline, not a translation strategy.
+ */
+export const UNO_DICTIONARY_REFERENCE: UnoDictionary = Object.freeze({
+  "a11y.skipToContent": "Skip to main content",
+  "nav.primary": "Primary",
+  "language.label": "Language",
+  "language.name": "English",
+  "language.current": "Current language",
+  "language.preferred": "Your earlier choice",
+  "carousel.label": "Image carousel",
+  "carousel.previous": "Previous image",
+  "carousel.next": "Next image",
+  "carousel.position": "Image {index} of {count}",
+  "video.activate": "Load video from {provider}",
+  "video.openOn": "Open on {provider}",
+  "video.unload": "Unload video",
+  "video.restricted":
+    "If the player does not start, {provider} may have restricted playback, required a sign-in, or the network may be unavailable. Uno cannot confirm whether the video actually played.",
+  "video.consent":
+    "This video is hosted by {provider}. Loading it connects your browser to {provider}, which may receive your address and device details.",
+  "contact.formHeading": "Send a message",
+  "contact.labelName": "Name",
+  "contact.labelEmail": "Email",
+  "contact.labelSubject": "Subject",
+  "contact.labelMessage": "Message",
+  "contact.requiredHint": "Required.",
+  "contact.lengthHint": "Up to {count} characters.",
+  "contact.submit": "Send message",
+  "contact.sending": "Sending this message now.",
+  "contact.statusInvalid": "Some fields need attention before this can be sent.",
+  "contact.summaryHeading": "Check these fields",
+  "contact.statusOff": "Delivery is switched off. Nothing entered here is sent or stored.",
+  "contact.statusUnavailable": "Messaging is not available right now. Nothing was sent.",
+  "contact.statusNotSent": "This message was not sent. Nothing has been stored.",
+  "contact.statusOfflineAccepted": "This demonstration accepted the form but did not send a message.",
+  "contact.statusProviderAccepted": "This message was handed to the mail service. Receipt is not confirmed.",
+  "contact.statusRefused": "The mail service refused this message. Nothing was sent.",
+  "contact.statusAmbiguous": "The result is unknown. The message may not have been sent, so please try again later.",
+  "contact.fieldRequired": "needs a value",
+  "contact.fieldEmailInvalid": "needs an address in the form name@example.com",
+  "contact.fieldTooLong": "is too long",
+  "contact.honeypot": "Website",
+  "notFound.title": "Page not found",
+  "notFound.body": "This address is not part of the published site. Nothing is authored, selected or served at it.",
+  "notFound.home": "Go to the homepage",
+  "error.title": "This page could not be shown",
+  "error.body": "Something failed while this page was being prepared. Nothing was changed.",
+  "error.retry": "Try again",
+  "error.home": "Go to the homepage",
+});

@@ -62,10 +62,10 @@ export function unoGeneratedCardUrl(canonicalUrl: string, pagePathname: string):
 /**
  * The alternative text of one card.
  *
- * It names what the card actually shows: the Page, the Site when the Site is named, and the region of the language it is written in. A
- * card that cannot say these things is not a card anyone should publish, so the caller supplies them from the accepted Page.
+ * It names what the card actually shows: the Page, the Site when the Site has a name of its own, and the region of the language it is written
+ * in. A card whose Site title is the Page title says that name once — repeating it would describe two things where the publication has one.
  */
 export function unoGeneratedCardAlt(input: UnoGeneratedCardInput): string {
-  const owner = input.siteTitle === null ? "" : `${input.siteTitle}: `;
+  const owner = input.siteTitle === null || input.siteTitle === input.pageTitle ? "" : `${input.siteTitle}: `;
   return `${owner}${input.pageTitle} (${input.localeTag})`;
 }

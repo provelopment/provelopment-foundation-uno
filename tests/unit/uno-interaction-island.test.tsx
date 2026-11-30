@@ -70,13 +70,16 @@ describe("UnoModalIsland", () => {
 });
 
 describe("UnoCarouselIsland", () => {
-  it("states the truthful first item and offers both controls", () => {
+  it("states the truthful first item and offers both controls, in the words it was given", () => {
     const markup = renderToStaticMarkup(
       <UnoCarouselIsland
         count={3}
         id="carousel"
         items={[<p key="1">One</p>, <p key="2">Two</p>, <p key="3">Three</p>]}
         label="Selected work"
+        nextLabel="Next image"
+        positionTemplate="Image {index} of {count}"
+        previousLabel="Previous image"
       />,
     );
     expect(markup).toContain('aria-roledescription="carousel"');
@@ -90,9 +93,35 @@ describe("UnoCarouselIsland", () => {
     expect(markup).not.toContain("Two");
   });
 
+  // `F4`: the same control in another language, from the template the dictionary supplies — the component holds no English of its own.
+  it("announces the position in the served locale", () => {
+    const markup = renderToStaticMarkup(
+      <UnoCarouselIsland
+        count={2}
+        id="carousel"
+        items={[<p key="1">Eins</p>, <p key="2">Zwei</p>]}
+        label="Zwei Beispielbilder"
+        nextLabel="Nächstes Bild"
+        positionTemplate="Bild {index} von {count}"
+        previousLabel="Vorheriges Bild"
+      />,
+    );
+    expect(markup).toContain("Bild 1 von 2");
+    expect(markup).toContain('aria-label="Vorheriges Bild"');
+    expect(markup).not.toContain("Image");
+  });
+
   it("renders nothing when the item count does not match", () => {
     const markup = renderToStaticMarkup(
-      <UnoCarouselIsland count={3} id="broken" items={[<p key="1">One</p>]} label="Broken" />,
+      <UnoCarouselIsland
+        count={3}
+        id="broken"
+        items={[<p key="1">One</p>]}
+        label="Broken"
+        nextLabel="Next image"
+        positionTemplate="Image {index} of {count}"
+        previousLabel="Previous image"
+      />,
     );
     expect(markup).toBe("");
   });

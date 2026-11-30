@@ -59,7 +59,7 @@ export interface UnoSiteNavigationBrand {
 
 /** The planned shell navigation. */
 export interface UnoSiteNavigationPlan {
-  readonly ariaLabel: string;
+  readonly ariaLabel?: string;
   readonly brand: UnoSiteNavigationBrand | null;
   readonly entries: readonly UnoSiteNavigationEntry[];
 }
@@ -138,7 +138,8 @@ export function planUnoSiteNavigation(input: UnoSiteNavigationInput): UnoSiteNav
   return {
     status: "planned",
     plan: Object.freeze({
-      ariaLabel: declared.navigation.ariaLabel,
+      // `F4`: an authored label wins; an absent one leaves the name to the caller, which knows the served locale's dictionary.
+      ...(declared.navigation.ariaLabel === undefined ? {} : { ariaLabel: declared.navigation.ariaLabel }),
       brand,
       entries: Object.freeze(entries),
     }),

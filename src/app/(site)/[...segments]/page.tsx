@@ -17,6 +17,7 @@
  */
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
+import { cache } from 'react';
 import type { ReactNode } from 'react';
 
 import type { UnoPublishedPageAccepted } from '../../../application/plan-uno-published-page';
@@ -27,6 +28,11 @@ import { UnoSafeMarkdownPage, parseUnoSafeMarkdown } from '../../../components/u
 import { buildUnoPageMetadataView } from "../../../core/seo/uno-metadata";
 import { buildUnoStructuredData, serializeUnoJsonLd } from "../../../core/seo/uno-structured-data";
 import { readUnoServingSeoFacts } from "../../../config/uno-seo-facts";
+import { readUnoServingDictionary } from "../../../config/uno-dictionaries";
+import { planUnoLanguageOptions } from "../../../application/plan-uno-language-options";
+import { resolveUnoLanguagePreference } from "../../../core/i18n/uno-language-preference";
+import { UnoLanguageSelector } from "../../../components/uno-language-selector";
+import { headers } from "next/headers";
 import {
   planUnoServingDiscovery,
   planUnoServingNavigation,
@@ -37,6 +43,14 @@ import { readSiteRequest, resolveSiteRequest } from './layout';
 
 /** Every request is decided from the committed authority on its own terms. */
 export const dynamic = 'force-dynamic';
+
+/**
+ * `F4`: the discovery plan of this request, memoised for one request.
+ *
+ * The metadata and the language selector read the *same* plan, so the `hreflang` alternates a crawler sees and the links a visitor can follow are one
+ * statement rather than two derivations that agree by luck. `cache` is request-scoped, so a second request never reuses this answer.
+ */
+const discoveryFor = cache(async (host: string) => planUnoServingDiscovery(host));
 
 /** The one route parameter this segment reads: the whole path below the root. */
 interface CatchAllRouteParams {
@@ -153,6 +167,53 @@ async function renderPage(
     page.identity.pathname,
   );
 
+  // `F4`: the interface copy of this Page's own locale. The default locale is the *declared* one, and the result says which of the three answers
+  // it gave, so a fallback is a fact this Page can be asked about rather than a silent substitution.
+  const dictionary = readUnoServingDictionary({
+    facetId: page.identity.facetId,
+    siteId: page.identity.siteId,
+    localeTag: page.identity.localeTag,
+    defaultLocale: page.delivery.defaultLocale,
+  });
+  const copy = dictionary.dictionary;
+
+  // `F4`: the published locales of *this* Page, from the same plan the metadata alternates come from. An unlisted Page advertises no alternates and
+  // so offers no language control; a locale with no dictionary of its own names itself by its tag rather than borrowing another language's name.
+  const discovery = await discoveryFor(host);
+  const entry =
+    discovery.status === "planned"
+      ? discovery.plan.entries.find((candidate) => candidate.canonicalUrl === page.delivery.canonicalUrl)
+      : undefined;
+  const languages = planUnoLanguageOptions({
+    currentLocaleTag: page.identity.localeTag,
+    currentHref: page.delivery.canonicalUrl,
+    alternates: entry?.alternates ?? [],
+    endonymOf: (localeTag) => {
+      const own = readUnoServingDictionary({
+        facetId: page.identity.facetId,
+        siteId: page.identity.siteId,
+        localeTag,
+        defaultLocale: page.delivery.defaultLocale,
+      });
+      return own.source === "exact" ? own.dictionary["language.name"] : null;
+    },
+  });
+
+  // The visitor's preference is a *mark*, never a destination: it reorders nothing and redirects nothing.
+  //
+  // Only the request's own language header is read here, and deliberately not a cookie: the serving surface is proved to read no cookie
+  // (`tests/architecture/u01-boundaries.test.mjs`), so what a Page serves can never depend on one. A choice the visitor saved in this browser is
+  // applied by `uno-language-memory.tsx` after hydration, where it was made — the document itself is identical for every visitor.
+  const requestHeaders = await headers();
+  const preference = resolveUnoLanguagePreference({
+    offered: languages,
+    declared: page.delivery.languagePreferences,
+    defaultLocale: page.delivery.defaultLocale,
+    cookie: null,
+    acceptLanguage: requestHeaders.get("accept-language") ?? null,
+  });
+  const preferredLocaleTag = preference.status === "none" ? null : preference.localeTag;
+
   let body: ReactNode;
   if (page.document.kind === 'json') {
     if (page.document.pageDocument === undefined) notFound();
@@ -186,6 +247,7 @@ async function renderPage(
           routePath: contact.routePath,
           localeTag: page.identity.localeTag,
         }}
+        copy={copy}
         document={page.document.pageDocument}
         media={media}
         routeHrefs={routeHrefs}
@@ -202,6 +264,7 @@ async function renderPage(
   const seo = readUnoServingSeoFacts(page, media);
   const structuredData = buildUnoStructuredData({
     canonicalUrl: page.delivery.canonicalUrl,
+    siteUrl: seo.siteUrl,
     pageTitle: page.document.title,
     pageDescription: page.document.description ?? null,
     localeTag: page.identity.localeTag,
@@ -216,7 +279,7 @@ async function renderPage(
           visitor can bypass the navigation and the page body without meeting an authored control first. The `#main` target is
           the one `<main>` this document renders, and the visible-on-focus treatment comes from the one stylesheet. */}
       <a className="uno-skip-link" href="#main">
-        Skip to main content
+        {copy["a11y.skipToContent"]}
       </a>
       {navigation.status === 'planned' ? (
         <header className="uno-header">
@@ -230,7 +293,7 @@ async function renderPage(
                 <span className="uno-brand__name">{navigation.plan.brand.name}</span>
               </a>
             )}
-            <nav className="uno-nav" aria-label={navigation.plan.ariaLabel}>
+            <nav className="uno-nav" aria-label={navigation.plan.ariaLabel ?? copy["nav.primary"]}>
               <ul>
                 {navigation.plan.entries.map((entry) => (
                   <li key={entry.pageId}>
@@ -241,6 +304,12 @@ async function renderPage(
                 ))}
               </ul>
             </nav>
+            <UnoLanguageSelector
+              copy={copy}
+              currentLocaleTag={page.identity.localeTag}
+              entries={languages}
+              preferredLocaleTag={preferredLocaleTag}
+            />
           </div>
         </header>
       ) : null}

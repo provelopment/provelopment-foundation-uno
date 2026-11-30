@@ -35,7 +35,11 @@ const REQUIRED = Object.freeze([
   ["src/config/uno-serving.ts", 'return { status: "absent", reason: "navigation:configuration-invalid" };'],
   ["src/config/uno-serving.ts", "const presentation = readPresentation(authority.root);"],
   ["src/app/(site)/[...segments]/page.tsx", "planUnoServingNavigation({"],
-  ["src/app/(site)/[...segments]/page.tsx", '<nav className="uno-nav" aria-label={navigation.plan.ariaLabel}>'],
+  // `F4`: an authored label wins; with none, the served locale's dictionary names the landmark, so the shell never hardcodes English.
+  [
+    "src/app/(site)/[...segments]/page.tsx",
+    '<nav className="uno-nav" aria-label={navigation.plan.ariaLabel ?? copy["nav.primary"]}>',
+  ],
   ["src/app/(site)/[...segments]/page.tsx", "aria-current={entry.current ? 'page' : undefined}"],
   ["scripts/verify-u03-browser.mjs", "async function assertShellNavigation("],
   ["scripts/verify-u03-browser.mjs", "excludedPaths"],

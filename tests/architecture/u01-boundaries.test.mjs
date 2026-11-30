@@ -182,6 +182,8 @@ export const LEGACY_ADDRESS_MARKERS = Object.freeze([
  */
 export const ADAPTER_AUTHORED_FILES = Object.freeze([
   'src/adapters/efs/uno-confined-source-reader.ts',
+  // `F4`: the authored dictionaries have their own bounded reader; the composition root still decides which one answers.
+  'src/adapters/i18n/uno-dictionary-reader.ts',
   'src/adapters/booking/uno-external-booking.ts',
   'src/adapters/booking/uno-none-booking.ts',
   'src/adapters/maps/uno-google-maps.ts',
@@ -249,7 +251,6 @@ export const CORE_AUTHORED_FILES = Object.freeze([
   'src/core/contact/uno-contact-answers.ts',
   'src/core/contact/uno-contact-authorization.ts',
   'src/core/contact/uno-contact-concurrency.ts',
-  'src/core/contact/uno-contact-copy.ts',
   'src/core/contact/uno-contact-delivery-policy.ts',
   'src/core/contact/uno-contact-enablement.ts',
 'src/core/contact/uno-contact-envelope.ts',
@@ -258,6 +259,9 @@ export const CORE_AUTHORED_FILES = Object.freeze([
   'src/core/actions/uno-external-destination.ts',
   'src/core/geo/uno-place-resolution.ts',
   'src/core/geo/uno-place.ts',
+  // `F4`: the interface dictionary and the visitor's language preference are pure core, like every other contract in this list.
+  'src/core/i18n/uno-dictionary.ts',
+  'src/core/i18n/uno-language-preference.ts',
   'src/core/ports/uno-booking-provider.ts',
   'src/core/ports/uno-directions-provider.ts',
   'src/core/contact/uno-mail-contract.ts',
@@ -1677,11 +1681,16 @@ test('the U03 fixture transaction is used only by the sanctioned test runner', (
   }
   assert.deepEqual(
     [...fsModules].sort(),
-    // `U07` tightened this: the serving composition reads its declarations through the confined reader too, so the two adapters are the
-    // only modules in the product that open a file. A declaration read that bypassed them would also be invisible to the build file
-    // trace, which is how a packaged function lost its inputs.
-    ['src/adapters/assets/uno-owned-media-reader.ts', 'src/adapters/efs/uno-confined-source-reader.ts'],
-    'only the confined reader and the owned-media reader may touch the filesystem',
+    // `U07` tightened this: the serving composition reads its declarations through the confined reader too, so those adapters are the only
+    // modules in the product that open a file. A declaration read that bypassed them would also be invisible to the build file trace, which is how
+    // a packaged function lost its inputs. `F4` added one more reader for the authored dictionaries, named here deliberately rather than letting a
+    // `node:fs` import appear somewhere else.
+    [
+      'src/adapters/assets/uno-owned-media-reader.ts',
+      'src/adapters/efs/uno-confined-source-reader.ts',
+      'src/adapters/i18n/uno-dictionary-reader.ts',
+    ],
+    'only the named readers may touch the filesystem',
   );
   for (const [path, content] of Object.entries(appSources)) {
     assert.equal(

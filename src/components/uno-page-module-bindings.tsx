@@ -55,7 +55,7 @@ import {
   UnoTabsIsland,
 } from "./uno-interaction-island";
 import { UnoFamilyMarkdown } from "./uno-family-markdown";
-import { unoContactCopy } from "../core/contact/uno-contact-copy";
+import { formatUnoDictionaryText, UNO_DICTIONARY_REFERENCE, type UnoDictionary } from "../core/i18n/uno-dictionary";
 
 /**
  * The server facts a Page binding may consult.
@@ -65,6 +65,8 @@ import { unoContactCopy } from "../core/contact/uno-contact-copy";
  */
 export interface UnoPageBindingContext {
   readonly media: UnoPageMedia | undefined;
+  /** `F4`: the interface copy of the locale this Page is published in, resolved once by the server. */
+  readonly copy: UnoDictionary;
   readonly routeHrefs?: ReadonlyMap<string, string>;
   readonly contact?: UnoSectionContact;
 }
@@ -979,6 +981,7 @@ const galleryBinding: UnoModuleRenderer = ({ props, section, context }) => {
 const videoBinding: UnoModuleRenderer = ({ props, section, context }) => {
   const video = props as UnoMediaVideoAlternative;
   const binding = context as UnoPageBindingContext | undefined;
+  const copy = binding?.copy ?? UNO_DICTIONARY_REFERENCE;
   if (section === undefined) return null;
   if (isUnoExternalVideoProps(video)) {
     const embed = readUnoVideoEmbed({
@@ -990,6 +993,13 @@ const videoBinding: UnoModuleRenderer = ({ props, section, context }) => {
     return (
       <figure className="uno-json-media uno-json-video-external" id={section.id}>
         <UnoExternalVideoIsland
+          copy={{
+            activate: formatUnoDictionaryText(copy, "video.activate", { provider: embed.projection.providerLabel }),
+            openOn: formatUnoDictionaryText(copy, "video.openOn", { provider: embed.projection.providerLabel }),
+            unload: copy["video.unload"],
+            restricted: formatUnoDictionaryText(copy, "video.restricted", { provider: embed.projection.providerLabel }),
+            consent: formatUnoDictionaryText(copy, "video.consent", { provider: embed.projection.providerLabel }),
+          }}
           description={video.description}
           embedUrl={embed.projection.embedUrl}
           externalFallbackUrl={embed.projection.externalFallbackUrl}
@@ -1051,7 +1061,18 @@ const carouselBinding: UnoModuleRenderer = ({ props, section, context }) => {
       <MediaItemFigure alt={item.alt} caption={item.caption} image={image} key={`${item.alt}:${index}`} />
     );
   });
-  return <UnoCarouselIsland count={carousel.items.length} id={section.id} items={figures} label={carousel.label} />;
+  const copy = binding?.copy ?? UNO_DICTIONARY_REFERENCE;
+  return (
+    <UnoCarouselIsland
+      count={carousel.items.length}
+      id={section.id}
+      items={figures}
+      label={carousel.label}
+      nextLabel={copy["carousel.next"]}
+      positionTemplate={copy["carousel.position"]}
+      previousLabel={copy["carousel.previous"]}
+    />
+  );
 };
 
 /**
@@ -1153,12 +1174,12 @@ const modalBinding: UnoModuleRenderer = ({ props, section }) => {
   );
 };
 
-/** The readable label of each closed contact field. Fixed Uno chrome, never authored copy. */
-const CONTACT_FIELD_LABELS = Object.freeze({
-  name: "Name",
-  email: "Email",
-  subject: "Subject",
-  message: "Message",
+/** The dictionary key of each closed contact field's label. Fixed Uno chrome, never authored copy. */
+const CONTACT_FIELD_KEYS = Object.freeze({
+  name: "contact.labelName",
+  email: "contact.labelEmail",
+  subject: "contact.labelSubject",
+  message: "contact.labelMessage",
 } as const);
 
 /**
@@ -1179,7 +1200,7 @@ const contactBinding: UnoModuleRenderer = ({ props, section, context }) => {
   const headingId = `${section.id}-title`;
   const deliveryNoticeId = `${section.id}-delivery`;
   const selected: readonly UnoContactField[] = fields ?? [];
-  const copy = unoContactCopy(contact?.localeTag);
+  const copy = (context as UnoPageBindingContext | undefined)?.copy ?? UNO_DICTIONARY_REFERENCE;
   const liveFormRef = contact?.formRef ?? null;
   const livePath = contact?.routePath ?? "";
   const liveSiteId = contact?.siteId ?? "";
@@ -1205,11 +1226,11 @@ const contactBinding: UnoModuleRenderer = ({ props, section, context }) => {
           formRef={liveFormRef}
           page={livePath}
           siteId={liveSiteId}
-          submitLabel={submitLabel ?? copy.submit}
+          submitLabel={submitLabel ?? copy["contact.submit"]}
         />
       ) : (
         <p className="uno-json-contact-status" id={selected.length > 0 ? deliveryNoticeId : undefined}>
-          {copy.statusOff}
+          {copy["contact.statusOff"]}
         </p>
       )}
       {live ? null : (
@@ -1219,7 +1240,7 @@ const contactBinding: UnoModuleRenderer = ({ props, section, context }) => {
               {selected.map((field) => (
                 <div className="uno-json-contact-field" key={field}>
                   <label className="uno-json-contact-label" htmlFor={`${section.id}-${field}`}>
-                    {CONTACT_FIELD_LABELS[field]}
+                    {copy[CONTACT_FIELD_KEYS[field]]}
                   </label>
                   {field === "message" ? (
                     <textarea className="uno-json-contact-input" id={`${section.id}-${field}`} readOnly rows={4} />

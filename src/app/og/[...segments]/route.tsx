@@ -62,7 +62,9 @@ export async function GET(
           <div style={{ fontSize: 76, fontWeight: 700, lineHeight: 1.1, marginTop: 24 }}>{title}</div>
         </div>
         <div style={{ color: "#a8a29e", fontSize: 30 }}>
-          {page.document.description ?? page.identity.localeTag}
+          {/* `F4`: the card says what the metadata says. The resolved description is the Page's own, else the Site's sentence for this
+              exact locale — the same precedence `buildUnoPageMetadataView` applies — and the locale alone is the last resort. */}
+          {page.document.description ?? seo.siteDescription ?? page.identity.localeTag}
         </div>
       </div>
     ),

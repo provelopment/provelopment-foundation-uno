@@ -15,7 +15,12 @@ import {
   authorizeUnoContactSubmission,
 } from "../../src/core/contact/uno-contact-authorization";
 import { composeUnoContactMessage } from "../../src/core/contact/uno-contact-message";
-import { UNO_CONTACT_COPY_KEYS, unoContactCopy, unoContactLengthHint } from "../../src/core/contact/uno-contact-copy";
+import {
+  UNO_DICTIONARY_CATALOGUE,
+  UNO_DICTIONARY_REFERENCE,
+  formatUnoDictionaryText,
+  type UnoDictionaryKey,
+} from "../../src/core/i18n/uno-dictionary";
 import { parseUnoSender } from "../../src/core/contact/uno-contact-address";
 
 const SITE = "main";
@@ -308,34 +313,18 @@ describe("the composed message and the localized copy", () => {
     ).toEqual({ ok: false, reason: "contact:message-too-large" });
   });
 
-  it("localizes every four-field label and the error summary, with English as the fallback", () => {
-    const spanish = unoContactCopy("es-ES");
-    expect([spanish.labelName, spanish.labelEmail, spanish.labelSubject, spanish.labelMessage]).toEqual([
-      "Nombre",
-      "Correo electrónico",
-      "Asunto",
-      "Mensaje",
-    ]);
-    expect(spanish.summaryHeading).toBe("Revisa estos campos");
-    const english = unoContactCopy("en-001");
-    expect([english.labelName, english.labelEmail, english.labelSubject, english.labelMessage]).toEqual([
-      "Name",
-      "Email",
-      "Subject",
-      "Message",
-    ]);
-    expect(english.summaryHeading).toBe("Check these fields");
-    // Every copy set carries every key, so no state can fall back to an empty sentence.
-    for (const locale of ["en", "en-001", "es", "es-ES", "pt-BR", "und", 42, null]) {
-      const copy = unoContactCopy(locale);
-      for (const key of UNO_CONTACT_COPY_KEYS) expect(copy[key].length, `${String(locale)} ${key}`).toBeGreaterThan(0);
+  // `F4`: the contact surface reads the one interface dictionary. What this file can still assert on its own is that the reference set is
+  // *complete* — every catalogue key has words — and that its single bound is formatted rather than concatenated. Which language a served
+  // Page reads is decided by the authored dictionaries, and `verify-f4-locale.mjs` proves that against the real server.
+  it("holds a complete interface dictionary, so no contact state can fall back to an empty sentence", () => {
+    for (const key of Object.keys(UNO_DICTIONARY_CATALOGUE) as UnoDictionaryKey[]) {
+      expect(UNO_DICTIONARY_REFERENCE[key].length, key).toBeGreaterThan(0);
     }
-  });
-
-  it("translates a known language and falls back to English for an unknown one", () => {
-    expect(unoContactCopy("es-ES").submit).toBe("Enviar mensaje");
-    expect(unoContactCopy("pt-BR").submit).toBe("Send message");
-    expect(unoContactLengthHint(unoContactCopy("en-001"), 4000)).toBe("Up to 4000 characters.");
+    expect(UNO_DICTIONARY_REFERENCE["contact.labelName"]).toBe("Name");
+    expect(UNO_DICTIONARY_REFERENCE["contact.summaryHeading"]).toBe("Check these fields");
+    expect(formatUnoDictionaryText(UNO_DICTIONARY_REFERENCE, "contact.lengthHint", { count: 4000 })).toBe(
+      "Up to 4000 characters.",
+    );
   });
 
   it("parses a bare and a display-name sender, and refuses anything that could split a header", () => {

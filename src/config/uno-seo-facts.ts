@@ -43,6 +43,32 @@ export interface UnoServingSeoFacts {
   readonly image: UnoOpenGraphImage | null;
   /** The publisher, when a name exists and the owner granted facts to this surface. */
   readonly organization: UnoStructuredOrganization | null;
+  /** The Site's own published root: the origin plus the Site's path prefix, from the canonical URL this Page was planned at. */
+  readonly siteUrl: string;
+}
+
+/**
+ * The Site root one Page was published under: its origin, plus any path prefix before the locale segment.
+ *
+ * The prefix is read from the **canonical** URL rather than from the request, because the canonical address is the one the plan proved.
+ * Two Sites sharing one authority under two prefixes therefore keep two roots, and a legacy single-Site installation has none.
+ */
+function siteRootOf(canonicalUrl: string, localePathKey: string): string {
+  const url = new URL(canonicalUrl);
+  const marker = `/${localePathKey}`;
+  const index = url.pathname.indexOf(marker);
+  const prefix = index > 0 ? url.pathname.slice(0, index) : "";
+  return `${url.origin}${prefix}`;
+}
+
+/**
+ * The complete authorized telephone identity: the canonical E.164 number, with its extension when the owner declared one.
+ *
+ * RFC 3966 spells an extension `;ext=`, and that is the form a reader can dial. Dropping it would state a number that reaches the switchboard
+ * but says nothing about the extension a visitor was told to ask for.
+ */
+function telephoneIdentity(fact: { readonly value: string; readonly extension?: string }): string {
+  return fact.extension === undefined ? fact.value : `${fact.value};ext=${fact.extension}`;
 }
 
 /** The alternative text an authored `media.image` section supplies for its own asset. */
@@ -131,8 +157,9 @@ export function readUnoServingSeoFacts(
         }
       }
     }
-    // No authored choice, or an authored choice that could not be resolved: the generated card of *this* Page, never another Site's.
-    if (image === null && page.document.title.length > 0) {
+    // Only a Page that selected *nothing* falls back to the generated card. A Page that selected an image and whose selection could not be
+    // resolved publishes no card rather than a different picture: substituting one would hide a real defect behind a plausible preview.
+    if (image === null && selected === undefined && page.document.title.length > 0) {
       try {
         const canonicalPath = new URL(page.delivery.canonicalUrl).pathname;
         const alt = unoGeneratedCardAlt({
@@ -159,7 +186,7 @@ export function readUnoServingSeoFacts(
     const facts = page.facts;
     if (facts !== undefined && facts.kind === "resolved") {
       const phone = inspectUnoSurfaceFacts(facts.facts, "phone", "structuredData");
-      if (phone.state === "one") telephone = phone.fact.value;
+      if (phone.state === "one") telephone = telephoneIdentity(phone.fact);
       const mailbox = inspectUnoSurfaceFacts(facts.facts, "email", "structuredData");
       if (mailbox.state === "one") email = mailbox.fact.value;
     }
@@ -177,6 +204,13 @@ export function readUnoServingSeoFacts(
     });
   }
 
-  return Object.freeze({ siteTitle, siteDescription, image, organization });
+  let siteUrl = new URL(page.delivery.canonicalUrl).origin;
+  try {
+    siteUrl = siteRootOf(page.delivery.canonicalUrl, page.identity.localePathKey);
+  } catch {
+    // A canonical URL the plan proved is absolute; if it somehow is not, the origin alone is still a truthful Site root.
+  }
+
+  return Object.freeze({ siteTitle, siteDescription, image, organization, siteUrl });
 }
 

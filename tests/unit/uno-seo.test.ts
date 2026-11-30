@@ -154,6 +154,9 @@ describe("the generated card", () => {
     expect(unoGeneratedCardAlt({ pageTitle: "Home", siteTitle: "Foundation Uno", localeTag: "en-001" })).toBe(
       "Foundation Uno: Home (en-001)",
     );
+    expect(unoGeneratedCardAlt({ pageTitle: "Foundation Uno", siteTitle: "Foundation Uno", localeTag: "en-001" })).toBe(
+      "Foundation Uno (en-001)",
+    );
     expect(unoGeneratedCardAlt({ pageTitle: "Home", siteTitle: null, localeTag: "de-CH" })).toBe("Home (de-CH)");
     expect(UNO_OPEN_GRAPH_IMAGE_SIZE).toEqual({ width: 1200, height: 630 });
   });
@@ -172,6 +175,7 @@ describe("the structured-data graph", () => {
   it("always states the Site and the Page, and names the publisher by reference", () => {
     const result = buildUnoStructuredData({
       canonicalUrl: CANONICAL,
+      siteUrl: "https://uno.example",
       pageTitle: "Home",
       pageDescription: "A page.",
       localeTag: "en-001",
@@ -200,6 +204,7 @@ describe("the structured-data graph", () => {
   it("states no publisher when no name was authored, and never invents a business type", () => {
     const bare = buildUnoStructuredData({
       canonicalUrl: CANONICAL,
+      siteUrl: "https://uno.example",
       pageTitle: "Home",
       pageDescription: null,
       localeTag: "en-001",
@@ -219,6 +224,7 @@ describe("the structured-data graph", () => {
 describe("the structured-data refusals and serialization", () => {
   const base = {
     canonicalUrl: CANONICAL,
+    siteUrl: "https://uno.example",
     pageTitle: "Home",
     pageDescription: null,
     localeTag: "en-001",
@@ -257,6 +263,54 @@ describe("the structured-data refusals and serialization", () => {
     const parsed = JSON.parse(payload) as { "@graph": readonly Record<string, unknown>[] };
     expect(parsed["@graph"][1]?.["description"]).toBe(hostile);
     expect(parsed["@graph"][0]?.["name"]).toBe("A & B \u2028 C");
+  });
+});
+
+describe("the Site-scoped graph identity", () => {
+  const base = {
+    canonicalUrl: "https://uno.example/beta/en-001",
+    pageTitle: "Home",
+    pageDescription: null,
+    localeTag: "en-001",
+    siteTitle: "Beta",
+    organization: null,
+  };
+
+  it("names the Site root, including its path prefix, rather than the bare origin", () => {
+    const withPrefix = buildUnoStructuredData({ ...base, siteUrl: "https://uno.example/beta" });
+    if (!withPrefix.accepted) throw new Error("the graph must be accepted");
+    // The fragment attaches to the Site root itself, so a prefixed Site and a root Site keep one uniform identity shape.
+    expect(withPrefix.nodes[0]).toMatchObject({
+      "@id": "https://uno.example/beta/#website",
+      url: "https://uno.example/beta",
+    });
+    expect(withPrefix.nodes[1]).toMatchObject({ isPartOf: { "@id": "https://uno.example/beta/#website" } });
+  });
+
+  it("keeps two Sites on one origin distinct, so neither can claim the other's publisher", () => {
+    const alpha = buildUnoStructuredData({
+      ...base,
+      canonicalUrl: "https://uno.example/alpha/en-001",
+      siteUrl: "https://uno.example/alpha",
+      siteTitle: "Alpha",
+      organization: { name: "Alpha", telephone: null, email: null, address: null, geo: null },
+    });
+    const beta = buildUnoStructuredData({
+      ...base,
+      siteUrl: "https://uno.example/beta",
+      organization: { name: "Beta", telephone: null, email: null, address: null, geo: null },
+    });
+    if (!alpha.accepted || !beta.accepted) throw new Error("both graphs must be accepted");
+    const qualified = (nodes: readonly Record<string, unknown>[]) =>
+      nodes.map((node) => node["@id"]).filter((id) => typeof id === "string" && id.includes("#") && id.includes("/#"));
+    const alphaIds = qualified(alpha.nodes);
+    const betaIds = qualified(beta.nodes);
+    expect(alphaIds).toHaveLength(2);
+    expect(alphaIds.some((id) => betaIds.includes(id))).toBe(false);
+  });
+
+  it("refuses a Site root that is not an absolute address", () => {
+    expect(buildUnoStructuredData({ ...base, siteUrl: "/beta" }).accepted).toBe(false);
   });
 });
 

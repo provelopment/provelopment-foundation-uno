@@ -50,6 +50,13 @@ export interface UnoStructuredOrganization {
 /** One served Page, as the graph describes it. */
 export interface UnoStructuredDataInput {
   readonly canonicalUrl: string;
+  /**
+   * The Site's own published root under this authority: the origin, plus the Site's configured path prefix when it has one.
+   *
+   * Two Sites served from one origin under two prefixes are two publications, so their `WebSite` and `Organization` identities must be two
+   * nodes. Deriving the root from the origin alone would merge them into one statement about two different businesses.
+   */
+  readonly siteUrl: string;
   readonly pageTitle: string;
   readonly pageDescription: string | null;
   readonly localeTag: string;
@@ -131,6 +138,7 @@ function geoNode(geo: UnoGeoCoordinates): UnoJsonLdNode | null {
  */
 export function buildUnoStructuredData(input: UnoStructuredDataInput): UnoStructuredDataResult {
   if (!isAbsolutePublicationUrl(input.canonicalUrl)) return { accepted: false, reason: "structured:invalid-input" };
+  if (!isAbsolutePublicationUrl(input.siteUrl)) return { accepted: false, reason: "structured:invalid-input" };
   if (!isStatement(input.pageTitle)) return { accepted: false, reason: "structured:invalid-input" };
   if (!/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/u.test(input.localeTag)) {
     return { accepted: false, reason: "structured:invalid-input" };
@@ -142,15 +150,15 @@ export function buildUnoStructuredData(input: UnoStructuredDataInput): UnoStruct
     return { accepted: false, reason: "structured:invalid-input" };
   }
 
-  const origin = new URL(input.canonicalUrl).origin;
-  const siteId = `${origin}/#website`;
+  const site = input.siteUrl.replace(/\/+$/u, "");
+  const siteId = `${site}/#website`;
   const pageId = `${input.canonicalUrl}#webpage`;
   const nodes: UnoJsonLdNode[] = [];
 
   const website: Record<string, unknown> = {
     "@type": "WebSite",
     "@id": siteId,
-    url: origin,
+    url: site,
     inLanguage: input.localeTag,
   };
   if (input.siteTitle !== null) website.name = input.siteTitle;
@@ -162,9 +170,9 @@ export function buildUnoStructuredData(input: UnoStructuredDataInput): UnoStruct
     if (!isStatement(organization.name)) return { accepted: false, reason: "structured:invalid-input" };
     publisher = {
       "@type": "Organization",
-      "@id": `${origin}/#organization`,
+      "@id": `${site}/#organization`,
       name: organization.name,
-      url: origin,
+      url: site,
     };
     if (organization.telephone !== null) {
       if (!isStatement(organization.telephone)) return { accepted: false, reason: "structured:invalid-input" };
@@ -194,7 +202,7 @@ export function buildUnoStructuredData(input: UnoStructuredDataInput): UnoStruct
     inLanguage: input.localeTag,
     isPartOf: { "@id": siteId },
     // The Page names its publisher by reference, so the graph repeats no fact twice.
-    ...(publisher === null ? {} : { publisher: { "@id": `${origin}/#organization` } }),
+    ...(publisher === null ? {} : { publisher: { "@id": `${site}/#organization` } }),
   };
   if (input.pageDescription !== null) webpage.description = input.pageDescription;
   nodes.push(Object.freeze(webpage));

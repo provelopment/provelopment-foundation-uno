@@ -4145,7 +4145,7 @@ describe("composeUnoFoundationSubset — acknowledged delivery-OFF contact", () 
     // `U05` strengthened: the notice is localized copy now, not a hardcoded English sentence, and the form receives the
     // served facts it must post — the real route path, the declared form reference and the proved Site.
     expect(renderer).not.toContain('page={`/${node.id}`}');
-    expect(renderer).toContain("copy.statusOff");
+    expect(renderer).toContain('copy["contact.statusOff"]');
     expect(renderer).toContain("formRef={liveFormRef}");
     expect(renderer).toContain("page={livePath}");
     expect(renderer).toContain("siteId={liveSiteId}");

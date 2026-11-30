@@ -80,7 +80,11 @@ export interface UnoPresentationNavigationItem {
 
 /** The navigation presentation of one Site. */
 export interface UnoPresentationNavigation {
-  readonly ariaLabel: string;
+  /**
+   * `F4`: the label is optional, and an absent one is not an English default: the served Page names its navigation with the dictionary of the
+   * locale it is published in. An authored label stays authoritative — an operator who wants one fixed phrase for every locale can say so.
+   */
+  readonly ariaLabel?: string;
   readonly items: readonly UnoPresentationNavigationItem[];
 }
 
@@ -180,8 +184,13 @@ function readItem(value: unknown): UnoPresentationNavigationItem | UnoPresentati
 function readNavigation(value: unknown): UnoPresentationNavigation | UnoPresentationRefusal | null {
   if (!isRecord(value)) return "presentation:navigation-invalid";
   if (!hasExactly(value, ["ariaLabel", "items"], ["items"])) return "presentation:navigation-invalid";
-  const ariaLabel = value.ariaLabel === undefined ? "Primary" : value.ariaLabel;
-  if (!isUnoDisplayText(ariaLabel, UNO_PRESENTATION_LIMITS.ariaLabelLength)) return "presentation:navigation-invalid";
+  let ariaLabel: string | undefined;
+  if (value.ariaLabel !== undefined) {
+    if (!isUnoDisplayText(value.ariaLabel, UNO_PRESENTATION_LIMITS.ariaLabelLength)) {
+      return "presentation:navigation-invalid";
+    }
+    ariaLabel = value.ariaLabel;
+  }
   if (!Array.isArray(value.items) || value.items.length === 0) return "presentation:navigation-invalid";
   if (value.items.length > UNO_PRESENTATION_LIMITS.items) return "presentation:navigation-invalid";
   const items: UnoPresentationNavigationItem[] = [];
@@ -193,7 +202,7 @@ function readNavigation(value: unknown): UnoPresentationNavigation | UnoPresenta
     seen.add(item.pageId);
     items.push(item);
   }
-  return Object.freeze({ ariaLabel, items: Object.freeze(items) });
+  return Object.freeze({ ...(ariaLabel === undefined ? {} : { ariaLabel }), items: Object.freeze(items) });
 }
 
 /** Validate the optional branding envelope. `null` (omitted) means: display no Site name. */

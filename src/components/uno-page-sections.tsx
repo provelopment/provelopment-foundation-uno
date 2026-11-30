@@ -31,6 +31,7 @@ import { isPageCapabilityId, pageCapabilityFor, type PageCapabilityId } from "..
 import type { UnoSectionContact } from "./uno-page-markup";
 import type { UnoPageMedia } from "../core/assets/uno-owned-media";
 import { readUnoPageDocument, type UnoPageDocument, type UnoSectionNode } from "../core/page-document";
+import { UNO_DICTIONARY_REFERENCE, type UnoDictionary } from "../core/i18n/uno-dictionary";
 
 export type { UnoSectionContact } from "./uno-page-markup";
 
@@ -45,6 +46,14 @@ export interface UnoPageSectionsProps {
    * rendering its inert, honest notice, so "not sent" stays a structural fact rather than a client assumption.
    */
   readonly contact?: UnoSectionContact;
+  /**
+   * `F4`: the interface copy of the locale this Page is published in.
+   *
+   * The serving path **always** passes the resolved dictionary; the reference set is the default only for a renderer driven outside that path
+   * (a unit test, a preview), so a component can never be rendered with no words at all. That the serving path really does pass it is proved by
+   * `verify-f4-locale.mjs`, which asserts a non-English locale renders non-English chrome.
+   */
+  readonly copy?: UnoDictionary;
 }
 
 /** The node shapes a capability registration owns: the catalogued literals and the reserved extension namespace. */
@@ -86,19 +95,23 @@ function SectionNode({
   media,
   routeHrefs,
   contact,
+  copy,
 }: {
   readonly node: UnoSectionNode;
   readonly media: UnoPageMedia | undefined;
   readonly routeHrefs?: ReadonlyMap<string, string>;
   /** `U05`: the server-resolved contact facts, so a contact module renders what the server proved. */
   readonly contact?: UnoSectionContact;
+  readonly copy: UnoDictionary;
 }) {
   if (!isDispatchedPageModule(node)) return null;
   const children = ("children" in node ? node.children : []).map((child) => ({
     id: child.id,
-    content: <SectionNode key={child.id} contact={contact} media={media} node={child} routeHrefs={routeHrefs} />,
+    content: (
+      <SectionNode key={child.id} contact={contact} copy={copy} media={media} node={child} routeHrefs={routeHrefs} />
+    ),
   }));
-  return renderRegistered(node.module, node.props, { id: node.id, children }, { media, routeHrefs, contact });
+  return renderRegistered(node.module, node.props, { id: node.id, children }, { media, routeHrefs, contact, copy });
 }
 
 /**
@@ -107,14 +120,15 @@ function SectionNode({
  * The sections are wrapped in one `div` so the App Router page keeps its own `main` and heading structure. An invalid
  * document — which the serving gate should already have refused — renders nothing rather than a partial Page.
  */
-export function UnoPageSections({ document, media, routeHrefs, contact }: UnoPageSectionsProps) {
+export function UnoPageSections({ document, media, routeHrefs, contact, copy }: UnoPageSectionsProps) {
+  const words = copy ?? UNO_DICTIONARY_REFERENCE;
   const validated = readUnoPageDocument(document);
   if (!validated.accepted) return null;
 
   return (
     <div className="uno-json" data-uno-document-version={validated.document.version}>
       {validated.document.sections.map((section) => (
-        <SectionNode key={section.id} media={media} node={section} routeHrefs={routeHrefs} contact={contact} />
+        <SectionNode key={section.id} contact={contact} copy={words} media={media} node={section} routeHrefs={routeHrefs} />
       ))}
     </div>
   );

@@ -50,6 +50,53 @@ evidenced by the push, the green CI at that head, the documented Git-integration
 not by a deployment API read.
 
 
+## Migration F4 — dictionaries, interface localization and language selection
+
+**Outcome.** Uno now has one authored dictionary per locale, validated against a closed catalogue and layered with optional per-Site overrides, and a
+language selector that offers only the locales a Page is published in. The interface speaks the served Page's own locale; authored content stays
+authored content. Delivery remains **OFF**; nothing was sent, no provider was contacted and no credential exists.
+
+### 1. Residual SEO corrections
+
+The structured-data identity is now the **Site root**, not the origin: a Site published under a path prefix gets its own `WebSite` and `Organization`
+`@id`s, so two Sites on one authority can no longer share one statement about two businesses. The complete telephone identity is preserved —
+`+41441234567;ext=22` rather than a number that silently drops the extension the owner declared. The generated card's alternative text names the
+Site once when the Site title *is* the Page title, and the card body now shows the same resolved description the metadata publishes (Page, else
+Site for the exact locale). An authored image selection that cannot be resolved publishes **no** card rather than a generated substitute the author
+did not choose, and a selection naming a non-image section still refuses the Page.
+
+### 2–3. The dictionary, and what it localized
+
+One catalogue (`src/core/i18n/uno-dictionary.ts`), one bounded reader (`src/adapters/i18n/uno-dictionary-reader.ts`), one composition-root answer
+(`src/config/uno-dictionaries.ts`) that reports whether it was `exact`, the Site's **declared default**, or the product's English reference. A
+dictionary must be complete; an unknown key, malformed text and a dropped or renamed `{token}` are each refused with a reason that names the file and
+the key. The reference's language-base fallback (`fr-ca` → `fr`) is **refused**: a translation is never inferred from a language name. Retired into
+the catalogue: `src/core/contact/uno-contact-copy.ts`. Localized now: skip link, navigation landmark, contact fields/validation/outcomes, video
+consent and unload, carousel controls and position announcement, not-found and recovery copy, honeypot.
+
+### 4. Language selection
+
+The selector lists this Page's published locales from the discovery plan — the same plan the metadata alternates come from — with `aria-current`,
+one ordinary link per other representation, its own endonym, `hreflang` and `lang`. A sibling Site, an unlisted representation and an unauthored
+locale cannot appear. The visitor's preference is a **mark**, resolved from `Accept-Language` through the Site's declared short-locale keys;
+`resolveUnoLanguagePreference` also validates a saved value, but **no surface stores one** — the architecture proves the Page reads no cookie and the
+client island touches no cookie or storage, so a stored cookie changes nothing and the gate asserts exactly that.
+
+### 5. Verification
+
+`pnpm test:locale` — **67 checks** over a real build and real HTTP in two declaration states (committed one-locale; a two-locale fixture the gate
+installs and removes with digests): the resolver's three answers and diagnostics, a Site override rewording one key on a real Page, German chrome on
+the German Page, the selector's links and attributes, the preference mark and its absence, sitemap alternates, the neutral refusal plus the boundary's
+German copy, and an unlisted Page that is served, unindexed and absent from the plan.
+
+Unit **1,814**; architecture **47**; deployment **434**; action links **52**; media **65**; SEO **73**; locale **67**; consent **997**; published
+HTTP **1,389**; multisite **181**; contract HTTP **135**; JSON slice **478**; states **72**; providers **113**; integrity **38**; distribution **218**;
+extension **26**; function inputs **6**; trace, readiness, boundaries, typecheck, ESLint and `next build` clean.
+
+**Remaining deficiencies.** The starter authors one locale; a second is proved by fixture, not committed content. `error.*` copy exists in the
+catalogue but no error boundary yet — the shell's work. Authored action and gallery labels remain content, translated by authoring a representation.
+The selector is styled with the shell's existing tokens only.
+
 ## Migration F3 — SEO metadata, social previews and structured data
 
 **Outcome.** Every published Page now states what it is: a title that names the Page and its Site, a description from the Page or from the

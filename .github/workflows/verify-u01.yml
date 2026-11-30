@@ -239,6 +239,12 @@ jobs:
         run: pnpm test:seo
         shell: bash
 
+      # `F4`: the authored dictionaries, their Site overrides, and the language selector, over the real Page and the real server.
+      # It installs and removes its own two-locale fixture, so no German content is committed to the starter.
+      - name: Localization, dictionaries and language switching (real Page, real HTTP)
+        run: pnpm test:locale
+        shell: bash
+
       - name: Operator documentation and configuration example
         run: pnpm test:docs
         shell: bash

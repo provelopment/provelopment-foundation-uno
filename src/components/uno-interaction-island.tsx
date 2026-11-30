@@ -3,7 +3,9 @@
 /**
  * Foundation Uno — the one client interaction island (`UNO-WO-040 / R01`, U04).
  *
- * WHAT THIS IS. The **sole** `"use client"` boundary of the JSON Page renderer. It owns exactly the interaction that
+ * WHAT THIS IS. The **sole** `"use client"` boundary of a served document: the JSON Page's interaction, and the one piece of browser
+ * memory the shell needs. `F4` added the language preference here rather than opening a second boundary, because one client island is a
+ * property the architecture proves (`tests/architecture/u01-boundaries.test.mjs`) and a second one would have been a second place to audit. It owns exactly the interaction that
  * cannot be expressed with native elements or a stylesheet alone — the tabs pattern, the modal dialog, the carousel, the
  * external-video consent gate, the opt-in contact form and the opt-in analytics beacon — and nothing else. Accordion uses
  * native `<details>`, motion and watermark are CSS, and every other module is inert server markup, so no other component
@@ -191,12 +193,26 @@ export function UnoModalIsland({ id, triggerLabel, title, closeLabel, children }
   );
 }
 
-/** `media.carousel` island props. `items` is one server-rendered figure per image, in the authored order. */
+/**
+ * `media.carousel` island props. `items` is one server-rendered figure per image, in the authored order.
+ *
+ * `F4`: the three control strings arrive already localized, and the position announcement arrives as a validated template carrying exactly
+ * `{index}` and `{count}`. The island substitutes two integers into it and nothing else, so a translation can never change the shape of the
+ * announcement or introduce markup.
+ */
 export interface UnoCarouselIslandProps {
   readonly id: string;
   readonly label: string;
   readonly count: number;
   readonly items: readonly ReactNode[];
+  readonly previousLabel: string;
+  readonly nextLabel: string;
+  readonly positionTemplate: string;
+}
+
+/** Substitute the two integers one carousel announcement declares, in the order the catalogue fixes. */
+function carouselPosition(template: string, index: number, count: number): string {
+  return template.replace("{index}", String(index)).replace("{count}", String(count));
 }
 
 /**
@@ -204,7 +220,15 @@ export interface UnoCarouselIslandProps {
  * that is actually present — never a stack of all images with one merely faded. The counter is a polite live region, so
  * a change is announced once rather than on every render.
  */
-export function UnoCarouselIsland({ id, label, count, items }: UnoCarouselIslandProps) {
+export function UnoCarouselIsland({
+  id,
+  label,
+  count,
+  items,
+  previousLabel,
+  nextLabel,
+  positionTemplate,
+}: UnoCarouselIslandProps) {
   const [active, setActive] = useState(0);
   if (count < 1 || items.length !== count) return null;
 
@@ -223,18 +247,18 @@ export function UnoCarouselIsland({ id, label, count, items }: UnoCarouselIsland
       <div className="uno-json-carousel-stage">{items[active]}</div>
       <div className="uno-json-carousel-controls">
         <button
-          aria-label="Previous image"
+          aria-label={previousLabel}
           className="uno-json-carousel-button"
           onClick={() => step(-1)}
           type="button"
         >
-          Previous
+          {previousLabel}
         </button>
         <p aria-live="polite" className="uno-json-carousel-status">
-          {`Image ${active + 1} of ${count}`}
+          {carouselPosition(positionTemplate, active + 1, count)}
         </p>
-        <button aria-label="Next image" className="uno-json-carousel-button" onClick={() => step(1)} type="button">
-          Next
+        <button aria-label={nextLabel} className="uno-json-carousel-button" onClick={() => step(1)} type="button">
+          {nextLabel}
         </button>
       </div>
     </div>
@@ -246,11 +270,29 @@ export function UnoCarouselIsland({ id, label, count, items }: UnoCarouselIsland
 export interface UnoExternalVideoIslandProps {
   readonly id: string;
   readonly provider: string;
-  readonly providerLabel: string;
+  /**
+   * The provider's own name. Not rendered by the island: `F4` formats the consent sentences on the server, so this is the value a caller checks
+   * against the served dictionary's text and the island keeps for its data attributes.
+   */
+  /** The provider's own name, kept for the caller and the data attributes; the copy is already formatted. */
+  readonly providerLabel?: string;
   readonly embedUrl: string;
   readonly externalFallbackUrl: string;
   readonly title: string;
   readonly description?: string;
+  /**
+   * `F4`: the five consent strings, localized and already carrying the provider's own name.
+   *
+   * They are formatted on the server, where the dictionary and the provider label both live, so the client boundary receives finished
+   * sentences rather than a template plus the facts to fill it. That keeps one formatting rule in the product and none in the browser.
+   */
+  readonly copy: {
+    readonly activate: string;
+    readonly openOn: string;
+    readonly unload: string;
+    readonly restricted: string;
+    readonly consent: string;
+  };
 }
 
 /**
@@ -271,11 +313,11 @@ export interface UnoExternalVideoIslandProps {
 export function UnoExternalVideoIsland({
   id,
   provider,
-  providerLabel,
   embedUrl,
   externalFallbackUrl,
   title,
   description,
+  copy,
 }: UnoExternalVideoIslandProps) {
   const [loaded, setLoaded] = useState(false);
   const activateRef = useRef<HTMLButtonElement>(null);
@@ -324,30 +366,24 @@ export function UnoExternalVideoIsland({
           </div>
           <div className="uno-video-consent-actions">
             <button className="uno-video-unload" onClick={unload} type="button">
-              Unload video
+              {copy.unload}
             </button>
             <a className="uno-video-link" href={externalFallbackUrl} rel="noreferrer noopener" target="_blank">
-              Open on {providerLabel}
+              {copy.openOn}
             </a>
           </div>
-          <p className="uno-video-consent-note">
-            If the player does not start, {providerLabel} may have restricted playback, required a sign-in, or the
-            network may be unavailable. Uno cannot confirm whether the video actually played.
-          </p>
+          <p className="uno-video-consent-note">{copy.restricted}</p>
         </>
       ) : (
         <>
           {description === undefined ? null : <p className="uno-video-consent-note">{description}</p>}
-          <p className="uno-video-consent-note">
-            This video is hosted by {providerLabel}. Loading it connects your browser to {providerLabel}, which may
-            process information under its own terms.
-          </p>
+          <p className="uno-video-consent-note">{copy.consent}</p>
           <div className="uno-video-consent-actions">
             <button className="uno-video-activate" onClick={load} ref={activateRef} type="button">
-              Load video from {providerLabel}
+              {copy.activate}
             </button>
             <a className="uno-video-link" href={externalFallbackUrl} rel="noreferrer noopener" target="_blank">
-              Open on {providerLabel}
+              {copy.openOn}
             </a>
           </div>
         </>
@@ -364,7 +400,7 @@ export function UnoExternalVideoIsland({
 
 
 import type { UnoContactField } from "../core/page-document";
-import { unoContactLengthHint, type UnoContactCopy } from "../core/contact/uno-contact-copy";
+import { formatUnoDictionaryText, type UnoDictionary } from "../core/i18n/uno-dictionary";
 
 /** The declared client bounds, matching the contract the endpoint enforces, for every approved field. */
 const FIELD_LIMITS: Readonly<Record<UnoContactField, number>> = Object.freeze({
@@ -374,17 +410,17 @@ const FIELD_LIMITS: Readonly<Record<UnoContactField, number>> = Object.freeze({
   message: 4000,
 });
 
-/** The readable label of one field, from the active localized copy set. */
-function fieldLabel(copy: UnoContactCopy, field: UnoContactField): string {
+/** The readable label of one field, from the served dictionary. */
+function fieldLabel(copy: UnoDictionary, field: UnoContactField): string {
   switch (field) {
     case "name":
-      return copy.labelName;
+      return copy["contact.labelName"];
     case "email":
-      return copy.labelEmail;
+      return copy["contact.labelEmail"];
     case "subject":
-      return copy.labelSubject;
+      return copy["contact.labelSubject"];
     default:
-      return copy.labelMessage;
+      return copy["contact.labelMessage"];
   }
 }
 
@@ -397,10 +433,10 @@ function fieldLabel(copy: UnoContactCopy, field: UnoContactField): string {
 type FieldProblem = "required" | "email" | "too-long";
 
 /** The localized sentence for one field's problem: the field's own name, then what is wrong with it. */
-function fieldProblemText(copy: UnoContactCopy, field: UnoContactField, problem: FieldProblem): string {
-  if (problem === "email") return `${fieldLabel(copy, field)} ${copy.fieldEmailInvalid}.`;
-  if (problem === "too-long") return `${fieldLabel(copy, field)} ${copy.fieldTooLong}.`;
-  return `${fieldLabel(copy, field)} ${copy.fieldRequired}.`;
+function fieldProblemText(copy: UnoDictionary, field: UnoContactField, problem: FieldProblem): string {
+  if (problem === "email") return `${fieldLabel(copy, field)} ${copy["contact.fieldEmailInvalid"]}.`;
+  if (problem === "too-long") return `${fieldLabel(copy, field)} ${copy["contact.fieldTooLong"]}.`;
+  return `${fieldLabel(copy, field)} ${copy["contact.fieldRequired"]}.`;
 }
 
 /**
@@ -431,7 +467,7 @@ export interface UnoContactFormProps {
   /** The Site whose publication was proved; sent only so the endpoint can compare it with its own proof. */
   readonly siteId: string;
   /** The localized copy set for the Page's proven locale. */
-  readonly copy: UnoContactCopy;
+  readonly copy: UnoDictionary;
 }
 
 
@@ -447,7 +483,7 @@ function Field(props: {
   readonly field: UnoContactField;
   readonly value: string;
   readonly problem: FieldProblem | undefined;
-  readonly copy: UnoContactCopy;
+  readonly copy: UnoDictionary;
   readonly onChange: (value: string) => void;
 }) {
   const { formId, field, value, problem, copy, onChange } = props;
@@ -464,7 +500,10 @@ function Field(props: {
     "aria-describedby": invalid ? `${hintId} ${errorId}` : hintId,
     onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onChange(event.target.value),
   } as const;
-  const hint = field === "message" ? unoContactLengthHint(copy, FIELD_LIMITS[field]) : copy.requiredHint;
+  const hint =
+    field === "message"
+      ? formatUnoDictionaryText(copy, "contact.lengthHint", { count: FIELD_LIMITS[field] })
+      : copy["contact.requiredHint"];
 
   return (
     <div className="uno-contact-field">
@@ -529,21 +568,21 @@ export function UnoContactForm({ fields, submitLabel, page, formRef, siteId, cop
   function statusText(): string {
     switch (outcome.kind) {
       case "sending":
-        return copy.sending;
+        return copy["contact.sending"];
       case "accepted":
-        return copy.statusProviderAccepted;
+        return copy["contact.statusProviderAccepted"];
       case "accepted-not-sent":
-        return copy.statusOfflineAccepted;
+        return copy["contact.statusOfflineAccepted"];
       case "off":
-        return copy.statusOff;
+        return copy["contact.statusOff"];
       case "unauthorized":
-        return copy.statusNotSent;
+        return copy["contact.statusNotSent"];
       case "unavailable":
-        return copy.statusUnavailable;
+        return copy["contact.statusUnavailable"];
       case "refused":
-        return copy.statusRefused;
+        return copy["contact.statusRefused"];
       case "ambiguous":
-        return copy.statusAmbiguous;
+        return copy["contact.statusAmbiguous"];
       default:
         return "";
     }
@@ -555,7 +594,7 @@ export function UnoContactForm({ fields, submitLabel, page, formRef, siteId, cop
     setProblems(found);
     if (fields.some((field) => found[field] !== undefined)) {
       // The summary is rendered by this very update, so focus moves once it exists rather than pointing at nothing.
-      setOutcome({ kind: "invalid", message: copy.statusInvalid });
+      setOutcome({ kind: "invalid", message: copy["contact.statusInvalid"] });
       requestAnimationFrame(() => summaryRef.current?.focus());
       return;
     }
@@ -577,7 +616,7 @@ export function UnoContactForm({ fields, submitLabel, page, formRef, siteId, cop
       if (response.status === 202 && status === "accepted") setOutcome({ kind: "accepted" });
       else if (response.status === 202 && status === "accepted-not-sent") setOutcome({ kind: "accepted-not-sent" });
       else if (response.status === 400 || response.status === 413) {
-        setOutcome({ kind: "invalid", message: copy.statusInvalid });
+        setOutcome({ kind: "invalid", message: copy["contact.statusInvalid"] });
       } else if (response.status === 403) setOutcome({ kind: "unauthorized" });
       else if (response.status === 409) setOutcome({ kind: "off" });
       else if (response.status === 502) setOutcome({ kind: "refused" });
@@ -615,7 +654,7 @@ export function UnoContactForm({ fields, submitLabel, page, formRef, siteId, cop
           tabIndex={-1}
         >
           <p className="uno-contact-summary-heading" id={summaryHeadingId}>
-            {copy.summaryHeading}
+            {copy["contact.summaryHeading"]}
           </p>
           <ul className="uno-contact-summary-list">
             {failing.map((field) => (
@@ -653,7 +692,7 @@ export function UnoContactForm({ fields, submitLabel, page, formRef, siteId, cop
       </div>
 
       <button aria-busy={sending ? true : undefined} className="uno-contact-submit" disabled={sending} type="submit">
-        {sending ? copy.sending : submitLabel}
+        {sending ? copy["contact.sending"] : submitLabel}
       </button>
     </form>
   );

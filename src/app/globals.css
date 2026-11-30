@@ -297,6 +297,75 @@ ol {
   text-underline-offset: 0.35em;
 }
 
+/* --- Language selector (`F4`) ---------------------------------------------------- */
+
+/* One landmark, one list, no disclosure: every destination is a real link, so the control works with JavaScript disabled. */
+.uno-language {
+  display: flex;
+  align-items: center;
+}
+
+.uno-language__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.uno-language__item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+}
+
+.uno-language__link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding-inline: 0.55rem;
+  border-radius: var(--uno-radius);
+  color: var(--uno-muted);
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.uno-language__link:hover {
+  background-color: var(--uno-surface-strong);
+  color: var(--uno-foreground);
+}
+
+/* The served language is marked three ways: the attribute, the weight, and a rule — never colour alone. */
+.uno-language__link[aria-current="true"] {
+  color: var(--uno-foreground);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 0.15em;
+  text-underline-offset: 0.35em;
+}
+
+/* The visitor's saved preference is an annotation, not a control: it never looks like the current language, and it is read rather than shown. */
+.uno-language__preferred {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.uno-language__current {
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--uno-muted);
+}
+
+
 /* --- Hero --------------------------------------------------------------------- */
 
 .uno-hero {
