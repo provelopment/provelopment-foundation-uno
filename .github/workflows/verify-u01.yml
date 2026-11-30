@@ -233,6 +233,12 @@ jobs:
         env:
           PLAYWRIGHT_BROWSERS_PATH: .temp/uno-u03-browsers
 
+      # `F3`: metadata, social cards and structured data, over the real Page and the real card route. No browser is launched: a
+      # card is a PNG fetched over HTTP and parsed from its own header, and the graph is read the way a crawler reads it.
+      - name: SEO metadata, social cards and structured data (real Page, real HTTP)
+        run: pnpm test:seo
+        shell: bash
+
       - name: Operator documentation and configuration example
         run: pnpm test:docs
         shell: bash

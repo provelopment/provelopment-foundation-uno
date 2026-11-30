@@ -4,6 +4,12 @@
     {
       "site": { "facetId": "foundation", "siteId": "main" },
       "brand": { "name": "Foundation Uno", "homePage": "home" },
+      "seo": {
+        "title": "Foundation Uno",
+        "descriptions": {
+          "en-001": "One Entity, one selected Site and three published Pages — a neutral Foundation starter."
+        }
+      },
       "navigation": {
         "ariaLabel": "Primary",
         "items": [

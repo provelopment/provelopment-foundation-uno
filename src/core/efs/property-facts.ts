@@ -19,8 +19,10 @@
  * conflicts detectable without comparing authored prose.
  *
  * EXPOSURE IS TWO SEPARATE DECISIONS. Every fact states `exposure` (`internal` by default, or `public`), and a public
- * fact may *additionally* name the closed surface it is granted to (`publicContact`). Saying `public` without naming a
- * surface publishes nothing, so an owner cannot leak an address by forgetting a flag. This module performs no selection:
+ * fact may *additionally* name the closed surfaces it is granted to (`publicContact`, `structuredData`). Saying `public`
+ * without naming a surface publishes nothing, so an owner cannot leak an address by forgetting a flag. The surfaces are
+ * separate grants, not one permission: a number displayed on a contact Page is not therefore published in a machine-readable
+ * graph, which `F3` added because being shown to a visitor and being harvested by a crawler are different disclosures. This module performs no selection:
  * `inspectUnoPublicFacts` reports `none`, exactly one, or several, and refuses to choose between several.
  *
  * PURITY. Framework-free and dependency-free beyond Uno's own core: no `fs`, `process`, environment, clock, network,
@@ -51,7 +53,7 @@ export const UNO_FACT_EXPOSURES = Object.freeze(["internal", "public"] as const)
 export type UnoFactExposure = (typeof UNO_FACT_EXPOSURES)[number];
 
 /** The closed set of named surfaces a public fact may be granted to. One name; a misspelling publishes nothing. */
-export const UNO_FACT_SURFACES = Object.freeze(["publicContact"] as const);
+export const UNO_FACT_SURFACES = Object.freeze(["publicContact", "structuredData"] as const);
 export type UnoFactSurface = (typeof UNO_FACT_SURFACES)[number];
 
 /** The five ownership levels of one fact chain, in their one legal order. Re-exported, never redefined. */
@@ -837,19 +839,25 @@ function analyzeFactAncestry(input: unknown): UnoFactResolutionResult {
 }
 
 /**
- * Report what one kind offers a public surface, without ever choosing between several.
+ * Report what one kind offers one named surface, without ever choosing between several.
  *
  * This is the whole of this contract's "publication" behaviour: `one` names the single fact a caller may project, and
- * `many` tells the caller that two or more facts are public — which is an authoring question for a person, never
+ * `many` tells the caller that two or more facts are public to that surface — which is an authoring question for a person, never
  * something a resolver may answer by picking the first, the nearest or the newest. A malformed input answers `none`,
  * because a projection that cannot read its facts must publish nothing.
+ *
+ * `F3`: the surface is an argument rather than a constant, because `publicContact` and `structuredData` are different grants with
+ * identical resolution rules. Sharing the rule is what stops the two from drifting into two notions of "public".
  */
-export function inspectUnoPublicFacts(resolved: UnoResolvedFacts, kind: UnoFactKind): UnoPublicFactState {
+export function inspectUnoSurfaceFacts(
+  resolved: UnoResolvedFacts,
+  kind: UnoFactKind,
+  surface: UnoFactSurface,
+): UnoPublicFactState {
   try {
     const list = kind === "phone" ? resolved.phones : resolved.emails;
     const candidates = list.filter(
-      (fact) =>
-        fact.exposure === "public" && fact.expose !== undefined && fact.expose.includes("publicContact"),
+      (fact) => fact.exposure === "public" && fact.expose !== undefined && fact.expose.includes(surface),
     );
     if (candidates.length === 0) return Object.freeze({ state: "none" as const });
     if (candidates.length === 1) {
@@ -861,6 +869,11 @@ export function inspectUnoPublicFacts(resolved: UnoResolvedFacts, kind: UnoFactK
   } catch {
     return Object.freeze({ state: "none" as const });
   }
+}
+
+/** The public-contact projection of one kind: the surface the Connect module has always been granted. */
+export function inspectUnoPublicFacts(resolved: UnoResolvedFacts, kind: UnoFactKind): UnoPublicFactState {
+  return inspectUnoSurfaceFacts(resolved, kind, "publicContact");
 }
 
 /**

@@ -50,6 +50,61 @@ evidenced by the push, the green CI at that head, the documented Git-integration
 not by a deployment API read.
 
 
+## Migration F3 — SEO metadata, social previews and structured data
+
+**Outcome.** Every published Page now states what it is: a title that names the Page and its Site, a description from the Page or from the
+Site's own per-locale sentence, the canonical URL the delivery plan proved, its alternates and `x-default` from the same plan, a robots
+intent that merely restates that plan, an OpenGraph and Twitter/X card, a social image that is either authored or generated from the
+accepted Page, and a structured-data graph that names the Site, the Page and — only where an owner granted that surface — the publisher.
+Delivery remains **OFF**; nothing was sent, no provider was contacted and no credential exists.
+
+### 1. The native-video migration path
+
+`F2` made `captionsLang` required, which was right and which broke documents authored before it. `scripts/migrate-f3-captions-language.mjs`
+is the documented way out: it **lists** every unlabelled native video and exits non-zero while any remains; it writes only when a person
+names the language (`--set <stem>#<section>=<tag>`, or `--default <tag>` when the installation really is all in one language). It never
+infers a tag from the locale directory, the Page or a default, because each of those derives a claim about the cues from a name that does not
+describe them. Both writing forms validate the tag with the same pattern the document validator applies.
+
+### 2–4. Metadata, cards and structured data
+
+The reference's `seo-metadata.ts`, `StructuredData` and its test were read; every divergence is recorded as adopted, reconciled or refused in
+`.documents/Architecture/connect-seo.md`. What was adopted: the OpenGraph field set and the `alternateLocale` idea. What was reconciled: the
+fallback description is **per locale** (exact tag only), the card lives at one static `/og/<page path>` prefix and is rendered per request
+from the canonical origin, and alternates come from the discovery plan rather than from configuration. What was refused: a Site-wide
+shared image asset (Uno's pictures are owner-qualified, so a Page *selects* one of its own `media.image` sections instead), an empty
+description fallback, and any business classification, opening hours, rating, social identity or logo — a generator that invents one
+publishes a claim nobody made.
+
+**Authorization is per surface.** `UnoFactSurface` and `UnoPlaceSurface` each gained `structuredData` beside their existing grants, so a
+telephone displayed on a contact Page is not thereby harvested by crawlers; one shared rule (`inspectUnoSurfaceFacts`) serves both surfaces,
+so they cannot drift into two notions of "public". A second eligible fact or place publishes **nothing** on that channel. An unlisted Page
+advertises no card at all. A card exists exactly when the Page it describes exists.
+
+**Serialization.** The graph is escaped after `JSON.stringify` — `<`, `>`, `&`, U+2028 and U+2029 — so it cannot leave its `<script>` while
+remaining valid JSON; control characters are refused at the boundary, and the document contract refuses markup in authored metadata outright.
+
+### 5. Publication and discovery integrity
+
+Canonical, alternate, sitemap, robots, card URL and graph all derive from the accepted Page and its authority-scoped plan, so a refusal is
+a refusal everywhere. The generated card route is excluded from the narrow 404 responder for the same reason `/uno-media` is: the responder
+cannot see that a card performs the *same* decision on the Page path it names, and standing in front of it would have refused every card
+before the route could decide.
+
+### 6. Verification
+
+`pnpm test:seo` — **73 checks** over a real build and real HTTP: title/description/precedence, canonical, alternates and `x-default`, robots,
+every OpenGraph and Twitter field, the generated card fetched and parsed from its own PNG header (1200x630), an authored image selected by
+the Page with its real dimensions and byte identity, the graph parsed as a crawler parses it, discovery consistency, four refusals, an
+unlisted Page with no card, locale isolation, hostile authored values, and byte-for-byte restoration of every fixture.
+
+Unit **1,793**; architecture **47**; deployment **434**; boundaries and extension unchanged; typecheck, ESLint and `next build` clean.
+
+**Remaining deficiencies.** No `sameAs`, `logo`, `openingHours` or business classification — each needs an authorized fact Uno does not have.
+Media-control copy is still English-only. The generated card uses the platform's default font: a branded typeface is an owned asset with its
+own licensing question, and this migration does not add one. Dictionaries, language switching and the presentation shell remain later
+migrations — only the localized inputs accurate metadata needs were added.
+
 ## Migration F2 — media provider completion, native playback, and the F1 verification correction
 
 **Outcome.** The F1 verification is coherent again — the hosted failure is fixed, the contract that should have caught it now does, and the

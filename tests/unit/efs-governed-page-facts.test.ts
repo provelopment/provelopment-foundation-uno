@@ -425,7 +425,8 @@ describe("the committed installation", () => {
     expect(result.facts.source).toBe("governed");
     expect(result.facts.facts.emails.map((fact) => fact.ref)).toEqual(["hello"]);
     expect(result.facts.facts.phones.map((fact) => fact.ref)).toEqual(["reception"]);
-    expect(result.facts.facts.emails[0]?.expose).toEqual(["publicContact"]);
+    // `F3`: the committed declaration grants the two surfaces separately — the contact Page and the machine-readable graph.
+    expect(result.facts.facts.emails[0]?.expose).toEqual(["publicContact", "structuredData"]);
   });
 
   it("resolves the committed declaration as governed facts with qualified identity", () => {
@@ -436,7 +437,7 @@ describe("the committed installation", () => {
     const email = result.facts.emails[0];
     expect(email?.value).toBe("hello@example.com");
     expect(email?.exposure).toBe("public");
-    expect(email?.expose).toEqual(["publicContact"]);
+    expect(email?.expose).toEqual(["publicContact", "structuredData"]);
     expect(email?.id).toBe(`entity:${ENTITY}#hello`);
     // `brand.name` has no governed kind, so the Entity still carries it as a scalar property only.
     expect(result.authored[0]?.properties).toEqual(["brand.name"]);

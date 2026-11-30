@@ -57,11 +57,12 @@ export type UnoPlaceExposure = "public" | "internal";
 /**
  * The surfaces a public place may be granted to.
  *
- * `publicLocation` shows the place at all; `directions` permits a directions action. They are separate so an owner can publish
+ * `publicLocation` shows the place at all; `directions` permits a directions action; `structuredData` allows the address to appear in
+ * the machine-readable graph. They are separate so an owner can publish
  * where they are without offering to navigate anyone there, and a grant naming `directions` without `publicLocation` is refused as
  * a contradiction rather than quietly upgraded.
  */
-export const UNO_PLACE_SURFACES = Object.freeze(["publicLocation", "directions"] as const);
+export const UNO_PLACE_SURFACES = Object.freeze(["publicLocation", "directions", "structuredData"] as const);
 export type UnoPlaceSurface = (typeof UNO_PLACE_SURFACES)[number];
 
 /** How an address is written for a visitor. `local-international` requires the international form to exist. */

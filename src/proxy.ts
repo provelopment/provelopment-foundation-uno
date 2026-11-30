@@ -27,7 +27,10 @@ import { resolveUnoServingRequest } from './config/uno-serving';
 /** The exact prefixes this responder must never intercept. */
 // `/api` is a route-handler surface, not a Page surface: a handler answers its own GET with its own semantics, exactly as it
 // already answers a write. The responder must not stand between a handler and its caller.
-const EXCLUDED_PREFIXES: readonly string[] = Object.freeze(['/_next', '/uno-media', '/.well-known', '/api']);
+// `/og` is a generated asset surface (`F3`): the card route performs the *same* serving decision on the Page path it names, and a
+// refused, unpublished or unlisted Page answers its own 404 there. Standing this responder in front of it would have refused every
+// card before the route could make that decision, which is how a correct rule applied one layer too early becomes a broken image.
+const EXCLUDED_PREFIXES: readonly string[] = Object.freeze(['/_next', '/uno-media', '/.well-known', '/api', '/og']);
 
 /** The exact paths this responder must never intercept. */
 const EXCLUDED_PATHS: readonly string[] = Object.freeze([

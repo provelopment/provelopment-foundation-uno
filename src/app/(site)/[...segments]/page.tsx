@@ -24,6 +24,9 @@ import type { UnoPageMedia } from '../../../core/assets/uno-owned-media';
 import { UnoAnalyticsBeacon } from '../../../components/uno-interaction-island';
 import { UnoPageSections } from '../../../components/uno-page-sections';
 import { UnoSafeMarkdownPage, parseUnoSafeMarkdown } from '../../../components/uno-safe-markdown-page';
+import { buildUnoPageMetadataView } from "../../../core/seo/uno-metadata";
+import { buildUnoStructuredData, serializeUnoJsonLd } from "../../../core/seo/uno-structured-data";
+import { readUnoServingSeoFacts } from "../../../config/uno-seo-facts";
 import {
   planUnoServingDiscovery,
   planUnoServingNavigation,
@@ -46,42 +49,83 @@ const NON_INDEXABLE: Metadata = {
   robots: { index: false, follow: false, nocache: true },
 };
 
-/** The metadata of one accepted published Page, from the same authority-scoped plan that produces that Site's sitemap. */
+/**
+ * The metadata of one accepted published Page, from the same authority-scoped plan that produces that Site's sitemap.
+ *
+ * `F3`: one projection decides the whole card. The Site's authored title and per-locale description come from the presented Site, the Page's
+ * from its own document, and the alternates from the authority-scoped plan — so no two of them can disagree about which Site, which locale or
+ * which origin is being served. A projection that cannot be built truthfully yields non-indexable metadata rather than a half-filled card.
+ */
 export async function generateMetadata({ params }: { params: Promise<CatchAllRouteParams> }): Promise<Metadata> {
   const request = await readSiteRequest(params);
   const decision = await resolveSiteRequest(request.host, request.pathname);
-  if (decision.kind !== 'page') return NON_INDEXABLE;
+  if (decision.kind !== "page") return NON_INDEXABLE;
 
   const { page } = decision;
   const languages: Record<string, string> = {};
 
   if (page.delivery.public) {
     const discovery = await planUnoServingDiscovery(request.host);
-    if (discovery.status !== 'planned') return NON_INDEXABLE;
+    if (discovery.status !== "planned") return NON_INDEXABLE;
 
     const entry = discovery.plan.entries.find((candidate) => candidate.canonicalUrl === page.delivery.canonicalUrl);
     if (entry === undefined) return NON_INDEXABLE;
 
     languages[entry.localeTag] = entry.canonicalUrl;
     for (const alternate of entry.alternates) languages[alternate.localeTag] = alternate.href;
-    if (entry.xDefault !== undefined) languages['x-default'] = entry.xDefault;
+    if (entry.xDefault !== undefined) languages["x-default"] = entry.xDefault;
   }
 
+  const seo = readUnoServingSeoFacts(page, decision.media);
+  const view = buildUnoPageMetadataView({
+    siteTitle: seo.siteTitle,
+    pageTitle: page.document.title,
+    pageDescription: page.document.description ?? null,
+    siteDescription: seo.siteDescription,
+    localeTag: page.identity.localeTag,
+    canonicalUrl: page.delivery.canonicalUrl,
+    indexable: page.delivery.indexable,
+    languages,
+    image: seo.image,
+  });
+  if (view === null) return NON_INDEXABLE;
+
   const metadata: Metadata = {
-    title: page.document.title,
+    title: view.title,
     alternates:
-      Object.keys(languages).length === 0
-        ? { canonical: page.delivery.canonicalUrl }
-        : { canonical: page.delivery.canonicalUrl, languages },
-    robots: page.delivery.indexable
-      ? { index: true, follow: true }
-      : { index: false, follow: false, nocache: true },
-    openGraph: { url: page.delivery.canonicalUrl, title: page.document.title, type: 'website' },
+      Object.keys(view.languages).length === 0
+        ? { canonical: view.canonicalUrl }
+        : { canonical: view.canonicalUrl, languages: { ...view.languages } },
+    robots: page.delivery.indexable ? { index: true, follow: true } : { index: false, follow: false, nocache: true },
+    openGraph: {
+      type: "website",
+      url: view.openGraph.url,
+      title: view.openGraph.title,
+      ...(view.openGraph.description === null ? {} : { description: view.openGraph.description }),
+      ...(view.openGraph.siteName === null ? {} : { siteName: view.openGraph.siteName }),
+      locale: view.openGraph.ogLocale,
+      ...(view.openGraph.alternateLocales.length === 0 ? {} : { alternateLocale: [...view.openGraph.alternateLocales] }),
+      ...(view.openGraph.image === null
+        ? {}
+        : {
+            images: [
+              {
+                url: view.openGraph.image.url,
+                width: view.openGraph.image.width,
+                height: view.openGraph.image.height,
+                alt: view.openGraph.image.alt,
+              },
+            ],
+          }),
+    },
+    twitter: {
+      card: view.twitter.card,
+      title: view.twitter.title,
+      ...(view.twitter.description === null ? {} : { description: view.twitter.description }),
+      ...(view.twitter.image === null ? {} : { images: [view.twitter.image] }),
+    },
   };
-  if (page.document.description !== undefined) {
-    metadata.description = page.document.description;
-    metadata.openGraph = { ...metadata.openGraph, description: page.document.description };
-  }
+  if (view.description !== null) metadata.description = view.description;
   return metadata;
 }
 
@@ -153,6 +197,19 @@ async function renderPage(
     body = <UnoSafeMarkdownPage blocks={parsed.blocks} />;
   }
 
+  // `F3`: the SEO facts of this Page — Site title and per-locale description, the social image, and the publisher facts an owner granted to
+  // the structured-data surface. Read once, from the same accepted Page the body renders.
+  const seo = readUnoServingSeoFacts(page, media);
+  const structuredData = buildUnoStructuredData({
+    canonicalUrl: page.delivery.canonicalUrl,
+    pageTitle: page.document.title,
+    pageDescription: page.document.description ?? null,
+    localeTag: page.identity.localeTag,
+    siteTitle: seo.siteTitle,
+    organization: seo.organization,
+  });
+  const structured = structuredData.accepted ? serializeUnoJsonLd(structuredData.nodes) : null;
+
   return (
     <>
       {/* `UNO-WO-129 / R01`: the published shell carries the same skip affordance as the demonstration page, so a keyboard
@@ -192,6 +249,14 @@ async function renderPage(
         {page.document.description !== undefined ? <p>{page.document.description}</p> : null}
         {body}
       </main>
+      {/* `F3`: the structured-data graph of this Page, when the accepted Page can describe itself truthfully. The serializer escapes `<`,
+          `>` and `&`, so the payload cannot terminate the element it lives in; the graph names only facts an owner granted to this surface. */}
+      {structured === null ? null : (
+        <script
+          dangerouslySetInnerHTML={{ __html: structured }}
+          type="application/ld+json"
+        />
+      )}
       {/* `U05`: rendered only when an operator authored an enabled analytics declaration, so a default installation emits no
           beacon, no request and no storage at all. It carries no identifier and no cookie. */}
       {facts.analyticsPath === null ? null : <UnoAnalyticsBeacon path={facts.analyticsPath} />}

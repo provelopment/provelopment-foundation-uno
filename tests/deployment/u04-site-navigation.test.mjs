@@ -102,7 +102,7 @@ describe("the committed navigation configuration is the one the manifest describ
 
   it("carries no field the envelope does not define", () => {
     assert.deepEqual(Object.keys(presentation).sort(), ["sites", "version"]);
-    assert.deepEqual(Object.keys(presentation.sites[0]).sort(), ["brand", "navigation", "site"]);
+    assert.deepEqual(Object.keys(presentation.sites[0]).sort(), ["brand", "navigation", "seo", "site"]);
     assert.deepEqual(Object.keys(presentation.sites[0].site).sort(), ["facetId", "siteId"]);
     assert.deepEqual(Object.keys(presentation.sites[0].navigation).sort(), ["ariaLabel", "items"]);
   });

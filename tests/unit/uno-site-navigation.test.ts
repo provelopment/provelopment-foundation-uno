@@ -146,7 +146,7 @@ describe("the presentation configuration is a closed envelope", () => {
     expect(Object.isFrozen(accepted)).toBe(true);
     expect(Object.isFrozen(accepted.sites)).toBe(true);
     expect(Object.isFrozen(accepted.sites[0]?.navigation?.items)).toBe(true);
-    expect(UNO_PRESENTATION_REFUSAL_REASONS).toHaveLength(11);
+    expect(UNO_PRESENTATION_REFUSAL_REASONS).toHaveLength(12);
   });
 });
 

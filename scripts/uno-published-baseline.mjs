@@ -63,7 +63,7 @@ export const BASELINE_FACTS = Object.freeze({
       value: "hello@example.com",
       label: "Email the team",
       exposure: "public",
-      expose: Object.freeze(["publicContact"]),
+      expose: Object.freeze(["publicContact", "structuredData"]),
     }),
   ]),
   phones: Object.freeze([
@@ -72,7 +72,7 @@ export const BASELINE_FACTS = Object.freeze({
       value: "+41441234567",
       label: "Reception",
       exposure: "public",
-      expose: Object.freeze(["publicContact"]),
+      expose: Object.freeze(["publicContact", "structuredData"]),
     }),
   ]),
 });

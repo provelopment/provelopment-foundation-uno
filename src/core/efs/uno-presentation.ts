@@ -17,6 +17,7 @@ import {
   validateUnoAnalyticsDeclaration,
   type UnoAnalyticsVerdict,
 } from "../analytics/uno-analytics";
+import { readUnoSiteSeo, type UnoSiteSeo } from "../seo/uno-site-seo";
 
 /** The one accepted version. A different version refuses rather than being read optimistically. */
 export const UNO_PRESENTATION_CONFIG_VERSION = 1;
@@ -45,7 +46,9 @@ export type UnoPresentationRefusal =
   | "presentation:label-invalid"
   | "presentation:text-invalid"
   /** `U05`: a present analytics declaration that the analytics contract refused. */
-  | "presentation:analytics-invalid";
+  | "presentation:analytics-invalid"
+  /** `F3`: a present `seo` block that the Site-SEO contract refused. */
+  | "presentation:seo-invalid";
 
 /** The same vocabulary as frozen data, so a caller can assert membership without copying literals. */
 export const UNO_PRESENTATION_REFUSAL_REASONS: readonly UnoPresentationRefusal[] = Object.freeze([
@@ -60,6 +63,7 @@ export const UNO_PRESENTATION_REFUSAL_REASONS: readonly UnoPresentationRefusal[]
   "presentation:duplicate-item",
   "presentation:label-invalid",
   "presentation:text-invalid",
+  "presentation:seo-invalid",
 ] as const);
 
 /** One Site the presentation file speaks about: the same pair the manifest and the selection already use. */
@@ -93,6 +97,8 @@ export interface UnoPresentationSite {
   readonly navigation: UnoPresentationNavigation | null;
   /** `U05`: the resolved analytics verdict, or `null` when this Site declares none. Off is the default. */
   readonly analytics: UnoAnalyticsVerdict | null;
+  /** `F3`: the Site title and per-locale descriptions an operator authored, or `null` when the Site authored none. */
+  readonly seo: UnoSiteSeo | null;
 }
 
 /** The validated whole file. */
@@ -206,7 +212,9 @@ function readBrand(value: unknown): UnoPresentationBrand | UnoPresentationRefusa
 /** Validate one Site entry: the Site key plus its optional branding and navigation. */
 function readSite(value: unknown): UnoPresentationSite | UnoPresentationRefusal {
   if (!isRecord(value)) return "presentation:site-invalid";
-  if (!hasExactly(value, ["site", "brand", "navigation", "analytics"], ["site"])) return "presentation:site-invalid";
+  if (!hasExactly(value, ["site", "brand", "navigation", "analytics", "seo"], ["site"])) {
+    return "presentation:site-invalid";
+  }
   const site = readSiteKey(value.site);
   if (site === null) return "presentation:site-invalid";
 
@@ -236,7 +244,16 @@ function readSite(value: unknown): UnoPresentationSite | UnoPresentationRefusal 
     analytics = declared;
   }
 
-  return Object.freeze({ site, brand, navigation, analytics });
+  // `F3`: the Site's own metadata declaration. Present but refused fails the whole presentation for the same reason a malformed
+  // navigation does: a half-read Site would publish another Site's title or description under this Site's authority.
+  let seo: UnoSiteSeo | null = null;
+  if (value.seo !== undefined) {
+    const declared = readUnoSiteSeo(value.seo);
+    if (!declared.accepted) return "presentation:seo-invalid";
+    seo = declared.seo;
+  }
+
+  return Object.freeze({ site, brand, navigation, analytics, seo });
 }
 
 /**

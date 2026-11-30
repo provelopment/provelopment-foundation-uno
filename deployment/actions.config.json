@@ -2,14 +2,26 @@
   "version": 1,
   "sites": [
     {
-      "site": { "facetId": "foundation", "siteId": "main" },
-      "maps": { "provider": "google" },
-      "booking": { "provider": "external-url", "url": "https://booking.example.com/foundation-uno" },
+      "site": {
+        "facetId": "foundation",
+        "siteId": "main"
+      },
+      "maps": {
+        "provider": "google"
+      },
+      "booking": {
+        "provider": "external-url",
+        "url": "https://booking.example.com/foundation-uno"
+      },
       "places": [
         {
           "id": "studio",
           "exposure": "public",
-          "expose": ["publicLocation", "directions"],
+          "expose": [
+            "publicLocation",
+            "directions",
+            "structuredData"
+          ],
           "address": {
             "street": "Sample Street 1",
             "city": "Beispielstadt",
@@ -25,9 +37,14 @@
             "country": "Switzerland"
           },
           "mode": "local-international",
-          "geo": { "lat": 47.3742, "lng": 8.5387 },
+          "geo": {
+            "lat": 47.3742,
+            "lng": 8.5387
+          },
           "locales": {
-            "en-001": { "mode": "local-international" }
+            "en-001": {
+              "mode": "local-international"
+            }
           }
         }
       ]

@@ -16,7 +16,8 @@
             "label": "Email the team",
             "exposure": "public",
             "expose": [
-              "publicContact"
+              "publicContact",
+              "structuredData"
             ]
           }
         ],
@@ -27,7 +28,8 @@
             "label": "Reception",
             "exposure": "public",
             "expose": [
-              "publicContact"
+              "publicContact",
+              "structuredData"
             ]
           }
         ]

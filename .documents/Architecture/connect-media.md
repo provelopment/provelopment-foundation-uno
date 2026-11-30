@@ -26,6 +26,22 @@ and they are recorded as three different things rather than as one claim of pari
 | Reference `business-info`-style address/structured-data surfaces, provider SDKs, an embedded map or player chrome | **Outside this migration.** Presentation shell, SEO and structured data are separate migrations; none of them was started here. |
 | Localised media-control copy ("Previous image", "Image 1 of 2") | **Known deficiency, not fixed.** The platform's localisation contract currently covers contact copy only; extending it to media controls is its own change and would have widened this migration into the presentation shell. Recorded, not hidden. |
 
+## Migrating a declaration that predates `captionsLang`
+
+`F2` made `captionsLang` required, which was correct and which broke documents authored before it. `F3` adds the documented way out:
+
+```
+node scripts/migrate-f3-captions-language.mjs                      # list the debt, write nothing
+node scripts/migrate-f3-captions-language.mjs --set home#clip=en  # one section, one language
+node scripts/migrate-f3-captions-language.mjs --default de        # every listed section, one stated language
+```
+
+The list form exits non-zero while any native video is unlabelled, so a pipeline sees the debt instead of a passing build. The tool never
+guesses: there is no inference from the locale directory, the Page or a default, because each of those derives a claim about the cues from a
+name that does not describe them. Both writing forms validate the tag with the same pattern the document validator applies, so a value the
+tool writes can never be one the product refuses. `--default` exists because an installation whose content really is all in one language can
+say so once — explicitly, and in its own commit.
+
 ## The consent contract, precisely
 
 Before the visitor decides:

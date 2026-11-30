@@ -569,6 +569,14 @@ export interface UnoPageDocument {
   readonly sections: readonly UnoSectionNode[];
   /** `UNO-WO-103 / R01`: closed document-local application-link declarations, inert without a resolver. */
   readonly links?: Readonly<Record<string, UnoApplicationLink>>;
+  /**
+   * `F3`: the section id of the `media.image` whose owned asset is this Page's social-preview image.
+   *
+   * A *selection*, never a destination: the image is an asset the Page already declares, already planned and already serves, so the choice
+   * adds no new file, no new route and no new owner. Naming a section that is not a `media.image` of this same document refuses the Page,
+   * because a card that points at something else is a claim about a picture the Page does not have.
+   */
+  readonly openGraphImage?: string;
 }
 
 /**
@@ -606,6 +614,7 @@ export type UnoPageDocumentRefusal =
   | "document:unresolved-target"
   | "document:home-cannot-be-unlisted"
   | "document:cyclic"
+  | "document:invalid-open-graph-image"
   | "document:unreadable";
 
 /** The same vocabulary as frozen data, so a caller can assert membership without copying literals. */
@@ -639,6 +648,7 @@ export const UNO_PAGE_DOCUMENT_REFUSAL_REASONS: readonly UnoPageDocumentRefusal[
   "document:unresolved-target",
   "document:home-cannot-be-unlisted",
   "document:cyclic",
+  "document:invalid-open-graph-image",
   "document:unreadable",
 ] as const);
 
@@ -672,7 +682,12 @@ class RefusedDocument extends Error {
 const DOCUMENT_REQUIRED_KEYS: readonly string[] = Object.freeze(["version", "title", "sections"]);
 
 /** The two optional top-level keys of the v1 envelope. */
-const DOCUMENT_OPTIONAL_KEYS: readonly string[] = Object.freeze(["description", "visibility", "links"]);
+const DOCUMENT_OPTIONAL_KEYS: readonly string[] = Object.freeze([
+  "description",
+  "visibility",
+  "links",
+  "openGraphImage",
+]);
 
 /** `UNO-WO-103 / R01`: one declaration id — a lowercase hyphenated content slug, at most 64 code points. */
 const APPLICATION_LINK_ID_PATTERN = UNO_APPLICATION_LINK_ID_PATTERN;
@@ -1804,6 +1819,20 @@ export function readUnoPageDocument(
       }
     }
 
+    // `F3`: the social image is one of this Page's own `media.image` sections. Anything else — a missing id, an image module that
+    // is not an image, an id belonging to another Page — refuses the document rather than quietly falling back to a generated card,
+    // because a fallback would hide the author's mistake and publish a preview they did not choose.
+    let openGraphImage: string | undefined;
+    if (Object.prototype.hasOwnProperty.call(record, "openGraphImage")) {
+      const declared = record["openGraphImage"];
+      if (typeof declared !== "string" || !SECTION_ID.test(declared)) {
+        return refuseDocument("document:invalid-open-graph-image");
+      }
+      const namesImage = sections.some((section) => section.id === declared && section.module === "media.image");
+      if (!namesImage) return refuseDocument("document:invalid-open-graph-image");
+      openGraphImage = declared;
+    }
+
     const document: UnoPageDocument = {
       version: UNO_PAGE_DOCUMENT_VERSION,
       title,
@@ -1811,6 +1840,7 @@ export function readUnoPageDocument(
       visibility,
       sections,
       ...(links === undefined ? {} : { links }),
+      ...(openGraphImage === undefined ? {} : { openGraphImage }),
     };
 
     return Object.freeze({ accepted: true as const, document: deepFreeze(document) });

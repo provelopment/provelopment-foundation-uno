@@ -1306,6 +1306,22 @@ function readPresentation(root: string): UnoServingPresentation {
     : { status: "invalid", reason: validated.reason };
 }
 
+/**
+ * The committed presentation configuration, read once by any composition-root reader that needs it (`F3`).
+ *
+ * Navigation and Site metadata are two answers to two different questions, but they must be two answers about **one** file. Sharing the read
+ * is what stops a Site's title from coming out of a different document than the Site's navigation.
+ */
+export function readUnoServingPresentationConfig(): UnoServingPresentation {
+  try {
+    const authority = readAuthority();
+    if (authority.mode === "refused") return { status: "absent" };
+    return readPresentation(authority.root);
+  } catch {
+    return { status: "absent" };
+  }
+}
+
 /** The identifiers one navigation request names: the current Site and Page, by value and never by position. */
 export interface UnoServingNavigationRequest {
   readonly host: string;

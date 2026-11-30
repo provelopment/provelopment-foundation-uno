@@ -318,6 +318,11 @@ export const CORE_AUTHORED_FILES = Object.freeze([
   'src/core/ports/uno-enquiry-ports.ts',
   'src/core/ports/uno-mail-transport.ts',
   'src/core/safe-author-url.ts',
+  // `F3`: the metadata, social-card and structured-data contracts are pure core, like every other contract in this list.
+  'src/core/seo/uno-metadata.ts',
+  'src/core/seo/uno-open-graph-image.ts',
+  'src/core/seo/uno-site-seo.ts',
+  'src/core/seo/uno-structured-data.ts',
   'src/core/video/uno-video-embeds.ts',
 ]);
 
