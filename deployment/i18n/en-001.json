@@ -6,6 +6,7 @@
   "language.current": "Current language",
   "language.preferred": "Your earlier choice",
   "carousel.label": "Image carousel",
+  "carousel.role": "carousel",
   "carousel.previous": "Previous image",
   "carousel.next": "Next image",
   "carousel.position": "Image {index} of {count}",

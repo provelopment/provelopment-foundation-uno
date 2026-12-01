@@ -196,23 +196,20 @@ export function UnoModalIsland({ id, triggerLabel, title, closeLabel, children }
 /**
  * `media.carousel` island props. `items` is one server-rendered figure per image, in the authored order.
  *
- * `F4`: the three control strings arrive already localized, and the position announcement arrives as a validated template carrying exactly
- * `{index}` and `{count}`. The island substitutes two integers into it and nothing else, so a translation can never change the shape of the
- * announcement or introduce markup.
+ * `F6.13`: every word the island says arrives finished. `positions` holds one announcement per slide, formatted on the server by the
+ * product's single formatting rule from the Page's own dictionary, so the browser substitutes nothing, indexes an array, and cannot disagree
+ * with the server about how a number reads. `role` is the translated role description a screen reader announces for the group.
  */
 export interface UnoCarouselIslandProps {
   readonly id: string;
   readonly label: string;
+  readonly roleDescription: string;
   readonly count: number;
   readonly items: readonly ReactNode[];
   readonly previousLabel: string;
   readonly nextLabel: string;
-  readonly positionTemplate: string;
-}
-
-/** Substitute the two integers one carousel announcement declares, in the order the catalogue fixes. */
-function carouselPosition(template: string, index: number, count: number): string {
-  return template.replace("{index}", String(index)).replace("{count}", String(count));
+  /** One finished announcement per slide, `positions[0]` for the first: `count` entries, in authored order. */
+  readonly positions: readonly string[];
 }
 
 /**
@@ -223,14 +220,15 @@ function carouselPosition(template: string, index: number, count: number): strin
 export function UnoCarouselIsland({
   id,
   label,
+  roleDescription,
   count,
   items,
   previousLabel,
   nextLabel,
-  positionTemplate,
+  positions,
 }: UnoCarouselIslandProps) {
   const [active, setActive] = useState(0);
-  if (count < 1 || items.length !== count) return null;
+  if (count < 1 || items.length !== count || positions.length !== count) return null;
 
   const step = (delta: number) => {
     setActive((current) => (((current + delta) % count) + count) % count);
@@ -239,7 +237,7 @@ export function UnoCarouselIsland({
   return (
     <div
       aria-label={label}
-      aria-roledescription="carousel"
+      aria-roledescription={roleDescription}
       className="uno-json-carousel"
       id={id}
       role="group"
@@ -255,7 +253,7 @@ export function UnoCarouselIsland({
           {previousLabel}
         </button>
         <p aria-live="polite" className="uno-json-carousel-status">
-          {carouselPosition(positionTemplate, active + 1, count)}
+          {positions[active]}
         </p>
         <button aria-label={nextLabel} className="uno-json-carousel-button" onClick={() => step(1)} type="button">
           {nextLabel}

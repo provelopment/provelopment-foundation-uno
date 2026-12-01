@@ -58,6 +58,16 @@ const EXCLUDED_PATHS: readonly string[] = Object.freeze([
 /** One file extension of a real static asset: such a request belongs to the asset pipeline, not to a Page. */
 const ASSET_FILE = /\.[a-z0-9]{2,5}$/u;
 
+/**
+ * `F6.13`: the branding zone is the one asset prefix this responder *does* intercept — not to refuse it, but to hand it to the route that
+ * proves the bytes. `public/brand/` is a public directory, so the static pipeline would deliver any file placed there verbatim and unexamined;
+ * a rewrite to `/api/brand/<file>` puts every delivered branding byte behind the same reader a Page's reference passes.
+ *
+ * The pattern is the whole guard: one flat file name, no separator, no traversal, no query, no fragment. Anything else keeps its default
+ * behaviour and is refused by the route, never by this responder.
+ */
+const BRAND_ASSET = /^\/brand\/([a-z0-9][a-z0-9._-]{0,63})$/u;
+
 /** Whether this request is outside the responder's remit. */
 function isOutsideRemit(pathname: string): boolean {
   if (EXCLUDED_PATHS.includes(pathname)) return true;
@@ -131,9 +141,20 @@ async function decide(request: NextRequest, pathname: string): Promise<NextRespo
  * function the document, metadata and route use, so the responder cannot disagree with the Page about who owns an address.
  */
 export async function proxy(request: NextRequest): Promise<NextResponse> {
+  const { pathname } = request.nextUrl;
+
+  // `F6.13`: branding delivery is decided before anything else and before the asset pipeline can reach the file. A brand name is rewritten to
+  // the route that proves the bytes, so a hostile or malformed file in `public/brand/` is never handed over — and never even reaches the
+  // refusal logic below, which knows nothing about assets.
+  if (request.method === 'GET' || request.method === 'HEAD') {
+    const brand = BRAND_ASSET.exec(pathname);
+    if (brand !== null) {
+      return NextResponse.rewrite(new URL(`/api/brand/${brand[1]}`, request.url));
+    }
+  }
+
   if (request.method !== 'GET' && request.method !== 'HEAD') return NextResponse.next();
 
-  const { pathname } = request.nextUrl;
   if (isOutsideRemit(pathname)) return NextResponse.next();
 
   return decide(request, pathname);

@@ -17,6 +17,7 @@ export const GERMAN_DICTIONARY = {
   "language.current": "Aktuelle Sprache",
   "language.preferred": "Ihre frühere Auswahl",
   "carousel.label": "Bildergalerie",
+  "carousel.role": "Karussell",
   "carousel.previous": "Vorheriges Bild",
   "carousel.next": "Nächstes Bild",
   "carousel.position": "Bild {index} von {count}",

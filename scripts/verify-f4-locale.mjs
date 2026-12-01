@@ -522,6 +522,12 @@ async function main() {
       check("F4_LOCALES the Site's own word replaces the shared one", germanHomeHtml.includes(">Weiterblättern<"));
       check("F4_LOCALES the shared word is gone from this Site's Page", !germanHomeHtml.includes("Nächstes Bild"));
       check("F4_LOCALES the carousel position announcement is German and formatted", germanHomeHtml.includes("Bild 1 von 2"));
+  // `F6.13`: the role description a screen reader announces is a noun in the served language, so it comes from the dictionary too.
+  check(
+    "F4_LOCALES the carousel's role description is German",
+    germanHomeHtml.includes('aria-roledescription="Karussell"'),
+    "roledescription",
+  );
       check(
         "F4_LOCALES the carousel's accessible name stays the author's own words",
         germanHomeHtml.includes('aria-label="Zwei Beispielbilder"'),

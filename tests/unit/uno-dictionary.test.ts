@@ -11,6 +11,7 @@ import {
   UNO_DICTIONARY_CATALOGUE,
   UNO_DICTIONARY_REFERENCE,
   applyUnoDictionaryOverride,
+  formatUnoDictionaryTemplate,
   formatUnoDictionaryText,
   readUnoDictionary,
   readUnoDictionaryOverride,
@@ -117,6 +118,25 @@ describe("the dictionary catalogue", () => {
   it("finds every placeholder of a string exactly once", () => {
     expect(unoDictionaryPlaceholders("Image {index} of {count}")).toEqual(["count", "index"]);
     expect(unoDictionaryPlaceholders("No braces here")).toEqual([]);
+  });
+
+  // `F6.13`: the one formatting rule replaces **every** occurrence, so a translation that repeats a placeholder — which is a legitimate
+  // sentence in many languages — is not printed with a literal brace in the middle of it.
+  it("replaces every occurrence of a repeated placeholder, and floors a number", () => {
+    expect(formatUnoDictionaryTemplate("Bild {index} von {count} — das {index}. Bild", { index: 2, count: 3 })).toBe(
+      "Bild 2 von 3 — das 2. Bild",
+    );
+    expect(formatUnoDictionaryTemplate("{count} von {count}", { count: 7.9 })).toBe("7 von 7");
+    // The dictionary-shaped entry point and the template rule are one rule, not two.
+    expect(
+      formatUnoDictionaryText(
+        applyUnoDictionaryOverride(UNO_DICTIONARY_REFERENCE, {
+          "carousel.position": "Bild {index} von {count} ({index}/{count})",
+        }),
+        "carousel.position",
+        { index: 1, count: 2 },
+      ),
+    ).toBe("Bild 1 von 2 (1/2)");
   });
 });
 

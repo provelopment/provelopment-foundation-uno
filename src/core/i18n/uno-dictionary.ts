@@ -36,6 +36,8 @@ export const UNO_DICTIONARY_CATALOGUE = Object.freeze({
   /** The annotation beside a destination the visitor appears to prefer; a statement, not a second link label. */
   "language.preferred": Object.freeze([]),
   "carousel.label": Object.freeze([]),
+  /** `F6.13`: the role description a screen reader announces for the slide group — a noun, so it is translated. */
+  "carousel.role": Object.freeze([]),
   "carousel.previous": Object.freeze([]),
   "carousel.next": Object.freeze([]),
   "carousel.position": Object.freeze(["index", "count"]),
@@ -239,23 +241,37 @@ export type UnoDictionaryOverrideResult =
 
 
 /**
- * Format one keyed string for display.
+ * Format one keyed template for display: every `{token}` replaced, in one pass, wherever it appears.
  *
- * A placeholder's value is inserted as text and never re-scanned, so a substitution cannot introduce a second placeholder. An absent value
- * renders the token's own name in braces, which is visibly wrong in a way a visitor can report — the alternative, an empty string, reads as a
- * finished sentence that quietly lost its subject.
+ * `F6.13`: this is the product's *only* formatting rule, and it replaces **every** occurrence rather than the first. A translation that
+ * repeats a placeholder — `"{index} von {count} — Bild {index}"` — is a legitimate sentence, and the earlier first-occurrence substitution
+ * printed the second one as a literal brace. A placeholder's value is inserted as text and never re-scanned, so a substitution cannot
+ * introduce a second placeholder. An absent value renders the token's own name in braces, which is visibly wrong in a way a visitor can
+ * report — the alternative, an empty string, reads as a finished sentence that quietly lost its subject.
+ */
+export function formatUnoDictionaryTemplate(
+  template: string,
+  values: Readonly<Record<string, string | number>>,
+): string {
+  return template.replace(/\{([a-z][a-z0-9]*)\}/gu, (_match, token: string) => {
+    const value = values[token];
+    if (value === undefined) return `{${token}}`;
+    return typeof value === "number" ? String(Number.isFinite(value) ? Math.floor(value) : 0) : value;
+  });
+}
+
+/**
+ * Format one keyed string for display, using the dictionary's own text.
+ *
+ * Kept as the dictionary-shaped entry point so a caller that holds the whole set does not have to know the template rule, and so the island
+ * and the server cannot drift into two implementations.
  */
 export function formatUnoDictionaryText(
   dictionary: UnoDictionary,
   key: UnoDictionaryKey,
   values: Readonly<Record<string, string | number>> = {},
 ): string {
-  const template = dictionary[key];
-  return template.replace(/\{([a-z][a-z0-9]*)\}/gu, (_match, token: string) => {
-    const value = values[token];
-    if (value === undefined) return `{${token}}`;
-    return typeof value === "number" ? String(Number.isFinite(value) ? Math.floor(value) : 0) : value;
-  });
+  return formatUnoDictionaryTemplate(dictionary[key], values);
 }
 
 /**
@@ -283,6 +299,7 @@ export const UNO_DICTIONARY_REFERENCE: UnoDictionary = Object.freeze({
   "language.current": "Current language",
   "language.preferred": "Your earlier choice",
   "carousel.label": "Image carousel",
+  "carousel.role": "carousel",
   "carousel.previous": "Previous image",
   "carousel.next": "Next image",
   "carousel.position": "Image {index} of {count}",

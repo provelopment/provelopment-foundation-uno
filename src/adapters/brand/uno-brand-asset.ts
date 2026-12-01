@@ -21,7 +21,7 @@
  * accepts a caller-supplied directory, and never turns a declaration into a content route. An absent or refused file renders the word mark:
  * a missing logo is a presentation fallback, never a Page refusal.
  */
-import { closeSync, lstatSync, openSync, readSync, realpathSync, statSync } from "node:fs";
+import { closeSync, lstatSync, openSync, readFileSync, readSync, realpathSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 /** The one directory branding artwork may live in, relative to the project root. */
@@ -100,7 +100,56 @@ function signatureMatches(extension: string, head: Buffer): boolean {
   }
 }
 
-/** The leading window of one file, or `null` when it cannot be read within the ceiling. */
+/**
+ * Whether an SVG document is **inert**: markup, and nothing that could run, fetch or escape.
+ *
+ * WHAT IS REFUSED, AND WHY EACH ONE MATTERS.
+ *
+ *  - `<script>`, `javascript:` and every `on…=` handler: an SVG served as an image does not run them, but a visitor who *navigates* to the file
+ *    does. The product cannot stop a visitor opening the file, so it refuses to publish one that would run.
+ *  - `<foreignObject>`, `<iframe>`, `<object>`, `<embed>`, `<audio>`, `<video>`: each nests a document the file's author does not own.
+ *  - `<!ENTITY>`: an internal entity declaration is how an SVG is made to expand without bound, or to read a local file.
+ *  - any `href`/`src`/`xlink:href` that is absolute or protocol-relative: a mark that fetches from elsewhere tells a third party every time the
+ *    Page is rendered. A `#fragment` (an internal reference) and a `data:image/…` payload (inert bytes) stay usable.
+ *
+ * The judgement is deliberately conservative: brand artwork is a picture of a logo, and a picture does not need any of the above.
+ */
+function svgIsInert(text: string): boolean {
+  const lowered = text.toLowerCase();
+  for (const forbidden of [
+    "<script",
+    "javascript:",
+    "<foreignobject",
+    "<iframe",
+    "<object",
+    "<embed",
+    "<audio",
+    "<video",
+    "<handler",
+    "<!entity",
+    "data:text/html",
+  ]) {
+    if (lowered.includes(forbidden)) return false;
+  }
+  // An event handler attribute is `on` + a name + `=`; the leading space keeps `onion=` out of it.
+  if (/[\s"'/]on[a-z]+\s*=/u.test(lowered)) return false;
+  // Every reference must be internal (`#id`) or an inert `data:image/…` payload.
+  const references = lowered.matchAll(/(?:href|xlink:href|src)\s*=\s*["']([^"']*)["']/gu);
+  for (const [, value] of references) {
+    const target = (value ?? "").trim();
+    if (target.startsWith("#")) continue;
+    if (target.startsWith("data:image/")) continue;
+    return false;
+  }
+  // A stylesheet reference is a reference too: `@import` loads another document, and `url(...)` fetches whatever it names.
+  if (lowered.includes("@import")) return false;
+  for (const [, value] of lowered.matchAll(/url\(\s*["']?([^"')]*)/gu)) {
+    const target = (value ?? "").trim();
+    if (target.startsWith("#") || target.startsWith("data:image/")) continue;
+    return false;
+  }
+  return true;
+}
 function readSignature(path: string): Buffer | null {
   let handle: number | undefined;
   try {
@@ -116,15 +165,16 @@ function readSignature(path: string): Buffer | null {
 }
 
 /**
- * Resolve one declared branding asset to a servable `src`, or `null`.
+ * Prove one declared branding asset against the filesystem and return its real path and window, or `null`.
  *
- * Every refusal is `null`, because a declaration that cannot be served is a presentation fallback rather than a Page refusal. The zone is
- * resolved first: when it does not exist, nothing inside it can.
+ * This is the single proof both the reference (`resolveUnoBrandAsset`) and the delivery route (`readUnoBrandAsset`) use, so a file that a Page
+ * may reference is exactly a file that may be delivered — there is no second opinion for an operator to discover by experiment.
  */
-export function resolveUnoBrandAsset(root: string, path: string): string | null {
+function proveUnoBrandAsset(root: string, path: string): { readonly real: string; readonly head: Buffer; readonly type: string } | null {
   if (path.length === 0 || path.length > 64) return null;
   if (path.includes("/") || path.includes("\\") || path.includes("..") || path.includes("\u0000")) return null;
-  if (unoBrandAssetContentType(path) === null) return null;
+  const type = unoBrandAssetContentType(path);
+  if (type === null) return null;
 
   const zone = join(root, UNO_BRAND_DIRECTORY);
   let zoneReal: string;
@@ -151,8 +201,46 @@ export function resolveUnoBrandAsset(root: string, path: string): string | null 
     if (head === null) return null;
     const extension = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
     if (!signatureMatches(extension, head)) return null;
+    // `F6.13`: the *delivered* bytes must be inert too. An SVG that would run or fetch is not artwork, whether or not a Page names it.
+    if (extension === "svg" && !svgIsInert(head.toString("utf8"))) return null;
+    return { real, head, type };
   } catch {
     return null;
   }
-  return `${UNO_BRAND_PUBLIC_PREFIX}/${path}`;
+}
+
+/**
+ * Resolve one declared branding asset to a servable `src`, or `null`.
+ *
+ * Every refusal is `null`, because a declaration that cannot be served is a presentation fallback rather than a Page refusal. The zone is
+ * resolved first: when it does not exist, nothing inside it can.
+ */
+export function resolveUnoBrandAsset(root: string, path: string): string | null {
+  return proveUnoBrandAsset(root, path) === null ? null : `${UNO_BRAND_PUBLIC_PREFIX}/${path}`;
+}
+
+/** The bytes and media type of one proven asset, for the one route that delivers them. */
+export interface UnoBrandAssetDelivery {
+  readonly bytes: Buffer;
+  readonly type: string;
+}
+
+/**
+ * Read one branding asset for delivery, or `null` when it may not be delivered.
+ *
+ * `F6.13`: this is what makes the delivery surface safe. The static pipeline would hand any file in the directory to any caller, verbatim and
+ * with a content type guessed from its name; this path hands over a file only after the same proof a Page's reference passes — a regular,
+ * bounded, non-link file inside the zone, bytes that match the type the name claims, and, for an SVG, no script, no handler, no nested
+ * document, no external reference and no entity declaration.
+ */
+export function readUnoBrandAsset(root: string, path: string): UnoBrandAssetDelivery | null {
+  const proven = proveUnoBrandAsset(root, path);
+  if (proven === null) return null;
+  try {
+    const bytes = readFileSync(proven.real);
+    if (bytes.byteLength !== proven.head.byteLength && bytes.byteLength > ARTWORK_SCAN_BYTES) return null;
+    return Object.freeze({ bytes, type: proven.type });
+  } catch {
+    return null;
+  }
 }

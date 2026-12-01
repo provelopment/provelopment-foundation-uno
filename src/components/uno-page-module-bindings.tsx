@@ -55,7 +55,12 @@ import {
   UnoTabsIsland,
 } from "./uno-interaction-island";
 import { UnoFamilyMarkdown } from "./uno-family-markdown";
-import { formatUnoDictionaryText, UNO_DICTIONARY_REFERENCE, type UnoDictionary } from "../core/i18n/uno-dictionary";
+import {
+  formatUnoDictionaryTemplate,
+  formatUnoDictionaryText,
+  UNO_DICTIONARY_REFERENCE,
+  type UnoDictionary,
+} from "../core/i18n/uno-dictionary";
 
 /**
  * The server facts a Page binding may consult.
@@ -1089,6 +1094,11 @@ const carouselBinding: UnoModuleRenderer = ({ props, section, context }) => {
     );
   });
   const copy = binding?.copy ?? UNO_DICTIONARY_REFERENCE;
+  // `F6.13`: every announcement is formatted here, on the server, by the product's one formatting rule. The island receives finished
+  // sentences and indexes them, so no number is ever formatted in a browser and a translation cannot be reformatted against its will.
+  const positions = carousel.items.map((_item, index) =>
+    formatUnoDictionaryTemplate(copy["carousel.position"], { index: index + 1, count: carousel.items.length }),
+  );
   return (
     <UnoCarouselIsland
       count={carousel.items.length}
@@ -1096,8 +1106,9 @@ const carouselBinding: UnoModuleRenderer = ({ props, section, context }) => {
       items={figures}
       label={carousel.label}
       nextLabel={copy["carousel.next"]}
-      positionTemplate={copy["carousel.position"]}
+      positions={positions}
       previousLabel={copy["carousel.previous"]}
+      roleDescription={copy["carousel.role"]}
     />
   );
 };

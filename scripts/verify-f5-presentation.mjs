@@ -278,6 +278,20 @@ async function checkSiteIdentity(port) {
     String(asset.headers["content-type"] ?? "").startsWith("image/svg+xml"),
     String(asset.headers["content-type"]),
   );
+  // `F6.13`: the delivery surface is not the static pipeline. The bytes pass the reader's proof and arrive under a policy that makes the document
+  // inert even if a visitor navigates to it.
+  check(
+    "F6_BRAND_DELIVERY the served artwork carries a no-script content policy",
+    /default-src 'none'/u.test(String(asset.headers["content-security-policy"] ?? "")) &&
+      /sandbox/u.test(String(asset.headers["content-security-policy"] ?? "")),
+    String(asset.headers["content-security-policy"]),
+  );
+  check(
+    "F6_BRAND_DELIVERY the served artwork declares its own type and forbids sniffing",
+    String(asset.headers["x-content-type-options"] ?? "") === "nosniff" &&
+      String(asset.headers["content-disposition"] ?? "") === "inline",
+    `${asset.headers["x-content-type-options"]} / ${asset.headers["content-disposition"]}`,
+  );
 
   const footer = /<footer[\s\S]*?<\/footer>/u.exec(html)?.[0] ?? "";
   check("F6_FOOTER_MARK a Site that declared no footer mark renders none", footer.length > 0 && !footer.includes("<img"), "footer mark");
@@ -913,11 +927,10 @@ async function checkF6Business(port) {
     );
     const forgedDirect = await rawGet(port, "/brand/wo-f6-forged.svg");
     check(
-      "F6_BRAND_SECURITY a direct request for the file is the static pipeline's answer, never a product route",
-      // Either the deployment carries the file (the static pipeline serves those bytes as they are, unexamined) or it does not (a plain
-      // 404). What the product guarantees is the *reference*: it never points at a file it refused, which is asserted above.
-      forgedDirect.status === 200 || forgedDirect.status === 404,
-      String(forgedDirect.status),
+      "F6_BRAND_SECURITY a direct request for the refused file answers 404 with no body",
+      // `F6.13`: delivery now goes through the reader, so the answer is deterministic — a file the proof refuses is not handed over at all.
+      forgedDirect.status === 404 && forgedDirect.text === "",
+      `${forgedDirect.status} / ${String(forgedDirect.text).length} bytes`,
     );
     undoForged();
     undoForged = null;

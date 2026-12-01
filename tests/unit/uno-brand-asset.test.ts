@@ -19,6 +19,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   UNO_BRAND_DIRECTORY,
   UNO_BRAND_PUBLIC_PREFIX,
+  readUnoBrandAsset,
   resolveUnoBrandAsset,
 } from "../../src/adapters/brand/uno-brand-asset";
 
@@ -138,6 +139,41 @@ describe("the branding reader's filesystem confinement", () => {
 
   it("refuses artwork that carries code", () => {
     expect(resolveUnoBrandAsset(zone, "scripted.svg")).toBeNull();
+  });
+
+  // `F6.13`: the delivered bytes must be inert, so the reader refuses an SVG that would fetch, nest a document, declare an entity or attach a
+  // handler — every one of which is invisible when the file is rendered as an image and live when a visitor opens it.
+  it("refuses an SVG that would fetch, nest or run when a visitor opens it", () => {
+    const refused = {
+      "external-image.svg": '<svg xmlns="http://www.w3.org/2000/svg"><image href="https://elsewhere.test/x.png"/></svg>',
+      "external-use.svg": '<svg xmlns="http://www.w3.org/2000/svg"><use xlink:href="//elsewhere.test/a.svg#x"/></svg>',
+      "external-css.svg": '<svg xmlns="http://www.w3.org/2000/svg"><style>@import url(https://elsewhere.test/a.css);</style></svg>',
+      "handler.svg": '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>',
+      "nested.svg": '<svg xmlns="http://www.w3.org/2000/svg"><foreignObject><body>x</body></foreignObject></svg>',
+      "entity.svg": '<!DOCTYPE svg [<!ENTITY x "y">]><svg xmlns="http://www.w3.org/2000/svg"/>',
+      "script-url.svg": '<svg xmlns="http://www.w3.org/2000/svg"><a href="javascript:alert(1)">x</a></svg>',
+      "html-payload.svg": '<svg xmlns="http://www.w3.org/2000/svg"><image href="data:text/html;base64,PHNjcmlwdD4="/></svg>',
+    };
+    for (const [name, markup] of Object.entries(refused)) {
+      writeFileSync(join(zone, UNO_BRAND_DIRECTORY, name), markup);
+      expect(resolveUnoBrandAsset(zone, name)).toBeNull();
+      // The delivery reader is the same proof, so it refuses the same files.
+      expect(readUnoBrandAsset(zone, name)).toBeNull();
+    }
+  });
+
+  it("accepts inert artwork that refers to itself, and delivers proved bytes with their own type", () => {
+    const inert =
+      '<svg xmlns="http://www.w3.org/2000/svg"><defs><circle id="dot" r="2"/></defs><use href="#dot"/><image href="data:image/png;base64,iVBORw0KGgo="/></svg>';
+    writeFileSync(join(zone, UNO_BRAND_DIRECTORY, "inert.svg"), inert);
+    expect(resolveUnoBrandAsset(zone, "inert.svg")).toBe("/brand/inert.svg");
+    const delivered = readUnoBrandAsset(zone, "inert.svg");
+    expect(delivered?.type).toBe("image/svg+xml");
+    expect(delivered?.bytes.toString("utf8")).toBe(inert);
+    // A file the reader refused is never delivered either: there is no second opinion between reference and delivery.
+    expect(readUnoBrandAsset(zone, "scripted.svg")).toBeNull();
+    expect(readUnoBrandAsset(zone, "linked.svg")).toBeNull();
+    expect(readUnoBrandAsset(zone, "absent.svg")).toBeNull();
   });
 
   it("accepts the real artwork of every type it serves, and shares it with any Site that declares it", () => {

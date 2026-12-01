@@ -78,8 +78,9 @@ describe("UnoCarouselIsland", () => {
         items={[<p key="1">One</p>, <p key="2">Two</p>, <p key="3">Three</p>]}
         label="Selected work"
         nextLabel="Next image"
-        positionTemplate="Image {index} of {count}"
+        positions={["Image 1 of 3", "Image 2 of 3", "Image 3 of 3"]}
         previousLabel="Previous image"
+        roleDescription="carousel"
       />,
     );
     expect(markup).toContain('aria-roledescription="carousel"');
@@ -93,8 +94,10 @@ describe("UnoCarouselIsland", () => {
     expect(markup).not.toContain("Two");
   });
 
-  // `F4`: the same control in another language, from the template the dictionary supplies — the component holds no English of its own.
-  it("announces the position in the served locale", () => {
+  // `F6.13`: the same control in another language, from announcements the *server* formatted out of the served dictionary's own template.
+  // The component holds no English of its own and formats nothing, so a translated sentence reaches the visitor exactly as authored — even
+  // one that repeats a placeholder.
+  it("announces the position in the served locale, in finished sentences the server formatted", () => {
     const markup = renderToStaticMarkup(
       <UnoCarouselIsland
         count={2}
@@ -102,13 +105,16 @@ describe("UnoCarouselIsland", () => {
         items={[<p key="1">Eins</p>, <p key="2">Zwei</p>]}
         label="Zwei Beispielbilder"
         nextLabel="Nächstes Bild"
-        positionTemplate="Bild {index} von {count}"
+        positions={["Bild 1 von 2 — das 1. Bild", "Bild 2 von 2 — das 2. Bild"]}
         previousLabel="Vorheriges Bild"
+        roleDescription="Karussell"
       />,
     );
-    expect(markup).toContain("Bild 1 von 2");
+    expect(markup).toContain("Bild 1 von 2 — das 1. Bild");
+    expect(markup).toContain('aria-roledescription="Karussell"');
     expect(markup).toContain('aria-label="Vorheriges Bild"');
     expect(markup).not.toContain("Image");
+    expect(markup).not.toContain("{index}");
   });
 
   it("renders nothing when the item count does not match", () => {
@@ -119,8 +125,27 @@ describe("UnoCarouselIsland", () => {
         items={[<p key="1">One</p>]}
         label="Broken"
         nextLabel="Next image"
-        positionTemplate="Image {index} of {count}"
+        positions={["Image 1 of 3", "Image 2 of 3", "Image 3 of 3"]}
         previousLabel="Previous image"
+        roleDescription="carousel"
+      />,
+    );
+    expect(markup).toBe("");
+  });
+
+  // A server that hands over fewer announcements than slides is a composition defect, not something to guess at: the island says nothing
+  // rather than announcing a position it does not have.
+  it("renders nothing when the announcements do not match the slides", () => {
+    const markup = renderToStaticMarkup(
+      <UnoCarouselIsland
+        count={2}
+        id="short"
+        items={[<p key="1">One</p>, <p key="2">Two</p>]}
+        label="Short"
+        nextLabel="Next image"
+        positions={["Image 1 of 2"]}
+        previousLabel="Previous image"
+        roleDescription="carousel"
       />,
     );
     expect(markup).toBe("");
