@@ -247,8 +247,8 @@ describe("governed facts of an authored Page", () => {
   it("reports a contradictory branch as refused, with the closed reason", () => {
     // One number declared twice by two owners: the effective set is ambiguous, so the resolver refuses rather than picking.
     const conflict = manifestOf(
-      { facts: { phones: [{ ref: "site-line", value: "+41441234567" }] } },
-      { facts: { phones: [{ ref: "entity-line", value: "+41441234567" }] } },
+      { facts: { phones: [{ ref: "site-line", value: "+41441234567", exposure: "internal" }] } },
+      { facts: { phones: [{ ref: "entity-line", value: "+41441234567", exposure: "internal" }] } },
     );
     const refused = factsOf(conflict, {});
     expect(refused.kind).toBe("refused");
@@ -260,10 +260,10 @@ describe("governed facts of an authored Page", () => {
       {
         facts: {
           suppress: [`entity:${ENTITY}#entity-line`],
-          phones: [{ ref: "site-line", value: "+41441234567" }],
+          phones: [{ ref: "site-line", value: "+41441234567", exposure: "internal" }],
         },
       },
-      { facts: { phones: [{ ref: "entity-line", value: "+41441234567" }] } },
+      { facts: { phones: [{ ref: "entity-line", value: "+41441234567", exposure: "internal" }] } },
     );
     expect(factsOf(suppressed, {}).kind).toBe("resolved");
 
@@ -288,7 +288,7 @@ describe("governed facts of an authored Page", () => {
                 site([page("home")], {
                   facts: {
                     suppress: [`entity:${ENTITY}/facet:partner/site:main#desk`],
-                    phones: [{ ref: "desk", value: "+41441111111" }],
+                    phones: [{ ref: "desk", value: "+41441111111", exposure: "internal" }],
                   },
                 }),
               ],
@@ -309,7 +309,7 @@ describe("governed facts of an authored Page", () => {
                       ],
                     }),
                   ],
-                  { facts: { phones: [{ ref: "desk", value: "+41442222222" }] } },
+                  { facts: { phones: [{ ref: "desk", value: "+41442222222", exposure: "internal" }] } },
                 ),
               ],
             },
@@ -396,8 +396,8 @@ describe("governed facts in the published-Page plan", () => {
   it("still serves a Page whose authored facts refuse to resolve", async () => {
     // The conflict is an authoring defect, not a publication decision: the Page keeps serving and the defect is reported.
     const manifest = manifestOf(
-      { facts: { phones: [{ ref: "site-line", value: "+41441234567" }] } },
-      { facts: { phones: [{ ref: "entity-line", value: "+41441234567" }] } },
+      { facts: { phones: [{ ref: "site-line", value: "+41441234567", exposure: "internal" }] } },
+      { facts: { phones: [{ ref: "entity-line", value: "+41441234567", exposure: "internal" }] } },
     );
     const result = await plan(manifest, "/en-001");
     expect(result.accepted, result.accepted ? "" : result.reason).toBe(true);

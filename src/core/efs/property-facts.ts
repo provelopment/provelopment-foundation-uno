@@ -18,7 +18,8 @@
  * add its own facts or suppress the ancestor's by id. A `ref` is unique within one owner, which makes duplicates and
  * conflicts detectable without comparing authored prose.
  *
- * EXPOSURE IS TWO SEPARATE DECISIONS. Every fact states `exposure` (`internal` by default, or `public`), and a public
+ * EXPOSURE IS TWO SEPARATE DECISIONS. Every fact **states** `exposure` (`internal` or `public`) — a fact that states none is
+ * refused, not defaulted — and a public
  * fact may *additionally* name the closed surfaces it is granted to (`publicContact`, `structuredData`). Saying `public`
  * without naming a surface publishes nothing, so an owner cannot leak an address by forgetting a flag. The surfaces are
  * separate grants, not one permission: a number displayed on a contact Page is not therefore published in a machine-readable
@@ -48,7 +49,7 @@ import { UNO_PROPERTY_LEVELS, type UnoPropertyLevel } from "./properties";
 export const UNO_FACT_KINDS = Object.freeze(["phone", "email"] as const);
 export type UnoFactKind = (typeof UNO_FACT_KINDS)[number];
 
-/** The two exposure intents. `internal` is the default, so silence can never publish. */
+/** The two exposure intents. There is no default: a fact that names neither is refused, so silence can never publish. */
 export const UNO_FACT_EXPOSURES = Object.freeze(["internal", "public"] as const);
 export type UnoFactExposure = (typeof UNO_FACT_EXPOSURES)[number];
 
@@ -94,6 +95,7 @@ export type UnoFactRefusal =
   | "fact:invalid-extension"
   | "fact:invalid-email"
   | "fact:invalid-label"
+  | "fact:missing-exposure"
   | "fact:invalid-exposure"
   | "fact:unauthorized-exposure"
   | "fact:duplicate"
@@ -116,6 +118,7 @@ export const FACT_REFUSAL_REASONS: readonly UnoFactRefusal[] = Object.freeze([
   "fact:invalid-extension",
   "fact:invalid-email",
   "fact:invalid-label",
+  "fact:missing-exposure",
   "fact:invalid-exposure",
   "fact:unauthorized-exposure",
   "fact:duplicate",
@@ -495,11 +498,12 @@ function readPhoneFact(raw: unknown): Step<UnoPhoneFactDeclaration> {
     label = record.label;
   }
 
-  let exposure: UnoFactExposure = "internal";
-  if (Object.hasOwn(record, "exposure")) {
-    if (!isFactExposure(record.exposure)) return { ok: false, reason: "fact:invalid-exposure" };
-    exposure = record.exposure;
-  }
+  // §5 requires an **explicit** `exposure` on every authored fact. Omission is refused, never defaulted: a default would
+  // let one reader call silence "internal" while another reads it as "public", and a later default change would publish a
+  // fact whose author stated no intent (`R-A1`).
+  if (!Object.hasOwn(record, "exposure")) return { ok: false, reason: "fact:missing-exposure" };
+  if (!isFactExposure(record.exposure)) return { ok: false, reason: "fact:invalid-exposure" };
+  const exposure = record.exposure;
 
   const grant = readFactExpose(record.expose);
   if (!grant.ok) return grant;
@@ -548,11 +552,10 @@ function readEmailFact(raw: unknown): Step<UnoEmailFactDeclaration> {
     label = record.label;
   }
 
-  let exposure: UnoFactExposure = "internal";
-  if (Object.hasOwn(record, "exposure")) {
-    if (!isFactExposure(record.exposure)) return { ok: false, reason: "fact:invalid-exposure" };
-    exposure = record.exposure;
-  }
+  // The identical §5 rule for a mailbox: explicit exposure, or a refusal (`R-A1`).
+  if (!Object.hasOwn(record, "exposure")) return { ok: false, reason: "fact:missing-exposure" };
+  if (!isFactExposure(record.exposure)) return { ok: false, reason: "fact:invalid-exposure" };
+  const exposure = record.exposure;
 
   const grant = readFactExpose(record.expose);
   if (!grant.ok) return grant;

@@ -73,8 +73,70 @@ function sourceFiles(root) {
   return files;
 }
 
+/**
+ * Node's own modules, by bare name.
+ *
+ * A builtin can be written `node:fs` **or** plain `fs`, and the two are the same module. Recognising only the prefixed
+ * form let a framework-free-core file reach the filesystem with `import { readFileSync } from "fs"` and be classified as
+ * a harmless bare specifier — the hole `R-A2` closes. The set is deliberately the whole stable surface rather than the
+ * handful this tree uses today, so a future import cannot slip past a list that was only ever as long as the past.
+ */
+const NODE_BUILTINS = new Set([
+  "assert",
+  "async_hooks",
+  "buffer",
+  "child_process",
+  "cluster",
+  "console",
+  "crypto",
+  "dgram",
+  "diagnostics_channel",
+  "dns",
+  "events",
+  "fs",
+  "http",
+  "http2",
+  "https",
+  "inspector",
+  "module",
+  "net",
+  "os",
+  "path",
+  "perf_hooks",
+  "process",
+  "punycode",
+  "querystring",
+  "readline",
+  "repl",
+  "stream",
+  "string_decoder",
+  "timers",
+  "tls",
+  "trace_events",
+  "tty",
+  "url",
+  "util",
+  "v8",
+  "vm",
+  "wasi",
+  "worker_threads",
+  "zlib",
+]);
+
+/** True for `node:fs`, `fs` and `node:fs/promises` alike: the prefixed and bare spellings are one module. */
+function isNodeBuiltin(specifier) {
+  const bare = specifier.startsWith("node:") ? specifier.slice(5) : specifier;
+  return NODE_BUILTINS.has(bare.split("/")[0]);
+}
+
 /** Every specifier one file references, whichever syntax family carried it. */
-function specifiersOf(source) {
+function specifiersOf(rawSource) {
+  // Comments are stripped before scanning. A commented-out import is not an edge, and a block comment spanning lines must
+  // not swallow the real import after it. Only whole-line `//` comments are removed, so a URL inside a string
+  // (`https://…`) is never mistaken for the start of one (`R-A2`).
+  const source = rawSource
+    .replace(/\/\*[\s\S]*?\*\//gu, "")
+    .replace(/^[ \t]*\/\/.*$/gmu, "");
   const found = [];
   const patterns = [
     /\bimport\s+(?:type\s+)?[^'"`;]*?\bfrom\s*['"]([^'"]+)['"]/gu,
@@ -125,7 +187,7 @@ function analyze(root) {
     const targets = [];
 
     for (const specifier of specifiersOf(source)) {
-      if (layer === "core" && CORE_FORBIDDEN.some((pattern) => pattern.test(specifier))) {
+      if (layer === "core" && (isNodeBuiltin(specifier) || CORE_FORBIDDEN.some((pattern) => pattern.test(specifier)))) {
         violations.push({ path, kind: "core-framework", detail: specifier });
       }
       const target = resolveSpecifier(join(root, path), specifier, root);
@@ -196,6 +258,15 @@ function selfTest() {
     write("src/app/probe.ts", '"use client";\nimport { x } from "../adapters/mail/probe";\nexport const c = x;\n');
     write("src/connect/index.ts", "export const connectProbe = 1;\n");
     write("src/core/ports/directory.ts", 'import { connectProbe } from "../../connect";\nexport const d = connectProbe;\n');
+    // `R-A2`: the bare spelling is the same module as the prefixed one, so it must be refused in the core too.
+    write("src/core/ports/bare-builtin.ts", 'import { readFileSync } from "fs";\nexport const bare = readFileSync;\n');
+    // `R-A2`: a forbidden edge must not hide behind a line break.
+    write(
+      "src/core/modules/multiline.ts",
+      'import {\n  x,\n} from "../../adapters/mail/probe";\nexport const m = x;\n',
+    );
+    // `R-A2` negative control: a commented-out import is not an edge and must stay silent.
+    write("src/core/ports/commented.ts", '// import { nope } from "./nope";\nexport const c = 1;\n');
 
     const { violations } = analyze(root);
     const kinds = new Set(violations.map((violation) => violation.kind));
@@ -205,7 +276,24 @@ function selfTest() {
       console.error(`boundary self-test: the scanner missed ${missing.join(", ")}`);
       return 1;
     }
-    console.log(`boundary self-test: ${violations.length} injected violations across ${expected.length} kinds were reported`);
+    // Each spelling probe is only meaningful if it produced its own violation; a pass here would otherwise mean the new
+    // syntax was silently skipped rather than correctly classified.
+    const bareBuiltin = violations.some(
+      (violation) => violation.path === "src/core/ports/bare-builtin.ts" && violation.kind === "core-framework",
+    );
+    const multiline = violations.some(
+      (violation) => violation.path === "src/core/modules/multiline.ts" && violation.kind === "layer",
+    );
+    const commented = violations.some((violation) => violation.path === "src/core/ports/commented.ts");
+    if (!bareBuiltin || !multiline || commented) {
+      console.error(
+        `boundary self-test: bare-builtin=${bareBuiltin} multiline=${multiline} commented-out-edge=${commented}`,
+      );
+      return 1;
+    }
+    console.log(
+      `boundary self-test: ${violations.length} injected violations across ${expected.length} kinds were reported; bare builtin and multiline imports were classified, and a commented-out import was not`,
+    );
     return 0;
   } finally {
     rmSync(root, { recursive: true, force: true });

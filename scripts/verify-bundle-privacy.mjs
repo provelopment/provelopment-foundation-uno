@@ -88,6 +88,21 @@ export function operatorDestinations(config) {
   return [...found];
 }
 
+/**
+ * A finding's detail, with the detected value never included.
+ *
+ * A privacy gate that prints the private value it found turns its own diagnostic into a second disclosure — into a console,
+ * a CI log, a pasted report. Shape and length are enough for an operator to identify which declaration leaked, so the value
+ * itself is replaced by a stable, non-reversible fingerprint (`R-A2`).
+ */
+export function redact(value) {
+  let digest = 0;
+  for (let index = 0; index < value.length; index += 1) {
+    digest = (digest * 31 + value.charCodeAt(index)) >>> 0;
+  }
+  return `[redacted ${value.length} chars, fp ${digest.toString(16).padStart(8, "0")}]`;
+}
+
 /** Every finding one bundle set contains. */
 export function scanBundles(files, addresses, destinations = []) {
   const findings = [];
@@ -97,7 +112,9 @@ export function scanBundles(files, addresses, destinations = []) {
       if (text.includes(address)) findings.push({ rule: "private-address", file, detail: "declared private address" });
     }
     for (const destination of destinations) {
-      if (text.includes(destination)) findings.push({ rule: "operator-destination", file, detail: destination });
+      if (text.includes(destination)) {
+        findings.push({ rule: "operator-destination", file, detail: redact(destination) });
+      }
     }
     if (/UNO_[A-Z][A-Z0-9_]+/u.test(text)) {
       const names = [...new Set(text.match(/UNO_[A-Z][A-Z0-9_]+/gu) ?? [])].slice(0, 3).join(", ");
@@ -138,7 +155,12 @@ export function selfTest() {
       "utf8",
     );
     const findings = scanBundles([chunk], [sentinelAddress], [sentinelDestination]);
-    return [...new Set(findings.map((finding) => finding.rule))].sort();
+    // The proof is only complete if the diagnostic did not quote what it found (`R-A2`).
+    const leaked = findings.some((finding) => {
+      const detail = String(finding.detail ?? "");
+      return detail.includes(sentinelAddress) || detail.includes(sentinelDestination);
+    });
+    return { rules: [...new Set(findings.map((finding) => finding.rule))].sort(), leaked };
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -148,13 +170,18 @@ function main() {
   // `R-A2`: the detection proof runs first and needs neither a build nor a configuration.
   if (process.argv.includes("--self-test")) {
     const required = ["credential", "operator-destination", "private-address", "provider-key", "uno-env-name"];
-    const detected = selfTest();
+    const { rules: detected, leaked } = selfTest();
     console.log("verify-bundle-privacy --self-test");
     for (const rule of required) console.log(`  ${detected.includes(rule) ? "detected" : "MISSED"}  ${rule}`);
     const missed = required.filter((rule) => !detected.includes(rule));
+    if (leaked) {
+      console.log("  FAIL redaction: a diagnostic quoted the private value it detected");
+      process.exitCode = 1;
+      return;
+    }
     console.log(
       missed.length === 0
-        ? "  result: PASS (every rule detects a deterministic sentinel)"
+        ? "  result: PASS (every rule detects a deterministic sentinel, and no diagnostic quotes it)"
         : `  result: FAIL (${missed.join(", ")})`,
     );
     if (missed.length > 0) process.exitCode = 1;
@@ -190,8 +217,19 @@ function main() {
     process.exitCode = 1;
     return;
   }
-  const addresses = privateAddresses(config);
-  const destinations = operatorDestinations(config);
+  // `R-A2`: a deployment's private values arrive from two authorities — the committed configuration AND the environment.
+  // Only the configuration was read before, so a destination supplied as `UNO_CONTACT_WEBHOOK_URL` (or a mailbox supplied
+  // under any `UNO_*` name) could sit in a client chunk unreported. Only `UNO_*` names are inspected, and only a URL- or
+  // mailbox-shaped value becomes a needle, so nothing is invented and no credential is ever printed.
+  const envAddresses = [];
+  const envDestinations = [];
+  for (const [name, value] of Object.entries(process.env)) {
+    if (!name.startsWith("UNO_") || typeof value !== "string" || value.length < 8) continue;
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(value)) envAddresses.push(value);
+    else if (/^https?:\/\//u.test(value)) envDestinations.push(value);
+  }
+  const addresses = [...new Set([...privateAddresses(config), ...envAddresses])];
+  const destinations = [...new Set([...operatorDestinations(config), ...envDestinations])];
   const findings = scanBundles(files, addresses, destinations);
   console.log("verify-bundle-privacy");
   console.log(

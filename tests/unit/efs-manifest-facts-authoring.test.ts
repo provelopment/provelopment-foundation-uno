@@ -60,7 +60,7 @@ function accepted(input: unknown) {
 }
 
 /** One valid phone fact. */
-const PHONE = { ref: "main", value: "+41441234567" } as const;
+const PHONE = { ref: "main", value: "+41441234567", exposure: "internal" } as const;
 
 /** One deep manifest whose Page and representation carry facts. */
 function deepManifest() {
@@ -78,11 +78,11 @@ function deepManifest() {
                   {
                     id: "home",
                     route: ["home"],
-                    facts: { emails: [{ ref: "home", value: "home@example.com" }] },
+                    facts: { emails: [{ ref: "home", value: "home@example.com", exposure: "internal" }] },
                     representations: [
                       {
                         locale: "en-001",
-                        facts: { phones: [{ ref: "local", value: "+41441234570", extension: "12" }] },
+                        facts: { phones: [{ ref: "local", value: "+41441234570", extension: "12", exposure: "internal" }] },
                         sources: [{ kind: "markdown", path: "deployment/efs/content/home.en-001.md" }],
                       },
                     ],
@@ -100,7 +100,7 @@ function deepManifest() {
 describe("governed fact authoring", () => {
   it("accepts a fact bag at every one of the five ownership tiers", () => {
     const graph = accepted(
-      manifest({ facts: { phones: [PHONE] } }, { facts: { phones: [{ ref: "two", value: "+41441234568" }] } }),
+      manifest({ facts: { phones: [PHONE] } }, { facts: { phones: [{ ref: "two", value: "+41441234568", exposure: "internal" }] } }),
     );
     expect(graph.entities[0]?.facts?.phones?.[0]?.ref).toBe("main");
     expect(graph.entities[0]?.facets[0]?.facts?.phones?.[0]?.ref).toBe("two");
@@ -113,7 +113,7 @@ describe("governed fact authoring", () => {
   });
 
   it("keeps the accepted bag exactly as authored, deeply frozen", () => {
-    const graph = accepted(manifest({ facts: { phones: [PHONE], emails: [{ ref: "hello", value: "a@b.co" }] } }));
+    const graph = accepted(manifest({ facts: { phones: [PHONE], emails: [{ ref: "hello", value: "a@b.co", exposure: "internal" }] } }));
     const facts = graph.entities[0]?.facts;
     expect(facts?.phones).toEqual([{ ref: "main", value: "+41441234567", exposure: "internal" }]);
     expect(Object.isFrozen(facts)).toBe(true);
@@ -138,7 +138,7 @@ describe("governed fact authoring", () => {
       "fact:duplicate",
     );
     expectRefused(
-      manifest({ facts: { emails: [{ ref: "a", value: "Box@Example.com" }, { ref: "b", value: "box@example.com" }] } }),
+      manifest({ facts: { emails: [{ ref: "a", value: "Box@Example.com", exposure: "internal" }, { ref: "b", value: "box@example.com", exposure: "internal" }] } }),
       "fact:duplicate",
     );
     // A grant on a non-public fact is never silently downgraded.
@@ -153,6 +153,7 @@ describe("governed fact authoring", () => {
           phones: Array.from({ length: 9 }, (_unused, index) => ({
             ref: `line-${index}`,
             value: `+4144123456${index}`,
+            exposure: "internal",
           })),
         },
       }),
@@ -337,8 +338,8 @@ describe("governed fact authoring", () => {
         {
           id: ENTITY,
           facets: [
-            facet({ facts: { phones: [{ ref: "desk", value: "+41441111111" }] } }),
-            { ...secondBranch, facts: { phones: [{ ref: "desk", value: "+41442222222" }] } },
+            facet({ facts: { phones: [{ ref: "desk", value: "+41441111111", exposure: "internal" }] } }),
+            { ...secondBranch, facts: { phones: [{ ref: "desk", value: "+41442222222", exposure: "internal" }] } },
           ],
         },
       ],

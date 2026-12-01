@@ -46,7 +46,7 @@ const FACET_PATH = [...ENTITY_PATH, { level: "facet", id: "acme" }] as const;
 const SITE_PATH = [...FACET_PATH, { level: "site", id: SITE }] as const;
 
 /** One accepted phone declaration. */
-const PHONE = { ref: "main", value: "+41441234567" } as const;
+const PHONE = { ref: "main", value: "+41441234567", exposure: "internal" } as const;
 
 /** Assert a bag refusal with one closed literal, and prove the literal is in the closed vocabulary. */
 function expectBagRefusal(input: unknown, reason: UnoFactRefusal): void {
@@ -234,6 +234,7 @@ describe("the fact bag", () => {
       emails: Array.from({ length: 8 }, (_unused, index) => ({
         ref: `box-${index}`,
         value: `box${index}@example.com`,
+        exposure: "internal" as const,
       })),
       suppress: [`entity:${ENTITY}#main`],
     };
@@ -241,7 +242,7 @@ describe("the fact bag", () => {
   });
 
   it("keeps the exposure decision and the surface grant separate", () => {
-    // Internal is the default: a fact that says nothing publishes nothing anywhere.
+    // Exposure is stated, not defaulted: `PHONE` says `internal`, so it publishes nothing anywhere.
     const internal = readUnoFactBag({ phones: [PHONE] });
     expect(internal.accepted).toBe(true);
     if (!internal.accepted) return;
@@ -260,11 +261,21 @@ describe("the fact bag", () => {
     expect(granted.bag.phones?.[0]?.expose).toEqual(["publicContact"]);
   });
 
+  // §5/`R-A1`: exposure is authored, never inferred. A fact naming neither intent is refused, so no reader can call
+  // silence `internal` while another calls it `public`, and no future default change can publish a fact written without
+  // one. Both intents stay accepted, so the refusal is about *stating* one, not about which one.
+  it("refuses a fact that states no exposure instead of defaulting one", () => {
+    expectBagRefusal({ phones: [{ ref: "main", value: "+41441234567" }] }, "fact:missing-exposure");
+    expectBagRefusal({ emails: [{ ref: "box", value: "box@example.com" }] }, "fact:missing-exposure");
+    expect(readUnoFactBag({ phones: [PHONE] }).accepted).toBe(true);
+    expect(readUnoFactBag({ phones: [{ ...PHONE, exposure: "public" }] }).accepted).toBe(true);
+  });
+
   it("accepts two numbers that differ only by extension", () => {
     const result = readUnoFactBag({
       phones: [
-        { ref: "switch", value: "+41441234567" },
-        { ref: "desk", value: "+41441234567", extension: "123" },
+        { ref: "switch", value: "+41441234567", exposure: "internal" },
+        { ref: "desk", value: "+41441234567", extension: "123", exposure: "internal" },
       ],
     });
     expect(result.accepted).toBe(true);
@@ -305,11 +316,13 @@ describe("the fact bag", () => {
     const tooMany = Array.from({ length: 9 }, (_unused, index) => ({
       ref: `line-${index}`,
       value: `+4144123456${index}`,
+      exposure: "internal" as const,
     }));
     expectBagRefusal({ phones: tooMany }, "fact:too-many-facts");
     const nineEmails = Array.from({ length: 9 }, (_unused, index) => ({
       ref: `box-${index}`,
       value: `box${index}@example.com`,
+      exposure: "internal" as const,
     }));
     expectBagRefusal({ emails: nineEmails }, "fact:too-many-facts");
   });
@@ -351,9 +364,9 @@ describe("the fact bag", () => {
 
   it("refuses a duplicate ref, a conflicting duplicate fact and a malformed suppression", () => {
     expectBagRefusal({ phones: [PHONE, { ...PHONE, value: "+41449999999" }] }, "fact:duplicate");
-    expectBagRefusal({ phones: [PHONE, { ref: "other", value: PHONE.value }] }, "fact:conflicting");
+    expectBagRefusal({ phones: [PHONE, { ref: "other", value: PHONE.value, exposure: "internal" }] }, "fact:conflicting");
     expectBagRefusal(
-      { emails: [{ ref: "a", value: "Box@Example.com" }, { ref: "b", value: "box@example.com" }] },
+      { emails: [{ ref: "a", value: "Box@Example.com", exposure: "internal" }, { ref: "b", value: "box@example.com", exposure: "internal" }] },
       "fact:conflicting",
     );
     expectBagRefusal({ suppress: [`entity:${ENTITY}#main`, `entity:${ENTITY}#main`] }, "fact:duplicate");
@@ -386,7 +399,7 @@ describe("additive fact resolution", () => {
     const facts = resolved([
       { level: "entity", id: ENTITY, facts: { phones: [PHONE] } },
       { level: "facet", id: "acme" },
-      { level: "site", id: SITE, facts: { phones: [{ ref: "reception", value: "+41449999999" }] } },
+      { level: "site", id: SITE, facts: { phones: [{ ref: "reception", value: "+41449999999", exposure: "internal" }] } },
     ]);
     expect(facts.phones.map((fact) => fact.id)).toEqual([
       `entity:${ENTITY}#main`,
@@ -402,7 +415,7 @@ describe("additive fact resolution", () => {
       {
         level: "entity",
         id: ENTITY,
-        facts: { phones: [{ ref: "switch", value: "+41441111111" }, { ref: "main", value: PHONE.value }] },
+        facts: { phones: [{ ref: "switch", value: "+41441111111", exposure: "internal" }, { ref: "main", value: PHONE.value, exposure: "internal" }] },
       },
       { level: "facet", id: "acme" },
       { level: "site", id: SITE, facts: { suppress: [`entity:${ENTITY}#switch`] } },
@@ -447,11 +460,11 @@ describe("additive fact resolution", () => {
 
   it("resolves all five levels and keeps the page and representation facts distinct", () => {
     const facts = resolved([
-      { level: "entity", id: ENTITY, facts: { emails: [{ ref: "main", value: "a@example.com" }] } },
-      { level: "facet", id: "acme", facts: { emails: [{ ref: "main", value: "b@example.com" }] } },
-      { level: "site", id: SITE, facts: { emails: [{ ref: "main", value: "c@example.com" }] } },
-      { level: "page", id: "contact", facts: { emails: [{ ref: "main", value: "d@example.com" }] } },
-      { level: "representation", id: "en-001", facts: { emails: [{ ref: "main", value: "e@example.com" }] } },
+      { level: "entity", id: ENTITY, facts: { emails: [{ ref: "main", value: "a@example.com", exposure: "internal" }] } },
+      { level: "facet", id: "acme", facts: { emails: [{ ref: "main", value: "b@example.com", exposure: "internal" }] } },
+      { level: "site", id: SITE, facts: { emails: [{ ref: "main", value: "c@example.com", exposure: "internal" }] } },
+      { level: "page", id: "contact", facts: { emails: [{ ref: "main", value: "d@example.com", exposure: "internal" }] } },
+      { level: "representation", id: "en-001", facts: { emails: [{ ref: "main", value: "e@example.com", exposure: "internal" }] } },
     ]);
     expect(facts.emails.map((fact) => fact.id)).toEqual([
       `entity:${ENTITY}#main`,
@@ -557,6 +570,7 @@ describe("additive fact resolution", () => {
     const eight = Array.from({ length: 8 }, (_unused, index) => ({
       ref: `line-${index}`,
       value: `+4144123456${index}`,
+      exposure: "internal" as const,
     }));
     expect(resolved([{ level: "entity", id: ENTITY, facts: { phones: eight } }]).phones).toHaveLength(8);
     // Eight inherited plus one local is nine effective facts, which the contract refuses.
@@ -564,7 +578,7 @@ describe("additive fact resolution", () => {
       [
         { level: "entity", id: ENTITY, facts: { phones: eight } },
         { level: "facet", id: "acme" },
-        { level: "site", id: SITE, facts: { phones: [{ ref: "extra", value: "+41440000000" }] } },
+        { level: "site", id: SITE, facts: { phones: [{ ref: "extra", value: "+41440000000", exposure: "internal" }] } },
       ],
       "fact:too-many-facts",
     );
@@ -578,7 +592,7 @@ describe("additive fact resolution", () => {
           id: SITE,
           facts: {
             suppress: [`entity:${ENTITY}#line-0`],
-            phones: [{ ref: "extra", value: "+41440000000" }],
+            phones: [{ ref: "extra", value: "+41440000000", exposure: "internal" }],
           },
         },
       ]).phones,
@@ -589,7 +603,7 @@ describe("additive fact resolution", () => {
     const ancestry = [
       { level: "entity", id: ENTITY, facts: { phones: [PHONE] } },
       { level: "facet", id: "acme" },
-      { level: "site", id: SITE, facts: { emails: [{ ref: "main", value: "a@example.com" }] } },
+      { level: "site", id: SITE, facts: { emails: [{ ref: "main", value: "a@example.com", exposure: "internal" }] } },
     ];
     const first = resolved(ancestry);
     const second = resolved(ancestry);
@@ -656,8 +670,8 @@ describe("the value projection", () => {
         level: "facet",
         id: "acme",
         facts: {
-          phones: [{ ref: "second", value: "+41449999999" }],
-          emails: [{ ref: "main", value: "a@example.com" }],
+          phones: [{ ref: "second", value: "+41449999999", exposure: "internal" }],
+          emails: [{ ref: "main", value: "a@example.com", exposure: "internal" }],
         },
       },
     ]);

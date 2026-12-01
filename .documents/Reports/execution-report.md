@@ -1916,3 +1916,87 @@ Ubuntu/Windows CI at this exact head, and live HTTPS verification at `https://un
 **OFF**; no provider was activated, no message was transmitted, and no credential, DNS record or infrastructure change was
 made.
 
+
+---
+
+## R-A1–R-A4 completion pass
+
+**Base candidate:** `7171802c6ced6860319762eea32ece007d788b44`.
+**Artifact digest (this tree):** `aece380cd9d4e0ff43b5c50290819bef9eab8392de963855c328a9113e7ca39c`.
+
+### Residual R-A1 — explicit authored exposure (§5)
+
+BLUEPRINT §5 requires every locally authored fact to carry an **explicit** `exposure: "public" | "internal"`. The reader
+had accepted omission and silently defaulted to `internal`, which is not an authored declaration: one reader could call
+silence "internal" while another read it as "public", and any future default change would publish a fact whose author
+stated no intent.
+
+- `readPhoneFact`/`readEmailFact` now refuse omission with the new closed reason `fact:missing-exposure`, added to
+  `FACT_REFUSAL_REASONS` so it is enumerable and documented.
+- The **shipped** `deployment/efs/manifest.json` already declared `exposure` on both facts, so nothing published changes.
+- **No migration can expose a private fact.** The scalar compatibility bridge still maps `public: true` **without** an
+  `expose` grant to `exposure: "public"` with no surface, which is inert (eligibility needs `expose`), and `public` absent
+  to `internal`. The bridge is unchanged, and the existing proof that an unexposed fact is distinguishable from no fact at
+  all still passes.
+- Proof: `efs-property-facts.test.ts` gains "refuses a fact that states no exposure instead of defaulting one", asserting
+  the refusal for both channels **and** that both intents remain accepted.
+
+### Residual R-A2 — whole-tree dependency verification
+
+- **Bare Node builtins** are now classified. `node:fs` and `fs` are the same module; only the prefixed form was recognised,
+  so a framework-free-core file could reach the filesystem as a "harmless bare specifier". `NODE_BUILTINS` covers the whole
+  stable surface, including subpaths (`node:fs/promises`).
+- **Comments are stripped before scanning**, so a commented-out import is not an edge and a block comment cannot swallow
+  the real import after it. Only whole-line `//` comments are removed, so a URL inside a string is never mistaken for one.
+- **Mutation-sensitive evidence.** The self-test now injects **11 violations across 6 kinds** (was 9), and additionally
+  asserts three spelling probes individually: a bare-builtin import in core is classified, a **multiline** import across a
+  line break still resolves to a forbidden layer, and a **commented-out** import produces **no** edge. A silent spelling gap
+  now fails the probe rather than passing it.
+
+### Residual R-A2 — client-bundle privacy
+
+- **Environment-backed private authorities.** The gate read only the committed configuration, so a destination supplied as
+  `UNO_CONTACT_WEBHOOK_URL` — or a mailbox under any `UNO_*` name — could sit in a client chunk unreported. `UNO_*` values
+  that are URL- or mailbox-shaped are now needles too; nothing is invented and no credential is used as a needle.
+- **Redacted diagnostics.** An `operator-destination` finding previously printed the destination it found, turning the
+  diagnostic into a second disclosure. `redact()` replaces the value with its length and a stable non-reversible fingerprint.
+- The sentinel self-test now also asserts that **no diagnostic quotes the detected value**, and the fail-closed refusal for a
+  missing or malformed configuration is preserved.
+
+### Analytics, enablement and branding confinement
+
+No dedicated gate script exists; the assurances are covered by gates that pass at this candidate: `verify-u06-distribution`
+asserts *analytics is OFF by default: no beacon is rendered* and *the collector accepts nothing*, and
+`uno-architecture-graph` reports `client modules: 2` with no client/server leak, so no analytics or branding module reaches
+client bytes. No deficiency was demonstrated, so no speculative redesign was made.
+
+### Verification executed at this candidate
+
+| Gate | Result |
+| --- | --- |
+| `tsc --noEmit` / `eslint .` | 0 / 0 |
+| Unit suite (`tests/unit`, `.temp` excluded) | **71 files, 1890 tests, 0 failed** |
+| `test:architecture` | 47/47 |
+| `test:boundaries` (+`--self-test`) | 168 files, **482 edges, 0 violations**; self-test 11 violations / 6 kinds |
+| `test:architecture:graph` | 169 modules, 463 edges, PASS; 13/13 contract tests |
+| `build` | exit 0 |
+| `test:bundle:privacy` | 17 client files, PASS; 5/5 rules on sentinels, no diagnostic quotes a value |
+| `test:distribution` | **216 passed, 0 failed**, reproducible digest `aece380c…` |
+| `test:seo` `test:locale` `test:presentation` `test:actions` `test:media` `test:contact:states` `test:providers` `test:docs` | all exit 0 |
+| `uno-brand-copy` `r1-provider-contract` `u05-integration-wiring` `u05-lifecycle-contract` `u04-22-module-consent` `u03-multisite-contract` `u03-fixture-transaction` `verify-vercel-readiness` `u04-json-slice` `node26-security-floor` `u04-security-exception` | all exit 0 |
+
+### Historical versus current evidence
+
+- `u07-live` and `u08-live` are evidence for **their own** candidate (`179da66`) only. They are preserved unmodified and
+  are **not** evidence for this candidate. There is no U08 stage: the canonical PLAN terminates at U07.
+- The root `/` informational demonstration is a **non-indexed** surface inside a protected route group. Non-indexability is
+  **not** access protection and is not claimed as such. The three authored `en-001` starter Pages (Home, About,
+  Components) are unchanged and no publication change was made.
+
+### Genuine limitations of this pass
+
+Not executed here, and therefore not claimed: the server- and browser-dependent hosted steps (`test:http`,
+`verify-u03-http`, `verify-u03-published-http`, `verify-u03-multisite-http`, `verify-u04-json-slice`,
+`verify-u04-22-module-consent`, `verify-vercel-readiness`, `test:contact`, `test:extension`, `pnpm audit`), confirmation of
+hosted Ubuntu/Windows results at this head, and the fresh 320/390/768/1280 browser evidence set. Delivery remains **OFF**; no
+provider was activated, no enquiry transmitted, and no credential, DNS record or infrastructure change was made.

@@ -216,7 +216,7 @@ describe("five-level governed public contact", () => {
       entity: {
         facts: {
           phones: [PUBLIC_PHONE("reception", "+41441111111"), { ref: "internal", value: secret, exposure: "internal" }],
-          emails: [PUBLIC_EMAIL("hello", "hello@example.com"), { ref: "hidden", value: "private@example.com" }],
+          emails: [PUBLIC_EMAIL("hello", "hello@example.com"), { ref: "hidden", value: "private@example.com", exposure: "internal" }],
         },
       },
     });
