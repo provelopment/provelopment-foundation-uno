@@ -1010,6 +1010,36 @@ async function runAnalytics(browser, report, env, receiver) {
       forwarded[baseline]?.body ?? "none",
     );
     report.check("U05_ANALYTICS no cookie is set by measurement", (await page.evaluate(() => document.cookie)) === "");
+
+    // `F6.10`: the refusals, driven against the real route with the opt-in in place. Every one of these is a status code and nothing else:
+    // the product answers no detail about the caller and forwards nothing, so the receiver's count stays where the one Page view left it.
+    const after = (await stats(receiver.port)).analytics.length;
+    const post = (body, mediaType = "application/json", method = "POST") =>
+      fetch(`${server.base}/api/analytics`, {
+        method,
+        headers: { "content-type": mediaType },
+        body: method === "POST" ? body : undefined,
+      });
+    const refused = [
+      ["an unknown event", await post(JSON.stringify({ event: "click", path: PAGE_PATH })), 400],
+      ["an event carrying an identifier", await post(JSON.stringify({ event: "page-view", path: PAGE_PATH, id: "abc" })), 400],
+      ["a path that is not a Path", await post(JSON.stringify({ event: "page-view", path: "https://elsewhere.test" })), 400],
+      ["a body that is not JSON", await post("{", "application/json"), 400],
+      ["a media type the route does not read", await post("{}", "text/plain"), 415],
+      ["a method that is not POST", await post("", "application/json", "GET"), 405],
+    ];
+    for (const [label, response, expected] of refused) {
+      report.check(
+        `U05_ANALYTICS an unauthorised collection refuses ${label} with ${expected}`,
+        response.status === expected,
+        String(response.status),
+      );
+    }
+    report.check(
+      "U05_ANALYTICS no refusal forwards anything to the operator's endpoint",
+      (await stats(receiver.port)).analytics.length === after,
+      String((await stats(receiver.port)).analytics.length),
+    );
   } finally {
     await context.close();
     server.stop();

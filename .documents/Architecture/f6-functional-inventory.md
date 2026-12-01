@@ -231,19 +231,27 @@ pnpm test:bootstrap        # licence and repository truthfulness (19 + verify-bo
 pnpm test:architecture     # inward dependencies, confined readers (47)
 pnpm test:boundaries       # resolved import edges and cycles, with its self-test
 pnpm test:extension        # a synthetic module registers, renders, disables, is removed (26)
-pnpm lint && pnpm typecheck && pnpm test      # unit suites, 71 files
+pnpm lint && pnpm typecheck && pnpm test      # unit suites, 1877 across 71 files
 pnpm build && node scripts/verify-u03-trace.mjs --expect committed
 pnpm test:providers        # 113   pnpm test:actions  # 52   pnpm test:media  # 65
 pnpm test:seo              # 75    pnpm test:locale   # 78   pnpm test:presentation  # 272
-pnpm test:contact          # 38    pnpm test:contact:states  # 72
+pnpm test:contact          # 38    pnpm test:contact:states  # 79
 pnpm test:http             # 109   node scripts/verify-u03-http.mjs  # 135
-node scripts/verify-u03-published-http.mjs    # 1406
+node scripts/verify-u03-published-http.mjs    # 1407
 node scripts/verify-u03-multisite-http.mjs    # 183
-node scripts/verify-u04-json-slice.mjs        # 481
+node scripts/verify-u04-json-slice.mjs        # 482
 node scripts/verify-u04-22-module-consent.mjs # 998
 node --test tests/deployment/u04-family-closure.test.mjs   # 18
 pnpm test:distribution     # 216 across two clean rooms
 ```
+
+**The result at the published candidate.** Every step above is green on this tree, and the hosted pipeline (`Uno Bootstrap Verify`) is green on
+`ubuntu-24.04` and `windows-2025` at the published head. The separate dependency-advisory guard reached its step on both hosts and **refused**,
+because the registry published a **new** critical advisory — `GHSA-ghv9-86vm-4v8m` against `cross-spawn`, a dev-only transitive dependency of
+`eslint`, at the version this tree already pins (`7.0.6`) — and reports `registry repair available: false`. The production-only audit is clean, the
+advisory is not reachable from shipped code, and no waiver exists. That is an external condition rather than a gap in this increment, and it is
+recorded here unresolved: the remedy is an upstream release or an Owner-approved waiver, neither of which is an engineering decision.
+
 
 
 
