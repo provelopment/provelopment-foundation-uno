@@ -129,6 +129,11 @@ jobs:
       - name: Architecture boundaries
         run: pnpm test:architecture
 
+      - name: Whole-tree architecture graph
+        # `A1.2`: the net underneath the curated rules — every authored module, every resolved edge, every cycle, and the client/server split.
+        run: pnpm test:architecture:graph
+        shell: bash
+
       - name: Resolved dependency boundaries and module extensibility
         run: pnpm test:boundaries
         shell: bash
