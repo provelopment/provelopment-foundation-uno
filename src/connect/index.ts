@@ -4,7 +4,8 @@
  * PROVENANCE. This directory is adapted from the Owner-owned Connect module reached through the Foundation
  * reference (`modules/connect/src`), incorporated into Foundation Uno under Uno's main Apache-2.0 licence by
  * Owner direction of 2026-11-28. Attribution is retained and third-party notices are unchanged; see
- * `src/connect/PROVENANCE.md` and `NOTICE.md`.
+ * `src/connect/PROVENANCE.md`, and the `NOTICE.md` that `scripts/package-release.mjs` generates into every
+ * distribution this product builds.
  *
  * WHAT THIS MODULE IS. Two things, both pure: nominal identity brands (`./identifier`) and the public-contact
  * projection (`./public-contact`). It owns the rule that decides whether one Site may publish one of its own

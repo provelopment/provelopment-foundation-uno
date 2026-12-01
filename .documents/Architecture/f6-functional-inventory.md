@@ -214,6 +214,11 @@ contract. Rows 8–10 above now say this, and nothing in the implementation was 
 | Media localization (`F6.13`) | The carousel's role description became a catalogue key, and its position is now formatted on the server by the product's single rule, which replaces **every** occurrence of a repeated placeholder rather than the first | `uno-interaction-island` 7; `uno-dictionary` (formatter); `verify-f4-locale` 79 |
 | Wire compatibility (`F6.14`) | An operator may name `foundation-v1`, which sends the approved fields at the top level and carries provenance, attempt and canonical address as headers; `uno-v1` stays the default, and an unspoken format refuses the configuration rather than falling back | `u05-contact-delivery` 30 |
 | Analytics lifecycle (`F6.14`) | The collector runs the contact endpoint's chain — media type, proven origin, burst, in-flight ceiling, one streamed bounded read — and then a **publication and opt-in** check, so an unpublished or non-opted-in Path is refused; the collector declares its own bounds through the one limiter implementation | `verify-u05-enabled-states` 83 |
+| Foundation wire semantics (`A1.1`) | `foundation-v1` carries the body-level `id`/`locale`/`submittedAt`/`origin` the receiver files by, derived only from proved facts (one attempt id, the served representation, the server's own instant, the canonical origin); `uno-v1` is unchanged byte for byte | `u05-contact-delivery` 32 |
+| Branding delivery (`A1.1`) | One read, one proof, one delivery: the bytes validated are the bytes served, the zone itself is refused when it is a link, and the whole document is scanned rather than a window | `uno-brand-asset` 15 |
+| Whole-tree architecture (`A1.2`) | Every authored module and every resolved edge — direction, kernel purity, cycles, client/server separation, ports, framework edge, resolution — with the gate mutation-tested | `uno-architecture-graph` 13; 168 modules / 462 edges |
+| Client-bundle privacy (`A1.3`) | The one privacy proof that reads what a browser downloads: no environment name, credential, declared private address or operator destination in the built client bundle | `a1-bundle-privacy` 5; 17 chunk files scanned |
+
 
 
 **Zone, ownership and sharing, stated once.** `public/brand/` is the **zone**: one public directory of artwork, and the only one this product
@@ -228,6 +233,35 @@ about the **reference** it makes and never about the file's presence.
 no owner made. They are recorded as *not applicable* rather than as deficiencies. The reverse distinction matters too: a **genuine reference
 requirement** that this product had not met — the four `actions` destination forms, the footer and icon slots, the business graph, the
 withheld localized place — is a gap and is closed above.
+
+## 11. The security, privacy and licensing baseline (`A1.3`)
+
+The implementation was read, not assumed. What it does, and the evidence for it:
+
+| Property | What the code does | Evidence |
+| --- | --- | --- |
+| Request authorization | One pure module decides trust, host and origin for every write path; a request that cannot prove the host it arrived on is refused | `uno-request-integrity`, `verify-u05-request-integrity` 38 |
+| Bounded resources | One streamed read with a byte ceiling and a deadline on both write paths; a declared length over the bound is refused unread | `u05-contact-delivery` 32, `verify-u05-enabled-states` 83 |
+| Abuse protection | One token bucket per caller and one in-flight ceiling per process, each declaring its own bounds, both stating their `process` scope honestly | `uno-contact-abuse-limits`, `uno-contact-delivery-policy` |
+| Destination validation | Public HTTPS only, no credential in the URL, no port, no IP literal, allowlist required, private/loopback/link-local refused lexically and after resolution | `uno-public-destination`, `u05-contact-delivery` |
+| DNS pinning and TLS | The address that is checked is the address that is dialled: one pinned connector, no redirect followed, the certificate checked against the pinned host | `uno-pinned-https-transport` |
+| Idempotency and truthful outcomes | One attempt per submission, an opaque attempt id, and one closed outcome vocabulary the visitor is told | `u05-contact-delivery` 32 |
+| Secret isolation | Secrets are read from the environment inside the adapter that uses them, never at import time, never rendered, never in a client bundle | `verify-bundle-privacy`, `verify-u05-request-integrity` |
+| Internal facts and private recipients | The public projection refuses to describe an internal fact; the distribution ships no real address at all | `verify-u03-published-http` 1407, `uno-business-projection` |
+| Connect provenance | Owner direction of 2026-11-28, the pinned reference commit and the exact adapted contracts | `src/connect/PROVENANCE.md`, generated `NOTICE.md` |
+| Dependency licensing | Every runtime dependency listed with its own licence in the generated notice; the full graph audited unfiltered | `verify-u06-distribution`, `pnpm audit` 431 dependencies → 0 findings |
+| Branding rights | No third-party mark ships; artwork is operator-owned and the reader refuses anything it cannot prove | `uno-brand-asset` 15, `NOTICE.md` |
+
+**Dependency posture, unfiltered.** `pnpm audit` over all 431 dependencies reports zero findings at every severity, the production graph (93
+dependencies) is clean, the workspace declares no advisory waiver, and the `cross-spawn` remediation of `F6.12` is the pinned published fix rather
+than a suppression. `scripts/verify-u04-security-exception.mjs` refuses a waiver, an ignored CVE, an ignored package or a dirty audit, so the
+posture is enforced rather than described.
+
+**The one privacy proof that reads a download.** Every other privacy gate reads what a server renders. `scripts/verify-bundle-privacy.mjs` reads
+the built client bundle — 17 chunk files — and refuses an `UNO_*` environment name, a credential shape, a private address the deployment declares,
+and any operator destination other than the public canonical base. It is mutation-tested, and it runs in the hosted baseline immediately after the
+production build.
+
 
 ## 9. Re-running every claim
 

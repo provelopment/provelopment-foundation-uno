@@ -177,6 +177,11 @@ jobs:
         run: node scripts/verify-u03-trace.mjs --expect committed
         shell: bash
 
+      # `A1.3`: every other privacy proof reads what a server renders; this one reads what a browser downloads.
+      - name: Client-bundle privacy (committed build)
+        run: pnpm test:bundle:privacy
+        shell: bash
+
       # Blocking function-input contract gate (U07). The trace gate above proves the payload is *bounded*; this one proves every
       # consuming bundle physically *carries* the declarations and authored sources it reads at request time. A platform packages each
       # route separately, and a declaration read through a computed path is present in this checkout and absent from a packaged function;
