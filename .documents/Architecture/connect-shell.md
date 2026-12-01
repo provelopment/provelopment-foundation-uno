@@ -18,7 +18,7 @@ the facts are `src/config/uno-shell-facts.ts` and `src/config/uno-public-locatio
 | `primaryAction` | one Page id | A destination placed in the header, independent of the navigation. |
 | `navigation` | ordered Page ids, optional `ariaLabel` | What the bar or rail lists. |
 | `footer` | `navigation`, `legal`, `contact` sets | Named footer regions, each from the dictionary unless authored. |
-| `branding` | `header`, `icon` (zone `brand`) | Artwork inside `public/brand/` only. |
+| `branding` | `header`, `footer`, `icon` (zone `brand`) | Artwork inside `public/brand/` only. Only the `header` mark is composed today; see Branding. |
 | `business` | classification, timeZone, hours, exceptional, social | Facts the owner states. Never inferred. |
 
 One budget bounds the file: `labelEntries` (4096 total, shared by header and footer). There is no
@@ -86,6 +86,15 @@ files and oversized names are all refused (`tests/unit/uno-brand-asset.test.ts`)
 
 The mark is `alt=""` together with `aria-hidden="true"`, because the Site's name labels the same link
 beside it; announcing it twice would be the defect.
+
+**Only the header slot is composed.** The contract validates three independent slots — `header`,
+`footer`, `icon` — and each may be declared alone. Today the document composes the `header` mark and
+nothing else: a declared `footer` mark renders no footer artwork, and a declared `icon` does not become
+the document icon, which is still the static `src/app/icon.svg` the App Router serves by file
+convention. Nothing is invented in their place, so a Site that declares only those two slots still
+renders correctly: the declarations are accepted and inert, never refused. Composing them is a
+presentation change with its own metadata and footer-layout consequences, and it is recorded here as a
+limitation rather than described as working behaviour.
 
 ## Business information
 

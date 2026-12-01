@@ -283,7 +283,7 @@ const PHASE_C_REQUIRED = Object.freeze([
   "seen.cards.uniqueIds",
   // `UNO-WO-080 / R01`: the served outline is now nine `h2` and ten `h3`, because the steps, FAQ and columns families
   // carry genuine level-3 item headings; the count stays an exact expectation rather than a lower bound.
-  String.raw`(familyHtml.match(/<h3[\s>]/giu) ?? []).length === 8 + FAQ_EXPECTED.items.length`,
+  String.raw`(authoredMain.match(/<h3[\s>]/giu) ?? []).length === 8 + FAQ_EXPECTED.items.length`,
   // `UNO-WO-071 / R01`: the authored plain-text lede — labels plus the executable predicates behind them.
   'lede: "Synthetic cards explain the choices.",',
   'lede: "Synthetic features describe the work.",',
@@ -1372,7 +1372,7 @@ describe("verify-u04-22-module-consent — hermetic guard", () => {
       ['outlineOk(featuresRegion, "features", "Synthetic features", 3)', "true"],
       ['region.indexOf("<h2") < region.indexOf("<h3")', "true"],
       ["new Set(allIds).size === allIds.length", "true"],
-      [String.raw`(familyHtml.match(/<h3[\s>]/giu) ?? []).length === 8 + FAQ_EXPECTED.items.length`, "true"],
+      [String.raw`(authoredMain.match(/<h3[\s>]/giu) ?? []).length === 8 + FAQ_EXPECTED.items.length`, "true"],
       // The Chromium item-outline predicates.
       ["family.headingIsFirst", "true"],
       ["seen.cards.h2 === 1 && seen.cards.h3 === 2", "true"],
@@ -1682,7 +1682,7 @@ describe("the hosted durable-family labels are connected to real predicates", ()
     "DURABLE_FAMILY_MEDIA ${path} is a real 404",
     'response.status === 404 && response.headers.get("location") === null && body.length === 0',
     "DURABLE_FAMILY_BROWSER the real browser proof executed its durable family cases",
-    'browserProof.passes.some((name) => name.startsWith("DURABLE_FAMILY_BROWSER"))',
+    'browserProof.passes.includes(`DURABLE_FAMILY_BROWSER /en-001/components @ ${mode} renders no authored form control`)',
     "DURABLE_FAMILY_RESTORE ${relativePath} is byte-identical after the fixture run",
     "DURABLE_FAMILY_RESTORE the three-Page graph is unchanged after the fixture run",
     "declarationDriftAfter(ROOT, DECLARATION_BASELINE)",
@@ -1749,7 +1749,7 @@ describe("the hosted durable-family labels are connected to real predicates", ()
       ['outcome.status === "refused" && outcome.reason === reason', "outcome.status !== undefined"],
       ['createHash("sha256").update(bytes).digest("hex") === DURABLE_PLATE_SHA256', "true"],
       ['response.status === 404 && response.headers.get("location") === null && body.length === 0', "true"],
-      ['browserProof.passes.some((name) => name.startsWith("DURABLE_FAMILY_BROWSER"))', "true"],
+      ['browserProof.passes.includes(`DURABLE_FAMILY_BROWSER /en-001/components @ ${mode} renders no authored form control`)', "true"],
       ["observed.imageCount === 3", "observed.imageCount > 0"],
       ["observed.forms === 0", "observed.forms >= 0"],
       ["record.foreignRequests.length === 0", "record.foreignRequests.length >= 0"],

@@ -1690,7 +1690,12 @@ async function main() {
   }
 
   const plateBytes = readFileSync(resolve(ROOT, PLATE_PATH));
-  const sources = await buildFixtureSources();
+  // Both transaction phases publish German-default Sites. A missing dictionary must refuse,
+  // not silently substitute English; install the fixture's catalogue just like its Page sources.
+  const sources = [...await buildFixtureSources(), {
+    path: "deployment/i18n/de-de.json",
+    bytes: readFileSync(resolve(ROOT, "tests/fixtures/u03-multisite-de-de.json")),
+  }];
   const buildBytes = (config) => `${JSON.stringify(config, null, 2)}\n`;
   const declarations = [
     { path: MANIFEST_PATH, digest: DECLARATION_BASELINE.get(MANIFEST_PATH) },
@@ -1765,6 +1770,22 @@ async function main() {
     check(
       "G01 the two shared-Host Sites are genuinely different documents",
       routing.corpHome !== undefined && routing.docsHome !== undefined && routing.corpHome.body !== routing.docsHome.body,
+    );
+    // `F5`: branding belongs to the Site that declared it. None of the three fixture Sites declares a presentation at all, so
+    // not one of them may render the committed Site's declared mark, reach into the one brand directory, or borrow another
+    // owner's name — each falls back to its own wordmark, and a Site's own declaration is proved on the committed head by
+    // `verify-f5-presentation.mjs`. This is the served counterpart to the resolver's confinement test.
+    const brandMarkCount = (body) => (body.match(/<img\b[^>]*src="\/brand\/[^"]*"/gu) ?? []).length;
+    check(
+      "G01 no Site renders brand artwork, or borrows a name, that another Site declared",
+      [routing.corpHome, routing.docsHome, routing.svcHome].every(
+        (page) =>
+          page.status === 200 &&
+          brandMarkCount(page.body) === 0 &&
+          !page.body.includes('src="/brand/') &&
+          !page.body.includes("uno-logo.svg"),
+      ),
+      JSON.stringify([routing.corpHome, routing.docsHome, routing.svcHome].map((page) => brandMarkCount(page.body))),
     );
     check("G03 the declared address alias is recorded truthfully", true, `status ${String(discovery.addressAliasStatus)}`);
     check("G04 the owned media length is the committed plate length", hostile.uniqueMediaBytes === plateBytes.length);

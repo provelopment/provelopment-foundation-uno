@@ -467,7 +467,7 @@ const SAMPLE_ORIGIN = "https://uno-starter.example";
  * WHAT IT DOES NOT PROVE. It never configures a real provider, never sends a real submission to a third party and never
  * activates analytics: the configured-provider paths are proven with an injected transport in the unit suite.
  */
-async function checkContactEndpoints(base) {
+async function checkContactEndpoints(base, pages) {
   /** One JSON POST with the declared content type. */
   const postJson = (pathname, payload, headers = {}) => fetch(`${base}${pathname}`, {
     method: "POST",
@@ -578,26 +578,61 @@ async function checkContactEndpoints(base) {
       limited[statuses.lastIndexOf(429)]?.headers.get("retry-after") !== null,
     JSON.stringify(statuses));
 
-  // --- Property boundary: no contact fact and no contact transport may reach a served document -------------
-  const served = [];
-  for (const pathname of ["/en-001", "/en-001/about", "/en-001/components"]) {
-    const response = await request(`${base}${pathname}`);
-    served.push({ pathname, body: response.body });
+  // Parse the server's actual response with scripts and subrequests disabled. Check all controls,
+  // not just forms in main: a misplaced delivery form must not pass as shell presentation.
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch();
+  try {
+    const tab = await browser.newPage({ javaScriptEnabled: false });
+    await tab.route("**/*", (route) => route.abort());
+    for (const { pathname } of pages) {
+      const response = await request(`${base}${pathname}`);
+      const committed = pages === COMMITTED_PAGES;
+      await tab.setContent(response.body);
+      const issues = await tab.evaluate(({ pathname, committed, locales }) => {
+        const [, current, ...segments] = pathname.split("/");
+        const suffix = segments.length ? `/${segments.join("/")}` : "";
+        const controls = new Set(document.querySelectorAll("form,input,select,textarea,button,[form]"));
+        const errors = [];
+        for (const [kind, region, choices] of [
+          ["language", "header", locales.filter((locale) => locale !== current)],
+          ["theme", "header", ["light", "dark", "auto"]],
+          ["layout", "footer", ["narrow", "wide"]],
+        ]) {
+          for (const form of document.querySelectorAll(`${region} form.uno-${kind}__form`)) {
+            const button = form.firstElementChild;
+            if (form.getAttribute("method") !== "post" || !choices.some((v) => form.getAttribute("action") === `/uno-${kind}/${v}${suffix}`)
+              || form.elements.length !== 1 || form.children.length !== 1 || !button?.matches('button[type="submit"]')
+              || button.form !== form || !button.textContent.trim() || button.matches('[name],[form],[formaction],[formmethod],[formtarget]')) continue;
+            controls.delete(form);
+            controls.delete(button);
+          }
+        }
+        if (committed && pathname === "/en-001") {
+          const enquiry = document.querySelector("main #home-enquiry");
+          for (const selector of ["input#home-enquiry-name[readonly]", "input#home-enquiry-email[readonly]", "input#home-enquiry-subject[readonly]", "textarea#home-enquiry-message[readonly]", 'button[type="button"][disabled]']) {
+            const field = enquiry?.querySelector(selector);
+            if (field && field.form === null && !field.hasAttribute("form")) controls.delete(field);
+            else errors.push(`missing inert ${selector}`);
+          }
+        }
+        if (controls.size) errors.push(`unexpected controls: ${[...controls].map((e) => e.tagName)}`);
+        const contactLinks = [...document.links].filter((link) => /^(tel|mailto):$/i.test(link.protocol));
+        for (const destination of ["tel:+41441234567", "mailto:hello@example.com"]) {
+          const links = contactLinks.filter((link) => link.protocol === destination.split(":")[0] + ":");
+          if (links.some((link) => !committed || link.getAttribute("href") !== destination ||
+            !(link.closest("footer .uno-footer__contact") || (pathname === "/en-001" && link.closest("main #home-contact-links"))))) errors.push(`unexpected ${destination.split(":")[0]} destination or region`);
+          if (committed && !links.some((link) => link.closest("footer .uno-footer__contact"))) errors.push(`missing footer ${destination}`);
+          if (committed && pathname === "/en-001" && !links.some((link) => link.closest("main #home-contact-links"))) errors.push(`missing authored ${destination}`);
+        }
+        return errors;
+      }, { pathname, committed, locales: pages.filter((p) => p.pathname.split("/").slice(2).join("/") === pathname.split("/").slice(2).join("/")).map((p) => p.locale.toLowerCase()) });
+      check(`CONTACT ${pathname} exposes only authorised preferences and channel destinations`, response.status === 200 && !issues.length, issues.join("; "));
+      check(`CONTACT ${pathname} carries no unpublished fact anywhere in the response`, !/private@example\.com|\+41449999999/u.test(response.body));
+    }
+  } finally {
+    await browser.close();
   }
-  // Phase-scoped truth: no served document carries a form, and no destination is invented. A `tel:` destination may
-  // appear only in the one closed literal form (`P3`), and only with the number the committed declaration authorises.
-  check(
-    "CONTACT the fixture graph carries no form and no invented number",
-    served.every((page) => !/<form/iu.test(page.body)) &&
-      served.every(
-        (page) =>
-          (page.body.match(/href="tel:[^"]*"/gu) ?? []).every((anchor) =>
-            /href="tel:\+41441234567(?:;ext=[0-9]{1,8})?"/u.test(anchor),
-          ),
-      ),
-    served.map((page) => page.pathname).join(","),
-  );
-
   // --- Analytics: accepted and stored nowhere, refusing everything else -----------------------------
   const beacon = await postJson("/api/analytics", { event: "page-view", path: "/en-001/about" }, { "x-forwarded-for": "198.51.100.90" });
   // `U05`: with no destination configured the collector is not an analytics service at all, so it accepts nothing rather than
@@ -1486,6 +1521,7 @@ async function checkDurableFamilyHttp(base) {
     "DURABLE_FAMILY_HTTP the contact family renders only the inert delivery-OFF notice",
     raw.includes("Delivery is switched off. Nothing entered here is sent or stored."),
   );
+  const authored = visibleHtml(raw).match(/<main\b[^>]*>([\s\S]*?)<\/main>/iu)?.[1];
   for (const [label, pattern] of [
     ["a form", /<form\b/iu],
     ["an input control", /<input\b/iu],
@@ -1493,7 +1529,7 @@ async function checkDurableFamilyHttp(base) {
     ["a submit button", /<button\b/iu],
     ["an iframe", /<iframe\b/iu],
   ]) {
-    check(`DURABLE_FAMILY_HTTP the Page carries no ${label}`, !pattern.test(raw));
+    check(`DURABLE_FAMILY_HTTP the Page carries no ${label}`, typeof authored === "string" && !pattern.test(label === "an iframe" ? raw : authored));
   }
 
   const images = raw.match(/<img\b[^>]*class="uno-json-media-image"[^>]*>/giu) ?? [];
@@ -1548,7 +1584,7 @@ async function checkDurableFamilyHttp(base) {
       && (raw.match(/<h1\b/giu) ?? []).length === 1
       && (raw.match(/<main\b/giu) ?? []).length === 1
       && (raw.match(/<h4\b/giu) ?? []).length === 0
-      && !/<button\b[^>]*>[\s\S]*?family-3-faq/iu.test(raw),
+      && !/<button\b/iu.test(outlineRegions.faq),
     JSON.stringify({ stepsOutline, faqOutline, columnsOutline }),
   );
 
@@ -1677,36 +1713,6 @@ async function committedStarterPhase(nextBin) {
     }
     if (!check("the committed starter server reached readiness", ready, serverOutput.slice(-500))) return;
 
-    // `P3`: against the REAL committed declaration, the Site's exposed contact facts become exactly one authorised
-    // destination **per channel** — a mailbox and a telephone number, both literal — and no form exists.
-    const committedHome = await request(`${base}/en-001`);
-    const committedLinks = committedHome.body.match(/<a[^>]+href="(?:mailto|tel):[^"]+"/gu) ?? [];
-    const committedMailto = committedLinks.filter((anchor) => anchor.includes('href="mailto:')).length;
-    const committedTel = committedLinks.filter((anchor) => anchor.includes('href="tel:')).length;
-    check(
-      "CONTACT the committed starter serves exactly one authorised destination per channel",
-      committedHome.status === 200 &&
-        committedMailto === 1 &&
-        committedTel === 1 &&
-        committedHome.body.includes("mailto:hello@example.com") &&
-        committedHome.body.includes("tel:+41441234567") &&
-        !/<form/iu.test(committedHome.body),
-      JSON.stringify({ status: committedHome.status, committedMailto, committedTel }),
-    );
-    // The telephone destination is the closed literal form and nothing else: no second number, no parameter, no header.
-    check(
-      "CONTACT the committed telephone destination is one closed literal",
-      committedLinks
-        .filter((anchor) => anchor.includes('href="tel:'))
-        .every((anchor) => /href="tel:\+[0-9]{1,15}(?:;ext=[0-9]{1,8})?"/u.test(anchor)),
-      committedLinks.join(" "),
-    );
-    // No private fact reaches the document: the committed graph's only contact facts are the two public ones.
-    check(
-      "CONTACT the committed document carries no unpublished fact",
-      !/private@example\.com/u.test(committedHome.body) && !/\+41449999999/u.test(committedHome.body),
-      "",
-    );
     const committedSubmission = await fetch(`${base}/api/contact`, {
       method: "POST",
       redirect: "manual",
@@ -1763,7 +1769,7 @@ async function committedStarterPhase(nextBin) {
       await checkRefusal(base, pathname);
     }
 
-    await checkContactEndpoints(base);
+    await checkContactEndpoints(base, COMMITTED_PAGES);
     await checkDurableFamilyHttp(base);
     await checkDurableFamilyMedia(base);
 
@@ -1786,7 +1792,8 @@ async function committedStarterPhase(nextBin) {
     }
     check(
       "DURABLE_FAMILY_BROWSER the real browser proof executed its durable family cases",
-      browserProof.passes.some((name) => name.startsWith("DURABLE_FAMILY_BROWSER")) &&
+      ["1280x720 light", "390x844 light", "1280x720 dark", "390x844 dark", "1280x720 light reduced-motion"].every((mode) =>
+        browserProof.passes.includes(`DURABLE_FAMILY_BROWSER /en-001/components @ ${mode} renders no authored form control`)) &&
         !browserProof.failures.some((name) => name.startsWith("DURABLE_FAMILY_BROWSER")),
     );
     // `UNO-WO-080 / R01`: the three level-3 outlines must be executed in real Chromium by the durable browser proof, not
@@ -1999,7 +2006,7 @@ async function assertOverHttp(base, child) {
     await checkRefusal(base, pathname);
   }
 
-  await checkContactEndpoints(base);
+  await checkContactEndpoints(base, PUBLIC_PAGES);
 
   await checkCrawlerParity(base);
 

@@ -1208,7 +1208,7 @@ async function assertPublicPage(base, entry) {
       "U05_STATIC_ACTIONS_HTTP the served Home keeps one main and one h1 and exposes no form, prefetch or remote script",
       countOf(body, /<main[\s>]/gu) === 1 &&
         countOf(body, /<h1[\s>]/gu) === 1 &&
-        !body.includes("<form") &&
+        !/<(?:form|button|input|textarea|select)\b/iu.test(body.match(/<main\b[^>]*>[\s\S]*?<\/main>/iu)?.[0] ?? "<form>") &&
         !body.includes("prefetch") &&
         countOf(body, /<script[^>]+src="https?:/gu) === 0,
     );
@@ -1912,7 +1912,7 @@ async function assertInBrowser(base) {
         targets: anchors.map((anchor) => anchor.getAttribute("target")),
         prefetch: anchors.filter((anchor) => anchor.hasAttribute("ping")).length,
         scripts: document.querySelectorAll("script[src^='http']").length,
-        forms: document.querySelectorAll("form, button, input").length,
+        forms: document.querySelector("main")?.querySelectorAll("form, button, input, textarea, select").length,
         h1: document.querySelectorAll("h1").length,
         main: document.querySelectorAll("main").length,
       };

@@ -3729,6 +3729,7 @@ async function main() {
       );
     }
     {
+      const authoredMain = familyHtml.match(/<main\b[^>]*>([\s\S]*?)<\/main>/iu)?.[1] ?? "";
       const lastFourRegions = [tableRegion, columnsRegion, cardsRegion, featuresRegion];
       check(
         "FAMILY_SEVENTEEN_HTTP the last four regions add no second main, h1, script, frame or form control",
@@ -3739,11 +3740,11 @@ async function main() {
           // `UNO-WO-080 / R01`: the composed outlines are level-3 headings — the two step titles, the two column titles and
           // every FAQ question — so the counts move with the authored FAQ items rather than a fixed single question.
           // `UNO-WO-120 / R01`: the Media section authors one more level-2 heading, so ten are served.
-          && (familyHtml.match(/<h2[\s>]/giu) ?? []).length === 10
-          && (familyHtml.match(/<h3[\s>]/giu) ?? []).length === 8 + FAQ_EXPECTED.items.length
+          && (authoredMain.match(/<h2[\s>]/giu) ?? []).length === 10
+          && (authoredMain.match(/<h3[\s>]/giu) ?? []).length === 8 + FAQ_EXPECTED.items.length
           && !familyHtml.includes(FAMILY_DONOR_SOURCE)
           && !familyHtml.includes("formRef"),
-        `${lastFourRegions.map((region) => region.length).join("/")} h2=${(familyHtml.match(/<h2[\s>]/giu) ?? []).length} h3=${(familyHtml.match(/<h3[\s>]/giu) ?? []).length}`,
+        `${lastFourRegions.map((region) => region.length).join("/")} h2=${(authoredMain.match(/<h2[\s>]/giu) ?? []).length} h3=${(authoredMain.match(/<h3[\s>]/giu) ?? []).length}`,
       );
     }
     // `UNO-WO-080 / R01`: the three composed donor outlines as actually served — heading ownership, not a count alone.

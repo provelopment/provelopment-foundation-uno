@@ -223,7 +223,7 @@ async function assertDurableFamily(context, base, pageCase, ids, viewportName, c
         imageSources: images.map((image) => new URL(image.src).pathname),
         offOriginImages: images.filter((image) => new URL(image.src).origin !== new URL(document.baseURI).origin).length,
         contactNotice: (document.querySelector(".uno-json-contact-status")?.textContent ?? "").trim(),
-        forms: document.querySelectorAll("form, input, textarea, button").length,
+        forms: document.querySelector("main")?.querySelectorAll("form, input, select, textarea, button").length,
         disclosureClosed: summary === null ? null : summary.parentElement.hasAttribute("open"),
         overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         // `UNO-WO-080 / R01`: the three donor level-3 outlines, each confined to its own native container.
@@ -305,7 +305,7 @@ async function assertDurableFamily(context, base, pageCase, ids, viewportName, c
       observed.contactNotice === "Delivery is switched off. Nothing entered here is sent or stored.",
       observed.contactNotice,
     );
-    check(`DURABLE_FAMILY_BROWSER ${label} renders no form control`, observed.forms === 0, String(observed.forms));
+    check(`DURABLE_FAMILY_BROWSER ${label} renders no authored form control`, observed.forms === 0, String(observed.forms));
     // `UNO-WO-080 / R01`: the three donor level-3 outlines, in real DOM, in their own native containers.
     check(
       `DURABLE_OUTLINE_THREE_BROWSER ${label} puts the three committed step titles in level-3 headings of their own list items`,
