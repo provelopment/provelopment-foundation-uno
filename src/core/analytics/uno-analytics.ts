@@ -21,6 +21,14 @@ export type UnoAnalyticsEventName = (typeof UNO_ANALYTICS_EVENTS)[number];
 export const UNO_ANALYTICS_LIMITS = Object.freeze({
   pathLength: 120,
   bodyBytes: 512,
+  /**
+   * `F6.14`: one event per Page view is the shape of this traffic, so the collector's own burst is generous where a submission's is strict —
+   * a visitor who reads ten Pages in a minute is behaving normally, while ten deliberate enquiries in a minute are not. The window and the
+   * bucket ceiling keep the limiter bounded either way.
+   */
+  burst: 60,
+  windowMs: 60_000,
+  keys: 2048,
 });
 
 /** Why an analytics declaration or event is refused. */

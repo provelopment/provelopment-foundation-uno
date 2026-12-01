@@ -1,25 +1,66 @@
 /**
- * Foundation Uno — the opt-in analytics endpoint (`U05`).
+ * Foundation Uno — the opt-in analytics endpoint (`U05`, completed by `F6.14`).
  *
- * WHAT THIS IS. The same-origin collector the beacon posts to. It exists so that analytics can be **opt-in without a third
- * party**: the browser never talks to an analytics host directly, and this route decides whether anything leaves the process.
+ * WHAT THIS IS. The same-origin collector the beacon posts to. It exists so that analytics can be **opt-in without a third party**: the browser
+ * never talks to an analytics host directly, and this route decides whether anything leaves the process.
  *
- * OFF BY DEFAULT, PROVABLY. With no analytics declaration the beacon is never rendered and this route is never called; when it is
- * called anyway the route answers `204` and stores nothing. It has no storage, no cookie, no identifier, no log line and no
- * database: the only optional side effect is one forward to an **allowlisted public HTTPS** endpoint, and even then the body is
- * the validated event alone.
+ * THE LIFECYCLE, IN ORDER, AND WHY EACH STEP IS CHEAPEST FIRST. A request is refused before a byte is allocated wherever it can be: the exact
+ * media type (`415`), the forwarded trust and the origin that must name the host the request arrived on (`403`), the caller's burst (`429`) and
+ * the process's in-flight ceiling (`503`). Only then is the body read, through the same bounded reader the contact route uses — one streamed
+ * byte ceiling and one deadline, never a `text()` that buffers whatever arrives — and only then is the event validated: one closed name, one
+ * bounded Path, no other key (`400`).
  *
- * WHAT IT REFUSES. A non-JSON body, an oversized body, an unknown event, a malformed path, an endpoint that is not public HTTPS or
- * not allowlisted. Every refusal is a status code with no detail about the caller.
+ * THE COLLECTION IS AUTHORISED, NOT ASSUMED. A posted Path is not evidence of anything: `resolveUnoAnalyticsCollection` re-resolves the serving
+ * decision for that address and re-reads the Site's own presentation declaration, so the collector forwards only an address this product
+ * publishes for a Site that opted in. A refused event is `403` and forwards nothing.
+ *
+ * OFF BY DEFAULT, PROVABLY. With no analytics declaration the beacon is never rendered and this route is never called; when it is called anyway
+ * the route answers `503` and stores nothing. It has no storage, no cookie, no identifier, no log line and no database: the only optional side
+ * effect is one forward to an allowlisted public HTTPS endpoint, and even then the body is the validated event alone.
  */
 import { UNO_ANALYTICS_LIMITS, validateUnoAnalyticsEvent } from "../../../core/analytics/uno-analytics";
-import { createUnoAnalyticsTransport, forwardUnoAnalyticsEvent } from "../../../adapters/analytics/uno-analytics-forward";
+import {
+  createUnoAnalyticsTransport,
+  forwardUnoAnalyticsEvent,
+  resolveUnoAnalyticsForward,
+} from "../../../adapters/analytics/uno-analytics-forward";
+import { readUnoRequestText } from "../../../core/contact/uno-request-body";
+import {
+  readUnoCallerIdentity,
+  readUnoDeclaredLength,
+  readUnoForwardedTrust,
+  readUnoJsonMediaType,
+  readUnoOrigin,
+  readUnoRequestOrigin,
+} from "../../../core/contact/uno-request-integrity";
+import {
+  createUnoContactConcurrencyGate,
+  readUnoContactConcurrencyCeiling,
+} from "../../../core/contact/uno-contact-concurrency";
+import { createUnoContactRateLimiter } from "../../../core/contact/uno-contact-rate-limit";
+import type { UnoAbuseLimiter } from "../../../core/ports/uno-abuse-limiter";
+import { resolveUnoAnalyticsCollection } from "../../../config/uno-serving";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-/** The production forwarder: the pinned connector, no injected seam. */
-const forward = createUnoAnalyticsTransport();
+/**
+ * One bounded burst limiter for this process, with the collector's own declared bounds: one event per Page view is normal traffic, so the
+ * collector admits a minute of reading where a submission is admitted sparingly. The implementation is the contact limiter's, and the scope is
+ * stated the same way: one process, one bucket map, one burst.
+ */
+const limiter: UnoAbuseLimiter = Object.freeze({
+  scope: "process" as const,
+  take: createUnoContactRateLimiter(Date.now, {
+    burst: UNO_ANALYTICS_LIMITS.burst,
+    windowMs: UNO_ANALYTICS_LIMITS.windowMs,
+    keys: UNO_ANALYTICS_LIMITS.keys,
+  }),
+});
+const gate = createUnoContactConcurrencyGate(readUnoContactConcurrencyCeiling(process.env));
+
+/** The declared body deadline: an event is one short line, so nothing may hold this route open. */
+const BODY_DEADLINE_MS = 5_000;
 
 /** An empty, uncached answer. Analytics never writes a body a visitor can see. */
 function quiet(status: number, extra: Record<string, string> = {}): Response {
@@ -30,34 +71,90 @@ function quiet(status: number, extra: Record<string, string> = {}): Response {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  const contentType = request.headers.get("content-type") ?? "";
-  if (!contentType.toLowerCase().startsWith("application/json")) return quiet(415);
+  // 1. The exact media type. A browser sends `application/json`; anything else is not this endpoint's caller.
+  const mediaType = readUnoJsonMediaType(request.headers.get("content-type"));
+  if (!mediaType.accepted) return quiet(415);
+
+  // 2. Where this request arrived, and whether it came from that same origin. A hosted platform forwards the authority it actually received; a
+  //    deployment that is not behind that proven proxy answers 403 rather than trusting a header a caller wrote.
+  const { trust } = readUnoForwardedTrust(process.env);
+  let url: URL | null = null;
+  try {
+    url = new URL(request.url);
+  } catch {
+    url = null;
+  }
+  const origin = readUnoRequestOrigin({
+    urlScheme: url?.protocol.replace(":", "") ?? "",
+    urlHost: url?.host ?? "",
+    forwardedHost: request.headers.get("x-forwarded-host"),
+    forwardedProto: request.headers.get("x-forwarded-proto"),
+    trust,
+  });
+  if (origin === null) return quiet(403);
+  if (readUnoOrigin({ origin: request.headers.get("origin"), request: origin }) === "refused") return quiet(403);
+
+  // 3. The caller's own budget, then the process's ceiling.
+  const caller = readUnoCallerIdentity({
+    forwardedFor: request.headers.get("x-forwarded-for"),
+    realIp: request.headers.get("x-real-ip"),
+    trust,
+  });
+  const verdict = limiter.take(caller.key);
+  if (!verdict.allowed) {
+    const retryAfterSeconds = Math.max(1, Math.ceil(verdict.retryAfterMs / 1000));
+    return quiet(429, { "retry-after": String(retryAfterSeconds) });
+  }
+  const release = gate.enter();
+  if (release === null) return quiet(503, { "retry-after": "1" });
 
   let text: string;
   try {
-    text = await request.text();
-  } catch {
-    return quiet(400);
+    // 4. One streamed read with a byte ceiling and a deadline: a declared length over the bound is refused unread, and a body that keeps
+    //    arriving past the deadline is refused rather than awaited. The ceiling is the event contract's own, so nothing can send this route
+    //    more than it is able to validate.
+    const body = await readUnoRequestText({
+      body: request.body,
+      declaredLength: readUnoDeclaredLength(request.headers.get("content-length")),
+      maxBytes: UNO_ANALYTICS_LIMITS.bodyBytes,
+      signal: request.signal,
+      timeoutMs: BODY_DEADLINE_MS,
+    });
+    if (!body.ok) {
+      // Each refusal is answered as itself: a body we never finished reading is not a malformed event.
+      if (body.reason === "too-large") return quiet(413);
+      if (body.reason === "timeout" || body.reason === "aborted") return quiet(408);
+      return quiet(400);
+    }
+    text = body.text;
+  } finally {
+    release();
   }
-  if (new TextEncoder().encode(text).length > UNO_ANALYTICS_LIMITS.bodyBytes) return quiet(413);
 
+  // 5. One closed event shape.
   let parsed: unknown;
   try {
     parsed = JSON.parse(text) as unknown;
   } catch {
     return quiet(400);
   }
-
   const event = validateUnoAnalyticsEvent(parsed);
   if ("refused" in event) return quiet(400);
 
-  const outcome = await forwardUnoAnalyticsEvent(JSON.stringify(event), forward);
+  // 6. The address must be one this product publishes, for a Site that opted in. The posted Path is a claim; the plan is the fact.
+  const collection = await resolveUnoAnalyticsCollection(request, event.path);
+  if (collection.status !== "accepted") return quiet(403);
+
+  // 7. One attempt, to a destination the operator allowlisted, with a credential only if they set one.
+  const destination = resolveUnoAnalyticsForward();
+  if (destination.status === "not-enabled") return quiet(503);
+  if (destination.status === "configuration-invalid") return quiet(502);
+  const outcome = await forwardUnoAnalyticsEvent(JSON.stringify(event), createUnoAnalyticsTransport());
   switch (outcome.status) {
     case "forwarded":
       // Accepted by the operator's endpoint: the event exists for them, and Uno stores nothing.
       return quiet(204);
     case "not-enabled":
-      // No destination is configured, so the product is not an analytics service and accepts nothing.
       return quiet(503);
     default:
       return quiet(502);

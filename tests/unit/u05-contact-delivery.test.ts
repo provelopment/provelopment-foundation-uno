@@ -514,4 +514,57 @@ describe("the enquiry webhook's wire contract", () => {
     });
     expect(calls).toHaveLength(0);
   });
+
+  // `F6.14`: the Foundation receiver's shape, chosen explicitly. The body is the approved fields and nothing else; the provenance the body cannot
+  // carry travels as headers, so the qualified authorization is preserved rather than dropped to satisfy an older parser.
+  it("speaks the Foundation receiver's shape when the operator declares it, and keeps the provenance in headers", async () => {
+    configure("https://inbound.example/hook", "inbound.example", "s3cret");
+    process.env[UNO_CONTACT_WEBHOOK_ENV.format] = "foundation-v1";
+    const { calls, transport } = recorder();
+    expect(await deliverUnoContactWebhook(SUBMISSION, transport)).toEqual({ status: "accepted", httpStatus: 202 });
+
+    const [call] = calls;
+    // The body is the donor's shape: the four approved fields at the top level, in the approved order, and no wrapper.
+    expect(call?.init.body).toBe(
+      JSON.stringify({ name: "Ada", email: "ada@example.com", subject: "Question", message: "Hello." }),
+    );
+    expect(Object.keys(JSON.parse(call?.init.body ?? "{}"))).toEqual(["name", "email", "subject", "message"]);
+    // Provenance, attempt identity and the contract name arrive as headers, from the same proved request.
+    const headers = call?.init.headers ?? {};
+    expect(headers["x-uno-contract"]).toBe("foundation-v1");
+    expect(headers["x-uno-attempt"]).toBe(SUBMISSION.attempt.id);
+    expect(headers["x-uno-site"]).toBe("foundation/public/main");
+    expect(headers["x-uno-page"]).toBe("about@en-001");
+    expect(headers["x-uno-canonical"]).toBe("https://uno.example/en-001/about");
+    expect(headers["authorization"]).toBe("Bearer s3cret");
+    // One attempt, in this format too.
+    expect(calls).toHaveLength(1);
+  });
+
+  it("defaults to the product's own contract, and refuses a format it cannot speak", async () => {
+    configure("https://inbound.example/hook", "inbound.example");
+    const byDefault = recorder();
+    await deliverUnoContactWebhook(SUBMISSION, byDefault.transport);
+    expect(Object.keys(JSON.parse(byDefault.calls[0]?.init.body ?? "{}")).sort()).toEqual([
+      "attempt",
+      "enquiry",
+      "envelope",
+      "fields",
+      "page",
+      "source",
+      "version",
+    ]);
+    expect(byDefault.calls[0]?.init.headers["x-uno-contract"]).toBeUndefined();
+
+    // A name the adapter cannot speak refuses the configuration, and therefore sends nothing at all.
+    for (const declared of ["foundation", "uno-v2", ""]) {
+      configure("https://inbound.example/hook", "inbound.example");
+      process.env[UNO_CONTACT_WEBHOOK_ENV.format] = declared;
+      const refused = recorder();
+      const outcome = await deliverUnoContactWebhook(SUBMISSION, refused.transport);
+      expect(outcome.status).toBe(declared === "" ? "accepted" : "configuration-invalid");
+      expect(refused.calls.length).toBe(declared === "" ? 1 : 0);
+      for (const name of Object.values(UNO_CONTACT_WEBHOOK_ENV)) delete process.env[name];
+    }
+  });
 });

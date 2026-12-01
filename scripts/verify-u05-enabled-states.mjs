@@ -1040,6 +1040,44 @@ async function runAnalytics(browser, report, env, receiver) {
       (await stats(receiver.port)).analytics.length === after,
       String((await stats(receiver.port)).analytics.length),
     );
+
+    // `F6.14`: the collection is authorised, not assumed. A well-formed event still forwards nothing when its Path is not a Page this product
+    // publishes in a Site that opted in, when the caller is another origin, or when the body exceeds the event contract's own ceiling.
+    const authorized = [
+      [
+        "a Path that is not a published Page",
+        await post(JSON.stringify({ event: "page-view", path: "/en-001/not-published" })),
+        403,
+      ],
+    ];
+    for (const [label, response, expected] of authorized) {
+      report.check(
+        `U05_ANALYTICS an unauthorised collection refuses ${label} with ${expected}`,
+        response.status === expected,
+        String(response.status),
+      );
+    }
+    const foreign = await fetch(`${server.base}/api/analytics`, {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "https://elsewhere.test" },
+      body: JSON.stringify({ event: "page-view", path: PAGE_PATH }),
+    });
+    report.check(
+      "U05_ANALYTICS a request from another origin is refused with 403",
+      foreign.status === 403,
+      String(foreign.status),
+    );
+    const oversized = await post(JSON.stringify({ event: "page-view", path: PAGE_PATH, pad: "x".repeat(1024) }));
+    report.check(
+      "U05_ANALYTICS a body past the declared ceiling is refused with 400 or 413 and never forwarded",
+      oversized.status === 400 || oversized.status === 413,
+      String(oversized.status),
+    );
+    report.check(
+      "U05_ANALYTICS no unauthorised collection reaches the operator's endpoint",
+      (await stats(receiver.port)).analytics.length === after,
+      String((await stats(receiver.port)).analytics.length),
+    );
   } finally {
     await context.close();
     server.stop();

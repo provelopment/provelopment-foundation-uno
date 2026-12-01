@@ -1608,6 +1608,40 @@ export function readUnoServingContactFacts(input: {
 }
 
 /**
+ * Whether one posted collection may be forwarded (`F6.14`).
+ *
+ * The collector is a *server* endpoint, so it cannot trust the event it receives: an event names a Path, and the only Path this product records is
+ * a Page it actually publishes, for a Site that actually opted in. This resolves the same serving decision the Page made and the same presentation
+ * facts the beacon was rendered from, so a collector can never measure an address that is not published, or a Site that did not ask to be measured.
+ */
+export type UnoAnalyticsCollection =
+  | { readonly status: "accepted"; readonly site: UnoPresentationSiteKey; readonly path: string }
+  | { readonly status: "refused"; readonly reason: "analytics:publication-unproven" | "analytics:not-enabled" };
+
+export async function resolveUnoAnalyticsCollection(
+  request: unknown,
+  pathname: unknown,
+): Promise<UnoAnalyticsCollection> {
+  let decision: UnoServingDecision;
+  try {
+    decision = await resolveUnoServingRequest(request, pathname);
+  } catch {
+    return Object.freeze({ status: "refused" as const, reason: "analytics:publication-unproven" as const });
+  }
+  if (decision.kind !== "page") {
+    return Object.freeze({ status: "refused" as const, reason: "analytics:publication-unproven" as const });
+  }
+  // The Site and the Path both come from the accepted publication plan, never from the posted event.
+  const site = { facetId: decision.page.identity.facetId, siteId: decision.page.identity.siteId };
+  const path = decision.page.identity.pathname;
+  const served = readUnoServingPresentationFacts(site, path);
+  if (served.analyticsPath === null) {
+    return Object.freeze({ status: "refused" as const, reason: "analytics:not-enabled" as const });
+  }
+  return Object.freeze({ status: "accepted" as const, site, path });
+}
+
+/**
  * The presentation facts one Page needs beyond navigation (`U05`).
  *
  * One read of the committed presentation file answers both authored questions, so navigation and analytics can never disagree

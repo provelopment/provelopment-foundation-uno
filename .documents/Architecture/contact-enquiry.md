@@ -243,7 +243,25 @@ the field order, the envelope, the credential's presence and absence — and ass
 `verify-u05-enabled-states.mjs` drives the enabled, refused, offline, accepted and ambiguous outcomes over the real production build with an
 injected transport. Nothing here transmits: the suite injects the connector, and the shipped configuration is OFF.
 
+**Two wire formats, one authorization (`F6.14`).** An operator whose receiver predates this contract can name the Foundation shape explicitly:
+
+```text
+UNO_CONTACT_WEBHOOK_FORMAT=foundation-v1   # or uno-v1, the default when nothing is declared
+```
+
+| | `uno-v1` (default) | `foundation-v1` |
+| --- | --- | --- |
+| Body | the versioned document above, byte for byte | only the approved fields the form offered, at the top level, in the approved order |
+| Provenance | inside `page` and `attempt` | `x-uno-contract`, `x-uno-attempt`, `x-uno-site`, `x-uno-page`, `x-uno-canonical` headers |
+| Authorization, transport, attempt identity, one exchange | identical | identical |
+
+The format is **never inferred**: an unset variable means `uno-v1`, and a name the adapter cannot speak refuses the whole configuration
+(`contact:format-invalid`) rather than falling back — a receiver must not be sent a shape it never asked for. Nothing is enabled by declaring a
+format: a URL and an allowlist are still required, and production ships with none.
+
 ## The lifecycle, proven end to end (`C4`)
+
+
 
 `scripts/verify-u05-enabled-states.mjs` now walks the whole SIMPLE transaction through the real build and real Chromium: delivery off;
 the authorised four-field form; offline acceptance that says nothing was sent; invalid fields and unauthorised claims; a form placed on

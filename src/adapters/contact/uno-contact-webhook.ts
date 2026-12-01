@@ -40,9 +40,26 @@ export const UNO_CONTACT_WEBHOOK_ENV = Object.freeze({
   url: "UNO_CONTACT_WEBHOOK_URL",
   hosts: "UNO_CONTACT_WEBHOOK_HOSTS",
   token: "UNO_CONTACT_WEBHOOK_TOKEN",
+  format: "UNO_CONTACT_WEBHOOK_FORMAT",
   testLoopback: "UNO_CONTACT_WEBHOOK_TEST_LOOPBACK",
   timeoutMs: "UNO_CONTACT_WEBHOOK_TIMEOUT_MS",
 } as const);
+
+/**
+ * The two wire formats this adapter can speak (`F6.14`).
+ *
+ * `uno-v1` is the default and the product's own contract: the versioned document whose keys are the enquiry, the provenance, the attempt and the
+ * operator's envelope. `foundation-v1` is the **Foundation receiver's** shape — the approved fields at the top level, in the approved order — for
+ * an operator whose receiver predates this contract. It is never inferred: an operator names it in the environment, an unknown name refuses the
+ * configuration, and the qualified authorization, the transport rules, the attempt identity and the one-exchange rule are identical in both.
+ */
+export const UNO_CONTACT_WIRE_FORMATS = Object.freeze(["uno-v1", "foundation-v1"] as const);
+
+/** One of the two closed wire formats. */
+export type UnoContactWireFormat = (typeof UNO_CONTACT_WIRE_FORMATS)[number];
+
+/** The default when the operator names none: the product's own versioned contract. */
+export const UNO_CONTACT_DEFAULT_WIRE_FORMAT: UnoContactWireFormat = "uno-v1";
 
 /** The declared transport bounds. */
 export const UNO_CONTACT_WEBHOOK_LIMITS = Object.freeze({
@@ -78,6 +95,8 @@ export interface UnoContactWebhookConfig {
   readonly url: string;
   readonly host: string;
   readonly token: string | null;
+  /** The wire format the operator declared, or the product's own when they declared none. */
+  readonly format: UnoContactWireFormat;
   /** True only under the documented test seam; production never resolves this to true. */
   readonly testLoopback: boolean;
   /** The whole-exchange bound, `UNO_CONTACT_WEBHOOK_LIMITS.timeoutMs` unless the test seam shortens it. */
@@ -111,6 +130,15 @@ function testTimeout(): number {
  * `{ status: "not-configured" }` is the normal shipped state. `{ status: "configuration-invalid" }` means an operator set
  * something the policy refuses: delivery stays off — never "try anyway" — and the reason names the refusal class, not the value.
  */
+/** Read the declared wire format, or refuse a name this adapter cannot speak. */
+function readWireFormat(): { readonly ok: true; readonly format: UnoContactWireFormat } | { readonly ok: false } {
+  const raw = readEnv(UNO_CONTACT_WEBHOOK_ENV.format);
+  if (raw === null) return { ok: true, format: UNO_CONTACT_DEFAULT_WIRE_FORMAT };
+  const lowered = raw.toLowerCase();
+  const match = UNO_CONTACT_WIRE_FORMATS.find((format) => format === lowered);
+  return match === undefined ? { ok: false } : { ok: true, format: match };
+}
+
 export function resolveUnoContactWebhookConfig(): {
   readonly status: "not-configured" | "configuration-invalid" | "configured";
   readonly config?: UnoContactWebhookConfig;
@@ -118,6 +146,10 @@ export function resolveUnoContactWebhookConfig(): {
 } {
   const url = readEnv(UNO_CONTACT_WEBHOOK_ENV.url);
   if (url === null) return { status: "not-configured" };
+  // `F6.14`: the wire format is an explicit operator choice, and a name this adapter cannot speak refuses the whole configuration rather than
+  // falling back to the default — a receiver would otherwise be sent a shape it never asked for.
+  const format = readWireFormat();
+  if (!format.ok) return { status: "configuration-invalid", reason: "contact:format-invalid" };
 
   const allowlistText = readEnv(UNO_CONTACT_WEBHOOK_ENV.hosts);
   if (allowlistText === null) return { status: "configuration-invalid", reason: "contact:allowlist-missing" };
@@ -140,7 +172,7 @@ export function resolveUnoContactWebhookConfig(): {
     const token = readEnv(UNO_CONTACT_WEBHOOK_ENV.token);
     return {
       status: "configured",
-      config: Object.freeze({ url, host, token, testLoopback: true, totalTimeoutMs: testTimeout() }),
+      config: Object.freeze({ url, host, token, format: format.format, testLoopback: true, totalTimeoutMs: testTimeout() }),
     };
   }
   if (!isUnoAllowlistedHost(destination.host, allowlist)) {
@@ -154,6 +186,7 @@ export function resolveUnoContactWebhookConfig(): {
       url: destination.href,
       host: destination.host,
       token,
+      format: format.format,
       testLoopback: false,
       totalTimeoutMs: UNO_CONTACT_WEBHOOK_LIMITS.timeoutMs,
     }),
@@ -231,6 +264,40 @@ export type UnoContactTransport = (
 
 
 /**
+ * The body one receiver is sent, in the format the operator declared (`F6.14`).
+ *
+ * `uno-v1` is the contract object itself, byte for byte. `foundation-v1` is the Foundation receiver's shape: only the fields the Page's form
+ * offered, in the approved order, with no wrapper and no key the receiver does not know — the provenance, the attempt and the envelope travel as
+ * headers instead, so nothing about the qualified authorization is lost while the body stays in a shape an older receiver can parse.
+ */
+function wireBody(request: UnoContactWebhookRequest, format: UnoContactWireFormat): string {
+  if (format === "uno-v1") return JSON.stringify(request);
+  const enquiry: Record<string, string> = {};
+  for (const field of request.fields) {
+    const value = request.enquiry[field as keyof UnoContactWebhookRequest["enquiry"]];
+    if (typeof value === "string") enquiry[field] = value;
+  }
+  return JSON.stringify(enquiry);
+}
+
+/**
+ * The provenance a Foundation-shaped body cannot carry, sent as headers.
+ *
+ * A receiver of that format gets the fields it expects, and still learns which Entity, Facet and Site authorized the enquiry, which Page and
+ * representation it came from, the canonical address it was served at and the opaque attempt it belongs to. Every value is what the publication
+ * authority proved; nothing here is invented by the adapter.
+ */
+function provenanceHeaders(request: UnoContactWebhookRequest): Record<string, string> {
+  return {
+    "x-uno-contract": "foundation-v1",
+    "x-uno-attempt": request.attempt.id,
+    "x-uno-site": `${request.page.entityId}/${request.page.facetId}/${request.page.siteId}`,
+    "x-uno-page": `${request.page.pageId}@${request.page.locale}`,
+    "x-uno-canonical": request.page.canonicalUrl,
+  };
+}
+
+/**
  * Forward one validated submission to the configured endpoint.
  *
  * Order of proof: configuration resolved and valid (otherwise no connector exists), body serialized and bounded, then one send.
@@ -249,14 +316,15 @@ export async function deliverUnoContactWebhook(
     return { status: "configuration-invalid", reason: resolved.reason ?? "contact:configuration-invalid" };
   }
 
-  // One document, one shape: the contract itself is the body, bounded before it is serialized.
-  const body = JSON.stringify(request);
+  // One document, one shape, in the format the operator declared, bounded before it is serialized.
+  const body = wireBody(request, resolved.config.format);
   if (new TextEncoder().encode(body).length > UNO_CONTACT_WEBHOOK_LIMITS.requestBytes) {
     return { status: "configuration-invalid", reason: "contact:payload-too-large" };
   }
 
   const headers: Record<string, string> = { "content-type": "application/json" };
   if (resolved.config.token !== null) headers["authorization"] = `Bearer ${resolved.config.token}`;
+  if (resolved.config.format === "foundation-v1") Object.assign(headers, provenanceHeaders(request));
 
   const outcome = await transport(resolved.config.url, {
     method: "POST",

@@ -125,7 +125,22 @@ nothing, and every request is served from the files on disk.
 
 ## 5. Upgrade and rollback
 
+### The analytics collector (`F6.14`)
+
+Analytics stay **off** unless a Site's presentation entry declares `"analytics": { "enabled": true }` *and* the deployment holds an allowlisted
+destination (`UNO_ANALYTICS_FORWARD_URL` + `UNO_ANALYTICS_FORWARD_HOSTS`). With either half missing no beacon is rendered and the collector
+answers `503`.
+
+When both halves exist, `POST /api/analytics` accepts one closed event (`{"event":"page-view","path":"/<served path>"}`) and enforces, in this
+order: the exact `application/json` media type (`415`); a request that arrived from the origin it claims (`403`); the caller's burst of 60 events
+a minute (`429`) and the process's in-flight ceiling (`503`); one streamed read bounded to 512 bytes with a five-second deadline (`413`/`408`);
+one closed event shape with no key beyond `event` and `path` (`400`); and finally the **publication and opt-in check** — the Path must be an
+address this product publishes, in a Site that opted in, or the collector answers `403` and forwards nothing. Only then is one attempt made to
+the allowlisted endpoint (`204`), with no queue, no retry, no storage, no cookie and no identifier.
+
 ### Upgrading an installation that already has dictionaries (`F6.8`)
+
+
 
 The interface catalogue grows as the product does, and a dictionary must be complete. After an upgrade, check yours before you restart:
 
