@@ -15,28 +15,18 @@
 import { UNO_PAGE_DOCUMENT_LIMITS } from "../document-limits";
 import type { UnoModuleContract, UnoModulePropsReading, UnoModuleReadContext } from "../module-contract";
 import { UNO_MODULE_CONTRACT_VERSION, UnoModuleRefusalSignal } from "../module-contract";
+import { UNO_CONTACT_DEFAULT_FIELDS, UNO_CONTACT_FIELDS, type UnoContactField } from "../contact-fields";
 
 /** The capability id, so every consumer names it once. */
 export const UNO_CONTACT_CAPABILITY_ID = "interaction.contact" as const;
 
 /**
- * The approved enquiry contract: four closed fields, in the only order a form may present them (`C2`).
- *
- * The order is part of the contract rather than a preference: a declaration is a *subsequence* of this list, so the form a
- * Page presents and the submission the endpoint accepts always agree on which fields exist and where they appear.
+ * The approved enquiry contract is owned inward, in `../contact-fields`, so an application port can name it without
+ * depending on this builtin implementation (`R-A2`). It is re-exported here, unchanged, so every existing consumer of
+ * `interaction-contact` keeps the same surface and the same meaning.
  */
-export const UNO_CONTACT_FIELDS = Object.freeze(["name", "email", "subject", "message"] as const);
-
-/** One of the four approved enquiry fields. */
-export type UnoContactField = (typeof UNO_CONTACT_FIELDS)[number];
-
-/**
- * The complete approved contract, used where a selection is absent but the contract still applies (validation default).
- *
- * A *document* that names no fields declares no form: `props: {}` is the acknowledged, non-operational contact surface the
- * family samples rely on, and it renders the honest notice with no controls.
- */
-export const UNO_CONTACT_DEFAULT_FIELDS: readonly UnoContactField[] = UNO_CONTACT_FIELDS;
+export { UNO_CONTACT_DEFAULT_FIELDS, UNO_CONTACT_FIELDS };
+export type { UnoContactField };
 
 /** `interaction.contact` props: an optional heading, description, field selection and submit label. */
 export interface UnoInteractionContactProps {

@@ -16,7 +16,8 @@
  * WHAT IT IS NOT. It does not scan the server payload (the server must hold these values), it does not prove the absence of a value it was never
  * told about, and it does not replace the rendered-output gates. It is the one check that reads the browser's own download.
  */
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -108,7 +109,57 @@ export function scanBundles(files, addresses, destinations = []) {
   return findings;
 }
 
+/**
+ * Deterministic detection proof (`R-A2`).
+ *
+ * "The gate passed" is worthless if the gate cannot detect anything: an empty address list, a misspelt rule or an
+ * over-eager `try` around the scan all produce a clean PASS over a leaky bundle. This builds one synthetic chunk that
+ * carries a *sentinel* of every shape the scanner claims to refuse — an `.invalid` mail address, an `.invalid` endpoint, a
+ * `UNO_*` environment name, a `Bearer` header and a provider-shaped key — scans it, and returns the rules that fired.
+ *
+ * Every sentinel is deterministic and reserved (`.invalid`, a fixed fake key). No real address, credential or operator
+ * destination is written, printed or read, so this proves detection without exposing a private value.
+ */
+export function selfTest() {
+  const directory = mkdtempSync(join(tmpdir(), "uno-bundle-privacy-"));
+  try {
+    const sentinelAddress = "sentinel-private@example.invalid";
+    const sentinelDestination = "https://collector.example.invalid/ingest";
+    const chunk = join(directory, "chunk.js");
+    writeFileSync(
+      chunk,
+      [
+        `var address = "${sentinelAddress}";`,
+        `var destination = "${sentinelDestination}";`,
+        `var tokenName = "UNO_CONTACT_WEBHOOK_TOKEN";`,
+        `var header = "authorization: Bearer sentineltokenvalue";`,
+        `var key = "re_${"S".repeat(24)}";`,
+      ].join("\n"),
+      "utf8",
+    );
+    const findings = scanBundles([chunk], [sentinelAddress], [sentinelDestination]);
+    return [...new Set(findings.map((finding) => finding.rule))].sort();
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
 function main() {
+  // `R-A2`: the detection proof runs first and needs neither a build nor a configuration.
+  if (process.argv.includes("--self-test")) {
+    const required = ["credential", "operator-destination", "private-address", "provider-key", "uno-env-name"];
+    const detected = selfTest();
+    console.log("verify-bundle-privacy --self-test");
+    for (const rule of required) console.log(`  ${detected.includes(rule) ? "detected" : "MISSED"}  ${rule}`);
+    const missed = required.filter((rule) => !detected.includes(rule));
+    console.log(
+      missed.length === 0
+        ? "  result: PASS (every rule detects a deterministic sentinel)"
+        : `  result: FAIL (${missed.join(", ")})`,
+    );
+    if (missed.length > 0) process.exitCode = 1;
+    return;
+  }
   const root = process.cwd();
   const staticDir = join(root, ".next", "static");
   let files = [];
@@ -124,16 +175,23 @@ function main() {
     process.exitCode = 1;
     return;
   }
-  let addresses = [];
-  let destinations = [];
+  // `R-A2`: an unreadable configuration is a FAILURE, not an empty rule set. The previous form caught the error and scanned
+  // with no addresses or destinations, which printed a clean PASS over a bundle it had not actually checked against the
+  // deployment's private values — the exact silent-disable this gate exists to prevent.
+  const configPath = join(root, "deployment", "uno.config.json");
+  let config;
   try {
-    const config = JSON.parse(readFileSync(join(root, "deployment", "uno.config.json"), "utf8"));
-    addresses = privateAddresses(config);
-    destinations = operatorDestinations(config);
+    config = JSON.parse(readFileSync(configPath, "utf8"));
   } catch {
-    addresses = [];
-    destinations = [];
+    console.log("verify-bundle-privacy");
+    console.log(
+      `  FAIL config: ${relative(root, configPath)} is missing or not valid JSON — the gate cannot know which private values to look for, so it will not report PASS`,
+    );
+    process.exitCode = 1;
+    return;
   }
+  const addresses = privateAddresses(config);
+  const destinations = operatorDestinations(config);
   const findings = scanBundles(files, addresses, destinations);
   console.log("verify-bundle-privacy");
   console.log(

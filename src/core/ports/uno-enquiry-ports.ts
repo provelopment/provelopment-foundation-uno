@@ -15,7 +15,7 @@
  */
 import type { UnoMailAdapter, UnoMailMessage, UnoMailOutcome } from "./uno-mail-transport";
 import type { UnoContactPolicyResult } from "../contact/uno-contact-delivery-policy";
-import type { UnoContactField } from "../modules/builtin/interaction-contact";
+import type { UnoContactField } from "../modules/contact-fields";
 
 /**
  * One Page the server re-established for a claimed address. Every field is proved by the publication authority; the

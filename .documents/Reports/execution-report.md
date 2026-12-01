@@ -1863,3 +1863,56 @@ OpenGraph image, video-provider, inquiry-webhook and localised-dictionary items 
 multisite, JSON-slice and 22-module surfaces were not re-run locally in this pass, and the hosted workflow result at this
 candidate was not yet observed when this section was written.
 
+
+---
+
+## R-A1–R-A4 remediation pass — independent audit findings
+
+**Base candidate:** `481bc5e9e6dfafc48da16398b4b360f0346184f1` (A2 — documentation-only over `ffe053c`).
+**Authority:** the canonical PLAN (`U00–U07` delivery gates; there is no U08) and BLUEPRINT (Approved A1), plus the
+independent Cline Plan-mode audit verdict **REVISE**.
+
+### Resolved
+
+| Finding | Severity | Resolution |
+| --- | --- | --- |
+| **F-01** — `foundation-v1` emitted `origin` as a URL-origin *string*, not the pinned `ContactInquiryOrigin` object; `publicationId`/`bindingId` exist nowhere in Uno | High | The optional `origin` is now **omitted**, never fabricated. The pinned contract makes it optional, and a single-Entity Installation has no publication/binding identity to state. Provenance still reaches that receiver as `x-uno-*` headers. `canonicalOrigin()` removed. |
+| **F-02** — body key order differed from the pinned sender while the comment claimed it matched | Low | Keys are emitted in Foundation's own order — `id, name, email, subject?, message, locale, submittedAt` — and `subject` is omitted when the authored form never offered one. |
+| **F-01b** — an authored field subset could produce a *falsely* compatible Foundation document | High | `foundationFieldIssue()` refuses before serialization (`contact:foundation-fields-incomplete`) when `name`, `email` or `message` is absent. No send occurs. |
+| **F-03** — mixed scalar/governed contact authoring appeared to silently discard scalar declarations | **Withdrawn** | Not a defect: `manifest-graph.ts:363` refuses a branch authoring both (`fact:competing-authority`) before the resolver runs, with coverage at `tests/unit/efs-manifest-facts-authoring.test.ts:168,203,238`. The finding was derived from reading the resolver in isolation; the graph gate was already correct. |
+| **R-A2a** — inward-owned contact ports depended on a builtin implementation type | Medium | The enquiry-field vocabulary moved to the framework-free core contract `src/core/modules/contact-fields.ts`; `interaction-contact.ts` re-exports it unchanged, and `core/ports/uno-enquiry-ports.ts`, `core/contact/uno-mail-contract.ts` and `core/contact/uno-contact-submission.ts` now import the contract, not the implementation. |
+| **R-A2b** — the bundle-privacy gate silently reported PASS when its configuration was unreadable | High | An unreadable/malformed `deployment/uno.config.json` is now a hard FAIL with a diagnostic. A deterministic sentinel `selfTest()` proves every rule actually detects (`--self-test`, wired first in `test:bundle:privacy`). |
+| **F-04** — `source-inventory.md` presented a pre-implementation 17-family matrix as current | Low | The matrix is labelled **SUPERSEDED / historical**, points at the live `u04-family-parity.md` ledger, and states that families are compositions, not the 22 capability identities. |
+
+### Verification actually executed (this tree, this pass)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Typecheck | `tsc --noEmit` | exit 0 |
+| Lint | `eslint .` | exit 0 |
+| Unit suite | `vitest run tests/unit --exclude "**/.temp/**"` | 71 files, **1889 tests**, 0 failed |
+| Contact delivery | `vitest run tests/unit/u05-contact-delivery.test.ts` | **34 tests** (2 new: optional-`subject` omission; required-field refusal) |
+| Architecture | `node --test tests/architecture/u01-boundaries.test.mjs` | **47/47** |
+| Dependency boundaries | `verify-uno-module-boundaries.mjs` (+`--self-test`) | 168 files, **482 resolved edges, 0 violations**; self-test reports **9 injected violations across 6 kinds** |
+| Production build | `next build` | exit 0 |
+| Client-bundle privacy | `verify-bundle-privacy.mjs` | 17 client files scanned, **PASS** |
+| Privacy detection proof | `verify-bundle-privacy.mjs --self-test` | **5/5** rules detected on deterministic sentinels |
+| Privacy fail-closed proof | gate run with `uno.config.json` absent | **exit 1** with `FAIL config`, then config restored |
+
+### Historical evidence and scope notes (F-05, F-06)
+
+- **`u07-live` / `u08-live` remain evidence for their *own* candidate** (`179da66`), not for this one. They are preserved
+  unmodified. `u08` is **not** an approved stage: the canonical PLAN defines U00–U07 only.
+- The root `/` informational demonstration is a **non-indexed** surface (`noindex,nofollow,nocache`) inside a protected
+  route group. Non-indexability is **not** access protection and is not claimed as such; the three authored `en-001`
+  starter Pages (Home, About, Components) are unchanged and no publication change was made.
+
+### Genuine remaining limitations of this pass
+
+Not executed here, and therefore **not** claimed as passing at this candidate: the `verify-u01`…`verify-u06` scripted
+gates, real HTTP/browser evidence at 320/390/768/1280, the 22-module consent matrix, accessibility/contrast/performance
+audits, two clean-room installations, upgrade/rollback/tamper/recovery, localised (full-locale) coverage, hosted
+Ubuntu/Windows CI at this exact head, and live HTTPS verification at `https://uno.provelopment.com`. Delivery remains
+**OFF**; no provider was activated, no message was transmitted, and no credential, DNS record or infrastructure change was
+made.
+

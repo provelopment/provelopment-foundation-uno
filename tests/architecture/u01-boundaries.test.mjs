@@ -292,6 +292,7 @@ export const CORE_AUTHORED_FILES = Object.freeze([
   'src/core/links/uno-application-link.ts',
   'src/core/modules/builtin/layout-stack.ts',
   'src/core/modules/capability-registry.ts',
+  'src/core/modules/contact-fields.ts',
   'src/core/modules/document-limits.ts',
   'src/core/modules/module-contract.ts',
   'src/core/modules/builtin/content-actions.ts',

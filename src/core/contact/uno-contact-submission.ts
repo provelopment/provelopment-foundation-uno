@@ -20,7 +20,7 @@
  * bounded refusal instead of a throw. Only the declared fields plus one optional honeypot are read; anything else refuses the
  * whole submission rather than being ignored, so a caller cannot smuggle an extra field into a downstream request.
  */
-import { UNO_CONTACT_DEFAULT_FIELDS, type UnoContactField } from "../modules/builtin/interaction-contact";
+import { UNO_CONTACT_DEFAULT_FIELDS, type UnoContactField } from "../modules/contact-fields";
 
 /** The declared field bounds, in Unicode code points. */
 export const UNO_CONTACT_LIMITS = Object.freeze({

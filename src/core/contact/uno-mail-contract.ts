@@ -14,7 +14,7 @@
  * that only files a message body, say) must declare it here and is then refused a Page whose form asks for more, instead of
  * silently failing at the last moment.
  */
-import type { UnoContactField } from "../modules/builtin/interaction-contact";
+import type { UnoContactField } from "../modules/contact-fields";
 import type { UnoMailAdapter } from "../ports/uno-mail-transport";
 
 /** The approved field order. One list, read from the module contract rather than restated. */

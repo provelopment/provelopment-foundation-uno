@@ -559,16 +559,21 @@ describe("the enquiry webhook's wire contract", () => {
 
     const [call] = calls;
     const body = JSON.parse(call?.init.body ?? "{}") as Record<string, string>;
-    // The body-level semantics the receiver files by, then the approved fields in the approved order, and nothing else.
-    expect(Object.keys(body)).toEqual(["id", "locale", "submittedAt", "origin", "name", "email", "subject", "message"]);
+    // The pinned Foundation `WebhookInquiryPayload`, in that contract's own order, and nothing else.
+    expect(Object.keys(body)).toEqual(["id", "name", "email", "subject", "message", "locale", "submittedAt"]);
     // `id` is the attempt's own identifier — one enquiry, one id, not a second one invented for the legacy shape.
     expect(body["id"]).toBe(SUBMISSION.attempt.id);
+    expect(body["name"]).toBe("Ada");
+    expect(body["email"]).toBe("ada@example.com");
+    expect(body["subject"]).toBe("Question");
+    expect(body["message"]).toBe("Hello.");
     expect(body["locale"]).toBe("en-001");
     // The instant is the server's, taken from the injected clock: no client timestamp is accepted anywhere.
     expect(body["submittedAt"]).toBe("2026-12-01T09:30:00.000Z");
-    // The origin is the canonical address's, never a forwarded header: no header is read to produce it.
-    expect(body["origin"]).toBe("https://uno.example");
-    expect(body["message"]).toBe("Hello.");
+    // `origin` is omitted rather than sent as an incompatible string. Foundation's qualified object requires
+    // `publicationId` and `bindingId`, which a single-Entity Installation does not have; the field is optional there, so
+    // omission is the compatible answer and fabrication is not an option (`R-A1`, `F-01`).
+    expect(Object.prototype.hasOwnProperty.call(body, "origin")).toBe(false);
     // Provenance, attempt identity and the contract name arrive as headers, from the same proved request.
     const headers = call?.init.headers ?? {};
     expect(headers["x-uno-contract"]).toBe("foundation-v1");
@@ -579,6 +584,41 @@ describe("the enquiry webhook's wire contract", () => {
     expect(headers["authorization"]).toBe("Bearer s3cret");
     // One attempt, in this format too.
     expect(calls).toHaveLength(1);
+  });
+
+  // `R-A1`/`F-01`: `subject` is optional in the pinned Foundation payload, so a form that never asked for one must not
+  // produce a `subject` key at all — an empty string would be a value nobody authored.
+  it("omits the optional Foundation subject when the authored form offers none", async () => {
+    configure("https://inbound.example/hook", "inbound.example");
+    process.env[UNO_CONTACT_WEBHOOK_ENV.format] = "foundation-v1";
+    const withoutSubject: UnoContactWebhookRequest = {
+      ...SUBMISSION,
+      fields: ["name", "email", "message"],
+    };
+    const { calls, transport } = recorder();
+    expect(
+      await deliverUnoContactWebhook(withoutSubject, transport, () => new Date("2026-12-01T09:30:00.000Z")),
+    ).toEqual({ status: "accepted", httpStatus: 202 });
+    const body = JSON.parse(calls[0]?.init.body ?? "{}") as Record<string, unknown>;
+    expect(Object.keys(body)).toEqual(["id", "name", "email", "message", "locale", "submittedAt"]);
+  });
+
+  // `R-A1`/`F-01`: Foundation requires `name`, `email` and `message`. A subset missing one of them is refused before
+  // anything is sent, so a receiver is never handed a document that looks Foundation-compatible but is not.
+  it("refuses a field subset the pinned Foundation payload cannot satisfy", async () => {
+    for (const missing of ["name", "email", "message"] as const) {
+      configure("https://inbound.example/hook", "inbound.example");
+      process.env[UNO_CONTACT_WEBHOOK_ENV.format] = "foundation-v1";
+      const subset: UnoContactWebhookRequest = {
+        ...SUBMISSION,
+        fields: (["name", "email", "subject", "message"] as const).filter((field) => field !== missing),
+      };
+      const { calls, transport } = recorder();
+      expect(
+        await deliverUnoContactWebhook(subset, transport, () => new Date("2026-12-01T09:30:00.000Z")),
+      ).toEqual({ status: "configuration-invalid", reason: "contact:foundation-fields-incomplete" });
+      expect(calls).toHaveLength(0);
+    }
   });
 
   // `A1.1`: a clock that cannot produce an instant refuses the exchange. The alternative — sending an empty or invented time — would make a

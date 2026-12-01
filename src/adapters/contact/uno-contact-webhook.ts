@@ -49,9 +49,16 @@ export const UNO_CONTACT_WEBHOOK_ENV = Object.freeze({
  * The two wire formats this adapter can speak (`F6.14`).
  *
  * `uno-v1` is the default and the product's own contract: the versioned document whose keys are the enquiry, the provenance, the attempt and the
- * operator's envelope. `foundation-v1` is the **Foundation receiver's** shape — the approved fields at the top level, in the approved order — for
- * an operator whose receiver predates this contract. It is never inferred: an operator names it in the environment, an unknown name refuses the
- * configuration, and the qualified authorization, the transport rules, the attempt identity and the one-exchange rule are identical in both.
+ * operator's envelope. `foundation-v1` is the pinned Foundation `WebhookInquiryPayload` — its required fields at the top level, in that
+ * contract's own order — for an operator whose receiver expects that shape. It is never inferred: an operator names it in the environment, an
+ * unknown name refuses the configuration, and the qualified authorization, the transport rules, the attempt identity and the one-exchange rule
+ * are identical in both.
+ *
+ * `foundation-v1` **omits** the optional `origin` object. The Foundation `ContactInquiryOrigin` requires `publicationId` and `bindingId`
+ * alongside `entityId`, `facetId`, `host` and `path`; a single-Entity Uno Installation has no publication or binding identity, and inventing one
+ * would fabricate an identifier no planner produced and assert an ownership relation that does not exist. Because the field is optional in the
+ * pinned contract, omission is the compatible answer. Uno's qualified provenance still reaches that receiver as `x-uno-*` headers, so the
+ * authorization is preserved rather than dropped (`R-A1`, `F-01`).
  */
 export const UNO_CONTACT_WIRE_FORMATS = Object.freeze(["uno-v1", "foundation-v1"] as const);
 
@@ -264,49 +271,69 @@ export type UnoContactTransport = (
 
 
 /**
- * The body one receiver is sent, in the format the operator declared (`F6.14`, completed by `A1.1`).
+ * The validated enquiry fields this request actually carries, in the declared order, as strings.
  *
- * `uno-v1` is the contract object itself, byte for byte. `foundation-v1` is the Foundation receiver's shape, whose body carries the facts that
- * shape expects at the top level:
- *
- *  - `id` — this attempt's opaque identifier. It is the **same** value as `attempt.id` and not a second identifier: a receiver that files by `id`
- *    and an operator that reconciles by `attempt.id` are looking at one enquiry, and inventing a second id would make a duplicate harder to
- *    recognise rather than easier.
- *  - `locale` — the representation the Page was served in, as the publication authority proved it. Not a request header, not a visitor choice.
- *  - `submittedAt` — the UTC instant of this one authorized exchange, taken from the server clock. It is deliberately **not** a visitor-supplied
- *    time: the product has no trustworthy client timestamp and will not accept one. It is computed per attempt and never stored.
- *  - `origin` — the scheme-and-host origin of the Page's canonical address: the site the enquiry was authorised for, never a forwarded header.
- *
- * The enquiry fields follow, in the approved order, and nothing else is added: no key the receiver does not know, no wrapper, no credential.
+ * A field the Page's form did not offer is absent rather than empty, so both formats share one reading and a receiver can
+ * still tell "nobody was asked" from "the visitor left it blank".
  */
-function wireBody(request: UnoContactWebhookRequest, format: UnoContactWireFormat, submittedAt: string): string {
-  if (format === "uno-v1") return JSON.stringify(request);
-  const enquiry: Record<string, string> = {};
+function carriedEnquiry(request: UnoContactWebhookRequest): Record<string, string> {
+  const carried: Record<string, string> = {};
   for (const field of request.fields) {
     const value = request.enquiry[field as keyof UnoContactWebhookRequest["enquiry"]];
-    if (typeof value === "string") enquiry[field] = value;
+    if (typeof value === "string") carried[field] = value;
   }
-  return JSON.stringify({
-    id: request.attempt.id,
-    locale: request.page.locale,
-    submittedAt,
-    origin: canonicalOrigin(request.page.canonicalUrl),
-    ...enquiry,
-  });
+  return carried;
+}
+
+/** The fields the pinned Foundation payload cannot omit: that contract requires `name`, `email` and `message`. */
+const FOUNDATION_REQUIRED_FIELDS = Object.freeze(["name", "email", "message"] as const);
+
+/**
+ * Whether this request can truthfully be sent in `foundation-v1`, or why not.
+ *
+ * Foundation requires `name`, `email` and `message`. A Page whose authored form omits one of them would otherwise be
+ * posted as a document that *looks* Foundation-compatible while silently missing a required field — and a receiver could
+ * not tell that from a bug. Such a subset is refused before anything is sent, so an incompatible authored field subset
+ * never produces a falsely compatible payload (`R-A1`, `F-01`).
+ */
+function foundationFieldIssue(request: UnoContactWebhookRequest): string | null {
+  const carried = carriedEnquiry(request);
+  for (const field of FOUNDATION_REQUIRED_FIELDS) {
+    if (carried[field] === undefined) return "contact:foundation-fields-incomplete";
+  }
+  return null;
 }
 
 /**
- * The origin of one canonical address, or the address itself when it does not parse.
+ * The body one receiver is sent, in the format the operator declared (`F6.14`, completed by `A1.1`, corrected by `R-A1`).
  *
- * A canonical URL is proved by the publication authority, so it is already an absolute `https` address; this only removes the path so a receiver
- * filing by origin groups one Site's enquiries together. It never consults a request header, so a forwarded `Origin` cannot choose it.
+ * `uno-v1` is the contract object itself, byte for byte. `foundation-v1` is the pinned Foundation `WebhookInquiryPayload`:
+ *
+ *  - `id` — this attempt's opaque identifier, the same value as `attempt.id`, so a receiver filing by `id` and an operator
+ *    reconciling by `attempt.id` are looking at one enquiry. The Foundation sender mints a fresh UUID here; reusing the
+ *    attempt identity is strictly more useful to an operator and cannot collide with it.
+ *  - `name`, `email`, `message` — the validated visitor fields that contract requires.
+ *  - `subject` — only when the authored form offered one, exactly as Foundation omits it.
+ *  - `locale` — the representation the publication authority proved, never a header and never a visitor choice.
+ *  - `submittedAt` — the server instant of this one authorized exchange, taken from the injected clock.
+ *
+ * The keys are emitted in Foundation's own order, and nothing else is added: no key the receiver does not know, no
+ * wrapper and no credential. `origin` is omitted deliberately — see the format note above — because the qualified object
+ * cannot be stated truthfully without fabricated publication/binding identities, and the field is optional there.
  */
-function canonicalOrigin(canonicalUrl: string): string {
-  try {
-    return new URL(canonicalUrl).origin;
-  } catch {
-    return canonicalUrl;
-  }
+function wireBody(request: UnoContactWebhookRequest, format: UnoContactWireFormat, submittedAt: string): string {
+  if (format === "uno-v1") return JSON.stringify(request);
+  const enquiry = carriedEnquiry(request);
+  const subject = enquiry["subject"];
+  return JSON.stringify({
+    id: request.attempt.id,
+    name: enquiry["name"],
+    email: enquiry["email"],
+    ...(subject === undefined ? {} : { subject }),
+    message: enquiry["message"],
+    locale: request.page.locale,
+    submittedAt,
+  });
 }
 
 /**
@@ -359,6 +386,10 @@ export async function deliverUnoContactWebhook(
     if (submittedAt === "") {
       return { status: "configuration-invalid", reason: "contact:clock-unavailable" };
     }
+    // A field subset that cannot satisfy the pinned Foundation payload is refused before serialization, so an
+    // incompatible authored form never produces a document that looks Foundation-compatible but is not (`R-A1`, `F-01`).
+    const fieldIssue = foundationFieldIssue(request);
+    if (fieldIssue !== null) return { status: "configuration-invalid", reason: fieldIssue };
   }
   const body = wireBody(request, resolved.config.format, submittedAt);
   if (new TextEncoder().encode(body).length > UNO_CONTACT_WEBHOOK_LIMITS.requestBytes) {

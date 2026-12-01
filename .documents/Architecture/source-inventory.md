@@ -600,8 +600,19 @@ Read-only review of the two pinned Page composer blobs: `src/core/page-document.
 (`a12d964c43626c6313a621bf628f5cc24b65d444`) and
 `src/components/site/page-document-content.tsx` (`fc35a52d6cfc5f114e50470e8286a89916cde801`).
 Shared authored fields: `...headingFields`, optional `surface` (`plain` / `muted` / `bordered`) and
-optional `align` (`start` / `center`) where noted. **Nothing in this matrix is implemented in
-Uno.** Ownership is primarily U04; `contactForm` delivery is U05.
+optional `align` (`start` / `center`) where noted.
+
+> **SUPERSEDED — historical planning record, not current state (`R-A3`, audit finding F-04).** This matrix was written
+> *before* U04 implementation; its "Unimplemented acceptance test" column is a plan, never a result. It is retained as
+> history and must not be read as a statement about the current candidate. The current, tested 17-family parity ledger is
+> `.documents/Architecture/u04-family-parity.md`, which records a
+> `KEEP / ADAPT / REWRITE / COMPOSE / ADDITIONAL-REGISTERED-MODULE` disposition per family against the real Foundation
+> source.
+>
+> Families are **compositions**, not the 22 capability module identities: one family may be satisfied by composing one or
+> more registered modules, so 17 families and 22 capabilities are two different sets and neither number implies the other.
+
+Ownership was primarily U04; `contactForm` delivery is U05.
 
 | # | Section | Observed authored contract | Observed renderer | Candidate Uno module | Stage | Unimplemented acceptance test |
 | ---: | --- | --- | --- | --- | --- | --- |
