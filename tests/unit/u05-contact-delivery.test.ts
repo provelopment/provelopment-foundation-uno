@@ -388,3 +388,130 @@ describe("analytics are opt-in, and off unless an operator authors them", () => 
     expect(validateUnoAnalyticsEvent(null)).toEqual({ refused: "analytics:not-object" });
   });
 });
+
+/**
+ * `F6.10`: the receiver contract, as a receiver sees it.
+ *
+ * WHAT THIS PROVES. The pinned Foundation inquiry adapter posted the visitor's fields and little else; Uno's versioned contract posts the fields
+ * **plus** the qualified provenance the publication authority proved, and never the visitor's address as an authority of its own. This suite reads
+ * the body an operator's receiver actually gets, asserts every key of it, and asserts the shapes that must *not* appear — the legacy top-level
+ * `name`/`email`/`message`, a recipient the visitor chose, a path a client claimed. It also proves the one-attempt rule: whatever the receiver
+ * answers, the connector is called exactly once.
+ */
+describe("the enquiry webhook's wire contract", () => {
+  /** A connector that records every call it is given, and answers with whatever the test asks for. */
+  function recorder(answer: unknown = { kind: "response" as const, complete: true, status: 202, bodyBytes: 0 }) {
+    const calls: {
+      url: string;
+      init: { method: string; headers: Record<string, string>; body: string; allowLoopback: boolean; totalTimeoutMs: number };
+    }[] = [];
+    const transport: UnoContactTransport = async (url, init) => {
+      calls.push({ url, init: { ...init, headers: { ...init.headers } } });
+      return answer as never;
+    };
+    return { calls, transport };
+  }
+
+  it("posts one versioned document carrying the enquiry and the provenance the plan proved", async () => {
+    configure("https://inbound.example/hook", "inbound.example", "s3cret");
+    const { calls, transport } = recorder();
+    const outcome = await deliverUnoContactWebhook(SUBMISSION, transport);
+    expect(outcome).toEqual({ status: "accepted", httpStatus: 202 });
+    expect(calls).toHaveLength(1);
+
+    const [call] = calls;
+    expect(call?.url).toBe("https://inbound.example/hook");
+    expect(call?.init.method).toBe("POST");
+    expect(call?.init.headers["content-type"]).toBe("application/json");
+    expect(call?.init.headers["authorization"]).toBe("Bearer s3cret");
+    // Production never asks the connector to allow a loopback destination.
+    expect(call?.init.allowLoopback).toBe(false);
+
+    const body = JSON.parse(call?.init.body ?? "{}") as Record<string, unknown>;
+    // Exactly these keys: a receiver can narrow on the ones it knows and ignore the rest, and nothing arrives that was not declared.
+    expect(Object.keys(body).sort()).toEqual(["attempt", "enquiry", "envelope", "fields", "page", "source", "version"]);
+    expect(body["source"]).toBe("uno-contact");
+    expect(body["version"]).toBe(1);
+    expect(body["page"]).toEqual({
+      entityId: "foundation",
+      facetId: "public",
+      siteId: "main",
+      pageId: "about",
+      locale: "en-001",
+      path: "/en-001/about",
+      canonicalUrl: "https://uno.example/en-001/about",
+      formRef: "about-form",
+      publication: "published",
+    });
+    expect(body["fields"]).toEqual(["name", "email", "subject", "message"]);
+    expect(body["enquiry"]).toEqual({ name: "Ada", email: "ada@example.com", subject: "Question", message: "Hello." });
+    // The envelope is the operator's own private policy, prepared for the receiver; the visitor never chose these.
+    expect(body["envelope"]).toEqual({
+      to: ["inbox@uno.example"],
+      from: "website@uno.example",
+      subject: "Question",
+      text: "Hello.",
+    });
+  });
+
+  it("carries no legacy submission shape, and no address outside the validated fields", async () => {
+    configure("https://inbound.example/hook", "inbound.example");
+    const { calls, transport } = recorder();
+    await deliverUnoContactWebhook(SUBMISSION, transport);
+    const body = JSON.parse(calls[0]?.init.body ?? "{}") as Record<string, unknown>;
+    // The pinned donor shape — the visitor's fields at the top level, with no version and no provenance — is not what a receiver gets.
+    for (const legacy of ["name", "email", "subject", "message", "path", "site", "to", "from", "replyTo"]) {
+      expect(Object.prototype.hasOwnProperty.call(body, legacy)).toBe(false);
+    }
+    // A mailbox reaches the receiver inside the validated fields and the operator's envelope, and nowhere else.
+    expect(JSON.stringify(body["page"])).not.toContain("@");
+    expect(Object.prototype.hasOwnProperty.call(body["envelope"], "replyTo")).toBe(false);
+    // No credential was configured, so none is invented.
+    expect(Object.prototype.hasOwnProperty.call(calls[0]?.init.headers ?? {}, "authorization")).toBe(false);
+  });
+
+  it("sends the reply address only when the operator's policy authored one", async () => {
+    configure("https://inbound.example/hook", "inbound.example");
+    const withReply: UnoContactWebhookRequest = {
+      ...SUBMISSION,
+      envelope: { ...SUBMISSION.envelope, replyTo: "ada@example.com" },
+    };
+    const { calls, transport } = recorder();
+    await deliverUnoContactWebhook(withReply, transport);
+    const body = JSON.parse(calls[0]?.init.body ?? "{}") as { envelope: Record<string, unknown> };
+    expect(body.envelope["replyTo"]).toBe("ada@example.com");
+  });
+
+  it("makes exactly one attempt whatever the receiver answers", async () => {
+    for (const answer of [
+      { kind: "response", status: 202, bodyBytes: 0 },
+      { kind: "response", status: 500, bodyBytes: 0 },
+      { kind: "response", status: 302, bodyBytes: 0 },
+      { kind: "timeout" },
+      { kind: "refused", reason: "destination:private-address" },
+      { kind: "error" },
+    ]) {
+      configure("https://inbound.example/hook", "inbound.example");
+      const { calls, transport } = recorder(answer);
+      await deliverUnoContactWebhook(SUBMISSION, transport);
+      // No queue, no retry, no second socket: one attempt per authorised submission, in every outcome.
+      expect(calls).toHaveLength(1);
+      for (const name of Object.values(UNO_CONTACT_WEBHOOK_ENV)) delete process.env[name];
+    }
+  });
+
+  it("refuses to send a body the declared ceiling cannot hold, and opens nothing", async () => {
+    configure("https://inbound.example/hook", "inbound.example");
+    const huge: UnoContactWebhookRequest = {
+      ...SUBMISSION,
+      enquiry: { message: "x".repeat(UNO_CONTACT_WEBHOOK_LIMITS.requestBytes) },
+      envelope: { ...SUBMISSION.envelope, text: "x".repeat(UNO_CONTACT_WEBHOOK_LIMITS.requestBytes) },
+    };
+    const { calls, transport } = recorder();
+    expect(await deliverUnoContactWebhook(huge, transport)).toEqual({
+      status: "configuration-invalid",
+      reason: "contact:payload-too-large",
+    });
+    expect(calls).toHaveLength(0);
+  });
+});

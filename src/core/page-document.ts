@@ -52,6 +52,7 @@ import type {
   UnoSectionAlign,
 } from "./modules/props-primitives";
 import { parseUnoFactId } from "./efs/property-facts";
+import { isPageRoutePath } from "./page-route-path";
 import { classifyAuthorDestination } from "./safe-author-url";
 
 /** The only document version this build accepts. An unknown version refuses; it is never upgraded. */
@@ -1137,13 +1138,17 @@ function optionalHeroActionVariant(value: unknown): UnoHeroActionVariant | undef
 
 /** The grid-only item semantics: the two shared ones plus `list`, which `layout.bento` never accepts. */
 /**
- * `UNO-WO-081 / R01`: one closed stand-alone `content.actions` list that accepts a strictly disjoint union.
+ * `UNO-WO-081 / R01`, completed by `F6.7`: one closed stand-alone `content.actions` list that accepts a strictly disjoint union.
  *
  * Each entry is exactly `{label,targetId}` â€” the unchanged same-document fragment, which still registers its target for
  * the existing target verification â€” or exactly `{label,href}`, whose destination must be classified by the unchanged
  * `classifyAuthorDestination` as precisely `mailto` or `https`. A superset, a mixed pair, an empty entry, a wrong
  * category, an encoded scheme or any other classifier refusal refuses the **whole** Page: no entry is ever dropped, no
  * `targetId` ever falls through to `href`, and no outbound entry invents a `state.targets` fact.
+ *
+ * `F6.7` adds the two destination forms the donor authors beside those: `{label,linkId}`, an application reference this document
+ * resolves itself, and `{label,routeTarget}`, a site-local route kept as an intent for the serving boundary to prove against the
+ * same Site's published Pages. Every shape may also carry the donor's closed optional `variant`, which is presentation only.
  */
 function readContentActions(value: unknown, state: WalkState): UnoContentActionEntry[] {
   if (!Array.isArray(value)) throw new RefusedDocument("document:invalid-props");
@@ -1155,12 +1160,13 @@ function readContentActions(value: unknown, state: WalkState): UnoContentActionE
     if (!(index in value)) throw new RefusedDocument("document:invalid-props");
     const item = readPlainData(value[index]);
     if (item === null) throw new RefusedDocument("document:invalid-props");
-    const isFragment = hasExactlyKeys(item, ["label", "targetId"], []);
-    const isOutbound = hasExactlyKeys(item, ["label", "href"], []);
-    const isReference = hasExactlyKeys(item, ["label", "linkId"], []);
+    const isFragment = hasExactlyKeys(item, ["label", "targetId"], ["variant"]);
+    const isOutbound = hasExactlyKeys(item, ["label", "href"], ["variant"]);
+    const isReference = hasExactlyKeys(item, ["label", "linkId"], ["variant"]);
+    const isRoute = hasExactlyKeys(item, ["label", "routeTarget"], ["variant"]);
     // Exactly one shape, never two and never none: a mixed or superset entry is a props refusal before any label or
     // destination is read, so a malformed entry can never be reinterpreted as another form.
-    if (Number(isFragment) + Number(isOutbound) + Number(isReference) !== 1) {
+    if (Number(isFragment) + Number(isOutbound) + Number(isReference) + Number(isRoute) !== 1) {
       throw new RefusedDocument("document:invalid-props");
     }
     const label = readBoundedText(
@@ -1170,19 +1176,34 @@ function readContentActions(value: unknown, state: WalkState): UnoContentActionE
       false,
       false,
     );
+    // Presentation only: a variant renames nothing and reaches no destination, so it is read once for every shape.
+    const variant = optionalHeroActionVariant(item["variant"]);
+    const shaped = <T extends Record<string, unknown>>(entry: T): T | (T & { variant: UnoHeroActionVariant }) =>
+      variant === undefined ? entry : { ...entry, variant };
     if (isFragment) {
       const targetId = item["targetId"];
       if (typeof targetId !== "string" || !SECTION_ID.test(targetId)) {
         throw new RefusedDocument("document:unsafe-link");
       }
-      items.push({ label, targetId });
+      items.push(shaped({ label, targetId }));
       state.targets.push(targetId);
       continue;
     }
     if (isReference) {
       const linkId = readListItemLinkId(item["linkId"]);
       state.linkIds.push(linkId);
-      items.push({ label, linkId });
+      items.push(shaped({ label, linkId }));
+      continue;
+    }
+    if (isRoute) {
+      // A site-local route is a *shape* here and an intent at the serving boundary: this reader proves only that it is a
+      // route path this product could publish, and registers nothing, because a route becomes a destination only when the
+      // publication authority proves a Page of the same Site at it.
+      const routeTarget = item["routeTarget"];
+      if (typeof routeTarget !== "string" || !isPageRoutePath(routeTarget)) {
+        throw new RefusedDocument("document:invalid-props");
+      }
+      items.push(shaped({ label, routeTarget }));
       continue;
     }
     // A destination that is not even a string is a *shape* refusal; only a string can be a link refusal. This keeps
@@ -1193,7 +1214,7 @@ function readContentActions(value: unknown, state: WalkState): UnoContentActionE
     if (!verdict.accepted || (verdict.category !== "mailto" && verdict.category !== "https")) {
       throw new RefusedDocument("document:unsafe-link");
     }
-    items.push({ label, href: verdict.href });
+    items.push(shaped({ label, href: verdict.href }));
   }
   return items;
 }

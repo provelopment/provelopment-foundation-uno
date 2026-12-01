@@ -1571,7 +1571,52 @@ value a deeper level restates does **not** inherit an ancestor's grant, because 
 saw would publish an address on the strength of their statement. Connect, the optional Resend and webhook adapters and opt-in analytics were reviewed
 and left as they are: OFF by default, one attempt, no queue, no identifier, no live key — and this increment transmitted nothing.
 
+## `F6.7`–`F6.11` — residual functionality closed, and one description corrected
+
+**`F6.7`: the action surface is complete.** The donor's `actions` section authors four mutually exclusive destinations, a closed `variant`, and
+a `heading`, `lede`, `align` and `surface` for the section itself. The capability it targets had always accepted three of those destination shapes;
+what was missing was the fourth (`route`) and the whole presentation pair. An action now names exactly one of: a generated `#family-…` fragment, a
+static `mailto:`/`https:` destination forwarded verbatim to the unchanged classifier, a **site-local route kept as an intent** that the publication
+authority proves against this Site's own published Pages, or a declared application reference the document resolves itself. `route`, `variant`,
+two destinations and an undeclared reference still refuse; the served proof is a real HTTP reading in which the proved route became the target
+Page's own canonical address and the variant, alignment and surface reached the markup, with one labelled list item and no script, form or new
+tab.
+
+**`F6.8`: localization is complete, and it fails safely.** The last hardcoded interface string in the shell — an English `Telephone` label on a
+contact fact the owner had not labelled — moved into the catalogue (`contact.labelPhone`), so a German footer is German in every word. The
+fallback rule was wrong and is corrected: a Site's declared default could answer a Page written in **another language**, which is English chrome on
+a German Page and indistinguishable from an authored translation. A same-language substitution is still allowed (`de-AT` answered by `de-CH`,
+reported as a substitution, naming the locale that answered); a cross-language one now refuses the Page. Because the catalogue grows, an upgrade
+needed a migration path rather than a wall: `scripts/uno-i18n-migration.mjs` audits every authored dictionary and Site override against the runtime
+catalogue and names, per file, the exact keys an older file lacks — and invents no wording. The gate proves the complete installation, a stale
+dictionary reported with precisely the key it lacks, and an override judged as the partial layer it is.
+
+**`F6.9`: branding confinement is real, and ownership is distinguished from the zone.** The reader previously checked the *spelling* of a
+declaration and a `stat` that follows links. It now proves the filesystem: `lstat` so a symbolic link is refused rather than followed, `realpath`
+containment so a linked directory cannot carry a name out of the zone, a regular non-empty file of at most 256 KiB, a **signature match** against
+the type the extension claims, and no `<script>` in an SVG. `public/brand/` is the zone; ownership is the declaration — a Site publishes a file by
+naming it, so deliberate sharing is possible and a Site that names nothing references nothing. The gate declares a file whose bytes are HTML and
+proves the word mark renders, the document never references it, and a *direct* request for it is answered by the static pipeline: the guarantee is
+about the reference, not the file's presence.
+
+**`F6.10`: the receiver contract is stated and verified, and one attempt is proved.** The versioned wire document is now asserted as a receiver
+sees it: `source`/`version` literals, the `attempt` identity, the full qualified `page` provenance, the closed `fields` order, the `enquiry` the
+contract accepted, and the operator's own `envelope` — with the credential present only when configured, and the legacy top-level
+`name`/`email`/`message` shape asserted **absent**. Whatever the receiver answers — 2xx, non-2xx, redirect, timeout, refused destination, network
+failure — the connector is called exactly once: no queue, no persistence, no retry. The deliberate differences from the pinned inquiry adapter are
+recorded in `contact-enquiry.md`.
+
+**`F6.11`: one description corrected, nothing replaced.** The inventory described the governed-property contract as scalar nearest-ancestor
+semantics. That was a description error: Uno's governed public facts are **additive collections** — a deeper level adds its own telephone and email
+facts, each with its own id, status and complete qualified branch as provenance, and an inherited fact is removed only by an explicit suppression
+naming that fact's id. The nearest-wins scalar cascade that also exists is a separate authoring-compatibility surface for `brand.name` and
+`contact.name`, not the public-fact contract. No implementation was replaced to make the document true; the document was corrected to match the
+implementation, and the distinction between a genuine reference requirement and an optional vocabulary feature is now drawn explicitly, so
+`priceRange`, `aggregateRating`, `review` and `areaServed` are recorded as not applicable rather than as deficiencies.
+
 ## Assurance concluded — independent acceptance, evidence reconciled, one scope decision open
+
+
 
 **Independent verification and acceptance, recorded.** The Architect confirmed GitHub and Vercel production HEAD both at `ca90989`, both hosted
 verification workflows successful, the demonstration and the three authored Pages serving, the production canonical URLs and locale declarations

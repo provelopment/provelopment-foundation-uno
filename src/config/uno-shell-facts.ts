@@ -11,6 +11,7 @@
 import { resolveUnoBrandAsset, unoBrandAssetContentType } from "../adapters/brand/uno-brand-asset";
 import { inspectUnoSurfaceFacts } from "../core/efs/property-facts";
 import type { UnoBrandAsset, UnoShellContactFact } from "../core/efs/uno-presentation-shell";
+import type { UnoDictionary } from "../core/i18n/uno-dictionary";
 import type { UnoPublishedPageAccepted } from "../application/plan-uno-published-page";
 
 /**
@@ -36,12 +37,20 @@ export function readUnoServingBrandMark(
   return Object.freeze({ src, type });
 }
 
-/** One contact fact as a link a visitor can use, with the label the owner authored. */
-function contactLink(kind: "phone" | "email", fact: { readonly value: string; readonly label?: string }): UnoShellContactFact {
+/**
+ * One contact fact as a link a visitor can use, with the label the owner authored — or, when the owner authored none, the product's
+ * own word for that channel, taken from the Page's own dictionary (`F6.8`). English was previously compiled into this file, which put
+ * one English label on an otherwise German footer.
+ */
+function contactLink(
+  kind: "phone" | "email",
+  fact: { readonly value: string; readonly label?: string },
+  copy: UnoDictionary,
+): UnoShellContactFact {
   const text = fact.value;
   return Object.freeze({
     href: kind === "phone" ? `tel:${text.replace(/[^+0-9]/gu, "")}` : `mailto:${text}`,
-    label: fact.label ?? (kind === "phone" ? "Telephone" : "Email"),
+    label: fact.label ?? copy[kind === "phone" ? "contact.labelPhone" : "contact.labelEmail"],
     text,
   });
 }
@@ -52,13 +61,16 @@ function contactLink(kind: "phone" | "email", fact: { readonly value: string; re
  * Only facts granted to `publicContact` appear, and only when exactly one of each kind is public to that surface: two phone numbers public to the same
  * surface is an authoring question, and choosing one would be the product deciding which number is the business's.
  */
-export function readUnoServingContactLinks(page: UnoPublishedPageAccepted): readonly UnoShellContactFact[] {
+export function readUnoServingContactLinks(
+  page: UnoPublishedPageAccepted,
+  copy: UnoDictionary,
+): readonly UnoShellContactFact[] {
   const facts = page.facts;
   if (facts === undefined || facts.kind !== "resolved") return Object.freeze([]);
   const links: UnoShellContactFact[] = [];
   const phone = inspectUnoSurfaceFacts(facts.facts, "phone", "publicContact");
-  if (phone.state === "one") links.push(contactLink("phone", phone.fact));
+  if (phone.state === "one") links.push(contactLink("phone", phone.fact, copy));
   const email = inspectUnoSurfaceFacts(facts.facts, "email", "publicContact");
-  if (email.state === "one") links.push(contactLink("email", email.fact));
+  if (email.state === "one") links.push(contactLink("email", email.fact, copy));
   return Object.freeze(links);
 }

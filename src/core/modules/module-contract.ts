@@ -91,11 +91,18 @@ export type UnoModuleHeroAction =
   | { readonly label: string; readonly targetId: string; readonly variant?: UnoHeroActionVariant }
   | { readonly label: string; readonly href: string; readonly variant?: UnoHeroActionVariant };
 
-/** One authored stand-alone action: a fragment, an outbound destination or an application reference. */
+/**
+ * One authored stand-alone action: a fragment, an outbound destination, a site-local route or an application reference.
+ *
+ * `F6.7` completes the donor's own action shape. The four destination forms are mutually exclusive — an entry that names two,
+ * or none, is a props refusal rather than a guess — and each carries the donor's optional closed `variant`, which is
+ * presentation only: it never changes a destination, adds a transport or grants a capability.
+ */
 export type UnoModuleContentAction =
-  | { readonly label: string; readonly targetId: string }
-  | { readonly label: string; readonly href: string }
-  | { readonly label: string; readonly linkId: string };
+  | { readonly label: string; readonly targetId: string; readonly variant?: UnoHeroActionVariant }
+  | { readonly label: string; readonly href: string; readonly variant?: UnoHeroActionVariant }
+  | { readonly label: string; readonly linkId: string; readonly variant?: UnoHeroActionVariant }
+  | { readonly label: string; readonly routeTarget: string; readonly variant?: UnoHeroActionVariant };
 
 
 /** One validated static outbound action: a plain label, an accepted destination and the closed optional variant. */

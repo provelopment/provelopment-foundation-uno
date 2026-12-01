@@ -1,15 +1,16 @@
 /**
- * Foundation Uno — branding artwork ownership and confinement (`F5`).
+ * Foundation Uno — branding artwork confinement (`F5`, completed by `F6.9`).
  *
- * WHAT THIS PROVES. The one reader that looks for branding artwork can only ever answer about a **single named file inside one directory**: a declared
- * name may not traverse, may not name a subdirectory, may not be empty or unbounded, and a directory, a device or a zero-byte file is not artwork. What it
- * cannot do is as important as what it can: it never reads bytes, never accepts a caller-supplied directory, and never turns a declaration into a content
- * route.
+ * WHAT THIS PROVES. The one reader that looks for branding artwork can only ever answer about a **single named file inside one directory**: a
+ * declared name may not traverse, may not name a subdirectory, may not be empty or unbounded, and a directory, a device, a zero-byte file, a
+ * symbolic link or a linked directory is not artwork. Since `F6.9` it also reads the signature window, so a name whose bytes are not the artwork
+ * it claims — and an SVG that carries a script — is refused too. What it cannot do is as important as what it can: it reads no more than those
+ * bytes, never accepts a caller-supplied directory, and never turns a declaration into a content route.
  *
- * The fallback is proved over HTTP by the F5 presentation gate, which declares a file that is not there and requires the wordmark instead of a broken
- * image.
+ * The fallback is proved over HTTP by the F5 presentation gate, which declares a file that is not there and requires the word mark instead of a
+ * broken image.
  */
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -69,5 +70,80 @@ describe("the branding asset reader", () => {
     // A zero-byte file is a broken image waiting to happen, so it is not an asset: the shell renders the wordmark instead.
     expect(resolveUnoBrandAsset(root, "empty.svg")).toBeNull();
     expect(resolveUnoBrandAsset(root, "mark.svg")).not.toBeNull();
+  });
+});
+
+/**
+ * `F6.9`: confinement proved against the filesystem, not against the declaration.
+ *
+ * Each case below is a way a "file inside one directory" can stop being one: a link, a linked directory, a device, a name whose bytes are
+ * not the artwork it claims, or artwork that carries code. The reader refuses every one of them and answers `null`, which the shell renders as
+ * the word mark — a missing logo is a presentation fallback, never a Page refusal.
+ */
+describe("the branding reader's filesystem confinement", () => {
+  let zone = "";
+  const outside = () => join(zone, "outside");
+
+  beforeAll(() => {
+    zone = mkdtempSync(join(tmpdir(), "uno-brand-confine-"));
+    mkdirSync(join(zone, UNO_BRAND_DIRECTORY), { recursive: true });
+    mkdirSync(outside(), { recursive: true });
+    // A file the zone may legitimately hold, and a file it may never reach.
+    writeFileSync(join(zone, UNO_BRAND_DIRECTORY, "mark.svg"), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+    writeFileSync(join(zone, UNO_BRAND_DIRECTORY, "mark.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]));
+    writeFileSync(join(outside(), "secret.svg"), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+    // A name that claims PNG but carries SVG text, and the reverse.
+    writeFileSync(join(zone, UNO_BRAND_DIRECTORY, "lies.png"), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+    writeFileSync(join(zone, UNO_BRAND_DIRECTORY, "lies.svg"), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    // Artwork that carries code, and artwork that is really a document.
+    writeFileSync(join(zone, UNO_BRAND_DIRECTORY, "scripted.svg"), '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
+    writeFileSync(join(zone, UNO_BRAND_DIRECTORY, "page.svg"), "<!DOCTYPE html><html><body>not artwork</body></html>");
+    mkdirSync(join(zone, UNO_BRAND_DIRECTORY, "folder"), { recursive: true });
+    mkdirSync(join(zone, UNO_BRAND_DIRECTORY, "linked-zone"), { recursive: true });
+    try {
+      // A link to a file outside the zone, and a linked directory that carries a declaration out of it.
+      symlinkSync(join(outside(), "secret.svg"), join(zone, UNO_BRAND_DIRECTORY, "linked.svg"));
+      rmSync(join(zone, UNO_BRAND_DIRECTORY, "linked-zone"), { recursive: true, force: true });
+      symlinkSync(outside(), join(zone, UNO_BRAND_DIRECTORY, "linked-zone"), "junction");
+    } catch {
+      // A platform without the privilege to create links proves the rest; the cases below simply find nothing to refuse.
+    }
+  });
+
+  afterAll(() => {
+    rmSync(zone, { recursive: true, force: true });
+  });
+
+  it("refuses a symbolic link to a file outside the zone", () => {
+    expect(resolveUnoBrandAsset(zone, "linked.svg")).toBeNull();
+  });
+
+  it("refuses a declaration that resolves outside the zone through a linked directory", () => {
+    // The name is one flat file name, so the linked directory cannot carry it — and `realpath` proves it rather than trusting the spelling.
+    expect(resolveUnoBrandAsset(zone, "linked-zone\\secret.svg")).toBeNull();
+    expect(resolveUnoBrandAsset(zone, "linked-zone/secret.svg")).toBeNull();
+  });
+
+  it("refuses a directory, a missing file and a zone that does not exist", () => {
+    expect(resolveUnoBrandAsset(zone, "folder")).toBeNull();
+    expect(resolveUnoBrandAsset(zone, "absent.svg")).toBeNull();
+    expect(resolveUnoBrandAsset(join(zone, "no-such-root"), "mark.svg")).toBeNull();
+  });
+
+  it("refuses a name whose bytes are not the artwork it claims", () => {
+    expect(resolveUnoBrandAsset(zone, "lies.png")).toBeNull();
+    expect(resolveUnoBrandAsset(zone, "lies.svg")).toBeNull();
+    expect(resolveUnoBrandAsset(zone, "page.svg")).toBeNull();
+  });
+
+  it("refuses artwork that carries code", () => {
+    expect(resolveUnoBrandAsset(zone, "scripted.svg")).toBeNull();
+  });
+
+  it("accepts the real artwork of every type it serves, and shares it with any Site that declares it", () => {
+    expect(resolveUnoBrandAsset(zone, "mark.svg")).toBe("/brand/mark.svg");
+    expect(resolveUnoBrandAsset(zone, "mark.png")).toBe("/brand/mark.png");
+    // The zone is one namespace; ownership is the declaration. Two Sites naming the same file is authorized sharing, not a leak.
+    expect(resolveUnoBrandAsset(zone, "mark.svg")).toBe(resolveUnoBrandAsset(zone, "mark.svg"));
   });
 });

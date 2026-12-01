@@ -295,7 +295,7 @@ async function renderPage(
           mark: footerMark === null ? null : { src: footerMark.src },
           name: navigation.status === 'planned' ? (navigation.plan.brand?.name ?? null) : null,
         };
-  const contactLinks = readUnoServingContactLinks(page);
+  const contactLinks = readUnoServingContactLinks(page, copy);
   // `F5`: and the authorized public locations. No address is declared here — it comes from the place contract with its own exposure and surface grants,
   // and its destination from the configured directions provider.
   const locations = readUnoServingPublicLocations(page);

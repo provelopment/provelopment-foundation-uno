@@ -168,6 +168,7 @@ const GERMAN = {
   "contact.fieldEmailInvalid": "braucht eine Adresse der Form name@beispiel.ch",
   "contact.fieldTooLong": "ist zu lang",
   "contact.honeypot": "Webseite",
+  "contact.labelPhone": "Telefon",
   "notFound.title": "Seite nicht gefunden",
   "notFound.body": "Diese Adresse gehört nicht zur veröffentlichten Website. An ihr ist nichts verfasst, ausgewählt oder ausgeliefert.",
   "notFound.home": "Zur Startseite",
@@ -352,18 +353,23 @@ async function main() {
       JSON.stringify(dictionaries.listUnoDictionaryLocales(root)),
     );
 
-    // An unauthored locale is answered by the *declared* default, and says so. Nothing is inferred from the language name.
+    // `F6.8`: an unauthored locale is **not** answered by a default written in another language. English chrome on a German Page is
+    // indistinguishable from an authored translation, so the answer is `unavailable` and the Page is refused instead.
     const missing = ask("de-CH", "en-001");
-    check("F4_READER an unauthored locale is answered by the declared default", missing.source === "default", missing.source);
-    check("F4_READER the answer names the locale it is written in", missing.localeTag === "en-001");
-    check("F4_READER a near-miss language does not borrow the dictionary of another", ask("de", "en-001").source === "default");
+    check("F4_READER an unauthored locale in another language is not answered by the declared default", missing.ok === false, JSON.stringify(missing));
+    check(
+      "F4_READER the refusal names the requested locale and the declared default",
+      missing.ok === false && missing.requestedLocaleTag === "de-ch" && missing.defaultLocale === "en-001",
+      JSON.stringify(missing),
+    );
+    check("F4_READER a near-miss language never borrows a dictionary from another language", ask("de", "en-001").ok === false);
 
-    // ---- 2. A malformed dictionary is a bounded diagnostic, and the Page is still served in the declared default language.
+    // ---- 2. A malformed dictionary is a bounded diagnostic, and the Page is refused rather than served in another language.
     const malformed = { ...GERMAN };
     delete malformed["carousel.next"];
     restore(install(GERMAN_DICTIONARY, `${JSON.stringify(malformed, null, 2)}\n`));
     dictionaries.resetUnoDictionaryCache();
-    check("F4_MALFORMED a dictionary missing a key is refused", ask("de-CH", "en-001").source === "default");
+    check("F4_MALFORMED a dictionary missing a key is refused", ask("de-CH", "en-001").ok === false);
     const diagnostic = dictionaries.readUnoDictionaryDiagnostics().find((entry) => entry.file === "deployment/i18n/de-ch.json");
     check("F4_MALFORMED the diagnostic names the file", diagnostic !== undefined, JSON.stringify(dictionaries.readUnoDictionaryDiagnostics()));
     check(
@@ -372,9 +378,11 @@ async function main() {
       JSON.stringify(diagnostic),
     );
     // A refusal is a refusal: the malformed file contributes nothing, not even the keys it did supply.
+    const partial = ask("de-CH", "en-001");
     check(
       "F4_MALFORMED a refused dictionary publishes no partial copy",
-      ask("de-CH", "en-001").dictionary["carousel.previous"] !== GERMAN["carousel.previous"],
+      partial.ok === false && !("dictionary" in partial),
+      JSON.stringify(partial),
     );
 
     // ---- 3. A complete dictionary plus one Site override.
@@ -396,6 +404,55 @@ async function main() {
       overridden.dictionary["carousel.previous"] === GERMAN["carousel.previous"] &&
         overridden.dictionary["notFound.title"] === GERMAN["notFound.title"],
     );
+
+    // `F6.8`: the substitution that remains legitimate — a declared default **in the Page's own language** answers an unauthored
+    // regional locale, and says which locale actually answered. Nothing is inferred from the language name itself: `de-AT` gets
+    // `de-ch`'s words only because the Site declared `de-CH` as its default, and `it-IT` gets nothing at all.
+    const regional = ask("de-AT", "de-CH");
+    check("F4_FALLBACK a same-language default answers an unauthored regional locale", regional.ok === true && regional.source === "default", JSON.stringify(regional).slice(0, 120));
+    check("F4_FALLBACK the answer names the locale it is written in", regional.ok === true && regional.localeTag === "de-ch");
+    check("F4_FALLBACK a third language is still refused rather than guessed", ask("it-IT", "de-CH").ok === false);
+    check("F4_FALLBACK an exact locale is never reported as a substitution", ask("de-CH", "de-CH").source === "exact");
+
+    // ---- 3b. `F6.8`: the migration path for an older dictionary. The audit names, per file, the exact keys an operator must add — and
+    // it is the same catalogue the runtime validates against, so it cannot disagree with the refusal an operator is looking at.
+    const catalogue = await import("../src/core/i18n/uno-dictionary.ts");
+    const audit = (await import("./uno-i18n-migration.mjs")).auditUnoDictionaries;
+    const keys = Object.keys(catalogue.UNO_DICTIONARY_CATALOGUE);
+    const current = audit({ root, keys });
+    check(
+      "F4_MIGRATION the catalogue the audit measures against is the runtime catalogue",
+      current.catalogueSize === keys.length && keys.includes("contact.labelPhone"),
+      `${current.catalogueSize}`,
+    );
+    check(
+      "F4_MIGRATION every authored dictionary and override in this installation is complete",
+      current.complete === true,
+      JSON.stringify(current.files.filter((file) => !file.complete)),
+    );
+    check(
+      "F4_MIGRATION the committed starter dictionary is audited by its own relative path",
+      current.files.some((file) => file.file === "deployment/i18n/en-001.json" && file.complete),
+      JSON.stringify(current.files.map((file) => file.file)),
+    );
+    // The stale dictionary an upgrade produces: the audit reports exactly the key that was added since it was written, so the operator
+    // is told what to supply instead of being left with a refused Page and no diagnostic.
+    const stale = { ...GERMAN };
+    delete stale["contact.labelPhone"];
+    restore(install(GERMAN_DICTIONARY, `${JSON.stringify(stale, null, 2)}\n`));
+    const staleAudit = audit({ root, keys });
+    const germanAudit = staleAudit.files.find((file) => file.file === "deployment/i18n/de-ch.json");
+    check(
+      "F4_MIGRATION an older dictionary is reported incomplete, naming the one key it lacks",
+      staleAudit.complete === false &&
+        germanAudit?.complete === false &&
+        JSON.stringify(germanAudit?.missing) === '["contact.labelPhone"]',
+      JSON.stringify(germanAudit),
+    );
+    check("F4_MIGRATION no invented word is offered for a missing key", JSON.stringify(germanAudit ?? {}).includes("missing"));
+    // Restore the complete German dictionary for the phases that follow.
+    restore(install(GERMAN_DICTIONARY, `${JSON.stringify(GERMAN, null, 2)}\n`));
+    dictionaries.resetUnoDictionaryCache();
 
     // ---- 4. The product, over HTTP: first in the committed, one-locale installation.
     let server = await startServer(port);
@@ -464,6 +521,16 @@ async function main() {
     }
 
     // ---- 4a. The product, over HTTP, in two published locales.
+    // `F6.8`: the fixture's German dictionary must be readable *before* the server starts, because a production process reads the
+    // authored dictionaries once and keeps them. A dictionary the reader refuses here would leave the German Pages with no copy in
+    // their own language, which is now a refusal rather than an English substitution.
+    dictionaries.resetUnoDictionaryCache();
+    const germanReady = ask("de-CH", "de-CH");
+    check(
+      "F4_LOCALES the fixture dictionary answers its own locale before the server starts",
+      germanReady.ok === true && germanReady.source === "exact",
+      JSON.stringify(germanReady).slice(0, 160),
+    );
     server = await startServer(port);
     try {
 

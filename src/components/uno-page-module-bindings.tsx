@@ -115,21 +115,37 @@ const headingBinding: UnoModuleRenderer = ({ props, section }) => {
 };
 
 /**
- * `content.actions`: one native list. A fragment keeps its exact anchor, an outbound entry is an ordinary inert link, and
- * an application reference resolves only through the generic table — an unresolved reference stays inert text.
+ * `content.actions`: one native list. A fragment keeps its exact anchor, an outbound entry is an ordinary inert link, a declared
+ * application reference resolves only through the generic table, and a site-local route resolves only through the publication
+ * plan's own route table — an unresolved reference or route stays inert text rather than becoming a guessed address.
  */
 const actionsBinding: UnoModuleRenderer = ({ props, section, context }) => {
-  const { items } = props as UnoContentActionsProps;
-  const applicationLinks = (context as UnoPageBindingContext | undefined)?.contact?.applicationLinks;
+  const { align, items, surface } = props as UnoContentActionsProps;
+  const binding = context as UnoPageBindingContext | undefined;
+  const applicationLinks = binding?.contact?.applicationLinks;
   return (
-    <ul className="uno-json-actions" id={section?.id}>
+    <ul
+      className="uno-json-actions"
+      data-uno-align={align}
+      data-uno-surface={surface}
+      id={section?.id}
+    >
       {items.map((item, index) => {
         const applicationHref = "linkId" in item ? (applicationLinks?.get(item.linkId) ?? undefined) : undefined;
-        const key = "targetId" in item ? item.targetId : "linkId" in item ? item.linkId : item.href;
+        const routeHref =
+          "routeTarget" in item ? binding?.routeHrefs?.get(`${section?.id}:${index}`) : undefined;
+        const key = "targetId" in item
+          ? item.targetId
+          : "linkId" in item
+            ? item.linkId
+            : "routeTarget" in item
+              ? item.routeTarget
+              : item.href;
+        const variant = item.variant === undefined ? undefined : { "data-uno-variant": item.variant };
         return (
           <li className="uno-json-action-item" key={`${key}:${index}`}>
             {"targetId" in item ? (
-              <a className="uno-json-action" href={`#${item.targetId}`}>
+              <a className="uno-json-action" href={`#${item.targetId}`} {...variant}>
                 {item.label}
               </a>
             ) : "linkId" in item ? (
@@ -139,6 +155,7 @@ const actionsBinding: UnoModuleRenderer = ({ props, section, context }) => {
                 <a
                   className="uno-json-action"
                   href={applicationHref}
+                  {...variant}
                   {...(/^https:/iu.test(applicationHref)
                     ? { rel: "noopener noreferrer", referrerPolicy: "no-referrer" as const, target: "_blank" }
                     : {})}
@@ -146,10 +163,20 @@ const actionsBinding: UnoModuleRenderer = ({ props, section, context }) => {
                   {item.label}
                 </a>
               )
+            ) : "routeTarget" in item ? (
+              routeHref === undefined ? (
+                // A route the publication authority did not prove for this Site is not a destination: the label stays text.
+                <span className="uno-json-action-route-label">{item.label}</span>
+              ) : (
+                <a className="uno-json-action" href={routeHref} {...variant}>
+                  {item.label}
+                </a>
+              )
             ) : (
               <a
                 className="uno-json-action"
                 href={item.href}
+                {...variant}
                 {...(/^https:/iu.test(item.href)
                   ? { rel: "noopener noreferrer", referrerPolicy: "no-referrer" as const }
                   : {})}

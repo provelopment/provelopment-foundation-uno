@@ -102,6 +102,71 @@ describe("UnoPageSections — static server markup", () => {
     expect(markup).toContain("Second card body &amp; notes.");
   });
 
+  // `F6.7`: the completed action surface. A route is a destination only when the publication plan proved one, a variant is
+  // presentation, and the aligned/surfaced list states both — all as plain server markup, with no new script or handler.
+  it("renders a proven route as a link, an unproven one as text, and the section's own variant, alignment and surface", () => {
+    const document = {
+      version: 1,
+      title: "Action semantics",
+      visibility: "public",
+      sections: [
+        { id: "intro", module: "content.heading", props: { text: "Actions", level: 2 } },
+        {
+          id: "next",
+          module: "content.actions",
+          props: {
+            align: "center",
+            surface: "muted",
+            items: [
+              { label: "Read about us", routeTarget: "about", variant: "primary" },
+              { label: "A route this Site does not publish", routeTarget: "ghost" },
+              { label: "Back to the top", targetId: "intro", variant: "link" },
+            ],
+          },
+        },
+      ],
+    } as unknown as UnoPageDocument;
+    // The publication plan proves one route and not the other; the renderer may only repeat what it was given.
+    const markup = renderToStaticMarkup(
+      createElement(UnoPageSections, {
+        document,
+        routeHrefs: new Map([["next:0", "/en-001/about"]]),
+      }),
+    );
+    expect(markup).toContain('<ul class="uno-json-actions" data-uno-align="center" data-uno-surface="muted" id="next">');
+    expect(markup).toContain(
+      '<a class="uno-json-action" href="/en-001/about" data-uno-variant="primary">Read about us</a>',
+    );
+    // An unproven route is a label, not a guessed address and not a broken anchor.
+    expect(markup).toContain(
+      '<span class="uno-json-action-route-label">A route this Site does not publish</span>',
+    );
+    expect(markup).not.toContain('href="ghost"');
+    expect(markup).toContain('<a class="uno-json-action" href="#intro" data-uno-variant="link">Back to the top</a>');
+    // Accessibility: three labelled list items, exactly two of which are links, and no nested anchor or client behaviour.
+    expect((markup.match(/<li class="uno-json-action-item">/gu) ?? []).length).toBe(3);
+    expect((markup.match(/<a /gu) ?? []).length).toBe(2);
+    for (const forbidden of ["<script", "onclick", 'target="_blank"', "tabindex", "<form", "<button"]) {
+      expect(markup.includes(forbidden)).toBe(false);
+    }
+  });
+
+  it("renders a bare action list exactly as before, with no alignment or surface attribute", () => {
+    const markup = render({
+      version: 1,
+      title: "Bare",
+      visibility: "public",
+      sections: [
+        { id: "intro", module: "content.heading", props: { text: "Actions", level: 2 } },
+        { id: "next", module: "content.actions", props: { items: [{ label: "Back", targetId: "intro" }] } },
+      ],
+    });
+    expect(markup).toContain('<ul class="uno-json-actions" id="next">');
+    expect(markup).not.toContain("data-uno-align");
+    expect(markup).not.toContain("data-uno-surface");
+    expect(markup).not.toContain("data-uno-variant");
+  });
+
   it("renders a real focusable same-page anchor and escapes authored text", () => {
     const markup = render(twoCardDocument());
     expect(markup).toContain('<a class="uno-json-action" href="#card-one">');

@@ -1411,13 +1411,12 @@ function composeSection(
       return { id, module: "layout.grid", props };
     }
     case "actions": {
-      // `F6`: the donor's stand-alone Actions surface authors a destination per action — a same-document fragment, a static
-      // safe `href`, a site-local `route`, or an application `link`. The target capability (`content.actions`) has always
-      // accepted the first three shapes it can state (`targetId`, a classified `mailto:`/`https:` `href`, and an inert
-      // `linkId`), so only this composer was narrower than the module it composes: an authored action list could not point
-      // at the Site's own contact address or at a declared application link. `route` stays outside the subset — site-local
-      // route projection belongs to the serving boundary — and `variant`, heading, lede, align and surface are still refused.
-      requireExactKeys(record, ["type", "actions"], []);
+      // `F6.7`: the donor's stand-alone Actions surface, complete. Each action authors exactly one destination — a same-document
+      // `href` fragment, a static `mailto:`/`https:` `href`, a site-local `route`, or an application `link` — plus the donor's
+      // optional closed `variant`; the section itself authors `heading`, `lede`, `align` and `surface`. The target capability
+      // accepts all four destination shapes and the presentation pair, so the composer's job is to read the donor's words and
+      // forward them, never to resolve a route, assemble a URL or classify a destination itself.
+      requireExactKeys(record, ["type", "actions"], ["heading", "lede", "align", "surface"]);
       const sourceActions = record["actions"];
       if (!Array.isArray(sourceActions)) refuseUnsupportedFeature();
       if (sourceActions.length < 1 || sourceActions.length > 8) refuseTarget();
@@ -1431,23 +1430,38 @@ function composeSection(
         const destinations = ["href", "route", "link"].filter((name) => ownsKey(entry, name));
         // Exactly one destination: two would be two claims about where the action goes, and none is not an action.
         if (destinations.length !== 1) refuseUnsupportedFeature();
-        if (ownsKey(entry, "route") || ownsKey(entry, "variant")) refuseUnsupportedFeature();
         const label = readNewFamilyText(entry["label"]);
         // The donor label is Markdown-capable and its own title bound is narrower than Uno's heading bound.
         if (label.trim().length === 0 || codePointLength(label) > 160) refuseTarget();
+        const action: Record<string, unknown> = { label };
+        // A variant is copied as an authored closed literal; the strict reader refuses anything outside its own enumeration.
+        if (ownsKey(entry, "variant")) action["variant"] = entry["variant"];
         if (ownsKey(entry, "link")) {
           // An application reference is an opaque key the document declares locally; it is recorded for the document's own
           // resolution and stays inert here.
-          items.push({ label, linkId: readDonorText(entry["link"], false) });
+          items.push({ ...action, linkId: readDonorText(entry["link"], false) });
+          continue;
+        }
+        if (ownsKey(entry, "route")) {
+          // A site-local route stays a lexical intent: the serving boundary proves it against this Site's published Pages, and
+          // no URL is assembled here.
+          items.push({ ...action, routeTarget: readDonorText(entry["route"], false) });
           continue;
         }
         const href = readDonorText(entry["href"], false);
         // A generated same-document fragment names a composed section and is registered as an in-page target. Anything else
         // is forwarded verbatim for the module's unchanged safe-destination classifier, which admits only `mailto:` and
         // `https:` and refuses everything it cannot classify — this composer neither rewrites nor vouches for the address.
-        items.push(ACTIONS_FRAGMENT.test(href) ? { label, targetId: href.slice(1) } : { label, href });
+        items.push(ACTIONS_FRAGMENT.test(href) ? { ...action, targetId: href.slice(1) } : { ...action, href });
       }
-      return { id, module: "content.actions", props: { items } };
+      const props: Record<string, unknown> = { items };
+      if (ownsKey(record, "align")) props["align"] = record["align"];
+      if (ownsKey(record, "surface")) props["surface"] = record["surface"];
+      const node: CandidateSection = { id, module: "content.actions", props };
+      // An authored heading and lede are the same two fields every other family composes, hoisted by the same helper into the same
+      // two nodes, so this section takes part in the document's outline rather than holding a second opinion about it. A bare
+      // action list is returned untouched, so every source that fitted before composes byte-identically.
+      return wrapAuthoredText(record, id, node, "actions", { markdownLede: true });
     }
     case "media": {
       // `UNO-WO-120 / R01`: the donor's full Media surface. The section may author a plain h2 heading, the shared validated

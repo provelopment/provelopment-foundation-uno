@@ -785,6 +785,11 @@ async function checkF6Business(port) {
   for (const entry of panelOnly.sites) entry.business = { ...BUSINESS_F6, expose: ["panel"] };
   const missingFooterMark = JSON.parse(JSON.stringify(granted));
   for (const entry of missingFooterMark.sites) entry.branding.footer = { zone: "brand", path: "absent-mark.svg" };
+  // `F6.9`: a declaration whose file exists but is not the artwork it claims. The reader refuses the bytes, so the footer must fall back to
+  // the word mark — the file is still a public file, but the product never references what it did not prove.
+  const forgedFooterMark = JSON.parse(JSON.stringify(granted));
+  for (const entry of forgedFooterMark.sites) entry.branding.footer = { zone: "brand", path: "wo-f6-forged.svg" };
+  const forged = install(join(ROOT, "public", "brand", "wo-f6-forged.svg"), "<!DOCTYPE html><html><body>not artwork</body></html>\n");
 
   const actions = JSON.parse(readFileSync(ACTIONS, "utf8"));
   for (const entry of actions.sites) entry.places = [...entry.places, ANNEX_PLACE];
@@ -793,6 +798,7 @@ async function checkF6Business(port) {
   const undoGranted = install(PRESENTATION, `${JSON.stringify(granted, null, 2)}\n`);
   let undoPanel = null;
   let undoMissing = null;
+  let undoForged = null;
   try {
     const page = await rawGet(port, english);
     const html = page.text;
@@ -890,6 +896,30 @@ async function checkF6Business(port) {
     undoMissing();
     undoMissing = null;
 
+    // `F6.9`: a file that exists but is not the artwork its name claims, plus a direct request for it. The product refuses the bytes and keeps
+    // the word mark; the static pipeline still serves the file, which is why the *reference* — not the file's presence — is what this proves.
+    undoForged = install(PRESENTATION, `${JSON.stringify(forgedFooterMark, null, 2)}\n`);
+    const forgedPage = await rawGet(port, english);
+    const forgedFooter = /<footer[\s\S]*?<\/footer>/u.exec(forgedPage.text)?.[0] ?? "";
+    check("F6_BRAND_SECURITY a declared file whose bytes are not artwork renders no image", !forgedFooter.includes("<img"), "forged image");
+    check(
+      "F6_BRAND_SECURITY it falls back to the word mark rather than referencing the refused file",
+      forgedFooter.includes('class="uno-brand__name"'),
+      forgedFooter.slice(0, 180),
+    );
+    check(
+      "F6_BRAND_SECURITY the refused file is never referenced by the document",
+      !forgedPage.text.includes("/brand/wo-f6-forged.svg"),
+    );
+    const forgedDirect = await rawGet(port, "/brand/wo-f6-forged.svg");
+    check(
+      "F6_BRAND_SECURITY a direct request for the file is the static pipeline's, not the product's reference",
+      forgedDirect.status === 200,
+      String(forgedDirect.status),
+    );
+    undoForged();
+    undoForged = null;
+
     // Browser presentation: the footer mark is painted, not an element pointing at nothing.
     const { chromium } = await import("playwright");
     const browser = await chromium.launch({ headless: true });
@@ -927,7 +957,9 @@ async function checkF6Business(port) {
       await browser.close();
     }
   } finally {
+    if (undoForged !== null) undoForged();
     if (undoMissing !== null) undoMissing();
+    forged();
     if (undoPanel !== null) undoPanel();
     undoGranted();
     undoActions();

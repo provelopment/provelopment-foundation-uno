@@ -17,6 +17,7 @@
   "contact.formHeading": "Send a message",
   "contact.labelName": "Name",
   "contact.labelEmail": "Email",
+  "contact.labelPhone": "Telephone",
   "contact.labelSubject": "Subject",
   "contact.labelMessage": "Message",
   "contact.requiredHint": "Required.",

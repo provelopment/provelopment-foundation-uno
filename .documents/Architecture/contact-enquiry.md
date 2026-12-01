@@ -194,6 +194,55 @@ trusted and why, which Site and Page the form is enabled for, which transport is
 policy is usable, and the in-flight ceiling — then answers the only question an operator actually has, "would a form be presented".
 It names no recipient, sender, token, URL or caller address, by construction and by test, and it opens no socket.
 
+## The receiver contract, and what deliberately differs from the reference (`F6.10`)
+
+The optional webhook posts **one versioned document** to one allowlisted `https` endpoint:
+
+```json
+{
+  "source": "uno-contact",
+  "version": 1,
+  "attempt": { "id": "<opaque per-attempt identifier>" },
+  "page": {
+    "entityId": "…", "facetId": "…", "siteId": "…", "pageId": "…",
+    "locale": "…", "path": "…", "canonicalUrl": "…", "formRef": "…", "publication": "published"
+  },
+  "enquiry": { "name": "…", "email": "…", "subject": "…", "message": "…" },
+  "fields": ["name", "email", "subject", "message"],
+  "envelope": { "to": ["…"], "from": "…", "subject": "…", "text": "…", "replyTo": "…" }
+}
+```
+
+`enquiry` carries only the fields the Page's form offered, so an absent field is absent rather than an empty string. `envelope` is the
+operator's own private delivery policy, prepared for the receiver to send; a visitor never chooses it. `replyTo` appears only when that policy
+authored it. The credential, when configured, is a `Bearer` header; nothing else about the exchange is added.
+
+**Deliberate differences from the pinned Foundation inquiry adapter.** The reference posts the visitor's fields as the body, which forces a
+receiver to infer everything else. Uno's contract states what the publication authority proved and leaves nothing to inference:
+
+| Reference behaviour | Uno's contract | Why |
+| --- | --- | --- |
+| Fields at the top level, no envelope | `enquiry` beside `fields` and `envelope` | A receiver must not have to guess which keys were asked for, nor assemble a message the operator's policy owns. |
+| No provenance | `page` names the Entity, Facet, Site, Page, representation, served path, canonical URL, form and publication state | An enquiry is only meaningful against the publication it was authorised for; a receiver that cannot see it cannot route, audit or answer correctly. |
+| No version | `source` + `version` literals | A parser that must change needs to know which shape it is reading. |
+| No attempt identity | `attempt.id`, opaque and non-PII | One identifier per authorised attempt, so a duplicate is recognisable without claiming exactly-once delivery. |
+| Visitor's address may reach the receiver as an authority | The address reaches it as a **validated field** and, only if the policy authored one, as `replyTo` | A visitor may not choose the recipient, the sender or the header. |
+| Delivery attempted against whatever the operator typed | `https` only, no credentials, no port, no IP literal, host allowlist, private/loopback/link-local refused lexically **and** after resolution, redirects refused | The endpoint is a security boundary, not a convenience. |
+
+**One attempt, always.** Whatever the receiver answers — `2xx`, a non-`2xx`, a redirect, a timeout, a refused destination, a network failure —
+the connector is called exactly once. There is no queue, no persistence and no retry: `SIMPLE` delivery is one attempt whose outcome is reported
+truthfully, and the `attempt.id` is what lets an operator recognise a duplicate that a visitor resubmitted.
+
+**What is not sent.** No cookie, no header value the visitor controls, no client-posted path, Site or form identity (all of it is re-derived
+server-side from the publication and compared before this adapter is reached), no attachment, no HTML, no IP address, and no field the form did
+not offer. A body above the declared ceiling is refused before any socket is opened.
+
+**How this is proved.** `tests/unit/u05-contact-delivery.test.ts` reads the exact body a recorder receives — every key, every provenance value,
+the field order, the envelope, the credential's presence and absence — and asserts the legacy top-level shape is **not** what a receiver gets.
+`tests/unit/uno-contact-authorization-equivalence.test.ts` proves the render and submission decisions are one policy, and
+`verify-u05-enabled-states.mjs` drives the enabled, refused, offline, accepted and ambiguous outcomes over the real production build with an
+injected transport. Nothing here transmits: the suite injects the connector, and the shipped configuration is OFF.
+
 ## The lifecycle, proven end to end (`C4`)
 
 `scripts/verify-u05-enabled-states.mjs` now walks the whole SIMPLE transaction through the real build and real Chromium: delivery off;

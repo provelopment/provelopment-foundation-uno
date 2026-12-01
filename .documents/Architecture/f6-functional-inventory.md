@@ -58,9 +58,10 @@ row says so instead of inferring.
 | # | Contract | Reference evidence | Uno implementation | Positive / refusal evidence | Disposition |
 | --- | --- | --- | --- | --- | --- |
 | 7 | **Full-locale authority and language preference** | `src/core/efs/locales.ts`: `localeTagIssue`, `canonicalLocaleTag`, `localePathKey`, `parseAcceptLanguage`, `cookieLocalePreference`, `selectEntryLocale`, `advertisedHreflang` | `src/core/efs/uno-locales.ts`, `src/core/i18n/{uno-language-preference,uno-preference-intent}.ts`, `src/config/uno-language-entry.ts`, `src/application/plan-uno-{site-entry,language-choice}.ts` | `verify-f4-locale` 68 (saved → header → declared default, explicit URLs never redirected, a Page published once refuses the other locale); `uno-language-lifecycle`, `uno-locales` unit; three `POST`-only preference addresses proved in `verify-f5-presentation` | **Adaptation** — a full locale (`en-001`) is required and a bare language is refused; preference is *state*, so it is submitted by `POST` and never crawled |
-| 8 | **Additive governed property inheritance** | `src/core/efs/properties.ts` `PROPERTY_LEVELS`, `resolveProperties` with `declared`/`inherited`/`suppressed`; `property-contract.ts` typed-string facts | `src/core/efs/properties.ts` (Uno rewrite), `src/core/efs/property-facts.ts` | `efs-properties` and `efs-property-facts` unit suites (nearest explicit wins; omission inherits with its own origin; `null` suppresses, including against a grandparent) | **Equivalent for the five scalar keys**, **adaptation** in shape — the cascade is per key over a fixed contiguous chain and reports provenance per key, where the donor returned per-level maps. No list-valued property exists in either model, so "additive" can only mean "the inherited value stays available with its origin", which is what Uno reports |
-| 9 | **Provenance, suppression and explicit exposure** | donor typed facts plus publication ownership | `src/core/efs/property-facts.ts` (`inspectUnoSurfaceFacts`), `UNO_PROPERTY_EXPOSURES` (`publicContact`), `UnoPlaceSurface` (`publicLocation`, `directions`, `structuredData`) | `efs-property-facts`, `uno-governed-public-contact` unit; `verify-u03-published-http` 1402 (a fact granted to one surface never appears on another); `verify-f3-seo` 75 (a `publicContact` number is not a graph number) | **Equivalent**, with the surface grant made an explicit closed vocabulary rather than an inference from `public` |
-| 10 | **Qualified public and internal fact handling** | donor `public` flag on authored facts | `property-facts.ts` (`one` / `none` / `ambiguous` / `not-public`), `uno-public-locations.ts`, `uno-seo-facts.ts` | `efs-property-facts` unit; `verify-f5-presentation` 268 (private place contributes nothing at all — not a blank block); `verify-u03-published-http` 1402 (no private value in any served byte) | **Equivalent** — a second eligible fact on one channel publishes nothing rather than "the first one" |
+| 8 | **Additive governed property inheritance** | `src/core/efs/properties.ts` `PROPERTY_LEVELS`; donor typed-string facts; the donor's `declared`/`inherited`/`suppressed` maps | **Two contracts, deliberately distinct.** *Governed public facts* (`src/core/efs/property-facts.ts`) are **additive collections** of telephone and email facts: a deeper level **adds** its own facts to its ancestors', each has its own fact id, its own `declared`/`inherited` status, and the **complete qualified branch** as provenance (`path`, plus `owner`); an inherited fact is removed only by an **explicit suppression naming its fact id** (`suppress`), which reports both sides of the suppression. *Legacy authored properties* (`src/core/efs/properties.ts`, `brand.name`/`contact.name`) remain a nearest-wins scalar cascade kept for authoring compatibility | `efs-property-facts` (collections, provenance paths, suppression by id, suppression of a grandparent's fact, a near-miss id refusing); `efs-properties` (the legacy cascade); `uno-governed-public-contact`, `uno-connect-contact`; `verify-u03-published-http` 1406 (two eligible facts on one channel publish nothing) | **Equivalent** to the donor's additive model for the governed facts, with provenance recorded per fact; the scalar cascade is a **compat surface**, not the public-fact contract |
+| 9 | **Provenance, suppression and explicit exposure** | donor typed facts plus publication ownership | `inspectUnoSurfaceFacts` (`publicContact`, `structuredData`), `UnoFactExposure` (`internal`/`public`), `UNO_PROPERTY_EXPOSURES`, `UnoPlaceSurface` (`publicLocation`, `directions`, `structuredData`), `UnoBusinessSurface` (`panel`, `structuredData`) | `efs-property-facts`, `uno-governed-public-contact`; `verify-f3-seo` 75 (a `publicContact` number is not a graph number); `verify-f5-presentation` 272 (a panel-only business section publishes no claim) | **Equivalent**, with each surface a closed vocabulary and `public` necessary but never sufficient |
+| 10 | **Qualified public and internal fact handling** | donor `public` flag on authored facts | `property-facts.ts` (`one` / `none` / `ambiguous` / `not-public` over the *resolved collection*), `uno-public-locations.ts`, `uno-seo-facts.ts` | `efs-property-facts`; `verify-f5-presentation` 272 (a private place contributes nothing at all — not a blank block); `verify-u03-published-http` 1406 (no private value in any served byte) | **Equivalent** — a fact's reach is decided per fact against one surface, so two eligible facts make the channel publish nothing rather than "the first one" |
+
 
 ### 3.3 The presentation shell, branding, business information and SEO
 
@@ -188,22 +189,57 @@ Live probe of `https://uno.provelopment.com` after the deployment:
 | `POST /api/contact` | 403 `{"status":"unauthorized","reason":"contact:page-mismatch"}` — nothing sent, nothing stored |
 | `POST /api/analytics` | 503, empty body — no collector configured |
 
+## 10. Corrections and additions made in `F6.7`–`F6.11`
+
+**A corrected description, not a changed implementation.** Earlier revisions of this inventory described the governed-property contract as
+"scalar nearest-ancestor semantics". That was wrong, and the error was in the description: Uno's governed public facts are **additive
+collections**. A deeper level adds its own telephone and email facts to its ancestors'; every fact keeps its own id, its own
+`declared`/`inherited` status and the complete qualified branch that owns it (`path`, `owner`); and an inherited fact is removed only by an
+explicit `suppress` naming that fact's id, which reports both sides. The nearest-wins **scalar** cascade that also exists
+(`src/core/efs/properties.ts`, `brand.name`/`contact.name`) is a separate *authoring-compatibility* surface, and it is not the public-fact
+contract. Rows 8–10 above now say this, and nothing in the implementation was replaced.
+
+**Contracts completed in this increment.**
+
+| Contract | What changed | Evidence |
+| --- | --- | --- |
+| `actions` family destinations (`F6.7`) | The four mutually exclusive destination forms the donor authors are all composed: a same-document fragment, a classified static `mailto:`/`https:` `href`, a site-local `route` kept as an intent and proved by the publication authority, and a declared application reference | `uno-foundation-families` 228; `verify-u04-json-slice` 481 (a proved route served as the target Page's canonical address); `verify-u04-22-module-consent` 998 |
+| `actions` family presentation (`F6.7`) | Per-action closed `variant`; section `heading`, `lede` (Markdown-capable), `align` and `surface`, composed through the same helper every other family uses so the document outline stays the document's | `uno-page-sections` 65 (rendered markup, attributes, inert unproved route, accessibility); `verify-f5-presentation` 272 |
+| Localization completeness (`F6.8`) | The last hardcoded interface string left the shell: a contact fact with no authored label is now labelled by the Page's own dictionary (`contact.labelPhone`). A default-locale substitution is allowed **only inside one language**; across languages the Page is refused instead of publishing English chrome | `verify-f4-locale` 78; `uno-i18n-migration` 7 |
+| Dictionary migration path (`F6.8`) | `scripts/uno-i18n-migration.mjs` audits every authored dictionary and override against the runtime catalogue and names, per file, the exact keys an older file lacks — without inventing a word. A Site override is a partial layer and is judged as one | `verify-f4-locale` 78 (`F4_MIGRATION`); `uno-i18n-migration` 7 |
+| Branding confinement (`F6.9`) | The reader now proves the filesystem rather than the spelling: `lstat` (a symlink is refused, never followed), `realpath` containment inside the zone, a regular non-empty file, a byte ceiling, a signature match against the declared type, and no `<script>` in an SVG | `uno-brand-asset` 11 (link, linked directory, directory, missing file, missing zone, forged bytes, scripted SVG, sharing); `verify-f5-presentation` 272 (forged file refused over HTTP, never referenced, and the direct static response distinguished from the reference) |
+| Receiver contract (`F6.10`) | The versioned wire document is now asserted key by key, including the provenance, the field order, the envelope, the credential's presence and absence, the absence of the legacy top-level shape, and one attempt in every outcome | `u05-contact-delivery` 28; `verify-u05-enabled-states` 72 |
+
+**Zone, ownership and sharing, stated once.** `public/brand/` is the **zone**: one public directory of artwork, and the only one this product
+reads. **Ownership** is not the zone; it is the declaration. A Site publishes a file by naming it in its own `branding`, so two Sites that name
+the same file are sharing it deliberately, and a Site that names nothing references nothing — proved across three Sites by the multisite gate
+(`G01 no Site advertises another Site's icon or publisher logo`). The zone holds artwork and nothing else, and it is public by definition: a
+direct request for a file there is answered by the static pipeline whether or not a Site references it, which is why the product's guarantee is
+about the **reference** it makes and never about the file's presence.
+
+**Reference requirement, or optional vocabulary.** The schema.org vocabulary offers more than any of this product's contracts authorize:
+`priceRange`, `aggregateRating`, `review` and `areaServed` have no authoring path, and adding them to satisfy the vocabulary would publish claims
+no owner made. They are recorded as *not applicable* rather than as deficiencies. The reverse distinction matters too: a **genuine reference
+requirement** that this product had not met — the four `actions` destination forms, the footer and icon slots, the business graph, the
+withheld localized place — is a gap and is closed above.
+
 ## 9. Re-running every claim
+
 
 ```text
 pnpm test:bootstrap        # licence and repository truthfulness (19 + verify-bootstrap)
 pnpm test:architecture     # inward dependencies, confined readers (47)
 pnpm test:boundaries       # resolved import edges and cycles, with its self-test
 pnpm test:extension        # a synthetic module registers, renders, disables, is removed (26)
-pnpm lint && pnpm typecheck && pnpm test      # 1853 unit tests across 70 files
+pnpm lint && pnpm typecheck && pnpm test      # unit suites, 71 files
 pnpm build && node scripts/verify-u03-trace.mjs --expect committed
 pnpm test:providers        # 113   pnpm test:actions  # 52   pnpm test:media  # 65
-pnpm test:seo              # 75    pnpm test:locale   # 68   pnpm test:presentation  # 268
+pnpm test:seo              # 75    pnpm test:locale   # 78   pnpm test:presentation  # 272
 pnpm test:contact          # 38    pnpm test:contact:states  # 72
 pnpm test:http             # 109   node scripts/verify-u03-http.mjs  # 135
 node scripts/verify-u03-published-http.mjs    # 1406
 node scripts/verify-u03-multisite-http.mjs    # 183
-node scripts/verify-u04-json-slice.mjs        # 478
+node scripts/verify-u04-json-slice.mjs        # 481
 node scripts/verify-u04-22-module-consent.mjs # 998
 node --test tests/deployment/u04-family-closure.test.mjs   # 18
 pnpm test:distribution     # 216 across two clean rooms

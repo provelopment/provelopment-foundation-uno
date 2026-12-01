@@ -240,8 +240,14 @@ export function readUnoServingDictionary(input: {
   const exact = compose(exactLocale, "exact");
   if (exact !== null) return exact;
 
+  // `F6.8`: the declared default may answer **only** in the same language as the Page. A substitution inside one language
+  // (`de-CH` answered by a `de-DE` default) is a declared, reported borrowing of copy that says the same things in the same
+  // words' language; a substitution across languages is English chrome on a German Page, which no visitor can tell from an
+  // authored translation. That is exactly the silent mistranslation this contract exists to prevent, so it is refused here
+  // rather than published and merely reported.
   const declaredDefault = input.defaultLocale.toLowerCase();
-  const fallback = declaredDefault === exactLocale ? null : compose(declaredDefault, "default");
+  const sameLanguage = languageOf(declaredDefault) === languageOf(exactLocale);
+  const fallback = declaredDefault === exactLocale || !sameLanguage ? null : compose(declaredDefault, "default");
   if (fallback !== null) return fallback;
 
   if (languageOf(exactLocale) === languageOf(UNO_DICTIONARY_REFERENCE_LOCALE)) {

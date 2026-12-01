@@ -332,6 +332,18 @@ const JSON_DOCUMENTS = Object.freeze({
           ],
         },
       },
+      // `F6.7`: the completed action surface, served. The route names the Page this fixture really publishes, so the publication
+      // plan proves it against the same Site's own Pages and the renderer may draw it; the variant, alignment and surface are the
+      // donor's own presentation fields.
+      {
+        id: "next",
+        module: "content.actions",
+        props: {
+          align: "center",
+          surface: "muted",
+          items: [{ label: "Read the notes Page", routeTarget: "notes", variant: "primary" }],
+        },
+      },
     ],
   },
   homeDe: {
@@ -1211,6 +1223,29 @@ async function assertPublicPage(base, entry) {
         !/<(?:form|button|input|textarea|select)\b/iu.test(body.match(/<main\b[^>]*>[\s\S]*?<\/main>/iu)?.[0] ?? "<form>") &&
         !body.includes("prefetch") &&
         countOf(body, /<script[^>]+src="https?:/gu) === 0,
+    );
+    // `F6.7`: the completed action surface as actually served. The route was proved by the publication plan against this Site's
+    // own published Pages, so the anchor is that Page's real address; the variant, alignment and surface are stated on the markup;
+    // and the label is text inside its own list item, so the list stays a list to a screen reader.
+    const nextList = /<ul class="uno-json-actions"[^>]*id="next">([\s\S]*?)<\/ul>/u.exec(body)?.[0] ?? "";
+    check(
+      "F6_ACTION_HTTP a proved route is served as the target Page's own canonical address",
+      nextList.includes(`href="${TEST_BASE}/en-001/notes"`) && nextList.includes("Read the notes Page"),
+      nextList.slice(0, 240),
+    );
+    check(
+      "F6_ACTION_HTTP the authored variant, alignment and surface reach the markup",
+      nextList.includes('data-uno-align="center"') &&
+        nextList.includes('data-uno-surface="muted"') &&
+        nextList.includes('data-uno-variant="primary"'),
+      nextList.slice(0, 240),
+    );
+    check(
+      "F6_ACTION_HTTP the routed action is one labelled list item with no script, form or new tab",
+      countOf(nextList, /<li class="uno-json-action-item">/gu) === 1 &&
+        !/<(?:form|button|input)\b/iu.test(nextList) &&
+        !nextList.includes('target="_blank"') &&
+        !nextList.includes("<script"),
     );
   }
 

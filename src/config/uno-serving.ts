@@ -459,6 +459,18 @@ function collectRouteIntents(nodes: readonly UnoSectionNode[], out: UnoRouteInte
         });
       }
     }
+    // `F6.7`: a stand-alone action list carries the same intent, keyed by its own section id and index, so one action route
+    // is proved exactly like one list route — by this Site's publication authority, never by being spelled in JSON.
+    if (node.module === "content.actions") {
+      const props = node.props as { readonly items?: unknown };
+      if (Array.isArray(props.items)) {
+        props.items.forEach((item: unknown, index: number) => {
+          if (item === null || typeof item !== "object") return;
+          const routeTarget = (item as { readonly routeTarget?: unknown }).routeTarget;
+          if (typeof routeTarget === "string") out.push({ key: `${node.id}:${index}`, target: routeTarget });
+        });
+      }
+    }
     const children = (node as { readonly children?: readonly UnoSectionNode[] }).children;
     if (Array.isArray(children)) collectRouteIntents(children, out);
   }

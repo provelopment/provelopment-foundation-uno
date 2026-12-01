@@ -103,6 +103,12 @@ nothing, and every request is served from the files on disk.
   media type. A declared file that is not there renders the wordmark (header, footer) or keeps the installation's own icon; a zone
   other than `brand`, a subdirectory, a traversal or an unsupported extension refuses the **whole** presentation, so a half-read shell
   can never appear.
+  **What the reader checks, and why it matters to you.** It does not trust the name: a symbolic link is refused rather than followed, the
+  resolved path must still be inside `public/brand/`, the file must be an ordinary non-empty file of at most 256 KiB, its first bytes must
+  match the type the extension claims, and an SVG carrying a `<script>` element is refused. Put artwork there and nothing else — the
+  directory is public by definition, so a direct request for any file in it is answered whether or not a Site references it. Ownership is
+  your *declaration*, not the directory: two Sites that name the same file are sharing it deliberately, and a Site that names nothing
+  references nothing.
 - **Business information.** `business` states `classification` (`Organization`, `LocalBusiness`, `OnlineBusiness`), a `timeZone`,
   weekly `hours`, `exceptional` days and `social` identities — each optional, none inferred. It is **visible copy** until you add an
   explicit grant: `"expose": ["panel", "structuredData"]`. `panel` (the default when `expose` is omitted) renders the footer block;
@@ -111,8 +117,34 @@ nothing, and every request is served from the files on disk.
   declared here: a location comes only from the place contract in `deployment/actions.config.json`, with its own exposure and surface
   grants, and a place whose served locale cannot be resolved is withheld together with its directions rather than shown in a substitute
   form.
+- **Interface copy (`deployment/i18n/`).** One complete dictionary per authored locale (`<locale-tag>.json`), optionally reworded per Site in
+  `sites/<facetId>/<siteId>/<locale-tag>.json`. A dictionary must supply **every** key in the product's catalogue: a missing or malformed key
+  refuses the whole file, and a Page whose locale has no dictionary in its own language is refused rather than shown with another language's
+  words. A Site's declared default may answer a regional locale of the **same** language (`de-AT` from `de-CH`) and the answer names the locale
+  that answered; it never answers across languages.
 
 ## 5. Upgrade and rollback
+
+### Upgrading an installation that already has dictionaries (`F6.8`)
+
+The interface catalogue grows as the product does, and a dictionary must be complete. After an upgrade, check yours before you restart:
+
+```text
+node -e "import('./scripts/uno-i18n-migration.mjs').then(async (m) => {
+  const { UNO_DICTIONARY_CATALOGUE } = await import('./src/core/i18n/uno-dictionary.ts');
+  const report = m.auditUnoDictionaries({ root: process.cwd(), keys: Object.keys(UNO_DICTIONARY_CATALOGUE) });
+  console.log(JSON.stringify(report, null, 2));
+})"
+```
+
+(`scripts/verify-f4-locale.mjs` runs the same audit — `pnpm test:locale` is the shorter path on a workstation. It loads the TypeScript catalogue
+through `scripts/uno-typescript-resolve.mjs`; the one-liner above needs the same hook, or a Node that can import `.ts` directly.)
+
+The report names every authored file, whether it is complete, and — for each one that is not — the **exact catalogue keys it lacks**. Add those
+keys with your own wording: the product never fills them in, invents a translation or falls back to another language. A file that stays
+incomplete is refused as a whole, so the Pages that use it are refused too, loudly and without a half-translated shell. A Site override is judged
+as the partial layer it is: it may name a few keys, but never a key the catalogue does not have.
+
 
 ```bash
 node scripts/install-release.mjs <next-release-dir> <installation-dir> upgrade

@@ -2173,22 +2173,85 @@ describe("composeUnoFoundationSubset — actions React markup", () => {
   });
 });
 
+describe("composeUnoFoundationSubset — actions semantics (`F6.7`)", () => {
+  /** The composed sections of one source, or a failure naming what came back instead. */
+  const sectionsOf = (section: unknown): readonly { id: string; module: string; props: Record<string, unknown>; children?: readonly unknown[] }[] => {
+    const outcome = composeUnoFoundationSubset(envelope(section));
+    if (outcome.status !== "composed") throw new Error(`expected a composed document, got ${outcome.reason}`);
+    return outcome.document.sections as never;
+  };
+
+  it("composes a site-local route as an intent the serving boundary must prove", () => {
+    const sections = sectionsOf({ type: "actions", actions: [{ label: "About", route: "about" }] });
+    expect(sections[0]?.props).toEqual({ items: [{ label: "About", routeTarget: "about" }] });
+  });
+
+  it("composes the donor's closed variant beside any destination, and refuses an unknown one", () => {
+    const sections = sectionsOf({
+      type: "actions",
+      actions: [
+        { label: "Go", href: "#family-0-actions", variant: "primary" },
+        { label: "About", route: "about", variant: "secondary" },
+      ],
+    });
+    expect(sections[0]?.props).toEqual({
+      items: [
+        { label: "Go", targetId: "family-0-actions", variant: "primary" },
+        { label: "About", routeTarget: "about", variant: "secondary" },
+      ],
+    });
+  });
+
+  it("composes the authored heading and lede around the list, in the document's own outline", () => {
+    const sections = sectionsOf({
+      type: "actions",
+      heading: "Where to go next",
+      lede: "Two **destinations**.",
+      actions: [{ label: "Go", href: "#family-0-actions" }],
+    });
+    expect(sections.map((node) => node.module)).toEqual(["layout.stack"]);
+    const children = sections[0]?.children as readonly { id: string; module: string }[];
+    expect(children.map((child) => child.module)).toEqual(["content.heading", "content.prose", "content.actions"]);
+    expect(children.map((child) => child.id)).toEqual([
+      "family-0-actions-heading",
+      "family-0-actions-lede",
+      "family-0-actions-actions",
+    ]);
+  });
+
+  it("composes the closed alignment and surface pair on the list itself", () => {
+    const sections = sectionsOf({
+      type: "actions",
+      align: "center",
+      surface: "muted",
+      actions: [{ label: "Go", href: "#family-0-actions" }],
+    });
+    expect(sections[0]?.props).toEqual({
+      align: "center",
+      items: [{ label: "Go", targetId: "family-0-actions" }],
+      surface: "muted",
+    });
+  });
+});
+
 describe("composeUnoFoundationSubset — actions refusals", () => {
   const ok = [{ label: "Go", href: "#family-0-actions" }];
 
-  it("refuses donor action fields and destination forms outside the same-document subset", () => {
+  it("refuses donor action fields and destination forms outside the completed subset", () => {
     expectRefusal(envelope({ type: "actions" }), "family:unsupported-feature");
     expectRefusal(envelope({ type: "actions", actions: "Go" }), "family:unsupported-feature");
     expectRefusal(envelope({ type: "actions", actions: ["Go"] }), "family:unsupported-feature");
     expectRefusal(envelope({ type: "actions", actions: [{ href: "#family-0-actions" }] }), "family:unsupported-feature");
     expectRefusal(envelope({ type: "actions", actions: [{ label: "Go" }] }), "family:unsupported-feature");
-    for (const entryExtra of ["variant", "route", "link", "target", "rel", "download", "onClick", "style"]) {
+    // `F6.7`: `variant`, `route`, `link`, `heading`, `lede`, `align` and `surface` are authored fields of this family now, so the
+    // refusals are the fields the donor never had and the two destinations that contradict an authored one.
+    for (const entryExtra of ["target", "rel", "download", "onClick", "style", "icon"]) {
       expectRefusal(
         envelope({ type: "actions", actions: [{ label: "Go", href: "#family-0-actions", [entryExtra]: "X" }] }),
         "family:unsupported-feature",
       );
     }
-    for (const sectionExtra of ["heading", "lede", "align", "surface", "links", "visibility"]) {
+    for (const sectionExtra of ["links", "visibility", "style", "html", "onClick"]) {
       expectRefusal(envelope({ type: "actions", actions: ok, [sectionExtra]: "X" }), "family:unsupported-feature");
     }
     expectRefusal(
@@ -2201,6 +2264,14 @@ describe("composeUnoFoundationSubset — actions refusals", () => {
         envelope({ type: "actions", actions: [{ label, href: "#family-0-actions" }] }),
         "family:unsupported-feature",
       );
+    }
+    // A closed literal is copied as authored and the strict reader refuses anything outside its own enumeration.
+    expectRefusal(
+      envelope({ type: "actions", actions: [{ label: "Go", href: "#family-0-actions", variant: "loud" }] }),
+      "family:target-refused",
+    );
+    for (const [field, value] of [["align", "end"], ["surface", "loud"]] as const) {
+      expectRefusal(envelope({ type: "actions", actions: ok, [field]: value }), "family:target-refused");
     }
     // `F6`: a static safe destination and an application reference are part of the donor's Actions surface, and the target
     // capability has always accepted them. They compose now; a destination the classifier cannot state still refuses.
@@ -2239,12 +2310,11 @@ describe("composeUnoFoundationSubset — actions refusals", () => {
     ]) {
       expectRefusal(envelope({ type: "actions", actions: [{ label: "Go", href }] }), "family:target-refused");
     }
-    // Two destinations, none, a site-local `route` and the donor's `variant` remain outside this subset.
+    // Two destinations at once, or none, remain outside this contract: an action goes one place.
     for (const entry of [
       { label: "Go", href: "https://example.org", route: "about" },
       { label: "Go", href: "https://example.org", link: "contact" },
-      { label: "Go", route: "about" },
-      { label: "Go", variant: "primary", href: "https://example.org" },
+      { label: "Go", route: "about", link: "contact" },
     ]) {
       expectRefusal(envelope({ type: "actions", actions: [entry] }), "family:unsupported-feature");
     }

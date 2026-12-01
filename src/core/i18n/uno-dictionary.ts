@@ -66,6 +66,8 @@ export const UNO_DICTIONARY_CATALOGUE = Object.freeze({
   "contact.fieldEmailInvalid": Object.freeze([]),
   "contact.fieldTooLong": Object.freeze([]),
   "contact.honeypot": Object.freeze([]),
+  /** `F6.8`: the footer's telephone label, used only when the owner authored no label of their own. */
+  "contact.labelPhone": Object.freeze([]),
   "notFound.title": Object.freeze([]),
   "notFound.body": Object.freeze([]),
   "notFound.home": Object.freeze([]),
@@ -313,6 +315,7 @@ export const UNO_DICTIONARY_REFERENCE: UnoDictionary = Object.freeze({
   "contact.fieldEmailInvalid": "needs an address in the form name@example.com",
   "contact.fieldTooLong": "is too long",
   "contact.honeypot": "Website",
+  "contact.labelPhone": "Telephone",
   "notFound.title": "Page not found",
   "notFound.body": "This address is not part of the published site. Nothing is authored, selected or served at it.",
   "notFound.home": "Go to the homepage",
