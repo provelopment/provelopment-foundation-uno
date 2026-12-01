@@ -141,14 +141,17 @@ export async function POST(request: Request): Promise<Response> {
   const event = validateUnoAnalyticsEvent(parsed);
   if ("refused" in event) return quiet(400);
 
-  // 6. The address must be one this product publishes, for a Site that opted in. The posted Path is a claim; the plan is the fact.
-  const collection = await resolveUnoAnalyticsCollection(request, event.path);
-  if (collection.status !== "accepted") return quiet(403);
-
-  // 7. One attempt, to a destination the operator allowlisted, with a credential only if they set one.
+  // 6. Is this product a collector at all? With no destination configured it is not, and it says so before it judges anything about the event:
+  //    "not enabled" is the honest answer for an installation that measures nothing, and it is not an authorization decision about the caller.
   const destination = resolveUnoAnalyticsForward();
   if (destination.status === "not-enabled") return quiet(503);
   if (destination.status === "configuration-invalid") return quiet(502);
+
+  // 7. The address must be one this product publishes, for a Site that opted in. The posted Path is a claim; the plan is the fact.
+  const collection = await resolveUnoAnalyticsCollection(request, event.path);
+  if (collection.status !== "accepted") return quiet(403);
+
+  // 8. One attempt, to the destination the operator allowlisted, carrying the validated event and nothing else.
   const outcome = await forwardUnoAnalyticsEvent(JSON.stringify(event), createUnoAnalyticsTransport());
   switch (outcome.status) {
     case "forwarded":

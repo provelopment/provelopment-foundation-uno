@@ -206,6 +206,8 @@ describe("the U04 JSON-slice gate — refusal without residue", () => {
     const REVIEWED_HELPERS = Object.freeze([
       "./uno-u03-fixture-transaction.mjs",
       "./uno-published-baseline.mjs",
+      // `F6.13`/`F6.8`: the one shared German dictionary the German Page needs, so three gates cannot drift into three fixtures.
+      "./uno-german-dictionary.mjs",
     ]);
     const imports = [...SOURCE.matchAll(/^import[^;]*?from "([^"]+)";$/gmu)].map((match) => match[1]);
     for (const specifier of imports) {

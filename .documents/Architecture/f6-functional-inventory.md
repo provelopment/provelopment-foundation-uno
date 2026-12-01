@@ -208,7 +208,13 @@ contract. Rows 8–10 above now say this, and nothing in the implementation was 
 | Localization completeness (`F6.8`) | The last hardcoded interface string left the shell: a contact fact with no authored label is now labelled by the Page's own dictionary (`contact.labelPhone`). A default-locale substitution is allowed **only inside one language**; across languages the Page is refused instead of publishing English chrome | `verify-f4-locale` 78; `uno-i18n-migration` 7 |
 | Dictionary migration path (`F6.8`) | `scripts/uno-i18n-migration.mjs` audits every authored dictionary and override against the runtime catalogue and names, per file, the exact keys an older file lacks — without inventing a word. A Site override is a partial layer and is judged as one | `verify-f4-locale` 78 (`F4_MIGRATION`); `uno-i18n-migration` 7 |
 | Branding confinement (`F6.9`) | The reader now proves the filesystem rather than the spelling: `lstat` (a symlink is refused, never followed), `realpath` containment inside the zone, a regular non-empty file, a byte ceiling, a signature match against the declared type, and no `<script>` in an SVG | `uno-brand-asset` 11 (link, linked directory, directory, missing file, missing zone, forged bytes, scripted SVG, sharing); `verify-f5-presentation` 272 (forged file refused over HTTP, never referenced, and the direct static response distinguished from the reference) |
-| Receiver contract (`F6.10`) | The versioned wire document is now asserted key by key, including the provenance, the field order, the envelope, the credential's presence and absence, the absence of the legacy top-level shape, and one attempt in every outcome | `u05-contact-delivery` 28; `verify-u05-enabled-states` 72 |
+| Receiver contract (`F6.10`) | The versioned wire document is now asserted key by key, including the provenance, the field order, the envelope, the credential's presence and absence, the absence of the legacy top-level shape, and one attempt in every outcome | `u05-contact-delivery` 30; `verify-u05-enabled-states` 83 |
+| Dependency security (`F6.12`) | `GHSA-ghv9-86vm-4v8m` (cross-spawn, command injection on Windows, critical) resolved by pinning the published fix `7.1.2` in the workspace overrides — a repair, not a waiver: no advisory suppressed, no runtime package touched | unfiltered full-graph, isolated-directory and strict production audits all report zero findings; `verify-u04-security-exception` accepts |
+| Branding delivery (`F6.13`) | `/brand/<file>` no longer reaches the static pipeline: `src/proxy.ts` rewrites it to the one route that applies the reader's proof — regular bounded non-link file inside the zone, signature match, and an SVG with no script, handler, nested document, external reference or entity — answering `404` with no body, and serving proved bytes under a no-script policy with `sandbox`, `nosniff` and an inline disposition | `uno-brand-asset` 13; `verify-f5-presentation` 274 |
+| Media localization (`F6.13`) | The carousel's role description became a catalogue key, and its position is now formatted on the server by the product's single rule, which replaces **every** occurrence of a repeated placeholder rather than the first | `uno-interaction-island` 7; `uno-dictionary` (formatter); `verify-f4-locale` 79 |
+| Wire compatibility (`F6.14`) | An operator may name `foundation-v1`, which sends the approved fields at the top level and carries provenance, attempt and canonical address as headers; `uno-v1` stays the default, and an unspoken format refuses the configuration rather than falling back | `u05-contact-delivery` 30 |
+| Analytics lifecycle (`F6.14`) | The collector runs the contact endpoint's chain — media type, proven origin, burst, in-flight ceiling, one streamed bounded read — and then a **publication and opt-in** check, so an unpublished or non-opted-in Path is refused; the collector declares its own bounds through the one limiter implementation | `verify-u05-enabled-states` 83 |
+
 
 **Zone, ownership and sharing, stated once.** `public/brand/` is the **zone**: one public directory of artwork, and the only one this product
 reads. **Ownership** is not the zone; it is the declaration. A Site publishes a file by naming it in its own `branding`, so two Sites that name
@@ -231,11 +237,11 @@ pnpm test:bootstrap        # licence and repository truthfulness (19 + verify-bo
 pnpm test:architecture     # inward dependencies, confined readers (47)
 pnpm test:boundaries       # resolved import edges and cycles, with its self-test
 pnpm test:extension        # a synthetic module registers, renders, disables, is removed (26)
-pnpm lint && pnpm typecheck && pnpm test      # unit suites, 1877 across 71 files
+pnpm lint && pnpm typecheck && pnpm test      # unit suites, 1883 across 71 files
 pnpm build && node scripts/verify-u03-trace.mjs --expect committed
 pnpm test:providers        # 113   pnpm test:actions  # 52   pnpm test:media  # 65
-pnpm test:seo              # 75    pnpm test:locale   # 78   pnpm test:presentation  # 272
-pnpm test:contact          # 38    pnpm test:contact:states  # 79
+pnpm test:seo              # 75    pnpm test:locale   # 79   pnpm test:presentation  # 274
+pnpm test:contact          # 38    pnpm test:contact:states  # 83
 pnpm test:http             # 109   node scripts/verify-u03-http.mjs  # 135
 node scripts/verify-u03-published-http.mjs    # 1407
 node scripts/verify-u03-multisite-http.mjs    # 183
@@ -246,11 +252,10 @@ pnpm test:distribution     # 216 across two clean rooms
 ```
 
 **The result at the published candidate.** Every step above is green on this tree, and the hosted pipeline (`Uno Bootstrap Verify`) is green on
-`ubuntu-24.04` and `windows-2025` at the published head. The separate dependency-advisory guard reached its step on both hosts and **refused**,
-because the registry published a **new** critical advisory — `GHSA-ghv9-86vm-4v8m` against `cross-spawn`, a dev-only transitive dependency of
-`eslint`, at the version this tree already pins (`7.0.6`) — and reports `registry repair available: false`. The production-only audit is clean, the
-advisory is not reachable from shipped code, and no waiver exists. That is an external condition rather than a gap in this increment, and it is
-recorded here unresolved: the remedy is an upstream release or an Owner-approved waiver, neither of which is an engineering decision.
+`ubuntu-24.04` and `windows-2025` at the published head. The dependency-advisory guard that refused the previous head now **accepts**: `F6.12`
+resolved the advisory against `cross-spawn` by pinning the published fix, so the unfiltered full graph, the isolated-directory graph and the strict
+production graph all report zero findings at every severity and the workspace still declares no waiver. The published candidate therefore passes
+the complete blocking sequence, including the step that had blocked it.
 
 
 
