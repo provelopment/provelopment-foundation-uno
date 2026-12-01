@@ -21,7 +21,7 @@
  * accepts a caller-supplied directory, and never turns a declaration into a content route. An absent or refused file renders the word mark:
  * a missing logo is a presentation fallback, never a Page refusal.
  */
-import { closeSync, lstatSync, openSync, readFileSync, readSync, realpathSync, statSync } from "node:fs";
+import { closeSync, lstatSync, openSync, readSync, realpathSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 /** The one directory branding artwork may live in, relative to the project root. */
@@ -150,12 +150,22 @@ function svgIsInert(text: string): boolean {
   }
   return true;
 }
-function readSignature(path: string): Buffer | null {
+/**
+ * Read one candidate file **once**, bounded, and answer exactly those bytes.
+ *
+ * `A1.1`: there is one read. The former pair — a signature window, then a second full read for delivery — validated one set of bytes and handed
+ * over another, so a file replaced between the two reads was delivered unproved. Here the buffer that is checked is the buffer that is served.
+ *
+ * The allocation is one byte over the ceiling so an oversized file is detected by the read itself rather than by a truncation: a file that grew
+ * after `lstat` is refused, never delivered in part.
+ */
+function readBounded(path: string): Buffer | null {
   let handle: number | undefined;
   try {
     handle = openSync(path, "r");
-    const buffer = Buffer.alloc(ARTWORK_SCAN_BYTES);
-    const read = readSync(handle, buffer, 0, ARTWORK_SCAN_BYTES, 0);
+    const buffer = Buffer.alloc(ARTWORK_SCAN_BYTES + 1);
+    const read = readSync(handle, buffer, 0, ARTWORK_SCAN_BYTES + 1, 0);
+    if (read > ARTWORK_SCAN_BYTES) return null;
     return buffer.subarray(0, read);
   } catch {
     return null;
@@ -165,12 +175,13 @@ function readSignature(path: string): Buffer | null {
 }
 
 /**
- * Prove one declared branding asset against the filesystem and return its real path and window, or `null`.
+ * Prove one declared branding asset against the filesystem and answer the bytes that proof accepted, or `null`.
  *
  * This is the single proof both the reference (`resolveUnoBrandAsset`) and the delivery route (`readUnoBrandAsset`) use, so a file that a Page
- * may reference is exactly a file that may be delivered — there is no second opinion for an operator to discover by experiment.
+ * may reference is exactly a file that may be delivered — there is no second opinion for an operator to discover by experiment, and no second
+ * read for a hostile file to exploit.
  */
-function proveUnoBrandAsset(root: string, path: string): { readonly real: string; readonly head: Buffer; readonly type: string } | null {
+function proveUnoBrandAsset(root: string, path: string): { readonly bytes: Buffer; readonly type: string } | null {
   if (path.length === 0 || path.length > 64) return null;
   if (path.includes("/") || path.includes("\\") || path.includes("..") || path.includes("\u0000")) return null;
   const type = unoBrandAssetContentType(path);
@@ -179,6 +190,9 @@ function proveUnoBrandAsset(root: string, path: string): { readonly real: string
   const zone = join(root, UNO_BRAND_DIRECTORY);
   let zoneReal: string;
   try {
+    // `A1.1`: the zone itself is refused when it is a link. The product creates this directory; a link in its place is not artwork an operator
+    // dropped in, it is a redirection of the whole zone, and confinement to a redirected root would confine nothing that matters.
+    if (lstatSync(zone).isSymbolicLink()) return null;
     zoneReal = realpathSync(zone);
     if (!statSync(zoneReal).isDirectory()) return null;
   } catch {
@@ -190,20 +204,21 @@ function proveUnoBrandAsset(root: string, path: string): { readonly real: string
     // `lstat`, not `stat`: a link is refused rather than followed, so a declaration cannot borrow another file's bytes.
     const info = lstatSync(candidate);
     if (info.isSymbolicLink() || !info.isFile() || info.size === 0) return null;
-    // Bounded: a file larger than the scan ceiling cannot be scanned in full, so it is refused rather than half-checked.
+    // Bounded before it is opened: a file larger than the ceiling cannot be scanned in full, so it is refused rather than half-checked.
     if (info.size > ARTWORK_SCAN_BYTES) return null;
     // Defence in depth: whatever that entry is, its real path must still be inside the zone's real path.
     const real = realpathSync(candidate);
     const separator = process.platform === "win32" ? "\\" : "/";
     const prefix = zoneReal.endsWith(separator) ? zoneReal : `${zoneReal}${separator}`;
     if (!real.startsWith(prefix)) return null;
-    const head = readSignature(real);
-    if (head === null) return null;
+    // One read, and every following judgement is made about the bytes in hand.
+    const bytes = readBounded(real);
+    if (bytes === null || bytes.length === 0) return null;
     const extension = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
-    if (!signatureMatches(extension, head)) return null;
+    if (!signatureMatches(extension, bytes)) return null;
     // `F6.13`: the *delivered* bytes must be inert too. An SVG that would run or fetch is not artwork, whether or not a Page names it.
-    if (extension === "svg" && !svgIsInert(head.toString("utf8"))) return null;
-    return { real, head, type };
+    if (extension === "svg" && !svgIsInert(bytes.toString("utf8"))) return null;
+    return { bytes, type };
   } catch {
     return null;
   }
@@ -228,19 +243,13 @@ export interface UnoBrandAssetDelivery {
 /**
  * Read one branding asset for delivery, or `null` when it may not be delivered.
  *
- * `F6.13`: this is what makes the delivery surface safe. The static pipeline would hand any file in the directory to any caller, verbatim and
- * with a content type guessed from its name; this path hands over a file only after the same proof a Page's reference passes — a regular,
- * bounded, non-link file inside the zone, bytes that match the type the name claims, and, for an SVG, no script, no handler, no nested
- * document, no external reference and no entity declaration.
+ * `F6.13`/`A1.1`: this is what makes the delivery surface safe. The static pipeline would hand any file in the directory to any caller, verbatim
+ * and with a content type guessed from its name; this path hands over the *exact bytes the proof accepted* — a regular, bounded, non-link file
+ * inside a zone that is not itself a link, bytes that match the type the name claims, and, for an SVG, no script, no handler, no nested document,
+ * no external reference and no entity declaration. The caller receives the same buffer that was checked, not a fresh read of the same name.
  */
 export function readUnoBrandAsset(root: string, path: string): UnoBrandAssetDelivery | null {
   const proven = proveUnoBrandAsset(root, path);
   if (proven === null) return null;
-  try {
-    const bytes = readFileSync(proven.real);
-    if (bytes.byteLength !== proven.head.byteLength && bytes.byteLength > ARTWORK_SCAN_BYTES) return null;
-    return Object.freeze({ bytes, type: proven.type });
-  } catch {
-    return null;
-  }
+  return Object.freeze({ bytes: proven.bytes, type: proven.type });
 }

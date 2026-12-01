@@ -24,6 +24,7 @@ import {
   validateUnoAnalyticsDeclaration,
   validateUnoAnalyticsEvent,
 } from "../../src/core/analytics/uno-analytics";
+import { resolveUnoAnalyticsForward } from "../../src/adapters/analytics/uno-analytics-forward";
 import {
   UNO_CONTACT_WEBHOOK_ENV,
   UNO_CONTACT_WEBHOOK_LIMITS,
@@ -387,6 +388,37 @@ describe("analytics are opt-in, and off unless an operator authors them", () => 
       .toEqual({ refused: "analytics:path-invalid" });
     expect(validateUnoAnalyticsEvent(null)).toEqual({ refused: "analytics:not-object" });
   });
+
+  // `A1.1`: the verification seam that lets a local receiver be measured is refused on a hosted platform, exactly as the contact seam is. A
+  // deployment must not be able to point measurement at a process on its own machine, and an operator who sets both is told so.
+  it("refuses the verification-only loopback destination on a hosted platform", () => {
+    process.env.UNO_ANALYTICS_FORWARD_URL = "http://127.0.0.1:4319/collect";
+    process.env.UNO_ANALYTICS_FORWARD_HOSTS = "127.0.0.1";
+    process.env.UNO_ANALYTICS_TEST_LOOPBACK = "1";
+    try {
+      // The seam works where it is meant to: a local verification run is not a hosted deployment.
+      delete process.env.VERCEL;
+      delete process.env.UNO_HOSTED;
+      expect(resolveUnoAnalyticsForward().status).toBe("enabled");
+
+      for (const marker of ["VERCEL", "UNO_HOSTED"]) {
+        process.env[marker] = "1";
+        const hosted = resolveUnoAnalyticsForward();
+        expect(hosted).toEqual({ status: "configuration-invalid", reason: "analytics:loopback-refused-hosted" });
+        delete process.env[marker];
+      }
+
+      // And a plain-`http` destination without the seam is refused for its shape, hosted or not.
+      delete process.env.UNO_ANALYTICS_TEST_LOOPBACK;
+      expect(resolveUnoAnalyticsForward().status).toBe("configuration-invalid");
+    } finally {
+      delete process.env.UNO_ANALYTICS_FORWARD_URL;
+      delete process.env.UNO_ANALYTICS_FORWARD_HOSTS;
+      delete process.env.UNO_ANALYTICS_TEST_LOOPBACK;
+      delete process.env.VERCEL;
+      delete process.env.UNO_HOSTED;
+    }
+  });
 });
 
 /**
@@ -515,20 +547,28 @@ describe("the enquiry webhook's wire contract", () => {
     expect(calls).toHaveLength(0);
   });
 
-  // `F6.14`: the Foundation receiver's shape, chosen explicitly. The body is the approved fields and nothing else; the provenance the body cannot
-  // carry travels as headers, so the qualified authorization is preserved rather than dropped to satisfy an older parser.
+  // `F6.14`/`A1.1`: the Foundation receiver's shape, chosen explicitly. The body carries the facts that shape expects at the top level; the
+  // provenance the body cannot carry travels as headers, so the qualified authorization is preserved rather than dropped to satisfy an older
+  // parser.
   it("speaks the Foundation receiver's shape when the operator declares it, and keeps the provenance in headers", async () => {
     configure("https://inbound.example/hook", "inbound.example", "s3cret");
     process.env[UNO_CONTACT_WEBHOOK_ENV.format] = "foundation-v1";
     const { calls, transport } = recorder();
-    expect(await deliverUnoContactWebhook(SUBMISSION, transport)).toEqual({ status: "accepted", httpStatus: 202 });
+    const at = new Date("2026-12-01T09:30:00.000Z");
+    expect(await deliverUnoContactWebhook(SUBMISSION, transport, () => at)).toEqual({ status: "accepted", httpStatus: 202 });
 
     const [call] = calls;
-    // The body is the donor's shape: the four approved fields at the top level, in the approved order, and no wrapper.
-    expect(call?.init.body).toBe(
-      JSON.stringify({ name: "Ada", email: "ada@example.com", subject: "Question", message: "Hello." }),
-    );
-    expect(Object.keys(JSON.parse(call?.init.body ?? "{}"))).toEqual(["name", "email", "subject", "message"]);
+    const body = JSON.parse(call?.init.body ?? "{}") as Record<string, string>;
+    // The body-level semantics the receiver files by, then the approved fields in the approved order, and nothing else.
+    expect(Object.keys(body)).toEqual(["id", "locale", "submittedAt", "origin", "name", "email", "subject", "message"]);
+    // `id` is the attempt's own identifier — one enquiry, one id, not a second one invented for the legacy shape.
+    expect(body["id"]).toBe(SUBMISSION.attempt.id);
+    expect(body["locale"]).toBe("en-001");
+    // The instant is the server's, taken from the injected clock: no client timestamp is accepted anywhere.
+    expect(body["submittedAt"]).toBe("2026-12-01T09:30:00.000Z");
+    // The origin is the canonical address's, never a forwarded header: no header is read to produce it.
+    expect(body["origin"]).toBe("https://uno.example");
+    expect(body["message"]).toBe("Hello.");
     // Provenance, attempt identity and the contract name arrive as headers, from the same proved request.
     const headers = call?.init.headers ?? {};
     expect(headers["x-uno-contract"]).toBe("foundation-v1");
@@ -539,6 +579,19 @@ describe("the enquiry webhook's wire contract", () => {
     expect(headers["authorization"]).toBe("Bearer s3cret");
     // One attempt, in this format too.
     expect(calls).toHaveLength(1);
+  });
+
+  // `A1.1`: a clock that cannot produce an instant refuses the exchange. The alternative — sending an empty or invented time — would make a
+  // receiver's record of when an enquiry arrived a lie.
+  it("refuses the exchange when the clock cannot produce an instant", async () => {
+    configure("https://inbound.example/hook", "inbound.example");
+    process.env[UNO_CONTACT_WEBHOOK_ENV.format] = "foundation-v1";
+    const { calls, transport } = recorder();
+    const outcome = await deliverUnoContactWebhook(SUBMISSION, transport, () => {
+      throw new Error("no clock");
+    });
+    expect(outcome).toEqual({ status: "configuration-invalid", reason: "contact:clock-unavailable" });
+    expect(calls).toHaveLength(0);
   });
 
   it("defaults to the product's own contract, and refuses a format it cannot speak", async () => {

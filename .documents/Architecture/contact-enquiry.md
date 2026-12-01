@@ -251,9 +251,19 @@ UNO_CONTACT_WEBHOOK_FORMAT=foundation-v1   # or uno-v1, the default when nothing
 
 | | `uno-v1` (default) | `foundation-v1` |
 | --- | --- | --- |
-| Body | the versioned document above, byte for byte | only the approved fields the form offered, at the top level, in the approved order |
-| Provenance | inside `page` and `attempt` | `x-uno-contract`, `x-uno-attempt`, `x-uno-site`, `x-uno-page`, `x-uno-canonical` headers |
+| Body | the versioned document above, byte for byte | `id`, `locale`, `submittedAt`, `origin`, then the approved fields in the approved order |
+| Provenance | inside `page` and `attempt` | body-level `id`/`locale`/`origin` **and** `x-uno-contract`, `x-uno-attempt`, `x-uno-site`, `x-uno-page`, `x-uno-canonical` headers |
 | Authorization, transport, attempt identity, one exchange | identical | identical |
+
+The four body-level semantics are derived only from what the publication authority proved (`A1.1`):
+
+- **`id`** is the attempt's own opaque identifier — the same value as `attempt.id`, not a second one, so a receiver filing by `id` and an operator
+  reconciling by `attempt.id` are looking at one enquiry.
+- **`locale`** is the representation the Page was served in, as proved. Never a request header, never a visitor choice.
+- **`submittedAt`** is the UTC instant of this one authorized exchange, taken from the **server's** clock. The product accepts no client timestamp:
+  it has no trustworthy one, and a receiver's record of when an enquiry arrived must not be a value a browser chose. It is computed per attempt,
+  never stored, and a clock that cannot produce an instant refuses the exchange (`contact:clock-unavailable`) rather than sending an empty time.
+- **`origin`** is the scheme-and-host origin of the Page's canonical address — the site the enquiry was authorised for — never a forwarded header.
 
 The format is **never inferred**: an unset variable means `uno-v1`, and a name the adapter cannot speak refuses the whole configuration
 (`contact:format-invalid`) rather than falling back — a receiver must not be sent a shape it never asked for. Nothing is enabled by declaring a

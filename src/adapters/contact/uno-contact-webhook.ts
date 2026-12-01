@@ -264,20 +264,49 @@ export type UnoContactTransport = (
 
 
 /**
- * The body one receiver is sent, in the format the operator declared (`F6.14`).
+ * The body one receiver is sent, in the format the operator declared (`F6.14`, completed by `A1.1`).
  *
- * `uno-v1` is the contract object itself, byte for byte. `foundation-v1` is the Foundation receiver's shape: only the fields the Page's form
- * offered, in the approved order, with no wrapper and no key the receiver does not know — the provenance, the attempt and the envelope travel as
- * headers instead, so nothing about the qualified authorization is lost while the body stays in a shape an older receiver can parse.
+ * `uno-v1` is the contract object itself, byte for byte. `foundation-v1` is the Foundation receiver's shape, whose body carries the facts that
+ * shape expects at the top level:
+ *
+ *  - `id` — this attempt's opaque identifier. It is the **same** value as `attempt.id` and not a second identifier: a receiver that files by `id`
+ *    and an operator that reconciles by `attempt.id` are looking at one enquiry, and inventing a second id would make a duplicate harder to
+ *    recognise rather than easier.
+ *  - `locale` — the representation the Page was served in, as the publication authority proved it. Not a request header, not a visitor choice.
+ *  - `submittedAt` — the UTC instant of this one authorized exchange, taken from the server clock. It is deliberately **not** a visitor-supplied
+ *    time: the product has no trustworthy client timestamp and will not accept one. It is computed per attempt and never stored.
+ *  - `origin` — the scheme-and-host origin of the Page's canonical address: the site the enquiry was authorised for, never a forwarded header.
+ *
+ * The enquiry fields follow, in the approved order, and nothing else is added: no key the receiver does not know, no wrapper, no credential.
  */
-function wireBody(request: UnoContactWebhookRequest, format: UnoContactWireFormat): string {
+function wireBody(request: UnoContactWebhookRequest, format: UnoContactWireFormat, submittedAt: string): string {
   if (format === "uno-v1") return JSON.stringify(request);
   const enquiry: Record<string, string> = {};
   for (const field of request.fields) {
     const value = request.enquiry[field as keyof UnoContactWebhookRequest["enquiry"]];
     if (typeof value === "string") enquiry[field] = value;
   }
-  return JSON.stringify(enquiry);
+  return JSON.stringify({
+    id: request.attempt.id,
+    locale: request.page.locale,
+    submittedAt,
+    origin: canonicalOrigin(request.page.canonicalUrl),
+    ...enquiry,
+  });
+}
+
+/**
+ * The origin of one canonical address, or the address itself when it does not parse.
+ *
+ * A canonical URL is proved by the publication authority, so it is already an absolute `https` address; this only removes the path so a receiver
+ * filing by origin groups one Site's enquiries together. It never consults a request header, so a forwarded `Origin` cannot choose it.
+ */
+function canonicalOrigin(canonicalUrl: string): string {
+  try {
+    return new URL(canonicalUrl).origin;
+  } catch {
+    return canonicalUrl;
+  }
 }
 
 /**
@@ -309,6 +338,8 @@ function provenanceHeaders(request: UnoContactWebhookRequest): Record<string, st
 export async function deliverUnoContactWebhook(
   request: UnoContactWebhookRequest,
   transport: UnoContactTransport,
+  /** The clock behind `foundation-v1`'s `submittedAt`. Injected so the exchange is deterministic under test; never a client value. */
+  now: () => Date = () => new Date(),
 ): Promise<UnoContactDeliveryOutcome> {
   const resolved = resolveUnoContactWebhookConfig();
   if (resolved.status === "not-configured") return { status: "not-configured" };
@@ -317,7 +348,19 @@ export async function deliverUnoContactWebhook(
   }
 
   // One document, one shape, in the format the operator declared, bounded before it is serialized.
-  const body = wireBody(request, resolved.config.format);
+  let submittedAt = "";
+  if (resolved.config.format === "foundation-v1") {
+    try {
+      submittedAt = now().toISOString();
+    } catch {
+      submittedAt = "";
+    }
+    // A clock that cannot produce an instant refuses the exchange rather than sending an empty or fabricated time.
+    if (submittedAt === "") {
+      return { status: "configuration-invalid", reason: "contact:clock-unavailable" };
+    }
+  }
+  const body = wireBody(request, resolved.config.format, submittedAt);
   if (new TextEncoder().encode(body).length > UNO_CONTACT_WEBHOOK_LIMITS.requestBytes) {
     return { status: "configuration-invalid", reason: "contact:payload-too-large" };
   }

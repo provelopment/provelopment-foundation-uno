@@ -10,7 +10,7 @@
  * The fallback is proved over HTTP by the F5 presentation gate, which declares a file that is not there and requires the word mark instead of a
  * broken image.
  */
-import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -22,6 +22,9 @@ import {
   readUnoBrandAsset,
   resolveUnoBrandAsset,
 } from "../../src/adapters/brand/uno-brand-asset";
+
+/** The adapter's own source, so the structural property — one read — is asserted rather than assumed. */
+const SOURCE = readFileSync(join(process.cwd(), "src", "adapters", "brand", "uno-brand-asset.ts"), "utf8");
 
 let root = "";
 
@@ -181,5 +184,39 @@ describe("the branding reader's filesystem confinement", () => {
     expect(resolveUnoBrandAsset(zone, "mark.png")).toBe("/brand/mark.png");
     // The zone is one namespace; ownership is the declaration. Two Sites naming the same file is authorized sharing, not a leak.
     expect(resolveUnoBrandAsset(zone, "mark.svg")).toBe(resolveUnoBrandAsset(zone, "mark.svg"));
+  });
+
+  // `A1.1`: the reference and the delivery are one read. The old pair validated a signature window and then read the file again to deliver it, so
+  // a file replaced in between was handed over unproved. The source is asserted directly because the property is structural: exactly one read
+  // of the file that is delivered, and no second reader that could disagree with the first.
+  it("checks and delivers the same bytes, with exactly one read in the adapter", () => {
+    expect(SOURCE.match(/readSync\(/gu)?.length).toBe(1);
+    expect(SOURCE).not.toMatch(/readFileSync/u);
+    // The scan therefore covers the whole delivered document, not a window of it: a script at the very end is refused.
+    const tail = `<svg xmlns="http://www.w3.org/2000/svg">${"<rect/>".repeat(2000)}<script>alert(1)</script></svg>`;
+    writeFileSync(join(zone, UNO_BRAND_DIRECTORY, "tail-script.svg"), tail);
+    expect(resolveUnoBrandAsset(zone, "tail-script.svg")).toBeNull();
+    expect(readUnoBrandAsset(zone, "tail-script.svg")).toBeNull();
+    // And what is delivered is byte-for-byte the file that was proved.
+    writeFileSync(join(zone, UNO_BRAND_DIRECTORY, "exact.svg"), "<svg xmlns='http://www.w3.org/2000/svg'/>");
+    const delivered = readUnoBrandAsset(zone, "exact.svg");
+    expect(delivered?.bytes.equals(readFileSync(join(zone, UNO_BRAND_DIRECTORY, "exact.svg")))).toBe(true);
+  });
+
+  it("refuses a branding directory that is itself a link", () => {
+    // `A1.1`: confinement to a redirected root confines nothing that matters, so a link in the zone's place is refused rather than followed.
+    const linked = mkdtempSync(join(tmpdir(), "uno-brand-linked-"));
+    try {
+      mkdirSync(join(linked, "public"), { recursive: true });
+      try {
+        symlinkSync(outside(), join(linked, UNO_BRAND_DIRECTORY), "junction");
+      } catch {
+        return; // A platform without link privilege proves the rest; this case simply has nothing to refuse.
+      }
+      expect(resolveUnoBrandAsset(linked, "secret.svg")).toBeNull();
+      expect(readUnoBrandAsset(linked, "secret.svg")).toBeNull();
+    } finally {
+      rmSync(linked, { recursive: true, force: true });
+    }
   });
 });

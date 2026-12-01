@@ -62,9 +62,17 @@ export function resolveUnoAnalyticsForward(): UnoAnalyticsForwardState {
   const allowlist = hostsText.split(",").map((entry) => entry.trim()).filter((entry) => entry.length > 0);
   if (allowlist.length === 0) return { status: "configuration-invalid", reason: "analytics:allowlist-missing" };
 
-  const testLoopback = readEnv(UNO_ANALYTICS_FORWARD_ENV.testLoopback) === "1";
+  // `A1.1`: the verification seam is refused on a hosted platform, exactly as the contact seam is. A deployment cannot be pointed at a process on
+  // its own machine, so the mere presence of a hosted marker takes the loopback shape out of consideration — and an operator who sets both the
+  // marker and the seam is told their configuration is invalid rather than quietly measured into a void.
+  const hosted = readEnv("VERCEL") === "1" || readEnv("UNO_HOSTED") === "1";
+  const testLoopback = readEnv(UNO_ANALYTICS_FORWARD_ENV.testLoopback) === "1" && !hosted;
+  const seamRequested = readEnv(UNO_ANALYTICS_FORWARD_ENV.testLoopback) === "1";
   const destination = classifyPublicHttpsDestination(url);
   if (!destination.accepted) {
+    if (seamRequested && hosted) {
+      return { status: "configuration-invalid", reason: "analytics:loopback-refused-hosted" };
+    }
     const seam = testLoopback ? /^http:\/\/127\.0\.0\.1:(\d{1,5})\/[A-Za-z0-9./_-]*$/u.exec(url) : null;
     if (seam === null) return { status: "configuration-invalid", reason: destination.reason };
     if (!isUnoAllowlistedHost("127.0.0.1", allowlist)) {
