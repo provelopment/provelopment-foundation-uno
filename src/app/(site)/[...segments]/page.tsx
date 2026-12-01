@@ -142,6 +142,10 @@ export async function generateMetadata({ params }: { params: Promise<CatchAllRou
     },
   };
   if (view.description !== null) metadata.description = view.description;
+  // `F6`: the Site's own declared icon, once the confined reader proved the file is there and named its media type. A Site that declared none —
+  // or declared one whose file is missing — keeps the installation's own file-convention icon, which is a true statement about this build rather
+  // than a link to nothing.
+  if (seo.icon !== null) metadata.icons = { icon: [{ url: seo.icon.src, type: seo.icon.type }] };
   return metadata;
 }
 
@@ -278,8 +282,19 @@ async function renderPage(
 
   // `F5`: the shell's own two reads. The brand mark is a confined file the reader proved exists — an absent one renders the wordmark instead of a broken
   // image; the contact links are only the facts an owner granted to `publicContact`, never the ones granted to structured data.
-  const brandMark =
-    navigation.status === 'planned' ? readUnoServingBrandMark(navigation.plan.branding?.header ?? null) : null;
+  const branding = navigation.status === 'planned' ? (navigation.plan.branding ?? null) : null;
+  const brandMark = readUnoServingBrandMark(branding?.header ?? null);
+  // `F6`: the footer's own slot. `declared` is the Site's statement, so an installation that authored only a header mark never grows a second
+  // wordmark in the footer, while a declared-but-absent footer mark falls back to the name exactly as the header does.
+  const footerMark = readUnoServingBrandMark(branding?.footer ?? null);
+  const footerBrand =
+    branding?.footer === null || branding?.footer === undefined
+      ? null
+      : {
+          declared: true,
+          mark: footerMark === null ? null : { src: footerMark.src },
+          name: navigation.status === 'planned' ? (navigation.plan.brand?.name ?? null) : null,
+        };
   const contactLinks = readUnoServingContactLinks(page);
   // `F5`: and the authorized public locations. No address is declared here — it comes from the place contract with its own exposure and surface grants,
   // and its destination from the configured directions provider.
@@ -359,6 +374,7 @@ async function renderPage(
           content
         )}
         <UnoSiteFooter
+          brand={footerBrand}
           business={navigation.status === 'planned' ? navigation.plan.business : null}
           contact={contactLinks}
           copy={copy}

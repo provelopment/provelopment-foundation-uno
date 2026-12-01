@@ -8,16 +8,32 @@
  * therefore shown in the footer, because the two are separate grants. It invents nothing when a grant is absent, when two facts are public to the same
  * surface (an authoring question, never a resolver's choice), or when the site states no title at all.
  */
-import { resolveUnoBrandAsset } from "../adapters/brand/uno-brand-asset";
+import { resolveUnoBrandAsset, unoBrandAssetContentType } from "../adapters/brand/uno-brand-asset";
 import { inspectUnoSurfaceFacts } from "../core/efs/property-facts";
 import type { UnoBrandAsset, UnoShellContactFact } from "../core/efs/uno-presentation-shell";
 import type { UnoPublishedPageAccepted } from "../application/plan-uno-published-page";
 
-/** The servable `src` of one declared branding asset, or `null` when the file is not there or the declaration is refused. */
-export function readUnoServingBrandMark(asset: UnoBrandAsset | null, root: string = process.cwd()): { readonly src: string } | null {
+/**
+ * One declared branding asset, resolved for use in a document (`F6`).
+ *
+ * `type` is the media type of the accepted file name, so a document can state what it is serving instead of leaving a consumer to guess from a
+ * suffix. It comes from the same closed allowlist the reader used to accept the file, so the two can never disagree.
+ */
+export interface UnoServingBrandMark {
+  readonly src: string;
+  readonly type: string;
+}
+
+/** The servable `src` and media type of one declared branding asset, or `null` when the file is not there or the declaration is refused. */
+export function readUnoServingBrandMark(
+  asset: UnoBrandAsset | null,
+  root: string = process.cwd(),
+): UnoServingBrandMark | null {
   if (asset === null) return null;
   const src = resolveUnoBrandAsset(root, asset.path);
-  return src === null ? null : Object.freeze({ src });
+  const type = unoBrandAssetContentType(asset.path);
+  if (src === null || type === null) return null;
+  return Object.freeze({ src, type });
 }
 
 /** One contact fact as a link a visitor can use, with the label the owner authored. */

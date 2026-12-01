@@ -1887,6 +1887,19 @@ adds **26** deterministic mutation cases; `tests/deployment/node26-security-floo
 boundaries grow from 45 to **46**; unit tests remain **802**; the U03 published gate still proves **542** cases and
 the U01/U03 HTTP gates still prove **103** and **91**. The production build reports **zero** warnings.
 
+## 14. `F6` reconciliation — where the current answer lives
+
+This document is the **extraction and comparison record**. It stays as written above so the decision history it records is not rewritten by later
+work. Five things have changed since it was produced, and the current answer to each is now maintained elsewhere:
+
+| Question this document raised | Where it is answered now |
+| --- | --- |
+| The approved comparison pin, and whether the local template equals it | Unchanged: `fa599973a88ff77f6a8e012f3266c3c139b52c17`, confirmed against GitHub and against the local object database (§1). No later pin has been adopted, and no extraction reads the working tree. |
+| Which upstream behaviours are reference, and which are Uno requirements | `.documents/Architecture/f6-functional-inventory.md` — one row per functional contract with its reference evidence, Uno implementation, positive and refusal readings, and disposition. |
+| The open architecture decisions in §11 | Taken and recorded: one Entity, one selected public Site, explicit full locales, a flat authored content root, a committed asset boundary, Connect incorporated under Uno's Apache-2.0 by Owner grant, and a provider-neutral analytics adapter. The inventory names each as an adaptation with its reason. |
+| The 17-family and 22-module vocabulary | Preserved as identities; `u04-family-parity.md` holds the per-family field-level ledger, and `F6.4` marks its `actions` row superseded where the current requirement is wider than the recorded subset. |
+| Rights and licensing (§10) | Root `LICENSE` (Apache-2.0, blob-verified), `src/connect/PROVENANCE.md` for Connect, and `.documents/Brand/uno-mark-provenance.md` for the mark. No upstream brand asset, icon library, generated catalogue or product manual was copied. |
+
 **Still deferred, and still mandatory.** The typed 17-family composition layer (**0 of 17**), the remaining eleven
 module renderers (including the single tabs/modal/carousel client island and the honest display-only contact
 state), `deployment/site.config.json`, the presentation shell, and the four-zone owned-asset policy and reader. The

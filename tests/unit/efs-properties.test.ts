@@ -294,6 +294,47 @@ describe("the nearest-ancestor cascade", () => {
     });
   });
 
+  // `F6`: the deliberate difference from the donor's additive model, stated as a test rather than as a hope.
+  //
+  // The donor reported per-level `declared`/`inherited`/`suppressed` maps, so a deeper *value* and an ancestor's *grant* lived in different places and a
+  // reader could combine them. Uno resolves one record per key, and a publication grant belongs to the declaration that stated the value: an owner who
+  // restates a contact address at a deeper level must restate the grant with it. The alternative — carrying an ancestor's `publicContact` grant onto a
+  // value that owner never saw — would publish an address on the strength of someone else's statement.
+  it("keeps an inherited value's publication grant", () => {
+    const result = resolveUnoProperties(
+      chain({
+        site: {
+          "contact.email": { value: "hello@example.com", public: true, expose: ["publicContact"] },
+        },
+      }),
+    );
+    expect(result.accepted).toBe(true);
+    if (!result.accepted) return;
+    const resolution = result.resolved.properties["contact.email"];
+    expect(resolution?.status).toBe("inherited");
+    expect(resolution?.expose).toEqual(["publicContact"]);
+    expect(resolution?.origin).toEqual({ level: "site", id: "main" });
+  });
+
+  it("does not carry a grant onto a value a deeper level restated", () => {
+    const result = resolveUnoProperties(
+      chain({
+        site: {
+          "contact.email": { value: "hello@example.com", public: true, expose: ["publicContact"] },
+        },
+        page: { "contact.email": { value: "desk@example.com" } },
+      }),
+    );
+    expect(result.accepted).toBe(true);
+    if (!result.accepted) return;
+    const resolution = result.resolved.properties["contact.email"];
+    expect(resolution?.value).toBe("desk@example.com");
+    expect(resolution?.status).toBe("inherited");
+    expect(resolution?.public).toBe(false);
+    expect(resolution?.expose).toBeUndefined();
+    expect(resolution?.origin).toEqual({ level: "page", id: "home" });
+  });
+
   it("suppresses an inherited value with literal null", () => {
     const result = resolveUnoProperties(
       chain({

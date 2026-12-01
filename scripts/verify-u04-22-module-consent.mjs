@@ -1373,16 +1373,20 @@ async function main() {
       JSON.stringify(familyProbes),
     );
 
-    // `UNO-WO-128 / R02`: the `actions` family's closed refusal contract. Each probe mutates one authored destination or
-    // shape in a fresh source and must refuse the whole Page with the adapter's own reason and no own `document` key.
+    // `UNO-WO-128 / R02`, superseded by `F6.4`: the `actions` family's closed refusal contract. Each probe mutates one
+    // authored destination or shape in a fresh source and must refuse the whole Page with the adapter's own reason and no
+    // own `document` key. A static `mailto:`/`https:` destination and a declared application reference are now part of the
+    // subset — the target capability always accepted them — so they are proved by composition below rather than here, and
+    // a destination the classifier cannot state is still refused.
     {
       const probes = [
-        ["an external destination", "family:unsupported-feature", (s) => { s.sections[7].actions[0].href = "https://example.test/"; }],
-        ["a mail destination", "family:unsupported-feature", (s) => { s.sections[7].actions[0].href = "mailto:hello@example.test"; }],
-        ["a site route instead of a fragment", "family:unsupported-feature", (s) => { s.sections[7].actions[0].href = "/en-001/components"; }],
+        ["a destination that is not a statable address", "family:target-refused", (s) => { s.sections[7].actions[0].href = "/en-001/components"; }],
+        ["a telephone destination", "family:target-refused", (s) => { s.sections[7].actions[0].href = "tel:+61123456789"; }],
         ["a fragment naming no composed section", "family:target-refused", (s) => { s.sections[7].actions[0].href = "#family-99-ghost"; }],
         ["a fragment naming a nested child", "family:target-refused", (s) => { s.sections[7].actions[0].href = "#family-4-media-caption"; }],
         ["an unknown action field", "family:unsupported-feature", (s) => { s.sections[7].actions[0].variant = "primary"; }],
+        ["a site route destination", "family:unsupported-feature", (s) => { delete s.sections[7].actions[0].href; s.sections[7].actions[0].route = "about"; }],
+        ["two destinations at once", "family:unsupported-feature", (s) => { s.sections[7].actions[0].link = "contact"; }],
         ["an empty label", "family:target-refused", (s) => { s.sections[7].actions[0].label = ""; }],
       ].map(([label, expected, mutate]) => {
         const probeSource = familySource();
@@ -1399,6 +1403,27 @@ async function main() {
         "FAMILY_ACTIONS_REFUSALS every closed destination, target and shape refusal holds with no partial document",
         probes.every((probe) => probe.actual === probe.expected && probe.partial === false),
         JSON.stringify(probes),
+      );
+      // `F6.4`: the other half of the contract — the destinations the Owner direction requires an action surface to resolve.
+      // Each is composed from a fresh source and read back out of the composed document, so the assertion is about the item the
+      // renderer will receive, not about the source that produced it.
+      const destinations = [
+        ["a mail destination", "mailto:hello@example.test"],
+        ["an https destination", "https://example.test/notice"],
+      ].map(([label, href]) => {
+        const source = familySource();
+        source.sections[7].actions[0].href = href;
+        const outcome = composeUnoFoundationSubset(source, familyBindings());
+        const items =
+          outcome.status === "composed"
+            ? outcome.document.sections.flatMap((node) => (Array.isArray(node.props?.items) ? node.props.items : []))
+            : [];
+        return { label, composed: outcome.status === "composed", forwarded: items.filter((item) => item.href === href).length };
+      });
+      check(
+        "FAMILY_ACTIONS_DESTINATIONS a static mail and an https destination compose as forwarded static actions",
+        destinations.every((destination) => destination.composed === true && destination.forwarded === 1),
+        JSON.stringify(destinations),
       );
     }
 

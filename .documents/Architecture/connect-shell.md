@@ -18,7 +18,7 @@ the facts are `src/config/uno-shell-facts.ts` and `src/config/uno-public-locatio
 | `primaryAction` | one Page id | A destination placed in the header, independent of the navigation. |
 | `navigation` | ordered Page ids, optional `ariaLabel` | What the bar or rail lists. |
 | `footer` | `navigation`, `legal`, `contact` sets | Named footer regions, each from the dictionary unless authored. |
-| `branding` | `header`, `footer`, `icon` (zone `brand`) | Artwork inside `public/brand/` only. Only the `header` mark is composed today; see Branding. |
+| `branding` | `header`, `footer`, `icon` (zone `brand`) | Artwork inside `public/brand/` only. All three slots are composed. |
 | `business` | classification, timeZone, hours, exceptional, social | Facts the owner states. Never inferred. |
 
 One budget bounds the file: `labelEntries` (4096 total, shared by header and footer). There is no
@@ -87,14 +87,23 @@ files and oversized names are all refused (`tests/unit/uno-brand-asset.test.ts`)
 The mark is `alt=""` together with `aria-hidden="true"`, because the Site's name labels the same link
 beside it; announcing it twice would be the defect.
 
-**Only the header slot is composed.** The contract validates three independent slots — `header`,
-`footer`, `icon` — and each may be declared alone. Today the document composes the `header` mark and
-nothing else: a declared `footer` mark renders no footer artwork, and a declared `icon` does not become
-the document icon, which is still the static `src/app/icon.svg` the App Router serves by file
-convention. Nothing is invented in their place, so a Site that declares only those two slots still
-renders correctly: the declarations are accepted and inert, never refused. Composing them is a
-presentation change with its own metadata and footer-layout consequences, and it is recorded here as a
-limitation rather than described as working behaviour.
+**Every slot is composed, and each one falls back honestly (`F6`).** The contract validates three independent slots —
+`header`, `footer`, `icon` — and each may be declared alone:
+
+- the **header** mark is painted beside the Site's name;
+- the **footer** mark is painted in the footer, decorative and unannounced, because the header already names the Site. A footer slot the Site did
+  not declare renders nothing, so an installation with one mark does not grow a second copy of its name; a footer slot whose file is absent renders
+  the wordmark, exactly as the header does;
+- the **icon** becomes the document's `<link rel="icon">`, with the media type its name declares. A Site that declares none — or whose file is
+  missing — keeps the installation's own file-convention icon rather than linking to nothing.
+
+**Ownership is the zone, not a label.** A declared asset names a `zone` and a file name in it. The zone must be `brand`, the one directory this
+product publishes, so a declaration cannot claim another owner's zone and still be served out of it; the name must be a single file name (no
+directory, no traversal) and its extension must be one of `svg`, `png`, `webp`, `avif`, `jpg`, `jpeg`. An unknown extension is refused rather than
+served with a guessed content type, because a browser that guesses differently renders a broken image.
+
+Every one of those refusals is a *declaration* refusal: the Site's whole presentation is refused with `presentation:asset-invalid`, so a half-read
+shell can never show one Site's structure under another Site's authority.
 
 ## Business information
 
@@ -105,6 +114,17 @@ contract (`src/core/geo/uno-place.ts`): `exposure: "public"` **and** a `publicLo
 for the served locale (a `local-international` place shows the international form), with the
 direction supplied by the configured provider only where a `directions` grant exists. A private place
 contributes nothing at all — not a blank block, not a name without an address.
+
+**Two independent decisions, and a place that cannot be resolved is withheld (`F6`).** A place reaches the panel only when the owner exposed it
+`public` **and** granted `publicLocation`; the directions link then needs its own `directions` grant and a provider that answers. When the served
+locale's declaration cannot produce an address at all — a `de-CH` override that asks for the international form while the declaration never supplied
+one — the resolver answers `null` and the place is **absent**: no local address shown as if it were the international one, no empty row, and no
+directions link to a place the Page is not stating. The withheld place is withheld in the machine-readable graph by the same rule.
+
+**A business section is visible copy until the owner says otherwise.** Classification, hours, exceptional days and social identities render in the
+panel as authored, and reach the graph only through an explicit `expose` grant naming `structuredData` (`UNO_BUSINESS_SURFACES`). Omitting `expose`
+means `["panel"]`, which is exactly what the declaration visibly is; naming `structuredData` without `panel` publishes the machine-readable claim and
+hides the panel. Locations are unaffected either way: their grant lives in the place contract, not here.
 
 ## Recovery
 

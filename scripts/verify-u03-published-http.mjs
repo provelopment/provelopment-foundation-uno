@@ -1386,8 +1386,16 @@ async function durableFamilyRefusalPhase() {
       "family:unsupported-feature",
     ],
     [
-      "an external action destination",
-      { version: 1, title: "T", sections: [{ type: "actions", actions: [{ label: "Go", href: "https://example.com" }] }] },
+      // `F6.4`: an action surface now resolves a static safe destination and a declared application reference, so the durable
+      // refusal case uses a destination the classifier still refuses — a telephone number, which no authored action may carry.
+      "an unstatable action destination",
+      { version: 1, title: "T", sections: [{ type: "actions", actions: [{ label: "Go", href: "tel:+61123456789" }] }] },
+      undefined,
+      "family:target-refused",
+    ],
+    [
+      "a site-route action destination",
+      { version: 1, title: "T", sections: [{ type: "actions", actions: [{ label: "Go", route: "about" }] }] },
       undefined,
       "family:unsupported-feature",
     ],
@@ -1408,6 +1416,27 @@ async function durableFamilyRefusalPhase() {
     check(
       `DURABLE_FAMILY_REFUSALS the refusal of ${label} carries no document`,
       outcome.status === "refused" && !("document" in outcome),
+    );
+  }
+
+  // `F6.4`: the destinations an action surface must resolve. A static safe `mailto:` and an `https` address compose into forwarded
+  // static actions; the document's own classifier — not this composer — is what admits them, and the composer never rewrites them.
+  for (const href of ["mailto:hello@example.com", "https://example.com/notice"]) {
+    const outcome = composeUnoFoundationSubset({
+      version: 1,
+      title: "T",
+      sections: [{ type: "actions", actions: [{ label: "Go", href }] }],
+    });
+    const forwarded =
+      outcome.status === "composed"
+        ? outcome.document.sections
+            .flatMap((node) => (Array.isArray(node.props?.items) ? node.props.items : []))
+            .filter((item) => item.href === href).length
+        : 0;
+    check(
+      `DURABLE_FAMILY_DESTINATIONS an action surface forwards ${href.split(":")[0]} as a static destination`,
+      outcome.status === "composed" && forwarded === 1,
+      String(forwarded),
     );
   }
 

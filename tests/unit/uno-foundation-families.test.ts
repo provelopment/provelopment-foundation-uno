@@ -2202,11 +2202,34 @@ describe("composeUnoFoundationSubset — actions refusals", () => {
         "family:unsupported-feature",
       );
     }
-    // Valid to the donor, but not expressible as a same-document fragment here.
+    // `F6`: a static safe destination and an application reference are part of the donor's Actions surface, and the target
+    // capability has always accepted them. They compose now; a destination the classifier cannot state still refuses.
+    for (const [href, expected] of [
+      ["https://example.org", "https://example.org"],
+      ["mailto:hello@example.org", "mailto:hello@example.org"],
+    ] as const) {
+      const staticAction = composeUnoFoundationSubset(envelope({ type: "actions", actions: [{ label: "Go", href }] }));
+      expect(staticAction.status).toBe("composed");
+      if (staticAction.status === "composed") {
+        expect(staticAction.document.sections[0]?.props).toEqual({ items: [{ label: "Go", href: expected }] });
+      }
+    }
+    const referenced = composeUnoFoundationSubset({
+      version: 1,
+      title: "Refusal fixture",
+      sections: [{ type: "actions", actions: [{ label: "Go", link: "contact" }] }],
+      links: { contact: { reference: "applicationLink", key: "contact.email" } },
+    });
+    expect(referenced.status).toBe("composed");
+    if (referenced.status === "composed") {
+      expect(referenced.document.sections[0]?.props).toEqual({ items: [{ label: "Go", linkId: "contact" }] });
+    }
+    // An application reference the document does not declare is refused rather than left dangling.
+    expectRefusal(envelope({ type: "actions", actions: [{ label: "Go", link: "contact" }] }), "family:target-refused");
+    // A destination that is not a statable `mailto:`/`https:` address, and a fragment that is not a generated section id, reach
+    // the document's own classifier and are refused there — never rewritten, decoded or followed.
     for (const href of [
-      "https://example.org",
       "/contact",
-      "mailto:hello@example.org",
       "tel:+61123456789",
       "#link:foo",
       "#other",
@@ -2214,7 +2237,16 @@ describe("composeUnoFoundationSubset — actions refusals", () => {
       "#family-0-prose ",
       "#family-0-prose?x=1",
     ]) {
-      expectRefusal(envelope({ type: "actions", actions: [{ label: "Go", href }] }), "family:unsupported-feature");
+      expectRefusal(envelope({ type: "actions", actions: [{ label: "Go", href }] }), "family:target-refused");
+    }
+    // Two destinations, none, a site-local `route` and the donor's `variant` remain outside this subset.
+    for (const entry of [
+      { label: "Go", href: "https://example.org", route: "about" },
+      { label: "Go", href: "https://example.org", link: "contact" },
+      { label: "Go", route: "about" },
+      { label: "Go", variant: "primary", href: "https://example.org" },
+    ]) {
+      expectRefusal(envelope({ type: "actions", actions: [entry] }), "family:unsupported-feature");
     }
   });
 

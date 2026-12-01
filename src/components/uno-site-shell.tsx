@@ -42,6 +42,19 @@ export interface UnoSiteBrandMark {
   readonly src: string;
 }
 
+/**
+ * The footer's brand slot (`F6`).
+ *
+ * `declared` is the Site's own statement that it wants a mark here; `mark` is that mark once the confined reader proved the file exists. A
+ * declared slot whose file is missing renders the Site's name as a wordmark — the same honest fallback the header uses — and a slot the Site
+ * never declared renders nothing at all, so an installation without footer artwork does not grow a second copy of its name.
+ */
+export interface UnoSiteFooterBrand {
+  readonly declared: boolean;
+  readonly mark: UnoSiteBrandMark | null;
+  readonly name: string | null;
+}
+
 /** The colour scheme the document is currently presenting. */
 export type UnoSiteThemeValue = "light" | "dark" | "auto";
 
@@ -388,6 +401,8 @@ const EMPTY_BUSINESS: UnoBusiness = Object.freeze({
   hours: Object.freeze([]),
   exceptional: Object.freeze([]),
   social: Object.freeze([]),
+  // The empty shape is not a grant: it is only ever rendered where a location already earned the panel.
+  expose: Object.freeze(["panel"] as const),
 });
 
 /**
@@ -397,6 +412,7 @@ const EMPTY_BUSINESS: UnoBusiness = Object.freeze({
  * item was ineligible likewise disappears rather than leaving a heading with nothing under it.
  */
 export function UnoSiteFooter({
+  brand,
   business,
   contact,
   copy,
@@ -406,6 +422,7 @@ export function UnoSiteFooter({
   localeTag,
   locations,
 }: {
+  readonly brand: UnoSiteFooterBrand | null;
   readonly business: UnoBusiness | null;
   readonly contact: readonly UnoShellContactFact[];
   readonly copy: UnoDictionary;
@@ -419,16 +436,32 @@ export function UnoSiteFooter({
   readonly localeTag: string;
 }) {
   const hasFacts = contact.length > 0;
-  if (footer === null && business === null) return null;
+  // `F6`: the business section is a declaration with surface grants like any other, so the panel shows it only where the owner granted `panel`.
+  // Locations are granted separately, by the place contract, and are unaffected. An omitted `expose` means `["panel"]`, which is the shipped shape.
+  const panelBusiness = business !== null && business.expose.includes("panel") ? business : null;
+  const showsBrand = brand !== null && brand.declared;
+  const showsBrandFallback = showsBrand && brand.mark === null && brand.name !== null;
+  if (footer === null && business === null && !showsBrand && locations.length === 0) return null;
   const navigation = footer?.navigation ?? null;
   const legal = footer?.legal ?? null;
   const showsFacts = footer?.contact === true && hasFacts;
   const showsLayout = layoutHrefOf !== null && layout !== null;
-  if (navigation === null && legal === null && !showsFacts && business === null && !showsLayout) return null;
+  if (navigation === null && legal === null && !showsFacts && business === null && locations.length === 0 && !showsLayout && !showsBrand) {
+    return null;
+  }
 
   return (
     <footer className="uno-footer">
       <div className="uno-shell uno-footer__row">
+        {brand !== null && showsBrand ? (
+          // A decorative mark: the header already names the Site, and a second announcement of the same name is noise to a screen reader.
+          <p className="uno-brand uno-footer__brand">
+            {brand.mark === null ? null : (
+              <Image alt="" aria-hidden="true" className="uno-brand__mark" height={30} src={brand.mark.src} unoptimized width={30} />
+            )}
+            {showsBrandFallback ? <span className="uno-brand__name">{brand.name}</span> : null}
+          </p>
+        ) : null}
         {navigation === null ? null : <FooterLinks fallbackLabel={copy["footer.nav"]} set={navigation} />}
         {legal === null ? null : <FooterLinks fallbackLabel={copy["footer.legal"]} set={legal} />}
         {showsFacts ? (
@@ -467,9 +500,9 @@ export function UnoSiteFooter({
             </ul>
           </nav>
         )}
-        {business === null && locations.length === 0 ? null : (
+        {panelBusiness === null && locations.length === 0 ? null : (
           <BusinessPanel
-            business={business ?? EMPTY_BUSINESS}
+            business={panelBusiness ?? EMPTY_BUSINESS}
             copy={copy}
             localeTag={localeTag}
             locations={locations}

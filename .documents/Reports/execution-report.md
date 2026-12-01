@@ -1495,6 +1495,80 @@ is proved over HTTP, but no served fixture authors a place a locale *cannot* res
 not exercised end to end. Finally, this evidence is recorded in its own commit after the verified head:
 the code, gate and documentation correction is `0b9731a`, and the report commit changes no served byte.
 
+## `F6` — functional parity reconciliation: the inventory, and the four contracts that were accepted but inert
+
+`F6` did not start from a promise that the product was complete; it started from a list of every applicable functional contract and asked, one at a
+time, what the reference shows, what Uno implements, and what evidence exists. The list is `.documents/Architecture/f6-functional-inventory.md`:
+twenty-eight contracts across installation and publication, locale and governed facts, the presentation shell, branding, business information, SEO,
+modules and families, actions and media, contact, Connect, analytics and the distribution lifecycle. Each row names its reference evidence, its Uno
+implementation, its positive **and** refusal readings, and one disposition: equivalent, deliberate adaptation, gap closed here, gap remaining, or out
+of scope.
+
+**The measurement trap, named in the inventory.** Seventeen of seventeen families, fifty-nine of fifty-nine proxy expectations and twenty-two module
+identities were all true before this migration and none of them was a statement about functionality. A family can be credited while the shell that
+presents it cannot render a footer mark, and a registry can hold every module ID while the graph publishes no opening hours. `F6` therefore treats
+those numbers as scoped evidence — the family surface, and a registry — and makes its completeness claim contract by contract instead.
+
+**Four contracts were accepted by the contract and published nowhere.**
+
+- **Footer branding.** `branding.footer` was validated, then never composed: an operator could declare a footer mark and see nothing. The footer now
+  paints the declared mark, decoratively and unannounced because the header already names the Site; a slot that was never declared renders nothing,
+  so a Site with one mark does not grow a second copy of its name; a declared slot whose file is absent renders the wordmark, exactly as the header does.
+- **Site-specific icon.** `branding.icon` was validated and unused, so every Site advertised the installation's own favicon. `metadata.icons` now
+  states the Site's own icon with the media type its file name declares, and a Site that declares none keeps the installation icon rather than a link
+  to nothing.
+- **Qualified asset ownership.** The `zone` token was accepted and then ignored, so a declaration could name another owner's zone and still be served
+  out of `public/brand/`; and any extension was served, with the content type left to the platform to guess. The zone must now be `brand`, the name must
+  be one flat file name, and the extension must be one of six artwork types whose media type the document then states. Every one of those refusals
+  refuses the whole presentation, so a half-read shell cannot appear.
+- **The withheld localized place.** A place whose served locale could not resolve an address was skipped in code and never exercised: no served
+  fixture authored one, so "withheld" was a claim without a reading. The gate now declares a place whose `de-CH` override asks for the international
+  form and never supplies one, and proves the place — and its directions — absent from the German Page, absent from its graph, and present in the
+  English Page where the form *was* supplied. Exactly one address survives, so the withheld place is absent rather than an empty row.
+
+**Structured data now follows the authored business and branding contracts, and only where they granted it.** The publisher node can state the
+classification the owner chose as its `@type`, the Site's own mark as an absolute `logo`, the authored social identities as `sameAs`, the weekly hours
+as `openingHoursSpecification` with schema.org weekday names in the contract's own `0 = Monday` order, and exceptional days as
+`specialOpeningHoursSpecification` with a closure written the way the vocabulary writes one — a zero-length range on that date. None of it is inferred
+from visibility: a business section is visible copy until it names `structuredData` in a new `expose` grant (`panel`, `structuredData`), whose default is
+the panel alone. The gate proves both halves from one server: the granted declaration publishes all of it, and the same declaration without the grant
+publishes none of it while the panel still shows it.
+
+**One action surface could not resolve the destinations the direction requires (`F6.4`).** The `content.actions` capability has always accepted a
+same-document fragment, a classified `mailto:`/`https:` destination and an inert application reference; the `actions` *family* composed only the
+fragment. An authored action list could therefore not point at the Site's own contact address or at a declared application link, although every other
+action surface could. An entry now names exactly one of the three, a static destination is forwarded verbatim to the unchanged classifier (never
+rewritten or vouched for), and an application reference is resolved by the document itself. `route`, `variant`, two destinations, an undeclared
+reference and every destination the classifier refuses still refuse; the ledger row that recorded the narrower subset is marked superseded rather than
+rewritten.
+
+**Verified at this candidate (local).** Every blocking `run:` step of both hosted workflows, in their declared order — 50 steps, fail-fast, pinned
+Chromium: bootstrap 19; architecture **47/47**; module boundaries with its self-test; extension **26**; both audits; lint; typecheck; unit
+**1853/1853** in 70 files; the JSON-slice contract; a clean production build; the committed trace inspection; function inputs **6** and its self-test;
+request integrity **38**; enabled states **72**; provider contracts **113**; `F1` **52**; `F2` **65**; `F3` **75**; `F4` **68**; `F5` **268**; docs;
+the U05 wiring, lifecycle and diagnostics suites; U01 HTTP **109**; U03 HTTP **135**; the fixture-transaction suite; **U03 published HTTP
+1402/1402**; the multisite contract; **multisite HTTP 183/183**; **JSON slice 478/478**; the 22-module contract and **HTTP 998/998**; the family
+closure oracle **18/18**; the Vercel readiness contract and script; and independent distribution **216/216** across two clean rooms.
+
+**Hosted confirmation and the production check are recorded at §8 of the inventory**, against the exact pushed head: both workflows on
+`ubuntu-24.04` and `windows-2025`, the Vercel deployment the platform reports for that commit, and a live probe of the installation with private
+delivery **OFF**.
+
+**Genuine deficiencies, unchanged and not smoothed over.** `priceRange`, `aggregateRating`, `review` and `areaServed` have no authoring contract and
+are not published; an opening-hours specification carries no time zone because schema.org has no property for one; media-control copy is English-only;
+a runtime without `Intl` falls back to the authored `HH:MM`; an upgraded installation whose dictionary predates the footer and business vocabulary
+shows reference words; and no reference source was ever *executed* in this workspace, so every reference row in the inventory is a reading of the
+pinned commit rather than a run of it. Private delivery remains **OFF** and no provider was activated.
+
+**Foundational contracts were reviewed rather than rebuilt.** Exactly one Entity, independent Facets and Sites, hostname and path-prefix publication,
+Page and representation identity, JSON-before-Markdown precedence, the publication lifecycle, full-locale authority, governed properties with provenance,
+suppression and exposure, and qualified public facts all keep their implementations and their evidence; the inventory says which is equivalent and
+which is a deliberate adaptation, and why. The one shape difference previously asserted without proof — the donor's per-level
+`declared`/`inherited`/`suppressed` maps against Uno's per-key cascade — is now stated as a test: an inherited value keeps its publication grant, and a
+value a deeper level restates does **not** inherit an ancestor's grant, because carrying someone else's `publicContact` grant onto a value they never
+saw would publish an address on the strength of their statement. Connect, the optional Resend and webhook adapters and opt-in analytics were reviewed
+and left as they are: OFF by default, one attempt, no queue, no identifier, no live key — and this increment transmitted nothing.
+
 ## Assurance concluded — independent acceptance, evidence reconciled, one scope decision open
 
 **Independent verification and acceptance, recorded.** The Architect confirmed GitHub and Vercel production HEAD both at `ca90989`, both hosted

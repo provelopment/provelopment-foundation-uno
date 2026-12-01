@@ -271,8 +271,20 @@ async function main() {
         JSON.stringify({ "@type": "GeoCoordinates", latitude: 47.3742, longitude: 8.5387 }),
       JSON.stringify(byType("Organization")?.["geo"]),
     );
-    for (const forbidden of ["LocalBusiness", "openingHours", "priceRange", "aggregateRating", "sameAs"]) {
-      check(`F3_DATA the graph invents no ${forbidden}`, !html.includes(forbidden));
+    // `F6`: this installation authored no business section, so its graph states no business claim. That is a statement about *this* declaration, not
+    // a prohibition on the vocabulary: `verify-f5-presentation.mjs` proves the authorized case (`LocalBusiness`, opening hours, a closure, `sameAs`,
+    // and the Site's own `logo`) from a declaration that granted `structuredData`, and proves that the same declaration without the grant publishes
+    // none of it. The keys below are the ones an *unauthorized* graph must never carry, and `priceRange`/`aggregateRating` have no authoring path at all.
+    check("F3_DATA the publisher is the generic Organization when no classification was authored", byType("Organization")?.["@type"] === "Organization", String(byType("Organization")?.["@type"]));
+    for (const forbidden of [
+      "LocalBusiness",
+      "openingHoursSpecification",
+      "specialOpeningHoursSpecification",
+      "priceRange",
+      "aggregateRating",
+      "sameAs",
+    ]) {
+      check(`F3_DATA an unauthorized graph carries no ${forbidden}`, !html.includes(forbidden));
     }
 
     // ---- 5. Discovery stays consistent with the metadata.

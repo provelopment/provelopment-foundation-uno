@@ -1411,8 +1411,12 @@ function composeSection(
       return { id, module: "layout.grid", props };
     }
     case "actions": {
-      // The donor also accepts `href`/`route`/`link` destinations, an action `variant` and section heading/lede/align/
-      // surface options. This subset composes only an authored same-document fragment naming a composed section.
+      // `F6`: the donor's stand-alone Actions surface authors a destination per action — a same-document fragment, a static
+      // safe `href`, a site-local `route`, or an application `link`. The target capability (`content.actions`) has always
+      // accepted the first three shapes it can state (`targetId`, a classified `mailto:`/`https:` `href`, and an inert
+      // `linkId`), so only this composer was narrower than the module it composes: an authored action list could not point
+      // at the Site's own contact address or at a declared application link. `route` stays outside the subset — site-local
+      // route projection belongs to the serving boundary — and `variant`, heading, lede, align and surface are still refused.
       requireExactKeys(record, ["type", "actions"], []);
       const sourceActions = record["actions"];
       if (!Array.isArray(sourceActions)) refuseUnsupportedFeature();
@@ -1423,15 +1427,25 @@ function composeSection(
           refuseUnsupportedFeature();
         }
         const entry = rawAction as PlainRecord;
-        requireExactKeys(entry, ["label", "href"], []);
+        requireExactKeys(entry, ["label"], ["href", "route", "link", "variant"]);
+        const destinations = ["href", "route", "link"].filter((name) => ownsKey(entry, name));
+        // Exactly one destination: two would be two claims about where the action goes, and none is not an action.
+        if (destinations.length !== 1) refuseUnsupportedFeature();
+        if (ownsKey(entry, "route") || ownsKey(entry, "variant")) refuseUnsupportedFeature();
         const label = readNewFamilyText(entry["label"]);
         // The donor label is Markdown-capable and its own title bound is narrower than Uno's heading bound.
         if (label.trim().length === 0 || codePointLength(label) > 160) refuseTarget();
-        const href = entry["href"];
-        if (typeof href !== "string") refuseUnsupportedFeature();
-        // Canonical position plus donor type only: a literal fragment, never a URL to classify, decode or rewrite.
-        if (!ACTIONS_FRAGMENT.test(href)) refuseUnsupportedFeature();
-        items.push({ label, targetId: href.slice(1) });
+        if (ownsKey(entry, "link")) {
+          // An application reference is an opaque key the document declares locally; it is recorded for the document's own
+          // resolution and stays inert here.
+          items.push({ label, linkId: readDonorText(entry["link"], false) });
+          continue;
+        }
+        const href = readDonorText(entry["href"], false);
+        // A generated same-document fragment names a composed section and is registered as an in-page target. Anything else
+        // is forwarded verbatim for the module's unchanged safe-destination classifier, which admits only `mailto:` and
+        // `https:` and refuses everything it cannot classify — this composer neither rewrites nor vouches for the address.
+        items.push(ACTIONS_FRAGMENT.test(href) ? { label, targetId: href.slice(1) } : { label, href });
       }
       return { id, module: "content.actions", props: { items } };
     }
@@ -1720,7 +1734,9 @@ export function composeUnoFoundationSubset(input: unknown, bindings?: unknown): 
 
     // `content.actions` may name only a *top-level* section this composer itself just generated. This is an exact
     // equality check against its own ids — not a URL classifier — so a missing target, a mistyped name or a nested
-    // generated child refuses instead of becoming a live same-document anchor.
+    // generated child refuses instead of becoming a live same-document anchor. `F6`: an entry that names a static
+    // destination (`href`) or an application reference (`linkId`) instead is not an in-page anchor and is left to the
+    // module's own classifier and the document's own link resolution, which refuse anything they cannot state.
     const topLevelIds = new Set(nodes.map((node) => node.id));
     for (const node of nodes) {
       if (node.module !== "content.actions") continue;
@@ -1728,6 +1744,7 @@ export function composeUnoFoundationSubset(input: unknown, bindings?: unknown): 
       if (!Array.isArray(authoredItems)) refuseTarget(); // the candidate is this module's own plain data
       for (const item of authoredItems) {
         const candidateTarget = (item as { targetId?: unknown }).targetId;
+        if (candidateTarget === undefined) continue;
         if (typeof candidateTarget !== "string" || !topLevelIds.has(candidateTarget)) refuseTarget();
       }
     }

@@ -25,6 +25,7 @@ const CONTENT = join(ROOT, "deployment", "efs", "content");
 const MANIFEST = join(ROOT, "deployment", "efs", "manifest.json");
 const SELECTION = join(ROOT, "deployment", "uno.config.json");
 const PRESENTATION = join(ROOT, "deployment", "site.config.json");
+const ACTIONS = join(ROOT, "deployment", "actions.config.json");
 const GERMAN_HOME = join(CONTENT, "home.de-ch.json");
 const GERMAN_ABOUT = join(CONTENT, "about.de-ch.md");
 const GERMAN_DICTIONARY = join(ROOT, "deployment", "i18n", "de-ch.json");
@@ -257,6 +258,70 @@ async function checkStarter(port) {
   check("F5_BUSINESS the directions action is labelled by the dictionary", footer.includes(">Directions<"));
   check("F5_BUSINESS no business information is invented", !footer.includes("Opening hours") && !footer.includes("Organization"));
 }
+
+/**
+ * `F6`: the Site's own document identity on the **committed** starter — its declared icon, and the footer slot it did not declare.
+ *
+ * The committed installation declares a header mark and an icon and no footer mark, which is exactly the shape a Site is allowed to author: the
+ * positive and the negative half of the same rule, proved on the installation this repository ships rather than on a fixture.
+ */
+async function checkSiteIdentity(port) {
+  const response = await rawGet(port, "/en-001/about");
+  const html = response.text;
+  const icon = /<link[^>]*rel="icon"[^>]*>/u.exec(html)?.[0] ?? "";
+  check("F6_ICON the document advertises the Site's own declared icon", icon.includes('href="/brand/uno-logo.svg"'), icon);
+  check("F6_ICON the icon states the media type the reader accepted", icon.includes('type="image/svg+xml"'), icon);
+  const asset = await rawGet(port, "/brand/uno-logo.svg");
+  check("F6_ICON the declared artwork is served from the one brand directory", asset.status === 200, String(asset.status));
+  check(
+    "F6_ICON it is served as the image type its name declares",
+    String(asset.headers["content-type"] ?? "").startsWith("image/svg+xml"),
+    String(asset.headers["content-type"]),
+  );
+
+  const footer = /<footer[\s\S]*?<\/footer>/u.exec(html)?.[0] ?? "";
+  check("F6_FOOTER_MARK a Site that declared no footer mark renders none", footer.length > 0 && !footer.includes("<img"), "footer mark");
+  const header = /<header[\s\S]*?<\/header>/u.exec(html)?.[0] ?? "";
+  check("F6_FOOTER_MARK the header still renders the mark it did declare", header.includes('src="/brand/uno-logo.svg"'));
+
+  // The committed installation states no business section at all, so the graph carries no business claim — a different statement from "this product
+  // never publishes one". The authorized case is proved by `checkF6Business`.
+  const graph = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/u.exec(html)?.[1] ?? "";
+  for (const forbidden of ["LocalBusiness", "openingHoursSpecification", "specialOpeningHoursSpecification", "sameAs"]) {
+    check(`F6_DATA the committed installation publishes no ${forbidden} claim`, graph.length > 0 && !graph.includes(forbidden));
+  }
+  check(
+    "F6_DATA the publisher still names itself and its own mark",
+    graph.includes('"@type":"Organization"') && graph.includes('"logo":"https://uno-starter.example/brand/uno-logo.svg"'),
+    graph.slice(0, 220),
+  );
+}
+
+/** The business section the `F6` phase authors: a stated classification, hours, one closure, one identity, and a machine-readable grant. */
+const BUSINESS_F6 = {
+  classification: "LocalBusiness",
+  timeZone: "Europe/Zurich",
+  hours: [
+    { days: [0, 1, 2, 3, 4], opens: "09:00", closes: "17:00" },
+    { days: [5], opens: "09:00", closes: "12:00" },
+  ],
+  exceptional: [{ date: "2026-12-25", closed: true }],
+  social: [{ network: "github", href: "https://github.com/provelopment" }],
+  expose: ["panel", "structuredData"],
+};
+
+/** The place whose German representation cannot be resolved: its `de-CH` override asks for the international form without supplying one. */
+const ANNEX_PLACE = {
+  id: "annex",
+  exposure: "public",
+  expose: ["publicLocation", "directions"],
+  address: { street: "Annex Road 2", city: "Beispielstadt" },
+  mode: "local",
+  locales: {
+    "en-001": { mode: "local-international", addressInternational: { street: "Annex Road 2", city: "Example City" } },
+    "de-CH": { mode: "local-international" },
+  },
+};
 
 /**
  * Phase 2: the three preference addresses and the locale-less entry.
@@ -699,6 +764,176 @@ async function checkBranding(port) {
   check("F5_BRANDING no document declares an asset outside the brand prefix", !/src="\/(?!brand\/|_next\/)[^"]*\.svg"/u.test(html));
 }
 
+/**
+ * The `F6` phase: operational footer branding, a Site-specific icon, the authorized business graph, and a place one locale cannot resolve.
+ *
+ * One presentation file and one place declaration are installed, read, and put back byte for byte. The negative half — the same business section
+ * authored without the machine-readable grant — is a second presentation written over the first, so both answers come from one server and one Page.
+ */
+async function checkF6Business(port) {
+  const english = "/en-001/about";
+  const granted = JSON.parse(readFileSync(PRESENTATION, "utf8"));
+  for (const entry of granted.sites) {
+    entry.branding = {
+      header: { zone: "brand", path: "uno-logo.svg" },
+      footer: { zone: "brand", path: "uno-logo.svg" },
+      icon: { zone: "brand", path: "uno-logo.svg" },
+    };
+    entry.business = BUSINESS_F6;
+  }
+  const panelOnly = JSON.parse(JSON.stringify(granted));
+  for (const entry of panelOnly.sites) entry.business = { ...BUSINESS_F6, expose: ["panel"] };
+  const missingFooterMark = JSON.parse(JSON.stringify(granted));
+  for (const entry of missingFooterMark.sites) entry.branding.footer = { zone: "brand", path: "absent-mark.svg" };
+
+  const actions = JSON.parse(readFileSync(ACTIONS, "utf8"));
+  for (const entry of actions.sites) entry.places = [...entry.places, ANNEX_PLACE];
+
+  const undoActions = install(ACTIONS, `${JSON.stringify(actions, null, 2)}\n`);
+  const undoGranted = install(PRESENTATION, `${JSON.stringify(granted, null, 2)}\n`);
+  let undoPanel = null;
+  let undoMissing = null;
+  try {
+    const page = await rawGet(port, english);
+    const html = page.text;
+    const footer = /<footer[\s\S]*?<\/footer>/u.exec(html)?.[0] ?? "";
+    const graph = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/u.exec(html)?.[1] ?? "";
+
+    check(
+      "F6_FOOTER_MARK the declared footer mark is rendered",
+      /<p class="uno-brand uno-footer__brand"><img[^>]*src="\/brand\/uno-logo\.svg"/u.test(footer),
+      footer.slice(0, 180),
+    );
+    check("F6_FOOTER_MARK it is decorative, because the header already names the Site", /class="uno-brand uno-footer__brand"><img[^>]*alt=""/u.test(footer));
+    check("F6_ICON the Site's declared icon replaces the installation icon", html.includes('<link rel="icon" href="/brand/uno-logo.svg" type="image/svg+xml"/>'), "icon");
+
+    check("F6_DATA the authored classification is the node type", graph.includes('"@type":"LocalBusiness"'), graph.slice(0, 180));
+    check("F6_DATA the publisher's own mark is its absolute logo", graph.includes('"logo":"https://uno-starter.example/brand/uno-logo.svg"'));
+    check(
+      "F6_DATA the authored social identity is stated once",
+      (graph.match(/"sameAs":\["https:\/\/github\.com\/provelopment"\]/gu) ?? []).length === 1,
+      graph.slice(0, 420),
+    );
+    check(
+      "F6_DATA the weekly hours are opening-hours specifications in schema.org weekday names",
+      graph.includes('"dayOfWeek":["Monday","Tuesday","Wednesday","Thursday","Friday"],"opens":"09:00","closes":"17:00"') &&
+        graph.includes('"dayOfWeek":["Saturday"],"opens":"09:00","closes":"12:00"'),
+      graph.slice(0, 700),
+    );
+    check(
+      "F6_DATA the authored closure is the vocabulary's zero-length range on its own date",
+      graph.includes('"validFrom":"2026-12-25","validTo":"2026-12-25","opens":"00:00","closes":"00:00"'),
+      graph.slice(0, 700),
+    );
+
+    check(
+      "F6_LOCALE the resolvable place is served in the form its locale supplied",
+      html.includes("Annex Road 2") && html.includes("Example City"),
+      "annex",
+    );
+    check(
+      "F6_LOCALE exactly two authorized places are rendered in English",
+      (footer.match(/<address>/gu) ?? []).length === 2,
+      String((footer.match(/<address>/gu) ?? []).length),
+    );
+
+    const german = await rawGet(port, "/de-ch/about");
+    const germanFooter = /<footer[\s\S]*?<\/footer>/u.exec(german.text)?.[0] ?? "";
+    check("F6_LOCALE the German Page serves", german.status === 200, String(german.status));
+    check("F6_LOCALE the authorized place still renders in German", germanFooter.includes("Sample Street 1"));
+    check("F6_LOCALE the place its German declaration cannot resolve is withheld", !german.text.includes("Annex Road 2"), "annex");
+    check(
+      "F6_LOCALE exactly one address is rendered, so the withheld place is absent rather than empty",
+      (germanFooter.match(/<address>/gu) ?? []).length === 1,
+      String((germanFooter.match(/<address>/gu) ?? []).length),
+    );
+    const germanLocations = /class="uno-business__locations"[\s\S]*?<\/ul>/u.exec(germanFooter)?.[0] ?? "";
+    check(
+      "F6_LOCALE the one authorized place keeps its own directions, labelled by the German dictionary",
+      germanLocations.includes("Wegbeschreibung"),
+      "directions label",
+    );
+    check(
+      "F6_LOCALE the withheld place's directions are withheld with it",
+      (germanLocations.match(/<li>/gu) ?? []).length === 1,
+      String((germanLocations.match(/<li>/gu) ?? []).length),
+    );
+
+    // The same business section without the machine-readable grant: visible in the panel, absent from the graph.
+    undoPanel = install(PRESENTATION, `${JSON.stringify(panelOnly, null, 2)}\n`);
+    const panel = await rawGet(port, english);
+    const panelFooter = /<footer[\s\S]*?<\/footer>/u.exec(panel.text)?.[0] ?? "";
+    const panelGraph = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/u.exec(panel.text)?.[1] ?? "";
+    check(
+      "F6_DATA a panel-only business section is still visible to a visitor",
+      panelFooter.includes("LocalBusiness") && panelFooter.includes("Opening hours"),
+      "panel",
+    );
+    check("F6_DATA a panel-only grant publishes no classification claim", !panelGraph.includes("LocalBusiness"), panelGraph.slice(0, 220));
+    for (const forbidden of ["openingHoursSpecification", "specialOpeningHoursSpecification", "sameAs"]) {
+      check(`F6_DATA a panel-only grant publishes no ${forbidden}`, !panelGraph.includes(forbidden));
+    }
+    check("F6_DATA the declared mark is still the publisher's logo, because branding is its own publication", panelGraph.includes('"logo":'));
+    undoPanel();
+    undoPanel = null;
+
+    // A declared footer mark whose file is absent: the wordmark, never a broken image.
+    undoMissing = install(PRESENTATION, `${JSON.stringify(missingFooterMark, null, 2)}\n`);
+    const fallback = await rawGet(port, english);
+    const fallbackFooter = /<footer[\s\S]*?<\/footer>/u.exec(fallback.text)?.[0] ?? "";
+    check("F6_FOOTER_MARK an absent footer mark renders no image", !fallbackFooter.includes("<img"), "footer image");
+    check(
+      "F6_FOOTER_MARK it falls back to the Site's own name",
+      /class="uno-brand uno-footer__brand"><span class="uno-brand__name">Foundation Uno<\/span>/u.test(fallbackFooter),
+      fallbackFooter.slice(0, 180),
+    );
+    undoMissing();
+    undoMissing = null;
+
+    // Browser presentation: the footer mark is painted, not an element pointing at nothing.
+    const { chromium } = await import("playwright");
+    const browser = await chromium.launch({ headless: true });
+    try {
+      const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+      const tab = await context.newPage();
+      await tab.goto(`http://${HOST}:${port}${english}`, { waitUntil: "load" });
+      // The mark lives below the fold, and `next/image` defers it until it is near the viewport. Bringing it into view and waiting for the decode is
+      // what a visitor does by scrolling; measuring before that would only prove that an unloaded lazy image is unloaded.
+      await tab.evaluate(() => document.querySelector("footer.uno-footer")?.scrollIntoView({ block: "center" }));
+      await tab
+        .waitForFunction(
+          () => {
+            const mark = document.querySelector("footer.uno-footer img.uno-brand__mark");
+            return mark !== null && mark.complete && mark.naturalWidth > 0;
+          },
+          { timeout: 15_000 },
+        )
+        .catch(() => undefined);
+      const seen = await tab.evaluate(() => {
+        const mark = document.querySelector("footer.uno-footer img.uno-brand__mark");
+        const icon = document.querySelector('link[rel="icon"]');
+        return {
+          loaded: mark === null ? false : mark.complete && mark.naturalWidth > 0,
+          width: mark === null ? 0 : Math.round(mark.getBoundingClientRect().width),
+          hidden: mark === null ? false : mark.getAttribute("aria-hidden") === "true",
+          icon: icon === null ? "" : icon.getAttribute("href") ?? "",
+        };
+      });
+      check("F6_BROWSER the footer mark is painted by the browser", seen.loaded && seen.width > 0, JSON.stringify(seen));
+      check("F6_BROWSER it stays out of the accessibility tree, as decoration", seen.hidden, JSON.stringify(seen));
+      check("F6_BROWSER the document advertises the same icon to the browser", seen.icon === "/brand/uno-logo.svg", seen.icon);
+      await context.close();
+    } finally {
+      await browser.close();
+    }
+  } finally {
+    if (undoMissing !== null) undoMissing();
+    if (undoPanel !== null) undoPanel();
+    undoGranted();
+    undoActions();
+  }
+}
+
 async function main() {
   const port = await freePort();
   const restores = [];
@@ -706,6 +941,7 @@ async function main() {
     manifest: digest(MANIFEST),
     selection: digest(SELECTION),
     presentation: digest(PRESENTATION),
+    places: digest(ACTIONS),
   };
 
   let server = null;
@@ -715,6 +951,8 @@ async function main() {
     // 1. The committed starter, exactly as it ships.
     await checkStarter(port);
     await checkBranding(port);
+    // `F6`: the installation's own document identity — the icon it declared and the footer slot it did not.
+    await checkSiteIdentity(port);
 
     // 2. The three preference addresses, the submission boundary that guards them, and the locale-less entry.
     await checkPreferences(port);
@@ -741,6 +979,9 @@ async function main() {
     await checkRecovery(port);
     await checkBrowser(port);
     await checkUnlisted(port);
+    // `F6`: the footer mark, the Site icon, the authorized business graph, and the place a locale cannot resolve — all on the same fixture, with
+    // both declarations restored to the bytes this phase found.
+    await checkF6Business(port);
 
   } finally {
     if (server !== null) server.stop();
@@ -751,6 +992,7 @@ async function main() {
   check("F5_RESTORE the manifest is byte-identical", digest(MANIFEST) === digests.manifest);
   check("F5_RESTORE the selection is byte-identical", digest(SELECTION) === digests.selection);
   check("F5_RESTORE the presentation is byte-identical", digest(PRESENTATION) === digests.presentation);
+  check("F6_RESTORE the place declarations are byte-identical", digest(ACTIONS) === digests.places);
   check("F5_RESTORE no fixture representation survives", !existsSync(GERMAN_HOME) && !existsSync(GERMAN_ABOUT));
   check("F5_RESTORE no fixture dictionary survives", !existsSync(GERMAN_DICTIONARY));
 

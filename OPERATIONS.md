@@ -97,6 +97,20 @@ nothing, and every request is served from the files on disk.
   `mailto:` action in a `content.actions` section for a contact address.
 - **Navigation.** `deployment/site.config.json` may order and name navigation entries and declare analytics, but it is presentation,
   not authority: it cannot publish, unlist, translate or invent an address.
+- **Branding.** `branding` declares up to three independent slots — `header`, `footer`, `icon`. Each names the one owned zone
+  (`"zone": "brand"`) and one flat file name inside `public/brand/` (`svg`, `png`, `webp`, `avif`, `jpg`, `jpeg`). The header mark is
+  painted beside the Site name, the footer mark is painted in the footer, and the icon becomes the document's `rel="icon"` with its
+  media type. A declared file that is not there renders the wordmark (header, footer) or keeps the installation's own icon; a zone
+  other than `brand`, a subdirectory, a traversal or an unsupported extension refuses the **whole** presentation, so a half-read shell
+  can never appear.
+- **Business information.** `business` states `classification` (`Organization`, `LocalBusiness`, `OnlineBusiness`), a `timeZone`,
+  weekly `hours`, `exceptional` days and `social` identities — each optional, none inferred. It is **visible copy** until you add an
+  explicit grant: `"expose": ["panel", "structuredData"]`. `panel` (the default when `expose` is omitted) renders the footer block;
+  `structuredData` is what lets the machine-readable graph state the classification, the hours, the closures, the social identities and
+  the Site's own mark as its logo. Hours require a time zone; a business block that states nothing refuses. Addresses are never
+  declared here: a location comes only from the place contract in `deployment/actions.config.json`, with its own exposure and surface
+  grants, and a place whose served locale cannot be resolved is withheld together with its directions rather than shown in a substitute
+  form.
 
 ## 5. Upgrade and rollback
 

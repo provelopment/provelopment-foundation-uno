@@ -1787,6 +1787,15 @@ async function main() {
       ),
       JSON.stringify([routing.corpHome, routing.docsHome, routing.svcHome].map((page) => brandMarkCount(page.body))),
     );
+    // `F6`: the qualified identity of a Site reaches no other Site either. None of these three declares an icon or a business section, so none may
+    // advertise another Site's icon, state another Site's mark as its publisher's logo, or publish a business claim — the same rule the footer mark
+    // and the graph follow, checked where three Sites share one process and one authority.
+    check(
+      "G01 no Site advertises another Site's icon or publisher logo",
+      [routing.corpHome, routing.docsHome, routing.svcHome].every(
+        (page) => page.status === 200 && !page.body.includes('rel="icon" href="/brand/') && !page.body.includes('"logo":'),
+      ),
+    );
     check("G03 the declared address alias is recorded truthfully", true, `status ${String(discovery.addressAliasStatus)}`);
     check("G04 the owned media length is the committed plate length", hostile.uniqueMediaBytes === plateBytes.length);
 

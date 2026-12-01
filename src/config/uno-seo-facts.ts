@@ -21,17 +21,23 @@ import type { UnoPostalAddress, UnoGeoCoordinates } from "../core/geo/uno-place"
 import { resolveUnoPlaceForLocale } from "../core/geo/uno-place-resolution";
 import type { UnoPageMedia } from "../core/assets/uno-owned-media";
 import { inspectUnoSurfaceFacts } from "../core/efs/property-facts";
+import type { UnoBusiness } from "../core/efs/uno-presentation-shell";
 import {
   UNO_OPEN_GRAPH_IMAGE_SIZE,
   unoGeneratedCardAlt,
   unoGeneratedCardUrl,
   type UnoOpenGraphImage,
 } from "../core/seo/uno-open-graph-image";
-import type { UnoStructuredOrganization } from "../core/seo/uno-structured-data";
+import type {
+  UnoStructuredExceptionRow,
+  UnoStructuredHoursRow,
+  UnoStructuredOrganization,
+} from "../core/seo/uno-structured-data";
 import { selectUnoPresentationSite } from "../core/efs/uno-presentation";
 import { selectUnoSiteDescription } from "../core/seo/uno-site-seo";
 import { readUnoServingPresentationConfig } from "./uno-serving";
 import { readUnoActionFacts } from "./uno-action-capabilities";
+import { readUnoServingBrandMark, type UnoServingBrandMark } from "./uno-shell-facts";
 
 /** The SEO facts of one served Page. */
 export interface UnoServingSeoFacts {
@@ -45,6 +51,13 @@ export interface UnoServingSeoFacts {
   readonly organization: UnoStructuredOrganization | null;
   /** The Site's own published root: the origin plus the Site's path prefix, from the canonical URL this Page was planned at. */
   readonly siteUrl: string;
+  /**
+   * The Site's own declared document icon (`F6`), or `null` when it declared none or the file is not there.
+   *
+   * A Site-level icon is a claim about *which document this is*, in the same way its title is, so it is read from the same presented Site entry.
+   * `null` is not a failure: the document then keeps the installation's own file-convention icon rather than advertising a broken one.
+   */
+  readonly icon: UnoServingBrandMark | null;
 }
 
 /**
@@ -110,6 +123,41 @@ function structuredPlace(
 }
 
 /**
+ * The business facts a Site granted to the machine-readable surface (`F6`), or `null`.
+ *
+ * The grant is authored, not inferred: a business section that names only `panel` is visible copy and nothing more, because a crawler reads a
+ * claim out of its page and republishes it where no visitor can correct it. `classification` becomes the node's type; hours and exceptional days
+ * become opening-hours specifications; social identities become `sameAs`. Every value is the authored one — no zone is attached to a time it
+ * could contradict, and no closure is stated for a day the owner did not declare.
+ */
+function grantedBusiness(business: UnoBusiness | null): {
+  readonly type?: string;
+  readonly sameAs?: readonly string[];
+  readonly openingHours?: readonly UnoStructuredHoursRow[];
+  readonly exceptionalHours?: readonly UnoStructuredExceptionRow[];
+} {
+  if (business === null || !business.expose.includes("structuredData")) return {};
+  const sameAs = business.social.map((identity) => identity.href);
+  const openingHours = business.hours.map((row) => ({
+    days: row.days,
+    opens: row.opens,
+    closes: row.closes,
+  }));
+  const exceptionalHours = business.exceptional.map((row) => ({
+    date: row.date,
+    closed: row.closed,
+    opens: row.opens,
+    closes: row.closes,
+  }));
+  return {
+    ...(business.classification === null ? {} : { type: business.classification }),
+    ...(sameAs.length === 0 ? {} : { sameAs: Object.freeze(sameAs) }),
+    ...(openingHours.length === 0 ? {} : { openingHours: Object.freeze(openingHours) }),
+    ...(exceptionalHours.length === 0 ? {} : { exceptionalHours: Object.freeze(exceptionalHours) }),
+  };
+}
+
+/**
  * Resolve the SEO facts of one served Page. Never throws.
  *
  * The image rule is deliberately narrow: a **public** Page advertises an image, an unlisted Page advertises none. An unlisted Page is published
@@ -121,6 +169,9 @@ export function readUnoServingSeoFacts(
 ): UnoServingSeoFacts {
   let siteTitle: string | null = null;
   let siteDescription: string | null = null;
+  let icon: UnoServingBrandMark | null = null;
+  let logo: UnoServingBrandMark | null = null;
+  let business: UnoBusiness | null = null;
   try {
     const presentation = readUnoServingPresentationConfig();
     if (presentation.status === "accepted") {
@@ -131,10 +182,18 @@ export function readUnoServingSeoFacts(
       siteTitle = entry?.seo?.title ?? entry?.brand?.name ?? null;
       siteDescription =
         entry?.seo === null || entry === null ? null : selectUnoSiteDescription(entry.seo, page.identity.localeTag);
+      // `F6`: the Site's own artwork and business section, read from the one presented entry — so a sibling Site's icon, logo or classification can
+      // never reach this Page.
+      icon = readUnoServingBrandMark(entry?.shell.branding?.icon ?? null);
+      logo = readUnoServingBrandMark(entry?.shell.branding?.header ?? null) ?? icon;
+      business = entry?.shell.business ?? null;
     }
   } catch {
     siteTitle = null;
     siteDescription = null;
+    icon = null;
+    logo = null;
+    business = null;
   }
 
   let image: UnoOpenGraphImage | null = null;
@@ -179,6 +238,14 @@ export function readUnoServingSeoFacts(
     }
   }
 
+  // The Site root is needed by the publisher too: a logo is an absolute address under the same authority that published this Page.
+  let siteUrl = new URL(page.delivery.canonicalUrl).origin;
+  try {
+    siteUrl = siteRootOf(page.delivery.canonicalUrl, page.identity.localePathKey);
+  } catch {
+    // A canonical URL the plan proved is absolute; if it somehow is not, the origin alone is still a truthful Site root.
+  }
+
   let organization: UnoStructuredOrganization | null = null;
   if (siteTitle !== null) {
     let telephone: string | null = null;
@@ -194,8 +261,20 @@ export function readUnoServingSeoFacts(
       { facetId: page.identity.facetId, siteId: page.identity.siteId },
       page.identity.localeTag,
     );
+    // The mark the Site itself declares, resolved to an absolute address under this Site's own root. A declaration whose file is absent states
+    // nothing: a logo URL that 404s is a broken claim about the publisher, not a missing picture.
+    let logoUrl: string | undefined;
+    if (logo !== null) {
+      try {
+        logoUrl = new URL(logo.src, `${siteUrl}/`).toString();
+      } catch {
+        logoUrl = undefined;
+      }
+    }
     // A name alone is a truthful statement of who publishes the Site; the facts are added only where they were granted.
     organization = Object.freeze({
+      ...(logoUrl === undefined ? {} : { logo: logoUrl }),
+      ...grantedBusiness(business),
       name: siteTitle,
       telephone,
       email,
@@ -204,13 +283,6 @@ export function readUnoServingSeoFacts(
     });
   }
 
-  let siteUrl = new URL(page.delivery.canonicalUrl).origin;
-  try {
-    siteUrl = siteRootOf(page.delivery.canonicalUrl, page.identity.localePathKey);
-  } catch {
-    // A canonical URL the plan proved is absolute; if it somehow is not, the origin alone is still a truthful Site root.
-  }
-
-  return Object.freeze({ siteTitle, siteDescription, image, organization, siteUrl });
+  return Object.freeze({ siteTitle, siteDescription, image, organization, siteUrl, icon });
 }
 

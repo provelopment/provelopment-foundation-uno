@@ -37,6 +37,26 @@ export type UnoBusinessClassification = (typeof UNO_BUSINESS_CLASSIFICATIONS)[nu
 export const UNO_SOCIAL_NETWORKS = Object.freeze(["github", "linkedin", "mastodon", "instagram", "youtube"] as const);
 export type UnoSocialNetwork = (typeof UNO_SOCIAL_NETWORKS)[number];
 
+/**
+ * The surfaces an authored business section may appear on (`F6`).
+ *
+ * `panel` is the visible footer block; `structuredData` is the machine-readable graph, which is harvested, mirrored and re-published by
+ * machines a visitor never sees. They are separate grants for the same reason a place's are: a fact a visitor can read on the page is not
+ * therefore a fact the owner authorized a crawler to quote. `panel` is the default because it is the surface the declaration visibly is;
+ * a machine-readable claim always has to be asked for.
+ */
+export const UNO_BUSINESS_SURFACES = Object.freeze(["panel", "structuredData"] as const);
+export type UnoBusinessSurface = (typeof UNO_BUSINESS_SURFACES)[number];
+
+/**
+ * The one branding zone a declaration may name (`F6`).
+ *
+ * A brand asset lives in exactly one owned directory, so the zone token is the ownership qualification rather than decoration: a
+ * declaration that names another owner's zone is refused outright instead of being silently resolved from the one directory this
+ * product serves. Nothing is inferred from the token — it is compared, never concatenated into a path.
+ */
+export const UNO_BRAND_ZONE = "brand";
+
 /** One branding asset: an owned-media zone and a path inside it. Confinement and existence are proved when it is resolved. */
 export interface UnoBrandAsset {
   readonly zone: string;
@@ -79,6 +99,11 @@ export interface UnoBusiness {
   readonly hours: readonly UnoBusinessHours[];
   readonly exceptional: readonly UnoBusinessException[];
   readonly social: readonly UnoSocialIdentity[];
+  /**
+   * The surfaces this section was granted to (`F6`). Always present: an omitted `expose` means `["panel"]`, which is exactly what the
+   * declaration visibly is. A machine-readable projection is only ever built from a declaration that names `structuredData`.
+   */
+  readonly expose: readonly UnoBusinessSurface[];
 }
 
 /** One footer link set, with an optional authored accessible name. */
@@ -337,8 +362,22 @@ function readSocial(value: unknown): UnoSocialIdentity | UnoShellRefusal {
 export function readUnoBusiness(value: unknown): UnoBusiness | UnoShellRefusal | null {
   if (value === undefined) return null;
   if (!isRecord(value)) return "presentation:business-invalid";
-  if (!hasExactly(value, ["classification", "timeZone", "hours", "exceptional", "social"], [])) {
+  if (!hasExactly(value, ["classification", "timeZone", "hours", "exceptional", "social", "expose"], [])) {
     return "presentation:business-invalid";
+  }
+
+  // `F6`: the machine-readable grant is authored, never assumed. Omitted means the visible panel only.
+  let expose: readonly UnoBusinessSurface[] = Object.freeze(["panel"] as const);
+  if (value.expose !== undefined) {
+    if (!Array.isArray(value.expose) || value.expose.length === 0) return "presentation:business-invalid";
+    const granted: UnoBusinessSurface[] = [];
+    for (const candidate of value.expose) {
+      if (!isOneOf(UNO_BUSINESS_SURFACES, candidate)) return "presentation:business-invalid";
+      // A surface named twice states nothing twice; it is a malformed claim rather than a repetition to collapse.
+      if (granted.includes(candidate)) return "presentation:business-invalid";
+      granted.push(candidate);
+    }
+    expose = Object.freeze(granted);
   }
 
   let classification: UnoBusinessClassification | null = null;
@@ -417,6 +456,7 @@ export function readUnoBusiness(value: unknown): UnoBusiness | UnoShellRefusal |
     hours: Object.freeze([...hours].sort((left, right) => (left.days[0] ?? 0) - (right.days[0] ?? 0))),
     exceptional: Object.freeze([...exceptional].sort((left, right) => left.date.localeCompare(right.date))),
     social: Object.freeze(social),
+    expose,
   });
 }
 
@@ -433,8 +473,13 @@ function readBrandAsset(value: unknown): UnoBrandAsset | UnoShellRefusal {
   if (!hasExactly(value, ["zone", "path"], ["zone", "path"])) return "presentation:asset-invalid";
   const { zone, path } = value;
   if (typeof zone !== "string" || !ZONE.test(zone)) return "presentation:asset-invalid";
+  // `F6`: the zone is the ownership qualification, not a label. A declaration naming another owner's zone is refused rather than
+  // resolved out of the one directory branding is served from.
+  if (zone !== UNO_BRAND_ZONE) return "presentation:asset-invalid";
   if (typeof path !== "string" || !ASSET_PATH.test(path)) return "presentation:asset-invalid";
-  if (path.includes("//") || path.includes("..") || path.includes("\\")) return "presentation:asset-invalid";
+  // `F6`: the brand zone is one flat directory, so a declared name is a file name in it. A nested name is refused here rather than being accepted
+  // and then silently rendered as the wordmark, which would make an authoring mistake look like an installation that authored no artwork.
+  if (path.includes("/") || path.includes("//") || path.includes("..") || path.includes("\\")) return "presentation:asset-invalid";
   return Object.freeze({ zone, path });
 }
 
