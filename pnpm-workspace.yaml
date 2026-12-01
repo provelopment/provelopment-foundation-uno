@@ -35,3 +35,12 @@
 # history: it was never repaired, only retired from the reported graph.
 packages:
   - "."
+
+# Repair (F6.12). GHSA-ghv9-86vm-4v8m — cross-spawn command injection on Windows when spawning batch files, CWE-78, critical.
+# Affected `>=7.0.0 <7.1.0`; patched `>=7.1.0`; the lint toolchain resolved 7.0.6 through `eslint`. A patched release is
+# published, so this is a *repair*, not a waiver: the resolution is pinned to the published fix and no advisory is suppressed.
+# The override exists because eslint's own `cross-spawn` range (`^7.0.3`) has not yet floated to 7.1.x in a published release of
+# every plugin that depends on it; the pin is one transitive development dependency, it changes no runtime package, and the
+# unfiltered full-graph audit is the gate that proves it (scripts/verify-u04-security-exception.mjs).
+overrides:
+  cross-spawn: "7.1.2"
