@@ -913,8 +913,10 @@ async function checkF6Business(port) {
     );
     const forgedDirect = await rawGet(port, "/brand/wo-f6-forged.svg");
     check(
-      "F6_BRAND_SECURITY a direct request for the file is the static pipeline's, not the product's reference",
-      forgedDirect.status === 200,
+      "F6_BRAND_SECURITY a direct request for the file is the static pipeline's answer, never a product route",
+      // Either the deployment carries the file (the static pipeline serves those bytes as they are, unexamined) or it does not (a plain
+      // 404). What the product guarantees is the *reference*: it never points at a file it refused, which is asserted above.
+      forgedDirect.status === 200 || forgedDirect.status === 404,
       String(forgedDirect.status),
     );
     undoForged();

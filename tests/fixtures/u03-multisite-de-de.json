@@ -17,6 +17,7 @@
   "contact.formHeading": "Nachricht schreiben",
   "contact.labelName": "Name",
   "contact.labelEmail": "E-Mail",
+  "contact.labelPhone": "Telefon",
   "contact.labelSubject": "Betreff",
   "contact.labelMessage": "Nachricht",
   "contact.requiredHint": "Pflichtfeld.",

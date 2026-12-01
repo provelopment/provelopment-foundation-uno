@@ -21,6 +21,7 @@ import { createServer } from "node:net";
 import { join, resolve } from "node:path";
 
 import { resolve as resolveTypeScript } from "./uno-typescript-resolve.mjs";
+import { GERMAN_DICTIONARY as GERMAN_FIXTURE } from "./uno-german-dictionary.mjs";
 
 registerHooks({ resolve: resolveTypeScript });
 
@@ -128,73 +129,7 @@ async function get(base, path, headers = {}) {
 
 
 /** The complete German dictionary the fixture installs. Authored text, one key per catalogue entry, placeholders preserved. */
-const GERMAN = {
-  "a11y.skipToContent": "Zum Hauptinhalt springen",
-  "nav.primary": "Hauptnavigation",
-  "language.label": "Sprache",
-  "language.name": "Deutsch",
-  "language.current": "Aktuelle Sprache",
-  "language.preferred": "Ihre frühere Auswahl",
-  "carousel.label": "Bildergalerie",
-  "carousel.previous": "Vorheriges Bild",
-  "carousel.next": "Nächstes Bild",
-  "carousel.position": "Bild {index} von {count}",
-  "video.activate": "Video von {provider} laden",
-  "video.openOn": "Auf {provider} öffnen",
-  "video.unload": "Video entladen",
-  "video.restricted":
-    "Falls der Player nicht startet, kann {provider} die Wiedergabe eingeschränkt haben, eine Anmeldung verlangen oder das Netzwerk nicht erreichbar sein. Uno kann nicht bestätigen, ob das Video tatsächlich abgespielt wurde.",
-  "video.consent":
-    "Dieses Video wird von {provider} bereitgestellt. Beim Laden verbindet sich Ihr Browser mit {provider}; dabei können Ihre Adresse und Geräteinformationen übermittelt werden.",
-  "contact.formHeading": "Nachricht senden",
-  "contact.labelName": "Name",
-  "contact.labelEmail": "E-Mail",
-  "contact.labelSubject": "Betreff",
-  "contact.labelMessage": "Nachricht",
-  "contact.requiredHint": "Erforderlich.",
-  "contact.lengthHint": "Bis zu {count} Zeichen.",
-  "contact.submit": "Nachricht senden",
-  "contact.sending": "Die Nachricht wird jetzt gesendet.",
-  "contact.statusInvalid": "Einige Felder brauchen Aufmerksamkeit, bevor gesendet werden kann.",
-  "contact.summaryHeading": "Diese Felder prüfen",
-  "contact.statusOff": "Der Versand ist ausgeschaltet. Nichts von dem hier Eingetragenen wird gesendet oder gespeichert.",
-  "contact.statusUnavailable": "Nachrichten sind derzeit nicht verfügbar. Es wurde nichts gesendet.",
-  "contact.statusNotSent": "Diese Nachricht wurde nicht gesendet. Es wurde nichts gespeichert.",
-  "contact.statusOfflineAccepted": "Diese Demonstration hat das Formular angenommen, aber keine Nachricht gesendet.",
-  "contact.statusProviderAccepted": "Die Nachricht wurde an den Maildienst übergeben. Der Empfang ist nicht bestätigt.",
-  "contact.statusRefused": "Der Maildienst hat diese Nachricht abgelehnt. Es wurde nichts gesendet.",
-  "contact.statusAmbiguous": "Das Ergebnis ist unbekannt. Die Nachricht wurde möglicherweise nicht gesendet; bitte später erneut versuchen.",
-  "contact.fieldRequired": "braucht einen Wert",
-  "contact.fieldEmailInvalid": "braucht eine Adresse der Form name@beispiel.ch",
-  "contact.fieldTooLong": "ist zu lang",
-  "contact.honeypot": "Webseite",
-  "contact.labelPhone": "Telefon",
-  "notFound.title": "Seite nicht gefunden",
-  "notFound.body": "Diese Adresse gehört nicht zur veröffentlichten Website. An ihr ist nichts verfasst, ausgewählt oder ausgeliefert.",
-  "notFound.home": "Zur Startseite",
-  "error.title": "Diese Seite konnte nicht angezeigt werden",
-  "error.body": "Beim Aufbereiten dieser Seite ist etwas fehlgeschlagen. Es wurde nichts verändert.",
-  "error.retry": "Erneut versuchen",
-
-  "footer.nav": "Fusszeile",
-  "footer.legal": "Rechtliches",
-  "footer.contact": "Kontakt",
-  "theme.label": "Farbschema",
-  "theme.light": "Hell",
-  "theme.dark": "Dunkel",
-  "theme.auto": "System",
-  "business.heading": "Geschäftsangaben",
-  "business.hours": "Öffnungszeiten",
-  "business.timeZone": "Zeitzone",
-  "business.exceptional": "Sonderöffnungszeiten",
-  "business.social": "Anderswo",
-  "business.closed": "Geschlossen",
-  "layout.label": "Lesebreite",
-  "business.locations": "Standorte",
-  "business.directions": "Wegbeschreibung",
-  "layout.narrow": "Schmal",
-  "layout.wide": "Breit",  "error.home": "Zur Startseite",
-};
+const GERMAN = GERMAN_FIXTURE;
 
 /** The German About representation the fixture installs. */
 const GERMAN_ABOUT_MARKDOWN = [

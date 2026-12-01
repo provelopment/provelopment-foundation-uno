@@ -1384,8 +1384,11 @@ async function main() {
         ["a telephone destination", "family:target-refused", (s) => { s.sections[7].actions[0].href = "tel:+61123456789"; }],
         ["a fragment naming no composed section", "family:target-refused", (s) => { s.sections[7].actions[0].href = "#family-99-ghost"; }],
         ["a fragment naming a nested child", "family:target-refused", (s) => { s.sections[7].actions[0].href = "#family-4-media-caption"; }],
-        ["an unknown action field", "family:unsupported-feature", (s) => { s.sections[7].actions[0].variant = "primary"; }],
-        ["a site route destination", "family:unsupported-feature", (s) => { delete s.sections[7].actions[0].href; s.sections[7].actions[0].route = "about"; }],
+        // `F6.7`: a closed `variant` and a site-local `route` are part of the action contract now, so the refusals here are the fields the donor
+        // never had, a route that is not a route path the product could publish, an unknown variant, and two destinations at once.
+        ["an unknown action field", "family:unsupported-feature", (s) => { s.sections[7].actions[0].target = "_blank"; }],
+        ["a malformed site route destination", "family:target-refused", (s) => { delete s.sections[7].actions[0].href; s.sections[7].actions[0].route = "https://elsewhere.test"; }],
+        ["an unknown action variant", "family:target-refused", (s) => { s.sections[7].actions[0].variant = "loud"; }],
         ["two destinations at once", "family:unsupported-feature", (s) => { s.sections[7].actions[0].link = "contact"; }],
         ["an empty label", "family:target-refused", (s) => { s.sections[7].actions[0].label = ""; }],
       ].map(([label, expected, mutate]) => {

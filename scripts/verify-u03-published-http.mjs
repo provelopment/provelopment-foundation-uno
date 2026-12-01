@@ -34,6 +34,7 @@ import { createServer } from "node:net";
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
+import { GERMAN_DICTIONARY as GERMAN_FIXTURE } from "./uno-german-dictionary.mjs";
 import { prepareUnoU03FixtureTransaction } from "./uno-u03-fixture-transaction.mjs";
 import {
   HISTORICAL_DECLARATION_DIGESTS,
@@ -109,6 +110,7 @@ const FIXTURE_SOURCES = Object.freeze([
   `${CONTENT}/wo032-events.de-de.md`,
   `${CONTENT}/wo032-broken.en-001.json`,
   `${CONTENT}/wo032-broken.en-001.md`,
+  "deployment/i18n/de-de.json",
 ]);
 
 const failures = [];
@@ -287,6 +289,9 @@ const FIXTURE_CONTENT = new Map([
     `${CONTENT}/wo032-broken.en-001.md`,
     "# Broken fixture page\n\nThis Markdown must never rescue a malformed JSON source.\n",
   ],
+  // `F6.8`: a German Page needs German interface copy now. Without this dictionary the Page is refused rather than served with English chrome,
+  // so the fixture authors the second locale's complete dictionary exactly as an operator adding a locale would.
+  ["deployment/i18n/de-de.json", `${JSON.stringify(GERMAN_FIXTURE, null, 2)}\n`],
 ]);
 
 /**
@@ -1394,10 +1399,12 @@ async function durableFamilyRefusalPhase() {
       "family:target-refused",
     ],
     [
-      "a site-route action destination",
-      { version: 1, title: "T", sections: [{ type: "actions", actions: [{ label: "Go", route: "about" }] }] },
+      // `F6.7`: a site-local `route` is part of the action contract now, and the composer keeps it as an intent. What still refuses at this
+      // stage is a route that is not a route path the product could publish at all.
+      "a malformed site-route action destination",
+      { version: 1, title: "T", sections: [{ type: "actions", actions: [{ label: "Go", route: "https://elsewhere.test" }] }] },
       undefined,
-      "family:unsupported-feature",
+      "family:target-refused",
     ],
     [
       "an unsupported extra key",

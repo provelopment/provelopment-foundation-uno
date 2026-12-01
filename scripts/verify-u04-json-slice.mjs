@@ -24,6 +24,7 @@ import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { prepareUnoU03FixtureTransaction } from "./uno-u03-fixture-transaction.mjs";
+import { GERMAN_DICTIONARY as GERMAN_FIXTURE } from "./uno-german-dictionary.mjs";
 
 // The repository's TypeScript uses extensionless relative imports; this hook resolves `.ts` for relative
 // specifiers only, so this gate calls the REAL validator, planner and serving composition.
@@ -79,6 +80,8 @@ const STARTER_PATHS = Object.freeze([
 const FIXTURE_SOURCES = Object.freeze([
   `${CONTENT}/wo035-home.en-001.json`,
   `${CONTENT}/wo035-home.de-de.json`,
+  // `F6.8`: the German Home needs German interface copy. Without it the Page is refused rather than served with English chrome.
+  "deployment/i18n/de-de.json",
   `${CONTENT}/wo035-components.en-001.json`,
   `${CONTENT}/wo035-components.de-de.json`,
   `${CONTENT}/wo035-notes.en-001.md`,
@@ -2160,6 +2163,7 @@ function fixturePlan() {
   const sources = [
     [`${CONTENT}/wo035-home.en-001.json`, JSON.stringify(JSON_DOCUMENTS.homeEn, null, 2)],
     [`${CONTENT}/wo035-home.de-de.json`, JSON.stringify(JSON_DOCUMENTS.homeDe, null, 2)],
+    ["deployment/i18n/de-de.json", `${JSON.stringify(GERMAN_FIXTURE, null, 2)}\n`],
     [`${CONTENT}/wo035-components.en-001.json`, JSON.stringify(JSON_DOCUMENTS.componentsEn, null, 2)],
     [`${CONTENT}/wo035-components.de-de.json`, JSON.stringify(JSON_DOCUMENTS.componentsDe, null, 2)],
     [`${CONTENT}/wo035-notes.en-001.md`, MARKDOWN_DOCUMENTS.notes],
