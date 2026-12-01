@@ -168,9 +168,25 @@ declare, executed locally in the same order and fail-fast.
 | `verify-vercel-readiness` (contract + script) | suite | the deployment shape the platform is given |
 | `pnpm test:distribution` | 216 | two clean rooms, upgrade, rollback, recovery |
 
-**Hosted and production.** Recorded against the exact published head in the execution report: `Verify U01 baseline` and `Uno Bootstrap Verify` on
-`ubuntu-24.04` and `windows-2025`, the Vercel deployment the platform reports for that commit, and a live probe of `https://uno.provelopment.com`
-with private delivery **OFF**.
+**Hosted and production, at `e9e0cf3`.** `Verify U01 baseline` (run `46574189623`): `ubuntu-24.04` **success**, `windows-2025` **success**.
+`Uno Bootstrap Verify` (run `46574189622`): **success** on both hosts. The commit status for that SHA carries one Vercel status, `success`, for
+deployment `GJiSpgXFj2nsgS6KtkqRwaEu3PvU` — and unlike the previous increment this one changes served bytes, so that deployment is a real
+publication of the contracts above.
+
+Live probe of `https://uno.provelopment.com` after the deployment:
+
+| Probe | Result |
+| --- | --- |
+| `/en-001/about` | 200, `lang=en-001`, 23 598 bytes |
+| its `<link rel="icon">` | `href="/brand/uno-logo.svg" type="image/svg+xml"` — the Site's own icon, not the installation's |
+| its footer | no image: the committed Site declares no footer slot, so nothing is fabricated for it |
+| its graph | `"logo":"https://uno.provelopment.com/brand/uno-logo.svg"`, and **no** `LocalBusiness`, `openingHoursSpecification`, `specialOpeningHoursSpecification` or `sameAs` — the committed Site authorized no business section |
+| `/brand/uno-logo.svg` | 200, `image/svg+xml`, 8 247 bytes |
+| `/api/uno-health` | 200 `serving`, canonical `…/en-001` |
+| `/en-001`, `/en-001/components` | 200, `lang=en-001` |
+| `/de-de`, `/en-001/no-such-page` | 404, `lang=en`, 808 bytes each |
+| `POST /api/contact` | 403 `{"status":"unauthorized","reason":"contact:page-mismatch"}` — nothing sent, nothing stored |
+| `POST /api/analytics` | 503, empty body — no collector configured |
 
 ## 9. Re-running every claim
 

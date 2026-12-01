@@ -1550,9 +1550,11 @@ the U05 wiring, lifecycle and diagnostics suites; U01 HTTP **109**; U03 HTTP **1
 1402/1402**; the multisite contract; **multisite HTTP 183/183**; **JSON slice 478/478**; the 22-module contract and **HTTP 998/998**; the family
 closure oracle **18/18**; the Vercel readiness contract and script; and independent distribution **216/216** across two clean rooms.
 
-**Hosted confirmation and the production check are recorded at §8 of the inventory**, against the exact pushed head: both workflows on
-`ubuntu-24.04` and `windows-2025`, the Vercel deployment the platform reports for that commit, and a live probe of the installation with private
-delivery **OFF**.
+**Hosted confirmation and the production check are recorded at §8 of the inventory**, against `e9e0cf3`: `Verify U01 baseline` run
+`46574189623` and `Uno Bootstrap Verify` run `46574189622`, each **success** on both `ubuntu-24.04` and `windows-2025`; the Vercel status for that
+SHA, `success`, for deployment `GJiSpgXFj2nsgS6KtkqRwaEu3PvU`; and a live probe of `https://uno.provelopment.com` that shows the Site's own icon,
+its graph's absolute `logo`, no unauthorized business claim, the byte-stable refusal, a refused submission and an unconfigured collector —
+private delivery **OFF**, nothing transmitted.
 
 **Genuine deficiencies, unchanged and not smoothed over.** `priceRange`, `aggregateRating`, `review` and `areaServed` have no authoring contract and
 are not published; an opening-hours specification carries no time zone because schema.org has no property for one; media-control copy is English-only;
