@@ -146,10 +146,18 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   // `F6.13`: branding delivery is decided before anything else and before the asset pipeline can reach the file. A brand name is rewritten to
   // the route that proves the bytes, so a hostile or malformed file in `public/brand/` is never handed over — and never even reaches the
   // refusal logic below, which knows nothing about assets.
+  //
+  // The target is the request's own URL *cloned* and given a fixed pathname, with its query and fragment cleared: the brand token is the only
+  // caller-influenced part and it is a validated flat file name, so nothing of the caller's reaches the target address. No URL is constructed
+  // from string parts here, which is why this responder still builds no address of its own.
   if (request.method === 'GET' || request.method === 'HEAD') {
     const brand = BRAND_ASSET.exec(pathname);
     if (brand !== null) {
-      return NextResponse.rewrite(new URL(`/api/brand/${brand[1]}`, request.url));
+      const target = request.nextUrl.clone();
+      target.pathname = `/api/brand/${brand[1]}`;
+      target.search = '';
+      target.hash = '';
+      return NextResponse.rewrite(target);
     }
   }
 
