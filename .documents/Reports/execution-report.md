@@ -1289,7 +1289,49 @@ no throwing frame because there was none: the Page was deciding, correctly, on a
 **Correction, at the cause and inside the architecture.** The confined reader now exposes `readUnoDeclarationJson`/`Value`, which builds
 each declaration path from literal components, and the owned-media reader selects each of the four zone roots the same way — keeping
 `unoOwnedMediaZoneRoot` the single authority and refusing any disagreement before a read. The serving composition now reads declarations
-*through* the adapter, so `src/config` touches no filesystem at all; the architecture guard was tightened to require exactly that. Every
+*through* the adapter, so `src/config` touches no filesystem at all; the architecture guard was tightened to require exactly that. Every consuming bundle — Page, responder, health, robots, sitemap and owned media — now physically carries what it reads.
+
+**A gate that would have caught it.** `scripts/verify-u07-function-inputs.mjs` reads the emitted file traces, the contract a platform
+consumes, and fails unless each consuming bundle carries its inputs; `--self-test` proves sensitivity by omitting each input in turn. It is a
+blocking CI step after the build, and it fails against the previous head.
+
+**Live installation, verified at `6376965`** (deployment produced by the repository's Git integration; the deployed tree is proven to be that
+commit by copy that exists only in it, and the same behaviour was re-verified after the two gate-only commits that follow it. Final head is
+`ca90989`, green on both hosts and on both bootstrap runs; it changes only test gates, copy contracts and evidence, so the served product
+is identical to what was verified. Distribution at that head: 90 files, digest
+`604e191ab0f4f4f1a11c00e779d43bf8dfa34999fdff48fd608937825fd37075`.
+
+| Address | Result |
+| --- | --- |
+| `/` | 200, `lang=en`, `noindex, nofollow, nocache` preserved |
+| `/en-001`, `/en-001/about`, `/en-001/components` | 200, `lang=en-001`, canonical on `https://uno.provelopment.com/…`, `index, follow` |
+| `/en` | 307 → `/en-001` (the declared locale alias) |
+| `/robots.txt` | 200, sitemap on the production origin |
+| `/sitemap.xml` | 200, three authored URLs with `hreflang` |
+| `/api/uno-health` | 200 `serving`, canonical `…/en-001` — agrees with the Page |
+| `/en-001/no-such-page`, `/zzz` | genuine 404 with the approved refusal document |
+| `/uno-media/en-001/components/{0,1,2}` | 200 `image/png` (owned media) |
+| `/uno-media/en-001/0` | 404 (undeclared occurrence refused) |
+
+**Visual and interaction review** (pinned Chromium, 320/390/768/1280 px, light and dark, reduced motion): sixteen page-and-width combinations,
+all 200, no overflow, no broken image, no console error, no uncaught exception, no failed request. Skip navigation is the first keyboard stop
+and moves the document to `#main`; focus rings are visible at every stop; the four native disclosures toggle; the table carries scoped header
+cells; the delivery-off notice is present and no form is served. Measured: TTFB 61–62 ms, LCP 412 ms (Home) and 432 ms (Components), nine
+resources. Evidence: `.documents/Reports/evidence/u07-live/`.
+
+**Demonstration corrected.** The false statement that publication selects one public Site at a time is replaced with the concurrent-Sites
+truth; the future-tense descriptions now describe what is implemented and verified; and the demonstration's primary call to action opens the
+published Site, with Home, About and Components linked directly from it. The retired claims are pinned in the copy contract so they cannot
+return, and the non-indexable policy is unchanged.
+
+**U07 evidence is complete and submitted for independent acceptance.** Contact and analytics remain OFF on the live installation and no
+provider, credential, tag or release was activated.
+
+**One environment-only failure, corrected honestly.** The published-Pages step failed on the hosted Ubuntu runner while passing on Windows and on
+Linux in a clean container with a real clone, a real build and the pinned Chromium (1381/0). Its cause class was a `networkidle` navigation:
+network silence is a convenience, never a correctness condition, and a streamed RSC response or a keep-alive connection can keep one open on a
+slower runner. Every navigation in the browser gate now waits for `load`, attempts quiet for a bounded five seconds and proceeds; the assertions
+are unchanged, and both hosts are green at `ca90989`.
 
 ## `F5` — the presentation shell, preferences and business information
 
@@ -1362,49 +1404,96 @@ footer vocabulary shows the reference words there. Business hours are formatted 
 reader deliberately accepts only SVG/PNG-style file names inside one directory — no raster pipeline,
 no responsive variants. Private delivery remains **OFF**, and no live provider was activated.
 
-consuming bundle — Page, responder, health, robots, sitemap and owned media — now physically carries what it reads.
+### F5.14 — the published-Page gate reconciled, and the full pipeline run in workflow order
 
-**A gate that would have caught it.** `scripts/verify-u07-function-inputs.mjs` reads the emitted file traces, the contract a platform
-consumes, and fails unless each consuming bundle carries its inputs; `--self-test` proves sensitivity by omitting each input in turn. It is a
-blocking CI step after the build, and it fails against the previous head.
+**The published baseline was red at `aa102c3`, and the cause was the gate.** `Verify U01 baseline`
+failed on both hosts (run `46433241180`) inside `scripts/verify-u03-published-http.mjs` at **607 passed,
+11 failed**, and because that phase failed the gate never installed its multilingual fixture. The
+eleven were read from the served documents, not from the assertions:
 
-**Live installation, verified at `6376965`** (deployment produced by the repository's Git integration; the deployed tree is proven to be that
-commit by copy that exists only in it, and the same behaviour was re-verified after the two gate-only commits that follow it. Final head is
-`ca90989`, green on both hosts and on both bootstrap runs; it changes only test gates, copy contracts and evidence, so the served product
-is identical to what was verified. Distribution at that head: 90 files, digest
-`604e191ab0f4f4f1a11c00e779d43bf8dfa34999fdff48fd608937825fd37075`.
+- five were the gate counting the shell's **authorised preference forms**. `Components` carries three
+  scheme submissions in the header and two reading-width submissions in the footer, each
+  `<form method="post">` with one real submit button; the page's authored content carries none. The
+  census now recognises a control by region, class, exact action, `method="post"` and a single
+  `type="submit"` child that owns the form, removes exactly those, and fails on anything left — so a
+  delivery form placed outside `<main>` still fails, and so does a preference form that lost its method,
+  its action or its button.
+- the `CONTACT` failure was the same mistake in a different shape: the committed Home serves **two**
+  anchors per channel (the authored contact list and the footer panel), not one. The rule the product
+  actually holds is *one authorised destination per channel*, repeated only across authorised
+  presentation surfaces; `tel:` and `mailto:` are now parsed per channel and confined to
+  `footer .uno-footer__contact` and, on Home, `main #home-contact-links`.
+- the Home enquiry is neither absent nor an operated form: it is four `readonly` fields and a
+  `disabled` `type="button"` with no form owner, beside the delivery-OFF notice. The gate now requires
+  exactly that inert shape rather than "no controls", which is a stronger statement than the one it
+  replaced.
+- private-data refusal stayed **whole-document** on the raw response; it was never narrowed.
+- the level-3 outline failure was an exclusion that spanned the document:
+  `<button[^>]*>[\s\S]*?family-3-faq` can start at a shell button and end at the FAQ. It is now confined
+  to the FAQ region's own markup.
+- the five browser failures were one cause: `form, input, textarea, button` counted document-wide. The
+  browser proof now counts controls inside `<main>`, and the aggregate requires **each of the five
+  durable cases by name** (`1280x720 light`, `390x844 light`, `1280x720 dark`, `390x844 dark`,
+  `1280x720 light reduced-motion`) instead of accepting any single `DURABLE_FAMILY_BROWSER` pass. The
+  same five-case requirement replaces the four weaker tokens the audit suite pinned.
 
-| Address | Result |
+**Two adjacent gates were wrong for the same reason, and one fixture was genuinely incomplete.** The
+JSON-slice static-action proof asserted the absence of `<form` over the whole document — the shell's
+five preference forms — and its browser half counted the same controls; both now read `<main>`. The
+22-module proof compared the document's level-2/3 totals, which include the shell footer's `Locations`,
+against a main-region expectation; it now counts inside `<main>`. And the multisite fixture publishes
+German-default Sites without installing a German catalogue, so F4's own refusal made the gate's server
+unreachable at `/de-de`; the fixture now installs its own `deployment/i18n/<locale>.json` in both
+transaction phases, which is what an operator publishing a locale actually does. That gate also gained
+the one piece of direct cross-Site branding evidence that was missing: no Site renders brand artwork
+another Site declared, and none borrows the one brand directory.
+
+**Verified locally at `0b9731a` by running every blocking `run:` step of both workflows in their
+declared order** (`verify-bootstrap.yml` then `verify-u01.yml`, 50 steps, fail-fast, pinned Chromium in
+`.temp/uno-u03-browsers`): bootstrap 19 tests; architecture **47/47**; module boundaries with its
+self-test; extension **26**; both audits; lint; typecheck; unit **1836/1836** in 69 files; the JSON-slice
+contract; a clean production build; the committed trace inspection; function inputs **6** and its
+self-test; request integrity **38**; enabled states **72**; provider contracts **113**; `F1` **52**;
+`F2` **65**; `F3` **73**; `F4` **68**; `F5` **229**; docs; the U05 wiring, lifecycle and diagnostics
+suites; U01 HTTP **109**; U03 HTTP **135**; the fixture-transaction suite; **U03 published HTTP
+1402/1402** through both fixture phases and byte-exact restoration; the multisite contract;
+**multisite HTTP 182/182** including the two-phase permutation and the new branding check; **JSON slice
+478/478**; the 22-module contract and **HTTP 997/997**; the Vercel readiness contract and script; and
+independent distribution **216/216** across two clean-room installations, upgrade and rollback.
+
+**Hosted at `0b9731a`, both workflows, both hosts.** `Verify U01 baseline` (run `46563387465`):
+`ubuntu-24.04` **success**, `windows-2025` **success**. `Uno Bootstrap Verify` (run `46563387498`):
+**success** on both hosts. The Ubuntu leg is the one that failed at `aa102c3`; it is green here.
+
+**Production identity and behaviour.** The commit status on `0b9731a` carries one Vercel status,
+`success`, for deployment `9fTVUiXYf4szAJUgeYww8b3ZexcK`. This increment changes no `src/` and no
+`deployment/` byte — it changes gates, one test fixture and documentation — so the served product is
+the one already verified at `aa102c3`; the deployment is recorded because it is what the platform
+reports for the exact SHA, not because it changed a Page. Probed live with private delivery OFF:
+
+| Probe | Result |
 | --- | --- |
-| `/` | 200, `lang=en`, `noindex, nofollow, nocache` preserved |
-| `/en-001`, `/en-001/about`, `/en-001/components` | 200, `lang=en-001`, canonical on `https://uno.provelopment.com/…`, `index, follow` |
-| `/en` | 307 → `/en-001` (the declared locale alias) |
-| `/robots.txt` | 200, sitemap on the production origin |
-| `/sitemap.xml` | 200, three authored URLs with `hreflang` |
-| `/api/uno-health` | 200 `serving`, canonical `…/en-001` — agrees with the Page |
-| `/en-001/no-such-page`, `/zzz` | genuine 404 with the approved refusal document |
-| `/uno-media/en-001/components/{0,1,2}` | 200 `image/png` (owned media) |
-| `/uno-media/en-001/0` | 404 (undeclared occurrence refused) |
+| `/api/uno-health` | 200 `{"status":"serving","address":"/en-001","locale":"en-001","canonical":"https://uno.provelopment.com/en-001","origin":"declared"}` |
+| `/en-001`, `/en-001/about`, `/en-001/components` | 200, `lang=en-001`, 31 607 / 23 523 / 55 031 bytes |
+| `/de-de`, `/en-001/no-such-page` | 404, `lang=en`, **808 bytes, byte-identical** |
+| `POST /api/contact` (no verified claim) | 403 `{"status":"unauthorized","reason":"contact:page-mismatch"}` — nothing sent, nothing stored |
+| `POST /api/analytics` | 503, empty body — no collector configured |
+| `GET /uno-theme`, `/uno-layout`, `/uno-language` | 405 on every one, no `Set-Cookie` |
+| `POST /uno-theme/dark/en-001`, `POST /uno-layout/wide/en-001/about` | 303 → the Page's own canonical, with `uno-theme=dark` / `uno-layout=wide`, `SameSite=lax`, one year |
+| Home contact anchors | one `mailto:hello@example.com` and one `tel:+41441234567` destination, each in the authored contact list and the footer panel — no third destination, no second number |
+| Components controls | five shell preference submissions and the inert delivery-OFF enquiry; no operated form |
+| Language control | **absent**, because the Site publishes one locale: a single destination is not a choice |
 
-**Visual and interaction review** (pinned Chromium, 320/390/768/1280 px, light and dark, reduced motion): sixteen page-and-width combinations,
-all 200, no overflow, no broken image, no console error, no uncaught exception, no failed request. Skip navigation is the first keyboard stop
-and moves the document to `#main`; focus rings are visible at every stop; the four native disclosures toggle; the table carries scoped header
-cells; the delivery-off notice is present and no form is served. Measured: TTFB 61–62 ms, LCP 412 ms (Home) and 432 ms (Components), nine
-resources. Evidence: `.documents/Reports/evidence/u07-live/`.
-
-**Demonstration corrected.** The false statement that publication selects one public Site at a time is replaced with the concurrent-Sites
-truth; the future-tense descriptions now describe what is implemented and verified; and the demonstration's primary call to action opens the
-published Site, with Home, About and Components linked directly from it. The retired claims are pinned in the copy contract so they cannot
-return, and the non-indexable policy is unchanged.
-
-**U07 evidence is complete and submitted for independent acceptance.** Contact and analytics remain OFF on the live installation and no
-provider, credential, tag or release was activated.
-
-**One environment-only failure, corrected honestly.** The published-Pages step failed on the hosted Ubuntu runner while passing on Windows and on
-Linux in a clean container with a real clone, a real build and the pinned Chromium (1381/0). Its cause class was a `networkidle` navigation:
-network silence is a convenience, never a correctness condition, and a streamed RSC response or a keep-alive connection can keep one open on a
-slower runner. Every navigation in the browser gate now waits for `load`, attempts quiet for a bounded five seconds and proceeds; the assertions
-are unchanged, and both hosts are green at `ca90989`.
+**Genuine deficiencies, stated rather than smoothed over.** `branding.footer` and `branding.icon` are
+validated and then never composed: a declared footer mark renders no footer artwork, and a declared
+icon does not become the document icon — the document still carries the static `/icon.svg` from the App
+Router's file convention. Both slots are inert rather than refused, and
+`.documents/Architecture/connect-shell.md` now says so, where it previously implied the icon was
+served. Withholding a location because its locale cannot resolve is proved at the contract level
+(`uno-place-resolution`, `place:international-required`) and the served German form-versus-local choice
+is proved over HTTP, but no served fixture authors a place a locale *cannot* resolve, so "withheld" is
+not exercised end to end. Finally, this evidence is recorded in its own commit after the verified head:
+the code, gate and documentation correction is `0b9731a`, and the report commit changes no served byte.
 
 ## Assurance concluded — independent acceptance, evidence reconciled, one scope decision open
 
