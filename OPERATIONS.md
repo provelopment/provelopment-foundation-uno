@@ -168,6 +168,19 @@ keys with your own wording: the product never fills them in, invents a translati
 incomplete is refused as a whole, so the Pages that use it are refused too, loudly and without a half-translated shell. A Site override is judged
 as the partial layer it is: it may name a few keys, but never a key the catalogue does not have.
 
+**The keys an upgrade adds.** Each of these arrived with a release, and a dictionary authored before it must declare them before that release will
+serve the Page (the audit above names yours by exact key):
+
+| Key | Added | What it is |
+| --- | --- | --- |
+| `carousel.role` | `A1.1` / `F6.13` | the role description a screen reader announces for a carousel — a noun, translated like any other word |
+| `carousel.position` | `F4`, completed `F6.13` | the slide announcement, carrying `{index}` and `{count}` — either may repeat, and every occurrence is formatted |
+
+Nothing else in the authored contract changed in these releases. The three configuration names `A1.1` completed — `UNO_CONTACT_WEBHOOK_FORMAT`,
+`UNO_ANALYTICS_TEST_LOOPBACK` and the hosted refusal it now shares with the webhook — are operator configuration, not authored content, and every
+one of them is off unless you set it.
+
+
 
 ```bash
 node scripts/install-release.mjs <next-release-dir> <installation-dir> upgrade
