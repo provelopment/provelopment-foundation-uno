@@ -11,7 +11,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { operatorDestinations, privateAddresses, scanBundles } from "../../scripts/verify-bundle-privacy.mjs";
+import {
+  operatorDestinations,
+  privateAddresses,
+  privateAuthoritiesFromEnvironment,
+  privateAuthorityNames,
+  scanBundles,
+} from "../../scripts/verify-bundle-privacy.mjs";
 
 /** One synthetic bundle file, written to a temporary directory. */
 function bundle(contents) {
@@ -22,10 +28,10 @@ function bundle(contents) {
 }
 
 /** The rules one bundle produces. */
-function rulesFor(contents, addresses = [], destinations = []) {
+function rulesFor(contents, addresses = [], destinations = [], secrets = []) {
   const { file, dir } = bundle(contents);
   try {
-    return scanBundles([file], addresses, destinations).map((finding) => finding.rule);
+    return scanBundles([file], addresses, destinations, secrets).map((finding) => finding.rule);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -61,3 +67,52 @@ test("an operator destination is refused, and the public canonical base is not a
 test("a clean bundle passes", () => {
   assert.deepEqual(rulesFor('export const label = "Contact";'), []);
 });
+
+// `R-A2 residual`: detection through the actual environment-authority ingestion path. Every value below is a deterministic
+// synthetic — `.invalid` mailboxes, a fixed fake token and a fixed fake provider key — so nothing private is read or written.
+test("a comma-separated recipient list is split, and the second entry alone is detected", () => {
+  const list = "first-recipient@example.invalid,second-recipient@example.invalid";
+  const { addresses } = privateAuthoritiesFromEnvironment({ UNO_CONTACT_RECIPIENT: list }, ["UNO_CONTACT_RECIPIENT"]);
+  assert.deepEqual(addresses, ["first-recipient@example.invalid", "second-recipient@example.invalid"]);
+  assert.ok(!addresses.includes(list), "the unsplit list must never be a needle");
+  // A bundle that carries only the second entry is a leak, which a whole-string comparison could not see.
+  assert.deepEqual(rulesFor("var to = \"second-recipient@example.invalid\";", addresses), ["private-address"]);
+});
+
+test("an arbitrary configured webhook token is found by exact comparison", () => {
+  const token = "synthetic-webhook-token-0001";
+  const { secrets } = privateAuthoritiesFromEnvironment({ UNO_CONTACT_WEBHOOK_TOKEN: token }, [
+    "UNO_CONTACT_WEBHOOK_TOKEN",
+  ]);
+  assert.deepEqual(secrets, [token]);
+  const { file, dir } = bundle(`var t = "${token}";`);
+  try {
+    const findings = scanBundles([file], [], [], secrets);
+    assert.deepEqual(findings.map((finding) => finding.rule), ["configured-secret"]);
+    // The diagnostic must not quote the token it found.
+    assert.ok(!JSON.stringify(findings).includes(token), "a finding must never print the value it detected");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("an exact configured Resend credential is found, and a short scalar is not mistaken for one", () => {
+  const key = "synthetic-resend-key-0000000001";
+  const { secrets } = privateAuthoritiesFromEnvironment(
+    { RESEND_API_KEY: key, UNO_CONTACT_WEBHOOK_TIMEOUT_MS: "5000", UNO_CONTACT_FORM_PAGE: "home" },
+    ["RESEND_API_KEY", "UNO_CONTACT_WEBHOOK_TIMEOUT_MS", "UNO_CONTACT_FORM_PAGE"],
+  );
+  assert.deepEqual(secrets, [key]);
+  assert.deepEqual(rulesFor(`var k = "${key}";`, [], [], secrets), ["configured-secret"]);
+});
+
+test("the authority names are read from the modules that read them, and an unreadable reader fails closed", () => {
+  const names = privateAuthorityNames(process.cwd());
+  assert.ok(Array.isArray(names) && names.length > 0);
+  for (const name of ["UNO_CONTACT_RECIPIENT", "UNO_CONTACT_WEBHOOK_TOKEN", "RESEND_API_KEY"]) {
+    assert.ok(names.includes(name), `${name} must come from the reader that reads it`);
+  }
+  // Nothing to read means the gate cannot know what to look for, so it refuses rather than passing over an empty list.
+  assert.equal(privateAuthorityNames(join(tmpdir(), "uno-absent-root-0000")), null);
+});
+

@@ -103,8 +103,71 @@ export function redact(value) {
   return `[redacted ${value.length} chars, fp ${digest.toString(16).padStart(8, "0")}]`;
 }
 
+/**
+ * The modules that read the operator's private environment, in the order the deployment reads them.
+ *
+ * The gate takes the *names* from these files rather than from a copy of it. A list duplicated in a script drifts: rename a
+ * variable in the adapter and the gate keeps scanning for the old name while reporting PASS. Read from the source, a rename
+ * either follows automatically or makes the extraction fail closed (`R-A2 residual`).
+ */
+export const PRIVATE_AUTHORITY_MODULES = Object.freeze([
+  "src/adapters/contact/uno-contact-webhook.ts",
+  "src/adapters/mail/uno-contact-delivery-environment.ts",
+  "src/adapters/mail/uno-resend-mail-transport.ts",
+  "src/adapters/analytics/uno-analytics-forward.ts",
+]);
+
+/** The shortest value treated as a configured secret; below it a value is more likely to be an ordinary short scalar. */
+const MIN_SECRET_LENGTH = 12;
+
+/**
+ * Every private environment name the deployment reads, or `null` when a reader cannot be read.
+ *
+ * `null` is a refusal, not an empty list: an unreadable reader means the gate would be scanning for nothing, which is the
+ * same as not scanning at all.
+ */
+export function privateAuthorityNames(root) {
+  const names = new Set();
+  for (const relativePath of PRIVATE_AUTHORITY_MODULES) {
+    let text;
+    try {
+      text = readFileSync(join(root, relativePath), "utf8");
+    } catch {
+      return null;
+    }
+    for (const match of text.matchAll(/"((?:UNO|RESEND)_[A-Z0-9_]+)"/gu)) names.add(match[1]);
+  }
+  return [...names].sort();
+}
+
+/**
+ * The needles one environment contributes, split exactly the way its readers split it.
+ *
+ * A recipient list is comma-separated, so the list is split: a bundle that carried only the second of three recipients is
+ * still a leak, and a gate that compared the whole unsplit string would never see it. A value that is a mailbox is an
+ * address, a URL is a destination, and anything else long enough to be a token or API key is a secret held to an **exact**
+ * comparison — an arbitrary token matches no shape, so no pattern can find it but equality can.
+ */
+export function privateAuthoritiesFromEnvironment(env, names) {
+  const addresses = new Set();
+  const destinations = new Set();
+  const secrets = new Set();
+  for (const name of names) {
+    const raw = typeof env[name] === "string" ? env[name].trim() : "";
+    if (raw.length === 0) continue;
+    for (const entry of raw.split(",")) {
+      const value = entry.trim();
+      if (value.length === 0) continue;
+      if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(value)) addresses.add(value);
+      else if (/^https?:\/\//u.test(value)) destinations.add(value);
+      else if (value.length >= MIN_SECRET_LENGTH && /[^0-9]/u.test(value)) secrets.add(value);
+    }
+  }
+  return { addresses: [...addresses], destinations: [...destinations], secrets: [...secrets] };
+}
+
 /** Every finding one bundle set contains. */
-export function scanBundles(files, addresses, destinations = []) {
+export function scanBundles(files, addresses, destinations = [], secrets = []) {
   const findings = [];
   for (const file of files) {
     const text = readFileSync(file, "utf8");
@@ -115,6 +178,10 @@ export function scanBundles(files, addresses, destinations = []) {
       if (text.includes(destination)) {
         findings.push({ rule: "operator-destination", file, detail: redact(destination) });
       }
+    }
+    for (const secret of secrets) {
+      // An exact comparison, because a configured token has no shape to match and no prefix to guess.
+      if (text.includes(secret)) findings.push({ rule: "configured-secret", file, detail: redact(secret) });
     }
     if (/UNO_[A-Z][A-Z0-9_]+/u.test(text)) {
       const names = [...new Set(text.match(/UNO_[A-Z][A-Z0-9_]+/gu) ?? [])].slice(0, 3).join(", ");
@@ -142,25 +209,42 @@ export function selfTest() {
   try {
     const sentinelAddress = "sentinel-private@example.invalid";
     const sentinelDestination = "https://collector.example.invalid/ingest";
+    // A bare token has no shape, so it can only be found by an exact comparison against the configured value.
+    const sentinelSecret = "syntheticwebhooktoken0001";
+    // Written exactly as an operator writes a recipient list, and the chunk carries only the **second** entry: a gate that
+    // compared the unsplit string would report PASS over this bundle.
+    const sentinelList = `first@example.invalid,${sentinelAddress}`;
+    const ingested = privateAuthoritiesFromEnvironment(
+      {
+        UNO_CONTACT_RECIPIENT: sentinelList,
+        UNO_CONTACT_WEBHOOK_URL: sentinelDestination,
+        UNO_CONTACT_WEBHOOK_TOKEN: sentinelSecret,
+      },
+      ["UNO_CONTACT_RECIPIENT", "UNO_CONTACT_WEBHOOK_URL", "UNO_CONTACT_WEBHOOK_TOKEN"],
+    );
     const chunk = join(directory, "chunk.js");
     writeFileSync(
       chunk,
       [
         `var address = "${sentinelAddress}";`,
         `var destination = "${sentinelDestination}";`,
+        `var token = "${sentinelSecret}";`,
         `var tokenName = "UNO_CONTACT_WEBHOOK_TOKEN";`,
         `var header = "authorization: Bearer sentineltokenvalue";`,
         `var key = "re_${"S".repeat(24)}";`,
       ].join("\n"),
       "utf8",
     );
-    const findings = scanBundles([chunk], [sentinelAddress], [sentinelDestination]);
+    const findings = scanBundles([chunk], ingested.addresses, ingested.destinations, ingested.secrets);
     // The proof is only complete if the diagnostic did not quote what it found (`R-A2`).
     const leaked = findings.some((finding) => {
       const detail = String(finding.detail ?? "");
-      return detail.includes(sentinelAddress) || detail.includes(sentinelDestination);
+      return detail.includes(sentinelAddress) || detail.includes(sentinelDestination) || detail.includes(sentinelSecret);
     });
-    return { rules: [...new Set(findings.map((finding) => finding.rule))].sort(), leaked };
+    // The split is proven by the *second* entry becoming its own needle, never by the raw list.
+    const splitReached =
+      ingested.addresses.includes(sentinelAddress) && !ingested.addresses.includes(sentinelList);
+    return { rules: [...new Set(findings.map((finding) => finding.rule))].sort(), leaked, splitReached };
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -169,13 +253,25 @@ export function selfTest() {
 function main() {
   // `R-A2`: the detection proof runs first and needs neither a build nor a configuration.
   if (process.argv.includes("--self-test")) {
-    const required = ["credential", "operator-destination", "private-address", "provider-key", "uno-env-name"];
-    const { rules: detected, leaked } = selfTest();
+    const required = [
+      "configured-secret",
+      "credential",
+      "operator-destination",
+      "private-address",
+      "provider-key",
+      "uno-env-name",
+    ];
+    const { rules: detected, leaked, splitReached } = selfTest();
     console.log("verify-bundle-privacy --self-test");
     for (const rule of required) console.log(`  ${detected.includes(rule) ? "detected" : "MISSED"}  ${rule}`);
     const missed = required.filter((rule) => !detected.includes(rule));
     if (leaked) {
       console.log("  FAIL redaction: a diagnostic quoted the private value it detected");
+      process.exitCode = 1;
+      return;
+    }
+    if (!splitReached) {
+      console.log("  FAIL ingestion: a comma-separated list was not split into its own needles");
       process.exitCode = 1;
       return;
     }
@@ -217,20 +313,22 @@ function main() {
     process.exitCode = 1;
     return;
   }
-  // `R-A2`: a deployment's private values arrive from two authorities — the committed configuration AND the environment.
-  // Only the configuration was read before, so a destination supplied as `UNO_CONTACT_WEBHOOK_URL` (or a mailbox supplied
-  // under any `UNO_*` name) could sit in a client chunk unreported. Only `UNO_*` names are inspected, and only a URL- or
-  // mailbox-shaped value becomes a needle, so nothing is invented and no credential is ever printed.
-  const envAddresses = [];
-  const envDestinations = [];
-  for (const [name, value] of Object.entries(process.env)) {
-    if (!name.startsWith("UNO_") || typeof value !== "string" || value.length < 8) continue;
-    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(value)) envAddresses.push(value);
-    else if (/^https?:\/\//u.test(value)) envDestinations.push(value);
+  // `R-A2 residual`: the gate now takes its needles from the modules that *read* the operator's private environment, then
+  // splits each value the way that reader splits it. The names are not copied into this script, so a renamed variable either
+  // follows automatically or makes the extraction fail closed; a comma-separated recipient list is split, so the second of
+  // three recipients is its own needle; and an arbitrary token or API key is compared exactly, because it has no shape a
+  // pattern could find. The committed configuration remains a needle source as well.
+  const authorityNames = privateAuthorityNames(resolve(fileURLToPath(new URL("..", import.meta.url))));
+  if (authorityNames === null) {
+    console.log("  result: FAIL (a private-authority reader could not be read, so the gate cannot know what to look for)");
+    process.exitCode = 1;
+    return;
   }
-  const addresses = [...new Set([...privateAddresses(config), ...envAddresses])];
-  const destinations = [...new Set([...operatorDestinations(config), ...envDestinations])];
-  const findings = scanBundles(files, addresses, destinations);
+  const ingested = privateAuthoritiesFromEnvironment(process.env, authorityNames);
+  const addresses = [...new Set([...privateAddresses(config), ...ingested.addresses])];
+  const destinations = [...new Set([...operatorDestinations(config), ...ingested.destinations])];
+  const secrets = ingested.secrets;
+  const findings = scanBundles(files, addresses, destinations, secrets);
   console.log("verify-bundle-privacy");
   console.log(
     `  client bundle files scanned: ${files.length} · private addresses declared: ${addresses.length} · operator destinations: ${destinations.length}`,

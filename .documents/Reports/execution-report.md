@@ -2000,3 +2000,63 @@ Not executed here, and therefore not claimed: the server- and browser-dependent 
 `verify-u04-22-module-consent`, `verify-vercel-readiness`, `test:contact`, `test:extension`, `pnpm audit`), confirmation of
 hosted Ubuntu/Windows results at this head, and the fresh 320/390/768/1280 browser evidence set. Delivery remains **OFF**; no
 provider was activated, no enquiry transmitted, and no credential, DNS record or infrastructure change was made.
+
+---
+
+## Verification-defect closure and integrated verification
+
+**Base candidate:** `7365be02b619b7c8f5bbfffcac93e8028e8e483d`.
+**Artifact digest: unchanged at** `aece380cd9d4e0ff43b5c50290819bef9eab8392de963855c328a9113e7ca39c` — this pass changes only the
+verification mechanisms and their tests, so the shipped bytes are identical to the base candidate.
+
+### Defect 1 — the combined dependency-scanner gap (closed)
+
+The two scanners split the problem between them: `verify-uno-module-boundaries.mjs` read a multiline import but resolved no
+alias, while `uno-architecture-graph.mjs` resolved `@/*` but stopped its import clause at the first line break. A core module
+importing `@/adapters/...` across lines therefore escaped **both**.
+
+- The graph's import clause is now newline-tolerant (`[^;]{0,400}?`), and both scanners classify a **bare builtin** (`fs`) as
+the `node:` edge it is. The graph additionally treats an unprefixed builtin as `kind: "node"`, so a pure layer can no longer
+reach the filesystem through the short spelling.
+- The boundaries scanner now resolves `@/*` to `src/*`, and checks client/server separation **transitively**: a client module
+reaching an adapter through a legal intermediate module is still a browser-bundle leak. Direct leaks remain reported as
+before; only newly visible ones are reported by the transitive pass.
+- **The gap was material and is now measured:** the graph's resolved edges rose from **463 to 529** (+66 previously invisible
+edges) and it still reports **zero findings**, so the closures expose real structure without inventing violations.
+- Mutation-sensitive proof: the boundaries self-test injects **16 violations across 6 kinds** (from 11) and asserts five
+  spelling probes individually — bare builtin, multiline, commented-out (must stay silent), **aliased multiline**, and
+  **transitive client/server**. The graph contract gained five cases, including the exact combination
+  (`import {\n read,\n} from "@/adapters/io/reader"` in `core`) and a transitive leak routed through a legal intermediate.
+
+### Defect 2 — environment-authority ingestion in the bundle-privacy gate (closed)
+
+- The gate now takes its needle names from the **modules that read them** (`PRIVATE_AUTHORITY_MODULES`), not from a copy of
+the list: a renamed variable either follows automatically or the extraction returns `null` and the gate **fails closed**.
+- Values are split exactly as their readers split them, so a **comma-separated recipient list** contributes one needle per
+recipient — a bundle carrying only the second of three is detected. A mailbox is an address, a URL a destination, and any
+other value long enough to be a **token or API key** is compared **exactly**, because an arbitrary token has no shape a
+pattern could find. Short and numeric scalars (`home`, `5000`) are deliberately not needles.
+- A sixth rule, `configured-secret`, reports these; every diagnostic is redacted, and the sentinel self-test now also proves
+that **no diagnostic quotes the detected value** and that a comma-separated list is genuinely split.
+- Regression tests: 9 contract tests (from 5), all with deterministic synthetic values (`*.invalid` mailboxes, a fixed fake
+token and a fixed fake provider key). No real credential is read, written or printed.
+
+### Integrated verification actually executed at this candidate
+
+| Gate | Result |
+| --- | --- |
+| `tsc --noEmit` / `eslint .` | 0 / 0 |
+| `vitest tests/unit` | **71 files, 1890 tests, 0 failed** |
+| `test:architecture` | 47/47 |
+| boundaries `--self-test` / gate | 16 violations / 6 kinds; 168 files, 482 edges, 0 violations |
+| graph contract / graph | 18/18; 169 modules, **529 edges**, 0 findings |
+| `test:http` `verify-u03-http` `verify-u03-published-http` `verify-u03-multisite-http` | all exit 0 |
+| `verify-u04-json-slice` `u04-json-slice` `verify-u04-22-module-consent` `u04-22-module-consent` | all exit 0 |
+| `verify-vercel-readiness` (+ its contract) | exit 0 |
+| `test:contact` / `test:extension` | exit 0 / exit 0 |
+| `pnpm audit --prod --audit-level high` / `pnpm audit --audit-level high` | **No known vulnerabilities found**, exit 0 both |
+| `build` | exit 0 |
+| `test:bundle:privacy` | 17 client files PASS; 6/6 sentinel rules; split and redaction proven |
+| `test:distribution` | **216 passed, 0 failed**, reproducible digest unchanged |
+
+This closes the eleven locally omitted blocking commands named in the previous section.

@@ -49,6 +49,19 @@ export const PURE_LAYERS = Object.freeze(["core", "connect", "application"]);
 /** Modules only a framework-facing layer may import. */
 const FRAMEWORK_SPECIFIERS = Object.freeze(["next", "react", "react-dom"]);
 
+/**
+ * Every Node builtin, by bare name.
+ *
+ * `node:fs` and `fs` are one module. Recognising only the prefixed spelling reported an unprefixed builtin as an ordinary
+ * package, so a pure layer could reach the filesystem and still be told it was clean (`R-A2 residual`).
+ */
+const NODE_BUILTIN_NAMES = new Set([
+  "assert", "async_hooks", "buffer", "child_process", "cluster", "console", "crypto", "dgram", "diagnostics_channel",
+  "dns", "events", "fs", "http", "http2", "https", "inspector", "module", "net", "os", "path", "perf_hooks", "process",
+  "punycode", "querystring", "readline", "repl", "stream", "string_decoder", "timers", "tls", "trace_events", "tty",
+  "url", "util", "v8", "vm", "wasi", "worker_threads", "zlib",
+]);
+
 /** The one root file that may speak to the framework: the responder. */
 const ROOT_FRAMEWORK_ENTRY = "src/proxy.ts";
 
@@ -61,7 +74,7 @@ export function stripComments(text) {
 export function specifiersOf(text) {
   const source = stripComments(text);
   const found = new Set();
-  for (const match of source.matchAll(/(?:^|\n)\s*import\s+[^;\n]*?from\s*["']([^"']+)["']/gu)) found.add(match[1]);
+  for (const match of source.matchAll(/(?:^|\n)\s*import\s+[^;]{0,400}?from\s*["']([^"']+)["']/gu)) found.add(match[1]);
   for (const match of source.matchAll(/(?:^|\n)\s*import\s*["']([^"']+)["']/gu)) found.add(match[1]);
   for (const match of source.matchAll(/\bimport\s*\(\s*["']([^"']+)["']\s*\)/gu)) found.add(match[1]);
   for (const match of source.matchAll(/\brequire\s*\(\s*["']([^"']+)["']\s*\)/gu)) found.add(match[1]);
@@ -77,6 +90,8 @@ export function specifiersOf(text) {
  */
 export function resolveSpecifier(fromRel, spec, known) {
   if (spec.startsWith("node:")) return { kind: "node", target: spec };
+  // The unprefixed spelling is the same module, so it is the same edge kind.
+  if (NODE_BUILTIN_NAMES.has(spec.split("/")[0])) return { kind: "node", target: spec };
   if (!spec.startsWith(".") && !spec.startsWith("@/")) return { kind: "pkg", target: spec };
   const base = spec.startsWith("@/") ? resolve("src", spec.slice(2)) : resolve(dirname(fromRel), spec);
   for (const candidate of [base, `${base}.ts`, `${base}.tsx`, `${base}.d.ts`, join(base, "index.ts"), join(base, "index.tsx")]) {

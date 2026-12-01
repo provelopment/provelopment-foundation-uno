@@ -153,8 +153,12 @@ function specifiersOf(rawSource) {
 
 /** Resolve one specifier to a repository-relative file, `null` for a bare specifier, `"unresolved"` when nothing exists. */
 function resolveSpecifier(fromFile, specifier, root) {
-  if (!specifier.startsWith(".")) return null;
-  const base = resolve(dirname(fromFile), specifier);
+  // `@/*` is the tree's only alias and maps to `src/*`. Without this an aliased import is a bare specifier: it resolves to
+  // nothing, contributes no edge, and is therefore invisible to every layer and client/server rule — the alias half of the
+  // combination that escaped both scanners (`R-A2 residual`).
+  const aliased = specifier.startsWith("@/");
+  if (!specifier.startsWith(".") && !aliased) return null;
+  const base = aliased ? resolve(root, "src", specifier.slice(2)) : resolve(dirname(fromFile), specifier);
   const candidates = [
     base,
     `${base}.ts`,
@@ -219,6 +223,28 @@ function analyze(root) {
     edges.set(path, targets);
   }
 
+  // Client/server separation is transitive. A client module that imports `components/thing`, which imports an adapter, puts
+  // that adapter in the browser bundle just the same; only the direct edge was checked before (`R-A2 residual`). Direct
+  // leaks are already reported above, so this reports only the ones reached through an intermediate module.
+  for (const [path, targets] of edges) {
+    if (!/^\s*['"]use client['"]/mu.test(readFileSync(join(root, path), "utf8"))) continue;
+    const reached = new Set();
+    const queue = [...targets];
+    while (queue.length > 0) {
+      const current = queue.pop();
+      if (reached.has(current)) continue;
+      reached.add(current);
+      for (const next of edges.get(current) ?? []) queue.push(next);
+    }
+    for (const target of reached) {
+      const targetLayer = layerOf(target);
+      const serverOnly = targetLayer === "adapters" || targetLayer === "config" || targetLayer === "composition";
+      if (serverOnly && !targets.includes(target)) {
+        violations.push({ path, kind: "client-server", detail: `${target} (transitive)` });
+      }
+    }
+  }
+
   // Cycles: one depth-first walk over the resolved edges.
   const state = new Map();
   const stack = [];
@@ -267,6 +293,14 @@ function selfTest() {
     );
     // `R-A2` negative control: a commented-out import is not an edge and must stay silent.
     write("src/core/ports/commented.ts", '// import { nope } from "./nope";\nexport const c = 1;\n');
+    // `R-A2 residual`: the exact combination that escaped both scanners — the alias spelling across a line break.
+    write(
+      "src/core/modules/aliased.ts",
+      'import {\n  x,\n} from "@/adapters/mail/probe";\nexport const al = x;\n',
+    );
+    // `R-A2 residual`: a client module reaching a server layer through one intermediate module.
+    write("src/components/hop.ts", 'import { z } from "../config/probe";\nexport const hop = z;\n');
+    write("src/app/transitive.ts", '"use client";\nimport { hop } from "../components/hop";\nexport const t = hop;\n');
 
     const { violations } = analyze(root);
     const kinds = new Set(violations.map((violation) => violation.kind));
@@ -285,9 +319,18 @@ function selfTest() {
       (violation) => violation.path === "src/core/modules/multiline.ts" && violation.kind === "layer",
     );
     const commented = violations.some((violation) => violation.path === "src/core/ports/commented.ts");
-    if (!bareBuiltin || !multiline || commented) {
+    const aliased = violations.some(
+      (violation) => violation.path === "src/core/modules/aliased.ts" && violation.kind === "layer",
+    );
+    const transitive = violations.some(
+      (violation) =>
+        violation.path === "src/app/transitive.ts" &&
+        violation.kind === "client-server" &&
+        String(violation.detail).includes("transitive"),
+    );
+    if (!bareBuiltin || !multiline || commented || !aliased || !transitive) {
       console.error(
-        `boundary self-test: bare-builtin=${bareBuiltin} multiline=${multiline} commented-out-edge=${commented}`,
+        `boundary self-test: bare-builtin=${bareBuiltin} multiline=${multiline} commented-out-edge=${commented} aliased-multiline=${aliased} transitive-client-server=${transitive}`,
       );
       return 1;
     }

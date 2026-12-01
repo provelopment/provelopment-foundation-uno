@@ -149,3 +149,56 @@ test("the authored tree contains no violation at all", () => {
   assert.ok(Object.keys(sources).length > 150, "the scanner must scan the authored tree, not a sample");
   assert.deepEqual(scanGraph(sources).findings, []);
 });
+
+// `R-A2 residual`. The two scanners used to split the problem between them: one understood a multiline import but resolved no
+// alias, the other resolved the alias but stopped reading at the first line break. Each test below is that combination, so a
+// future regression in either half fails here rather than in the wild.
+test("a multiline import is read, not truncated at its first line break", () => {
+  assert.deepEqual(specifiersOf('import {\n  read,\n} from "../../adapters/io/reader";\n'), ["../../adapters/io/reader"]);
+  assert.deepEqual(
+    rulesFor({
+      "src/core/thing.ts": 'import {\n  read,\n} from "../adapters/io/reader";\nexport const thing = read;\n',
+      "src/adapters/io/reader.ts": "export const read = 1;",
+    }),
+    ["layer-direction"],
+  );
+});
+
+test("an aliased import is resolved to the file it names", () => {
+  assert.deepEqual(
+    rulesFor({
+      "src/core/thing.ts": 'import { read } from "@/adapters/io/reader";\nexport const thing = read;\n',
+      "src/adapters/io/reader.ts": "export const read = 1;",
+    }),
+    ["layer-direction"],
+  );
+});
+
+test("a multiline aliased import from the core is refused — the combination that escaped both scanners", () => {
+  assert.deepEqual(
+    rulesFor({
+      "src/core/thing.ts": 'import {\n  read,\n} from "@/adapters/io/reader";\nexport const thing = read;\n',
+      "src/adapters/io/reader.ts": "export const read = 1;",
+    }),
+    ["layer-direction"],
+  );
+});
+
+test("a bare builtin is the same module as its prefixed spelling", () => {
+  assert.deepEqual(rulesFor({ "src/core/thing.ts": 'import { readFileSync } from "fs";' }), ["pure-layer-node-builtin"]);
+  assert.deepEqual(specifiersOf('import { readFileSync } from "node:fs/promises";'), ["node:fs/promises"]);
+});
+
+test("a client module reaching an adapter through one intermediate module is still a leak", () => {
+  // The intermediate is a legal one: `app` may import an adapter, `app` may import `app`, so no direction rule fires. The
+  // only finding possible is the transitive client/server leak, which is exactly what this case isolates.
+  assert.deepEqual(
+    rulesFor({
+      "src/app/helper.ts": 'import { read } from "../adapters/io/reader";\nexport const helper = read;\n',
+      "src/adapters/io/reader.ts": "export const read = 1;",
+      "src/app/client.tsx": '"use client";\nimport { helper } from "./helper";\nexport const c = helper;\n',
+    }),
+    ["client-reaches-server"],
+  );
+});
+
