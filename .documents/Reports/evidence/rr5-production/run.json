@@ -1,11 +1,11 @@
 {
   "purpose": "RR5 production evidence for the exact candidate",
-  "candidateCommit": "25dc29bde18f9b712218be15633706f3477a4631",
+  "candidateCommit": "60fa5f1a7e27415c2898da60343e2c3b90ec31ad",
   "base": "https://uno.provelopment.com",
   "deploymentId": null,
   "observation": {
-    "startedAtUtc": "2026-12-02T05:27:15.213Z",
-    "finishedAtUtc": "2026-12-02T05:28:23.680Z"
+    "startedAtUtc": "2026-12-02T05:40:54.223Z",
+    "finishedAtUtc": "2026-12-02T05:42:05.530Z"
   },
   "browser": {
     "name": "chromium",
@@ -236,7 +236,7 @@
           "hidden": "true",
           "width": "30",
           "height": "30",
-          "decoded": false
+          "decoded": true
         }
       ],
       "linksWithoutName": 0,
@@ -831,7 +831,7 @@
           "hidden": null,
           "width": "64",
           "height": "40",
-          "decoded": true
+          "decoded": false
         },
         {
           "src": "/uno-media/en-001/components/2",
@@ -839,7 +839,7 @@
           "hidden": null,
           "width": "64",
           "height": "40",
-          "decoded": true
+          "decoded": false
         }
       ],
       "linksWithoutName": 0,
@@ -1059,7 +1059,7 @@
           "hidden": null,
           "width": "64",
           "height": "40",
-          "decoded": true
+          "decoded": false
         },
         {
           "src": "/uno-media/en-001/components/2",
@@ -1067,7 +1067,7 @@
           "hidden": null,
           "width": "64",
           "height": "40",
-          "decoded": true
+          "decoded": false
         }
       ],
       "linksWithoutName": 0,
@@ -1137,7 +1137,7 @@
           "hidden": null,
           "width": "30",
           "height": "30",
-          "decoded": true
+          "decoded": false
         }
       ],
       "linksWithoutName": 0,
@@ -1843,7 +1843,32 @@
           }
         ]
       }
-    ]
+    ],
+    "motion": {
+      "width": 390,
+      "steps": [
+        {
+          "name": "reduced motion leaves no element animated",
+          "ok": true,
+          "detail": "[]"
+        },
+        {
+          "name": "reduced motion leaves no animation running",
+          "ok": true,
+          "detail": "0"
+        }
+      ],
+      "passes": [
+        "reduced motion leaves no element animated",
+        "reduced motion leaves no animation running"
+      ],
+      "failures": [],
+      "measured": {
+        "animated": [],
+        "running": 0,
+        "transitions": []
+      }
+    }
   },
   "performance": [
     {
@@ -1854,13 +1879,13 @@
         "height": 900
       },
       "scheme": "light",
-      "ttfbMs": 193,
-      "domContentLoadedMs": 675,
-      "loadMs": 710,
-      "transferBytes": 6755,
+      "ttfbMs": 189,
+      "domContentLoadedMs": 687,
+      "loadMs": 720,
+      "transferBytes": 6754,
       "resources": 11,
-      "fcpMs": 680,
-      "lcpMs": 680,
+      "fcpMs": 692,
+      "lcpMs": 692,
       "cls": 0,
       "layoutShiftSamples": 0,
       "unavailable": {
@@ -1877,13 +1902,13 @@
         "height": 900
       },
       "scheme": "light",
-      "ttfbMs": 201,
-      "domContentLoadedMs": 685,
-      "loadMs": 762,
-      "transferBytes": 5599,
+      "ttfbMs": 194,
+      "domContentLoadedMs": 686,
+      "loadMs": 720,
+      "transferBytes": 5595,
       "resources": 11,
-      "fcpMs": 696,
-      "lcpMs": 696,
+      "fcpMs": 692,
+      "lcpMs": 692,
       "cls": 0,
       "layoutShiftSamples": 0,
       "unavailable": {
@@ -1900,13 +1925,13 @@
         "height": 900
       },
       "scheme": "light",
-      "ttfbMs": 192,
-      "domContentLoadedMs": 692,
-      "loadMs": 723,
+      "ttfbMs": 285,
+      "domContentLoadedMs": 911,
+      "loadMs": 911,
       "transferBytes": 10228,
       "resources": 14,
-      "fcpMs": 696,
-      "lcpMs": 696,
+      "fcpMs": 888,
+      "lcpMs": 888,
       "cls": 0,
       "layoutShiftSamples": 0,
       "unavailable": {
@@ -1923,13 +1948,13 @@
         "height": 900
       },
       "scheme": "light",
-      "ttfbMs": 191,
-      "domContentLoadedMs": 750,
-      "loadMs": 797,
+      "ttfbMs": 397,
+      "domContentLoadedMs": 1218,
+      "loadMs": 1252,
       "transferBytes": 5669,
       "resources": 11,
-      "fcpMs": 760,
-      "lcpMs": 760,
+      "fcpMs": 1228,
+      "lcpMs": 1228,
       "cls": 0,
       "layoutShiftSamples": 0,
       "unavailable": {
@@ -2125,7 +2150,7 @@
     },
     {
       "file": ".documents\\Reports\\evidence\\rr5-production\\en-001_components-320-light.png",
-      "sha256": "b4296aeb7e5115b43fc693543c1b33ea18f3bb85e4c1637b79badd8b065c8c51"
+      "sha256": "e12114fca450ebbff8fa4e6d004465b5352e7c4f446565933767c60a12460d51"
     },
     {
       "file": ".documents\\Reports\\evidence\\rr5-production\\en-001_components-390-light.png",
@@ -2137,11 +2162,11 @@
     },
     {
       "file": ".documents\\Reports\\evidence\\rr5-production\\en-001_components-1280-light.png",
-      "sha256": "ab9311f4a5cbc9439a65fda11137f1aa455e76a223bae44b603d17097b2ee0a0"
+      "sha256": "f15ff51768c882dd887e31a89053370ab0f9869769909864a4fb4cbc8d7ddd81"
     },
     {
       "file": ".documents\\Reports\\evidence\\rr5-production\\root-320-light.png",
-      "sha256": "7e3517033aaeef0414200041f24d62aa600ae59d04976173bb4cc4badadd8e1c"
+      "sha256": "e57713060aa49789a22cf324ca2b3f601148c3f39bfd7b934232bc0406c27694"
     },
     {
       "file": ".documents\\Reports\\evidence\\rr5-production\\root-390-light.png",
@@ -2169,7 +2194,7 @@
     },
     {
       "file": ".documents\\Reports\\evidence\\rr5-production\\components-390-disclosure-open.png",
-      "sha256": "7d400b1ba16d64e839b8c08b8e8cc4d2963999a687c8f87ce12ae94c7482fafa"
+      "sha256": "d08377c2ea0b5efef9db84461b64cbd5f7d9ea50dac05b696b6f72da63d14cd9"
     },
     {
       "file": ".documents\\Reports\\evidence\\rr5-production\\components-390-media-painted.png",
@@ -2226,8 +2251,8 @@
     ]
   },
   "checks": {
-    "total": 61,
-    "passed": 61,
+    "total": 63,
+    "passed": 63,
     "failed": 0
   },
   "failures": []

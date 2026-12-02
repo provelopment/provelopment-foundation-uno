@@ -2159,7 +2159,23 @@ increments the direction named. No U08 stage was introduced and no product stage
   findings; bundle privacy 17 client files PASS with 16/16 self-test cases; distribution **308 passed, 0 failed**; presentation **284 passed, 0
   failed**; SEO, locale, actions, media, contact lifecycle, provider contracts, module extension (40 passed), trace, function inputs, U03 HTTP, U03
   published HTTP and the U04 JSON slice all exit 0; `tsc`, ESLint and `next build` clean.
-- **Exact artifact identity and production evidence** are recorded in the handback and in `.documents/Reports/evidence/rr5-production/run.json`,
-  which binds the candidate SHA, the alias, the observation interval, each requested path with its status, viewport, scheme and parsed metadata,
-  the measured values with explicit `unavailable` reasons, and every screenshot with its SHA-256.
+- **Production run record (exact candidate).** `.documents/Reports/evidence/rr5-production/run.json` — **63/63 observations pass** over
+  **18 surfaces** and **23 retained screenshots** (each with its SHA-256), observed **2026-12-02T05:40:54Z → 05:42:05Z** with Chromium
+  `159.0.8154.6` against `https://uno.provelopment.com`, candidate `60fa5f1a7e27415c2898da60343e2c3b90ec31ad`. Highlights: TTFB 189/194/285/397 ms
+  and load 720/720/911/1252 ms for `/en-001`, `/en-001/about`, `/en-001/components` and `/`; FCP/LCP 692/692/888/1228 ms; CLS **0** on all four;
+  contrast 18.14:1 body, 5.92:1 link, 16.85:1 dark; scheme and width submissions accepted (`/uno-theme/dark/en-001`, `/uno-layout/wide/en-001`;
+  the measure widens 640 → 1248 px at 1280); reduced motion leaves nothing animated; the disclosure toggles from the keyboard and keeps focus;
+  all three media occurrences decode (64×40 natural, 552×346 and 176×111 rendered) with `200 image/png` (191 bytes each); canonical, `en-001`
+  locale, indexable robots, OG and JSON-LD present on every authored Page; the sitemap lists exactly the three Pages and excludes `/`; `/en`
+  answers `307 → /en-001`; an unpublished address is a real 404 with no canonical; the root demonstration is `lang="en"`, `noindex`, no canonical;
+  delivery is OFF (`POST /api/contact` → 403 with four read-only fields and no posting form; `POST /api/analytics` → 503); the branded mark is
+  `200 image/svg+xml` (8,247 bytes) and every unadmitted branding name is a bodiless 404.
+- **Exact artifact identity.** `provelopment-foundation-uno@0.1.0`, release directory `provelopment-foundation-uno-0.1.0`, **214 files**,
+  aggregate digest **`cd7d61bd88ad4738b52fe279133b0ef48bc8cdd5f435d11dfa26ad60d3b73020`**, exact commit
+  `60fa5f1a7e27415c2898da60343e2c3b90ec31ad`, toolchain `node 26.x` / `pnpm@11.6.0`, `RELEASE.json` record 1. **No archive is supplied** —
+  the packager's `tar` invocation is unavailable on this platform — so **no archive verification is claimed**; `SHA256SUMS` carries
+  `cd7d61bd…  RELEASE-DIGEST` and nothing else. A first reading of the digest taken while a gate was mid-run was **discarded**: the working tree
+  held 246 files and a different digest because the running gate had fixture representations installed. The identity above was taken on a quiet,
+  clean tree and reproduces exactly.
+
 
