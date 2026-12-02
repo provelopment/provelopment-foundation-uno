@@ -11,7 +11,7 @@
  */
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
@@ -27,12 +27,19 @@ const READY_TIMEOUT_MS = 120_000;
 function createReport() {
   const passes = [];
   const failures = [];
+  const skips = [];
   return {
     passes,
     failures,
+    skips,
     check(name, condition, detail) {
       if (condition) passes.push(name);
       else failures.push(detail === undefined ? name : `${name} — ${detail}`);
+    },
+    // `IC4.5`: a fixture a platform will not let us create is a limitation, not a pass. It is counted and printed separately so the
+    // summary cannot be read as "everything was exercised here".
+    skip(name, detail) {
+      skips.push(detail === undefined ? name : `${name} — ${detail}`);
     },
   };
 }
@@ -702,7 +709,7 @@ function assertConfinement(report, packaged, sandbox) {
       String(throughLink.parsed?.reason),
     );
   } else {
-    report.check("U06_CONFINE a target that is a link is refused naming the link", true, "skipped: this platform refused to create a link");
+    report.skip("U06_CONFINE a target that is a link is refused naming the link", "this platform refused to create a link");
   }
 
   // A release whose ancestors pass through a link is refused before the source is trusted.
@@ -716,7 +723,7 @@ function assertConfinement(report, packaged, sandbox) {
       String(viaParent.parsed?.reason),
     );
   } else {
-    report.check("U06_CONFINE a release reached through a linked ancestor is refused", true, "skipped: this platform refused to create a link");
+    report.skip("U06_CONFINE a release reached through a linked ancestor is refused", "this platform refused to create a link");
   }
 
   // A payload file reached through a link is not a payload file.
@@ -732,7 +739,7 @@ function assertConfinement(report, packaged, sandbox) {
       String(refused.parsed?.reason),
     );
   } else {
-    report.check("U06_CONFINE a payload file that is a link is refused naming the file", true, "skipped: this platform refused to create a link");
+    report.skip("U06_CONFINE a payload file that is a link is refused naming the file", "this platform refused to create a link");
   }
 
   // Two manifest entries that are one file on a case-insensitive filesystem cannot both be installed.
@@ -758,6 +765,179 @@ function assertConfinement(report, packaged, sandbox) {
     "U06_CONFINE a reserved device name is refused naming the entry",
     reservedResult.code === 1 && String(reservedResult.parsed?.reason).startsWith("install:path-segment-reserved:"),
     String(reservedResult.parsed?.reason),
+  );
+}
+
+/**
+ * A deterministic inventory of an installation tree (`IC4.5`).
+ *
+ * The point is to answer "did this refused operation change anything?" without inspecting the active pointer, which moves only on
+ * success and therefore proves nothing about an operation that was refused. Every entry is relative, sorted, and carries the identity that
+ * matters for its kind: a digest for a regular file, the target for a link (read without following it), and presence for a directory.
+ *
+ * `node_modules` and `.next` are recorded but their *contents* are not compared. They are package-manager and build output: regenerated
+ * by design, and a byte invariant over them would encode the toolchain's internal layout into a refusal test. Their presence is asserted,
+ * and the fact that they are not compared is written into the inventory itself rather than left implicit.
+ */
+const INVENTORY_UNCOMPARED = new Set(["node_modules", ".next"]);
+
+function inventoryTree(root) {
+  const entries = [];
+  const walk = (dir, prefix) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true }).sort((left, right) => (left.name < right.name ? -1 : 1))) {
+      const relativePath = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
+      const absolute = join(dir, entry.name);
+      if (entry.isSymbolicLink()) {
+        entries.push(`${relativePath} link ${readlinkSync(absolute).replaceAll("\\", "/")}`);
+        continue;
+      }
+      if (entry.isDirectory()) {
+        entries.push(`${relativePath} dir`);
+        if (INVENTORY_UNCOMPARED.has(entry.name)) entries.push(`${relativePath} contents-not-compared`);
+        else walk(absolute, relativePath);
+        continue;
+      }
+      entries.push(`${relativePath} file ${digestOf(absolute)}`);
+    }
+  };
+  walk(root, "");
+  return entries;
+}
+
+/** The first difference between two inventories, or `null`. */
+function inventoryDifference(before, after) {
+  const limit = Math.max(before.length, after.length);
+  for (let index = 0; index < limit; index += 1) {
+    if (before[index] !== after[index]) return `at ${index}: was ${String(before[index])}, now ${String(after[index])}`;
+  }
+  return null;
+}
+
+/** Write a set of sentinel files outside the installation, whose whole purpose is to be compared afterwards. */
+function placeSentinels(dir, names) {
+  mkdirSync(dir, { recursive: true });
+  for (const name of names) writeFileSync(join(dir, name), `sentinel ${name}\n`, "utf8");
+  return names.map((name) => `${name} ${digestOf(join(dir, name))}`);
+}
+
+/** Read the sentinels back, in the same shape, so the two states can be compared directly. */
+function sentinelState(dir, names) {
+  return names.map((name) => `${name} ${existsSync(join(dir, name)) ? digestOf(join(dir, name)) : "absent"}`);
+}
+
+/**
+ * The exact negative verification of Migration 4 (`IC4.5`).
+ *
+ * Each case does all eight things the migration asks for, in order, and the two that matter most are the ones an active-pointer check
+ * cannot express: the existing installation tree is inventoried before and after, and outside sentinel files are compared. A refusal that
+ * returned the right reason while leaving debris behind would pass a pointer check and fail here.
+ */
+function assertNegativeVerification(report, packaged, sandbox, installedTarget) {
+  const base = packaged.releaseDir;
+  const installer = join(base, "scripts/install-release.mjs");
+  const sentinelDir = join(sandbox, "sentinels");
+  const sentinelNames = ["outside-a.txt", "outside-b.txt"];
+  const sentinels = placeSentinels(sentinelDir, sentinelNames);
+  const inventoryBefore = inventoryTree(installedTarget);
+
+  const cases = [
+    {
+      label: "U06_NEGATIVE a refused upgrade on a mismatched expected identity leaves the installation untouched",
+      offending: "install:expect-mismatch:payload:",
+      args: () => {
+        const wrong = join(sandbox, "NEGATIVE-expect.sha256");
+        writeFileSync(
+          wrong,
+          readFileSync(join(dirname(base), "EXPECTED.sha256"), "utf8").replace(/^payload .*$/mu, `payload ${"4".repeat(64)}`),
+          "utf8",
+        );
+        return ["upgrade", base, installedTarget, "--expect", wrong];
+      },
+    },
+    {
+      label: "U06_NEGATIVE a refused upgrade on mismatched package metadata leaves the installation untouched",
+      offending: "install:metadata-version-mismatch:",
+      args: () => {
+        const rebuilt = restampRelease(base, join(sandbox, "NEGATIVE-metadata"), {
+          packageJson: (manifest) => {
+            manifest.version = "9.9.9";
+          },
+        });
+        return ["upgrade", rebuilt.releaseDir, installedTarget];
+      },
+    },
+    {
+      label: "U06_NEGATIVE a refused upgrade on an unsupported toolchain leaves the installation untouched",
+      offending: "install:toolchain-pnpm-unsupported:",
+      args: () => {
+        const rebuilt = restampRelease(base, join(sandbox, "NEGATIVE-toolchain"), {
+          packageJson: (manifest) => {
+            manifest.packageManager = "pnpm@7.0.0";
+          },
+          facts: (record) => {
+            record.toolchain.pnpm = "pnpm@7.0.0";
+          },
+        });
+        return ["upgrade", rebuilt.releaseDir, installedTarget];
+      },
+    },
+    {
+      label: "U06_NEGATIVE a refused upgrade from a linked release leaves the installation untouched",
+      offending: "install:release-ancestor-link:",
+      args: () => {
+        const parent = join(sandbox, "NEGATIVE-parent");
+        try {
+          symlinkSync(dirname(base), parent, "junction");
+        } catch {
+          return null;
+        }
+        return ["upgrade", join(parent, basename(base)), installedTarget];
+      },
+    },
+  ];
+
+  for (const item of cases) {
+    const args = item.args();
+    if (args === null) {
+      report.skip(item.label, "this platform refused to create the link fixture");
+      continue;
+    }
+    const result = runCli(installer, args, sandbox);
+    const reason = String(result.parsed?.reason);
+    report.check(item.label, result.code === 1 && reason.startsWith(item.offending), reason);
+    // The refusal must name the *field or path*, not merely belong to the right family.
+    report.check(
+      "U06_NEGATIVE the refusal names the offending field or path",
+      reason.startsWith(item.offending) && reason.length > item.offending.length,
+      reason,
+    );
+    const afterInventory = inventoryTree(installedTarget);
+    const difference = inventoryDifference(inventoryBefore, afterInventory);
+    report.check(`${item.label} — inventory`, difference === null, String(difference));
+    const afterSentinels = sentinelState(sentinelDir, sentinelNames);
+    const sentinelDifference = inventoryDifference(sentinels, afterSentinels);
+    report.check(`${item.label} — sentinels`, sentinelDifference === null, String(sentinelDifference));
+  }
+
+  // A refused *fresh* installation leaves no content behind, which is a different claim: there is no tree to compare, so absence is the
+  // invariant, and the parent directory must not be created either.
+  const freshParent = join(sandbox, "NEGATIVE-fresh");
+  // A *refused* fresh installation is needed, so the payload itself must be the thing that is wrong.
+  const invalid = restampRelease(base, join(sandbox, "NEGATIVE-fresh-release"), {
+    packageJson: (manifest) => {
+      manifest.name = "not-this-package";
+    },
+  });
+  const fresh = runCli(installer, ["install", invalid.releaseDir, join(freshParent, "nested")], sandbox);
+  report.check(
+    "U06_NEGATIVE a refused fresh installation creates no installation content",
+    fresh.code === 1 && !existsSync(freshParent),
+    `${String(fresh.parsed?.reason)} ${freshParent}`,
+  );
+  report.check(
+    "U06_NEGATIVE the refused fresh installation leaves the sentinels unchanged",
+    inventoryDifference(sentinels, sentinelState(sentinelDir, sentinelNames)) === null,
+    "sentinels",
   );
 }
 
@@ -995,6 +1175,9 @@ export async function main() {
   );
   if (first.parsed?.ok === true) {
     await assertInstallation(report, cleanA, "U06_CLEAN_A", packaged.digest);
+  // `IC4.5`: the exact negative verification runs against a *real* completed installation, so "unchanged" is measured on a tree that
+  // exists and is known-good, not on an empty directory that could not change either way.
+  assertNegativeVerification(report, packaged, sandbox, cleanA);
     const installation = JSON.parse(readFileSync(join(cleanA, "installation.json"), "utf8"));
     report.check(
       "U06_CLEAN_A the installation records how to start, report and verify it",
@@ -1020,7 +1203,8 @@ export async function main() {
   if (second.parsed?.ok !== true) {
     for (const name of report.passes) console.log(`  PASS  ${name}`);
     for (const name of report.failures) console.log(`FAIL  ${name}`);
-    console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.failures.length} failed`);
+    for (const skipped of report.skips) console.log(`SKIP  ${skipped}`);
+console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.failures.length} failed, ${report.skips.length} skipped`);
     process.exitCode = 1;
     return;
   }
@@ -1277,7 +1461,8 @@ export async function main() {
 
   for (const name of report.passes) console.log(`  PASS  ${name}`);
   for (const name of report.failures) console.log(`FAIL  ${name}`);
-  console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.failures.length} failed`);
+  for (const skipped of report.skips) console.log(`SKIP  ${skipped}`);
+console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.failures.length} failed, ${report.skips.length} skipped`);
   console.log(`verify-u06-distribution: ${packaged.facts.name}@${packaged.facts.version} digest ${packaged.digest}`);
   if (report.failures.length > 0) process.exitCode = 1;
 }

@@ -666,6 +666,38 @@ function confinementIssue({ releaseDir, target }) {
 }
 
 /**
+ * Whether the pnpm that would actually run satisfies the declared requirement (`IC4.5`).
+ *
+ * The declared string is checked by `toolchainIssue`, and a declaration is not an execution: an operator can have ten pnpm versions
+ * available and the one on `PATH` decides what happens. This asks the binary itself, before anything is created, so "supported toolchain"
+ * is a fact about the process rather than a fact about a field.
+ */
+function actualPnpmIssue(declared) {
+  const result = spawnSync("pnpm", ["--version"], { encoding: "utf8", shell: process.platform === "win32" });
+  if (result.status !== 0) return "install:toolchain-pnpm-unavailable";
+  const actual = String(result.stdout ?? "").trim();
+  const parsed = /^(\d+)\.(\d+)\.(\d+)/u.exec(actual);
+  if (parsed === null) return `install:toolchain-pnpm-unrecognised:${actual}`;
+  if (Number(parsed[1]) < SUPPORTED_PNPM_MAJOR) {
+    return `install:toolchain-pnpm-unsatisfied:required=${declared}:actual=${actual}`;
+  }
+  return null;
+}
+
+/**
+ * The prepared generation path, checked before it is created, removed or reused (`IC4.4`/`IC4.5`).
+ *
+ * `confinementIssue` covers the target and the release source. The generation directory lives one level below the target and is removed
+ * and rebuilt, so it is a mutation boundary in its own right: a link there would make `rmSync` and `cpSync` act somewhere else. The
+ * check is deliberately blind to what is *inside* the generation — package-manager runtime links are how a pnpm installation works, and
+ * they are legitimate once the directory itself is confined.
+ */
+function preparedIssue(releasePath) {
+  if (existsSync(releasePath) && lstatSync(releasePath).isSymbolicLink()) return `install:prepared-path-link:${releasePath}`;
+  return linkOnChain(dirname(releasePath), "prepared-ancestor");
+}
+
+/**
  * Install or upgrade one release.
  *
  * The release is materialised at its own permanent, **physical** path and built there, so no package-manager link ever dangles and no served
@@ -697,6 +729,12 @@ export function installRelease({ releaseDir, target, mode = "fresh", expect }) {
 
   const releasesRoot = join(root, "releases");
   const releasePath = join(releasesRoot, `${verified.facts.name}-${verified.facts.version}-${verified.digest.slice(0, 12)}`);
+  // `IC4.5`: the prepared generation is a mutation boundary. Checked before `rmSync`/`cpSync` act on it, and before the toolchain is asked
+  // to do anything — a refused preparation must leave every existing installation exactly as it was.
+  const prepared = preparedIssue(releasePath);
+  if (prepared !== null) return { ok: false, reason: prepared };
+  const pnpmIssue = actualPnpmIssue(verified.facts.toolchain.pnpm);
+  if (pnpmIssue !== null) return { ok: false, reason: pnpmIssue };
   const previous = activeRelease(root);
   mkdirSync(releasesRoot, { recursive: true });
   const preserved = [];
