@@ -996,49 +996,97 @@ async function checkF6Business(port) {
 }
 
 /**
- * `RR3-BR1`: the whole `/brand` namespace, proved through the production serving pipeline.
+ * `RR3-BR1` / `IC3.2`: genuine out-of-policy branding files, installed **before the build and the server start**.
  *
- * The proxy rewrites a *qualifying* flat name to the route that proves its bytes and refuses everything else in the namespace. A file
- * that exists in `public/brand/` but is never admitted — a nested file, a flat name with a type the reader does not serve — is exactly
- * the case the static pipeline used to hand over, so it is the case that proves mediation has no unmediated remainder.
+ * WHAT THIS PROVES, AND WHY THE FIXTURES LOOK LIKE THIS. A refusal is only attributable if the bytes would otherwise be
+ * admissible. Two of the three fixtures therefore carry **valid artwork**: the nested file and the upper-case name differ from an
+ * admitted mark in nothing but their name, so a refusal is the namespace's decision about the name and not the reader's decision
+ * about the content. The third is a flat name with a type this product does not serve, which the static pipeline used to hand over
+ * verbatim with a guessed content type.
+ *
+ * They are installed before `next start` so the check measures a process that discovered them at startup, and removed afterwards so
+ * the committed tree is byte-identical.
+ */
+const OUT_OF_POLICY_ARTWORK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4"><path d="M0 0h4v4z"/></svg>';
+
+function installBrandOutOfPolicy() {
+  const nestedDirectory = join(ROOT, "public", "brand", "mediation");
+  const installDirectory = () => {
+    const existed = existsSync(nestedDirectory);
+    mkdirSync(nestedDirectory, { recursive: true });
+    return () => {
+      if (!existed) rmSync(nestedDirectory, { recursive: true, force: true });
+    };
+  };
+  const undoDirectory = installDirectory();
+  return [
+    undoDirectory,
+    install(join(nestedDirectory, "mark.svg"), OUT_OF_POLICY_ARTWORK),
+    install(join(ROOT, "public", "brand", "wo-f6-notes.txt"), "not artwork\n"),
+    // An upper-case name is not a name the public policy admits, whatever its bytes are.
+    install(join(ROOT, "public", "brand", "WO-F6-UPPER.svg"), OUT_OF_POLICY_ARTWORK),
+  ];
+}
+
+/**
+ * `RR3-BR1` / `IC3.2`: the whole `/brand` namespace, proved through the production serving pipeline.
+ *
+ * The proxy rewrites a *qualifying* flat name to the route that proves its bytes and refuses everything else in the namespace. A
+ * file that exists in `public/brand/` but is never admitted — a nested file, a flat name with a type the reader does not serve, an
+ * upper-case name carrying valid artwork — is exactly the case the static pipeline used to hand over, so it is the case that proves
+ * mediation has no unmediated remainder.
+ *
+ * BOTH ADDRESSES ARE MEASURED. The mediated `/brand/**` namespace is what a Page's `src` reaches; the direct `/api/brand/<file>`
+ * address is what a caller who knows the route can type. A refusal that held at only one of them would be a routing artefact rather
+ * than an admission decision, so every fixture is requested at both, any redirect is followed to the final response, and that final
+ * response is searched for the fixture's bytes.
  */
 async function checkBrandNamespace(port) {
-  const nested = join(ROOT, "public", "brand", "mediation");
-  const flat = join(ROOT, "public", "brand", "wo-f6-notes.txt");
-  rmSync(nested, { recursive: true, force: true });
-  mkdirSync(nested, { recursive: true });
-  writeFileSync(join(nested, "notes.txt"), "not artwork\n");
-  writeFileSync(flat, "not artwork\n");
-  try {
-    const accepted = await rawGet(port, "/brand/uno-logo.svg");
-    check(
-      "BRAND_NAMESPACE the admitted mark is served as the type the reader proved",
-      accepted.status === 200 && String(accepted.headers["content-type"] ?? "").startsWith("image/svg+xml"),
-      `${accepted.status} ${String(accepted.headers["content-type"] ?? "")}`,
-    );
-    const cases = [
-      ["a nested file that exists on disk", "/brand/mediation/notes.txt"],
-      ["a flat file whose type is not artwork", "/brand/wo-f6-notes.txt"],
-      ["a name that is not there", "/brand/wo-f6-absent.svg"],
-      ["the namespace itself", "/brand"],
-    ];
-    for (const [label, path] of cases) {
-      const refused = await rawGet(port, path);
-      // The property is what matters, and it is the one the static pipeline broke: the fixture's bytes are never delivered.
+  const fixtures = [
+    ["a nested file that exists on disk and carries valid artwork", "mediation/mark.svg"],
+    ["a flat file whose type is not artwork", "wo-f6-notes.txt"],
+    ["an upper-case name carrying valid artwork", "WO-F6-UPPER.svg"],
+    ["a name that is not there", "wo-f6-absent.svg"],
+  ];
+  const accepted = await rawGet(port, "/brand/uno-logo.svg");
+  check(
+    "BRAND_NAMESPACE the admitted mark is served as the type the reader proved",
+    accepted.status === 200 && String(accepted.headers["content-type"] ?? "").startsWith("image/svg+xml"),
+    `${accepted.status} ${String(accepted.headers["content-type"] ?? "")}`,
+  );
+
+  for (const [label, name] of fixtures) {
+    for (const prefix of ["/brand/", "/api/brand/"]) {
+      const first = await rawGet(port, `${prefix}${name}`);
+      // Where the namespace or the platform redirects, the *final* response is what a caller receives.
+      const location = first.headers.location;
+      const final =
+        first.status >= 300 && first.status < 400 && typeof location === "string" ? await rawGet(port, location) : first;
       check(
-        `BRAND_NAMESPACE ${label} is never served from the public directory`,
-        !refused.text.includes("not artwork"),
-        `${refused.status} / ${String(refused.text).length} bytes`,
+        `BRAND_NAMESPACE ${label} at ${prefix} never delivers the fixture bytes`,
+        !String(final.text).includes("not artwork") && !String(final.text).includes('viewBox="0 0 4 4"'),
+        `${first.status}->${final.status} / ${String(final.text).length} bytes`,
       );
       check(
-        `BRAND_NAMESPACE ${label} answers a refusal rather than a document`,
-        refused.status === 404 || refused.status === 308,
-        String(refused.status),
+        `BRAND_NAMESPACE ${label} at ${prefix} answers a refusal rather than a document`,
+        final.status === 404,
+        String(final.status),
       );
     }
-  } finally {
-    rmSync(nested, { recursive: true, force: true });
-    rmSync(flat, { force: true });
+  }
+
+  // The namespace root itself, in both spellings, and the direct API prefix: never a listing, never a file. The platform
+  // normalises a trailing slash with a 308 first, so the *final* response is what is measured — the same rule as a fixture.
+  for (const path of ["/brand", "/brand/", "/api/brand/"]) {
+    const first = await rawGet(port, path);
+    const location = first.headers.location;
+    const final =
+      first.status >= 300 && first.status < 400 && typeof location === "string" ? await rawGet(port, location) : first;
+    check(
+      `BRAND_NAMESPACE ${path} answers a refusal rather than a listing`,
+      final.status === 404 && !String(final.text).includes('viewBox="0 0 4 4"'),
+      `${first.status}->${final.status}`,
+    );
   }
 }
 
@@ -1054,6 +1102,9 @@ async function main() {
 
   let server = null;
   try {
+    // `IC3.2`: the out-of-policy branding fixtures exist **before** the process starts, so the refusal is measured on a tree the
+    // build and the server actually discovered rather than on files dropped in afterwards.
+    restores.push(...installBrandOutOfPolicy());
     server = await startServer(port);
 
     // 1. The committed starter, exactly as it ships.

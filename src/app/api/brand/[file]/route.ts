@@ -18,7 +18,7 @@
  * WHAT IT IS NOT. It does not publish anything, does not consult a Site, does not accept a path, and does not read outside `public/brand/`. A Site
  * still publishes a mark by *declaring* it; this route only decides whether the file a declaration names may be handed over.
  */
-import { readUnoBrandAsset } from "../../../../adapters/brand/uno-brand-asset";
+import { isUnoBrandFileName, readUnoBrandAsset } from "../../../../adapters/brand/uno-brand-asset";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -38,14 +38,16 @@ function absent(): Response {
 /**
  * Every branding byte a caller may receive.
  *
- * The parameters are awaited because Next 16 hands them over as a promise; the name is then the reader's business, not this route's, so a
- * traversal, a nested path, an unknown extension or a link is refused by the one place that already knows how.
- */
-export async function GET(
+ * `IC3.1`: the first decision is the **public admission policy**, asked here exactly as the responder asks it. A filename the
+ * public branding policy declares invalid — a nested path, a traversal, an upper-case or over-long name, an extension this
+ * product does not serve — is refused at this boundary. The reader then proves the bytes. This route therefore cannot admit a
+ * name the public policy refuses, whatever a caller reaches it through: the rewrite from `/brand/**`, or the direct address.
+ */export async function GET(
   _request: Request,
   context: { readonly params: Promise<{ readonly file: string }> },
 ): Promise<Response> {
   const { file } = await context.params;
+  if (!isUnoBrandFileName(file)) return absent();
   const asset = readUnoBrandAsset(process.cwd(), file);
   if (asset === null) return absent();
   return new Response(new Uint8Array(asset.bytes), {

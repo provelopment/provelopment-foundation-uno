@@ -80,6 +80,21 @@ export function hashList(entries) {
   return createHash("sha256").update(entries.map(([path, digest]) => `${digest}  ${path}`).join("\n")).digest("hex");
 }
 
+/**
+ * The working tree's uncommitted changes, as git reports them.
+ *
+ * `RR4-04`/`IC4.2`: a payload is labelled with `git rev-parse HEAD`, so a tree carrying local edits would be stamped with a commit it
+ * does **not** contain. Those bytes are legitimate engineering work, but they are a *development fixture*, never the candidate. This
+ * is the measurement that separates the two, and the caller decides whether to refuse (`requireClean`) or to label the result.
+ */
+function workingTreeChanges() {
+  const output = execFileSync("git", ["status", "--porcelain=v1", "--untracked-files=normal"], { cwd: ROOT, encoding: "utf8" });
+  return output
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+}
+
 /** The production runtime dependencies, read from disk so no network is needed. */
 function runtimeDependencies() {
   const manifest = JSON.parse(readFileSync(resolve(ROOT, "package.json"), "utf8"));
@@ -123,16 +138,20 @@ function writeNotice(target) {
     "",
     "## Operator documentation",
     "",
-    "`OPERATIONS.md` is the operator's guide. The distribution carries the installer it documents — `scripts/install-release.mjs` — so an",
-    "adopter needs no source checkout. From the directory that holds this release:",
+    "`OPERATIONS.md` is the operator's guide. The distribution carries the installer it documents — `scripts/install-release.mjs`,",
+    "inside the release directory itself — so an adopter needs no source checkout. Every command below is relative to **the",
+    "directory that holds this release**, which is the operator's working directory (`RR4-01`):",
     "",
     "```sh",
-    "node scripts/install-release.mjs verify   ./provelopment-foundation-uno-<version>",
-    "node scripts/install-release.mjs install  ./provelopment-foundation-uno-<version> ./site",
-    "node scripts/install-release.mjs upgrade  ./provelopment-foundation-uno-<version> ./site",
-    "node scripts/install-release.mjs rollback ./site",
+    "node ./provelopment-foundation-uno-<version>/scripts/install-release.mjs verify   ./provelopment-foundation-uno-<version>",
+    "node ./provelopment-foundation-uno-<version>/scripts/install-release.mjs install  ./provelopment-foundation-uno-<version> ./site",
     "node ./site/start.mjs",
+    "node ./provelopment-foundation-uno-<next>/scripts/install-release.mjs upgrade     ./provelopment-foundation-uno-<next> ./site",
+    "node ./provelopment-foundation-uno-<version>/scripts/install-release.mjs rollback ./site",
     "```",
+    "",
+    "The installer lives *inside* each release, so it is named by its path within the release and never as `scripts/…`. The",
+    "installation directory states the same commands for itself in `installation.json`, where they are relative to the installation.",
     "",
     "The manifest and the recorded digest make this release self-consistent; they do not authenticate it. Compare `SHA256SUMS` with the",
     "value the publisher gave you by another channel before installing.",
@@ -152,7 +171,7 @@ function writeNotice(target) {
 }
 
 /** The version, commit and digest facts an operator records and re-verifies. */
-function releaseFacts(files, digest) {
+function releaseFacts(files, digest, identityKind) {
   // `CR4`: the exact source commit is required. A release is identified by the commit that produced it, so a tree that cannot state one —
   // an exported copy, a dirty directory outside git — is refused rather than labelled "uncommitted" and shipped as if it were identifiable.
   const commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).trim();
@@ -163,6 +182,7 @@ function releaseFacts(files, digest) {
   const engines = manifest.engines ?? {};
   return {
     record: 1,
+    identity: identityKind,
     name: manifest.name,
     version: manifest.version,
     commit,
@@ -176,14 +196,51 @@ function releaseFacts(files, digest) {
     notes: [
       "MANIFEST.sha256 plus this digest make the release self-consistent: the files are the files it describes.",
       "They do not authenticate it. Compare SHA256SUMS (or the archive checksum) with the value the publisher gave you by another channel.",
-      "Verify with: node scripts/install-release.mjs verify <release dir>. Never edit a release directory in place.",
+      `Verify from the directory that holds this release: node ./${manifest.name}-${manifest.version}/scripts/install-release.mjs verify ./${manifest.name}-${manifest.version}`,
+      "Never edit a release directory in place.",
     ],
   };
+}
+
+/**
+ * The identity a publisher states **outside** the payload: the expected source commit, payload digest and metadata digest.
+ *
+ * `RR4-04`: the digest inside a release cannot be its own trust anchor — whoever rewrites a file can rewrite the digest. This file is
+ * the value that travels by another channel, so an adopter can compare what they received against what they were told to expect. It is
+ * written beside the release, never inside it, so it is not covered by the manifest and cannot be regenerated from the payload alone.
+ * Writing it is not a signature and is not authentication; it is the expected value the operator was given.
+ */
+export function writeExpectedIdentity(target, facts, metadataDigest) {
+  const lines = [
+    "# Foundation Uno — expected release identity",
+    "#",
+    "# The publisher states these values by a channel other than the distributed payload. An adopter verifies the payload against",
+    "# this file with:  node <release>/scripts/install-release.mjs verify <release> --expect EXPECTED.sha256",
+    "# This binds the expected commit, payload and metadata. It is an expected-value record, not a signature.",
+    "format 1",
+    `name ${facts.name}`,
+    `version ${facts.version}`,
+    `identity ${facts.identity}`,
+    `commit ${facts.commit}`,
+    `payload ${facts.digest}`,
+    `metadata ${metadataDigest}`,
+    `files ${facts.files}`,
+  ];
+  writeFileSync(target, `${lines.join("\n")}\n`, "utf8");
 }
 
 /** Assemble one release directory, then its archive and digests. */
 export function packageRelease(options = {}) {
   const outputRoot = resolve(ROOT, options.outputRoot ?? "release");
+  // `IC4.2`: the candidate is the committed source. A tree with local edits still packages — that is ordinary engineering — but it
+  // packages as a **fixture**, and `requireClean` turns the same measurement into a refusal for the release path.
+  const changes = workingTreeChanges();
+  const identityKind = changes.length === 0 ? "candidate" : "fixture";
+  if (options.requireClean === true && identityKind !== "candidate") {
+    throw new Error(
+      `package-release: refusing to label uncommitted bytes as the candidate; commit or discard first (${changes.length} change(s): ${changes[0]})`,
+    );
+  }
   const files = [...new Set(INCLUDE.flatMap((entry) => collect(entry)))].sort();
   const manifest = JSON.parse(readFileSync(resolve(ROOT, "package.json"), "utf8"));
   const releaseDir = join(outputRoot, `${manifest.name}-${manifest.version}`);
@@ -205,8 +262,11 @@ export function packageRelease(options = {}) {
     `${entries.map(([path, hash]) => `${hash}  ${path}`).join("\n")}\n`,
     "utf8",
   );
-  const facts = releaseFacts(shipped, digest);
-  writeFileSync(join(releaseDir, "RELEASE.json"), `${JSON.stringify(facts, null, 2)}\n`, "utf8");
+  const facts = releaseFacts(shipped, digest, identityKind);
+  const factsBytes = `${JSON.stringify(facts, null, 2)}\n`;
+  writeFileSync(join(releaseDir, "RELEASE.json"), factsBytes, "utf8");
+  // The metadata identity is the digest of the shipped `RELEASE.json` bytes: an adopter recomputes it from the file they received.
+  const metadataDigest = createHash("sha256").update(factsBytes).digest("hex");
 
   // The archive is a convenience: the digests are the identity, and they are computed from the directory it packages.
   const archive = join(outputRoot, `foundation-uno-${manifest.version}.tar.gz`);
@@ -221,13 +281,15 @@ export function packageRelease(options = {}) {
   } catch {
     archived = false;
   }
-  const sums = [`${digest}  RELEASE-DIGEST`];
+  const sums = [`${digest}  RELEASE-DIGEST`, `${metadataDigest}  RELEASE-METADATA`];
   if (archived) {
     sums.push(`${createHash("sha256").update(readFileSync(archive)).digest("hex")}  ${relative(outputRoot, archive).replaceAll("\\", "/")}`);
   }
   writeFileSync(join(outputRoot, "SHA256SUMS"), `${sums.join("\n")}\n`, "utf8");
+  // The expected identity travels beside the payload, so the value an adopter compares against is not one the payload can restate.
+  writeExpectedIdentity(join(outputRoot, "EXPECTED.sha256"), facts, metadataDigest);
 
-  return { releaseDir, archive: archived ? archive : null, digest, files: shipped.length, facts };
+  return { releaseDir, archive: archived ? archive : null, digest, metadataDigest, identityKind, files: shipped.length, facts };
 }
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === resolve(ROOT, "scripts/package-release.mjs")) {

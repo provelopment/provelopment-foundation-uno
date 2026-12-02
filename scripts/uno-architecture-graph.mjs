@@ -21,7 +21,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { isServerOnlyPackageSpecifier } from "./uno-server-only-specifiers.mjs";
+import { isNodeBuiltinSpecifier, isServerOnlyPackageSpecifier } from "./uno-server-only-specifiers.mjs";
 
 /** Every layer, and the layers each one may import. `pkg:` and `node:` specifiers are governed separately. */
 export const UNO_ARCH_LAYERS = Object.freeze({
@@ -52,17 +52,14 @@ export const PURE_LAYERS = Object.freeze(["core", "connect", "application"]);
 const FRAMEWORK_SPECIFIERS = Object.freeze(["next", "react", "react-dom"]);
 
 /**
- * Every Node builtin, by bare name.
+ * Every Node builtin, by whichever spelling carries it.
  *
- * `node:fs` and `fs` are one module. Recognising only the prefixed spelling reported an unprefixed builtin as an ordinary
- * package, so a pure layer could reach the filesystem and still be told it was clean (`R-A2 residual`).
+ * `node:fs` and `fs` are one module, and the set of builtins belongs to the runtime, not to this file. Recognising only
+ * the prefixed spelling reported an unprefixed builtin as an ordinary package, and a hand-maintained list of bare names
+ * omitted prefixed-only entries such as `node:test` (`R-A2 residual`, `A-01`). The shared classifier asks the runtime.
  */
-const NODE_BUILTIN_NAMES = new Set([
-  "assert", "async_hooks", "buffer", "child_process", "cluster", "console", "crypto", "dgram", "diagnostics_channel",
-  "dns", "events", "fs", "http", "http2", "https", "inspector", "module", "net", "os", "path", "perf_hooks", "process",
-  "punycode", "querystring", "readline", "repl", "stream", "string_decoder", "timers", "tls", "trace_events", "tty",
-  "url", "util", "v8", "vm", "wasi", "worker_threads", "zlib",
-]);
+export { isNodeBuiltinSpecifier };
+
 
 /** The one root file that may speak to the framework: the responder. */
 const ROOT_FRAMEWORK_ENTRY = "src/proxy.ts";
@@ -97,8 +94,9 @@ export function specifiersOf(text) {
  */
 export function resolveSpecifier(fromRel, spec, known) {
   if (spec.startsWith("node:")) return { kind: "node", target: spec };
-  // The unprefixed spelling is the same module, so it is the same edge kind.
-  if (NODE_BUILTIN_NAMES.has(spec.split("/")[0])) return { kind: "node", target: spec };
+  // The unprefixed spelling is the same module, so it is the same edge kind. The runtime decides what is builtin, so a
+  // prefix-only entry (`node:test`) or a subpath (`fs/promises`) is classified by the same call.
+  if (isNodeBuiltinSpecifier(spec)) return { kind: "node", target: spec };
   if (!spec.startsWith(".") && !spec.startsWith("@/")) return { kind: "pkg", target: spec };
   const base = spec.startsWith("@/") ? resolve("src", spec.slice(2)) : resolve(dirname(fromRel), spec);
   for (const candidate of [base, `${base}.ts`, `${base}.tsx`, `${base}.d.ts`, join(base, "index.ts"), join(base, "index.tsx")]) {

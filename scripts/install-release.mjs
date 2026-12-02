@@ -54,6 +54,9 @@ export const INSTALL_RECORD_VERSION = 1;
 /** The completion record a prepared release carries. Its presence, and nothing else, makes a release eligible. */
 export const RELEASE_COMPLETION_FILE = ".uno-complete";
 
+/** The keys an expected-identity record may state (`RR4-04`), and every one it must state. */
+const EXPECTED_KEYS = Object.freeze(["format", "name", "version", "identity", "commit", "payload", "metadata", "files"]);
+
 
 /**
  * The adopter-owned authorities an upgrade carries forward.
@@ -134,6 +137,8 @@ function readManifest(releaseDir) {
 function factsIssue(facts, entryCount, digest) {
   if (facts === null || typeof facts !== "object" || Array.isArray(facts)) return "install:facts-malformed";
   if (facts.record !== INSTALL_RECORD_VERSION) return "install:facts-record-unsupported";
+  // `IC4.2`: the payload says which kind of identity it carries, and an absent or unknown kind is not a candidate.
+  if (facts.identity !== "candidate" && facts.identity !== "fixture") return "install:facts-identity-invalid";
   if (typeof facts.name !== "string" || !NAME.test(facts.name)) return "install:facts-name-invalid";
   if (typeof facts.version !== "string" || !VERSION.test(facts.version)) return "install:facts-version-invalid";
   if (typeof facts.commit !== "string" || !COMMIT.test(facts.commit)) return "install:facts-commit-invalid";
@@ -152,8 +157,67 @@ function factsIssue(facts, entryCount, digest) {
   return null;
 }
 
+/**
+ * The expected identity a publisher stated by another channel, parsed into a map, or a named refusal (`RR4-04`).
+ *
+ * Every line is `key value`; `#` starts a comment. A value that is missing, unknown or ill-formed is refused rather than ignored,
+ * because silently skipping the one line that mattered is how an expected-identity check becomes decorative.
+ */
+function readExpected(path) {
+  let text;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch {
+    return { ok: false, reason: "install:expect-missing" };
+  }
+  const values = new Map();
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    if (line === "" || line.startsWith("#")) continue;
+    const [key, value, ...rest] = line.split(/\s+/u);
+    if (key === undefined || value === undefined || rest.length > 0) return { ok: false, reason: "install:expect-malformed" };
+    if (!EXPECTED_KEYS.includes(key)) return { ok: false, reason: `install:expect-unknown-key:${key}` };
+    if (values.has(key)) return { ok: false, reason: `install:expect-duplicate-key:${key}` };
+    values.set(key, value);
+  }
+  for (const key of EXPECTED_KEYS) {
+    if (key !== "identity" && !values.has(key)) return { ok: false, reason: `install:expect-incomplete:${key}` };
+  }
+  if (values.get("format") !== "1") return { ok: false, reason: "install:expect-format-unsupported" };
+  return { ok: true, values };
+}
+
+/**
+ * Compare a verified payload against the expected identity, refusing with the **field** that disagreed.
+ *
+ * This is the only place a received release is compared with something it could not have written itself. It is an expected-value
+ * comparison, not a signature: it proves the payload is the one the publisher described, and nothing about who that publisher is.
+ */
+function expectedIssue(expectation, facts, metadataDigest) {
+  const pairs = [
+    ["name", facts.name],
+    ["version", facts.version],
+    ["commit", facts.commit],
+    ["payload", facts.digest],
+    ["metadata", metadataDigest],
+    ["files", String(facts.files)],
+  ];
+  for (const [key, actual] of pairs) {
+    const expected = expectation.values.get(key);
+    if (expected !== undefined && expected !== actual) return `install:expect-mismatch:${key}:expected=${expected}:actual=${actual}`;
+  }
+  return null;
+}
+
+/** The digest of the shipped `RELEASE.json` bytes, which is the metadata identity an operator compares. */
+function metadataDigestOf(releaseDir) {
+  const path = join(releaseDir, "RELEASE.json");
+  if (!existsSync(path)) return null;
+  return createHash("sha256").update(readFileSync(path)).digest("hex");
+}
+
 /** Verify every file, the tree digest and the recorded facts, before anything is written. */
-export function verifyRelease(releaseDir) {
+export function verifyRelease(releaseDir, options = {}) {
   const manifest = readManifest(releaseDir);
   if (!manifest.ok) return manifest;
   const { entries, listed } = manifest;
@@ -186,7 +250,14 @@ export function verifyRelease(releaseDir) {
   }
   const issue = factsIssue(facts, entries.length, digest);
   if (issue !== null) return { ok: false, reason: issue };
-  return { ok: true, digest, facts };
+  const metadataDigest = metadataDigestOf(releaseDir);
+  if (options.expect !== undefined) {
+    const expectation = readExpected(resolve(options.expect));
+    if (!expectation.ok) return expectation;
+    const mismatch = expectedIssue(expectation, facts, metadataDigest);
+    if (mismatch !== null) return { ok: false, reason: mismatch };
+  }
+  return { ok: true, digest, metadataDigest, identity: facts.identity ?? null, facts };
 }
 
 
@@ -296,6 +367,10 @@ function writeLauncher(root) {
  * so a reader sees either the old record or the new one and never something in between.
  */
 function writeRecord(root, active, identity, preserved, mode, previous) {
+  // `RR4-01`/`IC4.2`: the recorded command must be one an operator can actually run here, and it must answer the question this
+  // object can answer. `verify` is a *payload* identity and needs `MANIFEST.sha256`, which an installation deliberately does not
+  // carry; `status` is the *installed* identity and reads the record plus the completion record. Two identities, two commands.
+  const release = relative(root, active).replaceAll("\\", "/");
   const record = {
     record: INSTALL_RECORD_VERSION,
     name: identity.name,
@@ -308,7 +383,8 @@ function writeRecord(root, active, identity, preserved, mode, previous) {
     preserved,
     activatedAt: new Date().toISOString(),
     start: "node start.mjs",
-    verify: "node scripts/install-release.mjs verify <release dir>",
+    status: `node ${release}/scripts/install-release.mjs status .`,
+    verifyPayload: "node <release>/scripts/install-release.mjs verify <release>",
   };
   const target = join(root, "installation.json");
   const temporary = `${target}.${process.pid}.tmp`;
@@ -362,6 +438,11 @@ function isFilesystemRoot(path) {
 export function installRelease({ releaseDir, target, mode = "fresh" }) {
   const verified = verifyRelease(releaseDir);
   if (!verified.ok) return { ok: false, reason: verified.reason };
+  // `IC4.2`: a fixture payload is a development artefact built from uncommitted bytes, labelled with a commit it does not contain.
+  // It is self-consistent and it is not the candidate, so it is never installed. Only a release packaged from the committed source is.
+  if (verified.identity !== "candidate") {
+    return { ok: false, reason: `install:release-not-a-candidate:${String(verified.identity)}` };
+  }
 
   const root = resolve(target);
   if (isFilesystemRoot(root)) return { ok: false, reason: "install:target-is-filesystem-root" };
@@ -473,13 +554,52 @@ export function rollbackRelease({ target }) {
   return { ok: true, restored: previous.path, kept: current, record };
 }
 
+/**
+ * The **installed** identity of one installation, or a named refusal (`IC4.2`).
+ *
+ * WHY THIS IS NOT `verify`. There are two identities, and conflating them is what made the recorded command impossible. `verify`
+ * answers about a **distributed payload**: every file `MANIFEST.sha256` names is present with its recorded digest, and nothing else
+ * is there. An **installed generation** is not that object — installation deliberately does not carry `MANIFEST.sha256`, and after a
+ * build it contains `node_modules` and `.next`, which no payload manifest names. A record that told an operator to `verify` the
+ * installed release was therefore documenting a command that could only ever answer `install:manifest-missing`.
+ *
+ * What an installed generation *does* have is a completion record naming its own version, commit and payload digest, reached through
+ * the installation record. This answers from that pair, and it says plainly which of the two conditions failed.
+ */
+export function statusDirectory(root) {
+  const directory = resolve(root);
+  let record;
+  try {
+    record = JSON.parse(readFileSync(join(directory, "installation.json"), "utf8"));
+  } catch {
+    return { ok: false, reason: "status:record-missing" };
+  }
+  if (typeof record.active !== "string" || record.active.length === 0) return { ok: false, reason: "status:no-active" };
+  if (!isInside(resolve(record.active), directory)) return { ok: false, reason: "status:active-not-confined" };
+  if (activeRelease(directory) === null) return { ok: false, reason: "status:active-incomplete" };
+  const completion = readCompletion(resolve(record.active));
+  return {
+    ok: true,
+    name: record.name,
+    version: record.version,
+    commit: record.commit,
+    digest: record.digest,
+    mode: record.mode,
+    active: record.active,
+    previous: record.previous ?? null,
+    completedAt: completion?.completedAt ?? null,
+    preserved: completion?.preserved ?? [],
+  };
+}
+
 /** The operator usage text, printed for an unknown or incomplete command. */
 const USAGE = [
   "usage:",
-  "  node scripts/install-release.mjs verify   <release dir>",
-  "  node scripts/install-release.mjs install  <release dir> <installation dir> [fresh|upgrade]",
-  "  node scripts/install-release.mjs upgrade  <release dir> <installation dir>",
-  "  node scripts/install-release.mjs rollback <installation dir>",
+  "  node <release>/scripts/install-release.mjs verify   <release dir>",
+  "  node <release>/scripts/install-release.mjs install  <release dir> <installation dir> [fresh|upgrade]",
+  "  node <release>/scripts/install-release.mjs upgrade  <release dir> <installation dir>",
+  "  node <release>/scripts/install-release.mjs rollback <installation dir>",
+  "  node <release>/scripts/install-release.mjs status   <installation dir>",
 ].join("\n");
 
 /** Print one result as JSON and translate it into an exit status. */
@@ -500,9 +620,14 @@ function main(argv) {
   const [command, ...rest] = argv;
   switch (command) {
     case "verify": {
-      const [releaseDir] = rest;
-      if (releaseDir === undefined) return usage();
-      return emit(verifyRelease(resolve(releaseDir)));
+      // `verify <release dir> [--expect <expected identity file>]` — the flag is what turns a self-consistent payload into a
+      // payload compared against a value the publisher stated by another channel.
+      const expectAt = rest.indexOf("--expect");
+      const expect = expectAt === -1 ? undefined : rest[expectAt + 1];
+      const positional = rest.filter((_value, index) => expectAt === -1 || (index !== expectAt && index !== expectAt + 1));
+      const [releaseDir] = positional;
+      if (releaseDir === undefined || (expectAt !== -1 && expect === undefined)) return usage();
+      return emit(verifyRelease(resolve(releaseDir), expect === undefined ? {} : { expect }));
     }
     case "install":
     case "upgrade": {
@@ -521,6 +646,11 @@ function main(argv) {
       const [target] = rest;
       if (target === undefined) return usage();
       return emit(rollbackRelease({ target: resolve(target) }));
+    }
+    case "status": {
+      const [target] = rest;
+      if (target === undefined) return usage();
+      return emit(statusDirectory(resolve(target)));
     }
     default:
       return usage();

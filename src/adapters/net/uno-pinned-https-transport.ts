@@ -81,7 +81,16 @@ function isLoopback(address: string): boolean {
 }
 
 /** Read at most the declared number of bytes from a response, and say whether the response actually ended. */
-function readBounded(response: IncomingMessage): Promise<{ readonly bodyBytes: number; readonly complete: boolean }> {
+/**
+ * Read the answer body, bounded, and report both its size and whether it completed.
+ *
+ * `onProgress` receives the running total as it arrives, which is what lets an exchange interrupted **after** its headers still
+ * report the status it received and the bytes that did arrive (`IC3.4`).
+ */
+function readBounded(
+  response: IncomingMessage,
+  onProgress: (bytes: number) => void = () => undefined,
+): Promise<{ readonly bodyBytes: number; readonly complete: boolean }> {
   return new Promise((resolve) => {
     let total = 0;
     let settled = false;
@@ -92,6 +101,7 @@ function readBounded(response: IncomingMessage): Promise<{ readonly bodyBytes: n
     };
     response.on("data", (chunk: Buffer) => {
       total += chunk.length;
+      onProgress(total);
       if (total > UNO_PINNED_HTTPS_LIMITS.responseBytes) {
         response.destroy();
         finish(false);
@@ -215,6 +225,11 @@ export function createUnoPinnedTransport(options: {
       };
       let socket: UnoPinnedSocket | null = null;
       /**
+       * What is known about the answer so far (`IC3.4`): the status once headers arrive, and the bytes that have arrived. It is
+       * the record every post-header settlement reads, so no competing handler can replace a received answer with "error".
+       */
+      const received: { status: number | null; bytes: number } = { status: null, bytes: 0 };
+      /**
        * The one way this exchange ends. Every outcome releases the deadline timer, the socket listeners and the socket itself, and
        * then reports — so a refused, answered, truncated or timed-out exchange leaves nothing behind to run later, and nothing
        * that could keep a process alive.
@@ -262,10 +277,22 @@ export function createUnoPinnedTransport(options: {
         },
         (response) => {
           const status = response.statusCode ?? 0;
-          void readBounded(response).then(({ bodyBytes, complete }) => {
+          // `IC3.4`: ONE authoritative settlement after the headers arrive.
+          //
+          // WHAT WAS WRONG. Two handlers competed for the same exchange. The body reader resolved `{kind: "response", status,
+          // complete}` while a second `response.on("error")` resolved `{kind: "error"}`, so a peer that sent headers and then
+          // dropped the connection was reported as a plain error — the known status and the bytes that *did* arrive were
+          // discarded, and a caller could not tell "refused with 403 and a truncated body" from "never answered".
+          //
+          // THE RULE. Before headers, an error or a timeout is its own closed outcome. After headers, there is exactly one
+          // settlement: the body reader reports the status, the byte count and whether the body completed. Nothing else may
+          // overwrite it, because the response *was* received — what is uncertain is only how much of it arrived.
+          received.status = status;
+          void readBounded(response, (bytes) => {
+            received.bytes = bytes;
+          }).then(({ bodyBytes, complete }) => {
             finish({ kind: "response", status, bodyBytes, complete });
           });
-          response.on("error", () => finish({ kind: "error" }));
         },
       );
       outgoing = call;
@@ -285,7 +312,15 @@ export function createUnoPinnedTransport(options: {
         opened?.once("timeout", () => finish({ kind: "timeout" }));
       });
 
-      call.on("error", () => finish({ kind: "error" }));
+      call.on("error", () => {
+        // `IC3.4`: after headers the answer is known, so an interruption is an **incomplete response**, not a plain error. The
+        // body reader usually settles this first; this is the backstop for the paths it cannot see.
+        if (received.status !== null) {
+          finish({ kind: "response", status: received.status, bodyBytes: received.bytes, complete: false });
+          return;
+        }
+        finish({ kind: "error" });
+      });
       call.end(init.body);
     });
   };

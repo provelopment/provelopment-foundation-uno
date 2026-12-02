@@ -12,6 +12,7 @@ import { join } from "node:path";
 import test from "node:test";
 
 import {
+  discoverConfigurationReaders,
   loadPrivateConfiguration,
   operatorDestinations,
   privateAddresses,
@@ -207,5 +208,54 @@ test("the authority names are read from the modules that read them, and an unrea
   }
   // Nothing to read means the gate cannot know what to look for, so it refuses rather than passing over an empty list.
   assert.equal(privateAuthorityNames(join(tmpdir(), "uno-absent-root-0000")), null);
+});
+
+// `IC2.1`: the reader inventory is discovered, so a reader nobody listed is still classified. These are the two authorities
+// the hand-written list never named.
+test("the applicable readers are discovered from the tree rather than listed", () => {
+  const byReader = discoverConfigurationReaders(process.cwd());
+  assert.ok(byReader !== null);
+  assert.ok(byReader.get("src/adapters/mail/uno-mail-transport-selection.ts").includes("UNO_CONTACT_TRANSPORT"));
+  assert.ok(byReader.get("src/core/contact/uno-contact-protection.ts").includes("UNO_CONTACT_ABUSE_PROTECTION"));
+  // The table itself is not a reader, and prose about a retired variable is not a read.
+  assert.equal(byReader.has("src/core/contact/uno-private-configuration.ts"), false);
+});
+
+// `IC2.2` / `IC2.3`: the bare provider name is refused with nothing configured, and an environment-name-shaped credential
+// is still redacted.
+test("the bare provider name is refused and a name-shaped credential stays redacted", () => {
+  const { file, dir } = bundle('var n = "RESEND_API_KEY";');
+  try {
+    assert.deepEqual(
+      scanBundles([file], [], [], [], ENTRIES.map((entry) => entry.name)).map((finding) => finding.rule),
+      ["uno-env-name"],
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  const shaped = "UNO_ROTATE_ME_2026";
+  const { secrets } = privateAuthoritiesFromEnvironment({ UNO_CONTACT_WEBHOOK_TOKEN: shaped }, [
+    "UNO_CONTACT_WEBHOOK_TOKEN",
+  ], ENTRIES);
+  const { file: chunk, dir: chunkDir } = bundle(`var t = "${shaped}";`);
+  try {
+    const findings = scanBundles([chunk], [], [], secrets, ENTRIES.map((entry) => entry.name));
+    assert.deepEqual(findings.map((finding) => finding.rule).sort(), ["configured-secret", "uno-env-name"]);
+    assert.ok(!JSON.stringify(findings).includes(shaped), "the value must never be quoted by either rule");
+  } finally {
+    rmSync(chunkDir, { recursive: true, force: true });
+  }
+});
+
+// `IC2.1`: absence of an optional entry in the OFF state is legitimate; absence of a name its own selector requires is not.
+test("a missing required authority is distinguishable from a legitimate optional absence", () => {
+  const names = ENTRIES.map((entry) => entry.name);
+  const off = privateAuthoritiesFromEnvironment({}, names, ENTRIES);
+  assert.equal(off.required.length, 0);
+  assert.equal(off.absent.length, ENTRIES.length);
+  const resend = privateAuthoritiesFromEnvironment({ UNO_CONTACT_TRANSPORT: "resend" }, names, ENTRIES);
+  assert.deepEqual(resend.required.map((entry) => entry.name), ["RESEND_API_KEY"]);
+  const webhook = privateAuthoritiesFromEnvironment({ UNO_CONTACT_TRANSPORT: "webhook" }, names, ENTRIES);
+  assert.ok(webhook.required.some((entry) => entry.name === "UNO_CONTACT_WEBHOOK_URL"));
 });
 

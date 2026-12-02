@@ -26,13 +26,18 @@ product's back. The installer creates real directories; a link in the path is a 
 
 1. Obtain the release: `foundation-uno-<version>.tar.gz`, or its unpacked directory, together with `SHA256SUMS`.
 2. Verify it before installing (section 6).
-3. Install into an empty target directory. **Run this from the directory that holds the release, not from a source checkout**: the
-   installer ships inside the release as `scripts/install-release.mjs`, so the directory you were handed is enough.
+3. Install into an empty target directory. **Run every command from the directory that holds the release, not from a source
+   checkout.** That directory is the one working directory for the whole procedure: the installer ships *inside* the release as
+   `<release>/scripts/install-release.mjs`, so it is named by its path within the release and never as a bare `scripts/…`.
 
    ```bash
-   node scripts/install-release.mjs verify  ./provelopment-foundation-uno-<version>
-   node scripts/install-release.mjs install ./provelopment-foundation-uno-<version> ./site
+   node ./provelopment-foundation-uno-<version>/scripts/install-release.mjs verify  ./provelopment-foundation-uno-<version>
+   node ./provelopment-foundation-uno-<version>/scripts/install-release.mjs install ./provelopment-foundation-uno-<version> ./site
+   node ./site/start.mjs
    ```
+
+   The same three forms work on Windows PowerShell: the paths are relative and forward slashes are accepted, so nothing depends on
+   a POSIX shell. The installation records both commands for itself in `installation.json`, where they are relative to `./site`.
 
 4. Configure the origin the installation answers on, by editing `deployment/uno.config.json` inside the **active release**:
 
@@ -185,18 +190,22 @@ one of them is off unless you set it.
 
 
 ```bash
-node scripts/install-release.mjs upgrade ./provelopment-foundation-uno-<next-version> ./site
+node ./provelopment-foundation-uno-<next-version>/scripts/install-release.mjs upgrade ./provelopment-foundation-uno-<next-version> ./site
 ```
 
-An upgrade materialises the new release at its own path, installs dependencies, builds it, copies the adopter-owned authorities forward
+The upgrade command runs from the same working directory as the install, and names the installer of the **new** release — the one
+that is being prepared. An upgrade materialises the new release at its own path, installs dependencies, builds it, copies the adopter-owned authorities forward
 (authored Pages and their media under `deployment/efs/content` and `deployment/efs/capsule`, adopter brand content under
 `deployment/content/assets` and `public/brand`, the dictionaries under `deployment/i18n`, the EFS manifest, the address map, the
 presentation and the action/place declarations), and only then replaces `installation.json` to name it — in one atomic rename, so the
 launcher sees either the old active release or the new one. The previous release stays on disk, so rollback is a record change:
 
 ```bash
-node scripts/install-release.mjs rollback ./site
+node ./provelopment-foundation-uno-<any-version>/scripts/install-release.mjs rollback ./site
 ```
+
+Rollback needs *an* installer, because the installer travels inside each release rather than inside the installation; any extracted
+release of this product on the machine will do, and the command above names the one already unpacked.
 
 Rollback points `installation.json` back at the most recent other **complete** release — one that carries its own completion record with
 its digest, version and commit — and leaves the replaced release in place for inspection. A directory left behind by an interrupted
@@ -208,7 +217,7 @@ Every release carries `MANIFEST.sha256` (one line per file) and `RELEASE.json` (
 Node and pnpm floors the release expects, file count and tree digest). Verify before installing and after transferring:
 
 ```bash
-node scripts/install-release.mjs verify ./provelopment-foundation-uno-<version>
+node ./provelopment-foundation-uno-<version>/scripts/install-release.mjs verify ./provelopment-foundation-uno-<version>
 ```
 
 The command prints the verified identity and exits non-zero on any refusal. The equivalent by hand:
@@ -282,6 +291,14 @@ leaves the server. To enable it, set server-only environment variables:
 | `UNO_CONTACT_WEBHOOK_HOSTS` | comma-separated allowlist; the destination host must match an entry or a subdomain of one |
 | `UNO_CONTACT_WEBHOOK_TOKEN` | optional bearer token sent to that endpoint |
 | `UNO_CONTACT_RECIPIENT`, `UNO_CONTACT_SENDER`, `UNO_CONTACT_SENDER_DOMAINS`, `UNO_CONTACT_REPLY_TO` | the private delivery policy: the only authority for the envelope, re-confirmed by both transmitting adapters immediately before transmission |
+| `UNO_CONTACT_MAX_IN_FLIGHT` | bounded integer: the ceiling on concurrent work for the two POST endpoints in **one process**. Absent means the declared default. It bounds buffered bodies and held sockets; it is not a substitute for platform rate limiting |
+| `UNO_TRUST_FORWARDED_HEADERS` | `1` trusts the platform's forwarded headers so the caller identity is the real client instead of the platform's proxy. Set it only behind a platform that overwrites that header itself; absent everywhere else, because a forwarded header a client can choose is a caller identity a client can choose |
+
+Every name above is classified in `src/core/contact/uno-private-configuration.ts` — the one machine-readable statement of what each
+name *means*, which decides whether its value can ever become a client-bundle needle. A control value (a selector, a flag, a
+timeout, a concurrency ceiling) is never a needle; a recipient, a sender, a whole destination, a host allowlist entry, an opaque
+token or the provider key always is. `node scripts/verify-bundle-privacy.mjs --self-test` proves that classification, and the
+gate refuses a reader that names an unclassified variable in either direction.
 
 The Resend adapter and the complete private-delivery runbook (selection, protection eligibility, form enablement, the private
 policy, account security, subdomain, SPF/DKIM/DMARC, key creation and storage, environment separation, the versioned webhook

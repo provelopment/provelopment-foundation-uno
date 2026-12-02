@@ -267,7 +267,9 @@ adds the state section only.
 The packaged release is self-contained: it carries `LICENSE`, `NOTICE.md`, `README.md`, `OPERATIONS.md`, this guide, the
 architecture documents, the configuration example and everything the runtime reads.
 
-- **Install.** Unpack the release, verify `MANIFEST.sha256` against the recorded digest, then run `scripts/install-release.mjs`.
+- **Install.** Unpack the release, verify `MANIFEST.sha256` against the recorded digest, then run the installer that travels inside
+  the release (`<release>/scripts/install-release.mjs`), from the directory that holds it. `OPERATIONS.md` §2 and §5 give the
+  literal commands and the one working directory they are relative to.
   A release directory is never edited in place.
 - **Upgrade.** Install the next release beside the current one and let the launcher point at it; the previous release remains for
   rollback. Your environment, your Pages and your private policy are yours and are not part of a release.

@@ -261,9 +261,42 @@ function declaredPages(target) {
  * adopter's visitors exercise it. The demonstration root, the discovery surfaces, the three starter Pages, navigation, canonical
  * metadata, owned-media refusal, a genuine 404, an undeclared authority, and both OFF defaults are all asserted from real HTTP.
  */
+/**
+ * Run a **recorded** operator command line literally, from one working directory.
+ *
+ * `RR4-01`: the installation record and the guide both name a command an operator types. Asserting only that the string contains
+ * `install-release.mjs` let a command with the wrong working directory pass, because the installer ships *inside a release* and is
+ * not on the installation's `scripts/` path. This runs the recorded line with `node` and the recorded arguments, so a command that
+ * does not resolve from where it says to stand is a failure here rather than a surprise for the adopter.
+ */
+function runRecordedCommand(line, cwd) {
+  const parts = line.trim().split(/\s+/u);
+  if (parts[0] !== "node" || parts.length < 2) {
+    return { code: null, parsed: null, output: `not a node command: ${line}` };
+  }
+  return runCli(parts[1], parts.slice(2), cwd);
+}
+
 async function assertInstallation(report, target, label, expectedDigest) {
   const installed = JSON.parse(readFileSync(join(target, "installation.json"), "utf8"));
   report.check(`${label} the installation records the artifact digest`, installed.digest === expectedDigest, installed.digest);
+
+  // The recorded commands are executed, from the installation directory, exactly as written. `start` is proven by the server started
+  // below; `status` is proven here, because it is the command an operator runs a year later when something looks wrong.
+  report.check(
+    `${label} the installation records a self-contained start command`,
+    typeof installed.start === "string" && installed.start === "node start.mjs",
+    String(installed.start),
+  );
+  const recordedStatus = runRecordedCommand(String(installed.status ?? ""), resolve(target));
+  report.check(
+    `${label} the recorded status command runs from the installation directory`,
+    recordedStatus.code === 0 &&
+      recordedStatus.parsed?.ok === true &&
+      recordedStatus.parsed?.digest === expectedDigest &&
+      recordedStatus.parsed?.active === installed.active,
+    `${recordedStatus.code} ${recordedStatus.parsed?.reason ?? ""} ${recordedStatus.output}`.slice(0, 400),
+  );
 
   const release = resolve(String(installed.active ?? ""));
   report.check(`${label} the installed record names its active release`, release.length > 0 && existsSync(join(release, ".next/BUILD_ID")), release);
@@ -393,6 +426,91 @@ async function assertInstallation(report, target, label, expectedDigest) {
   }
 }
 
+/**
+ * The release identity contract (`IC4.2`/`RR4-04`).
+ *
+ * Three claims are proven here, and they are different claims. The payload is **self-consistent**; the expected identity binds the
+ * commit, payload and metadata from *outside* the payload; and a payload that is not the committed candidate is **refused for
+ * installation**. The last one is what stops development fixtures from being installed as releases.
+ */
+function assertReleaseIdentity(report, packaged, sandbox) {
+  const root = dirname(packaged.releaseDir);
+  report.check("U06_IDENTITY the packaged artefact is the committed candidate", packaged.identityKind === "candidate", packaged.identityKind);
+  const expectedPath = join(root, "EXPECTED.sha256");
+  report.check("U06_IDENTITY the expected identity is published beside the payload, not inside it", existsSync(expectedPath) && !existsSync(join(packaged.releaseDir, "EXPECTED.sha256")));
+  const expected = readFileSync(expectedPath, "utf8");
+  report.check(
+    "U06_IDENTITY the expected identity binds the commit, the payload and the metadata",
+    new RegExp(`^commit ${packaged.facts.commit}$`, "mu").test(expected) &&
+      new RegExp(`^payload ${packaged.digest}$`, "mu").test(expected) &&
+      new RegExp(`^metadata ${packaged.metadataDigest}$`, "mu").test(expected),
+    expected.slice(0, 200),
+  );
+  report.check(
+    "U06_IDENTITY the record states the identity form rather than claiming authentication",
+    expected.includes("not a signature") && !/authenticat/iu.test(expected.split("\n").filter((line) => !line.startsWith("#")).join(" ")),
+  );
+
+  const installer = join(packaged.releaseDir, "scripts/install-release.mjs");
+  const accepted = runCli(installer, ["verify", packaged.releaseDir, "--expect", expectedPath], sandbox);
+  report.check(
+    "U06_IDENTITY the payload verifies against the expected identity it was handed",
+    accepted.code === 0 && accepted.parsed?.ok === true && accepted.parsed?.metadataDigest === packaged.metadataDigest,
+    `${accepted.code} ${accepted.parsed?.reason ?? ""}`,
+  );
+
+  // --- negative controls: each must refuse with its own reason, not merely exit non-zero --------------------------------
+  const wrong = join(sandbox, "EXPECTED-wrong.sha256");
+  writeFileSync(wrong, expected.replace(/^payload .*$/mu, `payload ${"0".repeat(64)}`), "utf8");
+  const payloadMismatch = runCli(installer, ["verify", packaged.releaseDir, "--expect", wrong], sandbox);
+  report.check(
+    "U06_IDENTITY a wrong expected payload is refused naming the field",
+    payloadMismatch.code === 1 && String(payloadMismatch.parsed?.reason).startsWith("install:expect-mismatch:payload:"),
+    String(payloadMismatch.parsed?.reason),
+  );
+  const wrongCommit = join(sandbox, "EXPECTED-commit.sha256");
+  writeFileSync(wrongCommit, expected.replace(/^commit .*$/mu, `commit ${"1".repeat(40)}`), "utf8");
+  const commitMismatch = runCli(installer, ["verify", packaged.releaseDir, "--expect", wrongCommit], sandbox);
+  report.check(
+    "U06_IDENTITY a wrong expected commit is refused naming the field",
+    commitMismatch.code === 1 && String(commitMismatch.parsed?.reason).startsWith("install:expect-mismatch:commit:"),
+    String(commitMismatch.parsed?.reason),
+  );
+  const wrongMetadata = join(sandbox, "EXPECTED-metadata.sha256");
+  writeFileSync(wrongMetadata, expected.replace(/^metadata .*$/mu, `metadata ${"2".repeat(64)}`), "utf8");
+  const metadataMismatch = runCli(installer, ["verify", packaged.releaseDir, "--expect", wrongMetadata], sandbox);
+  report.check(
+    "U06_IDENTITY a wrong expected metadata digest is refused naming the field",
+    metadataMismatch.code === 1 && String(metadataMismatch.parsed?.reason).startsWith("install:expect-mismatch:metadata:"),
+    String(metadataMismatch.parsed?.reason),
+  );
+  const missing = runCli(installer, ["verify", packaged.releaseDir, "--expect", join(sandbox, "absent.sha256")], sandbox);
+  report.check(
+    "U06_IDENTITY an absent expected identity is refused rather than ignored",
+    missing.code === 1 && missing.parsed?.reason === "install:expect-missing",
+    String(missing.parsed?.reason),
+  );
+
+  // A fixture is self-consistent but is not the candidate. `RELEASE.json` sits outside the manifest, so relabelling it produces a
+  // payload that still verifies while no longer being installable — exactly the artefact this control must catch.
+  const fixture = join(sandbox, "fixture-release");
+  cpSync(packaged.releaseDir, fixture, { recursive: true });
+  const fixtureFacts = JSON.parse(readFileSync(join(fixture, "RELEASE.json"), "utf8"));
+  writeFileSync(join(fixture, "RELEASE.json"), `${JSON.stringify({ ...fixtureFacts, identity: "fixture" }, null, 2)}\n`, "utf8");
+  const fixtureVerify = runCli(join(fixture, "scripts/install-release.mjs"), ["verify", fixture], sandbox);
+  const fixtureInstall = runCli(join(fixture, "scripts/install-release.mjs"), ["install", fixture, join(sandbox, "fixture-site")], sandbox);
+  report.check(
+    "U06_IDENTITY a fixture payload is self-consistent yet refused for installation",
+    fixtureVerify.parsed?.ok === true && fixtureInstall.code === 1 && fixtureInstall.parsed?.reason === "install:release-not-a-candidate:fixture",
+    `${fixtureVerify.parsed?.ok} ${fixtureInstall.parsed?.reason}`,
+  );
+  report.check(
+    "U06_IDENTITY the refused fixture wrote nothing",
+    !existsSync(join(sandbox, "fixture-site")),
+    join(sandbox, "fixture-site"),
+  );
+}
+
 /** Assert the notices, the recorded facts and the absence of workspace material in one release. */
 function assertReleaseContents(report, releaseDir) {
   for (const required of ["LICENSE", "NOTICE.md", "README.md", "OPERATIONS.md", "RELEASE.json", "MANIFEST.sha256", "package.json", "pnpm-lock.yaml"]) {
@@ -400,11 +518,30 @@ function assertReleaseContents(report, releaseDir) {
   }
   const notice = readFileSync(join(releaseDir, "NOTICE.md"), "utf8");
   report.check("U06_RELEASE the notice names runtime dependencies with their licences", /next/u.test(notice) && /MIT/u.test(notice));
+  // `RR4-01`: the notice is the operator's first instruction, so its commands must be executable from the directory it names. The
+  // installer ships inside the release, so a bare `node scripts/install-release.mjs` can only be right in a source checkout.
+  const releaseName = /"name"\s*:\s*"([^"]+)"/u.exec(readFileSync(join(releaseDir, "package.json"), "utf8"))?.[1] ?? "";
+  const releaseVersion = JSON.parse(readFileSync(join(releaseDir, "package.json"), "utf8")).version;
+  const releaseDirectoryName = `${releaseName}-${releaseVersion}`;
+  report.check(
+    "U06_RELEASE the notice states commands relative to the directory that holds the release",
+    // The notice is an operator-facing template, so its release directory is the documented placeholder `<version>` form; what
+    // must hold is that the installer is named *inside* that directory and never as a bare `scripts/…` path.
+    /node \.\/provelopment-foundation-uno-<version>\/scripts\/install-release\.mjs verify/u.test(notice) &&
+      !/node scripts\/install-release\.mjs/u.test(notice),
+    notice.slice(notice.indexOf("Operator documentation"), notice.indexOf("Operator documentation") + 260),
+  );
+  const facts = JSON.parse(readFileSync(join(releaseDir, "RELEASE.json"), "utf8"));
+  // The recorded hint is verified by the same rule the notice is: it names a command an operator will type.
+  report.check(
+    "U06_RELEASE the recorded verification hint can be executed as written",
+    facts.notes.some((note) => note.includes(`./${releaseDirectoryName}/scripts/install-release.mjs verify`)),
+    facts.notes.join(" | ").slice(0, 300),
+  );
   report.check(
   "U06_RELEASE the notice records the Owner-owned Connect incorporation",
   notice.includes("Owner-owned Connect module") && notice.includes("Apache-2.0") && notice.includes("PROVENANCE.md"),
 );
-  const facts = JSON.parse(readFileSync(join(releaseDir, "RELEASE.json"), "utf8"));
   report.check("U06_RELEASE the release records its version, commit and digest", /^[0-9a-f]{64}$/u.test(facts.digest) && typeof facts.commit === "string");
   for (const forbidden of ["node_modules", ".next", ".git", ".temp", "tests", ".github"]) {
     report.check(`U06_RELEASE ships no ${forbidden}`, existsSync(join(releaseDir, forbidden)) === false, forbidden);
@@ -550,8 +687,9 @@ export async function main() {
   mkdirSync(artifactRoot, { recursive: true });
 
   // --- 1. Package, transfer, and verify ------------------------------------------------------------------------------------
-  const packaged = packageRelease({ outputRoot: artifactRoot });
+  const packaged = packageRelease({ outputRoot: artifactRoot, requireClean: true });
   assertReleaseContents(report, packaged.releaseDir);
+  assertReleaseIdentity(report, packaged, sandbox);
   const transferred = join(sandbox, "transferred");
   mkdirSync(transferred, { recursive: true });
   cpSync(packaged.releaseDir, join(transferred, "release"), { recursive: true });
@@ -607,8 +745,17 @@ export async function main() {
     await assertInstallation(report, cleanA, "U06_CLEAN_A", packaged.digest);
     const installation = JSON.parse(readFileSync(join(cleanA, "installation.json"), "utf8"));
     report.check(
-      "U06_CLEAN_A the installation records how to start and verify it",
-      installation.start.includes("start.mjs") && /install-release\.mjs verify/u.test(installation.verify),
+      "U06_CLEAN_A the installation records how to start, report and verify it",
+      installation.start === "node start.mjs" &&
+        /\/scripts\/install-release\.mjs status \.$/u.test(String(installation.status)) &&
+        /\/scripts\/install-release\.mjs verify <release>$/u.test(String(installation.verifyPayload)),
+    );
+    // `RR4-01` regression guard: the recorded installed-identity command must name the installer **inside the release** and stand
+    // in the installation directory. A bare `scripts/…` names a directory an installation does not have.
+    report.check(
+      "U06_CLEAN_A the recorded status command names the installer inside the release",
+      /^node releases\/\S+\/scripts\/install-release\.mjs status \.$/u.test(String(installation.status)),
+      String(installation.status),
     );
     report.check(
       "U06_CLEAN_A the installation carries the authored starter Pages",
@@ -873,7 +1020,7 @@ export async function main() {
   }
 
   // --- 7. The distribution is reproducible from the same inputs ------------------------------------------------------------
-  const repackaged = packageRelease({ outputRoot: join(sandbox, "artifact-again") });
+  const repackaged = packageRelease({ outputRoot: join(sandbox, "artifact-again"), requireClean: true });
   report.check("U06_REPRODUCIBLE the same tree packages to the same digest", repackaged.digest === packaged.digest, repackaged.digest);
 
   for (const name of report.passes) console.log(`  PASS  ${name}`);

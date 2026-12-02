@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { isServerOnlyPackageSpecifier } from "./uno-server-only-specifiers.mjs";
+import { isNodeBuiltinSpecifier, isServerOnlyPackageSpecifier } from "./uno-server-only-specifiers.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -76,60 +76,16 @@ function sourceFiles(root) {
 }
 
 /**
- * Node's own modules, by bare name.
+ * Node's own modules, whichever spelling carries them.
  *
  * A builtin can be written `node:fs` **or** plain `fs`, and the two are the same module. Recognising only the prefixed
  * form let a framework-free-core file reach the filesystem with `import { readFileSync } from "fs"` and be classified as
- * a harmless bare specifier — the hole `R-A2` closes. The set is deliberately the whole stable surface rather than the
- * handful this tree uses today, so a future import cannot slip past a list that was only ever as long as the past.
+ * a harmless bare specifier — the hole `R-A2` closes. The *set* of builtins, however, belongs to the runtime: a
+ * hand-maintained list of bare names omitted the prefixed-only entries (`node:test`, `node:sqlite`), the deprecated ones
+ * (`domain`) and every valid subpath classification (`assert/strict`, `node:test/reporters`), so this scanner now asks
+ * the same shared classifier the architecture graph asks (`A-01`). One authority, two scanners, no drift.
  */
-const NODE_BUILTINS = new Set([
-  "assert",
-  "async_hooks",
-  "buffer",
-  "child_process",
-  "cluster",
-  "console",
-  "crypto",
-  "dgram",
-  "diagnostics_channel",
-  "dns",
-  "events",
-  "fs",
-  "http",
-  "http2",
-  "https",
-  "inspector",
-  "module",
-  "net",
-  "os",
-  "path",
-  "perf_hooks",
-  "process",
-  "punycode",
-  "querystring",
-  "readline",
-  "repl",
-  "stream",
-  "string_decoder",
-  "timers",
-  "tls",
-  "trace_events",
-  "tty",
-  "url",
-  "util",
-  "v8",
-  "vm",
-  "wasi",
-  "worker_threads",
-  "zlib",
-]);
-
-/** True for `node:fs`, `fs` and `node:fs/promises` alike: the prefixed and bare spellings are one module. */
-function isNodeBuiltin(specifier) {
-  const bare = specifier.startsWith("node:") ? specifier.slice(5) : specifier;
-  return NODE_BUILTINS.has(bare.split("/")[0]);
-}
+const isNodeBuiltin = isNodeBuiltinSpecifier;
 
 /** Every specifier one file references, whichever syntax family carried it. */
 function specifiersOf(rawSource) {
@@ -339,6 +295,27 @@ function selfTest() {
       "src/app/safe-client.ts",
       '"use client";\nimport { hopSafe } from "../components/hop-safe";\nexport const sc = hopSafe;\n',
     );
+    // `A-01`: the runtime, not a hand-written list, decides what is a builtin. Each probe below was invisible to the
+    // previous bare-name inventory: `domain` (deprecated but still builtin), `node:test` (prefixed-only), and the valid
+    // subpath spellings `assert/strict` and `node:test/reporters`. A pure layer must refuse all four.
+    write("src/core/ports/domain-builtin.ts", 'import { create } from "domain";\nexport const dom = create;\n');
+    write("src/core/ports/test-builtin.ts", 'import { test } from "node:test";\nexport const t = test;\n');
+    write("src/core/ports/subpath-builtin.ts", 'import { strict } from "assert/strict";\nexport const s = strict;\n');
+    write(
+      "src/components/hop-test-reporter.ts",
+      'import { spec } from "node:test/reporters";\nexport const rep = spec;\n',
+    );
+    write(
+      "src/app/transitive-test-reporter.ts",
+      '"use client";\nimport { rep } from "../components/hop-test-reporter";\nexport const tr = rep;\n',
+    );
+    // Negative controls: a near miss stays an ordinary browser-safe package, so recognising builtins does not start
+    // refusing legitimate client dependencies. `test` unprefixed and `test/reporters` are not builtins in Node.
+    write("src/components/hop-near-miss.ts", 'import x from "test/reporters";\nexport const near = x;\n');
+    write(
+      "src/app/safe-near-miss.ts",
+      '"use client";\nimport { near } from "../components/hop-near-miss";\nexport const sn = near;\n',
+    );
     write("src/components/hop.ts", 'import { z } from "../config/probe";\nexport const hop = z;\n');
     write("src/app/transitive.ts", '"use client";\nimport { hop } from "../components/hop";\nexport const t = hop;\n');
 
@@ -391,6 +368,25 @@ function selfTest() {
     );
     // A browser-safe intermediate reached in exactly the same way must produce no finding at all.
     const safeClient = violations.some((violation) => violation.path === "src/app/safe-client.ts");
+    // `A-01`: the four spellings a hand-maintained bare-name list missed, each asserted on its own file so a classifier
+    // that regressed to a partial inventory fails here rather than passing a smaller check.
+    const domainBuiltin = violations.some(
+      (violation) => violation.path === "src/core/ports/domain-builtin.ts" && violation.kind === "core-framework",
+    );
+    const testBuiltin = violations.some(
+      (violation) => violation.path === "src/core/ports/test-builtin.ts" && violation.kind === "core-framework",
+    );
+    const subpathBuiltin = violations.some(
+      (violation) => violation.path === "src/core/ports/subpath-builtin.ts" && violation.kind === "core-framework",
+    );
+    const transitiveTestReporter = violations.some(
+      (violation) =>
+        violation.path === "src/app/transitive-test-reporter.ts" &&
+        violation.kind === "client-server" &&
+        String(violation.detail).includes("node:test/reporters"),
+    );
+    // The negative control: a package whose name merely resembles a builtin subpath stays browser-safe.
+    const nearMiss = violations.some((violation) => violation.path === "src/app/safe-near-miss.ts");
     if (
       !bareBuiltin ||
       !multiline ||
@@ -400,17 +396,24 @@ function selfTest() {
       !transitiveNode ||
       !transitiveBare ||
       !transitiveServerOnly ||
-      safeClient
+      safeClient ||
+      !domainBuiltin ||
+      !testBuiltin ||
+      !subpathBuiltin ||
+      !transitiveTestReporter ||
+      nearMiss
     ) {
       console.error(
         `boundary self-test: bare-builtin=${bareBuiltin} multiline=${multiline} commented-out-edge=${commented} ` +
           `aliased-multiline=${aliased} transitive-client-server=${transitive} transitive-node=${transitiveNode} ` +
-          `transitive-bare-builtin=${transitiveBare} transitive-server-only=${transitiveServerOnly} safe-client=${safeClient}`,
+          `transitive-bare-builtin=${transitiveBare} transitive-server-only=${transitiveServerOnly} safe-client=${safeClient} ` +
+          `domain=${domainBuiltin} node-test=${testBuiltin} assert-strict=${subpathBuiltin} ` +
+          `transitive-test-reporters=${transitiveTestReporter} safe-near-miss=${nearMiss}`,
       );
       return 1;
     }
     console.log(
-      `boundary self-test: ${violations.length} injected violations across ${expected.length} kinds were reported; bare builtin, multiline and aliased imports were classified, the three server terminals were found through a permitted intermediate, a commented-out import was not, and a browser-safe intermediate stayed silent`,
+      `boundary self-test: ${violations.length} injected violations across ${expected.length} kinds were reported; bare, deprecated, prefixed-only and subpath builtins were classified, the three server terminals were found through a permitted intermediate, a commented-out import was not, a browser-safe intermediate and a builtin-shaped package both stayed silent`,
     );
     return 0;
   } finally {
