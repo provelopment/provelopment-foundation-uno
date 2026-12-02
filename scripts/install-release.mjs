@@ -55,6 +55,15 @@ export const INSTALL_RECORD_VERSION = 1;
 /** The completion record a prepared release carries. Its presence, and nothing else, makes a release eligible. */
 export const RELEASE_COMPLETION_FILE = ".uno-complete";
 
+/**
+ * The checkpoint a preparation writes before it mutates a generation (`IC5.1`).
+ *
+ * It distinguishes "this release was being prepared and stopped" from "this release was never prepared", which a missing completion record
+ * cannot: both look like an absent file. Its presence makes the generation ineligible, so an interrupted run cannot be activated or rolled
+ * back into by accident, and it is removed only after the completion record has been written.
+ */
+export const PREPARING_FILE = ".uno-preparing";
+
 /** The keys an expected-identity record may state (`RR4-04`), and every one it must state. */
 const EXPECTED_KEYS = Object.freeze(["format", "name", "version", "identity", "commit", "payload", "metadata", "files"]);
 
@@ -422,10 +431,14 @@ function writeCompletion(releasePath, facts, digest, mode, preserved) {
     name: facts.name,
     version: facts.version,
     commit: facts.commit,
+    // `IC5.1`: two identities. `digest` is the **distributed payload** this generation was prepared from; `zones` is what the *prepared
+    // installation* actually contains after the adopter's state was carried in. They are deliberately different, and a generation whose
+    // zones do not match what was adopted is not the generation the operator was promised.
     digest,
     toolchain: { node: facts.toolchain.node, pnpm: facts.toolchain.pnpm },
     mode,
     preserved,
+    zones: zoneState(releasePath),
     completedAt: new Date().toISOString(),
   };
   writeFileSync(join(releasePath, RELEASE_COMPLETION_FILE), `${JSON.stringify(record, null, 2)}\n`, "utf8");
@@ -446,6 +459,16 @@ export function readCompletion(releasePath) {
     if (typeof record.version !== "string" || !VERSION.test(record.version)) return null;
     if (typeof record.commit !== "string" || !COMMIT.test(record.commit)) return null;
     if (typeof record.digest !== "string" || !DIGEST.test(record.digest)) return null;
+    // `IC5.1`: the prepared-installation identity is part of eligibility. A generation that cannot state what adopter state it contains is
+    // not a completed installation, however healthy its build directory looks.
+    if (!Array.isArray(record.zones)) return null;
+    for (const zone of record.zones) {
+      if (zone === null || typeof zone !== "object") return null;
+      if (!ADOPTER_PATHS.includes(zone.path)) return null;
+      if (zone.digest !== null && (typeof zone.digest !== "string" || !DIGEST.test(zone.digest))) return null;
+    }
+    // An unfinished preparation says so, and a marker that survives means the run stopped mid-write.
+    if (existsSync(join(releasePath, PREPARING_FILE))) return null;
     if (!existsSync(join(releasePath, ".next", "BUILD_ID"))) return null;
     return record;
   } catch {
@@ -453,12 +476,68 @@ export function readCompletion(releasePath) {
   }
 }
 
-/** Copy every adopter-owned authority from the live installation into the prepared release, and say which ones were found. */
-function preserve(releasePath, liveDir, preserved) {
+/**
+ * The content identity of one adopter-owned zone, or `null` when the zone is absent (`IC5.1`).
+ *
+ * `RR4-02`/`RR4-03`: the payload digest cannot stand in for this. A prepared installation contains adopter modifications, so its identity is
+ * not the distributed release's identity — the two must be separable or "the adopter's work is preserved" cannot be stated, only hoped for.
+ * The digest is over relative paths, kinds and contents (or link targets), so a deletion changes it: an overlay that silently restored an
+ * obsolete starter file would produce a different digest and be caught.
+ */
+export function zoneDigest(zonePath) {
+  if (!existsSync(zonePath)) return null;
+  const entries = [];
+  const walk = (dir, prefix) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true }).sort((left, right) => (left.name < right.name ? -1 : 1))) {
+      const relativePath = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
+      const absolute = join(dir, entry.name);
+      if (entry.isSymbolicLink()) {
+        entries.push(`${relativePath} link ${readlinkSync(absolute).replaceAll("\\", "/")}`);
+        continue;
+      }
+      if (entry.isDirectory()) {
+        entries.push(`${relativePath} dir`);
+        walk(absolute, relativePath);
+        continue;
+      }
+      entries.push(`${relativePath} file ${hash(absolute)}`);
+    }
+  };
+  if (lstatSync(zonePath).isFile()) return createHash("sha256").update(`file ${hash(zonePath)}`).digest("hex");
+  walk(zonePath, "");
+  return createHash("sha256").update(entries.join("\n")).digest("hex");
+}
+
+/** The recorded identity of every adopter-owned zone, absent zones included as `null`. */
+export function zoneState(root) {
+  return ADOPTER_PATHS.map((path) => ({ path, digest: zoneDigest(join(root, path)) }));
+}
+
+/**
+ * Carry the adopter's state into a prepared generation by **replacing** each zone, not by overlaying it (`RR4-02`/`RR4-03`).
+ *
+ * The old overlay copied each live zone on top of the payload's starter copy. That preserves modifications and additions, and it **cannot**
+ * express a deletion: a file the adopter removed is absent from the live zone, so nothing is copied over it, and the starter file the
+ * payload just laid down survives. The adopter's deliberate deletion is silently undone by the next upgrade.
+ *
+ * Replacement is the fix. For every zone the live installation has, the payload's copy is removed and the live one is copied in whole, so the
+ * prepared generation contains exactly what the adopter had. For a zone the live installation does *not* have — a supported declaration the
+ * adopter deliberately removed — the payload's copy is removed too and nothing is created. Starter content is for a **fresh** installation
+ * only (`IC5.2`).
+ */
+function adoptInto(releasePath, liveDir, preserved) {
   for (const path of ADOPTER_PATHS) {
     const from = join(liveDir, path);
+    const to = join(releasePath, path);
+    // Never copy a path onto itself: a reactivation of the active release would otherwise read and write one directory at once.
+    if (existsSync(to) && physicalPath(from) === physicalPath(to)) {
+      preserved.push(path);
+      continue;
+    }
+    rmSync(to, { recursive: true, force: true });
     if (!existsSync(from)) continue;
-    cpSync(from, join(releasePath, path), { recursive: true });
+    mkdirSync(dirname(to), { recursive: true });
+    cpSync(from, to, { recursive: true });
     preserved.push(path);
   }
 }
@@ -745,11 +824,15 @@ export function installRelease({ releaseDir, target, mode = "fresh", expect }) {
   if (!reusable) {
     rmSync(releasePath, { recursive: true, force: true });
     mkdirSync(releasePath, { recursive: true });
+    // `IC5.1`: the checkpoint goes down before the generation is mutated, so an interruption is distinguishable from "never started".
+    writeFileSync(join(releasePath, PREPARING_FILE), `${new Date().toISOString()} ${mode}\n`, "utf8");
     cpSync(releaseDir, releasePath, {
       recursive: true,
       filter: (source) => !source.endsWith("MANIFEST.sha256") && !source.endsWith("RELEASE.json"),
     });
-    if (previous !== null) preserve(releasePath, previous, preserved);
+    // Replacement, not overlay: a fresh installation keeps the payload's starter content, and any other installation contributes exactly
+    // the zones it has — including the zones it deliberately does not have.
+    if (previous !== null) adoptInto(releasePath, previous, preserved);
 
     // Dependencies come from the lockfile. The offline attempt is preferred and is what a machine with a populated store uses; a machine
     // without one falls back to the registry, and the record says which happened.
@@ -781,11 +864,19 @@ export function installRelease({ releaseDir, target, mode = "fresh", expect }) {
       return { ok: false, reason: "install:release-path-is-a-link" };
     }
     writeCompletion(releasePath, verified.facts, verified.digest, mode, preserved);
-  } else if (previous !== null) {
+    // The generation becomes eligible only now: the checkpoint is cleared after the completion record it guards is on disk.
+    rmSync(join(releasePath, PREPARING_FILE), { force: true });
+  } else if (previous !== null && physicalPath(previous) !== physicalPath(releasePath)) {
     // A completed release is being activated again (an upgrade back to a known release): the adopter's current work still moves forward into
-    // it, so re-activating an older release cannot silently restore a stale Page.
-    preserve(releasePath, previous, preserved);
+    // it, so re-activating an older release cannot silently restore a stale Page. It is *replaced* in place of an overlay for the same
+    // reason as above, and its completion record is rewritten because its adopter content has changed (`IC5.3` reports this as a rebuild).
+    adoptInto(releasePath, previous, preserved);
     writeCompletion(releasePath, verified.facts, verified.digest, mode, preserved);
+    rmSync(join(releasePath, PREPARING_FILE), { force: true });
+  } else if (previous !== null) {
+    // Same active release, asked for again. Nothing is copied, nothing is rebuilt and nothing is rewritten: the completed installation is
+    // already exactly what was requested, and a reactivation that mutated a known-good generation would be a defect, not an idempotency.
+    preserved.push(...ADOPTER_PATHS.filter((path) => existsSync(join(releasePath, path))));
   }
 
   // Activation is last, and it is one atomic record replacement. Everything above can fail without touching what is serving.
@@ -872,6 +963,9 @@ export function statusDirectory(root) {
     previous: record.previous ?? null,
     completedAt: completion?.completedAt ?? null,
     preserved: completion?.preserved ?? [],
+    // `IC5.1`: the installed status reports what the *prepared installation* contains, which is not the payload digest. An operator asking
+    // "is this what I installed?" needs this, and cannot derive it from the distributed identity.
+    zones: completion?.zones ?? [],
   };
 }
 
