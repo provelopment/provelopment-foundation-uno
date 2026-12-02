@@ -511,6 +511,151 @@ function assertReleaseIdentity(report, packaged, sandbox) {
   );
 }
 
+/**
+ * Rewrite a release into a fully **self-consistent** but semantically invalid one.
+ *
+ * This is what makes the `IC4.3` controls meaningful. A release whose `package.json` and `MANIFEST.sha256` disagree is caught by the
+ * manifest check long before the metadata contract is consulted, so it proves nothing about the contract. Restamping keeps every hash,
+ * the aggregate digest and the file count true, and leaves only the *meaning* wrong — which is exactly the class of defect the contract
+ * exists to refuse.
+ */
+function restampRelease(sourceDir, destDir, options = {}) {
+  rmSync(destDir, { recursive: true, force: true });
+  cpSync(sourceDir, destDir, { recursive: true });
+  const packagePath = join(destDir, "package.json");
+  if (options.rawPackage !== undefined) {
+    writeFileSync(packagePath, options.rawPackage, "utf8");
+  } else if (options.packageJson !== undefined) {
+    const manifest = JSON.parse(readFileSync(packagePath, "utf8"));
+    options.packageJson(manifest);
+    writeFileSync(packagePath, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
+  }
+  const manifestPath = join(destDir, "MANIFEST.sha256");
+  const entries = readFileSync(manifestPath, "utf8")
+    .split("\n")
+    .filter((line) => line.trim().length > 0)
+    .map((line) => {
+      const match = /^([0-9a-f]{64}) {2}(.+)$/u.exec(line);
+      if (match === null) throw new Error(`unreadable manifest line: ${line}`);
+      return [match[2], match[1]];
+    });
+  const updated = entries.map(([path, digest]) => [path, path === "package.json" ? digestOf(packagePath) : digest]);
+  const digest = hashList(updated);
+  writeFileSync(manifestPath, `${updated.map(([path, hash]) => `${hash}  ${path}`).join("\n")}\n`, "utf8");
+  const factsPath = join(destDir, "RELEASE.json");
+  const facts = JSON.parse(readFileSync(factsPath, "utf8"));
+  facts.digest = digest;
+  if (options.facts !== undefined) options.facts(facts);
+  writeFileSync(factsPath, `${JSON.stringify(facts, null, 2)}\n`, "utf8");
+  return { releaseDir: destDir, digest };
+}
+
+/**
+ * The package and toolchain contract (`IC4.3`).
+ *
+ * The positive claim is that a verified release's metadata describes the application that shipped beside it, and that its declared
+ * toolchain is both expressible and true here. Each negative claim restates one of those, and each must be refused for *its own*
+ * reason — a shared "invalid metadata" answer would not show that any particular field was ever read.
+ */
+function assertPackageContract(report, packaged, sandbox) {
+  const base = packaged.releaseDir;
+  const installer = join(base, "scripts/install-release.mjs");
+  const facts = JSON.parse(readFileSync(join(base, "RELEASE.json"), "utf8"));
+  const application = JSON.parse(readFileSync(join(base, "package.json"), "utf8"));
+  report.check(
+    "U06_CONTRACT the metadata names the application that ships with it",
+    facts.name === application.name && facts.version === application.version,
+    `${facts.name}@${facts.version} vs ${application.name}@${application.version}`,
+  );
+  report.check(
+    "U06_CONTRACT the declared toolchain is the shipped package contract",
+    facts.toolchain.node === String(application.engines?.node) && facts.toolchain.pnpm === String(application.packageManager),
+    JSON.stringify(facts.toolchain),
+  );
+  const accepted = runCli(installer, ["verify", base], sandbox);
+  report.check(
+    "U06_CONTRACT the declared toolchain is supported and satisfied by this runtime",
+    accepted.code === 0 && accepted.parsed?.ok === true,
+    String(accepted.parsed?.reason),
+  );
+
+  const cases = [
+    {
+      label: "U06_CONTRACT a name the shipped package does not carry is refused naming both values",
+      expected: "install:metadata-name-mismatch:package=not-this-package:facts=",
+      options: { packageJson: (manifest) => { manifest.name = "not-this-package"; } },
+    },
+    {
+      label: "U06_CONTRACT a version the shipped package does not carry is refused naming both values",
+      expected: "install:metadata-version-mismatch:package=9.9.9:facts=",
+      options: { packageJson: (manifest) => { manifest.version = "9.9.9"; } },
+    },
+    {
+      label: "U06_CONTRACT metadata claiming a Node requirement the package does not declare is refused",
+      expected: "install:metadata-toolchain-node-mismatch:package=",
+      options: { facts: (record) => { record.toolchain.node = ">=22"; } },
+    },
+    {
+      label: "U06_CONTRACT metadata claiming a pnpm line the package does not declare is refused",
+      expected: "install:metadata-toolchain-pnpm-mismatch:package=",
+      options: { facts: (record) => { record.toolchain.pnpm = "pnpm@10.0.0"; } },
+    },
+    {
+      label: "U06_CONTRACT an unsupported Node requirement form is refused rather than assumed satisfied",
+      expected: "install:toolchain-node-unsupported-range:latest",
+      options: {
+        packageJson: (manifest) => { manifest.engines = { node: "latest" }; },
+        facts: (record) => { record.toolchain.node = "latest"; },
+      },
+    },
+    {
+      label: "U06_CONTRACT a Node requirement this runtime does not satisfy is refused quoting both values",
+      expected: "install:toolchain-node-unsatisfied:required=>=99:actual=",
+      options: {
+        packageJson: (manifest) => { manifest.engines = { node: ">=99" }; },
+        facts: (record) => { record.toolchain.node = ">=99"; },
+      },
+    },
+    {
+      label: "U06_CONTRACT an unsupported pnpm line is refused naming the declaration",
+      expected: "install:toolchain-pnpm-unsupported:pnpm@7.0.0",
+      options: {
+        packageJson: (manifest) => { manifest.packageManager = "pnpm@7.0.0"; },
+        facts: (record) => { record.toolchain.pnpm = "pnpm@7.0.0"; },
+      },
+    },
+    {
+      label: "U06_CONTRACT unreadable release metadata is refused rather than guessed at",
+      expected: "install:metadata-package-malformed",
+      options: { rawPackage: "{\"name\":\n" },
+    },
+  ];
+
+  for (const [index, item] of cases.entries()) {
+    const rebuilt = restampRelease(base, join(sandbox, `contract-${index}`), item.options);
+    const result = runCli(join(rebuilt.releaseDir, "scripts/install-release.mjs"), ["verify", rebuilt.releaseDir], sandbox);
+    report.check(item.label, result.code === 1 && String(result.parsed?.reason).startsWith(item.expected), String(result.parsed?.reason));
+    report.check(
+      `U06_CONTRACT restamped case ${index} is still self-consistent on file content`,
+      rebuilt.digest !== packaged.digest,
+      rebuilt.digest,
+    );
+  }
+
+  // The expected identity is enforced wherever the verified identity is relied on, not only by `verify`.
+  const expected = join(dirname(base), "EXPECTED.sha256");
+  const wrong = join(sandbox, "EXPECTED-install.sha256");
+  writeFileSync(wrong, readFileSync(expected, "utf8").replace(/^payload .*$/mu, `payload ${"3".repeat(64)}`), "utf8");
+  const target = join(sandbox, "contract-install");
+  const refusedInstall = runCli(installer, ["install", base, target, "--expect", wrong], sandbox);
+  report.check(
+    "U06_CONTRACT an installation refuses a payload its expected identity does not describe",
+    refusedInstall.code === 1 && String(refusedInstall.parsed?.reason).startsWith("install:expect-mismatch:payload:"),
+    String(refusedInstall.parsed?.reason),
+  );
+  report.check("U06_CONTRACT the refused installation wrote nothing", !existsSync(target), target);
+}
+
 /** Assert the notices, the recorded facts and the absence of workspace material in one release. */
 function assertReleaseContents(report, releaseDir) {
   for (const required of ["LICENSE", "NOTICE.md", "README.md", "OPERATIONS.md", "RELEASE.json", "MANIFEST.sha256", "package.json", "pnpm-lock.yaml"]) {
@@ -690,6 +835,7 @@ export async function main() {
   const packaged = packageRelease({ outputRoot: artifactRoot, requireClean: true });
   assertReleaseContents(report, packaged.releaseDir);
   assertReleaseIdentity(report, packaged, sandbox);
+  assertPackageContract(report, packaged, sandbox);
   const transferred = join(sandbox, "transferred");
   mkdirSync(transferred, { recursive: true });
   cpSync(packaged.releaseDir, join(transferred, "release"), { recursive: true });

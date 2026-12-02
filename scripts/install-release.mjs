@@ -216,6 +216,111 @@ function metadataDigestOf(releaseDir) {
   return createHash("sha256").update(readFileSync(path)).digest("hex");
 }
 
+/**
+ * The Node requirement forms this release contract actually understands, and the pnpm major line it supports.
+ *
+ * `IC4.3`: a field holding a string is not a requirement anyone checked. These are the only forms the installer can evaluate, so any
+ * other declaration is refused as unsupported rather than silently treated as satisfied — the failure mode this replaces.
+ */
+const NODE_REQUIREMENT = /^(>=|\^|~)?(\d+)(?:\.(\d+|x|\*))?(?:\.(\d+|x|\*))?$/u;
+const SUPPORTED_PNPM_MAJOR = 9;
+
+/** Parse a supported Node requirement, or `null` when the form is not one this contract can evaluate. */
+function parseNodeRequirement(range) {
+  if (typeof range !== "string") return null;
+  const match = NODE_REQUIREMENT.exec(range.trim());
+  if (match === null) return null;
+  const [, op = "", major, minor, patch] = match;
+  const wild = (value) => value === undefined || value === "x" || value === "*";
+  // `26.x.5` states a wildcard above a component and is not a form this contract evaluates.
+  if (wild(minor) && !wild(patch)) return null;
+  return {
+    op,
+    major: Number(major),
+    minor: wild(minor) ? null : Number(minor),
+    patch: wild(patch) ? null : Number(patch),
+  };
+}
+
+/** True when a runtime version satisfies a parsed requirement. */
+function satisfiesNode(requirement, runtime) {
+  const compare = (left, right) =>
+    left.major !== right.major ? left.major - right.major : left.minor !== right.minor ? left.minor - right.minor : left.patch - right.patch;
+  const floor = { major: requirement.major, minor: requirement.minor ?? 0, patch: requirement.patch ?? 0 };
+  switch (requirement.op) {
+    case ">=":
+      return compare(runtime, floor) >= 0;
+    case "^":
+      return runtime.major === requirement.major && compare(runtime, floor) >= 0;
+    case "~":
+      return runtime.major === requirement.major && runtime.minor === floor.minor && compare(runtime, floor) >= 0;
+    default:
+      if (requirement.minor === null) return runtime.major === requirement.major;
+      if (requirement.patch === null) return runtime.major === requirement.major && runtime.minor === requirement.minor;
+      return compare(runtime, floor) === 0;
+  }
+}
+
+/** The running Node version, parsed. */
+function runtimeNode() {
+  const [major, minor, patch] = String(process.versions.node).split(".").map(Number);
+  return { major, minor, patch, text: String(process.versions.node) };
+}
+
+/**
+ * The declared toolchain, evaluated against this contract and the process that would do the work (`IC4.3`).
+ *
+ * Two questions are asked of each declaration, and they are different: is this a form the installer can evaluate, and is the evaluation
+ * true here? A release that declares `>=99` is well-formed and unusable; a release that declares `latest` is unusable because nobody can
+ * say. Both are refused, with the declaration quoted.
+ */
+function toolchainIssue(facts) {
+  const requirement = parseNodeRequirement(facts.toolchain.node);
+  if (requirement === null) return `install:toolchain-node-unsupported-range:${facts.toolchain.node}`;
+  const runtime = runtimeNode();
+  if (!satisfiesNode(requirement, runtime)) {
+    return `install:toolchain-node-unsatisfied:required=${facts.toolchain.node}:actual=${runtime.text}`;
+  }
+  const pnpm = /^pnpm@(\d+)\.(\d+)\.(\d+)$/u.exec(facts.toolchain.pnpm);
+  if (pnpm === null) return `install:toolchain-pnpm-unsupported:${facts.toolchain.pnpm}`;
+  if (Number(pnpm[1]) < SUPPORTED_PNPM_MAJOR) return `install:toolchain-pnpm-unsupported:${facts.toolchain.pnpm}`;
+  return null;
+}
+
+/**
+ * The release metadata against the application it actually ships (`IC4.3`).
+ *
+ * `RELEASE.json` is a claim *about* `package.json`. Both travel in the same payload, so neither is authority over the other — but if they
+ * disagree the payload does not describe one application, and an operator cannot tell which of the two the build would use. The
+ * comparison is therefore made here, on the shipped bytes, with both values named in the refusal.
+ */
+function metadataContractIssue(releaseDir, facts, listed) {
+  if (!listed.has("package.json")) return { reason: "install:metadata-package-not-in-manifest" };
+  const path = join(releaseDir, "package.json");
+  let manifest;
+  try {
+    manifest = JSON.parse(readFileSync(path, "utf8"));
+  } catch {
+    return { reason: "install:metadata-package-malformed" };
+  }
+  if (manifest === null || typeof manifest !== "object" || Array.isArray(manifest)) {
+    return { reason: "install:metadata-package-malformed" };
+  }
+  if (manifest.name !== facts.name) return { reason: `install:metadata-name-mismatch:package=${manifest.name}:facts=${facts.name}` };
+  if (manifest.version !== facts.version) {
+    return { reason: `install:metadata-version-mismatch:package=${manifest.version}:facts=${facts.version}` };
+  }
+  const declaredNode = String(manifest.engines?.node ?? "");
+  if (declaredNode !== facts.toolchain.node) {
+    return { reason: `install:metadata-toolchain-node-mismatch:package=${declaredNode}:facts=${facts.toolchain.node}` };
+  }
+  const declaredPnpm = String(manifest.packageManager ?? "");
+  if (declaredPnpm !== facts.toolchain.pnpm) {
+    return { reason: `install:metadata-toolchain-pnpm-mismatch:package=${declaredPnpm}:facts=${facts.toolchain.pnpm}` };
+  }
+  return { ok: true, manifest };
+}
+
 /** Verify every file, the tree digest and the recorded facts, before anything is written. */
 export function verifyRelease(releaseDir, options = {}) {
   const manifest = readManifest(releaseDir);
@@ -250,6 +355,12 @@ export function verifyRelease(releaseDir, options = {}) {
   }
   const issue = factsIssue(facts, entries.length, digest);
   if (issue !== null) return { ok: false, reason: issue };
+  // `IC4.3`: the metadata must describe the application that shipped beside it, and the toolchain must be one this contract can
+  // evaluate and that the working process actually satisfies.
+  const metadata = metadataContractIssue(releaseDir, facts, listed);
+  if (metadata.ok !== true) return { ok: false, reason: metadata.reason };
+  const toolchain = toolchainIssue(facts);
+  if (toolchain !== null) return { ok: false, reason: toolchain };
   const metadataDigest = metadataDigestOf(releaseDir);
   if (options.expect !== undefined) {
     const expectation = readExpected(resolve(options.expect));
@@ -436,7 +547,9 @@ function isFilesystemRoot(path) {
  * prepared from different bytes — is removed and prepared again. That is why a build marker alone cannot stand in for success.
  */
 export function installRelease({ releaseDir, target, mode = "fresh" }) {
-  const verified = verifyRelease(releaseDir);
+  // `IC4.2`/`IC4.3`: whenever an expected identity is supplied it is enforced *here*, before the first byte is written, so installation
+  // cannot proceed on a payload the operator's expected values do not describe.
+  const verified = verifyRelease(releaseDir, options.expect === undefined ? {} : { expect: options.expect });
   if (!verified.ok) return { ok: false, reason: verified.reason };
   // `IC4.2`: a fixture payload is a development artefact built from uncommitted bytes, labelled with a commit it does not contain.
   // It is self-consistent and it is not the candidate, so it is never installed. Only a release packaged from the committed source is.
@@ -631,13 +744,19 @@ function main(argv) {
     }
     case "install":
     case "upgrade": {
-      const [releaseDir, target, mode] = rest;
-      if (releaseDir === undefined || target === undefined) return usage();
+      // `[--expect <expected identity file>]` — when given, the expected identity is enforced during installation as well as during
+      // `verify`, so the payload cannot be installed on a record that does not describe it.
+      const expectAt = rest.indexOf("--expect");
+      const expect = expectAt === -1 ? undefined : rest[expectAt + 1];
+      const positional = rest.filter((_value, index) => expectAt === -1 || (index !== expectAt && index !== expectAt + 1));
+      const [releaseDir, target, mode] = positional;
+      if (releaseDir === undefined || target === undefined || (expectAt !== -1 && expect === undefined)) return usage();
       return emit(
         installRelease({
           releaseDir: resolve(releaseDir),
           target: resolve(target),
           mode: command === "upgrade" ? "upgrade" : (mode ?? "fresh"),
+          ...(expect === undefined ? {} : { expect: resolve(expect) }),
         }),
       );
     }
