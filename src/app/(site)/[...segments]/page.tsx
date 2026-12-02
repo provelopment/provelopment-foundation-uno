@@ -28,6 +28,7 @@ import { UnoSafeMarkdownPage, parseUnoSafeMarkdown } from '../../../components/u
 import { buildUnoPageMetadataView } from "../../../core/seo/uno-metadata";
 import { buildUnoStructuredData, serializeUnoJsonLd } from "../../../core/seo/uno-structured-data";
 import { readUnoServingSeoFacts } from "../../../config/uno-seo-facts";
+import { unoPreferenceHref } from "../../../config/uno-preference-href";
 import { readUnoServingDictionary } from "../../../config/uno-dictionaries";
 import { planUnoLanguageOptions } from "../../../application/plan-uno-language-options";
 import { resolveUnoLanguagePreference } from "../../../core/i18n/uno-language-preference";
@@ -229,10 +230,15 @@ async function renderPage(
   const routeSuffix = page.identity.routePath === "" ? "" : `/${page.identity.routePath}`;
   const languageChoiceHref = (localeTag: string) => `/uno-language/${localeTag.toLowerCase()}${routeSuffix}`;
 
-  // `F5`: and the address a width link points at. A Site that declares no width offers no width control, because there would be nothing to override.
+  // `F5`: the address a width link points at. A Site that declares no width offers no width control, because there would be nothing to override.
+  //
+  // `RR5-04`: the return path must be an address the preference **route** can resolve back to this Page. Each of those routes re-resolves the
+  // publication decision for the path it is given, and `/` is the demonstration rather than this Site's Home, so an empty route suffix made the
+  // Home Page's controls submit to `/uno-theme/<value>` and be refused. `unoPreferenceHref` carries the served pathname instead, and its own
+  // unit test holds the shape.
   const layoutHrefOf =
     navigation.status === 'planned' && navigation.plan.layout !== null
-      ? (layout: 'narrow' | 'wide') => `/uno-layout/${layout}${routeSuffix}`
+      ? (layout: 'narrow' | 'wide') => unoPreferenceHref('uno-layout', layout, page.identity.pathname)
       : null;
 
   let body: ReactNode;
@@ -302,7 +308,7 @@ async function renderPage(
   // A colour-scheme control exists only where the Site left the scheme to the visitor. A fixed scheme is stated by the document and needs no control.
   const themeHrefOf =
     navigation.status === 'planned' && navigation.plan.theme === 'auto'
-      ? (value: 'light' | 'dark' | 'auto') => `/uno-theme/${value}${routeSuffix}`
+      ? (value: 'light' | 'dark' | 'auto') => unoPreferenceHref('uno-theme', value, page.identity.pathname)
       : null;
 
   // `F3`: the SEO facts of this Page — Site title and per-locale description, the social image, and the publisher facts an owner granted to

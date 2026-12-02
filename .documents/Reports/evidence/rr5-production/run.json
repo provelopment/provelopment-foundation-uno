@@ -1,0 +1,2265 @@
+{
+  "purpose": "RR5 production evidence for the exact candidate",
+  "candidateCommit": "bc8049a3dea19dd560b08a3f13fb81b377d6a7be",
+  "base": "https://uno.provelopment.com",
+  "deploymentId": null,
+  "observation": {
+    "startedAtUtc": "2026-12-02T05:15:00.982Z",
+    "finishedAtUtc": "2026-12-02T05:15:53.641Z"
+  },
+  "browser": {
+    "name": "chromium",
+    "version": "159.0.8154.6"
+  },
+  "methods": {
+    "navigation": "Chromium, fresh context per surface, `waitUntil: load`, full-page screenshot after the page settled",
+    "performance": "Navigation Timing (responseStart, domContentLoadedEventEnd, loadEventEnd), Resource Timing count, paint entries when the browser produced them, CLS from a buffered PerformanceObserver",
+    "contrast": "computed color/background of each sample, WCAG relative-luminance ratio"
+  },
+  "surfaces": [
+    {
+      "path": "/en-001",
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "scheme": "light",
+      "screenshot": "en-001-320-light.png",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+      "title": "Foundation Uno",
+      "lang": "en-001",
+      "canonical": "https://uno.provelopment.com/en-001",
+      "robots": "index, follow",
+      "description": "A neutral sample of one Entity, one selected Site and three published Pages.",
+      "ogTitle": "Foundation Uno",
+      "ogLocale": "en_001",
+      "alternates": [
+        {
+          "hreflang": "en-001",
+          "href": "https://uno.provelopment.com/en-001"
+        },
+        {
+          "hreflang": "x-default",
+          "href": "https://uno.provelopment.com/en-001"
+        }
+      ],
+      "h1": [
+        "Foundation Uno"
+      ],
+      "headings": [
+        1,
+        2,
+        2,
+        2,
+        2,
+        3
+      ],
+      "landmarks": [
+        "header",
+        "main",
+        "footer",
+        "nav"
+      ],
+      "navLabels": [
+        "Primary",
+        "Colour scheme",
+        "Footer",
+        "Reading width"
+      ],
+      "currentPage": [
+        "/en-001"
+      ],
+      "images": [
+        {
+          "src": "/brand/uno-logo.svg",
+          "alt": "",
+          "hidden": "true",
+          "width": "30",
+          "height": "30",
+          "decoded": true
+        }
+      ],
+      "linksWithoutName": 0,
+      "controlsWithoutLabel": 0,
+      "controlCount": 4,
+      "skipLink": {
+        "href": "#main",
+        "text": "Skip to main content"
+      },
+      "overflow": 0,
+      "graphTypes": [
+        "WebSite",
+        "WebPage",
+        "Organization"
+      ],
+      "structuredDataText": "[{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"WebSite\",\"@id\":\"https://uno.provelopment.com/#website\",\"url\":\"https://uno.provelopment.com\",\"inLanguage\":\"en-001\",\"name\":\"Foundation Uno\"},{\"@type\":\"WebPage\",\"@id\":\"https://uno.provelopment.com/en-001#webpage\",\"url\":\"https://uno.provelopment.com/en-001\",\"name\":\"Foundation Uno\",\"inLanguage\":\"en-001\",\"isPartOf\":{\"@id\":\"https://uno.provelopment.com/#website\"},\"publisher\":{\"@id\":\"https://uno.provelopment.com/#organization\"},\"description\":\"A neutral sample of one Entity, one selected Site and three published Pages.\"},{\"@type\":\"Organization\",\"@id\":\"https://uno.provelopment.com/#organization\",\"name\":\"Foundation Uno\",\"url\":\"https://uno.provelopment.com\",\"telephone\":\"+41441234567\",\"email\":\"hello@example.com\",\"address\":{\"@type\":\"PostalAddress\",\"streetAddress\":\"Sample Street 1\",\"addressLocality\":\"Example City\",\"addressRegion\":\"Example Region\",\"postalCode\":\"0000\",\"addressCountry\":\"Switzerland\"},\"geo\":{\"@type\":\"GeoCoordinates\",\"latitude\":47.3742,\"longitude\":8.5387},\"logo\":\"https://uno.provelopment.com/brand/uno-logo.svg\"}]}]"
+    },
+    {
+      "path": "/en-001",
+      "viewport": {
+        "width": 390,
+        "height": 900
+      },
+      "scheme": "light",
+      "screenshot": "en-001-390-light.png",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+      "title": "Foundation Uno",
+      "lang": "en-001",
+      "canonical": "https://uno.provelopment.com/en-001",
+      "robots": "index, follow",
+      "description": "A neutral sample of one Entity, one selected Site and three published Pages.",
+      "ogTitle": "Foundation Uno",
+      "ogLocale": "en_001",
+      "alternates": [
+        {
+          "hreflang": "en-001",
+          "href": "https://uno.provelopment.com/en-001"
+        },
+        {
+          "hreflang": "x-default",
+          "href": "https://uno.provelopment.com/en-001"
+        }
+      ],
+      "h1": [
+        "Foundation Uno"
+      ],
+      "headings": [
+        1,
+        2,
+        2,
+        2,
+        2,
+        3
+      ],
+      "landmarks": [
+        "header",
+        "main",
+        "footer",
+        "nav"
+      ],
+      "navLabels": [
+        "Primary",
+        "Colour scheme",
+        "Footer",
+        "Reading width"
+      ],
+      "currentPage": [
+        "/en-001"
+      ],
+      "images": [
+        {
+          "src": "/brand/uno-logo.svg",
+          "alt": "",
+          "hidden": "true",
+          "width": "30",
+          "height": "30",
+          "decoded": true
+        }
+      ],
+      "linksWithoutName": 0,
+      "controlsWithoutLabel": 0,
+      "controlCount": 4,
+      "skipLink": {
+        "href": "#main",
+        "text": "Skip to main content"
+      },
+      "overflow": 0,
+      "graphTypes": [
+        "WebSite",
+        "WebPage",
+        "Organization"
+      ],
+      "structuredDataText": "[{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"WebSite\",\"@id\":\"https://uno.provelopment.com/#website\",\"url\":\"https://uno.provelopment.com\",\"inLanguage\":\"en-001\",\"name\":\"Foundation Uno\"},{\"@type\":\"WebPage\",\"@id\":\"https://uno.provelopment.com/en-001#webpage\",\"url\":\"https://uno.provelopment.com/en-001\",\"name\":\"Foundation Uno\",\"inLanguage\":\"en-001\",\"isPartOf\":{\"@id\":\"https://uno.provelopment.com/#website\"},\"publisher\":{\"@id\":\"https://uno.provelopment.com/#organization\"},\"description\":\"A neutral sample of one Entity, one selected Site and three published Pages.\"},{\"@type\":\"Organization\",\"@id\":\"https://uno.provelopment.com/#organization\",\"name\":\"Foundation Uno\",\"url\":\"https://uno.provelopment.com\",\"telephone\":\"+41441234567\",\"email\":\"hello@example.com\",\"address\":{\"@type\":\"PostalAddress\",\"streetAddress\":\"Sample Street 1\",\"addressLocality\":\"Example City\",\"addressRegion\":\"Example Region\",\"postalCode\":\"0000\",\"addressCountry\":\"Switzerland\"},\"geo\":{\"@type\":\"GeoCoordinates\",\"latitude\":47.3742,\"longitude\":8.5387},\"logo\":\"https://uno.provelopment.com/brand/uno-logo.svg\"}]}]"
+    },
+    {
+      "path": "/en-001",
+      "viewport": {
+        "width": 768,
+        "height": 900
+      },
+      "scheme": "light",
+      "screenshot": "en-001-768-light.png",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+      "title": "Foundation Uno",
+      "lang": "en-001",
+      "canonical": "https://uno.provelopment.com/en-001",
+      "robots": "index, follow",
+      "description": "A neutral sample of one Entity, one selected Site and three published Pages.",
+      "ogTitle": "Foundation Uno",
+      "ogLocale": "en_001",
+      "alternates": [
+        {
+          "hreflang": "en-001",
+          "href": "https://uno.provelopment.com/en-001"
+        },
+        {
+          "hreflang": "x-default",
+          "href": "https://uno.provelopment.com/en-001"
+        }
+      ],
+      "h1": [
+        "Foundation Uno"
+      ],
+      "headings": [
+        1,
+        2,
+        2,
+        2,
+        2,
+        3
+      ],
+      "landmarks": [
+        "header",
+        "main",
+        "footer",
+        "nav"
+      ],
+      "navLabels": [
+        "Primary",
+        "Colour scheme",
+        "Footer",
+        "Reading width"
+      ],
+      "currentPage": [
+        "/en-001"
+      ],
+      "images": [
+        {
+          "src": "/brand/uno-logo.svg",
+          "alt": "",
+          "hidden": "true",
+          "width": "30",
+          "height": "30",
+          "decoded": true
+        }
+      ],
+      "linksWithoutName": 0,
+      "controlsWithoutLabel": 0,
+      "controlCount": 4,
+      "skipLink": {
+        "href": "#main",
+        "text": "Skip to main content"
+      },
+      "overflow": 0,
+      "graphTypes": [
+        "WebSite",
+        "WebPage",
+        "Organization"
+      ],
+      "structuredDataText": "[{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"WebSite\",\"@id\":\"https://uno.provelopment.com/#website\",\"url\":\"https://uno.provelopment.com\",\"inLanguage\":\"en-001\",\"name\":\"Foundation Uno\"},{\"@type\":\"WebPage\",\"@id\":\"https://uno.provelopment.com/en-001#webpage\",\"url\":\"https://uno.provelopment.com/en-001\",\"name\":\"Foundation Uno\",\"inLanguage\":\"en-001\",\"isPartOf\":{\"@id\":\"https://uno.provelopment.com/#website\"},\"publisher\":{\"@id\":\"https://uno.provelopment.com/#organization\"},\"description\":\"A neutral sample of one Entity, one selected Site and three published Pages.\"},{\"@type\":\"Organization\",\"@id\":\"https://uno.provelopment.com/#organization\",\"name\":\"Foundation Uno\",\"url\":\"https://uno.provelopment.com\",\"telephone\":\"+41441234567\",\"email\":\"hello@example.com\",\"address\":{\"@type\":\"PostalAddress\",\"streetAddress\":\"Sample Street 1\",\"addressLocality\":\"Example City\",\"addressRegion\":\"Example Region\",\"postalCode\":\"0000\",\"addressCountry\":\"Switzerland\"},\"geo\":{\"@type\":\"GeoCoordinates\",\"latitude\":47.3742,\"longitude\":8.5387},\"logo\":\"https://uno.provelopment.com/brand/uno-logo.svg\"}]}]"
+    },
+    {
+      "path": "/en-001",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "scheme": "light",
+      "screenshot": "en-001-1280-light.png",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+      "title": "Foundation Uno",
+      "lang": "en-001",
+      "canonical": "https://uno.provelopment.com/en-001",
+      "robots": "index, follow",
+      "description": "A neutral sample of one Entity, one selected Site and three published Pages.",
+      "ogTitle": "Foundation Uno",
+      "ogLocale": "en_001",
+      "alternates": [
+        {
+          "hreflang": "en-001",
+          "href": "https://uno.provelopment.com/en-001"
+        },
+        {
+          "hreflang": "x-default",
+          "href": "https://uno.provelopment.com/en-001"
+        }
+      ],
+      "h1": [
+        "Foundation Uno"
+      ],
+      "headings": [
+        1,
+        2,
+        2,
+        2,
+        2,
+        3
+      ],
+      "landmarks": [
+        "header",
+        "main",
+        "footer",
+        "nav"
+      ],
+      "navLabels": [
+        "Primary",
+        "Colour scheme",
+        "Footer",
+        "Reading width"
+      ],
+      "currentPage": [
+        "/en-001"
+      ],
+      "images": [
+        {
+          "src": "/brand/uno-logo.svg",
+          "alt": "",
+          "hidden": "true",
+          "width": "30",
+          "height": "30",
+          "decoded": true
+        }
+      ],
+      "linksWithoutName": 0,
+      "controlsWithoutLabel": 0,
+      "controlCount": 4,
+      "skipLink": {
+        "href": "#main",
+        "text": "Skip to main content"
+      },
+      "overflow": 0,
+      "graphTypes": [
+        "WebSite",
+        "WebPage",
+        "Organization"
+      ],
+      "structuredDataText": "[{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"WebSite\",\"@id\":\"https://uno.provelopment.com/#website\",\"url\":\"https://uno.provelopment.com\",\"inLanguage\":\"en-001\",\"name\":\"Foundation Uno\"},{\"@type\":\"WebPage\",\"@id\":\"https://uno.provelopment.com/en-001#webpage\",\"url\":\"https://uno.provelopment.com/en-001\",\"name\":\"Foundation Uno\",\"inLanguage\":\"en-001\",\"isPartOf\":{\"@id\":\"https://uno.provelopment.com/#website\"},\"publisher\":{\"@id\":\"https://uno.provelopment.com/#organization\"},\"description\":\"A neutral sample of one Entity, one selected Site and three published Pages.\"},{\"@type\":\"Organization\",\"@id\":\"https://uno.provelopment.com/#organization\",\"name\":\"Foundation Uno\",\"url\":\"https://uno.provelopment.com\",\"telephone\":\"+41441234567\",\"email\":\"hello@example.com\",\"address\":{\"@type\":\"PostalAddress\",\"streetAddress\":\"Sample Street 1\",\"addressLocality\":\"Example City\",\"addressRegion\":\"Example Region\",\"postalCode\":\"0000\",\"addressCountry\":\"Switzerland\"},\"geo\":{\"@type\":\"GeoCoordinates\",\"latitude\":47.3742,\"longitude\":8.5387},\"logo\":\"https://uno.provelopment.com/brand/uno-logo.svg\"}]}]"
+    },
+    {
+      "path": "/en-001/about",
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "scheme": "light",
+      "screenshot": "en-001_about-320-light.png",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+      "title": "About this starter — Foundation Uno",
+      "lang": "en-001",
+      "canonical": "https://uno.provelopment.com/en-001/about",
+      "robots": "index, follow",
+      "description": "One Entity, one selected Site and three published Pages — a neutral Foundation starter.",
+      "ogTitle": "About this starter",
+      "ogLocale": "en_001",
+      "alternates": [
+        {
+          "hreflang": "en-001",
+          "href": "https://uno.provelopment.com/en-001/about"
+        }
+      ],
+      "h1": [
+        "About this starter"
+      ],
+      "headings": [
+        1,
+        2,
+        2,
+        2,
+        3
+      ],
+      "landmarks": [
+        "header",
+        "main",
+        "footer",
+        "nav"
+      ],
+      "navLabels": [
+        "Primary",
+        "Colour scheme",
+        "Footer",
+        "Reading width"
+      ],
+      "currentPage": [
+        "/en-001/about"
+      ],
+      "images": [
+        {
+          "src": "/brand/uno-logo.svg",
+          "alt": "",
+          "hidden": "true",
+          "width": "30",
+          "height": "30",
+          "decoded": true
+        }
+      ],
+      "linksWithoutName": 0,
+      "controlsWithoutLabel": 0,
+      "controlCount": 0,
+      "skipLink": {
+        "href": "#main",
+        "text": "Skip to main content"
+      },
+      "overflow": 0,
+      "graphTypes": [
+        "WebSite",
+        "WebPage",
+        "Organization"
+      ],
+      "structuredDataText": "[{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"WebSite\",\"@id\":\"https://uno.provelopment.com/#website\",\"url\":\"https://uno.provelopment.com\",\"inLanguage\":\"en-001\",\"name\":\"Foundation Uno\"},{\"@type\":\"WebPage\",\"@id\":\"https://uno.provelopment.com/en-001/about#webpage\",\"url\":\"https://uno.provelopment.com/en-001/about\",\"name\":\"About this starter\",\"inLanguage\":\"en-001\",\"isPartOf\":{\"@id\":\"https://uno.provelopment.com/#website\"},\"publisher\":{\"@id\":\"https://uno.provelopment.com/#organization\"}},{\"@type\":\"Organization\",\"@id\":\"https://uno.provelopment.com/#organization\",\"name\":\"Foundation Uno\",\"url\":\"https://uno.provelopment.com\",\"telephone\":\"+41441234567\",\"email\":\"hello@example.com\",\"address\":{\"@type\":\"PostalAddress\",\"streetAddress\":\"Sample Street 1\",\"addressLocality\":\"Example City\",\"addressRegion\":\"Example Region\",\"postalCode\":\"0000\",\"addressCountry\":\"Switzerland\"},\"geo\":{\"@type\":\"GeoCoordinates\",\"latitude\":47.3742,\"longitude\":8.5387},\"logo\":\"https://uno.provelopment.com/brand/uno-logo.svg\"}]}]"
+    },
+    {
+      "path": "/en-001/about",
+      "viewport": {
+        "width": 390,
+        "height": 900
+      },
+      "scheme": "light",
+      "screenshot": "en-001_about-390-light.png",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+      "title": "About this starter — Foundation Uno",
+      "lang": "en-001",
+      "canonical": "https://uno.provelopment.com/en-001/about",
+      "robots": "index, follow",
+      "description": "One Entity, one selected Site and three published Pages — a neutral Foundation starter.",
+      "ogTitle": "About this starter",
+      "ogLocale": "en_001",
+      "alternates": [
+        {
+          "hreflang": "en-001",
+          "href": "https://uno.provelopment.com/en-001/about"
+        }
+      ],
+      "h1": [
+        "About this starter"
+      ],
+      "headings": [
+        1,
+        2,
+        2,
+        2,
+        3
+      ],
+      "landmarks": [
+        "header",
+        "main",
+        "footer",
+        "nav"
+      ],
+      "navLabels": [
+        "Primary",
+        "Colour scheme",
+        "Footer",
+        "Reading width"
+      ],
+      "currentPage": [
+        "/en-001/about"
+      ],
+      "images": [
+        {
+          "src": "/brand/uno-logo.svg",
+          "alt": "",
+          "hidden": "true",
+          "width": "30",
+          "height": "30",
+          "decoded": true
+        }
+      ],
+      "linksWithoutName": 0,
+      "controlsWithoutLabel": 0,
+      "controlCount": 0,
+      "skipLink": {
+        "href": "#main",
+        "text": "Skip to main content"
+      },
+      "overflow": 0,
+      "graphTypes": [
+        "WebSite",
+        "WebPage",
+        "Organization"
+      ],
+      "structuredDataText": "[{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"WebSite\",\"@id\":\"https://uno.provelopment.com/#website\",\"url\":\"https://uno.provelopment.com\",\"inLanguage\":\"en-001\",\"name\":\"Foundation Uno\"},{\"@type\":\"WebPage\",\"@id\":\"https://uno.provelopment.com/en-001/about#webpage\",\"url\":\"https://uno.provelopment.com/en-001/about\",\"name\":\"About this starter\",\"inLanguage\":\"en-001\",\"isPartOf\":{\"@id\":\"https://uno.provelopment.com/#website\"},\"publisher\":{\"@id\":\"https://uno.provelopment.com/#organization\"}},{\"@type\":\"Organization\",\"@id\":\"https://uno.provelopment.com/#organization\",\"name\":\"Foundation Uno\",\"url\":\"https://uno.provelopment.com\",\"telephone\":\"+41441234567\",\"email\":\"hello@example.com\",\"address\":{\"@type\":\"PostalAddress\",\"streetAddress\":\"Sample Street 1\",\"addressLocality\":\"Example City\",\"addressRegion\":\"Example Region\",\"postalCode\":\"0000\",\"addressCountry\":\"Switzerland\"},\"geo\":{\"@type\":\"GeoCoordinates\",\"latitude\":47.3742,\"longitude\":8.5387},\"logo\":\"https://uno.provelopment.com/brand/uno-logo.svg\"}]}]"
+    },
+    {
+      "path": "/en-001/about",
+      "viewport": {
+        "width": 768,
+        "height": 900
+      },
+      "scheme": "light",
+      "screenshot": "en-001_about-768-light.png",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+      "title": "About this starter — Foundation Uno",
+      "lang": "en-001",
+      "canonical": "https://uno.provelopment.com/en-001/about",
+      "robots": "index, follow",
+      "description": "One Entity, one selected Site and three published Pages — a neutral Foundation starter.",
+      "ogTitle": "About this starter",
+      "ogLocale": "en_001",
+      "alternates": [
+        {
+          "hreflang": "en-001",
+          "href": "https://uno.provelopment.com/en-001/about"
+        }
+      ],
+      "h1": [
+        "About this starter"
+      ],
+      "headings": [
+        1,
+        2,
+        2,
+        2,
+        3
+      ],
+      "landmarks": [
+        "header",
+        "main",
+        "footer",
+        "nav"
+      ],
+      "navLabels": [
+        "Primary",
+        "Colour scheme",
+        "Footer",
+        "Reading width"
+      ],
+      "currentPage": [
+        "/en-001/about"
+      ],
+      "images": [
+        {
+          "src": "/brand/uno-logo.svg",
+          "alt": "",
+          "hidden": "true",
+          "width": "30",
+          "height": "30",
+          "decoded": true
+        }
+      ],
+      "linksWithoutName": 0,
+      "controlsWithoutLabel": 0,
+      "controlCount": 0,
+      "skipLink": {
+        "href": "#main",
+        "text": "Skip to main content"
+      },
+      "overflow": 0,
+      "graphTypes": [
+        "WebSite",
+        "WebPage",
+        "Organization"
+      ],
+      "structuredDataText": "[{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"WebSite\",\"@id\":\"https://uno.provelopment.com/#website\",\"url\":\"https://uno.provelopment.com\",\"inLanguage\":\"en-001\",\"name\":\"Foundation Uno\"},{\"@type\":\"WebPage\",\"@id\":\"https://uno.provelopment.com/en-001/about#webpage\",\"url\":\"https://uno.provelopment.com/en-001/about\",\"name\":\"About this starter\",\"inLanguage\":\"en-001\",\"isPartOf\":{\"@id\":\"https://uno.provelopment.com/#website\"},\"publisher\":{\"@id\":\"https://uno.provelopment.com/#organization\"}},{\"@type\":\"Organization\",\"@id\":\"https://uno.provelopment.com/#organization\",\"name\":\"Foundation Uno\",\"url\":\"https://uno.provelopment.com\",\"telephone\":\"+41441234567\",\"email\":\"hello@example.com\",\"address\":{\"@type\":\"PostalAddress\",\"streetAddress\":\"Sample Street 1\",\"addressLocality\":\"Example City\",\"addressRegion\":\"Example Region\",\"postalCode\":\"0000\",\"addressCountry\":\"Switzerland\"},\"geo\":{\"@type\":\"GeoCoordinates\",\"latitude\":47.3742,\"longitude\":8.5387},\"logo\":\"https://uno.provelopment.com/brand/uno-logo.svg\"}]}]"
+    },
+    {
+      "path": "/en-001/about",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "scheme": "light",
+      "screenshot": "en-001_about-1280-light.png",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+      "title": "About this starter — Foundation Uno",
+      "lang": "en-001",
+      "canonical": "https://uno.provelopment.com/en-001/about",
+      "robots": "index, follow",
+      "description": "One Entity, one selected Site and three published Pages — a neutral Foundation starter.",
+      "ogTitle": "About this starter",
+      "ogLocale": "en_001",
+      "alternates": [
+        {
+          "hreflang": "en-001",
+          "href": "https://uno.provelopment.com/en-001/about"
+        }
+      ],
+      "h1": [
+        "About this starter"
+      ],
+      "headings": [
+        1,
+        2,
+        2,
+        2,
+        3
+      ],
+      "landmarks": [
+        "header",
+        "main",
+        "footer",
+        "nav"
+      ],
+      "navLabels": [
+        "Primary",
+        "Colour scheme",
+        "Footer",
+        "Reading width"
+      ],
+      "currentPage": [
+        "/en-001/about"
+      ],
+      "images": [
+        {
+          "src": "/brand/uno-logo.svg",
+          "alt": "",
+          "hidden": "true",
+          "width": "30",
+          "height": "30",
+          "decoded": true
+        }
+      ],
+      "linksWithoutName": 0,
+      "controlsWithoutLabel": 0,
+      "controlCount": 0,
+      "skipLink": {
+        "href": "#main",
+        "text": "Skip to main content"
+      },
+      "overflow": 0,
+      "graphTypes": [
+        "WebSite",
+        "WebPage",
+        "Organization"
+      ],
+      "structuredDataText": "[{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"WebSite\",\"@id\":\"https://uno.provelopment.com/#website\",\"url\":\"https://uno.provelopment.com\",\"inLanguage\":\"en-001\",\"name\":\"Foundation Uno\"},{\"@type\":\"WebPage\",\"@id\":\"https://uno.provelopment.com/en-001/about#webpage\",\"url\":\"https://uno.provelopment.com/en-001/about\",\"name\":\"About this starter\",\"inLanguage\":\"en-001\",\"isPartOf\":{\"@id\":\"https://uno.provelopment.com/#website\"},\"publisher\":{\"@id\":\"https://uno.provelopment.com/#organization\"}},{\"@type\":\"Organization\",\"@id\":\"https://uno.provelopment.com/#organization\",\"name\":\"Foundation Uno\",\"url\":\"https://uno.provelopment.com\",\"telephone\":\"+41441234567\",\"email\":\"hello@example.com\",\"address\":{\"@type\":\"PostalAddress\",\"streetAddress\":\"Sample Street 1\",\"addressLocality\":\"Example City\",\"addressRegion\":\"Example Region\",\"postalCode\":\"0000\",\"addressCountry\":\"Switzerland\"},\"geo\":{\"@type\":\"GeoCoordinates\",\"latitude\":47.3742,\"longitude\":8.5387},\"logo\":\"https://uno.provelopment.com/brand/uno-logo.svg\"}]}]"
+    },
+    {
+      "path": "/en-001/components",
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "scheme": "light",
+      "screenshot": "en-001_components-320-light.png",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+      "title": "Components — Foundation Uno",
+      "lang": "en-001",
+      "canonical": "https://uno.provelopment.com/en-001/components",
+      "robots": "index, follow",
+      "description": "A small sample of the text-only building blocks an authored JSON Page can use, followed by seventeen bounded samples of the Foundation family compositions.",
+      "ogTitle": "Components",
+      "ogLocale": "en_001",
+      "alternates": [
+        {
+          "hreflang": "en-001",
+          "href": "https://uno.provelopment.com/en-001/components"
+        }
+      ],
+      "h1": [
+        "Components"
+      ],
+      "headings": [
+        1,
+        2,
+        3,
+        2,
+        3,
+        3,
+        2,
+        2,
+        3,
+        3,
+        3,
+        3,
+        3,
+        2,
+        2,
+        2,
+        3,
+        3,
+        3,
+        2,
+        3
+      ],
+      "landmarks": [
+        "header",
+        "main",
+        "footer",
+        "nav"
+      ],
+      "navLabels": [
+        "Primary",
+        "Colour scheme",
+        "Footer",
+        "Reading width"
+      ],
+      "currentPage": [
+        "/en-001/components"
+      ],
+      "images": [
+        {
+          "src": "/brand/uno-logo.svg",
+          "alt": "",
+          "hidden": "true",
+          "width": "30",
+          "height": "30",
+          "decoded": true
+        },
+        {
+          "src": "/uno-media/en-001/components/0",
+          "alt": "A flat two-tone sample plate used only as a synthetic owned image",
+          "hidden": null,
+          "width": "64",
+          "height": "40",
+          "decoded": false
+        },
+        {
+          "src": "/uno-media/en-001/components/1",
+          "alt": "The sample plate shown as the first gallery item",
+          "hidden": null,
+          "width": "64",
+          "height": "40",
+          "decoded": false
+        },
+        {
+          "src": "/uno-media/en-001/components/2",
+          "alt": "The sample plate shown again as the second gallery item",
+          "hidden": null,
+          "width": "64",
+          "height": "40",
+          "decoded": false
+        }
+      ],
+      "linksWithoutName": 0,
+      "controlsWithoutLabel": 0,
+      "controlCount": 0,
+      "skipLink": {
+        "href": "#main",
+        "text": "Skip to main content"
+      },
+      "overflow": 0,
+      "graphTypes": [
+        "WebSite",
+        "WebPage",
+        "Organization"
+      ],
+      "structuredDataText": "[{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"WebSite\",\"@id\":\"https://uno.provelopment.com/#website\",\"url\":\"https://uno.provelopment.com\",\"inLanguage\":\"en-001\",\"name\":\"Foundation Uno\"},{\"@type\":\"WebPage\",\"@id\":\"https://uno.provelopment.com/en-001/components#webpage\",\"url\":\"https://uno.provelopment.com/en-001/components\",\"name\":\"Components\",\"inLanguage\":\"en-001\",\"isPartOf\":{\"@id\":\"https://uno.provelopment.com/#website\"},\"publisher\":{\"@id\":\"https://uno.provelopment.com/#organization\"},\"description\":\"A small sample of the text-only building blocks an authored JSON Page can use, followed by seventeen bounded samples of the Foundation family compositions.\"},{\"@type\":\"Organization\",\"@id\":\"https://uno.provelopment.com/#organization\",\"name\":\"Foundation Uno\",\"url\":\"https://uno.provelopment.com\",\"telephone\":\"+41441234567\",\"email\":\"hello@example.com\",\"address\":{\"@type\":\"PostalAddress\",\"streetAddress\":\"Sample Street 1\",\"addressLocality\":\"Example City\",\"addressRegion\":\"Example Region\",\"postalCode\":\"0000\",\"addressCountry\":\"Switzerland\"},\"geo\":{\"@type\":\"GeoCoordinates\",\"latitude\":47.3742,\"longitude\":8.5387},\"logo\":\"https://uno.provelopment.com/brand/uno-logo.svg\"}]}]"
+    },
+    {
+      "path": "/en-001/components",
+      "viewport": {
+        "width": 390,
+        "height": 900
+      },
+      "scheme": "light",
+      "screenshot": "en-001_components-390-light.png",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+      "title": "Components — Foundation Uno",
+      "lang": "en-001",
+      "canonical": "https://uno.provelopment.com/en-001/components",
+      "robots": "index, follow",
+      "description": "A small sample of the text-only building blocks an authored JSON Page can use, followed by seventeen bounded samples of the Foundation family compositions.",
+      "ogTitle": "Components",
+      "ogLocale": "en_001",
+      "alternates": [
+        {
+          "hreflang": "en-001",
+          "href": "https://uno.provelopment.com/en-001/components"
+        }
+      ],
+      "h1": [
+        "Components"
+      ],
+      "headings": [
+        1,
+        2,
+        3,
+        2,
+        3,
+        3,
+        2,
+        2,
+        3,
+        3,
+        3,
+        3,
+        3,
+        2,
+        2,
+        2,
+        3,
+        3,
+        3,
+        2,
+        3
+      ],
+      "landmarks": [
+        "header",
+        "main",
+        "footer",
+        "nav"
+      ],
+      "navLabels": [
+        "Primary",
+        "Colour scheme",
+        "Footer",
+        "Reading width"
+      ],
+      "currentPage": [
+        "/en-001/components"
+      ],
+      "images": [
+        {
+          "src": "/brand/uno-logo.svg",
+          "alt": "",
+          "hidden": "true",
+          "width": "30",
+          "height": "30",
+          "decoded": true
+        },
+        {
+          "src": "/uno-media/en-001/components/0",
+          "alt": "A flat two-tone sample plate used only as a synthetic owned image",
+          "hidden": null,
+          "width": "64",
+          "height": "40",
+          "decoded": false
+        },
+        {
+          "src": "/uno-media/en-001/components/1",
+          "alt": "The sample plate shown as the first gallery item",
+          "hidden": null,
+          "width": "64",
+          "height": "40",
+          "decoded": false
+        },
+        {
+          "src": "/uno-media/en-001/components/2",
+          "alt": "The sample plate shown again as the second gallery item",
+          "hidden": null,
+          "width": "64",
+          "height": "40",
+          "decoded": false
+        }
+      ],
+      "linksWithoutName": 0,
+      "controlsWithoutLabel": 0,
+      "controlCount": 0,
+      "skipLink": {
+        "href": "#main",
+        "text": "Skip to main content"
+      },
+      "overflow": 0,
+      "graphTypes": [
+        "WebSite",
+        "WebPage",
+        "Organization"
+      ],
+      "structuredDataText": "[{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"WebSite\",\"@id\":\"https://uno.provelopment.com/#website\",\"url\":\"https://uno.provelopment.com\",\"inLanguage\":\"en-001\",\"name\":\"Foundation Uno\"},{\"@type\":\"WebPage\",\"@id\":\"https://uno.provelopment.com/en-001/components#webpage\",\"url\":\"https://uno.provelopment.com/en-001/components\",\"name\":\"Components\",\"inLanguage\":\"en-001\",\"isPartOf\":{\"@id\":\"https://uno.provelopment.com/#website\"},\"publisher\":{\"@id\":\"https://uno.provelopment.com/#organization\"},\"description\":\"A small sample of the text-only building blocks an authored JSON Page can use, followed by seventeen bounded samples of the Foundation family compositions.\"},{\"@type\":\"Organization\",\"@id\":\"https://uno.provelopment.com/#organization\",\"name\":\"Foundation Uno\",\"url\":\"https://uno.provelopment.com\",\"telephone\":\"+41441234567\",\"email\":\"hello@example.com\",\"address\":{\"@type\":\"PostalAddress\",\"streetAddress\":\"Sample Street 1\",\"addressLocality\":\"Example City\",\"addressRegion\":\"Example Region\",\"postalCode\":\"0000\",\"addressCountry\":\"Switzerland\"},\"geo\":{\"@type\":\"GeoCoordinates\",\"latitude\":47.3742,\"longitude\":8.5387},\"logo\":\"https://uno.provelopment.com/brand/uno-logo.svg\"}]}]"
+    },
+    {
+      "path": "/en-001/components",
+      "viewport": {
+        "width": 768,
+        "height": 900
+      },
+      "scheme": "light",
+      "screenshot": "en-001_components-768-light.png",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+      "title": "Components — Foundation Uno",
+      "lang": "en-001",
+      "canonical": "https://uno.provelopment.com/en-001/components",
+      "robots": "index, follow",
+      "description": "A small sample of the text-only building blocks an authored JSON Page can use, followed by seventeen bounded samples of the Foundation family compositions.",
+      "ogTitle": "Components",
+      "ogLocale": "en_001",
+      "alternates": [
+        {
+          "hreflang": "en-001",
+          "href": "https://uno.provelopment.com/en-001/components"
+        }
+      ],
+      "h1": [
+        "Components"
+      ],
+      "headings": [
+        1,
+        2,
+        3,
+        2,
+        3,
+        3,
+        2,
+        2,
+        3,
+        3,
+        3,
+        3,
+        3,
+        2,
+        2,
+        2,
+        3,
+        3,
+        3,
+        2,
+        3
+      ],
+      "landmarks": [
+        "header",
+        "main",
+        "footer",
+        "nav"
+      ],
+      "navLabels": [
+        "Primary",
+        "Colour scheme",
+        "Footer",
+        "Reading width"
+      ],
+      "currentPage": [
+        "/en-001/components"
+      ],
+      "images": [
+        {
+          "src": "/brand/uno-logo.svg",
+          "alt": "",
+          "hidden": "true",
+          "width": "30",
+          "height": "30",
+          "decoded": true
+        },
+        {
+          "src": "/uno-media/en-001/components/0",
+          "alt": "A flat two-tone sample plate used only as a synthetic owned image",
+          "hidden": null,
+          "width": "64",
+          "height": "40",
+          "decoded": false
+        },
+        {
+          "src": "/uno-media/en-001/components/1",
+          "alt": "The sample plate shown as the first gallery item",
+          "hidden": null,
+          "width": "64",
+          "height": "40",
+          "decoded": false
+        },
+        {
+          "src": "/uno-media/en-001/components/2",
+          "alt": "The sample plate shown again as the second gallery item",
+          "hidden": null,
+          "width": "64",
+          "height": "40",
+          "decoded": false
+        }
+      ],
+      "linksWithoutName": 0,
+      "controlsWithoutLabel": 0,
+      "controlCount": 0,
+      "skipLink": {
+        "href": "#main",
+        "text": "Skip to main content"
+      },
+      "overflow": 0,
+      "graphTypes": [
+        "WebSite",
+        "WebPage",
+        "Organization"
+      ],
+      "structuredDataText": "[{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"WebSite\",\"@id\":\"https://uno.provelopment.com/#website\",\"url\":\"https://uno.provelopment.com\",\"inLanguage\":\"en-001\",\"name\":\"Foundation Uno\"},{\"@type\":\"WebPage\",\"@id\":\"https://uno.provelopment.com/en-001/components#webpage\",\"url\":\"https://uno.provelopment.com/en-001/components\",\"name\":\"Components\",\"inLanguage\":\"en-001\",\"isPartOf\":{\"@id\":\"https://uno.provelopment.com/#website\"},\"publisher\":{\"@id\":\"https://uno.provelopment.com/#organization\"},\"description\":\"A small sample of the text-only building blocks an authored JSON Page can use, followed by seventeen bounded samples of the Foundation family compositions.\"},{\"@type\":\"Organization\",\"@id\":\"https://uno.provelopment.com/#organization\",\"name\":\"Foundation Uno\",\"url\":\"https://uno.provelopment.com\",\"telephone\":\"+41441234567\",\"email\":\"hello@example.com\",\"address\":{\"@type\":\"PostalAddress\",\"streetAddress\":\"Sample Street 1\",\"addressLocality\":\"Example City\",\"addressRegion\":\"Example Region\",\"postalCode\":\"0000\",\"addressCountry\":\"Switzerland\"},\"geo\":{\"@type\":\"GeoCoordinates\",\"latitude\":47.3742,\"longitude\":8.5387},\"logo\":\"https://uno.provelopment.com/brand/uno-logo.svg\"}]}]"
+    },
+    {
+      "path": "/en-001/components",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "scheme": "light",
+      "screenshot": "en-001_components-1280-light.png",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+      "title": "Components — Foundation Uno",
+      "lang": "en-001",
+      "canonical": "https://uno.provelopment.com/en-001/components",
+      "robots": "index, follow",
+      "description": "A small sample of the text-only building blocks an authored JSON Page can use, followed by seventeen bounded samples of the Foundation family compositions.",
+      "ogTitle": "Components",
+      "ogLocale": "en_001",
+      "alternates": [
+        {
+          "hreflang": "en-001",
+          "href": "https://uno.provelopment.com/en-001/components"
+        }
+      ],
+      "h1": [
+        "Components"
+      ],
+      "headings": [
+        1,
+        2,
+        3,
+        2,
+        3,
+        3,
+        2,
+        2,
+        3,
+        3,
+        3,
+        3,
+        3,
+        2,
+        2,
+        2,
+        3,
+        3,
+        3,
+        2,
+        3
+      ],
+      "landmarks": [
+        "header",
+        "main",
+        "footer",
+        "nav"
+      ],
+      "navLabels": [
+        "Primary",
+        "Colour scheme",
+        "Footer",
+        "Reading width"
+      ],
+      "currentPage": [
+        "/en-001/components"
+      ],
+      "images": [
+        {
+          "src": "/brand/uno-logo.svg",
+          "alt": "",
+          "hidden": "true",
+          "width": "30",
+          "height": "30",
+          "decoded": true
+        },
+        {
+          "src": "/uno-media/en-001/components/0",
+          "alt": "A flat two-tone sample plate used only as a synthetic owned image",
+          "hidden": null,
+          "width": "64",
+          "height": "40",
+          "decoded": false
+        },
+        {
+          "src": "/uno-media/en-001/components/1",
+          "alt": "The sample plate shown as the first gallery item",
+          "hidden": null,
+          "width": "64",
+          "height": "40",
+          "decoded": false
+        },
+        {
+          "src": "/uno-media/en-001/components/2",
+          "alt": "The sample plate shown again as the second gallery item",
+          "hidden": null,
+          "width": "64",
+          "height": "40",
+          "decoded": false
+        }
+      ],
+      "linksWithoutName": 0,
+      "controlsWithoutLabel": 0,
+      "controlCount": 0,
+      "skipLink": {
+        "href": "#main",
+        "text": "Skip to main content"
+      },
+      "overflow": 0,
+      "graphTypes": [
+        "WebSite",
+        "WebPage",
+        "Organization"
+      ],
+      "structuredDataText": "[{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"WebSite\",\"@id\":\"https://uno.provelopment.com/#website\",\"url\":\"https://uno.provelopment.com\",\"inLanguage\":\"en-001\",\"name\":\"Foundation Uno\"},{\"@type\":\"WebPage\",\"@id\":\"https://uno.provelopment.com/en-001/components#webpage\",\"url\":\"https://uno.provelopment.com/en-001/components\",\"name\":\"Components\",\"inLanguage\":\"en-001\",\"isPartOf\":{\"@id\":\"https://uno.provelopment.com/#website\"},\"publisher\":{\"@id\":\"https://uno.provelopment.com/#organization\"},\"description\":\"A small sample of the text-only building blocks an authored JSON Page can use, followed by seventeen bounded samples of the Foundation family compositions.\"},{\"@type\":\"Organization\",\"@id\":\"https://uno.provelopment.com/#organization\",\"name\":\"Foundation Uno\",\"url\":\"https://uno.provelopment.com\",\"telephone\":\"+41441234567\",\"email\":\"hello@example.com\",\"address\":{\"@type\":\"PostalAddress\",\"streetAddress\":\"Sample Street 1\",\"addressLocality\":\"Example City\",\"addressRegion\":\"Example Region\",\"postalCode\":\"0000\",\"addressCountry\":\"Switzerland\"},\"geo\":{\"@type\":\"GeoCoordinates\",\"latitude\":47.3742,\"longitude\":8.5387},\"logo\":\"https://uno.provelopment.com/brand/uno-logo.svg\"}]}]"
+    },
+    {
+      "path": "/",
+      "viewport": {
+        "width": 320,
+        "height": 900
+      },
+      "scheme": "light",
+      "screenshot": "root-320-light.png",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+      "title": "Foundation Uno | One organisation. One connected digital presence.",
+      "lang": "en",
+      "canonical": null,
+      "robots": "noindex, nofollow, nocache",
+      "description": "Foundation Uno by Provelopment gives organisations clear ownership, structured content, reliable publishing and intentionally authored regional editions. Explore the live single-page example.",
+      "ogTitle": null,
+      "ogLocale": null,
+      "alternates": [],
+      "h1": [
+        "One organisation. One connected digital presence."
+      ],
+      "headings": [
+        1,
+        2,
+        3,
+        3,
+        3,
+        3,
+        3,
+        2,
+        3,
+        3,
+        2
+      ],
+      "landmarks": [
+        "header",
+        "main",
+        "footer",
+        "nav"
+      ],
+      "navLabels": [
+        "On this page"
+      ],
+      "currentPage": [],
+      "images": [
+        {
+          "src": "/uno-logo.svg",
+          "alt": "Foundation Uno",
+          "hidden": null,
+          "width": "30",
+          "height": "30",
+          "decoded": true
+        }
+      ],
+      "linksWithoutName": 0,
+      "controlsWithoutLabel": 0,
+      "controlCount": 0,
+      "skipLink": {
+        "href": "#main",
+        "text": "Skip to main content"
+      },
+      "overflow": 0,
+      "graphTypes": [],
+      "structuredDataText": "[]"
+    },
+    {
+      "path": "/",
+      "viewport": {
+        "width": 390,
+        "height": 900
+      },
+      "scheme": "light",
+      "screenshot": "root-390-light.png",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+      "title": "Foundation Uno | One organisation. One connected digital presence.",
+      "lang": "en",
+      "canonical": null,
+      "robots": "noindex, nofollow, nocache",
+      "description": "Foundation Uno by Provelopment gives organisations clear ownership, structured content, reliable publishing and intentionally authored regional editions. Explore the live single-page example.",
+      "ogTitle": null,
+      "ogLocale": null,
+      "alternates": [],
+      "h1": [
+        "One organisation. One connected digital presence."
+      ],
+      "headings": [
+        1,
+        2,
+        3,
+        3,
+        3,
+        3,
+        3,
+        2,
+        3,
+        3,
+        2
+      ],
+      "landmarks": [
+        "header",
+        "main",
+        "footer",
+        "nav"
+      ],
+      "navLabels": [
+        "On this page"
+      ],
+      "currentPage": [],
+      "images": [
+        {
+          "src": "/uno-logo.svg",
+          "alt": "Foundation Uno",
+          "hidden": null,
+          "width": "30",
+          "height": "30",
+          "decoded": true
+        }
+      ],
+      "linksWithoutName": 0,
+      "controlsWithoutLabel": 0,
+      "controlCount": 0,
+      "skipLink": {
+        "href": "#main",
+        "text": "Skip to main content"
+      },
+      "overflow": 0,
+      "graphTypes": [],
+      "structuredDataText": "[]"
+    },
+    {
+      "path": "/",
+      "viewport": {
+        "width": 768,
+        "height": 900
+      },
+      "scheme": "light",
+      "screenshot": "root-768-light.png",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+      "title": "Foundation Uno | One organisation. One connected digital presence.",
+      "lang": "en",
+      "canonical": null,
+      "robots": "noindex, nofollow, nocache",
+      "description": "Foundation Uno by Provelopment gives organisations clear ownership, structured content, reliable publishing and intentionally authored regional editions. Explore the live single-page example.",
+      "ogTitle": null,
+      "ogLocale": null,
+      "alternates": [],
+      "h1": [
+        "One organisation. One connected digital presence."
+      ],
+      "headings": [
+        1,
+        2,
+        3,
+        3,
+        3,
+        3,
+        3,
+        2,
+        3,
+        3,
+        2
+      ],
+      "landmarks": [
+        "header",
+        "main",
+        "footer",
+        "nav"
+      ],
+      "navLabels": [
+        "On this page"
+      ],
+      "currentPage": [],
+      "images": [
+        {
+          "src": "/uno-logo.svg",
+          "alt": "Foundation Uno",
+          "hidden": null,
+          "width": "30",
+          "height": "30",
+          "decoded": true
+        }
+      ],
+      "linksWithoutName": 0,
+      "controlsWithoutLabel": 0,
+      "controlCount": 0,
+      "skipLink": {
+        "href": "#main",
+        "text": "Skip to main content"
+      },
+      "overflow": 0,
+      "graphTypes": [],
+      "structuredDataText": "[]"
+    },
+    {
+      "path": "/",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "scheme": "light",
+      "screenshot": "root-1280-light.png",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+      "title": "Foundation Uno | One organisation. One connected digital presence.",
+      "lang": "en",
+      "canonical": null,
+      "robots": "noindex, nofollow, nocache",
+      "description": "Foundation Uno by Provelopment gives organisations clear ownership, structured content, reliable publishing and intentionally authored regional editions. Explore the live single-page example.",
+      "ogTitle": null,
+      "ogLocale": null,
+      "alternates": [],
+      "h1": [
+        "One organisation. One connected digital presence."
+      ],
+      "headings": [
+        1,
+        2,
+        3,
+        3,
+        3,
+        3,
+        3,
+        2,
+        3,
+        3,
+        2
+      ],
+      "landmarks": [
+        "header",
+        "main",
+        "footer",
+        "nav"
+      ],
+      "navLabels": [
+        "On this page"
+      ],
+      "currentPage": [],
+      "images": [
+        {
+          "src": "/uno-logo.svg",
+          "alt": "Foundation Uno",
+          "hidden": null,
+          "width": "30",
+          "height": "30",
+          "decoded": true
+        }
+      ],
+      "linksWithoutName": 0,
+      "controlsWithoutLabel": 0,
+      "controlCount": 0,
+      "skipLink": {
+        "href": "#main",
+        "text": "Skip to main content"
+      },
+      "overflow": 0,
+      "graphTypes": [],
+      "structuredDataText": "[]"
+    },
+    {
+      "path": "/en-001",
+      "viewport": {
+        "width": 390,
+        "height": 900
+      },
+      "scheme": "dark",
+      "screenshot": "en-001-390-dark.png",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+      "title": "Foundation Uno",
+      "lang": "en-001",
+      "canonical": "https://uno.provelopment.com/en-001",
+      "robots": "index, follow",
+      "description": "A neutral sample of one Entity, one selected Site and three published Pages.",
+      "ogTitle": "Foundation Uno",
+      "ogLocale": "en_001",
+      "alternates": [
+        {
+          "hreflang": "en-001",
+          "href": "https://uno.provelopment.com/en-001"
+        },
+        {
+          "hreflang": "x-default",
+          "href": "https://uno.provelopment.com/en-001"
+        }
+      ],
+      "h1": [
+        "Foundation Uno"
+      ],
+      "headings": [
+        1,
+        2,
+        2,
+        2,
+        2,
+        3
+      ],
+      "landmarks": [
+        "header",
+        "main",
+        "footer",
+        "nav"
+      ],
+      "navLabels": [
+        "Primary",
+        "Colour scheme",
+        "Footer",
+        "Reading width"
+      ],
+      "currentPage": [
+        "/en-001"
+      ],
+      "images": [
+        {
+          "src": "/brand/uno-logo.svg",
+          "alt": "",
+          "hidden": "true",
+          "width": "30",
+          "height": "30",
+          "decoded": true
+        }
+      ],
+      "linksWithoutName": 0,
+      "controlsWithoutLabel": 0,
+      "controlCount": 4,
+      "skipLink": {
+        "href": "#main",
+        "text": "Skip to main content"
+      },
+      "overflow": 0,
+      "graphTypes": [
+        "WebSite",
+        "WebPage",
+        "Organization"
+      ],
+      "structuredDataText": "[{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"WebSite\",\"@id\":\"https://uno.provelopment.com/#website\",\"url\":\"https://uno.provelopment.com\",\"inLanguage\":\"en-001\",\"name\":\"Foundation Uno\"},{\"@type\":\"WebPage\",\"@id\":\"https://uno.provelopment.com/en-001#webpage\",\"url\":\"https://uno.provelopment.com/en-001\",\"name\":\"Foundation Uno\",\"inLanguage\":\"en-001\",\"isPartOf\":{\"@id\":\"https://uno.provelopment.com/#website\"},\"publisher\":{\"@id\":\"https://uno.provelopment.com/#organization\"},\"description\":\"A neutral sample of one Entity, one selected Site and three published Pages.\"},{\"@type\":\"Organization\",\"@id\":\"https://uno.provelopment.com/#organization\",\"name\":\"Foundation Uno\",\"url\":\"https://uno.provelopment.com\",\"telephone\":\"+41441234567\",\"email\":\"hello@example.com\",\"address\":{\"@type\":\"PostalAddress\",\"streetAddress\":\"Sample Street 1\",\"addressLocality\":\"Example City\",\"addressRegion\":\"Example Region\",\"postalCode\":\"0000\",\"addressCountry\":\"Switzerland\"},\"geo\":{\"@type\":\"GeoCoordinates\",\"latitude\":47.3742,\"longitude\":8.5387},\"logo\":\"https://uno.provelopment.com/brand/uno-logo.svg\"}]}]"
+    },
+    {
+      "path": "/en-001",
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "scheme": "dark",
+      "screenshot": "en-001-1280-dark.png",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "private, no-cache, no-store, max-age=0, must-revalidate",
+      "title": "Foundation Uno",
+      "lang": "en-001",
+      "canonical": "https://uno.provelopment.com/en-001",
+      "robots": "index, follow",
+      "description": "A neutral sample of one Entity, one selected Site and three published Pages.",
+      "ogTitle": "Foundation Uno",
+      "ogLocale": "en_001",
+      "alternates": [
+        {
+          "hreflang": "en-001",
+          "href": "https://uno.provelopment.com/en-001"
+        },
+        {
+          "hreflang": "x-default",
+          "href": "https://uno.provelopment.com/en-001"
+        }
+      ],
+      "h1": [
+        "Foundation Uno"
+      ],
+      "headings": [
+        1,
+        2,
+        2,
+        2,
+        2,
+        3
+      ],
+      "landmarks": [
+        "header",
+        "main",
+        "footer",
+        "nav"
+      ],
+      "navLabels": [
+        "Primary",
+        "Colour scheme",
+        "Footer",
+        "Reading width"
+      ],
+      "currentPage": [
+        "/en-001"
+      ],
+      "images": [
+        {
+          "src": "/brand/uno-logo.svg",
+          "alt": "",
+          "hidden": "true",
+          "width": "30",
+          "height": "30",
+          "decoded": true
+        }
+      ],
+      "linksWithoutName": 0,
+      "controlsWithoutLabel": 0,
+      "controlCount": 4,
+      "skipLink": {
+        "href": "#main",
+        "text": "Skip to main content"
+      },
+      "overflow": 0,
+      "graphTypes": [
+        "WebSite",
+        "WebPage",
+        "Organization"
+      ],
+      "structuredDataText": "[{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"WebSite\",\"@id\":\"https://uno.provelopment.com/#website\",\"url\":\"https://uno.provelopment.com\",\"inLanguage\":\"en-001\",\"name\":\"Foundation Uno\"},{\"@type\":\"WebPage\",\"@id\":\"https://uno.provelopment.com/en-001#webpage\",\"url\":\"https://uno.provelopment.com/en-001\",\"name\":\"Foundation Uno\",\"inLanguage\":\"en-001\",\"isPartOf\":{\"@id\":\"https://uno.provelopment.com/#website\"},\"publisher\":{\"@id\":\"https://uno.provelopment.com/#organization\"},\"description\":\"A neutral sample of one Entity, one selected Site and three published Pages.\"},{\"@type\":\"Organization\",\"@id\":\"https://uno.provelopment.com/#organization\",\"name\":\"Foundation Uno\",\"url\":\"https://uno.provelopment.com\",\"telephone\":\"+41441234567\",\"email\":\"hello@example.com\",\"address\":{\"@type\":\"PostalAddress\",\"streetAddress\":\"Sample Street 1\",\"addressLocality\":\"Example City\",\"addressRegion\":\"Example Region\",\"postalCode\":\"0000\",\"addressCountry\":\"Switzerland\"},\"geo\":{\"@type\":\"GeoCoordinates\",\"latitude\":47.3742,\"longitude\":8.5387},\"logo\":\"https://uno.provelopment.com/brand/uno-logo.svg\"}]}]"
+    }
+  ],
+  "interactions": {
+    "keyboard": [
+      {
+        "width": 320,
+        "steps": [
+          {
+            "name": "the first keyboard stop is the skip affordance with a visible ring",
+            "ok": true,
+            "detail": "{\"className\":\"uno-skip-link\",\"href\":\"#main\",\"outlineWidth\":3,\"outlineStyle\":\"solid\"}"
+          },
+          {
+            "name": "activating the skip affordance moves focus to the main landmark",
+            "ok": false,
+            "detail": "{\"hash\":\"#main\",\"activeId\":\"\",\"activeTag\":\"BODY\"}"
+          },
+          {
+            "name": "forward traversal reaches twelve stops inside the viewport, six or more distinct, none obscured",
+            "ok": false,
+            "detail": "[{\"tag\":\"A\",\"text\":\"Skip to main content\",\"href\":\"#main\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"A\",\"text\":\"Foundation Uno\",\"href\":\"/en-001\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"A\",\"text\":\"Foundation Uno\",\"href\":\"/en-001\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"A\",\"text\":\"About this starter\",\"href\":\"/en-001/about\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"A\",\"text\":\"Components\",\"href\":\"/en-001/components\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"BUTTON\",\"text\":\"Light\",\"href\":null,\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true}]"
+          },
+          {
+            "name": "every keyboard stop shows a visible focus ring",
+            "ok": true,
+            "detail": "[[\"A\",3,\"solid\"],[\"A\",3,\"solid\"],[\"A\",3,\"solid\"],[\"A\",3,\"solid\"],[\"A\",3,\"solid\"],[\"BUTTON\",3,\"solid\"],[\"BUTTON\",3,\"solid\"],[\"BUTTON\",3,\"solid\"],[\"A\",2,\"solid\"],[\"A\",2,\"solid\"],[\"INPUT\",3,\"solid\"],[\"INPUT\",3,\"solid\"]]"
+          },
+          {
+            "name": "reverse traversal moves focus back through real controls",
+            "ok": true,
+            "detail": "[\"INPUT\",\"A\",\"A\",\"BUTTON\"]"
+          },
+          {
+            "name": "text and link contrast meet 4.5:1 in the light scheme",
+            "ok": true,
+            "detail": "{\"body\":18.14,\"paragraph\":18.14,\"link\":5.92,\"heading\":18.14,\"current\":18.14}"
+          }
+        ],
+        "passes": [
+          "the first keyboard stop is the skip affordance with a visible ring",
+          "every keyboard stop shows a visible focus ring",
+          "reverse traversal moves focus back through real controls",
+          "text and link contrast meet 4.5:1 in the light scheme"
+        ],
+        "failures": [
+          "activating the skip affordance moves focus to the main landmark",
+          "forward traversal reaches twelve stops inside the viewport, six or more distinct, none obscured"
+        ],
+        "contrast": {
+          "samples": {
+            "body": {
+              "color": "rgb(16, 22, 32)",
+              "background": "rgb(255, 255, 255)"
+            },
+            "paragraph": {
+              "color": "rgb(16, 22, 32)",
+              "background": "rgb(255, 255, 255)"
+            },
+            "link": {
+              "color": "rgb(31, 111, 107)",
+              "background": "rgb(255, 255, 255)"
+            },
+            "heading": {
+              "color": "rgb(16, 22, 32)",
+              "background": "rgb(255, 255, 255)"
+            },
+            "current": {
+              "color": "rgb(16, 22, 32)",
+              "background": "rgb(255, 255, 255)"
+            }
+          },
+          "ratios": {
+            "body": 18.14,
+            "paragraph": 18.14,
+            "link": 5.92,
+            "heading": 18.14,
+            "current": 18.14
+          }
+        }
+      },
+      {
+        "width": 1280,
+        "steps": [
+          {
+            "name": "the first keyboard stop is the skip affordance with a visible ring",
+            "ok": true,
+            "detail": "{\"className\":\"uno-skip-link\",\"href\":\"#main\",\"outlineWidth\":3,\"outlineStyle\":\"solid\"}"
+          },
+          {
+            "name": "activating the skip affordance moves focus to the main landmark",
+            "ok": false,
+            "detail": "{\"hash\":\"#main\",\"activeId\":\"\",\"activeTag\":\"BODY\"}"
+          },
+          {
+            "name": "forward traversal reaches twelve stops inside the viewport, six or more distinct, none obscured",
+            "ok": false,
+            "detail": "[{\"tag\":\"A\",\"text\":\"Skip to main content\",\"href\":\"#main\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"A\",\"text\":\"Foundation Uno\",\"href\":\"/en-001\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"A\",\"text\":\"Foundation Uno\",\"href\":\"/en-001\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"A\",\"text\":\"About this starter\",\"href\":\"/en-001/about\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"A\",\"text\":\"Components\",\"href\":\"/en-001/components\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"BUTTON\",\"text\":\"Light\",\"href\":null,\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true}]"
+          },
+          {
+            "name": "every keyboard stop shows a visible focus ring",
+            "ok": true,
+            "detail": "[[\"A\",3,\"solid\"],[\"A\",3,\"solid\"],[\"A\",3,\"solid\"],[\"A\",3,\"solid\"],[\"A\",3,\"solid\"],[\"BUTTON\",3,\"solid\"],[\"BUTTON\",3,\"solid\"],[\"BUTTON\",3,\"solid\"],[\"A\",2,\"solid\"],[\"A\",2,\"solid\"],[\"INPUT\",3,\"solid\"],[\"INPUT\",3,\"solid\"]]"
+          },
+          {
+            "name": "reverse traversal moves focus back through real controls",
+            "ok": true,
+            "detail": "[\"INPUT\",\"A\",\"A\",\"BUTTON\"]"
+          },
+          {
+            "name": "text and link contrast meet 4.5:1 in the light scheme",
+            "ok": true,
+            "detail": "{\"body\":18.14,\"paragraph\":18.14,\"link\":5.92,\"heading\":18.14,\"current\":18.14}"
+          }
+        ],
+        "passes": [
+          "the first keyboard stop is the skip affordance with a visible ring",
+          "every keyboard stop shows a visible focus ring",
+          "reverse traversal moves focus back through real controls",
+          "text and link contrast meet 4.5:1 in the light scheme"
+        ],
+        "failures": [
+          "activating the skip affordance moves focus to the main landmark",
+          "forward traversal reaches twelve stops inside the viewport, six or more distinct, none obscured"
+        ],
+        "contrast": {
+          "samples": {
+            "body": {
+              "color": "rgb(16, 22, 32)",
+              "background": "rgb(255, 255, 255)"
+            },
+            "paragraph": {
+              "color": "rgb(16, 22, 32)",
+              "background": "rgb(255, 255, 255)"
+            },
+            "link": {
+              "color": "rgb(31, 111, 107)",
+              "background": "rgb(255, 255, 255)"
+            },
+            "heading": {
+              "color": "rgb(16, 22, 32)",
+              "background": "rgb(255, 255, 255)"
+            },
+            "current": {
+              "color": "rgb(16, 22, 32)",
+              "background": "rgb(255, 255, 255)"
+            }
+          },
+          "ratios": {
+            "body": 18.14,
+            "paragraph": 18.14,
+            "link": 5.92,
+            "heading": 18.14,
+            "current": 18.14
+          }
+        }
+      }
+    ],
+    "preferences": {
+      "width": 1280,
+      "steps": [
+        {
+          "name": "the theme control is a submission that changes the served presentation",
+          "ok": true,
+          "detail": "{\"darkAction\":\"/uno-theme/dark\",\"light\":\"rgb(255, 255, 255)\",\"dark\":{\"background\":\"rgb(247, 247, 245)\",\"color\":\"rgb(28, 28, 26)\",\"theme\":null,\"lang\":\"en\"}}"
+        },
+        {
+          "name": "the dark presentation keeps text contrast at 4.5:1",
+          "ok": true,
+          "detail": "15.91"
+        },
+        {
+          "name": "the width control is a submission that changes the layout",
+          "ok": false,
+          "detail": "{\"wideAction\":null,\"wide\":{\"layout\":null,\"shell\":\"\",\"overflow\":0}}"
+        },
+        {
+          "name": "the wider layout does not overflow sideways",
+          "ok": true,
+          "detail": "0"
+        },
+        {
+          "name": "both preferences can be restored to the default",
+          "ok": false,
+          "detail": "{\"background\":\"rgb(247, 247, 245)\",\"shell\":\"\"}"
+        }
+      ],
+      "passes": [
+        "the theme control is a submission that changes the served presentation",
+        "the dark presentation keeps text contrast at 4.5:1",
+        "the wider layout does not overflow sideways"
+      ],
+      "failures": [
+        "the width control is a submission that changes the layout",
+        "both preferences can be restored to the default"
+      ],
+      "dark": {
+        "background": "rgb(247, 247, 245)",
+        "color": "rgb(28, 28, 26)",
+        "theme": null,
+        "lang": "en",
+        "ratio": 15.91,
+        "action": "/uno-theme/dark"
+      },
+      "wide": {
+        "layout": null,
+        "shell": "",
+        "overflow": 0,
+        "action": null
+      },
+      "restored": {
+        "background": "rgb(247, 247, 245)",
+        "shell": ""
+      }
+    },
+    "components": [
+      {
+        "width": 390,
+        "steps": [
+          {
+            "name": "the disclosure summary takes focus",
+            "ok": true,
+            "detail": "{\"focused\":true,\"before\":false}"
+          },
+          {
+            "name": "the disclosure opens from the keyboard and keeps focus on its summary",
+            "ok": true,
+            "detail": "{\"open\":true,\"focused\":true}"
+          },
+          {
+            "name": "the disclosure closes again from the keyboard",
+            "ok": true,
+            "detail": "false"
+          },
+          {
+            "name": "every declared media occurrence decodes and paints at a non-zero size",
+            "ok": true,
+            "detail": "[{\"src\":\"/uno-media/en-001/components/0\",\"alt\":\"A flat two-tone sample plate used only as a synthetic owned image\",\"naturalWidth\":64,\"naturalHeight\":40,\"painted\":true,\"renderedWidth\":350,\"renderedHeight\":220},{\"src\":\"/uno-media/en-001/components/1\",\"alt\":\"The sample plate shown as the first gallery item\",\"naturalWidth\":64,\"naturalHeight\":40,\"painted\":true,\"renderedWidth\":350,\"renderedHeight\":220},{\"src\":\"/uno-media/en-001/components/2\",\"alt\":\"The sample plate shown again as the second gallery item\",\"naturalWidth\":64,\"naturalHeight\":40,\"painted\":true,\"renderedWidth\":350,\"renderedHeight\":220}]"
+          }
+        ],
+        "passes": [
+          "the disclosure summary takes focus",
+          "the disclosure opens from the keyboard and keeps focus on its summary",
+          "the disclosure closes again from the keyboard",
+          "every declared media occurrence decodes and paints at a non-zero size"
+        ],
+        "failures": [],
+        "media": [
+          {
+            "src": "/uno-media/en-001/components/0",
+            "alt": "A flat two-tone sample plate used only as a synthetic owned image",
+            "naturalWidth": 64,
+            "naturalHeight": 40,
+            "painted": true,
+            "renderedWidth": 350,
+            "renderedHeight": 220
+          },
+          {
+            "src": "/uno-media/en-001/components/1",
+            "alt": "The sample plate shown as the first gallery item",
+            "naturalWidth": 64,
+            "naturalHeight": 40,
+            "painted": true,
+            "renderedWidth": 350,
+            "renderedHeight": 220
+          },
+          {
+            "src": "/uno-media/en-001/components/2",
+            "alt": "The sample plate shown again as the second gallery item",
+            "naturalWidth": 64,
+            "naturalHeight": 40,
+            "painted": true,
+            "renderedWidth": 350,
+            "renderedHeight": 220
+          }
+        ]
+      },
+      {
+        "width": 1280,
+        "steps": [
+          {
+            "name": "the disclosure summary takes focus",
+            "ok": true,
+            "detail": "{\"focused\":true,\"before\":false}"
+          },
+          {
+            "name": "the disclosure opens from the keyboard and keeps focus on its summary",
+            "ok": true,
+            "detail": "{\"open\":true,\"focused\":true}"
+          },
+          {
+            "name": "the disclosure closes again from the keyboard",
+            "ok": true,
+            "detail": "false"
+          },
+          {
+            "name": "every declared media occurrence decodes and paints at a non-zero size",
+            "ok": true,
+            "detail": "[{\"src\":\"/uno-media/en-001/components/0\",\"alt\":\"A flat two-tone sample plate used only as a synthetic owned image\",\"naturalWidth\":64,\"naturalHeight\":40,\"painted\":true,\"renderedWidth\":552,\"renderedHeight\":346},{\"src\":\"/uno-media/en-001/components/1\",\"alt\":\"The sample plate shown as the first gallery item\",\"naturalWidth\":64,\"naturalHeight\":40,\"painted\":true,\"renderedWidth\":176,\"renderedHeight\":111},{\"src\":\"/uno-media/en-001/components/2\",\"alt\":\"The sample plate shown again as the second gallery item\",\"naturalWidth\":64,\"naturalHeight\":40,\"painted\":true,\"renderedWidth\":176,\"renderedHeight\":111}]"
+          }
+        ],
+        "passes": [
+          "the disclosure summary takes focus",
+          "the disclosure opens from the keyboard and keeps focus on its summary",
+          "the disclosure closes again from the keyboard",
+          "every declared media occurrence decodes and paints at a non-zero size"
+        ],
+        "failures": [],
+        "media": [
+          {
+            "src": "/uno-media/en-001/components/0",
+            "alt": "A flat two-tone sample plate used only as a synthetic owned image",
+            "naturalWidth": 64,
+            "naturalHeight": 40,
+            "painted": true,
+            "renderedWidth": 552,
+            "renderedHeight": 346
+          },
+          {
+            "src": "/uno-media/en-001/components/1",
+            "alt": "The sample plate shown as the first gallery item",
+            "naturalWidth": 64,
+            "naturalHeight": 40,
+            "painted": true,
+            "renderedWidth": 176,
+            "renderedHeight": 111
+          },
+          {
+            "src": "/uno-media/en-001/components/2",
+            "alt": "The sample plate shown again as the second gallery item",
+            "naturalWidth": 64,
+            "naturalHeight": 40,
+            "painted": true,
+            "renderedWidth": 176,
+            "renderedHeight": 111
+          }
+        ]
+      }
+    ]
+  },
+  "performance": [
+    {
+      "path": "/en-001",
+      "status": 200,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "scheme": "light",
+      "ttfbMs": 190,
+      "domContentLoadedMs": 663,
+      "loadMs": 707,
+      "transferBytes": 6776,
+      "resources": 11,
+      "fcpMs": 668,
+      "lcpMs": 668,
+      "cls": 0,
+      "layoutShiftSamples": 0,
+      "unavailable": {
+        "fcpMs": null,
+        "lcpMs": null,
+        "cls": null
+      }
+    },
+    {
+      "path": "/en-001/about",
+      "status": 200,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "scheme": "light",
+      "ttfbMs": 200,
+      "domContentLoadedMs": 611,
+      "loadMs": 697,
+      "transferBytes": 5605,
+      "resources": 11,
+      "fcpMs": 648,
+      "lcpMs": 648,
+      "cls": 0,
+      "layoutShiftSamples": 0,
+      "unavailable": {
+        "fcpMs": null,
+        "lcpMs": null,
+        "cls": null
+      }
+    },
+    {
+      "path": "/en-001/components",
+      "status": 200,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "scheme": "light",
+      "ttfbMs": 212,
+      "domContentLoadedMs": 981,
+      "loadMs": 981,
+      "transferBytes": 10222,
+      "resources": 14,
+      "fcpMs": 956,
+      "lcpMs": 956,
+      "cls": 0,
+      "layoutShiftSamples": 0,
+      "unavailable": {
+        "fcpMs": null,
+        "lcpMs": null,
+        "cls": null
+      }
+    },
+    {
+      "path": "/",
+      "status": 200,
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "scheme": "light",
+      "ttfbMs": 269,
+      "domContentLoadedMs": 660,
+      "loadMs": 704,
+      "transferBytes": 5669,
+      "resources": 11,
+      "fcpMs": 668,
+      "lcpMs": 668,
+      "cls": 0,
+      "layoutShiftSamples": 0,
+      "unavailable": {
+        "fcpMs": null,
+        "lcpMs": null,
+        "cls": null
+      }
+    }
+  ],
+  "publication": {
+    "pages": {
+      "/en-001": {
+        "status": 200,
+        "lang": "en-001",
+        "canonical": "https://uno.provelopment.com/en-001",
+        "robots": "index, follow",
+        "description": "A neutral sample of one Entity, one selected Site and three published Pages.",
+        "ogTitle": "Foundation Uno",
+        "ogLocale": "en_001",
+        "alternates": [
+          {
+            "hreflang": "en-001",
+            "href": "https://uno.provelopment.com/en-001"
+          },
+          {
+            "hreflang": "x-default",
+            "href": "https://uno.provelopment.com/en-001"
+          }
+        ],
+        "graphTypes": [
+          "WebSite",
+          "WebPage",
+          "Organization"
+        ],
+        "h1": [
+          "Foundation Uno"
+        ]
+      },
+      "/en-001/about": {
+        "status": 200,
+        "lang": "en-001",
+        "canonical": "https://uno.provelopment.com/en-001/about",
+        "robots": "index, follow",
+        "description": "One Entity, one selected Site and three published Pages — a neutral Foundation starter.",
+        "ogTitle": "About this starter",
+        "ogLocale": "en_001",
+        "alternates": [
+          {
+            "hreflang": "en-001",
+            "href": "https://uno.provelopment.com/en-001/about"
+          }
+        ],
+        "graphTypes": [
+          "WebSite",
+          "WebPage",
+          "Organization"
+        ],
+        "h1": [
+          "About this starter"
+        ]
+      },
+      "/en-001/components": {
+        "status": 200,
+        "lang": "en-001",
+        "canonical": "https://uno.provelopment.com/en-001/components",
+        "robots": "index, follow",
+        "description": "A small sample of the text-only building blocks an authored JSON Page can use, followed by seventeen bounded samples of the Foundation family compositions.",
+        "ogTitle": "Components",
+        "ogLocale": "en_001",
+        "alternates": [
+          {
+            "hreflang": "en-001",
+            "href": "https://uno.provelopment.com/en-001/components"
+          }
+        ],
+        "graphTypes": [
+          "WebSite",
+          "WebPage",
+          "Organization"
+        ],
+        "h1": [
+          "Components"
+        ]
+      }
+    },
+    "discovery": {
+      "robots": {
+        "status": 200,
+        "hasSitemap": true
+      },
+      "sitemap": {
+        "status": 200,
+        "locations": [
+          "https://uno.provelopment.com/en-001",
+          "https://uno.provelopment.com/en-001/about",
+          "https://uno.provelopment.com/en-001/components"
+        ],
+        "listsExactlyTheThreeAuthoredPages": true,
+        "excludesRootDemonstration": true
+      },
+      "englishAlias": {
+        "status": 307,
+        "location": "/en-001"
+      }
+    },
+    "refusal": {
+      "missing": {
+        "status": 404,
+        "hasHomeLink": true,
+        "hasCanonical": false,
+        "declaresServedLocale": false
+      }
+    },
+    "root": {
+      "status": 200,
+      "lang": "en",
+      "robots": "noindex, nofollow, nocache",
+      "canonical": null,
+      "h1": [
+        "One organisation. One connected digital presence."
+      ],
+      "linksToAuthoredSite": true
+    },
+    "delivery": {
+      "contactStatus": 403,
+      "contactFormsPosting": 0,
+      "readOnlyFields": 4,
+      "noticeSaysOff": true,
+      "analyticsStatus": 503,
+      "brand": {
+        "status": 200,
+        "contentType": "image/svg+xml",
+        "bytes": 8247
+      },
+      "media": [
+        {
+          "index": 0,
+          "status": 200,
+          "contentType": "image/png",
+          "bytes": 191
+        },
+        {
+          "index": 1,
+          "status": 200,
+          "contentType": "image/png",
+          "bytes": 191
+        },
+        {
+          "index": 2,
+          "status": 200,
+          "contentType": "image/png",
+          "bytes": 191
+        }
+      ],
+      "health": {
+        "status": 200,
+        "body": "{\"status\":\"serving\",\"address\":\"/en-001\",\"locale\":\"en-001\",\"canonical\":\"https://uno.provelopment.com/en-001\",\"origin\":\"declared\"}"
+      }
+    }
+  },
+  "artifacts": [
+    {
+      "file": ".documents\\Reports\\evidence\\rr5-production\\en-001-320-light.png",
+      "sha256": "8c9252b5485b13ce6c079285c2be394db1bc627cb670ae507ba543a034073b49"
+    },
+    {
+      "file": ".documents\\Reports\\evidence\\rr5-production\\en-001-390-light.png",
+      "sha256": "5c31babf75875ca98f311db6b56ce742bec2c4b121bd5eaa8f1f6127c3a9217d"
+    },
+    {
+      "file": ".documents\\Reports\\evidence\\rr5-production\\en-001-768-light.png",
+      "sha256": "e19f84f14de47157500964d460c4b012c29f21ddc82ea67352d20a0ec960ee0f"
+    },
+    {
+      "file": ".documents\\Reports\\evidence\\rr5-production\\en-001-1280-light.png",
+      "sha256": "cb8465eaf41c1f418adf7310c755a682e7ca3b82fe586dd844ccb701e2e072cb"
+    },
+    {
+      "file": ".documents\\Reports\\evidence\\rr5-production\\en-001_about-320-light.png",
+      "sha256": "ecb334ab45bf5f295832e6ec0d90109f6024459722b55ac3cff4c12e00898e93"
+    },
+    {
+      "file": ".documents\\Reports\\evidence\\rr5-production\\en-001_about-390-light.png",
+      "sha256": "44a8b78856cf07a50612ae0d38046463a64b71f054e11c064f3e5cb54213d50a"
+    },
+    {
+      "file": ".documents\\Reports\\evidence\\rr5-production\\en-001_about-768-light.png",
+      "sha256": "b4cbf93e9249b910de6a714cd2f0cbdbacbdc4f364d18e71b70bf65018b3257f"
+    },
+    {
+      "file": ".documents\\Reports\\evidence\\rr5-production\\en-001_about-1280-light.png",
+      "sha256": "442c16a8902dedd19399fef7fe36bfeb7d747f58fb75fcd0379db28e267df058"
+    },
+    {
+      "file": ".documents\\Reports\\evidence\\rr5-production\\en-001_components-320-light.png",
+      "sha256": "fdc725b2b80fe2b63f1fb2afaf4c82a671bb08f092e7e1dc0cfca9a329a9e01e"
+    },
+    {
+      "file": ".documents\\Reports\\evidence\\rr5-production\\en-001_components-390-light.png",
+      "sha256": "592bdd61a1171941756486758e4bdfd773c0e60e66c211bf573396ed12aaeaa7"
+    },
+    {
+      "file": ".documents\\Reports\\evidence\\rr5-production\\en-001_components-768-light.png",
+      "sha256": "fe5c99e520f7141e10f7de68677a1b93325e0d55e7caa5c94fc246a44fe2a06c"
+    },
+    {
+      "file": ".documents\\Reports\\evidence\\rr5-production\\en-001_components-1280-light.png",
+      "sha256": "ec1fbd4a6f95342564607082ac8c1f2ab56838929633ca3a6313dcc4b3f8e342"
+    },
+    {
+      "file": ".documents\\Reports\\evidence\\rr5-production\\root-320-light.png",
+      "sha256": "7e3517033aaeef0414200041f24d62aa600ae59d04976173bb4cc4badadd8e1c"
+    },
+    {
+      "file": ".documents\\Reports\\evidence\\rr5-production\\root-390-light.png",
+      "sha256": "940d62496d628c9076f984bc0d04017841e083fdea2f5763f618e7d42e492577"
+    },
+    {
+      "file": ".documents\\Reports\\evidence\\rr5-production\\root-768-light.png",
+      "sha256": "14748526eaa507adb366ac9c78e05a94d981850a28884de669d880ac12865526"
+    },
+    {
+      "file": ".documents\\Reports\\evidence\\rr5-production\\root-1280-light.png",
+      "sha256": "201a38ad9dd9f81241aa27c6a34ba88e32ae0a71ccffb4477290a4d73c6ee2aa"
+    },
+    {
+      "file": ".documents\\Reports\\evidence\\rr5-production\\en-001-390-dark.png",
+      "sha256": "831d917ae02c5bd2df5346fb1126a263ac72f59d90388875a6cca2bd1ea0e089"
+    },
+    {
+      "file": ".documents\\Reports\\evidence\\rr5-production\\en-001-1280-dark.png",
+      "sha256": "eec7d8814d4a36905b9464b30af4e8d03575afe063f84c25d170dcd4111d0843"
+    },
+    {
+      "file": ".documents\\Reports\\evidence\\rr5-production\\en-001-1280-dark.png",
+      "sha256": "097aeb5b6258e956f09b28c2324dc5c4c3a2a9942f8a303c4d9cdefaf44a7501"
+    },
+    {
+      "file": ".documents\\Reports\\evidence\\rr5-production\\components-390-disclosure-open.png",
+      "sha256": "d08377c2ea0b5efef9db84461b64cbd5f7d9ea50dac05b696b6f72da63d14cd9"
+    },
+    {
+      "file": ".documents\\Reports\\evidence\\rr5-production\\components-390-media-painted.png",
+      "sha256": "81fe4af4ef29a90658d567b39101b785fcc96df8031efe196ace8acae713a32c"
+    },
+    {
+      "file": ".documents\\Reports\\evidence\\rr5-production\\components-1280-disclosure-open.png",
+      "sha256": "3d8aee300592e625a6adc5e35416567c898024edcb1904fc14ddd153f469e9ce"
+    },
+    {
+      "file": ".documents\\Reports\\evidence\\rr5-production\\components-1280-media-painted.png",
+      "sha256": "f44235e61aa294e8bddce25f9b5cda350b4e45f16426b4067dc1e96f0dd6396c"
+    }
+  ],
+  "limitations": [
+    "The deployment id is established externally by the Architect; this record cannot read authenticated Vercel metadata.",
+    "The observation interval and the candidate SHA identify this run; they do not by themselves prove which commit Vercel built.",
+    "First-paint and largest-paint entries are reported only when the browser produced them; `unavailable` says why a value is null.",
+    "Contrast is computed from the computed styles Chromium reports, not by a screen reader or a certified auditor."
+  ],
+  "deployment": {
+    "deploymentId": null,
+    "deploymentIdProvenance": "established externally by the Architect; this run cannot read authenticated Vercel metadata",
+    "marker": "this candidate refuses a non-artwork branding name with a bodiless 404 carrying `default-src 'none'; sandbox`; the previous release answered a static 404 document instead",
+    "probes": [
+      {
+        "path": "/brand/zzz.txt",
+        "status": 404,
+        "bytes": 0,
+        "contentSecurityPolicy": "default-src 'none'; sandbox",
+        "location": null
+      },
+      {
+        "path": "/brand/uno-logo.svg",
+        "status": 200,
+        "bytes": 8247,
+        "contentSecurityPolicy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox",
+        "location": null
+      },
+      {
+        "path": "/brand",
+        "status": 404,
+        "bytes": 0,
+        "contentSecurityPolicy": "default-src 'none'; sandbox",
+        "location": null
+      },
+      {
+        "path": "/brand/mediation/notes.txt",
+        "status": 404,
+        "bytes": 0,
+        "contentSecurityPolicy": "default-src 'none'; sandbox",
+        "location": null
+      }
+    ]
+  },
+  "checks": {
+    "total": 61,
+    "passed": 55,
+    "failed": 6
+  },
+  "failures": [
+    {
+      "name": "keyboard@320: activating the skip affordance moves focus to the main landmark",
+      "ok": false,
+      "detail": "{\"hash\":\"#main\",\"activeId\":\"\",\"activeTag\":\"BODY\"}"
+    },
+    {
+      "name": "keyboard@320: forward traversal reaches twelve stops inside the viewport, six or more distinct, none obscured",
+      "ok": false,
+      "detail": "[{\"tag\":\"A\",\"text\":\"Skip to main content\",\"href\":\"#main\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"A\",\"text\":\"Foundation Uno\",\"href\":\"/en-001\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"A\",\"text\":\"Foundation Uno\",\"href\":\"/en-001\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"A\",\"text\":\"About this starter\",\"href\":\"/en-001/about\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"A\",\"text\":\"Components\",\"href\":\"/en-001/components\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"BUTTON\",\"text\":\"Light\",\"href\":null,\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true}]"
+    },
+    {
+      "name": "keyboard@1280: activating the skip affordance moves focus to the main landmark",
+      "ok": false,
+      "detail": "{\"hash\":\"#main\",\"activeId\":\"\",\"activeTag\":\"BODY\"}"
+    },
+    {
+      "name": "keyboard@1280: forward traversal reaches twelve stops inside the viewport, six or more distinct, none obscured",
+      "ok": false,
+      "detail": "[{\"tag\":\"A\",\"text\":\"Skip to main content\",\"href\":\"#main\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"A\",\"text\":\"Foundation Uno\",\"href\":\"/en-001\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"A\",\"text\":\"Foundation Uno\",\"href\":\"/en-001\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"A\",\"text\":\"About this starter\",\"href\":\"/en-001/about\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"A\",\"text\":\"Components\",\"href\":\"/en-001/components\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"BUTTON\",\"text\":\"Light\",\"href\":null,\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true}]"
+    },
+    {
+      "name": "preferences@1280: the width control is a submission that changes the layout",
+      "ok": false,
+      "detail": "{\"wideAction\":null,\"wide\":{\"layout\":null,\"shell\":\"\",\"overflow\":0}}"
+    },
+    {
+      "name": "preferences@1280: both preferences can be restored to the default",
+      "ok": false,
+      "detail": "{\"background\":\"rgb(247, 247, 245)\",\"shell\":\"\"}"
+    }
+  ]
+}

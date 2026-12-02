@@ -225,8 +225,10 @@ async function checkStarter(port) {
   check("F5_SHELL the colour-scheme control offers exactly three options", (header.match(/class="uno-theme__link"/gu) ?? []).length === 3);
   const themeForms = formsTargeting(header, ["/uno-theme/"]);
   check(
-    "F5_SHELL every scheme option is a submission to the recording address",
-    ["light", "dark", "auto"].every((value) => themeForms.some((tag) => attrOf(tag, "action") === `/uno-theme/${value}`)),
+    "F5_SHELL every scheme option submits to the recording address **with its return path**",
+    // `RR5-04`: without the return path the route resolves `/`, which is the demonstration rather than this Site's Home, and refuses the
+    // submission — the control would be rendered and inoperable. The action is asserted as the route's own contract, not merely its prefix.
+    ["light", "dark", "auto"].every((value) => themeForms.some((tag) => attrOf(tag, "action") === `/uno-theme/${value}/en-001`)),
     JSON.stringify(themeForms.map((tag) => attrOf(tag, "action"))),
   );
   check(
@@ -235,8 +237,8 @@ async function checkStarter(port) {
   );
   const widthForms = formsTargeting(footer, ["/uno-layout/"]);
   check(
-    "F5_SHELL the width control is offered in the footer",
-    ["narrow", "wide"].every((value) => widthForms.some((tag) => attrOf(tag, "action") === `/uno-layout/${value}`)),
+    "F5_SHELL the width control is offered in the footer with its return path",
+    ["narrow", "wide"].every((value) => widthForms.some((tag) => attrOf(tag, "action") === `/uno-layout/${value}/en-001`)),
     JSON.stringify(widthForms.map((tag) => attrOf(tag, "action"))),
   );
   check("F5_SHELL the width control is submitted rather than followed", widthForms.every((tag) => (attrOf(tag, "method") ?? "").toLowerCase() === "post"));
@@ -381,6 +383,18 @@ async function checkPreferences(port) {
   const theme = await rawPost(port, "/uno-theme/dark/en-001", DELIBERATE);
   check("F5_THEME a submitted scheme choice records it", theme.status === 303 && cookieOf(theme) === "uno-theme=dark", `${theme.status} ${cookieOf(theme)}`);
   check("F5_THEME it returns to the Page it was given", locationOf(theme) === "/en-001");
+  // `RR5-04`: the address the *rendered* control submits to must be one the route accepts. The gate used to post to this address directly and
+  // assert the form's action separately, so a form whose own target was refused passed both checks.
+  const servedHome = await rawGet(port, "/en-001");
+  const renderedThemeAction = formsTargeting(servedHome.text, ["/uno-theme/"])
+    .map((tag) => attrOf(tag, "action"))
+    .find((action) => action?.endsWith("/dark/en-001"));
+  const renderedTheme = renderedThemeAction === undefined ? null : await rawPost(port, renderedThemeAction, DELIBERATE);
+  check(
+    "F5_THEME the address the rendered control submits to is accepted and records the choice",
+    renderedTheme !== null && renderedTheme.status === 303 && cookieOf(renderedTheme) === "uno-theme=dark",
+    `${String(renderedThemeAction)} → ${renderedTheme === null ? "none" : renderedTheme.status} ${renderedTheme === null ? "" : cookieOf(renderedTheme)}`,
+  );
   check("F5_THEME a prefetched scheme submission records nothing", cookieOf(await rawPost(port, "/uno-theme/dark/en-001", { ...DELIBERATE, "sec-purpose": "prefetch" })) === null);
   check("F5_THEME a GET on the scheme address is refused as a state change", (await rawGet(port, "/uno-theme/dark/en-001")).status === 405);
   const width = await rawPost(port, "/uno-layout/wide/en-001/about", DELIBERATE);

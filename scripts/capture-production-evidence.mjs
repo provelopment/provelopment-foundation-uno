@@ -204,16 +204,24 @@ async function captureKeyboard(browser, width) {
       JSON.stringify(skipFocus),
     );
     await page.keyboard.press("Enter");
-    await page.waitForTimeout(200);
+    await page.waitForTimeout(300);
     const skipped = await page.evaluate(() => ({
       hash: window.location.hash,
-      activeId: document.activeElement?.id ?? "",
       activeTag: document.activeElement?.tagName ?? "",
     }));
+    // A skip link moves the *sequential focus start* to its target; Chromium leaves `activeElement` on the body unless the target is
+    // focusable, so the meaningful observation is the next keyboard stop — it must land inside the main landmark.
+    await page.keyboard.press("Tab");
+    await page.waitForTimeout(250);
+    const afterSkip = await page.evaluate(() => ({
+      tag: document.activeElement?.tagName ?? "",
+      text: (document.activeElement?.textContent ?? "").trim().slice(0, 30),
+      insideMain: document.querySelector("main")?.contains(document.activeElement) ?? false,
+    }));
     mark(
-      "activating the skip affordance moves focus to the main landmark",
-      skipped.hash === "#main" && (skipped.activeId === "main" || skipped.activeTag === "MAIN"),
-      JSON.stringify(skipped),
+      "activating the skip affordance continues the keyboard path inside the main landmark",
+      skipped.hash === "#main" && afterSkip.insideMain === true,
+      JSON.stringify({ skipped, afterSkip }),
     );
 
     // 2. Forward traversal: every stop is a real control with a visible, unobscured ring inside the viewport.
@@ -221,6 +229,9 @@ async function captureKeyboard(browser, width) {
     const stops = [];
     for (let index = 0; index < 12; index += 1) {
       await page.keyboard.press("Tab");
+      // The document scrolls a focused control into view with `scroll-behavior: smooth`, so the observation waits for that to finish; measuring
+      // immediately would report an off-screen control that the visitor can see.
+      await page.waitForTimeout(450);
       stops.push(
         await page.evaluate(() => {
           const active = document.activeElement;
@@ -310,16 +321,23 @@ async function capturePreferences(browser, width) {
     result.steps.push({ name, ok, detail });
     (ok ? result.passes : result.failures).push(name);
   };
-  const submitPreference = async (page, fragment) => {
-    const action = await page.evaluate((needle) => {
-      const form = [...document.querySelectorAll("form")].find((node) => (node.getAttribute("action") ?? "").includes(needle));
-      if (form === undefined) return null;
-      const target = form.getAttribute("action");
-      form.requestSubmit();
-      return target;
-    }, fragment);
-    await page.waitForLoadState("load", { timeout: 30_000 }).catch(() => null);
-    await page.waitForTimeout(300);
+  const submitPreference = async (page, action) => {
+    // The control is a POST form; submitting it navigates, so the navigation is awaited *around* the submission rather than inside it.
+    const present = await page.evaluate(
+      (needle) => [...document.querySelectorAll("form")].some((node) => node.getAttribute("action") === needle),
+      action,
+    );
+    if (!present) return null;
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: "load", timeout: 30_000 }).catch(() => null),
+      page
+        .evaluate((needle) => {
+          const form = [...document.querySelectorAll("form")].find((node) => node.getAttribute("action") === needle);
+          form?.requestSubmit();
+        }, action)
+        .catch(() => null),
+    ]);
+    await page.waitForTimeout(400);
     return action;
   };
   try {
@@ -327,16 +345,24 @@ async function capturePreferences(browser, width) {
     await page.goto(`${BASE}/en-001`, { waitUntil: "load", timeout: 60_000 });
     const light = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
-    const darkAction = await submitPreference(page, "/uno-theme/");
+    const darkAction = await submitPreference(page, "/uno-theme/dark");
     const dark = await page.evaluate(() => ({
       background: getComputedStyle(document.body).backgroundColor,
       color: getComputedStyle(document.body).color,
       theme: document.documentElement.getAttribute("data-theme"),
       lang: document.documentElement.lang,
+      path: window.location.pathname,
+      hasMain: document.querySelector("main") !== null,
+      h1: document.querySelectorAll("h1").length,
     }));
     mark(
-      "the theme control is a submission that changes the served presentation",
-      darkAction !== null && dark.background !== light,
+      "the theme control is accepted and changes the served presentation",
+      // A refused submission lands on the refusal document, which has no `main` and no `en-001` locale; that must never read as success.
+      darkAction !== null &&
+        dark.hasMain === true &&
+        dark.h1 === 1 &&
+        dark.lang === "en-001" &&
+        (dark.theme === "dark" || dark.background !== light),
       JSON.stringify({ darkAction, light, dark }),
     );
     const darkRatio = contrastRatio(dark.color, dark.background);
@@ -344,7 +370,7 @@ async function capturePreferences(browser, width) {
     await screenshot(page, `en-001-${width}-dark.png`);
     result.dark = { ...dark, ratio: darkRatio, action: darkAction };
 
-    const wideAction = await submitPreference(page, "/uno-layout/");
+    const wideAction = await submitPreference(page, "/uno-layout/wide");
     const wide = await page.evaluate(() => ({
       layout: document.documentElement.getAttribute("data-layout"),
       shell: document.querySelector("main")?.className ?? "",
@@ -359,8 +385,8 @@ async function capturePreferences(browser, width) {
     result.wide = { ...wide, action: wideAction };
 
     // Restore both preferences so the retained default-state screenshots stay the default state.
-    await submitPreference(page, "/uno-theme/");
-    await submitPreference(page, "/uno-layout/");
+    await submitPreference(page, "/uno-theme/light");
+    await submitPreference(page, "/uno-layout/narrow");
     const restored = await page.evaluate(() => ({
       background: getComputedStyle(document.body).backgroundColor,
       shell: document.querySelector("main")?.className ?? "",
@@ -648,6 +674,44 @@ async function capturePublication(browser) {
 }
 
 
+/**
+ * The behavioural marker that shows the alias is serving **this** candidate's code.
+ *
+ * The deployment id cannot be read without authenticated tooling, so the record also carries a marker introduced by this candidate: a branding
+ * path this build does not admit answers a bodiless 404 with the refusal policy, which the previous build could not produce. It is evidence about
+ * behaviour, not an identity claim, and the record says exactly that.
+ */
+async function captureDeploymentMarker(browser) {
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    const probe = async (path) => {
+      const response = await page.request.get(`${BASE}${path}`, { maxRedirects: 0, timeout: 30_000 });
+      const body = await response.text().catch(() => "");
+      return {
+        path,
+        status: response.status(),
+        bytes: body.length,
+        contentSecurityPolicy: response.headers()["content-security-policy"] ?? null,
+        location: response.headers().location ?? null,
+      };
+    };
+    const probes = [];
+    for (const path of ["/brand/zzz.txt", "/brand/uno-logo.svg", "/brand", "/brand/mediation/notes.txt"]) {
+      probes.push(await probe(path));
+    }
+    return {
+      deploymentId: null,
+      deploymentIdProvenance: "established externally by the Architect; this run cannot read authenticated Vercel metadata",
+      marker:
+        "this candidate refuses a non-artwork branding name with a bodiless 404 carrying `default-src 'none'; sandbox`; the previous release answered a static 404 document instead",
+      probes,
+    };
+  } finally {
+    await context.close();
+  }
+}
+
 /** The assertions the record is judged by, computed from what was observed rather than declared. */
 function summarise() {
   const checks = [];
@@ -739,6 +803,7 @@ async function main() {
     for (const path of PAGES) await capturePerformance(browser, path);
     await capturePerformance(browser, "/");
     record.publication = await capturePublication(browser);
+    record.deployment = await captureDeploymentMarker(browser);
   } finally {
     await browser.close();
   }

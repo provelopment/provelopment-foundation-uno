@@ -2147,10 +2147,17 @@ increments the direction named. No U08 stage was introduced and no product stage
   `complete: false, naturalWidth: 0` before they are scrolled into view and `complete: true, 64×40` afterwards, rendered at 552×346 and 176×111,
   with `/uno-media/en-001/components/{0,1,2}` answering `200 image/png` (191 bytes each). The retained screenshot was full-page without scrolling,
   so lazy images had not loaded. The capture procedure now scrolls, decodes and waits; no product change was made for it.
-- **Gates at this candidate (local, this pass):** unit **1,904 / 1,904**; architecture 47/47; boundaries self-test **19 violations / 6 kinds** and
-  169 files / 482 edges / **0 violations**; architecture graph 170 modules / 529 edges / 0 findings; bundle privacy 17 client files PASS with
-  16/16 self-test cases; distribution **308 passed, 0 failed**; presentation **281 passed, 0 failed** including the new branding-namespace cases;
-  SEO, locale, actions, media, contact lifecycle, provider contracts, module extension (40 passed), trace, function inputs, U03 HTTP, U03
+- **A real defect was found by the production capture and corrected (`RR5-04`).** The colour-scheme and reading-width forms rendered their
+  action without the Page's return path, so on a Site's Home Page they submitted to `/uno-theme/<value>` / `/uno-layout/<value>`; each route
+  re-resolves the publication decision for the path it is handed, resolved `/` as the demonstration rather than the Home Page, and answered the
+  approved 404. The controls were rendered and inoperable in production. The renderer now builds the action through `unoPreferenceHref`, which
+  carries the Page's served pathname (unit-tested), and the F5 gate asserts both the action's shape **and** that the address the rendered control
+  submits to is accepted (303 + the preference cookie) — the gate previously posted to the correct address by hand while asserting the action
+  separately, which is why a form whose own target was refused passed both checks.
+- **Gates at this candidate (local, this pass):** unit **1,904 / 1,904** (1,908 with the new preference-address tests); architecture 47/47;
+  boundaries self-test **19 violations / 6 kinds** and 169 files / 482 edges / **0 violations**; architecture graph 170 modules / 529 edges / 0
+  findings; bundle privacy 17 client files PASS with 16/16 self-test cases; distribution **308 passed, 0 failed**; presentation **284 passed, 0
+  failed**; SEO, locale, actions, media, contact lifecycle, provider contracts, module extension (40 passed), trace, function inputs, U03 HTTP, U03
   published HTTP and the U04 JSON slice all exit 0; `tsc`, ESLint and `next build` clean.
 - **Exact artifact identity and production evidence** are recorded in the handback and in `.documents/Reports/evidence/rr5-production/run.json`,
   which binds the candidate SHA, the alias, the observation interval, each requested path with its status, viewport, scheme and parsed metadata,
