@@ -596,7 +596,10 @@ async function checkContactEndpoints(base, pages) {
       await tab.setContent(response.body);
       const issues = await tab.evaluate(({ pathname, committed, locales }) => {
         const [, current, ...segments] = pathname.split("/");
-        const suffix = segments.length ? `/${segments.join("/")}` : "";
+        // `RR5-04`: a language choice names the route path without the locale; a scheme or width choice names the Page's **served** pathname,
+        // because those routes re-resolve the publication decision for the path they are handed and `/` is the demonstration, not the Home Page.
+        const routeSuffix = segments.length ? `/${segments.join("/")}` : "";
+        const servedSuffix = pathname;
         const controls = new Set(document.querySelectorAll("form,input,select,textarea,button,[form]"));
         const errors = [];
         for (const [kind, region, choices] of [
@@ -606,7 +609,9 @@ async function checkContactEndpoints(base, pages) {
         ]) {
           for (const form of document.querySelectorAll(`${region} form.uno-${kind}__form`)) {
             const button = form.firstElementChild;
-            if (form.getAttribute("method") !== "post" || !choices.some((v) => form.getAttribute("action") === `/uno-${kind}/${v}${suffix}`)
+            const expected = (value) =>
+              kind === "language" ? `/uno-language/${value}${routeSuffix}` : `/uno-${kind}/${value}${servedSuffix}`;
+            if (form.getAttribute("method") !== "post" || !choices.some((v) => form.getAttribute("action") === expected(v))
               || form.elements.length !== 1 || form.children.length !== 1 || !button?.matches('button[type="submit"]')
               || button.form !== form || !button.textContent.trim() || button.matches('[name],[form],[formaction],[formmethod],[formtarget]')) continue;
             controls.delete(form);

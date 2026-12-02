@@ -321,23 +321,27 @@ async function capturePreferences(browser, width) {
     result.steps.push({ name, ok, detail });
     (ok ? result.passes : result.failures).push(name);
   };
-  const submitPreference = async (page, action) => {
-    // The control is a POST form; submitting it navigates, so the navigation is awaited *around* the submission rather than inside it.
-    const present = await page.evaluate(
-      (needle) => [...document.querySelectorAll("form")].some((node) => node.getAttribute("action") === needle),
-      action,
+  const submitPreference = async (page, suffix) => {
+    // The control is a POST form whose action now carries the Page's return path (`/uno-theme/dark/en-001`), so it is matched by its tail.
+    // Submitting it navigates, so the navigation is awaited *around* the submission rather than inside it.
+    const action = await page.evaluate(
+      (needle) =>
+        [...document.querySelectorAll("form")]
+          .map((node) => node.getAttribute("action"))
+          .find((value) => typeof value === "string" && value.includes(`${needle}/`)) ?? null,
+      suffix,
     );
-    if (!present) return null;
+    if (action === null) return null;
     await Promise.all([
       page.waitForNavigation({ waitUntil: "load", timeout: 30_000 }).catch(() => null),
       page
-        .evaluate((needle) => {
-          const form = [...document.querySelectorAll("form")].find((node) => node.getAttribute("action") === needle);
+        .evaluate((exact) => {
+          const form = [...document.querySelectorAll("form")].find((node) => node.getAttribute("action") === exact);
           form?.requestSubmit();
         }, action)
         .catch(() => null),
     ]);
-    await page.waitForTimeout(400);
+    await page.waitForTimeout(500);
     return action;
   };
   try {
@@ -712,6 +716,51 @@ async function captureDeploymentMarker(browser) {
   }
 }
 
+/**
+ * Reduced motion, observed rather than assumed: under `prefers-reduced-motion: reduce` nothing may be left animating.
+ *
+ * The product declares motion only in a `no-preference` block, so the observation is that a reduced context finds no animated element and no
+ * running animation. Transition durations are recorded as data: a colour transition is not motion, and the record says what was measured.
+ */
+async function captureReducedMotion(browser) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 900 }, reducedMotion: "reduce" });
+  const steps = [];
+  const mark = (name, ok, detail = "") => steps.push({ name, ok, detail });
+  try {
+    const page = await context.newPage();
+    await page.goto(`${BASE}/en-001/components`, { waitUntil: "load", timeout: 60_000 });
+    const motion = await page.evaluate(() => {
+      const animated = [...document.querySelectorAll("*")]
+        .filter((node) => {
+          const style = getComputedStyle(node);
+          return style.animationName !== "none" && style.animationName !== "" && style.animationDuration !== "0s";
+        })
+        .slice(0, 5)
+        .map((node) => ({ tag: node.tagName, animation: getComputedStyle(node).animationName }));
+      const running =
+        typeof document.getAnimations === "function"
+          ? document.getAnimations().filter((animation) => animation.playState === "running").length
+          : -1;
+      const transitions = [...document.querySelectorAll("*")]
+        .filter((node) => (Number.parseFloat(getComputedStyle(node).transitionDuration) || 0) > 0.05)
+        .slice(0, 5)
+        .map((node) => ({ tag: node.tagName, duration: getComputedStyle(node).transitionDuration }));
+      return { animated, running, transitions };
+    });
+    mark("reduced motion leaves no element animated", motion.animated.length === 0, JSON.stringify(motion.animated));
+    mark("reduced motion leaves no animation running", motion.running === 0, String(motion.running));
+    return {
+      width: 390,
+      steps,
+      passes: steps.filter((step) => step.ok).map((step) => step.name),
+      failures: steps.filter((step) => !step.ok).map((step) => step.name),
+      measured: motion,
+    };
+  } finally {
+    await context.close();
+  }
+}
+
 /** The assertions the record is judged by, computed from what was observed rather than declared. */
 function summarise() {
   const checks = [];
@@ -800,6 +849,7 @@ async function main() {
     record.interactions.keyboard = [await captureKeyboard(browser, 320), await captureKeyboard(browser, 1280)];
     record.interactions.preferences = await capturePreferences(browser, 1280);
     record.interactions.components = [await captureComponents(browser, 390), await captureComponents(browser, 1280)];
+    record.interactions.motion = await captureReducedMotion(browser);
     for (const path of PAGES) await capturePerformance(browser, path);
     await capturePerformance(browser, "/");
     record.publication = await capturePublication(browser);

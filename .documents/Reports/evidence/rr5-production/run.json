@@ -1,11 +1,11 @@
 {
   "purpose": "RR5 production evidence for the exact candidate",
-  "candidateCommit": "bc8049a3dea19dd560b08a3f13fb81b377d6a7be",
+  "candidateCommit": "25dc29bde18f9b712218be15633706f3477a4631",
   "base": "https://uno.provelopment.com",
   "deploymentId": null,
   "observation": {
-    "startedAtUtc": "2026-12-02T05:15:00.982Z",
-    "finishedAtUtc": "2026-12-02T05:15:53.641Z"
+    "startedAtUtc": "2026-12-02T05:27:15.213Z",
+    "finishedAtUtc": "2026-12-02T05:28:23.680Z"
   },
   "browser": {
     "name": "chromium",
@@ -236,7 +236,7 @@
           "hidden": "true",
           "width": "30",
           "height": "30",
-          "decoded": true
+          "decoded": false
         }
       ],
       "linksWithoutName": 0,
@@ -823,7 +823,7 @@
           "hidden": null,
           "width": "64",
           "height": "40",
-          "decoded": false
+          "decoded": true
         },
         {
           "src": "/uno-media/en-001/components/1",
@@ -831,7 +831,7 @@
           "hidden": null,
           "width": "64",
           "height": "40",
-          "decoded": false
+          "decoded": true
         },
         {
           "src": "/uno-media/en-001/components/2",
@@ -839,7 +839,7 @@
           "hidden": null,
           "width": "64",
           "height": "40",
-          "decoded": false
+          "decoded": true
         }
       ],
       "linksWithoutName": 0,
@@ -1059,7 +1059,7 @@
           "hidden": null,
           "width": "64",
           "height": "40",
-          "decoded": false
+          "decoded": true
         },
         {
           "src": "/uno-media/en-001/components/2",
@@ -1067,7 +1067,7 @@
           "hidden": null,
           "width": "64",
           "height": "40",
-          "decoded": false
+          "decoded": true
         }
       ],
       "linksWithoutName": 0,
@@ -1519,13 +1519,13 @@
             "detail": "{\"className\":\"uno-skip-link\",\"href\":\"#main\",\"outlineWidth\":3,\"outlineStyle\":\"solid\"}"
           },
           {
-            "name": "activating the skip affordance moves focus to the main landmark",
-            "ok": false,
-            "detail": "{\"hash\":\"#main\",\"activeId\":\"\",\"activeTag\":\"BODY\"}"
+            "name": "activating the skip affordance continues the keyboard path inside the main landmark",
+            "ok": true,
+            "detail": "{\"skipped\":{\"hash\":\"#main\",\"activeTag\":\"BODY\"},\"afterSkip\":{\"tag\":\"A\",\"text\":\"Email the team\",\"insideMain\":true}}"
           },
           {
             "name": "forward traversal reaches twelve stops inside the viewport, six or more distinct, none obscured",
-            "ok": false,
+            "ok": true,
             "detail": "[{\"tag\":\"A\",\"text\":\"Skip to main content\",\"href\":\"#main\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"A\",\"text\":\"Foundation Uno\",\"href\":\"/en-001\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"A\",\"text\":\"Foundation Uno\",\"href\":\"/en-001\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"A\",\"text\":\"About this starter\",\"href\":\"/en-001/about\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"A\",\"text\":\"Components\",\"href\":\"/en-001/components\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"BUTTON\",\"text\":\"Light\",\"href\":null,\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true}]"
           },
           {
@@ -1546,14 +1546,13 @@
         ],
         "passes": [
           "the first keyboard stop is the skip affordance with a visible ring",
+          "activating the skip affordance continues the keyboard path inside the main landmark",
+          "forward traversal reaches twelve stops inside the viewport, six or more distinct, none obscured",
           "every keyboard stop shows a visible focus ring",
           "reverse traversal moves focus back through real controls",
           "text and link contrast meet 4.5:1 in the light scheme"
         ],
-        "failures": [
-          "activating the skip affordance moves focus to the main landmark",
-          "forward traversal reaches twelve stops inside the viewport, six or more distinct, none obscured"
-        ],
+        "failures": [],
         "contrast": {
           "samples": {
             "body": {
@@ -1595,13 +1594,13 @@
             "detail": "{\"className\":\"uno-skip-link\",\"href\":\"#main\",\"outlineWidth\":3,\"outlineStyle\":\"solid\"}"
           },
           {
-            "name": "activating the skip affordance moves focus to the main landmark",
-            "ok": false,
-            "detail": "{\"hash\":\"#main\",\"activeId\":\"\",\"activeTag\":\"BODY\"}"
+            "name": "activating the skip affordance continues the keyboard path inside the main landmark",
+            "ok": true,
+            "detail": "{\"skipped\":{\"hash\":\"#main\",\"activeTag\":\"BODY\"},\"afterSkip\":{\"tag\":\"A\",\"text\":\"Email the team\",\"insideMain\":true}}"
           },
           {
             "name": "forward traversal reaches twelve stops inside the viewport, six or more distinct, none obscured",
-            "ok": false,
+            "ok": true,
             "detail": "[{\"tag\":\"A\",\"text\":\"Skip to main content\",\"href\":\"#main\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"A\",\"text\":\"Foundation Uno\",\"href\":\"/en-001\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"A\",\"text\":\"Foundation Uno\",\"href\":\"/en-001\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"A\",\"text\":\"About this starter\",\"href\":\"/en-001/about\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"A\",\"text\":\"Components\",\"href\":\"/en-001/components\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"BUTTON\",\"text\":\"Light\",\"href\":null,\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true}]"
           },
           {
@@ -1622,14 +1621,13 @@
         ],
         "passes": [
           "the first keyboard stop is the skip affordance with a visible ring",
+          "activating the skip affordance continues the keyboard path inside the main landmark",
+          "forward traversal reaches twelve stops inside the viewport, six or more distinct, none obscured",
           "every keyboard stop shows a visible focus ring",
           "reverse traversal moves focus back through real controls",
           "text and link contrast meet 4.5:1 in the light scheme"
         ],
-        "failures": [
-          "activating the skip affordance moves focus to the main landmark",
-          "forward traversal reaches twelve stops inside the viewport, six or more distinct, none obscured"
-        ],
+        "failures": [],
         "contrast": {
           "samples": {
             "body": {
@@ -1667,19 +1665,19 @@
       "width": 1280,
       "steps": [
         {
-          "name": "the theme control is a submission that changes the served presentation",
+          "name": "the theme control is accepted and changes the served presentation",
           "ok": true,
-          "detail": "{\"darkAction\":\"/uno-theme/dark\",\"light\":\"rgb(255, 255, 255)\",\"dark\":{\"background\":\"rgb(247, 247, 245)\",\"color\":\"rgb(28, 28, 26)\",\"theme\":null,\"lang\":\"en\"}}"
+          "detail": "{\"darkAction\":\"/uno-theme/dark/en-001\",\"light\":\"rgb(255, 255, 255)\",\"dark\":{\"background\":\"rgb(12, 17, 24)\",\"color\":\"rgb(238, 242, 248)\",\"theme\":\"dark\",\"lang\":\"en-001\",\"path\":\"/en-001\",\"hasMain\":true,\"h1\":1}}"
         },
         {
           "name": "the dark presentation keeps text contrast at 4.5:1",
           "ok": true,
-          "detail": "15.91"
+          "detail": "16.85"
         },
         {
           "name": "the width control is a submission that changes the layout",
-          "ok": false,
-          "detail": "{\"wideAction\":null,\"wide\":{\"layout\":null,\"shell\":\"\",\"overflow\":0}}"
+          "ok": true,
+          "detail": "{\"wideAction\":\"/uno-layout/wide/en-001\",\"wide\":{\"layout\":\"wide\",\"shell\":\"uno-shell uno-narrow\",\"overflow\":0}}"
         },
         {
           "name": "the wider layout does not overflow sideways",
@@ -1688,36 +1686,38 @@
         },
         {
           "name": "both preferences can be restored to the default",
-          "ok": false,
-          "detail": "{\"background\":\"rgb(247, 247, 245)\",\"shell\":\"\"}"
+          "ok": true,
+          "detail": "{\"background\":\"rgb(255, 255, 255)\",\"shell\":\"uno-shell uno-narrow\"}"
         }
       ],
       "passes": [
-        "the theme control is a submission that changes the served presentation",
+        "the theme control is accepted and changes the served presentation",
         "the dark presentation keeps text contrast at 4.5:1",
-        "the wider layout does not overflow sideways"
-      ],
-      "failures": [
         "the width control is a submission that changes the layout",
+        "the wider layout does not overflow sideways",
         "both preferences can be restored to the default"
       ],
+      "failures": [],
       "dark": {
-        "background": "rgb(247, 247, 245)",
-        "color": "rgb(28, 28, 26)",
-        "theme": null,
-        "lang": "en",
-        "ratio": 15.91,
-        "action": "/uno-theme/dark"
+        "background": "rgb(12, 17, 24)",
+        "color": "rgb(238, 242, 248)",
+        "theme": "dark",
+        "lang": "en-001",
+        "path": "/en-001",
+        "hasMain": true,
+        "h1": 1,
+        "ratio": 16.85,
+        "action": "/uno-theme/dark/en-001"
       },
       "wide": {
-        "layout": null,
-        "shell": "",
+        "layout": "wide",
+        "shell": "uno-shell uno-narrow",
         "overflow": 0,
-        "action": null
+        "action": "/uno-layout/wide/en-001"
       },
       "restored": {
-        "background": "rgb(247, 247, 245)",
-        "shell": ""
+        "background": "rgb(255, 255, 255)",
+        "shell": "uno-shell uno-narrow"
       }
     },
     "components": [
@@ -1854,13 +1854,13 @@
         "height": 900
       },
       "scheme": "light",
-      "ttfbMs": 190,
-      "domContentLoadedMs": 663,
-      "loadMs": 707,
-      "transferBytes": 6776,
+      "ttfbMs": 193,
+      "domContentLoadedMs": 675,
+      "loadMs": 710,
+      "transferBytes": 6755,
       "resources": 11,
-      "fcpMs": 668,
-      "lcpMs": 668,
+      "fcpMs": 680,
+      "lcpMs": 680,
       "cls": 0,
       "layoutShiftSamples": 0,
       "unavailable": {
@@ -1877,13 +1877,13 @@
         "height": 900
       },
       "scheme": "light",
-      "ttfbMs": 200,
-      "domContentLoadedMs": 611,
-      "loadMs": 697,
-      "transferBytes": 5605,
+      "ttfbMs": 201,
+      "domContentLoadedMs": 685,
+      "loadMs": 762,
+      "transferBytes": 5599,
       "resources": 11,
-      "fcpMs": 648,
-      "lcpMs": 648,
+      "fcpMs": 696,
+      "lcpMs": 696,
       "cls": 0,
       "layoutShiftSamples": 0,
       "unavailable": {
@@ -1900,13 +1900,13 @@
         "height": 900
       },
       "scheme": "light",
-      "ttfbMs": 212,
-      "domContentLoadedMs": 981,
-      "loadMs": 981,
-      "transferBytes": 10222,
+      "ttfbMs": 192,
+      "domContentLoadedMs": 692,
+      "loadMs": 723,
+      "transferBytes": 10228,
       "resources": 14,
-      "fcpMs": 956,
-      "lcpMs": 956,
+      "fcpMs": 696,
+      "lcpMs": 696,
       "cls": 0,
       "layoutShiftSamples": 0,
       "unavailable": {
@@ -1923,13 +1923,13 @@
         "height": 900
       },
       "scheme": "light",
-      "ttfbMs": 269,
-      "domContentLoadedMs": 660,
-      "loadMs": 704,
+      "ttfbMs": 191,
+      "domContentLoadedMs": 750,
+      "loadMs": 797,
       "transferBytes": 5669,
       "resources": 11,
-      "fcpMs": 668,
-      "lcpMs": 668,
+      "fcpMs": 760,
+      "lcpMs": 760,
       "cls": 0,
       "layoutShiftSamples": 0,
       "unavailable": {
@@ -2125,19 +2125,19 @@
     },
     {
       "file": ".documents\\Reports\\evidence\\rr5-production\\en-001_components-320-light.png",
-      "sha256": "fdc725b2b80fe2b63f1fb2afaf4c82a671bb08f092e7e1dc0cfca9a329a9e01e"
+      "sha256": "b4296aeb7e5115b43fc693543c1b33ea18f3bb85e4c1637b79badd8b065c8c51"
     },
     {
       "file": ".documents\\Reports\\evidence\\rr5-production\\en-001_components-390-light.png",
-      "sha256": "592bdd61a1171941756486758e4bdfd773c0e60e66c211bf573396ed12aaeaa7"
+      "sha256": "0298e62987578ee7a5873cf2a7f2514ed2f1c3a1e488cb8f836c9d6a0f9631d4"
     },
     {
       "file": ".documents\\Reports\\evidence\\rr5-production\\en-001_components-768-light.png",
-      "sha256": "fe5c99e520f7141e10f7de68677a1b93325e0d55e7caa5c94fc246a44fe2a06c"
+      "sha256": "3b40b627df28f6c1aa83d9239a89f0348b3d6efd86fb70ef94f4f2215c9ea54b"
     },
     {
       "file": ".documents\\Reports\\evidence\\rr5-production\\en-001_components-1280-light.png",
-      "sha256": "ec1fbd4a6f95342564607082ac8c1f2ab56838929633ca3a6313dcc4b3f8e342"
+      "sha256": "ab9311f4a5cbc9439a65fda11137f1aa455e76a223bae44b603d17097b2ee0a0"
     },
     {
       "file": ".documents\\Reports\\evidence\\rr5-production\\root-320-light.png",
@@ -2165,11 +2165,11 @@
     },
     {
       "file": ".documents\\Reports\\evidence\\rr5-production\\en-001-1280-dark.png",
-      "sha256": "097aeb5b6258e956f09b28c2324dc5c4c3a2a9942f8a303c4d9cdefaf44a7501"
+      "sha256": "eec7d8814d4a36905b9464b30af4e8d03575afe063f84c25d170dcd4111d0843"
     },
     {
       "file": ".documents\\Reports\\evidence\\rr5-production\\components-390-disclosure-open.png",
-      "sha256": "d08377c2ea0b5efef9db84461b64cbd5f7d9ea50dac05b696b6f72da63d14cd9"
+      "sha256": "7d400b1ba16d64e839b8c08b8e8cc4d2963999a687c8f87ce12ae94c7482fafa"
     },
     {
       "file": ".documents\\Reports\\evidence\\rr5-production\\components-390-media-painted.png",
@@ -2227,39 +2227,8 @@
   },
   "checks": {
     "total": 61,
-    "passed": 55,
-    "failed": 6
+    "passed": 61,
+    "failed": 0
   },
-  "failures": [
-    {
-      "name": "keyboard@320: activating the skip affordance moves focus to the main landmark",
-      "ok": false,
-      "detail": "{\"hash\":\"#main\",\"activeId\":\"\",\"activeTag\":\"BODY\"}"
-    },
-    {
-      "name": "keyboard@320: forward traversal reaches twelve stops inside the viewport, six or more distinct, none obscured",
-      "ok": false,
-      "detail": "[{\"tag\":\"A\",\"text\":\"Skip to main content\",\"href\":\"#main\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"A\",\"text\":\"Foundation Uno\",\"href\":\"/en-001\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"A\",\"text\":\"Foundation Uno\",\"href\":\"/en-001\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"A\",\"text\":\"About this starter\",\"href\":\"/en-001/about\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"A\",\"text\":\"Components\",\"href\":\"/en-001/components\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"BUTTON\",\"text\":\"Light\",\"href\":null,\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true}]"
-    },
-    {
-      "name": "keyboard@1280: activating the skip affordance moves focus to the main landmark",
-      "ok": false,
-      "detail": "{\"hash\":\"#main\",\"activeId\":\"\",\"activeTag\":\"BODY\"}"
-    },
-    {
-      "name": "keyboard@1280: forward traversal reaches twelve stops inside the viewport, six or more distinct, none obscured",
-      "ok": false,
-      "detail": "[{\"tag\":\"A\",\"text\":\"Skip to main content\",\"href\":\"#main\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"A\",\"text\":\"Foundation Uno\",\"href\":\"/en-001\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"A\",\"text\":\"Foundation Uno\",\"href\":\"/en-001\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"A\",\"text\":\"About this starter\",\"href\":\"/en-001/about\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"A\",\"text\":\"Components\",\"href\":\"/en-001/components\",\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true},{\"tag\":\"BUTTON\",\"text\":\"Light\",\"href\":null,\"outlineWidth\":3,\"outlineStyle\":\"solid\",\"inViewport\":true,\"unobscured\":true}]"
-    },
-    {
-      "name": "preferences@1280: the width control is a submission that changes the layout",
-      "ok": false,
-      "detail": "{\"wideAction\":null,\"wide\":{\"layout\":null,\"shell\":\"\",\"overflow\":0}}"
-    },
-    {
-      "name": "preferences@1280: both preferences can be restored to the default",
-      "ok": false,
-      "detail": "{\"background\":\"rgb(247, 247, 245)\",\"shell\":\"\"}"
-    }
-  ]
+  "failures": []
 }
