@@ -707,7 +707,8 @@ function assertConfinement(report, packaged, sandbox) {
 
   // A release whose ancestors pass through a link is refused before the source is trusted.
   const linkedParent = join(sandbox, "confine-parent");
-  if (makeLink(sandbox, linkedParent, "junction")) {
+  // The link points at the directory the release actually lives in, so the release is reachable *only* by crossing it.
+  if (makeLink(dirname(base), linkedParent, "junction")) {
     const viaParent = runCli(installer, ["install", join(linkedParent, basename(base)), join(sandbox, "confine-child")], sandbox);
     report.check(
       "U06_CONFINE a release reached through a linked ancestor is refused",
