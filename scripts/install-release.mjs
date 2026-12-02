@@ -546,10 +546,10 @@ function isFilesystemRoot(path) {
  * installed; anything else — a half-built tree left by an interrupted run, a directory with a build marker and no completion, a directory
  * prepared from different bytes — is removed and prepared again. That is why a build marker alone cannot stand in for success.
  */
-export function installRelease({ releaseDir, target, mode = "fresh" }) {
+export function installRelease({ releaseDir, target, mode = "fresh", expect }) {
   // `IC4.2`/`IC4.3`: whenever an expected identity is supplied it is enforced *here*, before the first byte is written, so installation
   // cannot proceed on a payload the operator's expected values do not describe.
-  const verified = verifyRelease(releaseDir, options.expect === undefined ? {} : { expect: options.expect });
+  const verified = verifyRelease(releaseDir, expect === undefined ? {} : { expect });
   if (!verified.ok) return { ok: false, reason: verified.reason };
   // `IC4.2`: a fixture payload is a development artefact built from uncommitted bytes, labelled with a commit it does not contain.
   // It is self-consistent and it is not the candidate, so it is never installed. Only a release packaged from the committed source is.

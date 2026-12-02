@@ -635,10 +635,13 @@ function assertPackageContract(report, packaged, sandbox) {
     const rebuilt = restampRelease(base, join(sandbox, `contract-${index}`), item.options);
     const result = runCli(join(rebuilt.releaseDir, "scripts/install-release.mjs"), ["verify", rebuilt.releaseDir], sandbox);
     report.check(item.label, result.code === 1 && String(result.parsed?.reason).startsWith(item.expected), String(result.parsed?.reason));
+    // The refusal must come from the contract. A case that instead trips a file hash would prove nothing about metadata, so the reason is
+    // checked against the content-integrity family. Note the two facts-only cases legitimately keep the payload digest: `RELEASE.json`
+    // sits outside the manifest, which is exactly why the metadata identity is a separate value rather than part of the payload digest.
     report.check(
-      `U06_CONTRACT restamped case ${index} is still self-consistent on file content`,
-      rebuilt.digest !== packaged.digest,
-      rebuilt.digest,
+      `U06_CONTRACT restamped case ${index} refuses on the contract, not on content integrity`,
+      !/^install:(file-mismatch|unexpected-file|missing-file|digest-mismatch|facts-)/u.test(String(result.parsed?.reason)),
+      String(result.parsed?.reason),
     );
   }
 
