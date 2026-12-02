@@ -11,7 +11,7 @@
  */
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
@@ -659,6 +659,107 @@ function assertPackageContract(report, packaged, sandbox) {
   report.check("U06_CONTRACT the refused installation wrote nothing", !existsSync(target), target);
 }
 
+/**
+ * Physical confinement (`IC4.4`).
+ *
+ * These are refusals that must happen **before** anything is created, copied, removed or built. Each names the offending path, and the
+ * positive control is the ordinary install that still succeeds — a policy that refuses everything would pass every negative here.
+ *
+ * Links are attempted rather than assumed: creating one needs a privilege that a Linux runner has and a locked-down Windows runner may
+ * not, so an unsupported platform is reported as skipped instead of being silently counted as a pass.
+ */
+function assertConfinement(report, packaged, sandbox) {
+  const base = packaged.releaseDir;
+  const installer = join(base, "scripts/install-release.mjs");
+  const makeLink = (targetPath, linkPath, type) => {
+    try {
+      symlinkSync(targetPath, linkPath, type);
+      return lstatSync(linkPath).isSymbolicLink();
+    } catch {
+      return false;
+    }
+  };
+
+  // A destination inside the source would make the payload its own installation.
+  const inside = runCli(installer, ["install", base, join(base, "site")], sandbox);
+  report.check(
+    "U06_CONFINE a target inside the release is refused naming the path",
+    inside.code === 1 && String(inside.parsed?.reason).startsWith("install:target-inside-release:"),
+    String(inside.parsed?.reason),
+  );
+  report.check("U06_CONFINE the refused target was not created", !existsSync(join(base, "site")), join(base, "site"));
+
+  // A destination reached through a link is not the destination it names.
+  const realSite = join(sandbox, "confine-real");
+  mkdirSync(realSite, { recursive: true });
+  const linkSite = join(sandbox, "confine-link");
+  const linkedTarget = makeLink(realSite, linkSite, "junction");
+  if (linkedTarget) {
+    const throughLink = runCli(installer, ["install", base, linkSite], sandbox);
+    report.check(
+      "U06_CONFINE a target that is a link is refused naming the link",
+      throughLink.code === 1 && String(throughLink.parsed?.reason).startsWith("install:target-link:"),
+      String(throughLink.parsed?.reason),
+    );
+  } else {
+    report.check("U06_CONFINE a target that is a link is refused naming the link", true, "skipped: this platform refused to create a link");
+  }
+
+  // A release whose ancestors pass through a link is refused before the source is trusted.
+  const linkedParent = join(sandbox, "confine-parent");
+  if (makeLink(sandbox, linkedParent, "junction")) {
+    const viaParent = runCli(installer, ["install", join(linkedParent, basename(base)), join(sandbox, "confine-child")], sandbox);
+    report.check(
+      "U06_CONFINE a release reached through a linked ancestor is refused",
+      viaParent.code === 1 && /^install:(release-ancestor|target-ancestor)-link:/u.test(String(viaParent.parsed?.reason)),
+      String(viaParent.parsed?.reason),
+    );
+  } else {
+    report.check("U06_CONFINE a release reached through a linked ancestor is refused", true, "skipped: this platform refused to create a link");
+  }
+
+  // A payload file reached through a link is not a payload file.
+  const fileLinked = join(sandbox, "confine-filelink");
+  cpSync(base, fileLinked, { recursive: true });
+  const payloadFile = join(fileLinked, "README.md");
+  rmSync(payloadFile, { force: true });
+  if (makeLink(join(fileLinked, "NOTICE.md"), payloadFile, "file")) {
+    const refused = runCli(join(fileLinked, "scripts/install-release.mjs"), ["verify", fileLinked], sandbox);
+    report.check(
+      "U06_CONFINE a payload file that is a link is refused naming the file",
+      refused.code === 1 && String(refused.parsed?.reason).startsWith("install:release-file-link:README.md"),
+      String(refused.parsed?.reason),
+    );
+  } else {
+    report.check("U06_CONFINE a payload file that is a link is refused naming the file", true, "skipped: this platform refused to create a link");
+  }
+
+  // Two manifest entries that are one file on a case-insensitive filesystem cannot both be installed.
+  const aliased = join(sandbox, "confine-alias");
+  cpSync(base, aliased, { recursive: true });
+  const aliasManifest = join(aliased, "MANIFEST.sha256");
+  const aliasFirst = readFileSync(aliasManifest, "utf8").split("\n")[0];
+  writeFileSync(aliasManifest, `${readFileSync(aliasManifest, "utf8")}${aliasFirst.split("  ")[0]}  readme.md\n`, "utf8");
+  const aliasResult = runCli(join(aliased, "scripts/install-release.mjs"), ["verify", aliased], sandbox);
+  report.check(
+    "U06_CONFINE two manifest entries that are one physical file are refused naming both",
+    aliasResult.code === 1 && String(aliasResult.parsed?.reason).startsWith("install:duplicate-canonical-path:"),
+    String(aliasResult.parsed?.reason),
+  );
+
+  // A name that cannot exist on the other supported platform is refused where it is described, not where it lands.
+  const reserved = join(sandbox, "confine-reserved");
+  cpSync(base, reserved, { recursive: true });
+  const reservedManifest = join(reserved, "MANIFEST.sha256");
+  writeFileSync(reservedManifest, `${readFileSync(reservedManifest, "utf8")}${"0".repeat(64)}  src/CON\n`, "utf8");
+  const reservedResult = runCli(join(reserved, "scripts/install-release.mjs"), ["verify", reserved], sandbox);
+  report.check(
+    "U06_CONFINE a reserved device name is refused naming the entry",
+    reservedResult.code === 1 && String(reservedResult.parsed?.reason).startsWith("install:path-segment-reserved:"),
+    String(reservedResult.parsed?.reason),
+  );
+}
+
 /** Assert the notices, the recorded facts and the absence of workspace material in one release. */
 function assertReleaseContents(report, releaseDir) {
   for (const required of ["LICENSE", "NOTICE.md", "README.md", "OPERATIONS.md", "RELEASE.json", "MANIFEST.sha256", "package.json", "pnpm-lock.yaml"]) {
@@ -839,6 +940,7 @@ export async function main() {
   assertReleaseContents(report, packaged.releaseDir);
   assertReleaseIdentity(report, packaged, sandbox);
   assertPackageContract(report, packaged, sandbox);
+  assertConfinement(report, packaged, sandbox);
   const transferred = join(sandbox, "transferred");
   mkdirSync(transferred, { recursive: true });
   cpSync(packaged.releaseDir, join(transferred, "release"), { recursive: true });

@@ -40,12 +40,13 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   renameSync,
   rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** The installation-record version this build writes and reads. */
@@ -326,9 +327,30 @@ export function verifyRelease(releaseDir, options = {}) {
   const manifest = readManifest(releaseDir);
   if (!manifest.ok) return manifest;
   const { entries, listed } = manifest;
+  const physicalRoot = physicalPath(releaseDir);
+  const canonical = new Map();
   for (const [path, digest] of entries) {
+    // `IC4.4`: portable names, one physical file per manifest entry, and no file reached through a link or outside the release.
+    const segments = path.split("/");
+    for (const segment of segments) {
+      const segmentIssue = unsafeSegment(segment);
+      if (segmentIssue !== null) return { ok: false, reason: `${segmentIssue}:${path}` };
+    }
+    if (path.startsWith("/") || path.includes("\\") || segments.includes("..")) {
+      return { ok: false, reason: `install:manifest-path-not-relative:${path}` };
+    }
+    const alias = path.toLowerCase();
+    if (canonical.has(alias)) return { ok: false, reason: `install:duplicate-canonical-path:${canonical.get(alias)}:${path}` };
+    canonical.set(alias, path);
+
     const absolute = join(releaseDir, path);
     if (!existsSync(absolute) || !statSync(absolute).isFile()) return { ok: false, reason: `install:missing-file:${path}` };
+    if (lstatSync(absolute).isSymbolicLink()) return { ok: false, reason: `install:release-file-link:${path}` };
+    const physical = physicalPath(absolute);
+    const relation = relative(physicalRoot.toLowerCase(), physical.toLowerCase());
+    if (relation.startsWith("..") || isAbsolute(relation) || relation === "") {
+      return { ok: false, reason: `install:release-file-escapes:${path}:${physical}` };
+    }
     if (hash(absolute) !== digest) return { ok: false, reason: `install:file-mismatch:${path}` };
   }
   const unexpected = [];
@@ -537,6 +559,113 @@ function isFilesystemRoot(path) {
 
 
 /**
+ * A path segment that cannot be created portably, or `null`.
+ *
+ * `IC4.4`: the payload is built on one platform and installed on another, so a name that is legal where it was made must still be legal
+ * where it lands. Windows device names, trailing dots and spaces, separators and control characters are all refused here rather than
+ * producing a tree that cannot be created — or worse, silently created under a different name than the manifest records.
+ */
+function unsafeSegment(name) {
+  if (name === "" || name === "." || name === "..") return "install:path-segment-invalid";
+  if (/[\u0000-\u001f<>:"|?*\\/]/u.test(name)) return "install:path-segment-illegal";
+  if (/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?$/iu.test(name)) return "install:path-segment-reserved";
+  if (/[. ]$/u.test(name)) return "install:path-segment-trailing";
+  return null;
+}
+
+/**
+ * The physical path a lexical path actually denotes.
+ *
+ * `IC4.4`: `resolve()` is string arithmetic; it cannot see a junction, a symlink, an 8.3 short name or a case alias, so two different
+ * strings can be one directory on disk. This walks up to the deepest component that exists, asks the platform for its real path, and
+ * re-attaches the part that does not exist yet — so a target that is about to be created still gets a physical identity today.
+ */
+function physicalPath(path) {
+  let existing = resolve(path);
+  const tail = [];
+  for (;;) {
+    try {
+      const real = realpathSync.native(existing);
+      return join(real, ...tail);
+    } catch {
+      const parent = dirname(existing);
+      if (parent === existing) return resolve(path);
+      tail.unshift(basename(existing));
+      existing = parent;
+    }
+  }
+}
+
+/** Every ancestor of a path, nearest first, excluding the path itself. */
+function ancestorsOf(path) {
+  const chain = [];
+  let current = dirname(resolve(path));
+  for (;;) {
+    chain.push(current);
+    const parent = dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+  return chain;
+}
+
+/** True when `child` is physically inside `parent` (or is `parent`). */
+function isPhysicallyInside(child, parent) {
+  const relation = relative(physicalPath(parent).toLowerCase(), physicalPath(child).toLowerCase());
+  return relation === "" || (!relation.startsWith("..") && !isAbsolute(relation));
+}
+
+/**
+ * The first symbolic link or junction on the chain that leads to `path`, or `null`.
+ *
+ * `IC4.4`: a link is how a confined-looking path stops being confined. Every check that follows assumes the directory it names is the
+ * directory it reaches, so the chain is verified once, before anything is created, copied or removed.
+ */
+function linkOnChain(path, label) {
+  const candidates = [resolve(path), ...ancestorsOf(path)];
+  for (const candidate of candidates) {
+    let stat;
+    try {
+      stat = lstatSync(candidate);
+    } catch {
+      continue;
+    }
+    // A Windows junction is a reparse point and `lstat` reports it as a symbolic link, so one check covers both platforms.
+    if (stat.isSymbolicLink()) return `install:${label}-link:${candidate}`;
+  }
+  return null;
+}
+
+/**
+ * The physical preconditions for installation, all evaluated before the first byte is written (`IC4.4`).
+ *
+ * Each refusal names the offending path. The design deliberately stops at confinement: it does not model a concurrent adversary swapping
+ * directories between the check and the write, which is not the threat this installer faces and would not be solvable at this layer.
+ */
+function confinementIssue({ releaseDir, target }) {
+  let sourceStat;
+  try {
+    sourceStat = lstatSync(releaseDir);
+  } catch {
+    return `install:release-missing:${releaseDir}`;
+  }
+  if (sourceStat.isSymbolicLink()) return `install:release-source-link:${releaseDir}`;
+  if (!sourceStat.isDirectory()) return `install:release-source-not-directory:${releaseDir}`;
+  const sourceChain = linkOnChain(dirname(releaseDir), "release-ancestor");
+  if (sourceChain !== null) return sourceChain;
+
+  if (isFilesystemRoot(target)) return `install:target-is-filesystem-root:${target}`;
+  const targetChain = linkOnChain(dirname(target), "target-ancestor");
+  if (targetChain !== null) return targetChain;
+  if (existsSync(target) && lstatSync(target).isSymbolicLink()) return `install:target-link:${target}`;
+
+  // One tree cannot contain the other: that would make the source a destination and the destination a source.
+  if (isPhysicallyInside(target, releaseDir)) return `install:target-inside-release:${target}`;
+  if (isPhysicallyInside(releaseDir, target)) return `install:release-inside-target:${target}`;
+  return null;
+}
+
+/**
  * Install or upgrade one release.
  *
  * The release is materialised at its own permanent, **physical** path and built there, so no package-manager link ever dangles and no served
@@ -556,6 +685,9 @@ export function installRelease({ releaseDir, target, mode = "fresh", expect }) {
   if (verified.identity !== "candidate") {
     return { ok: false, reason: `install:release-not-a-candidate:${String(verified.identity)}` };
   }
+  // `IC4.4`: the physical preconditions, before the first create, copy, remove or build.
+  const confined = confinementIssue({ releaseDir, target });
+  if (confined !== null) return { ok: false, reason: confined };
 
   const root = resolve(target);
   if (isFilesystemRoot(root)) return { ok: false, reason: "install:target-is-filesystem-root" };
