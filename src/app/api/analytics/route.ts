@@ -153,10 +153,17 @@ export async function POST(request: Request): Promise<Response> {
     const outcome = await forwardUnoAnalyticsEvent(JSON.stringify(event), createUnoAnalyticsTransport());
     switch (outcome.status) {
       case "forwarded":
-        // Accepted by the operator's endpoint: the event exists for them, and Uno stores nothing.
+        // Accepted by the operator's endpoint — a 2xx that finished — so the event exists for them, and Uno stores nothing.
         return quiet(204);
       case "not-enabled":
         return quiet(503);
+      case "uncertain":
+        // `RR3-AN1`: the exchange ended without a complete 2xx. The endpoint may or may not have recorded the event, so this is
+        // neither a success nor a decision, and the beacon is not retried — a duplicate would be a second event.
+        return quiet(504);
+      case "refused":
+        // The collector answered, and its answer was not acceptance.
+        return quiet(502);
       default:
         return quiet(502);
     }

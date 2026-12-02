@@ -26,10 +26,12 @@ product's back. The installer creates real directories; a link in the path is a 
 
 1. Obtain the release: `foundation-uno-<version>.tar.gz`, or its unpacked directory, together with `SHA256SUMS`.
 2. Verify it before installing (section 6).
-3. Install into an empty target directory:
+3. Install into an empty target directory. **Run this from the directory that holds the release, not from a source checkout**: the
+   installer ships inside the release as `scripts/install-release.mjs`, so the directory you were handed is enough.
 
    ```bash
-   node scripts/install-release.mjs <release-dir> <installation-dir> fresh
+   node scripts/install-release.mjs verify  ./provelopment-foundation-uno-<version>
+   node scripts/install-release.mjs install ./provelopment-foundation-uno-<version> ./site
    ```
 
 4. Configure the origin the installation answers on, by editing `deployment/uno.config.json` inside the **active release**:
@@ -183,36 +185,48 @@ one of them is off unless you set it.
 
 
 ```bash
-node scripts/install-release.mjs <next-release-dir> <installation-dir> upgrade
+node scripts/install-release.mjs upgrade ./provelopment-foundation-uno-<next-version> ./site
 ```
 
-An upgrade materialises the new release at its own path, installs dependencies, builds it, copies the adopter-owned paths forward
-(`deployment/efs/content`, `deployment/efs/assets`, `deployment/efs/manifest.json`, `deployment/site.config.json`,
-`deployment/uno.config.json`), and only then rewrites `installation.json` to name it. The previous release stays on disk, so rollback
-is a record change:
+An upgrade materialises the new release at its own path, installs dependencies, builds it, copies the adopter-owned authorities forward
+(authored Pages and their media under `deployment/efs/content` and `deployment/efs/capsule`, adopter brand content under
+`deployment/content/assets` and `public/brand`, the dictionaries under `deployment/i18n`, the EFS manifest, the address map, the
+presentation and the action/place declarations), and only then replaces `installation.json` to name it — in one atomic rename, so the
+launcher sees either the old active release or the new one. The previous release stays on disk, so rollback is a record change:
 
 ```bash
-node scripts/install-release.mjs --rollback <installation-dir>
+node scripts/install-release.mjs rollback ./site
 ```
 
-Rollback points `installation.json` back at the most recent other complete release — including that release's own digest, version and
-preserved list — and leaves the replaced release in place for inspection.
+Rollback points `installation.json` back at the most recent other **complete** release — one that carries its own completion record with
+its digest, version and commit — and leaves the replaced release in place for inspection. A directory left behind by an interrupted
+preparation is never a rollback candidate.
 
 ## 6. Integrity verification
 
-Every release carries `MANIFEST.sha256` (one line per file) and `RELEASE.json` (name, version, commit, tree digest, file count, Node
-and pnpm floors). Verify before installing and after transferring:
+Every release carries `MANIFEST.sha256` (one line per file) and `RELEASE.json` (record version, exact source commit, name, version, the
+Node and pnpm floors the release expects, file count and tree digest). Verify before installing and after transferring:
+
+```bash
+node scripts/install-release.mjs verify ./provelopment-foundation-uno-<version>
+```
+
+The command prints the verified identity and exits non-zero on any refusal. The equivalent by hand:
 
 ```bash
 cd <release-dir>
 sha256sum -c MANIFEST.sha256                       # Linux
 Get-FileHash -Algorithm SHA256 -Path <file>        # Windows: compare each line by hand
-node -e "const c=require('node:crypto'),f=require('node:fs');const l=f.readFileSync('MANIFEST.sha256','utf8').trim().split('\n').map(x=>x.split(/  /)).map(([h,p])=>[p,h]);console.log(c.createHash('sha256').update(l.map(([p,h])=>h+'  '+p).join('\n')).digest('hex'))"
 ```
 
-The printed digest must equal `RELEASE.json.digest`. The installer performs the same verification and refuses a modified file
-(`install:file-mismatch:<path>`), a file the manifest does not name (`install:unexpected-file:<path>`) or a digest that disagrees with
-`RELEASE.json` (`install:digest-mismatch`) **before it writes anything**.
+**Self-consistency is not authentication.** `MANIFEST.sha256` and `RELEASE.json` prove the release is the release it describes; they
+cannot prove *who* produced it, because anyone who changed a file could change the digest too. The trust anchor is the `SHA256SUMS`
+entry (or the archive checksum) compared with the value you obtained from the publisher by another channel.
+
+The installer performs the same verification and refuses a modified file (`install:file-mismatch:<path>`), a file the manifest does not
+name (`install:unexpected-file:<path>`), an unsafe manifest path (`install:manifest-path-unsafe:<path>`), a malformed or missing
+identity field (`install:facts-*`) or a digest that disagrees with `RELEASE.json` (`install:digest-mismatch`) **before it writes
+anything**.
 
 ### Hosting platform packaging
 

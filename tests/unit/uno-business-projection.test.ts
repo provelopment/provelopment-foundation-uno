@@ -101,7 +101,7 @@ describe("the artwork media-type allowlist", () => {
   beforeAll(() => {
     root = mkdtempSync(join(tmpdir(), "uno-brand-f6-"));
     mkdirSync(join(root, UNO_BRAND_DIRECTORY), { recursive: true });
-    writeFileSync(join(root, UNO_BRAND_DIRECTORY, "mark.svg"), "<svg/>");
+    writeFileSync(join(root, UNO_BRAND_DIRECTORY, "mark.svg"), '<svg xmlns="http://www.w3.org/2000/svg"/>');
     writeFileSync(join(root, UNO_BRAND_DIRECTORY, "payload.exe"), "MZ");
   });
   afterAll(() => {

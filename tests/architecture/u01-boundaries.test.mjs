@@ -256,6 +256,8 @@ export const CORE_AUTHORED_FILES = Object.freeze([
   'src/core/contact/uno-contact-enablement.ts',
 'src/core/contact/uno-contact-envelope.ts',
   'src/core/contact/uno-contact-message.ts',
+  // `A-02`: the private-configuration classification, a framework-free table with no imports at all.
+  'src/core/contact/uno-private-configuration.ts',
   'src/core/actions/uno-action-config.ts',
   'src/core/actions/uno-external-destination.ts',
   'src/core/geo/uno-place-resolution.ts',

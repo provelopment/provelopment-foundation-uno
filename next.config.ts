@@ -62,6 +62,24 @@ const nextConfig: NextConfig = {
   experimental: {
     globalNotFound: true,
   },
+  /**
+   * `RR3-BR1`: the whole branding namespace is mediated **before** the filesystem.
+   *
+   * `public/brand/` is a public directory, so Next answers an existing file there itself — a nested path, a text file, a document
+   * dropped beside the artwork — with no proof of what is being delivered. A `beforeFiles` rewrite runs ahead of that filesystem
+   * step, so *every* `/brand/**` request reaches the one route that validates the bytes, and it can only leave as a proved asset or a
+   * bodiless 404. The route receives the whole remainder as one parameter and refuses anything that is not a single flat admitted name.
+   *
+   * This is the only routing rule the product declares: `scripts/verify-vercel-readiness.mjs` refuses any other `rewrites` or
+   * `redirects` entry, and refuses a second rule inside this one.
+   */
+  async rewrites() {
+    return {
+      beforeFiles: [{ source: '/brand/:path*', destination: '/api/brand/:path*' }],
+      afterFiles: [],
+      fallback: [],
+    };
+  },
   outputFileTracingIncludes: {
     // The refusal responder (`src/proxy.ts`) makes the *same* serving decision as the Page, and on a hosting platform it is
     // bundled separately from the Page. It therefore needs the declarations itself: without them the decision cannot be made at

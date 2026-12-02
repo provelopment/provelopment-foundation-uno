@@ -12,12 +12,19 @@ import { join } from "node:path";
 import test from "node:test";
 
 import {
+  loadPrivateConfiguration,
   operatorDestinations,
   privateAddresses,
   privateAuthoritiesFromEnvironment,
   privateAuthorityNames,
+  privateAuthorityNamesByReader,
+  reconcilePrivateAuthorities,
+  redact,
   scanBundles,
 } from "../../scripts/verify-bundle-privacy.mjs";
+
+/** The one classification authority, loaded the way the gate loads it. */
+const ENTRIES = await loadPrivateConfiguration();
 
 /** One synthetic bundle file, written to a temporary directory. */
 function bundle(contents) {
@@ -72,7 +79,11 @@ test("a clean bundle passes", () => {
 // synthetic — `.invalid` mailboxes, a fixed fake token and a fixed fake provider key — so nothing private is read or written.
 test("a comma-separated recipient list is split, and the second entry alone is detected", () => {
   const list = "first-recipient@example.invalid,second-recipient@example.invalid";
-  const { addresses } = privateAuthoritiesFromEnvironment({ UNO_CONTACT_RECIPIENT: list }, ["UNO_CONTACT_RECIPIENT"]);
+  const { addresses } = privateAuthoritiesFromEnvironment(
+    { UNO_CONTACT_RECIPIENT: list },
+    ["UNO_CONTACT_RECIPIENT"],
+    ENTRIES,
+  );
   assert.deepEqual(addresses, ["first-recipient@example.invalid", "second-recipient@example.invalid"]);
   assert.ok(!addresses.includes(list), "the unsplit list must never be a needle");
   // A bundle that carries only the second entry is a leak, which a whole-string comparison could not see.
@@ -83,14 +94,15 @@ test("an arbitrary configured webhook token is found by exact comparison", () =>
   const token = "synthetic-webhook-token-0001";
   const { secrets } = privateAuthoritiesFromEnvironment({ UNO_CONTACT_WEBHOOK_TOKEN: token }, [
     "UNO_CONTACT_WEBHOOK_TOKEN",
-  ]);
+  ], ENTRIES);
   assert.deepEqual(secrets, [token]);
   const { file, dir } = bundle(`var t = "${token}";`);
   try {
     const findings = scanBundles([file], [], [], secrets);
     assert.deepEqual(findings.map((finding) => finding.rule), ["configured-secret"]);
-    // The diagnostic must not quote the token it found.
+    // The diagnostic must not quote the token it found, and must not offer a fingerprint that confirms a guess.
     assert.ok(!JSON.stringify(findings).includes(token), "a finding must never print the value it detected");
+    assert.equal(redact(token), `[redacted: ${token.length} chars]`);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -101,9 +113,90 @@ test("an exact configured Resend credential is found, and a short scalar is not 
   const { secrets } = privateAuthoritiesFromEnvironment(
     { RESEND_API_KEY: key, UNO_CONTACT_WEBHOOK_TIMEOUT_MS: "5000", UNO_CONTACT_FORM_PAGE: "home" },
     ["RESEND_API_KEY", "UNO_CONTACT_WEBHOOK_TIMEOUT_MS", "UNO_CONTACT_FORM_PAGE"],
+    ENTRIES,
   );
   assert.deepEqual(secrets, [key]);
   assert.deepEqual(rulesFor(`var k = "${key}";`, [], [], secrets), ["configured-secret"]);
+});
+
+test("short, numeric, comma-bearing and name-shaped private values are all needles", () => {
+  const ingest = (env) => privateAuthoritiesFromEnvironment(env, Object.keys(env), ENTRIES);
+
+  // A six-character token: below the old twelve-character shape threshold, and a credential all the same.
+  assert.deepEqual(ingest({ UNO_CONTACT_WEBHOOK_TOKEN: "tk0007" }).secrets, ["tk0007"]);
+  assert.deepEqual(rulesFor('var t = "tk0007";', [], [], ["tk0007"]), ["configured-secret"]);
+
+  // A numeric token: the old rule also demanded a non-digit.
+  assert.deepEqual(ingest({ UNO_CONTACT_WEBHOOK_TOKEN: "918273645" }).secrets, ["918273645"]);
+
+  // A credential containing commas is one value — the fragments are not the credential.
+  const commaCredential = "opaque,token,with,commas";
+  const comma = ingest({ UNO_CONTACT_WEBHOOK_TOKEN: commaCredential });
+  assert.deepEqual(comma.secrets, [commaCredential]);
+  assert.ok(!comma.secrets.includes("token"));
+  assert.deepEqual(rulesFor(`var t = "${commaCredential}";`, [], [], comma.secrets), ["configured-secret"]);
+  assert.deepEqual(rulesFor('var t = "token";', [], [], comma.secrets), []);
+
+  // A name-shaped private sender is private even though it is not a mailbox.
+  const nameShaped = ingest({ UNO_CONTACT_SENDER: "Studio Name" });
+  assert.deepEqual(nameShaped.secrets, ["Studio Name"]);
+  assert.deepEqual(rulesFor('var f = "Studio Name";', [], [], nameShaped.secrets), ["configured-secret"]);
+
+  // A destination containing a comma stays whole: a prefix alone is not the destination.
+  const destination = "https://hooks.example.invalid/a,b";
+  const withDestination = ingest({ UNO_CONTACT_WEBHOOK_URL: destination });
+  assert.deepEqual(withDestination.destinations, [destination]);
+  assert.deepEqual(
+    rulesFor('fetch("https://hooks.example.invalid/a");', withDestination.addresses, withDestination.destinations),
+    [],
+  );
+});
+
+test("control values are never needles, even when they look like tokens", () => {
+  const { secrets, destinations, unclassified } = privateAuthoritiesFromEnvironment(
+    {
+      UNO_CONTACT_REPLY_TO: "visitor-policy-name",
+      UNO_CONTACT_WEBHOOK_TIMEOUT_MS: "5000",
+      UNO_CONTACT_FORM_PAGE: "home",
+      UNO_CONTACT_FORM_ENABLED: "1",
+    },
+    ["UNO_CONTACT_REPLY_TO", "UNO_CONTACT_WEBHOOK_TIMEOUT_MS", "UNO_CONTACT_FORM_PAGE", "UNO_CONTACT_FORM_ENABLED"],
+    ENTRIES,
+  );
+  assert.deepEqual(secrets, []);
+  assert.deepEqual(destinations, []);
+  assert.deepEqual(unclassified, []);
+  assert.deepEqual(rulesFor('var a = "visitor-policy-name", b = "5000", c = "home", d = "1";'), []);
+});
+
+test("a present but unclassified private name fails closed", () => {
+  const { unclassified } = privateAuthoritiesFromEnvironment(
+    { UNO_CONTACT_NEW_SECRET: "value" },
+    ["UNO_CONTACT_NEW_SECRET"],
+    ENTRIES,
+  );
+  assert.deepEqual(unclassified, ["UNO_CONTACT_NEW_SECRET"]);
+});
+
+test("the classification table is enforced against the readers in both directions", () => {
+  const byReader = privateAuthorityNamesByReader(process.cwd());
+  assert.ok(byReader !== null);
+  assert.deepEqual(reconcilePrivateAuthorities(byReader, ENTRIES), { ok: true, unclassified: [], unreferenced: [] });
+
+  // A reader name the table does not classify.
+  const unclassified = reconcilePrivateAuthorities(
+    new Map([["src/adapters/mail/uno-contact-delivery-environment.ts", ["UNO_CONTACT_RECIPIENT", "UNO_EXTRA_SECRET"]]]),
+    ENTRIES,
+  );
+  assert.equal(unclassified.ok, false);
+  assert.deepEqual(unclassified.unclassified, [
+    { reader: "src/adapters/mail/uno-contact-delivery-environment.ts", name: "UNO_EXTRA_SECRET" },
+  ]);
+
+  // An entry no scanned reader reads.
+  const unread = reconcilePrivateAuthorities(new Map([["src/adapters/analytics/uno-analytics-forward.ts", []]]), ENTRIES);
+  assert.equal(unread.ok, false);
+  assert.equal(unread.unreferenced.length, ENTRIES.length);
 });
 
 test("the authority names are read from the modules that read them, and an unreadable reader fails closed", () => {

@@ -19,6 +19,7 @@ import {
 } from "../../core/efs/uno-public-destination";
 import {
   createUnoPinnedTransport,
+  UNO_PINNED_HTTPS_LIMITS,
   type UnoHostResolver,
   type UnoPinnedOutcome,
   type UnoRequestFunction,
@@ -107,11 +108,29 @@ export function createUnoAnalyticsTransport(seams: {
   return (url, init) => send(url, init);
 }
 
+/**
+ * The closed result of one forward.
+ *
+ * `forwarded` means the operator's endpoint answered **completely** with a 2xx. `uncertain` means the exchange finished in a state
+ * from which acceptance cannot be concluded — a 2xx whose body never ended, a body past the ceiling, or a redirect — and it is
+ * deliberately not an error and not a reason to retry (`RR3-AN1`). `refused` is a decision the endpoint actually made; `failed` is a
+ * configuration or network failure in which nothing was accepted.
+ */
+export type UnoAnalyticsForwardOutcome =
+  | { readonly status: "forwarded" }
+  | {
+      readonly status: "uncertain";
+      readonly reason: "analytics:incomplete-response" | "analytics:response-too-large" | "analytics:redirect-unexpected";
+    }
+  | { readonly status: "not-enabled" }
+  | { readonly status: "refused"; readonly reason: string }
+  | { readonly status: "failed"; readonly reason?: string };
+
 /** Forward one validated event. The result is closed and carries no event value. */
 export async function forwardUnoAnalyticsEvent(
   body: string,
   transport: UnoAnalyticsTransport,
-): Promise<{ readonly status: "forwarded" | "not-enabled" | "refused" | "failed"; readonly reason?: string }> {
+): Promise<UnoAnalyticsForwardOutcome> {
   const state = resolveUnoAnalyticsForward();
   if (state.status === "not-enabled") return { status: "not-enabled" };
   if (state.status === "configuration-invalid") return { status: "failed", reason: state.reason };
@@ -123,7 +142,25 @@ export async function forwardUnoAnalyticsEvent(
     allowLoopback: state.testLoopback,
     totalTimeoutMs: 2000,
   });
-  if (outcome.kind === "response" && outcome.status >= 200 && outcome.status <= 299) return { status: "forwarded" };
+
+  if (outcome.kind === "response") {
+    // A redirect is not an answer: the connector never follows one, and the collector's intent is unknown.
+    if (outcome.status >= 300 && outcome.status < 400) {
+      return { status: "uncertain", reason: "analytics:redirect-unexpected" };
+    }
+    // An answer we could not bound is not an answer we will act on, whatever its status.
+    if (outcome.bodyBytes > UNO_PINNED_HTTPS_LIMITS.responseBytes) {
+      return { status: "uncertain", reason: "analytics:response-too-large" };
+    }
+    // A non-2xx status is the collector's own decision, and a truncated error body does not soften it.
+    if (outcome.status < 200 || outcome.status > 299) {
+      return { status: "refused", reason: "analytics:collector-rejected" };
+    }
+    // A 2xx that never finished is **not** an acceptance: the endpoint may or may not have recorded the event.
+    if (!outcome.complete) return { status: "uncertain", reason: "analytics:incomplete-response" };
+    return { status: "forwarded" };
+  }
   if (outcome.kind === "refused") return { status: "refused", reason: outcome.reason };
-  return { status: "failed" };
+  // A timeout or a transport error leaves acceptance unknown, and nothing is retried: the event is dropped, not re-sent.
+  return { status: "failed", reason: outcome.kind === "timeout" ? "analytics:timeout" : "analytics:network-error" };
 }

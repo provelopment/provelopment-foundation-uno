@@ -1,0 +1,771 @@
+/**
+ * Foundation Uno — the RR5 production evidence capture (read-only).
+ *
+ * WHAT THIS DOES. One retained run record that binds what was *observed* on the production alias to the exact candidate, the deployment the
+ * Architect established, the UTC interval, and every artifact it produced. It reads; it never posts an enquiry, never activates a provider and
+ * never changes a publication decision. The one state it touches is the visitor's own theme/width preference, which is the product's designed
+ * preview behaviour and is asserted rather than assumed.
+ *
+ * WHY IT EXISTS. The earlier handback could compare screenshots to a source tree but could not join the HTTP, browsing, SEO and timing
+ * observations to a deployment identity. This file writes that join: `run.json` names the candidate SHA, the alias, the observation interval,
+ * the browser build, and — per surface — the requested path, HTTP status, viewport, scheme, metadata actually parsed from the response, the
+ * measured values, and the screenshot with its SHA-256.
+ *
+ * HONEST LIMITATIONS, WRITTEN INTO THE RECORD. The deployment id cannot be read without authenticated Vercel tooling, so it is recorded as
+ * externally established. First-paint and largest-paint entries are recorded only when the browser produced them; an unavailable measurement is
+ * `null` with a reason, never zero.
+ *
+ * USAGE. `node scripts/capture-production-evidence.mjs --sha <candidate> [--base https://uno.provelopment.com]`
+ */
+import { createHash } from "node:crypto";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { chromium } from "playwright";
+
+const args = process.argv.slice(2);
+const option = (name, fallback) => {
+  const index = args.indexOf(`--${name}`);
+  return index >= 0 && args[index + 1] !== undefined ? args[index + 1] : fallback;
+};
+
+const BASE = option("base", "https://uno.provelopment.com").replace(/\/+$/u, "");
+const SHA = option("sha", "");
+const OUT = ".documents/Reports/evidence/rr5-production";
+const VIEWPORTS = [320, 390, 768, 1280];
+const PAGES = ["/en-001", "/en-001/about", "/en-001/components"];
+
+const startedAt = new Date();
+const record = {
+  purpose: "RR5 production evidence for the exact candidate",
+  candidateCommit: SHA,
+  base: BASE,
+  deploymentId: null,
+  observation: { startedAtUtc: startedAt.toISOString(), finishedAtUtc: null },
+  browser: null,
+  methods: {
+    navigation: "Chromium, fresh context per surface, `waitUntil: load`, full-page screenshot after the page settled",
+    performance:
+      "Navigation Timing (responseStart, domContentLoadedEventEnd, loadEventEnd), Resource Timing count, paint entries when the browser produced them, CLS from a buffered PerformanceObserver",
+    contrast: "computed color/background of each sample, WCAG relative-luminance ratio",
+  },
+  surfaces: [],
+  interactions: {},
+  performance: [],
+  publication: {},
+  artifacts: [],
+  limitations: [],
+};
+
+mkdirSync(OUT, { recursive: true });
+
+/** The SHA-256 of one artifact, so the record can prove the file it names is the file it measured. */
+const artifactDigest = (path) => createHash("sha256").update(readFileSync(path)).digest("hex");
+
+/** One screenshot, recorded by name and digest. */
+async function screenshot(page, name) {
+  const file = join(OUT, name);
+  await page.screenshot({ path: file, fullPage: true });
+  record.artifacts.push({ file, sha256: artifactDigest(file) });
+  return name;
+}
+
+/** Relative luminance of an `rgb()`/`rgba()` colour string. */
+function luminance(color) {
+  const parts = (color.match(/[\d.]+/gu) ?? []).map(Number);
+  if (parts.length < 3) return null;
+  const [r, g, b] = parts.slice(0, 3).map((value) => {
+    const channel = value / 255;
+    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** WCAG contrast ratio between two colours, or `null` when either is not a colour. */
+function contrastRatio(foreground, background) {
+  const a = luminance(foreground);
+  const b = luminance(background);
+  if (a === null || b === null) return null;
+  const [light, dark] = a > b ? [a, b] : [b, a];
+  return Number(((light + 0.05) / (dark + 0.05)).toFixed(2));
+}
+
+/** Everything one served Page states about itself, parsed from the response the browser actually received. */
+async function readSurface(page, response) {
+  const headers = response === null ? {} : response.headers();
+  const observation = await page.evaluate(() => {
+    const attr = (selector, name) => document.querySelector(selector)?.getAttribute(name) ?? null;
+    const graph = [...document.querySelectorAll('script[type="application/ld+json"]')]
+      .map((node) => {
+        try {
+          return JSON.parse(node.textContent ?? "{}");
+        } catch {
+          return null;
+        }
+      })
+      .filter((value) => value !== null);
+    const types = graph.flatMap((value) => (value["@graph"] ?? []).map((node) => node["@type"] ?? ""));
+    return {
+      title: document.title,
+      lang: document.documentElement.lang,
+      canonical: attr('link[rel="canonical"]', "href"),
+      robots: attr('meta[name="robots"]', "content"),
+      description: attr('meta[name="description"]', "content"),
+      ogTitle: attr('meta[property="og:title"]', "content"),
+      ogLocale: attr('meta[property="og:locale"]', "content"),
+      alternates: [...document.querySelectorAll('link[rel="alternate"]')].map((node) => ({
+        hreflang: node.getAttribute("hreflang"),
+        href: node.getAttribute("href"),
+      })),
+      h1: [...document.querySelectorAll("h1")].map((node) => (node.textContent ?? "").trim()),
+      headings: [...document.querySelectorAll("h1,h2,h3,h4,h5,h6")].map((node) => Number(node.tagName.slice(1))),
+      landmarks: ["header", "main", "footer", "nav"].filter((tag) => document.querySelector(tag) !== null),
+      navLabels: [...document.querySelectorAll("nav")].map((node) => node.getAttribute("aria-label")),
+      currentPage: [...document.querySelectorAll('a[aria-current="page"]')].map((node) => node.getAttribute("href")),
+      images: [...document.querySelectorAll("img")].map((node) => ({
+        src: node.getAttribute("src"),
+        alt: node.getAttribute("alt"),
+        hidden: node.getAttribute("aria-hidden"),
+        width: node.getAttribute("width"),
+        height: node.getAttribute("height"),
+        decoded: node.complete && node.naturalWidth > 0,
+      })),
+      linksWithoutName: [...document.querySelectorAll("a")].filter(
+        (node) => (node.textContent ?? "").trim().length === 0 && node.getAttribute("aria-label") === null,
+      ).length,
+      controlsWithoutLabel: [...document.querySelectorAll("input,textarea,select")].filter((node) => {
+        if (node.getAttribute("aria-label") !== null || node.getAttribute("aria-labelledby") !== null) return false;
+        if (node.id !== "" && document.querySelector(`label[for="${CSS.escape(node.id)}"]`) !== null) return false;
+        return node.closest("label") === null;
+      }).length,
+      controlCount: document.querySelectorAll("input,textarea,select").length,
+      skipLink: (() => {
+        const link = document.querySelector('a[href^="#"]');
+        return link === null ? null : { href: link.getAttribute("href"), text: (link.textContent ?? "").trim() };
+      })(),
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      graphTypes: types,
+      structuredDataText: JSON.stringify(graph),
+    };
+  });
+  return {
+    status: response === null ? null : response.status(),
+    contentType: headers["content-type"] ?? null,
+    cacheControl: headers["cache-control"] ?? null,
+    ...observation,
+  };
+}
+
+/** Capture one Page at one width in one scheme, and retain the screenshot with its digest. */
+async function captureSurface(browser, path, width, scheme) {
+  const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme });
+  try {
+    const page = await context.newPage();
+    const response = await page.goto(`${BASE}${path}`, { waitUntil: "load", timeout: 60_000 });
+    await page.waitForTimeout(250);
+    const seen = await readSurface(page, response);
+    const name = `${path.replaceAll("/", "_").replace(/^_/u, "") || "root"}-${width}-${scheme}.png`;
+    await screenshot(page, name);
+    const surface = { path, viewport: { width, height: 900 }, scheme, screenshot: name, ...seen };
+    record.surfaces.push(surface);
+    return surface;
+  } finally {
+    await context.close();
+  }
+}
+
+
+/** The keyboard path on the Home Page: skip activation, forward and reverse traversal, focus visibility and contrast. */
+async function captureKeyboard(browser, width) {
+  const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: "light" });
+  const result = { width, steps: [], passes: [], failures: [] };
+  const mark = (name, ok, detail = "") => {
+    result.steps.push({ name, ok, detail });
+    (ok ? result.passes : result.failures).push(name);
+  };
+  try {
+    const page = await context.newPage();
+    await page.goto(`${BASE}/en-001`, { waitUntil: "load", timeout: 60_000 });
+
+    // 1. The skip affordance: first Tab reaches it, Enter moves focus into the main landmark.
+    await page.keyboard.press("Tab");
+    const skipFocus = await page.evaluate(() => {
+      const active = document.activeElement;
+      const style = active === null ? null : getComputedStyle(active);
+      return {
+        className: active === null ? "" : String(active.className ?? ""),
+        href: active?.getAttribute("href") ?? null,
+        outlineWidth: style === null ? -1 : Number.parseFloat(style.outlineWidth),
+        outlineStyle: style?.outlineStyle ?? "",
+      };
+    });
+    mark(
+      "the first keyboard stop is the skip affordance with a visible ring",
+      skipFocus.className.includes("uno-skip-link") && skipFocus.outlineWidth >= 2 && skipFocus.outlineStyle !== "none",
+      JSON.stringify(skipFocus),
+    );
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(200);
+    const skipped = await page.evaluate(() => ({
+      hash: window.location.hash,
+      activeId: document.activeElement?.id ?? "",
+      activeTag: document.activeElement?.tagName ?? "",
+    }));
+    mark(
+      "activating the skip affordance moves focus to the main landmark",
+      skipped.hash === "#main" && (skipped.activeId === "main" || skipped.activeTag === "MAIN"),
+      JSON.stringify(skipped),
+    );
+
+    // 2. Forward traversal: every stop is a real control with a visible, unobscured ring inside the viewport.
+    await page.goto(`${BASE}/en-001`, { waitUntil: "load", timeout: 60_000 });
+    const stops = [];
+    for (let index = 0; index < 12; index += 1) {
+      await page.keyboard.press("Tab");
+      stops.push(
+        await page.evaluate(() => {
+          const active = document.activeElement;
+          if (active === null || active === document.body) return { empty: true };
+          const style = getComputedStyle(active);
+          const box = active.getBoundingClientRect();
+          const centre = document.elementFromPoint(
+            Math.min(Math.max(box.left + box.width / 2, 1), window.innerWidth - 2),
+            Math.min(Math.max(box.top + box.height / 2, 1), window.innerHeight - 2),
+          );
+          return {
+            tag: active.tagName,
+            text: (active.textContent ?? "").trim().slice(0, 40),
+            href: active.getAttribute("href"),
+            outlineWidth: Number.parseFloat(style.outlineWidth),
+            outlineStyle: style.outlineStyle,
+            inViewport: box.top >= 0 && box.bottom <= window.innerHeight && box.left >= 0 && box.right <= window.innerWidth,
+            unobscured: centre !== null && (centre === active || active.contains(centre)),
+          };
+        }),
+      );
+    }
+    const reached = stops.filter((stop) => !stop.empty);
+    mark(
+      "forward traversal reaches twelve stops inside the viewport, six or more distinct, none obscured",
+      reached.length === 12 &&
+        new Set(reached.map((stop) => `${stop.tag}:${stop.href ?? stop.text}`)).size >= 6 &&
+        reached.every((stop) => stop.inViewport && stop.unobscured),
+      JSON.stringify(stops.slice(0, 6)),
+    );
+    mark(
+      "every keyboard stop shows a visible focus ring",
+      reached.every((stop) => stop.outlineStyle !== "none" && stop.outlineWidth >= 2),
+      JSON.stringify(reached.map((stop) => [stop.tag, stop.outlineWidth, stop.outlineStyle])),
+    );
+
+    // 3. Reverse traversal returns through real controls.
+    const back = [];
+    for (let index = 0; index < 4; index += 1) {
+      await page.keyboard.press("Shift+Tab");
+      back.push(await page.evaluate(() => document.activeElement?.tagName ?? ""));
+    }
+    mark("reverse traversal moves focus back through real controls", back.every((tag) => tag !== "BODY"), JSON.stringify(back));
+
+    // 4. Contrast against what is actually behind each sample.
+    const samples = await page.evaluate(() => {
+      const of = (element) => {
+        if (element === null) return null;
+        const style = getComputedStyle(element);
+        let background = style.backgroundColor;
+        let parent = element.parentElement;
+        while ((background === "rgba(0, 0, 0, 0)" || background === "transparent") && parent !== null) {
+          background = getComputedStyle(parent).backgroundColor;
+          parent = parent.parentElement;
+        }
+        return { color: style.color, background };
+      };
+      return {
+        body: of(document.body),
+        paragraph: of(document.querySelector("main p")),
+        link: of(document.querySelector("main a")),
+        heading: of(document.querySelector("h1")),
+        current: of(document.querySelector('a[aria-current="page"]')),
+      };
+    });
+    const ratios = Object.fromEntries(
+      Object.entries(samples).map(([key, value]) => [key, value === null ? null : contrastRatio(value.color, value.background)]),
+    );
+    mark(
+      "text and link contrast meet 4.5:1 in the light scheme",
+      Object.values(ratios).every((ratio) => ratio !== null && ratio >= 4.5),
+      JSON.stringify(ratios),
+    );
+    result.contrast = { samples, ratios };
+    return result;
+  } finally {
+    await context.close();
+  }
+}
+
+
+/** The preference controls: theme and width are real submissions whose result is observable, then restored. */
+async function capturePreferences(browser, width) {
+  const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: "light" });
+  const result = { width, steps: [], passes: [], failures: [] };
+  const mark = (name, ok, detail = "") => {
+    result.steps.push({ name, ok, detail });
+    (ok ? result.passes : result.failures).push(name);
+  };
+  const submitPreference = async (page, fragment) => {
+    const action = await page.evaluate((needle) => {
+      const form = [...document.querySelectorAll("form")].find((node) => (node.getAttribute("action") ?? "").includes(needle));
+      if (form === undefined) return null;
+      const target = form.getAttribute("action");
+      form.requestSubmit();
+      return target;
+    }, fragment);
+    await page.waitForLoadState("load", { timeout: 30_000 }).catch(() => null);
+    await page.waitForTimeout(300);
+    return action;
+  };
+  try {
+    const page = await context.newPage();
+    await page.goto(`${BASE}/en-001`, { waitUntil: "load", timeout: 60_000 });
+    const light = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+
+    const darkAction = await submitPreference(page, "/uno-theme/");
+    const dark = await page.evaluate(() => ({
+      background: getComputedStyle(document.body).backgroundColor,
+      color: getComputedStyle(document.body).color,
+      theme: document.documentElement.getAttribute("data-theme"),
+      lang: document.documentElement.lang,
+    }));
+    mark(
+      "the theme control is a submission that changes the served presentation",
+      darkAction !== null && dark.background !== light,
+      JSON.stringify({ darkAction, light, dark }),
+    );
+    const darkRatio = contrastRatio(dark.color, dark.background);
+    mark("the dark presentation keeps text contrast at 4.5:1", darkRatio !== null && darkRatio >= 4.5, String(darkRatio));
+    await screenshot(page, `en-001-${width}-dark.png`);
+    result.dark = { ...dark, ratio: darkRatio, action: darkAction };
+
+    const wideAction = await submitPreference(page, "/uno-layout/");
+    const wide = await page.evaluate(() => ({
+      layout: document.documentElement.getAttribute("data-layout"),
+      shell: document.querySelector("main")?.className ?? "",
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    }));
+    mark(
+      "the width control is a submission that changes the layout",
+      wideAction !== null && (wide.layout === "wide" || wide.shell.includes("uno-wide")),
+      JSON.stringify({ wideAction, wide }),
+    );
+    mark("the wider layout does not overflow sideways", wide.overflow <= 1, String(wide.overflow));
+    result.wide = { ...wide, action: wideAction };
+
+    // Restore both preferences so the retained default-state screenshots stay the default state.
+    await submitPreference(page, "/uno-theme/");
+    await submitPreference(page, "/uno-layout/");
+    const restored = await page.evaluate(() => ({
+      background: getComputedStyle(document.body).backgroundColor,
+      shell: document.querySelector("main")?.className ?? "",
+    }));
+    mark("both preferences can be restored to the default", restored.background === light, JSON.stringify(restored));
+    result.restored = restored;
+    return result;
+  } finally {
+    await context.close();
+  }
+}
+
+
+/** The Components Page: disclosure activation with focus, and the declared media occurrences painted. */
+async function captureComponents(browser, width) {
+  const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: "light" });
+  const result = { width, steps: [], passes: [], failures: [] };
+  const mark = (name, ok, detail = "") => {
+    result.steps.push({ name, ok, detail });
+    (ok ? result.passes : result.failures).push(name);
+  };
+  try {
+    const page = await context.newPage();
+    await page.goto(`${BASE}/en-001/components`, { waitUntil: "load", timeout: 60_000 });
+
+    // Disclosure: a native summary is focusable, toggles from the keyboard, and keeps focus where the visitor put it.
+    const disclosure = await page.evaluate(() => {
+      const summary = document.querySelector("main details summary");
+      if (summary === null) return null;
+      summary.scrollIntoView({ block: "center" });
+      summary.focus();
+      return { focused: document.activeElement === summary, before: summary.parentElement?.hasAttribute("open") ?? null };
+    });
+    if (disclosure === null) {
+      mark("the Components Page declares a native disclosure", false, "no summary found");
+    } else {
+      mark("the disclosure summary takes focus", disclosure.focused === true, JSON.stringify(disclosure));
+      await page.keyboard.press("Enter");
+      await page.waitForTimeout(200);
+      const opened = await page.evaluate(() => {
+        const summary = document.querySelector("main details summary");
+        return {
+          open: summary?.parentElement?.hasAttribute("open") ?? null,
+          focused: document.activeElement === summary,
+        };
+      });
+      mark(
+        "the disclosure opens from the keyboard and keeps focus on its summary",
+        opened.open === true && opened.focused === true,
+        JSON.stringify(opened),
+      );
+      await screenshot(page, `components-${width}-disclosure-open.png`);
+      await page.keyboard.press("Enter");
+      await page.waitForTimeout(200);
+      const closed = await page.evaluate(() => document.querySelector("main details summary")?.parentElement?.hasAttribute("open") ?? null);
+      mark("the disclosure closes again from the keyboard", closed === false, String(closed));
+    }
+
+    // Media: scroll each occurrence into view, wait for a real decode, and retain the painted result.
+    const media = await page.evaluate(async () => {
+      const images = [...document.querySelectorAll("main img")].filter(
+        (node) => !String(node.className).includes("uno-brand__mark"),
+      );
+      for (const image of images) {
+        image.scrollIntoView({ block: "center" });
+        if (typeof image.decode === "function") await image.decode().catch(() => undefined);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      return images.map((image) => ({
+        src: image.getAttribute("src"),
+        alt: image.getAttribute("alt"),
+        naturalWidth: image.naturalWidth,
+        naturalHeight: image.naturalHeight,
+        painted: image.complete && image.naturalWidth > 0,
+        renderedWidth: Math.round(image.getBoundingClientRect().width),
+        renderedHeight: Math.round(image.getBoundingClientRect().height),
+      }));
+    });
+    mark(
+      "every declared media occurrence decodes and paints at a non-zero size",
+      media.length >= 3 && media.every((entry) => entry.painted && entry.renderedWidth > 0 && entry.renderedHeight > 0),
+      JSON.stringify(media),
+    );
+    result.media = media;
+    await screenshot(page, `components-${width}-media-painted.png`);
+    return result;
+  } finally {
+    await context.close();
+  }
+}
+
+
+/**
+ * Controlled performance, route-bound and methodically honest.
+ *
+ * A fresh context per surface, an init script that observes paint and layout shift from the first instruction, and `load` as the settle point.
+ * A measurement the browser did not produce is `null` with the reason — never zero, and never reported as a pass.
+ */
+async function capturePerformance(browser, path) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: "light" });
+  try {
+    await context.addInitScript(() => {
+      const state = { cls: 0, fcp: null, lcp: null, shifts: 0 };
+      try {
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) {
+            if (!entry.hadRecentInput) {
+              state.cls += entry.value;
+              state.shifts += 1;
+            }
+          }
+        }).observe({ type: "layout-shift", buffered: true });
+      } catch {
+        state.shifts = -1;
+      }
+      try {
+        new PerformanceObserver((list) => {
+          const entries = list.getEntries();
+          const last = entries[entries.length - 1];
+          if (last !== undefined) state.lcp = last.startTime;
+        }).observe({ type: "largest-contentful-paint", buffered: true });
+      } catch {
+        state.lcp = null;
+      }
+      try {
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) if (entry.name === "first-contentful-paint") state.fcp = entry.startTime;
+        }).observe({ type: "paint", buffered: true });
+      } catch {
+        state.fcp = null;
+      }
+      window.__unoMetrics = state;
+    });
+    const page = await context.newPage();
+    const response = await page.goto(`${BASE}${path}`, { waitUntil: "load", timeout: 60_000 });
+    await page.waitForTimeout(2000);
+    const measured = await page.evaluate(() => {
+      const navigation = performance.getEntriesByType("navigation")[0] ?? null;
+      const state = window.__unoMetrics ?? { cls: null, fcp: null, lcp: null, shifts: -1 };
+      return {
+        ttfbMs: navigation === null ? null : Math.round(navigation.responseStart),
+        domContentLoadedMs: navigation === null ? null : Math.round(navigation.domContentLoadedEventEnd),
+        loadMs: navigation === null ? null : Math.round(navigation.loadEventEnd),
+        transferBytes: navigation === null ? null : navigation.transferSize,
+        resources: performance.getEntriesByType("resource").length,
+        fcpMs: state.fcp === null ? null : Math.round(state.fcp),
+        lcpMs: state.lcp === null ? null : Math.round(state.lcp),
+        cls: state.shifts <= 0 ? (state.shifts === 0 ? 0 : null) : Number(state.cls.toFixed(4)),
+        layoutShiftSamples: state.shifts,
+      };
+    });
+    const entry = {
+      path,
+      status: response === null ? null : response.status(),
+      viewport: { width: 1280, height: 900 },
+      scheme: "light",
+      ...measured,
+      unavailable: {
+        fcpMs: measured.fcpMs === null ? "the browser produced no first-contentful-paint entry for this navigation" : null,
+        lcpMs: measured.lcpMs === null ? "the browser produced no largest-contentful-paint entry for this navigation" : null,
+        cls: measured.cls === null ? "the browser did not observe layout-shift entries" : null,
+      },
+    };
+    record.performance.push(entry);
+    return entry;
+  } finally {
+    await context.close();
+  }
+}
+
+
+/** Publication, discovery and refusal, read from the responses rather than from a report. */
+async function capturePublication(browser) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const result = { pages: {}, discovery: {}, refusal: {}, root: {}, delivery: {} };
+  try {
+    const page = await context.newPage();
+
+    const robots = await page.request.get(`${BASE}/robots.txt`, { maxRedirects: 0, timeout: 30_000 });
+    const robotsBody = await robots.text().catch(() => "");
+    result.discovery.robots = { status: robots.status(), hasSitemap: /sitemap:/iu.test(robotsBody) };
+    const sitemap = await page.request.get(`${BASE}/sitemap.xml`, { maxRedirects: 0, timeout: 30_000 });
+    const sitemapBody = await sitemap.text().catch(() => "");
+    const locations = [...sitemapBody.matchAll(/<loc>([^<]+)</gu)].map((match) => match[1]);
+    result.discovery.sitemap = {
+      status: sitemap.status(),
+      locations,
+      listsExactlyTheThreeAuthoredPages:
+        locations.length === PAGES.length && PAGES.every((path) => locations.includes(`${BASE}${path}`)),
+      excludesRootDemonstration: !locations.includes(`${BASE}/`) && !locations.includes(BASE),
+    };
+    const alias = await page.request.get(`${BASE}/en`, { maxRedirects: 0, timeout: 30_000 });
+    result.discovery.englishAlias = { status: alias.status(), location: alias.headers().location ?? null };
+
+    // The metadata of the three authored Pages, as served.
+    for (const path of PAGES) {
+      const response = await page.goto(`${BASE}${path}`, { waitUntil: "load", timeout: 60_000 });
+      const seen = await readSurface(page, response);
+      result.pages[path] = {
+        status: seen.status,
+        lang: seen.lang,
+        canonical: seen.canonical,
+        robots: seen.robots,
+        description: seen.description,
+        ogTitle: seen.ogTitle,
+        ogLocale: seen.ogLocale,
+        alternates: seen.alternates,
+        graphTypes: seen.graphTypes,
+        h1: seen.h1,
+      };
+    }
+
+    // The unpublished address is a real 404 that names no canonical and offers a way home.
+    const missing = await page.request.get(`${BASE}/en-001/no-such-page`, { maxRedirects: 0, timeout: 30_000 });
+    const missingBody = await missing.text().catch(() => "");
+    result.refusal.missing = {
+      status: missing.status(),
+      hasHomeLink: missingBody.includes('href="/"'),
+      hasCanonical: /rel="canonical"/u.test(missingBody),
+      declaresServedLocale: /<html lang="en-001"/u.test(missingBody),
+    };
+
+    // The root demonstration is distinct from the authored Pages: English, unindexed, no canonical of its own.
+    const rootResponse = await page.goto(`${BASE}/`, { waitUntil: "load", timeout: 60_000 });
+    const rootSeen = await readSurface(page, rootResponse);
+    result.root = {
+      status: rootSeen.status,
+      lang: rootSeen.lang,
+      robots: rootSeen.robots,
+      canonical: rootSeen.canonical,
+      h1: rootSeen.h1,
+      linksToAuthoredSite: await page.evaluate(() =>
+        [...document.querySelectorAll("a")].map((node) => node.getAttribute("href")).includes("/en-001"),
+      ),
+    };
+
+    // Delivery OFF: the endpoint refuses an unauthorised submission, and no served form posts to it.
+    const contact = await page.request.post(`${BASE}/api/contact`, {
+      data: { formRef: "home-enquiry", fields: { message: "RR5 read-only probe" } },
+      headers: { "content-type": "application/json" },
+      maxRedirects: 0,
+      timeout: 30_000,
+    });
+    await page.goto(`${BASE}/en-001`, { waitUntil: "load", timeout: 60_000 });
+    result.delivery = {
+      contactStatus: contact.status(),
+      ...(await page.evaluate(() => ({
+        contactFormsPosting: document.querySelectorAll('form[action*="/api/contact"]').length,
+        readOnlyFields: [...document.querySelectorAll("input,textarea")].filter(
+          (node) => node.hasAttribute("readonly") || node.hasAttribute("disabled"),
+        ).length,
+        noticeSaysOff: (document.body.textContent ?? "").includes("Delivery is switched off"),
+      }))),
+    };
+    const analytics = await page.request.post(`${BASE}/api/analytics`, {
+      data: { event: "page-view", path: "/en-001" },
+      headers: { "content-type": "application/json", origin: BASE },
+      maxRedirects: 0,
+      timeout: 30_000,
+    });
+    result.delivery.analyticsStatus = analytics.status();
+
+    // The mediated branding surface and the owned-media route, as delivered.
+    const brand = await page.request.get(`${BASE}/brand/uno-logo.svg`, { maxRedirects: 0, timeout: 30_000 });
+    result.delivery.brand = {
+      status: brand.status(),
+      contentType: brand.headers()["content-type"] ?? null,
+      bytes: (await brand.body()).length,
+    };
+    const media = [];
+    for (const index of [0, 1, 2]) {
+      const response = await page.request.get(`${BASE}/uno-media/en-001/components/${index}`, {
+        maxRedirects: 0,
+        timeout: 30_000,
+      });
+      media.push({ index, status: response.status(), contentType: response.headers()["content-type"] ?? null, bytes: (await response.body()).length });
+    }
+    result.delivery.media = media;
+    const health = await page.request.get(`${BASE}/api/uno-health`, { maxRedirects: 0, timeout: 30_000 });
+    result.delivery.health = { status: health.status(), body: (await health.text().catch(() => "")).slice(0, 200) };
+    return result;
+  } finally {
+    await context.close();
+  }
+}
+
+
+/** The assertions the record is judged by, computed from what was observed rather than declared. */
+function summarise() {
+  const checks = [];
+  const check = (name, ok, detail = "") => checks.push({ name, ok, detail });
+  check("the candidate commit was supplied", /^[0-9a-f]{40}$/u.test(SHA), SHA);
+  check("every captured surface answered 200", record.surfaces.every((surface) => surface.status === 200));
+  check("every captured surface declares exactly one h1", record.surfaces.every((surface) => surface.h1.length === 1));
+  check("no captured surface overflows horizontally", record.surfaces.every((surface) => surface.overflow <= 1));
+  check(
+    "every captured surface declares its locale",
+    record.surfaces.every((surface) => typeof surface.lang === "string" && surface.lang.length > 0),
+  );
+  check("every image carries an alternative", record.surfaces.every((surface) => surface.images.every((image) => image.alt !== null)));
+  check("every link has an accessible name", record.surfaces.every((surface) => surface.linksWithoutName === 0));
+  check("every form control has a programmatic label", record.surfaces.every((surface) => surface.controlsWithoutLabel === 0));
+  check("every captured surface keeps its landmarks", record.surfaces.every((surface) => surface.landmarks.includes("main")));
+  for (const [label, runs] of Object.entries(record.interactions)) {
+    for (const run of Array.isArray(runs) ? runs : [runs]) {
+      for (const step of run.steps ?? []) check(`${label}@${run.width}: ${step.name}`, step.ok, step.detail);
+    }
+  }
+  for (const entry of record.performance) {
+    check(`performance ${entry.path} answered 200`, entry.status === 200);
+    check(`performance ${entry.path} reported navigation timing`, entry.ttfbMs !== null && entry.loadMs !== null);
+  }
+  const pages = Object.entries(record.publication.pages ?? {});
+  check("all three authored Pages answered 200", pages.length === 3 && pages.every(([, page]) => page.status === 200));
+  check(
+    "every authored Page declares its own canonical address",
+    pages.every(([path, page]) => page.canonical === `${BASE}${path}`),
+  );
+  check("every authored Page is indexable", pages.every(([, page]) => /index/u.test(String(page.robots ?? ""))));
+  check("every authored Page declares the full en-001 locale", pages.every(([, page]) => page.lang === "en-001"));
+  check(
+    "every authored Page carries structured data and an OG title",
+    pages.every(([, page]) => page.graphTypes.length > 0 && page.ogTitle !== null),
+  );
+  const discovery = record.publication.discovery ?? {};
+  check("the sitemap lists exactly the authored Pages", discovery.sitemap?.listsExactlyTheThreeAuthoredPages === true);
+  check("the sitemap excludes the root demonstration", discovery.sitemap?.excludesRootDemonstration === true);
+  check("the English alias redirects to the authored locale", [307, 308].includes(discovery.englishAlias?.status ?? 0));
+  const refusal = record.publication.refusal?.missing ?? {};
+  check("the unpublished address is a real 404", refusal.status === 404);
+  check("the refusal names no canonical and offers a way home", refusal.hasHomeLink === true && refusal.hasCanonical === false);
+  const root = record.publication.root ?? {};
+  check(
+    "the root demonstration is unindexed and distinct",
+    root.status === 200 && /noindex/u.test(String(root.robots ?? "")) && root.lang === "en",
+  );
+  const delivery = record.publication.delivery ?? {};
+  check("delivery stays OFF at the endpoint", (delivery.contactStatus ?? 0) >= 400);
+  check("no served form posts to the contact endpoint", delivery.contactFormsPosting === 0);
+  check("the served contact fields are not editable", (delivery.readOnlyFields ?? 0) > 0);
+  check("the served Page states that delivery is off", delivery.noticeSaysOff === true);
+  check("analytics is OFF at the collector", delivery.analyticsStatus === 503);
+  check(
+    "the mediated brand asset is served as SVG",
+    delivery.brand?.status === 200 && String(delivery.brand?.contentType).startsWith("image/svg+xml"),
+  );
+  check(
+    "all three declared media occurrences are served as PNG",
+    (delivery.media ?? []).length === 3 &&
+      delivery.media.every((entry) => entry.status === 200 && String(entry.contentType).startsWith("image/png")),
+  );
+  check(
+    "the health endpoint reports a serving installation",
+    delivery.health?.status === 200 && delivery.health.body.includes("serving"),
+  );
+  return checks;
+}
+
+
+async function main() {
+  if (!/^[0-9a-f]{40}$/u.test(SHA)) {
+    console.error("capture-production-evidence: --sha <40-character candidate commit> is required");
+    process.exitCode = 2;
+    return;
+  }
+  const browser = await chromium.launch();
+  record.browser = { name: "chromium", version: browser.version() };
+  try {
+    for (const path of [...PAGES, "/"]) {
+      for (const width of VIEWPORTS) await captureSurface(browser, path, width, "light");
+    }
+    for (const width of [390, 1280]) await captureSurface(browser, "/en-001", width, "dark");
+    record.interactions.keyboard = [await captureKeyboard(browser, 320), await captureKeyboard(browser, 1280)];
+    record.interactions.preferences = await capturePreferences(browser, 1280);
+    record.interactions.components = [await captureComponents(browser, 390), await captureComponents(browser, 1280)];
+    for (const path of PAGES) await capturePerformance(browser, path);
+    await capturePerformance(browser, "/");
+    record.publication = await capturePublication(browser);
+  } finally {
+    await browser.close();
+  }
+
+  record.limitations.push(
+    "The deployment id is established externally by the Architect; this record cannot read authenticated Vercel metadata.",
+    "The observation interval and the candidate SHA identify this run; they do not by themselves prove which commit Vercel built.",
+    "First-paint and largest-paint entries are reported only when the browser produced them; `unavailable` says why a value is null.",
+    "Contrast is computed from the computed styles Chromium reports, not by a screen reader or a certified auditor.",
+  );
+  const checks = summarise();
+  record.checks = {
+    total: checks.length,
+    passed: checks.filter((entry) => entry.ok).length,
+    failed: checks.filter((entry) => !entry.ok).length,
+  };
+  record.failures = checks.filter((entry) => !entry.ok);
+  record.observation.finishedAtUtc = new Date().toISOString();
+  writeFileSync(join(OUT, "run.json"), `${JSON.stringify(record, null, 2)}\n`, "utf8");
+
+  console.log(`capture-production-evidence: ${record.checks.passed}/${record.checks.total} observations pass`);
+  for (const failure of record.failures) console.log(`  FAIL ${failure.name} — ${failure.detail}`);
+  console.log(
+    `capture-production-evidence: ${record.surfaces.length} surfaces, ${record.artifacts.length} screenshots, ${OUT}/run.json`,
+  );
+  if (record.failures.length > 0) process.exitCode = 1;
+}
+
+await main();
+

@@ -36,6 +36,9 @@ const INCLUDE = Object.freeze([
   "public",
   ".documents/Architecture",
   ".documents/SOP",
+  // `CR4`: the installer travels **inside** the release. `OPERATIONS.md` tells an adopter to run it, so a handoff that omitted it would
+  // document a command nobody could execute; nothing else from the development `scripts/` directory is shipped.
+  "scripts/install-release.mjs",
 ]);
 
 /** Workspace material an installation must never ship. */
@@ -120,6 +123,20 @@ function writeNotice(target) {
     "",
     "## Operator documentation",
     "",
+    "`OPERATIONS.md` is the operator's guide. The distribution carries the installer it documents — `scripts/install-release.mjs` — so an",
+    "adopter needs no source checkout. From the directory that holds this release:",
+    "",
+    "```sh",
+    "node scripts/install-release.mjs verify   ./provelopment-foundation-uno-<version>",
+    "node scripts/install-release.mjs install  ./provelopment-foundation-uno-<version> ./site",
+    "node scripts/install-release.mjs upgrade  ./provelopment-foundation-uno-<version> ./site",
+    "node scripts/install-release.mjs rollback ./site",
+    "node ./site/start.mjs",
+    "```",
+    "",
+    "The manifest and the recorded digest make this release self-consistent; they do not authenticate it. Compare `SHA256SUMS` with the",
+    "value the publisher gave you by another channel before installing.",
+    "",
     "The complete private-delivery runbook is `.documents/Architecture/connect-mail.md`: selection, protection eligibility,",
     "form enablement, the private policy, provider setup, the versioned inquiry contract, response classification, privacy,",
     "quotas and incident response. `deployment/uno.env.example` carries every configuration name with placeholder values only.",
@@ -136,26 +153,30 @@ function writeNotice(target) {
 
 /** The version, commit and digest facts an operator records and re-verifies. */
 function releaseFacts(files, digest) {
-  let commit = "uncommitted";
-  try {
-    commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).trim();
-  } catch {
-    commit = "uncommitted";
+  // `CR4`: the exact source commit is required. A release is identified by the commit that produced it, so a tree that cannot state one —
+  // an exported copy, a dirty directory outside git — is refused rather than labelled "uncommitted" and shipped as if it were identifiable.
+  const commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).trim();
+  if (!/^[0-9a-f]{40}$/u.test(commit)) {
+    throw new Error(`package-release: the source tree has no exact git commit (got ${JSON.stringify(commit)})`);
   }
   const manifest = JSON.parse(readFileSync(resolve(ROOT, "package.json"), "utf8"));
   const engines = manifest.engines ?? {};
   return {
+    record: 1,
     name: manifest.name,
     version: manifest.version,
     commit,
     digest,
     files: files.length,
-    node: String(engines.node ?? ">=22"),
-    pnpm: String(manifest.packageManager ?? "pnpm"),
+    toolchain: {
+      node: String(engines.node ?? ">=22"),
+      pnpm: String(manifest.packageManager ?? "pnpm"),
+    },
     builtAt: "1970-01-01T00:00:00.000Z",
     notes: [
-      "Verify this release by recomputing MANIFEST.sha256 and comparing the digest recorded here.",
-      "Install with scripts/install-release.mjs; never edit a release directory in place.",
+      "MANIFEST.sha256 plus this digest make the release self-consistent: the files are the files it describes.",
+      "They do not authenticate it. Compare SHA256SUMS (or the archive checksum) with the value the publisher gave you by another channel.",
+      "Verify with: node scripts/install-release.mjs verify <release dir>. Never edit a release directory in place.",
     ],
   };
 }

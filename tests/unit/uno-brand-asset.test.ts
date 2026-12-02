@@ -31,7 +31,7 @@ let root = "";
 beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), "uno-brand-"));
   mkdirSync(join(root, UNO_BRAND_DIRECTORY), { recursive: true });
-  writeFileSync(join(root, UNO_BRAND_DIRECTORY, "mark.svg"), "<svg/>");
+  writeFileSync(join(root, UNO_BRAND_DIRECTORY, "mark.svg"), '<svg xmlns="http://www.w3.org/2000/svg"/>');
   writeFileSync(join(root, UNO_BRAND_DIRECTORY, "empty.svg"), "");
   mkdirSync(join(root, UNO_BRAND_DIRECTORY, "nested"), { recursive: true });
 });
@@ -166,13 +166,22 @@ describe("the branding reader's filesystem confinement", () => {
   });
 
   it("accepts inert artwork that refers to itself, and delivers proved bytes with their own type", () => {
-    const inert =
-      '<svg xmlns="http://www.w3.org/2000/svg"><defs><circle id="dot" r="2"/></defs><use href="#dot"/><image href="data:image/png;base64,iVBORw0KGgo="/></svg>';
+    // `RR3-BR2`: a self reference (`#dot`) is inert and stays usable; an embedded `<image>` does not, because the element is the
+    // only way an SVG carries another document — including one that could script, whatever the data URI claims.
+    const inert = '<svg xmlns="http://www.w3.org/2000/svg"><defs><circle id="dot" r="2"/></defs><use href="#dot"/></svg>';
     writeFileSync(join(zone, UNO_BRAND_DIRECTORY, "inert.svg"), inert);
     expect(resolveUnoBrandAsset(zone, "inert.svg")).toBe("/brand/inert.svg");
     const delivered = readUnoBrandAsset(zone, "inert.svg");
     expect(delivered?.type).toBe("image/svg+xml");
     expect(delivered?.bytes.toString("utf8")).toBe(inert);
+    // An embedded raster is refused even when its data URI is inert, and an embedded SVG data URI is the reason why.
+    for (const markup of [
+      '<svg xmlns="http://www.w3.org/2000/svg"><image href="data:image/png;base64,iVBORw0KGgo=" width="10" height="10"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><image href="data:image/svg+xml;base64,PHN2Zz4=" width="10" height="10"/></svg>',
+    ]) {
+      writeFileSync(join(zone, UNO_BRAND_DIRECTORY, "embedded.svg"), markup);
+      expect(resolveUnoBrandAsset(zone, "embedded.svg")).toBeNull();
+    }
     // A file the reader refused is never delivered either: there is no second opinion between reference and delivery.
     expect(readUnoBrandAsset(zone, "scripted.svg")).toBeNull();
     expect(readUnoBrandAsset(zone, "linked.svg")).toBeNull();
@@ -220,3 +229,85 @@ describe("the branding reader's filesystem confinement", () => {
     }
   });
 });
+
+/**
+ * `RR3-BR2`: the artwork content policy, proved positively.
+ *
+ * The earlier rule refused a list of dangerous strings, so *any* XML that did not happen to contain one of them was accepted — a
+ * document with no SVG root, a foreign namespace, an embedded raster or an animation included. The policy is now an allowlist: a real
+ * SVG document root in the SVG namespace, and only inert elements, references and attributes inside it. These cases are the two
+ * halves that make that meaningful — legitimate artwork still works, and each way of not being legitimate is refused.
+ */
+describe("the inert artwork content policy", () => {
+  let zone = "";
+
+  const SVG = (body: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">${body}</svg>`;
+
+  beforeAll(() => {
+    zone = mkdtempSync(join(tmpdir(), "uno-brand-artwork-"));
+    mkdirSync(join(zone, UNO_BRAND_DIRECTORY), { recursive: true });
+    const write = (name: string, content: string) => writeFileSync(join(zone, UNO_BRAND_DIRECTORY, name), content);
+
+    // Accepted: geometry, paint, a title, an internal gradient reference, a stylesheet without a fetch, a leading XML declaration.
+    write("geometry.svg", SVG('<title>Mark</title><g fill="#2f4f6a"><path d="M0 0h10v10H0z"/><circle cx="5" cy="5" r="2"/></g>'));
+    write(
+      "gradient.svg",
+      SVG('<defs><linearGradient id="g"><stop offset="0" stop-color="#000"/></linearGradient></defs><rect fill="url(#g)" width="10" height="10"/>'),
+    );
+    write("styled.svg", SVG("<style>.a{fill:#2f4f6a}</style><rect class=\"a\" width=\"10\" height=\"10\"/>"));
+    write("declared.svg", `<?xml version="1.0" encoding="UTF-8"?>\n<!-- artwork -->\n${SVG('<path d="M0 0h10"/>')}`);
+
+    // Refused: everything that is not inert artwork.
+    write("not-svg.xml", '<?xml version="1.0"?><feed><entry>not artwork</entry></feed>');
+    write("no-namespace.svg", "<svg><path d=\"M0 0h10\"/></svg>");
+    write("foreign-namespace.svg", '<svg xmlns="http://example.invalid/ns"><path d="M0 0h10"/></svg>');
+    write("doctype.svg", `<!DOCTYPE svg>${SVG("")}`);
+    write("entity.svg", SVG("") + "<!ENTITY x SYSTEM 'file:///etc/passwd'>");
+    write("scripted.svg", SVG("<script>alert(1)</script>"));
+    write("foreign-object.svg", SVG('<foreignObject><div>html</div></foreignObject>'));
+    write("embedded-image.svg", SVG('<image href="https://example.invalid/x.png" width="10" height="10"/>'));
+    write("external-reference.svg", SVG('<use href="https://example.invalid/mark.svg#a"/>'));
+    write("fetched-paint.svg", SVG('<rect fill="url(https://example.invalid/p.svg#g)"/>'));
+    write("imported-style.svg", SVG("<style>@import url(https://example.invalid/s.css);</style>"));
+    write("animated.svg", SVG('<rect width="10" height="10"><animate attributeName="x" to="5"/></rect>'));
+    write("handler.svg", SVG('<rect width="10" height="10" onclick="alert(1)"/>'));
+    write("processing-instruction.svg", `${SVG("")}<?php echo 1; ?>`);
+    write("unclosed-comment.svg", `<!-- ${SVG("")}`);
+  });
+
+  afterAll(() => {
+    rmSync(zone, { recursive: true, force: true });
+  });
+
+  it("serves legitimate inert artwork, and delivers exactly the bytes it verified", () => {
+    for (const name of ["geometry.svg", "gradient.svg", "styled.svg", "declared.svg"]) {
+      expect(resolveUnoBrandAsset(zone, name), name).toBe(`${UNO_BRAND_PUBLIC_PREFIX}/${name}`);
+      expect(readUnoBrandAsset(zone, name)?.bytes.equals(readFileSync(join(zone, UNO_BRAND_DIRECTORY, name))), name).toBe(true);
+    }
+  });
+
+  it("refuses a document that is not an SVG, or is not in the SVG namespace", () => {
+    for (const name of ["not-svg.xml", "no-namespace.svg", "foreign-namespace.svg", "doctype.svg", "entity.svg"]) {
+      expect(resolveUnoBrandAsset(zone, name), name).toBeNull();
+      expect(readUnoBrandAsset(zone, name), name).toBeNull();
+    }
+  });
+
+  it("refuses executable, nested, fetching and animated content", () => {
+    for (const name of [
+      "scripted.svg",
+      "foreign-object.svg",
+      "embedded-image.svg",
+      "external-reference.svg",
+      "fetched-paint.svg",
+      "imported-style.svg",
+      "animated.svg",
+      "handler.svg",
+      "processing-instruction.svg",
+      "unclosed-comment.svg",
+    ]) {
+      expect(resolveUnoBrandAsset(zone, name), name).toBeNull();
+    }
+  });
+});
+

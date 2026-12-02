@@ -21,6 +21,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { isServerOnlyPackageSpecifier } from "./uno-server-only-specifiers.mjs";
+
 /** Every layer, and the layers each one may import. `pkg:` and `node:` specifiers are governed separately. */
 export const UNO_ARCH_LAYERS = Object.freeze({
   // The kernel and the incorporated pure module: they may see themselves and nothing outward.
@@ -68,6 +70,11 @@ const ROOT_FRAMEWORK_ENTRY = "src/proxy.ts";
 /** Strip block and line comments, so prose that contains an import shape is never read as an import. */
 export function stripComments(text) {
   return text.replace(/\/\*[\s\S]*?\*\//gu, "").replace(/(^|[^:])\/\/[^\n]*/gu, "$1");
+}
+
+/** True when a module opens with the client directive, which is the boundary's own declaration of where it runs. */
+function isClientModule(text) {
+  return /^\s*["']use client["'];/u.test(text);
 }
 
 /** Every module specifier one file names, including re-exports, dynamic imports and `require`. */
@@ -191,24 +198,56 @@ export function scanGraph(sources) {
   }
   for (const rel of graph.keys()) if (state.get(rel) === undefined) walk(rel);
 
-  // Client/server separation: a `"use client"` module must not reach `node:` or an adapter.
+  // Client/server separation: a `"use client"` module must not reach the server — neither directly nor through a module
+  // it is allowed to import. The intermediate is often perfectly legal (`app` may import `app`, a component may import a
+  // component), so a direction rule never fires and the leak is only visible in the closure. Three terminals count as
+  // "the server": a Node builtin in either spelling, a recognised server-only package, and a server-only layer. Reporting
+  // the terminal's *own* edge is what makes a permitted intermediate unable to hide it.
+  const findingsByKey = new Set(findings.map((finding) => `${finding.rule}|${finding.detail}`));
+  const report = (rule, detail) => {
+    const key = `${rule}|${detail}`;
+    if (findingsByKey.has(key)) return;
+    findingsByKey.add(key);
+    findings.push({ rule, detail });
+  };
+  const SERVER_LAYERS = new Set(["adapters", "config", "composition"]);
   for (const [rel, text] of Object.entries(sources)) {
-    if (!/^\s*["']use client["'];/u.test(text)) continue;
-    for (const edge of graph.get(rel) ?? []) {
-      if (edge.kind === "node") findings.push({ rule: "client-reaches-server", detail: `${rel} -> ${edge.spec}` });
+    if (!isClientModule(text)) continue;
+    const direct = graph.get(rel) ?? [];
+    const directTargets = new Set(direct.filter((edge) => edge.kind === "module").map((edge) => edge.target));
+
+    for (const edge of direct) {
+      if (edge.kind === "node") report("client-reaches-server", `${rel} -> ${edge.spec}`);
+      if (edge.kind === "pkg" && isServerOnlyPackageSpecifier(edge.spec)) {
+        report("client-reaches-server", `${rel} -> ${edge.spec}`);
+      }
+      if (edge.kind === "module" && SERVER_LAYERS.has(layerOf(edge.target))) {
+        report("client-reaches-server", `${rel} -> ${edge.target}`);
+      }
     }
-    const reached = new Set();
-    const queue = [rel];
+
+    // Every module the client reaches, however many legal hops away. The direct targets seed the set: each of them is
+    // reached by definition, and the walk then adds what *they* reach.
+    const reached = new Set(directTargets);
+    const queue = [...directTargets];
     while (queue.length > 0) {
       const current = queue.pop();
       for (const edge of graph.get(current) ?? []) {
-        if (edge.kind !== "module" || reached.has(edge.target)) continue;
+        if (edge.kind !== "module" || edge.target === rel || reached.has(edge.target)) continue;
         reached.add(edge.target);
         queue.push(edge.target);
       }
     }
     for (const target of reached) {
-      if (layerOf(target) === "adapters") findings.push({ rule: "client-reaches-server", detail: `${rel} ~> ${target}` });
+      for (const edge of graph.get(target) ?? []) {
+        if (edge.kind === "node") report("client-reaches-server", `${rel} ~> ${target} -> ${edge.spec}`);
+        if (edge.kind === "pkg" && isServerOnlyPackageSpecifier(edge.spec)) {
+          report("client-reaches-server", `${rel} ~> ${target} -> ${edge.spec}`);
+        }
+      }
+      if (!directTargets.has(target) && SERVER_LAYERS.has(layerOf(target))) {
+        report("client-reaches-server", `${rel} ~> ${target}`);
+      }
     }
   }
 

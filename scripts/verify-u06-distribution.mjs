@@ -9,19 +9,17 @@
  * WHAT IT IS NOT. It is not a clone of this repository. Each clean room receives only the packaged release and the toolchain, so a
  * missing file in the distribution fails here rather than in an adopter's hands.
  */
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { hashList, packageRelease } from "./package-release.mjs";
-import { installRelease, rollbackRelease, verifyRelease } from "./install-release.mjs";
 
-const ROOT = process.cwd();
 const HOST = "127.0.0.1";
 const READY_TIMEOUT_MS = 120_000;
 
@@ -54,6 +52,66 @@ function freePort() {
 
 /** The SHA-256 of one file, for before/after comparisons. */
 const digestOf = (path) => createHash("sha256").update(readFileSync(path)).digest("hex");
+
+/**
+ * Run one **documented operator command** literally.
+ *
+ * `CR4` changed how this gate proves installation: it used to import the installer's functions and call them in-process, which proved the
+ * functions and never the handoff. Every install, upgrade, verify and rollback below now runs the shipped CLI — the file inside the release
+ * the adopter was handed — as a child process whose working directory is **outside** this checkout. A missing installer, a wrong command form
+ * or a script that cannot run without the source tree therefore fails here, which is the failure an adopter would otherwise meet.
+ *
+ * The command prints one JSON object; it is parsed so an assertion can quote the actual refusal reason.
+ */
+function runCli(releaseScript, args, cwd) {
+  const result = spawnSync(process.execPath, [releaseScript, ...args], {
+    cwd,
+    encoding: "utf8",
+    timeout: 900_000,
+    env: { ...process.env, CI: "1" },
+  });
+  const text = `${result.stdout ?? ""}${result.stderr ?? ""}`;
+  let parsed = null;
+  try {
+    parsed = JSON.parse(result.stdout ?? "");
+  } catch {
+    parsed = null;
+  }
+  return { code: result.status, parsed, output: text.slice(-2000) };
+}
+
+/**
+ * Poll a predicate until it holds, or the budget expires.
+ *
+ * The interruption proof needs an **observed** checkpoint rather than a timer: the gate waits for the work it is about to interrupt, so the
+ * kill lands inside preparation on every machine speed.
+ */
+async function waitUntil(predicate, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      if (predicate()) return true;
+    } catch {
+      // A directory being written may not be readable yet; the next poll answers.
+    }
+    await delay(50);
+  }
+  return false;
+}
+
+/** Terminate one child and its process group, so an interrupted installer really stops rather than finishing behind the gate. */
+function terminate(child) {
+  try {
+    if (process.platform !== "win32" && child.pid !== undefined) process.kill(-child.pid, "SIGKILL");
+    else child.kill("SIGKILL");
+  } catch {
+    try {
+      child.kill("SIGKILL");
+    } catch {
+      // Already gone.
+    }
+  }
+}
 
 /** The canonical origin one installation declares, and the authority it answers on. */
 function declaredBase(target) {
@@ -351,7 +409,12 @@ function assertReleaseContents(report, releaseDir) {
   for (const forbidden of ["node_modules", ".next", ".git", ".temp", "tests", ".github"]) {
     report.check(`U06_RELEASE ships no ${forbidden}`, existsSync(join(releaseDir, forbidden)) === false, forbidden);
   }
-  report.check("U06_RELEASE the distribution verifies against its own manifest", verifyRelease(releaseDir).ok === true);
+  const selfCheck = runCli(join(releaseDir, "scripts/install-release.mjs"), ["verify", releaseDir], dirname(releaseDir));
+  report.check(
+    "U06_RELEASE the distribution verifies against its own manifest through the shipped installer",
+    selfCheck.code === 0 && selfCheck.parsed?.ok === true,
+    selfCheck.output.slice(0, 300),
+  );
   // The operator guide must answer every question an adopter has to ask, under its own heading.
   const guide = readFileSync(join(releaseDir, "OPERATIONS.md"), "utf8");
   const headings = guide.split("\n").filter((line) => line.startsWith("## "));
@@ -472,11 +535,11 @@ function deriveRelease(sourceDir, destDir) {
   return { releaseDir: destDir, digest };
 }
 
-/** Install one release into an empty directory outside the repository. */
-function installFresh(releaseDir, target) {
+/** Install one release into an empty directory, using the documented command from outside the checkout. */
+function installFresh(releaseScript, releaseDir, target, sandbox) {
   rmSync(target, { recursive: true, force: true });
   mkdirSync(target, { recursive: true });
-  return installRelease({ releaseDir, target, mode: "fresh" });
+  return runCli(releaseScript, ["install", releaseDir, target, "fresh"], sandbox);
 }
 
 
@@ -492,36 +555,70 @@ export async function main() {
   const transferred = join(sandbox, "transferred");
   mkdirSync(transferred, { recursive: true });
   cpSync(packaged.releaseDir, join(transferred, "release"), { recursive: true });
-  const transferDigest = JSON.parse(readFileSync(join(transferred, "release/RELEASE.json"), "utf8")).digest;
+  const release = join(transferred, "release");
+  const transferDigest = JSON.parse(readFileSync(join(release, "RELEASE.json"), "utf8")).digest;
   report.check("U06_PACKAGE the transferred copy keeps the packaged digest", transferDigest === packaged.digest);
+
+  // `CR4`: the handoff must be self-contained. The installer the operator guide tells an adopter to run has to *be* in the release, and the
+  // release must state an exact identity — the source commit, the name, the version and the toolchain — before anything is installed.
+  const installer = join(release, "scripts/install-release.mjs");
+  report.check(
+    "U06_HANDOFF the release carries the installer the operator guide names",
+    existsSync(installer),
+    "scripts/install-release.mjs",
+  );
+  const facts = JSON.parse(readFileSync(join(release, "RELEASE.json"), "utf8"));
+  report.check("U06_IDENTITY the release records its exact source commit", /^[0-9a-f]{40}$/u.test(String(facts.commit ?? "")), String(facts.commit));
+  report.check("U06_IDENTITY the release records its name and version", facts.name === packaged.facts.name && facts.version === packaged.facts.version);
+  report.check(
+    "U06_IDENTITY the release records the toolchain it expects",
+    typeof facts.toolchain?.node === "string" && typeof facts.toolchain?.pnpm === "string",
+    JSON.stringify(facts.toolchain ?? null),
+  );
+  report.check("U06_IDENTITY the release records its record version and file count", facts.record === 1 && Number.isInteger(facts.files) && facts.files > 0);
+  // The documented verification command, run from outside the checkout against the transferred release.
+  const verified = runCli(installer, ["verify", release], sandbox);
+  report.check(
+    "U06_HANDOFF the documented verify command accepts the release from outside the checkout",
+    verified.code === 0 && verified.parsed?.ok === true && verified.parsed?.digest === packaged.digest,
+    verified.output.slice(0, 300),
+  );
 
   // --- 2. Two independent clean-room installations --------------------------------------------------------------------------
   const cleanA = join(sandbox, "clean-a");
   const cleanB = join(sandbox, "clean-b");
-  const first = installFresh(join(transferred, "release"), cleanA);
-  report.check("U06_CLEAN_A the first clean-room installation succeeds", first.ok === true, `${first.reason ?? ""} ${first.output ?? ""}`.slice(0, 400));
-  const second = installFresh(join(transferred, "release"), cleanB);
-  report.check("U06_CLEAN_B the second clean-room installation succeeds", second.ok === true, `${second.reason ?? ""} ${second.output ?? ""}`.slice(0, 400));
+  const first = installFresh(installer, release, cleanA, sandbox);
+  report.check(
+    "U06_CLEAN_A the documented install command succeeds from outside the checkout",
+    first.code === 0 && first.parsed?.ok === true,
+    `${first.parsed?.reason ?? ""} ${first.output}`.slice(0, 400),
+  );
+  const second = installFresh(installer, release, cleanB, sandbox);
+  report.check(
+    "U06_CLEAN_B the second clean-room installation succeeds",
+    second.code === 0 && second.parsed?.ok === true,
+    `${second.parsed?.reason ?? ""} ${second.output}`.slice(0, 400),
+  );
   report.check(
     "U06_CLEAN the two installations report the same release digest",
-    first.ok === true && second.ok === true && first.digest === second.digest && first.digest === packaged.digest,
+    first.parsed?.ok === true && second.parsed?.ok === true && first.parsed.digest === second.parsed.digest && first.parsed.digest === packaged.digest,
   );
-  if (first.ok) {
+  if (first.parsed?.ok === true) {
     await assertInstallation(report, cleanA, "U06_CLEAN_A", packaged.digest);
     const installation = JSON.parse(readFileSync(join(cleanA, "installation.json"), "utf8"));
     report.check(
       "U06_CLEAN_A the installation records how to start and verify it",
-      installation.start.includes("start.mjs") && /MANIFEST/u.test(installation.verify),
+      installation.start.includes("start.mjs") && /install-release\.mjs verify/u.test(installation.verify),
     );
     report.check(
       "U06_CLEAN_A the installation carries the authored starter Pages",
       existsSync(join(JSON.parse(readFileSync(join(cleanA, "installation.json"), "utf8")).active, "deployment/efs/content/home.en-001.json")),
     );
   }
-  if (second.ok) await assertInstallation(report, cleanB, "U06_CLEAN_B", packaged.digest);
+  if (second.parsed?.ok === true) await assertInstallation(report, cleanB, "U06_CLEAN_B", packaged.digest);
 
   // --- 3. Upgrade to a genuinely different release preserves adopter authorship ---------------------------------------------
-  if (!second.ok) {
+  if (second.parsed?.ok !== true) {
     for (const name of report.passes) console.log(`  PASS  ${name}`);
     for (const name of report.failures) console.log(`FAIL  ${name}`);
     console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.failures.length} failed`);
@@ -539,12 +636,35 @@ export async function main() {
     "utf8",
   );
 
+  // `CR5`: every supported adopter-owned authority, not only the Page and the presentation. A dictionary edit, an action declaration edit,
+  // an adopter brand mark and an adopter-added capsule file are all adopter work the product must carry forward.
+  const adopterDictionary = join(activeB, "deployment/i18n/en-001.json");
+  const adopterDictionaryBytes = `${JSON.stringify(
+    { ...JSON.parse(readFileSync(adopterDictionary, "utf8")), "a11y.skipToContent": "Skip to the adopter content" },
+    null,
+    2,
+  )}\n`;
+  writeFileSync(adopterDictionary, adopterDictionaryBytes, "utf8");
+  const adopterActions = join(activeB, "deployment/actions.config.json");
+  const adopterActionsBytes = `${readFileSync(adopterActions, "utf8").trimEnd()}\n`;
+  writeFileSync(adopterActions, adopterActionsBytes, "utf8");
+  const adopterMarkSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8" fill="#123456"/></svg>';
+  writeFileSync(join(activeB, "public/brand/adopter-mark.svg"), adopterMarkSvg, "utf8");
+  mkdirSync(join(activeB, "deployment/efs/capsule"), { recursive: true });
+  writeFileSync(join(activeB, "deployment/efs/capsule/adopter-note.txt"), "an adopter added this file\n", "utf8");
+
   // A second, genuinely different release: one harmless source change, re-digested so it is a valid release in its own right.
-  const derived = deriveRelease(join(transferred, "release"), join(sandbox, "derived"));
+  const derived = deriveRelease(release, join(sandbox, "derived"));
   report.check("U06_UPGRADE the derived release has its own digest", derived.digest !== packaged.digest, derived.digest);
-  const upgrade = installRelease({ releaseDir: derived.releaseDir, target: cleanB, mode: "upgrade" });
-  report.check("U06_UPGRADE the upgrade to a different release succeeds", upgrade.ok === true, upgrade.reason ?? upgrade.output ?? "");
-  if (upgrade.ok) {
+  const derivedInstaller = join(derived.releaseDir, "scripts/install-release.mjs");
+  report.check("U06_UPGRADE the derived release carries its own installer", existsSync(derivedInstaller));
+  const upgrade = runCli(derivedInstaller, ["upgrade", derived.releaseDir, cleanB], sandbox);
+  report.check(
+    "U06_UPGRADE the documented upgrade command installs a different release",
+    upgrade.code === 0 && upgrade.parsed?.ok === true,
+    `${upgrade.parsed?.reason ?? ""} ${upgrade.output}`.slice(0, 400),
+  );
+  if (upgrade.parsed?.ok === true) {
     const activeAfter = String(JSON.parse(readFileSync(join(cleanB, "installation.json"), "utf8")).active ?? "");
     report.check("U06_UPGRADE the active release changed", activeAfter !== activeB, activeAfter);
     report.check("U06_UPGRADE the adopter's Page survives byte for byte", readFileSync(join(activeAfter, "deployment/efs/content/about.en-001.md"), "utf8") === adopterMark);
@@ -552,10 +672,33 @@ export async function main() {
       "U06_UPGRADE the adopter's presentation survives byte for byte",
       readFileSync(join(activeAfter, "deployment/site.config.json"), "utf8").includes("Adopter navigation"),
     );
+    report.check(
+      "U06_UPGRADE the adopter's dictionary survives byte for byte",
+      readFileSync(join(activeAfter, "deployment/i18n/en-001.json"), "utf8") === adopterDictionaryBytes,
+    );
+    report.check(
+      "U06_UPGRADE the adopter's action declarations survive byte for byte",
+      readFileSync(join(activeAfter, "deployment/actions.config.json"), "utf8") === adopterActionsBytes,
+    );
+    report.check(
+      "U06_UPGRADE the adopter's brand mark survives byte for byte",
+      readFileSync(join(activeAfter, "public/brand/adopter-mark.svg"), "utf8") === adopterMarkSvg,
+    );
+    report.check(
+      "U06_UPGRADE an adopter-added capsule file survives byte for byte",
+      readFileSync(join(activeAfter, "deployment/efs/capsule/adopter-note.txt"), "utf8") === "an adopter added this file\n",
+    );
     const upgraded = JSON.parse(readFileSync(join(cleanB, "installation.json"), "utf8"));
     report.check(
-      "U06_UPGRADE the installation records what it preserved",
-      upgraded.preserved.includes("deployment/efs/content") && upgraded.preserved.includes("deployment/site.config.json"),
+      "U06_UPGRADE the installation records the complete preserved inventory",
+      [
+        "deployment/efs/content",
+        "deployment/efs/capsule",
+        "deployment/i18n",
+        "public/brand",
+        "deployment/actions.config.json",
+        "deployment/site.config.json",
+      ].every((path) => upgraded.preserved.includes(path)),
       JSON.stringify(upgraded.preserved),
     );
     await assertInstallation(report, cleanB, "U06_UPGRADE", derived.digest);
@@ -563,69 +706,171 @@ export async function main() {
 
   // --- 4. A tampered release is refused, and the live installation is untouched ---------------------------------------------
   const tamperedRoot = join(sandbox, "tampered");
-  cpSync(join(transferred, "release"), tamperedRoot, { recursive: true });
+  cpSync(release, tamperedRoot, { recursive: true });
   const tamperTarget = join(tamperedRoot, "src/app/globals.css");
   writeFileSync(tamperTarget, `${readFileSync(tamperTarget, "utf8")}\n/* tampered */\n`, "utf8");
-  const tampered = verifyRelease(tamperedRoot);
+  const tampered = runCli(join(tamperedRoot, "scripts/install-release.mjs"), ["verify", tamperedRoot], sandbox);
   report.check(
-    "U06_INTEGRITY a modified file is refused by name",
-    tampered.ok === false && tampered.reason.startsWith("install:file-mismatch:"),
-    tampered.reason,
+    "U06_INTEGRITY the documented verify command refuses a modified file by name",
+    tampered.code !== 0 && String(tampered.parsed?.reason ?? "").startsWith("install:file-mismatch:src/app/globals.css"),
+    String(tampered.parsed?.reason ?? tampered.output),
   );
   const liveDigestBefore = digestOf(join(cleanB, "installation.json"));
-  const refused = installRelease({ releaseDir: tamperedRoot, target: cleanB, mode: "upgrade" });
+  const refused = runCli(join(tamperedRoot, "scripts/install-release.mjs"), ["upgrade", tamperedRoot, cleanB], sandbox);
   report.check(
     "U06_INTEGRITY a refused release changes nothing",
-    refused.ok === false && digestOf(join(cleanB, "installation.json")) === liveDigestBefore,
+    refused.code !== 0 && digestOf(join(cleanB, "installation.json")) === liveDigestBefore,
+    String(refused.parsed?.reason ?? ""),
   );
 
   const extraRoot = join(sandbox, "extra");
-  cpSync(join(transferred, "release"), extraRoot, { recursive: true });
+  cpSync(release, extraRoot, { recursive: true });
   writeFileSync(join(extraRoot, "src/extra.ts"), "export const extra = true;\n", "utf8");
-  const extra = verifyRelease(extraRoot);
-  report.check("U06_INTEGRITY an unlisted file is refused by name", extra.ok === false && extra.reason.startsWith("install:unexpected-file:"), extra.reason);
+  const extra = runCli(join(extraRoot, "scripts/install-release.mjs"), ["verify", extraRoot], sandbox);
+  report.check(
+    "U06_INTEGRITY an unlisted file is refused by name",
+    extra.code !== 0 && String(extra.parsed?.reason ?? "") === "install:unexpected-file:src/extra.ts",
+    String(extra.parsed?.reason ?? extra.output),
+  );
 
+  // `CR4`: a manifest entry that leaves the release directory is refused *before* any write, by name.
+  const escapedRoot = join(sandbox, "escaped");
+  cpSync(release, escapedRoot, { recursive: true });
+  const escapedManifest = join(escapedRoot, "MANIFEST.sha256");
+  writeFileSync(escapedManifest, `${readFileSync(escapedManifest, "utf8")}${"0".repeat(64)}  ../../etc/passwd\n`, "utf8");
+  const escaped = runCli(join(escapedRoot, "scripts/install-release.mjs"), ["verify", escapedRoot], sandbox);
+  report.check(
+    "U06_INTEGRITY an unconfined manifest path is refused by name",
+    escaped.code !== 0 && String(escaped.parsed?.reason ?? "") === "install:manifest-path-unsafe:../../etc/passwd",
+    String(escaped.parsed?.reason ?? escaped.output),
+  );
 
-  // --- 5. Rollback restores the previous release ---------------------------------------------------------------------------
-  const rolledBack = rollbackRelease({ target: cleanB });
-  report.check("U06_ROLLBACK the previous release is restored", rolledBack.ok === true, rolledBack.reason ?? "");
-  if (rolledBack.ok) {
+  // `CR4`: a release that cannot state an exact commit is not identifiable, and is refused by field.
+  const unidentifiedRoot = join(sandbox, "unidentified");
+  cpSync(release, unidentifiedRoot, { recursive: true });
+  const unidentifiedFactsPath = join(unidentifiedRoot, "RELEASE.json");
+  const unidentifiedFacts = JSON.parse(readFileSync(unidentifiedFactsPath, "utf8"));
+  unidentifiedFacts.commit = "uncommitted";
+  writeFileSync(unidentifiedFactsPath, `${JSON.stringify(unidentifiedFacts, null, 2)}\n`, "utf8");
+  const unidentified = runCli(join(unidentifiedRoot, "scripts/install-release.mjs"), ["verify", unidentifiedRoot], sandbox);
+  report.check(
+    "U06_IDENTITY a release without an exact commit is refused",
+    unidentified.code !== 0 && String(unidentified.parsed?.reason ?? "") === "install:facts-commit-invalid",
+    String(unidentified.parsed?.reason ?? unidentified.output),
+  );
+
+  // --- 5. An ineligible directory is never a rollback candidate -------------------------------------------------------------
+  // A build marker alone is not a release. This directory has one and no completion record; the rollback below must ignore it and restore the
+  // release that actually ran.
+  const decoy = join(cleanB, "releases", "foundation-uno-0.0.1-decoy");
+  mkdirSync(join(decoy, ".next"), { recursive: true });
+  writeFileSync(join(decoy, ".next", "BUILD_ID"), "decoy\n", "utf8");
+  report.check(
+    "U06_ROLLBACK a directory with only a build marker is not eligible",
+    !existsSync(join(decoy, ".uno-complete")),
+  );
+
+  // --- 6. The documented rollback command restores the previous release ------------------------------------------------------
+  const rolledBack = runCli(derivedInstaller, ["rollback", cleanB], sandbox);
+  report.check(
+    "U06_ROLLBACK the documented rollback command restores the previous release",
+    rolledBack.code === 0 && rolledBack.parsed?.ok === true,
+    `${rolledBack.parsed?.reason ?? ""} ${rolledBack.output}`.slice(0, 300),
+  );
+  if (rolledBack.parsed?.ok === true) {
     await assertInstallation(report, cleanB, "U06_ROLLBACK", packaged.digest);
+    const restored = JSON.parse(readFileSync(join(cleanB, "installation.json"), "utf8"));
     report.check(
       "U06_ROLLBACK the restored installation is the release that was running before the upgrade",
-      String(JSON.parse(readFileSync(join(cleanB, "installation.json"), "utf8")).active ?? "") === activeB,
-      activeB,
+      String(restored.active ?? "") === activeB,
+      String(restored.active ?? ""),
     );
+    report.check("U06_ROLLBACK the restored identity is the restored release's own", restored.digest === packaged.digest, String(restored.digest));
     report.check("U06_ROLLBACK the adopter's Page is still there after the rollback", readFileSync(adopterPage, "utf8") === adopterMark);
+    report.check(
+      "U06_ROLLBACK the restored release is not the build-marker decoy",
+      String(restored.active ?? "") !== decoy,
+      String(restored.active ?? ""),
+    );
   }
 
-  // --- 6. An interrupted install leaves the live installation intact and no staging behind ----------------------------------
-  const interrupted = spawn(
-    process.execPath,
-    [resolve(ROOT, "scripts/install-release.mjs"), join(transferred, "release"), cleanA, "upgrade"],
-    { cwd: ROOT, stdio: "ignore", detached: process.platform !== "win32", windowsHide: true },
+  // --- 7. Real interruption of a different release, then recovery ------------------------------------------------------------
+  // The adopter's work in clean A exists *before* the interrupted upgrade, so recovery is proved to carry it, not merely to leave files alone.
+  const activeA = String(JSON.parse(readFileSync(join(cleanA, "installation.json"), "utf8")).active ?? "");
+  const adopterPageA = join(activeA, "deployment/efs/content/about.en-001.md");
+  const adopterMarkA = `${readFileSync(adopterPageA, "utf8").trimEnd()}\n\nWritten before an interrupted upgrade.\n`;
+  writeFileSync(adopterPageA, adopterMarkA, "utf8");
+
+  const releasesA = join(cleanA, "releases");
+  const interrupted = spawn(process.execPath, [derivedInstaller, "upgrade", derived.releaseDir, cleanA], {
+    cwd: sandbox,
+    stdio: "ignore",
+    detached: process.platform !== "win32",
+    windowsHide: true,
+    env: { ...process.env, CI: "1" },
+  });
+  // The defined checkpoint: the new release directory exists and its `package.json` has already been copied into it. That is real preparation
+  // work — after the copy, before the dependency install and the build — so the interruption happens *inside* preparation rather than racing the
+  // process's startup. The release being installed has a different digest from the one that is live, which is what the earlier same-digest
+  // scenario never proved.
+  const checkpoint = await waitUntil(
+    () =>
+      existsSync(releasesA) &&
+      readdirSync(releasesA, { withFileTypes: true }).some(
+        (entry) =>
+          entry.isDirectory() &&
+          existsSync(join(releasesA, entry.name, "package.json")) &&
+          !existsSync(join(releasesA, entry.name, ".uno-complete")),
+      ),
+    120_000,
   );
-  await delay(1500);
-  try {
-    if (process.platform !== "win32") process.kill(-interrupted.pid, "SIGKILL");
-    else interrupted.kill();
-  } catch {
-    interrupted.kill("SIGKILL");
-  }
-  await delay(1200);
-  const afterInterrupt = JSON.parse(readFileSync(join(cleanA, "installation.json"), "utf8"));
-  report.check("U06_RECOVERY an interrupted install leaves the live installation recorded and intact", afterInterrupt.digest === packaged.digest);
+  report.check("U06_RECOVERY the interrupted run reached the preparation checkpoint", checkpoint);
+  // The directory under preparation is the one with work in it and no completion record — never the completed release that is already live.
+  const interruptedDir =
+    readdirSync(releasesA, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => join(releasesA, entry.name))
+      .find((path) => existsSync(join(path, "package.json")) && !existsSync(join(path, ".uno-complete"))) ?? "";
+  terminate(interrupted);
+  const terminated = await waitUntil(() => interrupted.exitCode !== null || interrupted.signalCode !== null, 30_000);
+  report.check("U06_RECOVERY the interrupted installer is terminated", terminated, String(interrupted.exitCode));
   report.check(
-    "U06_RECOVERY the interrupted run leaves a complete active release",
-    existsSync(join(String(afterInterrupt.active ?? ""), ".next/BUILD_ID")),
-    String(afterInterrupt.active ?? ""),
+    "U06_RECOVERY the interrupted release carries no completion record",
+    interruptedDir.length > 0 && !existsSync(join(interruptedDir, ".uno-complete")),
+    interruptedDir,
   );
-  const recover = installRelease({ releaseDir: join(transferred, "release"), target: cleanA, mode: "upgrade" });
-  report.check("U06_RECOVERY a later install succeeds", recover.ok === true, recover.reason ?? recover.output ?? "");
-  const releasesDir = join(cleanA, "releases");
-  const partialReleases = readdirSync(releasesDir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && !existsSync(join(releasesDir, entry.name, ".next/BUILD_ID"))).length;
-  report.check("U06_RECOVERY no incomplete release is left behind", partialReleases === 0, String(partialReleases));
+
+  // 1–3. The live installation is untouched, the prior release still starts and serves, and the adopter's work is intact.
+  const afterInterrupt = JSON.parse(readFileSync(join(cleanA, "installation.json"), "utf8"));
+  report.check(
+    "U06_RECOVERY the interrupted run leaves the prior release recorded",
+    afterInterrupt.digest === packaged.digest && String(afterInterrupt.active ?? "") === activeA,
+    `${String(afterInterrupt.digest)} ${String(afterInterrupt.active)}`,
+  );
+  await assertInstallation(report, cleanA, "U06_RECOVERY", packaged.digest);
+  report.check("U06_RECOVERY the adopter's Page survived the interruption", readFileSync(adopterPageA, "utf8") === adopterMarkA);
+
+  // 4–7. Retry safely, activate the intended release, start it, and verify its identity and the adopter's work.
+  const retry = runCli(derivedInstaller, ["upgrade", derived.releaseDir, cleanA], sandbox);
+  report.check(
+    "U06_RECOVERY the retried upgrade succeeds",
+    retry.code === 0 && retry.parsed?.ok === true,
+    `${retry.parsed?.reason ?? ""} ${retry.output}`.slice(0, 300),
+  );
+  const partial = readdirSync(releasesA, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && !existsSync(join(releasesA, entry.name, ".uno-complete"))).length;
+  report.check("U06_RECOVERY no incomplete release is left behind", partial === 0, String(partial));
+  if (retry.parsed?.ok === true) {
+    const recovered = JSON.parse(readFileSync(join(cleanA, "installation.json"), "utf8"));
+    report.check("U06_RECOVERY the retried upgrade activates the intended release", recovered.digest === derived.digest, String(recovered.digest));
+    report.check(
+      "U06_RECOVERY the activated release is the one that was prepared",
+      resolve(String(recovered.active ?? "")) !== resolve(interruptedDir) || existsSync(join(interruptedDir, ".uno-complete")),
+      String(recovered.active ?? ""),
+    );
+    report.check("U06_RECOVERY the adopter's Page survived the retry", readFileSync(adopterPageA, "utf8") === adopterMarkA);
+    await assertInstallation(report, cleanA, "U06_RECOVERY_UPGRADE", derived.digest);
+  }
 
   // --- 7. The distribution is reproducible from the same inputs ------------------------------------------------------------
   const repackaged = packageRelease({ outputRoot: join(sandbox, "artifact-again") });

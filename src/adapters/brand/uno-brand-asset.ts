@@ -114,38 +114,121 @@ function signatureMatches(extension: string, head: Buffer): boolean {
  *
  * The judgement is deliberately conservative: brand artwork is a picture of a logo, and a picture does not need any of the above.
  */
+/**
+ * The SVG elements this product will publish as artwork: a closed, positively defined vocabulary.
+ *
+ * A picture of a logo is geometry, paint and a title. Everything an SVG can *do* — run code, nest a document, fetch a resource,
+ * animate, embed a raster — sits outside this list, so an unknown element is refused rather than reasoned about. The list is
+ * additive: a new decorative primitive is admitted here deliberately, never inferred from a file name.
+ */
+const UNO_SVG_INERT_ELEMENTS = new Set([
+  "svg",
+  "g",
+  "defs",
+  "symbol",
+  "use",
+  "title",
+  "desc",
+  "path",
+  "rect",
+  "circle",
+  "ellipse",
+  "line",
+  "polyline",
+  "polygon",
+  "linearGradient",
+  "radialGradient",
+  "stop",
+  "clipPath",
+  "mask",
+  "pattern",
+  "style",
+]);
+
+/** The one namespace an SVG root must declare. A document in any other namespace is not artwork. */
+const UNO_SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+
+/** An inert embedded raster: a data URI of a type that cannot carry script. `data:image/svg+xml` is deliberately absent. */
+const INERT_DATA_IMAGE = /^data:image\/(?:png|jpe?g|webp|avif|gif)[;,]/u;
+
+/**
+ * Whether an SVG document is **inert artwork**, decided positively rather than by a list of things to fear.
+ *
+ * THE POLICY, IN ORDER. Each step refuses on its own, and the first step is the one the earlier version lacked: a document must
+ * **be** an SVG before any other rule about it is meaningful.
+ *
+ *  1. **A real SVG document root.** After an optional byte-order mark, an optional leading XML declaration, optional comments and
+ *     whitespace, the root element must be `<svg …>` and must declare `xmlns="http://www.w3.org/2000/svg"`. Arbitrary XML, HTML, a
+ *     fragment without a root and a different namespace are all refused — the blacklist this replaces accepted any of them.
+ *  2. **No document-level declarations.** A `<!DOCTYPE` or `<!ENTITY` is refused outright: artwork needs neither, and both are how an
+ *     SVG is made to expand without bound or reach a local file. A processing instruction anywhere but the leading XML declaration is
+ *     refused too.
+ *  3. **Only inert elements.** Every element name must be in `UNO_SVG_INERT_ELEMENTS`. That single rule excludes `<script>`,
+ *     `<foreignObject>`, `<iframe>`, `<object>`, `<embed>`, `<audio>`, `<video>`, `<handler>`, `<image>`, every animation element and
+ *     anything invented later — without a list that has to be extended for each new threat.
+ *  4. **No executable attribute.** Every `on…=` handler is refused, and so is a `javascript:` value anywhere.
+ *  5. **No fetching reference.** A `href`/`xlink:href`/`src` value, or a CSS `url(...)`, must be an internal `#fragment` or an inert
+ *     `data:image/…` payload; `@import` is refused. Stylesheet text is otherwise allowed, because a `<style>` element is not a fetch
+ *     on its own — only the references inside it are.
+ *
+ * The trusted immutable deployment-tree assumption is stated where it belongs: a release's `public/brand/` is fixed bytes copied from
+ * an audited tree, so this policy is about *what* may be published, not about surviving an author who rewrites the file mid-read (the
+ * one-read proof above already answers that).
+ */
 function svgIsInert(text: string): boolean {
-  const lowered = text.toLowerCase();
-  for (const forbidden of [
-    "<script",
-    "javascript:",
-    "<foreignobject",
-    "<iframe",
-    "<object",
-    "<embed",
-    "<audio",
-    "<video",
-    "<handler",
-    "<!entity",
-    "data:text/html",
-  ]) {
-    if (lowered.includes(forbidden)) return false;
+  const source = text.replace(/^\uFEFF/u, "");
+  const lowered = source.toLowerCase();
+
+  // (2) Document-level declarations are refused wherever they appear.
+  if (lowered.includes("<!doctype") || lowered.includes("<!entity")) return false;
+
+  // (1) The prolog: whitespace, comments and at most one leading XML declaration, then the SVG root.
+  let index = 0;
+  let sawXmlDeclaration = false;
+  for (;;) {
+    while (index < source.length && /\s/u.test(source[index] as string)) index += 1;
+    if (source.startsWith("<!--", index)) {
+      const end = source.indexOf("-->", index + 4);
+      if (end < 0) return false;
+      index = end + 3;
+      continue;
+    }
+    if (!sawXmlDeclaration && source.startsWith("<?xml", index)) {
+      const end = source.indexOf("?>", index + 5);
+      if (end < 0) return false;
+      index = end + 2;
+      sawXmlDeclaration = true;
+      continue;
+    }
+    break;
   }
-  // An event handler attribute is `on` + a name + `=`; the leading space keeps `onion=` out of it.
+  // Any other processing instruction, anywhere in the document, is refused.
+  if (source.indexOf("<?", index) >= 0) return false;
+  const root = /^<svg\b[^>]*>/u.exec(source.slice(index));
+  if (root === null) return false;
+  const declaresNamespace =
+    root[0].includes(`xmlns="${UNO_SVG_NAMESPACE}"`) || root[0].includes(`xmlns='${UNO_SVG_NAMESPACE}'`);
+  if (!declaresNamespace) return false;
+
+  // (3) Every element name is in the inert vocabulary. `svg:`-free names only; a foreign prefix is not a picture primitive.
+  for (const [, name] of source.matchAll(/<\s*\/?\s*([A-Za-z][\w:.-]*)/gu)) {
+    if (!UNO_SVG_INERT_ELEMENTS.has(name as string)) return false;
+  }
+
+  // (4) No executable attribute or scheme.
   if (/[\s"'/]on[a-z]+\s*=/u.test(lowered)) return false;
-  // Every reference must be internal (`#id`) or an inert `data:image/…` payload.
-  const references = lowered.matchAll(/(?:href|xlink:href|src)\s*=\s*["']([^"']*)["']/gu);
-  for (const [, value] of references) {
+  if (lowered.includes("javascript:")) return false;
+
+  // (5) No fetching reference: an internal fragment or an inert raster payload only.
+  for (const [, value] of lowered.matchAll(/(?:href|xlink:href|src)\s*=\s*["']([^"']*)["']/gu)) {
     const target = (value ?? "").trim();
-    if (target.startsWith("#")) continue;
-    if (target.startsWith("data:image/")) continue;
+    if (target.startsWith("#") || INERT_DATA_IMAGE.test(target)) continue;
     return false;
   }
-  // A stylesheet reference is a reference too: `@import` loads another document, and `url(...)` fetches whatever it names.
   if (lowered.includes("@import")) return false;
   for (const [, value] of lowered.matchAll(/url\(\s*["']?([^"')]*)/gu)) {
     const target = (value ?? "").trim();
-    if (target.startsWith("#") || target.startsWith("data:image/")) continue;
+    if (target.startsWith("#") || INERT_DATA_IMAGE.test(target)) continue;
     return false;
   }
   return true;

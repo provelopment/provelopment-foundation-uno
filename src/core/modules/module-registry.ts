@@ -46,7 +46,10 @@ export type UnoModuleIssue =
   | "module:invalid-descriptor"
   | "module:duplicate"
   | "module:missing-dependency"
+  /** A declared prerequisite exists but is disabled, or is itself unavailable. */
+  | "module:dependency-unavailable"
   | "module:unknown-module"
+  /** An enabled dependant (on disable) or any dependant (on removal) still declares the edge. */
   | "module:still-required";
 
 /** A tagged result: the value, or one closed reason and no partial state. */
@@ -61,6 +64,7 @@ export interface UnoModuleRegistry {
   enable(id: CapabilityId): UnoModuleResult<UnoModuleDescriptor>;
   remove(id: CapabilityId): UnoModuleResult<UnoModuleDescriptor>;
   get(id: CapabilityId): UnoModuleDescriptor | undefined;
+  /** Available: registered, not disabled, and every declared prerequisite is itself available. */
   isEnabled(id: CapabilityId): boolean;
   /** Every enabled descriptor, in registration order. Deterministic by construction. */
   enabled(): readonly UnoModuleDescriptor[];
@@ -90,14 +94,46 @@ export function createUnoModuleRegistry(): UnoModuleRegistry {
 
   const fail = (reason: UnoModuleIssue) => ({ ok: false as const, reason });
 
+  /**
+   * The one prerequisite decision, derived at read time rather than remembered as a flag.
+   *
+   * A module is available exactly when it is registered, it is not disabled, and every prerequisite it declares is
+   * itself available. Deriving it — rather than caching an "enabled" boolean per module — means the transitive closure
+   * *is* the answer: registration, enablement, disablement, live document admission, the renderer host and `enabled()`
+   * all consult this one function, so no transition can leave a capability available beside an unavailable prerequisite.
+   */
+  const available = (id: CapabilityId, seen: ReadonlySet<CapabilityId>): boolean => {
+    const descriptor = registered.get(id);
+    if (descriptor === undefined) return false;
+    if (disabled.has(id)) return false;
+    // `register` cannot build a cycle (a prerequisite must already be registered), but an availability walk must still
+    // terminate on its own rather than trust that history.
+    if (seen.has(id)) return false;
+    const next = new Set(seen);
+    next.add(id);
+    for (const dependency of descriptor.requires ?? []) {
+      if (!available(dependency, next)) return false;
+    }
+    return true;
+  };
+  const isAvailable = (id: CapabilityId) => available(id, new Set<CapabilityId>());
+
+  /** The issue one descriptor's declared prerequisites raise, or `null` when every one of them is available. */
+  const prerequisiteIssue = (descriptor: UnoModuleDescriptor): UnoModuleIssue | null => {
+    for (const dependency of descriptor.requires ?? []) {
+      if (!registered.has(dependency)) return "module:missing-dependency";
+      if (!isAvailable(dependency)) return "module:dependency-unavailable";
+    }
+    return null;
+  };
+
   return {
     register(descriptor) {
       const issue = descriptorIssue(descriptor);
       if (issue !== null) return fail(issue);
       if (registered.has(descriptor.id)) return fail("module:duplicate");
-      for (const dependency of descriptor.requires ?? []) {
-        if (!registered.has(dependency)) return fail("module:missing-dependency");
-      }
+      const prerequisite = prerequisiteIssue(descriptor);
+      if (prerequisite !== null) return fail(prerequisite);
       registered.set(descriptor.id, Object.freeze({ ...descriptor }));
       order.push(descriptor.id);
       return { ok: true, value: registered.get(descriptor.id) as UnoModuleDescriptor };
@@ -106,6 +142,14 @@ export function createUnoModuleRegistry(): UnoModuleRegistry {
     disable(id) {
       const descriptor = registered.get(id);
       if (descriptor === undefined) return fail("module:unknown-module");
+      // An available dependant makes this prerequisite part of a live answer. Disabling it would leave a registered,
+      // supposedly enabled capability whose own prerequisite is gone, so the dependants are disabled first and the graph
+      // is never partially torn down.
+      for (const candidate of registered.values()) {
+        if (candidate.id === id) continue;
+        if (!isAvailable(candidate.id)) continue;
+        if ((candidate.requires ?? []).includes(id)) return fail("module:still-required");
+      }
       disabled.add(id);
       return { ok: true, value: descriptor };
     },
@@ -113,6 +157,8 @@ export function createUnoModuleRegistry(): UnoModuleRegistry {
     enable(id) {
       const descriptor = registered.get(id);
       if (descriptor === undefined) return fail("module:unknown-module");
+      const prerequisite = prerequisiteIssue(descriptor);
+      if (prerequisite !== null) return fail(prerequisite);
       disabled.delete(id);
       return { ok: true, value: descriptor };
     },
@@ -120,10 +166,10 @@ export function createUnoModuleRegistry(): UnoModuleRegistry {
     remove(id) {
       const descriptor = registered.get(id);
       if (descriptor === undefined) return fail("module:unknown-module");
-      // A module another enabled module declares as a dependency cannot be removed: the graph stays consistent.
+      // The declared edge outlives a disable: a disabled dependant may be enabled again, and it may not be enabled
+      // against a prerequisite that no longer exists. Only removing the dependant frees its prerequisite.
       for (const candidate of registered.values()) {
         if (candidate.id === id) continue;
-        if (disabled.has(candidate.id)) continue;
         if ((candidate.requires ?? []).includes(id)) return fail("module:still-required");
       }
       registered.delete(id);
@@ -138,18 +184,16 @@ export function createUnoModuleRegistry(): UnoModuleRegistry {
     },
 
     isEnabled(id) {
-      return registered.has(id) && !disabled.has(id);
+      return isAvailable(id);
     },
 
     enabled() {
       const list: UnoModuleDescriptor[] = [];
       for (const id of order) {
-        const descriptor = registered.get(id);
-        if (descriptor !== undefined && !disabled.has(id)) list.push(descriptor);
+        if (isAvailable(id)) list.push(registered.get(id) as UnoModuleDescriptor);
       }
       return Object.freeze(list);
     },
-
   };
 }
 

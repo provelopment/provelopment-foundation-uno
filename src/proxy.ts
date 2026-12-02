@@ -59,14 +59,36 @@ const EXCLUDED_PATHS: readonly string[] = Object.freeze([
 const ASSET_FILE = /\.[a-z0-9]{2,5}$/u;
 
 /**
- * `F6.13`: the branding zone is the one asset prefix this responder *does* intercept — not to refuse it, but to hand it to the route that
- * proves the bytes. `public/brand/` is a public directory, so the static pipeline would deliver any file placed there verbatim and unexamined;
- * a rewrite to `/api/brand/<file>` puts every delivered branding byte behind the same reader a Page's reference passes.
+ * `F6.13`, completed by `RR3-BR1`: the branding zone is a prefix this responder **owns entirely**.
  *
- * The pattern is the whole guard: one flat file name, no separator, no traversal, no query, no fragment. Anything else keeps its default
- * behaviour and is refused by the route, never by this responder.
+ * `public/brand/` is a public directory, so the static pipeline would deliver any file placed there verbatim and unexamined. Two
+ * separate rules therefore apply to every GET/HEAD under `/brand`:
+ *
+ *  - a **qualifying** flat file name — one path segment, lower-case, an ordinary extension — is rewritten to `/api/brand/<file>`, the
+ *    route that proves the bytes;
+ *  - **everything else** in the namespace is refused here, before the asset pipeline can reach a file. The earlier version mediated only
+ *    the qualifying shape and let the rest keep its default behaviour, which meant a nested path, an unlisted extension or a document
+ *    dropped beside the artwork was still served — unproved. Mediation is only complete when the namespace has no unmediated remainder.
  */
+const BRAND_PREFIX = '/brand';
 const BRAND_ASSET = /^\/brand\/([a-z0-9][a-z0-9._-]{0,63})$/u;
+
+/**
+ * One refused branding address: a real 404 with no body.
+ *
+ * A caller here asked for an asset, so an HTML document would be the wrong answer even as a refusal. `default-src 'none'; sandbox`
+ * makes the response inert if a browser is nevertheless told to render it, and `no-store` keeps a refusal from outliving the request.
+ */
+function brandRefusal(): NextResponse {
+  return new NextResponse(null, {
+    status: 404,
+    headers: {
+      'cache-control': 'no-store',
+      'content-security-policy': "default-src 'none'; sandbox",
+      'x-content-type-options': 'nosniff',
+    },
+  });
+}
 
 /** Whether this request is outside the responder's remit. */
 function isOutsideRemit(pathname: string): boolean {
@@ -151,8 +173,10 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   // caller-influenced part and it is a validated flat file name, so nothing of the caller's reaches the target address. No URL is constructed
   // from string parts here, which is why this responder still builds no address of its own.
   if (request.method === 'GET' || request.method === 'HEAD') {
-    const brand = BRAND_ASSET.exec(pathname);
-    if (brand !== null) {
+    if (pathname === BRAND_PREFIX || pathname.startsWith(`${BRAND_PREFIX}/`)) {
+      const brand = BRAND_ASSET.exec(pathname);
+      // A name this build does not admit is refused here: no static fall-through, no directory listing, no unproved bytes.
+      if (brand === null) return brandRefusal();
       const target = request.nextUrl.clone();
       target.pathname = `/api/brand/${brand[1]}`;
       target.search = '';

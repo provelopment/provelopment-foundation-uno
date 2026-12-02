@@ -1,84 +1,191 @@
 /**
- * Foundation Uno — the release installer and upgrader (`U06`).
+ * Foundation Uno — the release installer, upgrader, verifier and rollback (`U06`, completed by CR4 and CR5).
  *
- * WHAT THIS IS. The one supported way to put a Foundation Uno release on a machine, and the only thing that writes to an installation
- * directory. It verifies the release before it touches anything, installs into a staging directory, builds there, and only then swaps
- * the staged tree into place. A failed or interrupted run therefore leaves the previous installation exactly as it was.
+ * WHAT THIS IS. The one supported way to put a Foundation Uno release on a machine. It is **shipped inside the release**
+ * (`scripts/install-release.mjs`), so an adopter needs neither the source checkout nor this repository: the directory they were handed
+ * is enough to verify, install, start, upgrade and roll back.
  *
- * WHAT IT REFUSES. A missing manifest, a digest that does not match, a file the manifest does not name, a file the manifest names and
- * the directory does not carry, and a release whose `RELEASE.json` digest disagrees with its manifest. Every refusal carries one closed
- * reason and no partial write.
+ * THE OPERATOR COMMANDS — the ones `OPERATIONS.md` documents and the distribution gate executes literally, from outside the checkout:
  *
- * WHAT IT PRESERVES. Adopter authorship: Pages, media, the Site presentation and the EFS manifest are copied from the live installation
- * into the new release, recorded in `installation.json`, so an upgrade never discards them. A rollback restores the previous release
- * together with its own preserved set.
+ *   node scripts/install-release.mjs verify   <release dir>
+ *   node scripts/install-release.mjs install  <release dir> <installation dir> [fresh|upgrade]
+ *   node scripts/install-release.mjs upgrade  <release dir> <installation dir>
+ *   node scripts/install-release.mjs rollback <installation dir>
+ *
+ * A RELEASE IS VERIFIED BEFORE ANYTHING IS WRITTEN. `MANIFEST.sha256` names every file and its digest; `RELEASE.json` records the
+ * exact source commit, the name, the version, the toolchain the release expects and the aggregate digest. Every entry is checked —
+ * present, a file, the right bytes — and the tree is checked the other way too: a file the manifest does not name is a refusal.
+ * Manifest paths are confined to canonical relative paths, so no entry can name a parent, an absolute path or a Windows separator.
+ *
+ * WHAT "VERIFIED" DOES AND DOES NOT MEAN. The digest inside a release proves the release is **self-consistent** — the files are the
+ * files it describes. It cannot authenticate the release, because whoever rewrote a file could rewrite the digest too. The trust anchor
+ * is external: the release's `SHA256SUMS`/archive checksum, compared against a value the operator obtained from the publisher by another
+ * channel. This file never claims otherwise.
+ *
+ * WHAT AN UPGRADE PRESERVES. Every supported adopter-owned authority — authored Pages and their media, the EFS manifest, the
+ * presentation, the address map, the action/place declarations, the dictionaries and the branding artwork — is copied from the live
+ * installation into the new release before it is built, so an upgrade replaces the product and never the adopter's work.
+ *
+ * WHEN AN ACTIVATION HAPPENS. Only after a release has been *prepared and completed*: dependencies installed, build succeeded, the
+ * required runtime files present, and a `.uno-complete` record written with that release's own identity. The installation record that
+ * names the active release is then replaced **atomically** (write, then rename). A build marker alone is never completion, a directory
+ * left by an interrupted run is never adopted, and an interrupted or refused run leaves the previous release serving.
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import {
+  cpSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-/** The paths an adopter owns, and which an upgrade must therefore carry forward. */
+/** The installation-record version this build writes and reads. */
+export const INSTALL_RECORD_VERSION = 1;
+
+/** The completion record a prepared release carries. Its presence, and nothing else, makes a release eligible. */
+export const RELEASE_COMPLETION_FILE = ".uno-complete";
+
+
+/**
+ * The adopter-owned authorities an upgrade carries forward.
+ *
+ * This is the complete supported inventory, not a sample: the authored Pages and their declared media, the adopter's own brand content,
+ * the dictionaries, the EFS manifest, the address map, the presentation and the action/place declarations. A path is listed when it is
+ * *adopter-authored*; generated output (`public/_uno-generated`, `.next`, `node_modules`) is never preserved, because it is the
+ * product's to regenerate.
+ */
 export const ADOPTER_PATHS = Object.freeze([
   "deployment/efs/content",
+  "deployment/efs/capsule",
   "deployment/efs/assets",
   "deployment/efs/manifest.json",
-  "deployment/site.config.json",
+  "deployment/content/assets",
+  "deployment/i18n",
+  "deployment/actions.config.json",
   "deployment/uno.config.json",
+  "deployment/site.config.json",
+  "public/brand",
 ]);
 
-/** Every reason an installation is refused. */
+const COMMIT = /^[0-9a-f]{40}$/u;
+const DIGEST = /^[0-9a-f]{64}$/u;
+const NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/u;
+const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u;
+
+/**
+ * True for one canonical, confined release path.
+ *
+ * The path must be relative, use forward slashes, carry no control character and have no `.`/`..` segment. Beyond that it is *not* restricted
+ * to a conservative character set: real Next.js source paths contain route groups and dynamic segments — `src/app/(demo)/layout.tsx`,
+ * `src/app/[locale]/page.tsx` — so a narrow allowlist would refuse the product's own tree while pretending to add safety.
+ */
+function isSafeManifestPath(path) {
+  if (path.length === 0 || path.length > 512) return false;
+  if (path.startsWith("/") || path.startsWith("\\")) return false;
+  if (/[\\\u0000-\u001f\u007f]/u.test(path)) return false;
+  return path.split("/").every((segment) => segment.length > 0 && segment !== "." && segment !== "..");
+}
 
 const hash = (path) => createHash("sha256").update(readFileSync(path)).digest("hex");
 
-/** Read `MANIFEST.sha256` into `[path, digest]` pairs, or refuse. */
+/** The aggregate digest of a manifest's entries, exactly as the packager computes it. */
+export function hashList(entries) {
+  return createHash("sha256")
+    .update(entries.map(([path, digest]) => `${digest}  ${path}`).join("\n"))
+    .digest("hex");
+}
+
+/** Read `MANIFEST.sha256` into confined, unique `[path, digest]` pairs, or refuse with the offending line. */
 function readManifest(releaseDir) {
   const manifestPath = join(releaseDir, "MANIFEST.sha256");
   if (!existsSync(manifestPath)) return { ok: false, reason: "install:manifest-missing" };
   const entries = [];
+  const seen = new Set();
   for (const line of readFileSync(manifestPath, "utf8").split("\n")) {
     if (line.trim().length === 0) continue;
     const match = /^([0-9a-f]{64}) {2}(.+)$/u.exec(line);
     if (match === null) return { ok: false, reason: "install:manifest-malformed" };
-    entries.push([match[2], match[1]]);
+    const path = match[2];
+    if (!isSafeManifestPath(path)) return { ok: false, reason: `install:manifest-path-unsafe:${path}` };
+    if (seen.has(path)) return { ok: false, reason: `install:manifest-duplicate:${path}` };
+    seen.add(path);
+    entries.push([path, match[1]]);
   }
   if (entries.length === 0) return { ok: false, reason: "install:manifest-malformed" };
-  return { ok: true, entries };
+  return { ok: true, entries, listed: seen };
 }
 
-/** Verify every file, the tree digest and the recorded facts before anything is written. */
+/**
+ * Validate the release's recorded identity.
+ *
+ * Each field is required, and each refusal names the field: an exact commit, a name, a version, a supported toolchain, a file count that
+ * agrees with the manifest, and an aggregate digest that agrees with the file digests. A release that cannot state these is not
+ * identifiable, and an unidentifiable release is not installable.
+ */
+function factsIssue(facts, entryCount, digest) {
+  if (facts === null || typeof facts !== "object" || Array.isArray(facts)) return "install:facts-malformed";
+  if (facts.record !== INSTALL_RECORD_VERSION) return "install:facts-record-unsupported";
+  if (typeof facts.name !== "string" || !NAME.test(facts.name)) return "install:facts-name-invalid";
+  if (typeof facts.version !== "string" || !VERSION.test(facts.version)) return "install:facts-version-invalid";
+  if (typeof facts.commit !== "string" || !COMMIT.test(facts.commit)) return "install:facts-commit-invalid";
+  const toolchain = facts.toolchain;
+  if (
+    toolchain === null ||
+    typeof toolchain !== "object" ||
+    typeof toolchain.node !== "string" ||
+    typeof toolchain.pnpm !== "string"
+  ) {
+    return "install:facts-toolchain-missing";
+  }
+  if (facts.files !== entryCount) return "install:facts-file-count-mismatch";
+  if (typeof facts.digest !== "string" || !DIGEST.test(facts.digest)) return "install:facts-digest-invalid";
+  if (facts.digest !== digest) return "install:digest-mismatch";
+  return null;
+}
+
+/** Verify every file, the tree digest and the recorded facts, before anything is written. */
 export function verifyRelease(releaseDir) {
   const manifest = readManifest(releaseDir);
   if (!manifest.ok) return manifest;
-  const { entries } = manifest;
+  const { entries, listed } = manifest;
   for (const [path, digest] of entries) {
     const absolute = join(releaseDir, path);
     if (!existsSync(absolute) || !statSync(absolute).isFile()) return { ok: false, reason: `install:missing-file:${path}` };
     if (hash(absolute) !== digest) return { ok: false, reason: `install:file-mismatch:${path}` };
   }
-  const listed = new Set(entries.map(([path]) => path));
+  const unexpected = [];
   const walk = (path, prefix) => {
     for (const entry of readdirSync(path, { withFileTypes: true })) {
-      const relative = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
-      if (entry.isDirectory()) walk(join(path, entry.name), relative);
-      else if (!listed.has(relative) && relative !== "MANIFEST.sha256" && relative !== "RELEASE.json") {
-        throw new Error(`install:unexpected-file:${relative}`);
+      const relativePath = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
+      if (entry.isDirectory()) walk(join(path, entry.name), relativePath);
+      else if (!listed.has(relativePath) && relativePath !== "MANIFEST.sha256" && relativePath !== "RELEASE.json") {
+        unexpected.push(relativePath);
       }
     }
   };
-  try {
-    walk(releaseDir, "");
-  } catch (error) {
-    return { ok: false, reason: error instanceof Error ? error.message : "install:unexpected-file" };
-  }
-  const digest = createHash("sha256")
-    .update(entries.map(([path, fileDigest]) => `${fileDigest}  ${path}`).join("\n"))
-    .digest("hex");
+  walk(releaseDir, "");
+  if (unexpected.length > 0) return { ok: false, reason: `install:unexpected-file:${unexpected.sort()[0]}` };
+
+  const digest = hashList(entries);
   const factsPath = join(releaseDir, "RELEASE.json");
   if (!existsSync(factsPath)) return { ok: false, reason: "install:facts-missing" };
-  const facts = JSON.parse(readFileSync(factsPath, "utf8"));
-  if (facts.digest !== digest) return { ok: false, reason: "install:digest-mismatch" };
+  let facts;
+  try {
+    facts = JSON.parse(readFileSync(factsPath, "utf8"));
+  } catch {
+    return { ok: false, reason: "install:facts-malformed" };
+  }
+  const issue = factsIssue(facts, entries.length, digest);
+  if (issue !== null) return { ok: false, reason: issue };
   return { ok: true, digest, facts };
 }
 
@@ -98,25 +205,68 @@ function run(command, args, cwd) {
   return { ok: result.status === 0, output: `${result.stdout ?? ""}${result.stderr ?? ""}`.slice(-4000) };
 }
 
-/** Copy one adopter-owned path from a live installation into the staged release, if it exists. */
+/**
+ * Write a release's completion record.
+ *
+ * This is the boundary the rest of the file trusts. It is written **last**, after the dependencies installed, the build succeeded and the
+ * runtime files are present, and it carries the release's own identity. A directory with a `.next/BUILD_ID` and no completion record is an
+ * interrupted preparation, not a release.
+ */
+function writeCompletion(releasePath, facts, digest, mode, preserved) {
+  const record = {
+    record: INSTALL_RECORD_VERSION,
+    name: facts.name,
+    version: facts.version,
+    commit: facts.commit,
+    digest,
+    toolchain: { node: facts.toolchain.node, pnpm: facts.toolchain.pnpm },
+    mode,
+    preserved,
+    completedAt: new Date().toISOString(),
+  };
+  writeFileSync(join(releasePath, RELEASE_COMPLETION_FILE), `${JSON.stringify(record, null, 2)}\n`, "utf8");
+  return record;
+}
 
-/** Copy one adopter-owned path from a live installation into the new release, if it exists. */
-function preserve(releaseDir, liveDir, preserved) {
+/**
+ * Read one release's completion record, or `null` when the release is not complete.
+ *
+ * Eligibility is deliberately strict: a parseable record of the supported version, a digest, an exact commit, a name, a version, and a real
+ * build beside it. A build marker alone answers `null`, which is what keeps an interrupted preparation out of activation and out of rollback.
+ */
+export function readCompletion(releasePath) {
+  try {
+    const record = JSON.parse(readFileSync(join(releasePath, RELEASE_COMPLETION_FILE), "utf8"));
+    if (record.record !== INSTALL_RECORD_VERSION) return null;
+    if (typeof record.name !== "string" || !NAME.test(record.name)) return null;
+    if (typeof record.version !== "string" || !VERSION.test(record.version)) return null;
+    if (typeof record.commit !== "string" || !COMMIT.test(record.commit)) return null;
+    if (typeof record.digest !== "string" || !DIGEST.test(record.digest)) return null;
+    if (!existsSync(join(releasePath, ".next", "BUILD_ID"))) return null;
+    return record;
+  } catch {
+    return null;
+  }
+}
+
+/** Copy every adopter-owned authority from the live installation into the prepared release, and say which ones were found. */
+function preserve(releasePath, liveDir, preserved) {
   for (const path of ADOPTER_PATHS) {
     const from = join(liveDir, path);
     if (!existsSync(from)) continue;
-    cpSync(from, join(releaseDir, path), { recursive: true });
+    cpSync(from, join(releasePath, path), { recursive: true });
     preserved.push(path);
   }
 }
 
+
 /**
  * Write the operator launcher.
  *
- * WHY A LAUNCHER AND NOT A LINK. The product refuses a **symlinked source root** on purpose: a confined read whose root is a link could
- * be repointed behind the product's back. An installation that was entered through a link therefore served nothing, which is how this
- * design was found. The installation is a real directory, the active release is a real directory inside it, and the launcher reads the
- * record and starts the server **in that directory**, so `process.cwd()` is always a physical path.
+ * WHY A LAUNCHER AND NOT A LINK. The product refuses a **symlinked source root** on purpose: a confined read whose root is a link could be
+ * repointed behind the product's back. An installation entered through a link therefore served nothing, which is how this design was found.
+ * The installation is a real directory, the active release is a real directory inside it, and the launcher reads the record and starts the
+ * server **in that directory**, so `process.cwd()` is always a physical path.
  */
 function writeLauncher(root) {
   const body = [
@@ -138,55 +288,97 @@ function writeLauncher(root) {
   writeFileSync(join(root, "start.mjs"), body.join("\n"), "utf8");
 }
 
-/** The record that names the active release, readable by an operator and by the launcher. */
-function writeRecord(root, active, digest, facts, preserved, mode) {
+/**
+ * The record that names the active release — written **atomically**.
+ *
+ * A single `writeFileSync` over the live record is not atomic: the launcher, a second operator or a gate can observe a half-written file. The
+ * new record is written beside it and renamed into place, and a rename within one directory replaces the target on every supported platform,
+ * so a reader sees either the old record or the new one and never something in between.
+ */
+function writeRecord(root, active, identity, preserved, mode, previous) {
   const record = {
-    name: facts.name,
-    version: facts.version,
-    commit: facts.commit,
-    digest,
+    record: INSTALL_RECORD_VERSION,
+    name: identity.name,
+    version: identity.version,
+    commit: identity.commit,
+    digest: identity.digest,
     mode,
     active,
+    previous: previous ?? null,
     preserved,
-    installedAt: new Date().toISOString(),
-    start: "node start.mjs -H 127.0.0.1 -p 3000",
-    verify: "recompute MANIFEST.sha256 and compare it with RELEASE.json",
+    activatedAt: new Date().toISOString(),
+    start: "node start.mjs",
+    verify: "node scripts/install-release.mjs verify <release dir>",
   };
-  writeFileSync(join(root, "installation.json"), `${JSON.stringify(record, null, 2)}\n`, "utf8");
-  writeFileSync(join(active, "installation.json"), `${JSON.stringify(record, null, 2)}\n`, "utf8");
+  const target = join(root, "installation.json");
+  const temporary = `${target}.${process.pid}.tmp`;
+  writeFileSync(temporary, `${JSON.stringify(record, null, 2)}\n`, "utf8");
+  renameSync(temporary, target);
   return record;
 }
 
-/** The active release of an installation, or `null` when nothing is installed. */
-function activeRelease(root) {
+/**
+ * The active release of an installation, or `null` when nothing usable is installed.
+ *
+ * Both halves must agree: the record names a directory, and that directory carries a completion record with the same digest. A record that
+ * points at an incomplete release is not an active release.
+ */
+export function activeRelease(root) {
   try {
     const record = JSON.parse(readFileSync(join(root, "installation.json"), "utf8"));
-    const active = resolve(String(record.active ?? ""));
-    return existsSync(join(active, ".next/BUILD_ID")) ? active : null;
+    if (typeof record.active !== "string" || record.active.length === 0) return null;
+    const active = resolve(record.active);
+    const completion = readCompletion(active);
+    if (completion === null) return null;
+    if (completion.digest !== record.digest) return null;
+    return active;
   } catch {
     return null;
   }
 }
 
+/** True when `child` is `parent` itself or lives inside it, with a real path comparison rather than a string prefix. */
+function isInside(child, parent) {
+  const relation = relative(parent, child);
+  return relation === "" || (!relation.startsWith("..") && !isAbsolute(relation));
+}
+
+/** True when a directory is a filesystem root, which is never an installation target. */
+function isFilesystemRoot(path) {
+  return resolve(path) === resolve(path, sep) || dirname(resolve(path)) === resolve(path);
+}
+
+
 /**
  * Install or upgrade one release.
  *
- * The release is materialised at its own permanent, **physical** path and built there, so no package-manager link ever dangles and no
- * served decision ever sees a symlinked root. The record is the only thing that points at a release, and a rollback is a record change.
- * A failure before the record is written leaves the running installation untouched.
+ * The release is materialised at its own permanent, **physical** path and built there, so no package-manager link ever dangles and no served
+ * decision ever sees a symlinked root. The record is the only thing that points at a release, and a rollback is a record change.
+ *
+ * A DIRECTORY IS NOT AN ADOPTION. An existing release directory is reused only when its completion record matches the release being
+ * installed; anything else — a half-built tree left by an interrupted run, a directory with a build marker and no completion, a directory
+ * prepared from different bytes — is removed and prepared again. That is why a build marker alone cannot stand in for success.
  */
 export function installRelease({ releaseDir, target, mode = "fresh" }) {
   const verified = verifyRelease(releaseDir);
   if (!verified.ok) return { ok: false, reason: verified.reason };
 
   const root = resolve(target);
+  if (isFilesystemRoot(root)) return { ok: false, reason: "install:target-is-filesystem-root" };
+  if (isInside(root, releaseDir) || isInside(releaseDir, root)) {
+    return { ok: false, reason: "install:target-not-confined" };
+  }
+
   const releasesRoot = join(root, "releases");
   const releasePath = join(releasesRoot, `${verified.facts.name}-${verified.facts.version}-${verified.digest.slice(0, 12)}`);
   const previous = activeRelease(root);
   mkdirSync(releasesRoot, { recursive: true });
-  let preserved = [];
+  const preserved = [];
 
-  if (!existsSync(join(releasePath, ".next/BUILD_ID"))) {
+  const completed = readCompletion(releasePath);
+  const reusable = completed !== null && completed.digest === verified.digest;
+
+  if (!reusable) {
     rmSync(releasePath, { recursive: true, force: true });
     mkdirSync(releasePath, { recursive: true });
     cpSync(releaseDir, releasePath, {
@@ -195,8 +387,8 @@ export function installRelease({ releaseDir, target, mode = "fresh" }) {
     });
     if (previous !== null) preserve(releasePath, previous, preserved);
 
-    // Dependencies come from the lockfile. The offline attempt is preferred and is what a machine with a populated store uses; a
-    // machine without one falls back to the registry, and the record says which happened.
+    // Dependencies come from the lockfile. The offline attempt is preferred and is what a machine with a populated store uses; a machine
+    // without one falls back to the registry, and the record says which happened.
     let install = run("pnpm", ["install", "--offline", "--frozen-lockfile"], releasePath);
     let dependencyMode = "offline";
     if (!install.ok) {
@@ -207,8 +399,7 @@ export function installRelease({ releaseDir, target, mode = "fresh" }) {
       rmSync(releasePath, { recursive: true, force: true });
       return { ok: false, reason: "install:dependency-install-failed", output: install.output };
     }
-    writeFileSync(join(releasePath, ".uno-dependencies"), `${dependencyMode}
-`, "utf8");
+    writeFileSync(join(releasePath, ".uno-dependencies"), `${dependencyMode}\n`, "utf8");
     const build = run("pnpm", ["build"], releasePath);
     if (!build.ok) {
       rmSync(releasePath, { recursive: true, force: true });
@@ -225,47 +416,125 @@ export function installRelease({ releaseDir, target, mode = "fresh" }) {
       rmSync(releasePath, { recursive: true, force: true });
       return { ok: false, reason: "install:release-path-is-a-link" };
     }
+    writeCompletion(releasePath, verified.facts, verified.digest, mode, preserved);
+  } else if (previous !== null) {
+    // A completed release is being activated again (an upgrade back to a known release): the adopter's current work still moves forward into
+    // it, so re-activating an older release cannot silently restore a stale Page.
+    preserve(releasePath, previous, preserved);
+    writeCompletion(releasePath, verified.facts, verified.digest, mode, preserved);
   }
 
+  // Activation is last, and it is one atomic record replacement. Everything above can fail without touching what is serving.
   writeLauncher(root);
-  const record = writeRecord(root, releasePath, verified.digest, verified.facts, preserved, mode);
-  return { ok: true, digest: verified.digest, facts: verified.facts, releasePath, previous, target: root, record };
+  const completion = readCompletion(releasePath);
+  if (completion === null) return { ok: false, reason: "install:completion-not-recorded" };
+  const record = writeRecord(root, releasePath, completion, preserved, mode, previous);
+  return {
+    ok: true,
+    digest: verified.digest,
+    facts: verified.facts,
+    releasePath,
+    previous,
+    target: root,
+    preserved,
+    record,
+  };
 }
 
-/** Point the installation at the most recent other complete release. */
+
+/**
+ * Point the installation at the most recent **other completed** release.
+ *
+ * Eligibility is the completion record, not a build marker and not a directory name: a release is a candidate only when it can state its own
+ * name, version, commit and digest. The restored record carries that release's identity, so a rollback restores the release that ran rather
+ * than inheriting the identity of the one it replaces.
+ */
 export function rollbackRelease({ target }) {
   const root = resolve(target);
   const releasesRoot = join(root, "releases");
   if (!existsSync(releasesRoot)) return { ok: false, reason: "rollback:nothing-to-restore" };
   const current = activeRelease(root);
   const candidates = readdirSync(releasesRoot, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && join(releasesRoot, entry.name) !== current)
-    .filter((entry) => existsSync(join(releasesRoot, entry.name, ".next/BUILD_ID")))
-    .map((entry) => ({ path: join(releasesRoot, entry.name), at: statSync(join(releasesRoot, entry.name)).mtimeMs }))
-    .sort((left, right) => right.at - left.at);
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => ({ path: join(releasesRoot, entry.name), completion: readCompletion(join(releasesRoot, entry.name)) }))
+    .filter((candidate) => candidate.completion !== null && candidate.path !== current)
+    .sort((left, right) => (left.completion.completedAt < right.completion.completedAt ? 1 : -1));
   const previous = candidates[0];
   if (previous === undefined) return { ok: false, reason: "rollback:nothing-to-restore" };
-  // The restored release carries its own record, written when it was built, so a rollback restores that release's identity rather than
-  // inheriting the identity of the release it is replacing.
-  let own = { digest: "", name: "", version: "", commit: "", preserved: [] };
-  try {
-    own = JSON.parse(readFileSync(join(previous.path, "installation.json"), "utf8"));
-  } catch {
-    own = { digest: "", name: "", version: "", commit: "", preserved: [] };
+  writeLauncher(root);
+  const record = writeRecord(
+    root,
+    previous.path,
+    previous.completion,
+    previous.completion.preserved ?? [],
+    "rollback",
+    current,
+  );
+  return { ok: true, restored: previous.path, kept: current, record };
+}
+
+/** The operator usage text, printed for an unknown or incomplete command. */
+const USAGE = [
+  "usage:",
+  "  node scripts/install-release.mjs verify   <release dir>",
+  "  node scripts/install-release.mjs install  <release dir> <installation dir> [fresh|upgrade]",
+  "  node scripts/install-release.mjs upgrade  <release dir> <installation dir>",
+  "  node scripts/install-release.mjs rollback <installation dir>",
+].join("\n");
+
+/** Print one result as JSON and translate it into an exit status. */
+function emit(result) {
+  console.log(JSON.stringify(result, null, 2));
+  if (!result.ok) process.exitCode = 1;
+  return result.ok;
+}
+
+/**
+ * The operator command line.
+ *
+ * Every documented form is dispatched here and nowhere else, so what `OPERATIONS.md` tells an operator to type is exactly what runs. `verify`
+ * prints the verified identity; `install`/`upgrade` print the activated release and what was preserved; `rollback` prints the restored identity.
+ * An unknown command fails with the usage rather than guessing which operation was meant.
+ */
+function main(argv) {
+  const [command, ...rest] = argv;
+  switch (command) {
+    case "verify": {
+      const [releaseDir] = rest;
+      if (releaseDir === undefined) return usage();
+      return emit(verifyRelease(resolve(releaseDir)));
+    }
+    case "install":
+    case "upgrade": {
+      const [releaseDir, target, mode] = rest;
+      if (releaseDir === undefined || target === undefined) return usage();
+      return emit(
+        installRelease({
+          releaseDir: resolve(releaseDir),
+          target: resolve(target),
+          mode: command === "upgrade" ? "upgrade" : (mode ?? "fresh"),
+        }),
+      );
+    }
+    case "rollback":
+    case "--rollback": {
+      const [target] = rest;
+      if (target === undefined) return usage();
+      return emit(rollbackRelease({ target: resolve(target) }));
+    }
+    default:
+      return usage();
   }
-  const restored = writeRecord(root, previous.path, String(own.digest ?? ""), own, own.preserved ?? [], "rollback");
-  return { ok: true, restored: previous.path, kept: current, record: restored };
+}
+
+/** Print the usage text and fail. */
+function usage() {
+  console.error(USAGE);
+  process.exitCode = 2;
+  return false;
 }
 
 const SCRIPT = fileURLToPath(import.meta.url);
 
-if (process.argv[1] !== undefined && resolve(process.argv[1]) === resolve(SCRIPT)) {
-  const [releaseDir, target, mode] = process.argv.slice(2);
-  if (releaseDir === undefined || target === undefined) {
-    console.error("usage: install-release.mjs <release dir> <target dir> [fresh|upgrade]");
-    process.exit(2);
-  }
-  const result = installRelease({ releaseDir: resolve(releaseDir), target: resolve(target), mode: mode ?? "fresh" });
-  console.log(JSON.stringify(result, null, 2));
-  if (!result.ok) process.exitCode = 1;
-}
+if (process.argv[1] !== undefined && resolve(process.argv[1]) === resolve(SCRIPT)) main(process.argv.slice(2));
+

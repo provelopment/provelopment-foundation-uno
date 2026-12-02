@@ -10,6 +10,7 @@
  * puts them together, so "which modules exist in this build" has exactly one answer a reviewer can read.
  */
 import type { UnoModuleRegistry } from "../core/modules/module-registry";
+import type { PageCapabilityLookup } from "../core/modules/page-capabilities";
 import { pageCapabilityFor, pageModuleRegistry } from "../core/modules/page-capabilities";
 import { composeUnoPageExtensions } from "./uno-page-extensions";
 
@@ -48,9 +49,14 @@ export function collectUnoModuleIds(sections: unknown, into: string[] = []): rea
  *
  * Used by the serving path as the renderer admission check: a Page whose document names a module this composition does not
  * enable is not served, rather than rendered partially. There is exactly one admission rule — the live lookup — so an
- * unknown id, a catalogued capability that lost its registration, a disabled capability and a disabled or removed
- * extension are all refused by the same answer.
+ * unknown id, a catalogued capability that lost its registration, a disabled capability, a capability whose declared
+ * prerequisite is unavailable, and a disabled or removed extension are all refused by the same answer. A caller may pass
+ * its own lookup (a verification registry, for one) and still receives that same rule, because the lookup *is* the rule:
+ * there is no second prerequisite check to drift from it.
  */
-export function unoPageModulesAdmitted(sections: unknown): boolean {
-  return collectUnoModuleIds(sections).every((id) => pageCapabilityFor(id) !== undefined);
+export function unoPageModulesAdmitted(
+  sections: unknown,
+  lookup: PageCapabilityLookup = pageCapabilityFor,
+): boolean {
+  return collectUnoModuleIds(sections).every((id) => lookup(id) !== undefined);
 }

@@ -122,6 +122,23 @@ const FIXTURE_HOME = Object.freeze({
   sections: [{ id: "intro", module: "content.heading", props: { text: "Extension fixture", level: 2 } }],
 });
 
+/**
+ * The control Page: approved modules only, declared by the *same* manifest, in the same Site, under the same route
+ * prefix, and kept installed for every phase of the gate.
+ *
+ * It is what makes a refusal attributable. The earlier gate proved "not composed" only after the declarations had been
+ * restored, so `/en-001/extension` was a 404 because the Page no longer existed — a missing Page, not a withdrawn
+ * capability. With this Page served 200 in the same build, in the same manifest and under the same prefix, a refusal of
+ * the capability Page can only be the capability's own admission decision.
+ */
+const CONTROL_TEXT = "Control Page with approved modules only";
+const FIXTURE_CONTROL = Object.freeze({
+  version: 1,
+  title: "Extension control",
+  description: "A Page declaring only approved modules, held constant while the capability is withdrawn.",
+  sections: [{ id: "intro", module: "content.heading", props: { text: CONTROL_TEXT, level: 2 } }],
+});
+
 /** The fixture manifest: one Entity, one selected Site, one published synthetic Page. */
 function fixtureManifest() {
   return {
@@ -155,6 +172,17 @@ function fixtureManifest() {
                       {
                         locale: "en-001",
                         sources: [{ kind: "json", path: `${CONTENT}/module-extension.en-001.json` }],
+                      },
+                    ],
+                  },
+                  {
+                    id: "extension-control",
+                    route: ["extension-control"],
+                    publication: "published",
+                    representations: [
+                      {
+                        locale: "en-001",
+                        sources: [{ kind: "json", path: `${CONTENT}/module-extension-control.en-001.json` }],
                       },
                     ],
                   },
@@ -196,6 +224,11 @@ function fixturePlan(baseline) {
       {
         path: `${CONTENT}/module-extension.en-001.json`,
         bytes: Buffer.from(`${JSON.stringify(FIXTURE_DOCUMENT, null, 2)}
+`, "utf8"),
+      },
+      {
+        path: `${CONTENT}/module-extension-control.en-001.json`,
+        bytes: Buffer.from(`${JSON.stringify(FIXTURE_CONTROL, null, 2)}
 `, "utf8"),
       },
     ],
@@ -335,6 +368,15 @@ async function buildArtifact(nextBin, environment) {
 
 /** Assert one composition state over HTTP, and in Chromium when it is served. */
 async function assertState(server, state) {
+  // The control Page first. Same manifest, same Site, same `/en-001/` prefix, same build: if it answers 200 the fixture's
+  // routing and EFS are live, so whatever happens to the capability Page is the capability's own decision.
+  const control = await request(`${server.base}/en-001/extension-control`);
+  check(
+    `HTTP (${state.label}) the approved-module control Page is served`,
+    control.status === 200 && control.body.includes(CONTROL_TEXT),
+    `status ${control.status}`,
+  );
+
   const page = await request(`${server.base}/en-001/extension`);
   if (state.served) {
     check(`HTTP (${state.label}) the Page is served`, page.status === 200, `status ${page.status}`);
@@ -356,8 +398,29 @@ async function assertState(server, state) {
   );
   check(
     `HTTP (${state.label}) no partial Page reaches the visitor`,
-    !page.body.includes(EXTENSION_TEXT) && !page.body.includes("uno-extension-notice"),
+    !page.body.includes(EXTENSION_TEXT) &&
+      !page.body.includes("uno-extension-notice") &&
+      !page.body.includes("Module extension proof"),
   );
+}
+
+/**
+ * The committed installation, after the fixture's declarations have been restored.
+ *
+ * This is *declaration restoration*, not the capability-removal proof — that one is carried above, with the Page and its
+ * route held constant. Here the claim is the narrower one the state can actually support: the starter serves again and the
+ * synthetic route is gone with the manifest that declared it.
+ */
+async function assertCommitted(server) {
+  const home = await request(`${server.base}/en-001`);
+  check("HTTP (committed) the committed starter Home Page is served", home.status === 200, `status ${home.status}`);
+  const fixture = await request(`${server.base}/en-001/extension`);
+  check(
+    "HTTP (committed) the fixture route is gone with the restored declarations",
+    fixture.status === 404,
+    `status ${fixture.status}`,
+  );
+  check("HTTP (committed) the withdrawn capability is never drawn", !fixture.body.includes(EXTENSION_TEXT));
 }
 
 /** Prove the rendered Page in a real Chromium DOM: the capability is drawn, and only it. */
@@ -411,38 +474,86 @@ async function assertInBrowser(base) {
   }
 }
 
-/** The gate itself. */
-async function main() {
-  process.stdout.write("verify-u04-module-extension: a capability outside the approved 22 over the real Page path\n");
-  const nextBin = nextBinPath();
-  if (nextBin === null) {
-    process.stderr.write("verify-u04-module-extension: FAILED - the pinned local Next CLI was not found.\n");
-    return 1;
+/**
+ * Run the gate body and its final checks, and derive the exit status from the **whole** record.
+ *
+ * The earlier version returned from inside `try`, so a failure recorded by the `finally` block — restoration, the clean-tree
+ * check, the final build — was printed after an exit status had already been decided. A printed FAIL that cannot fail the
+ * build is decoration. The status is now computed only after every final check has run.
+ */
+async function runWithFinalChecks(body, finalChecks) {
+  let bodyCode = 0;
+  try {
+    bodyCode = await body();
+  } finally {
+    await finalChecks();
   }
-  if (!existsSync(resolve(ROOT, "package.json"))) {
-    process.stderr.write("verify-u04-module-extension: FAILED - run this gate from the Uno checkout root.\n");
-    return 1;
-  }
+  return bodyCode === 0 && failures.length === 0 ? 0 : 1;
+}
 
-  mkdirSync(resolve(ROOT, ".temp"), { recursive: true });
-  const before = deploymentStatus();
-  check("the committed deployment tree is clean before the gate", before === "", before.slice(0, 200));
-
-  // The fixture is validated in process first, so a refused fixture never reaches a build.
+/** The gate body: the in-process lifecycle, the fixture, the two composed phases and the uncomposed refusal. */
+async function gateBody(nextBin, before) {
+  // The fixture is validated in process first, so a refused fixture never reaches a build. The same catalog the build
+  // composes is exercised through its whole lifecycle here: admission, rendering availability, disablement, re-enablement
+  // and removal all answer through one lookup, so the HTTP phases below prove the same decision rather than a parallel one.
   const { composeUnoPageExtensions } = await import("../src/composition/uno-page-extensions.ts");
   const { readUnoPageDocument } = await import("../src/core/page-document.ts");
-  const { pageCapabilityFor } = await import("../src/core/modules/page-capabilities.ts");
+  const {
+    disablePageExtension,
+    enablePageExtension,
+    pageCapabilityFor,
+    unregisterPageExtension,
+  } = await import("../src/core/modules/page-capabilities.ts");
+  const { unoPageModulesAdmitted } = await import("../src/composition/uno-composition.ts");
+
   check(
     "the extension id is refused before any composition request",
-    readUnoPageDocument(FIXTURE_DOCUMENT).accepted === false,
+    readUnoPageDocument(FIXTURE_DOCUMENT).accepted === false &&
+      unoPageModulesAdmitted(FIXTURE_DOCUMENT.sections) === false,
   );
   composeUnoPageExtensions(EXTENSION_ID);
   check("the extension id is admitted once the composition requests it", pageCapabilityFor(EXTENSION_ID) !== undefined);
+  check(
+    "the composed capability passes live document admission",
+    unoPageModulesAdmitted(FIXTURE_DOCUMENT.sections) === true,
+  );
   const validated = readUnoPageDocument(FIXTURE_DOCUMENT);
   check(
     "the fixture Page validates with the extension composed",
     validated.accepted === true,
     validated.accepted ? "" : validated.reason,
+  );
+
+  // Disablement, re-enablement and removal, each observed through admission and the same lookup the renderer host consults.
+  check(
+    "disabling the capability withdraws it from lookup and admission",
+    disablePageExtension(EXTENSION_ID) === true &&
+      pageCapabilityFor(EXTENSION_ID) === undefined &&
+      unoPageModulesAdmitted(FIXTURE_DOCUMENT.sections) === false,
+  );
+  const whileDisabled = readUnoPageDocument(FIXTURE_DOCUMENT);
+  check(
+    "the authored Page is refused while its capability is unavailable",
+    whileDisabled.accepted === false,
+    whileDisabled.accepted ? "" : String(whileDisabled.reason),
+  );
+  check(
+    "re-enabling restores the same capability independently",
+    enablePageExtension(EXTENSION_ID) === true &&
+      pageCapabilityFor(EXTENSION_ID) !== undefined &&
+      unoPageModulesAdmitted(FIXTURE_DOCUMENT.sections) === true,
+  );
+  check(
+    "removing the registration withdraws it again",
+    unregisterPageExtension(EXTENSION_ID) === true &&
+      pageCapabilityFor(EXTENSION_ID) === undefined &&
+      unoPageModulesAdmitted(FIXTURE_DOCUMENT.sections) === false,
+  );
+  // The pre-checks end in the composed state the builds below describe; each build is a separate process.
+  composeUnoPageExtensions(EXTENSION_ID);
+  check(
+    "the composed catalog is restored for the build phases",
+    pageCapabilityFor(EXTENSION_ID) !== undefined && unoPageModulesAdmitted(FIXTURE_DOCUMENT.sections) === true,
   );
 
   let transaction = null;
@@ -467,7 +578,16 @@ async function main() {
       await stopServer(server);
       server = null;
     }
-    return failures.length === 0 ? 0 : 1;
+
+    // The uncomposed refusal, with the authored Page and its route **held constant**: the fixture is still installed and a
+    // build is made that composes no extension at all. The control Page proves the manifest and the route prefix are live,
+    // so this is a capability refusal rather than a missing Page.
+    if (!(await buildArtifact(nextBin, {}))) return 1;
+    server = await startServer(nextBin, {});
+    await assertState(server, { label: "not composed", served: false });
+    await stopServer(server);
+    server = null;
+    return 0;
   } finally {
     await stopServer(server);
     if (transaction !== null && transaction.status === "armed") {
@@ -477,17 +597,82 @@ async function main() {
     }
     const after = deploymentStatus();
     check("the committed deployment tree is clean after the gate", after === before, after.slice(0, 200));
-    // The committed declarations and the committed composition are rebuilt, then proved to refuse the capability.
-    if (await buildArtifact(nextBin, {})) {
-      const committed = await startServer(nextBin, {});
-      await assertState(committed, { label: "not composed", served: false });
-      await stopServer(committed);
-    }
-    process.stdout.write(
-      `\nverify-u04-module-extension: ${passes.length} passed, ${failures.length} failed\n` +
-        failures.map((failure) => `  failed: ${failure}\n`).join(""),
-    );
   }
+}
+
+/** The gate's final checks: the committed installation, rebuilt and observed after restoration. */
+async function finalChecks(nextBin) {
+  if (await buildArtifact(nextBin, {})) {
+    const committed = await startServer(nextBin, {});
+    await assertCommitted(committed);
+    await stopServer(committed);
+  }
+  process.stdout.write(
+    `\nverify-u04-module-extension: ${passes.length} passed, ${failures.length} failed\n` +
+      failures.map((failure) => `  failed: ${failure}\n`).join(""),
+  );
+}
+
+/** The gate itself. */
+async function main() {
+  process.stdout.write("verify-u04-module-extension: a capability outside the approved 22 over the real Page path\n");
+  const nextBin = nextBinPath();
+  if (nextBin === null) {
+    process.stderr.write("verify-u04-module-extension: FAILED - the pinned local Next CLI was not found.\n");
+    return 1;
+  }
+  if (!existsSync(resolve(ROOT, "package.json"))) {
+    process.stderr.write("verify-u04-module-extension: FAILED - run this gate from the Uno checkout root.\n");
+    return 1;
+  }
+
+  mkdirSync(resolve(ROOT, ".temp"), { recursive: true });
+  const before = deploymentStatus();
+  check("the committed deployment tree is clean before the gate", before === "", before.slice(0, 200));
+
+  return runWithFinalChecks(
+    () => gateBody(nextBin, before),
+    () => finalChecks(nextBin),
+  );
+}
+
+/**
+ * Prove that the exit status is derived from the whole record — including a check that runs in the final phase.
+ *
+ * No build, no browser and no fixture: the *wiring* is the claim, and the wiring is what was wrong. A body that succeeds
+ * followed by a failing final check must exit 1; the same body followed by a sound final check must exit 0; and a failed
+ * body must fail even when every final check passes.
+ */
+async function selfTest() {
+  process.stdout.write(
+    "verify-u04-module-extension self-test: the deliberate records below are the proof, not gate results\n",
+  );
+  const recorded = { passes: passes.length, failures: failures.length };
+  const reset = () => {
+    passes.length = recorded.passes;
+    failures.length = recorded.failures;
+  };
+
+  reset();
+  const failingFinal = await runWithFinalChecks(
+    async () => 0,
+    async () => check("deliberate broken final check", false, "self-test"),
+  );
+  reset();
+  const soundFinal = await runWithFinalChecks(
+    async () => 0,
+    async () => check("deliberate sound final check", true),
+  );
+  reset();
+  const failingBody = await runWithFinalChecks(
+    async () => 1,
+    async () => check("deliberate sound final check after a failed body", true),
+  );
+  reset();
+  process.stdout.write(
+    `verify-u04-module-extension self-test: failing-final=${failingFinal} sound-final=${soundFinal} failing-body=${failingBody}\n`,
+  );
+  return failingFinal === 1 && soundFinal === 0 && failingBody === 1 ? 0 : 1;
 }
 
 /** The declaration digests the transaction pins, captured from reality rather than a constant. */
@@ -499,5 +684,5 @@ function captureDeclarations() {
   return digests;
 }
 
-const outcome = await main();
+const outcome = process.argv.includes("--self-test") ? await selfTest() : await main();
 process.exitCode = outcome;

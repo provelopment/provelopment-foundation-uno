@@ -132,6 +132,44 @@ test("comments and prose are never read as imports", () => {
   assert.equal(stripComments(source).includes("next/server"), false);
 });
 
+test("a client module may not reach a server terminal through a permitted intermediate", () => {
+  // `app` may import `app`, so no direction rule fires: only the closure can see the builtin.
+  assert.deepEqual(
+    rulesFor({
+      "src/app/helper.ts": 'import { readFileSync } from "node:fs";\nexport const helper = readFileSync;\n',
+      "src/app/client.tsx": '"use client";\nimport { helper } from "./helper";\nexport const c = helper;\n',
+    }),
+    ["client-reaches-server"],
+  );
+  // The bare spelling is the same module.
+  assert.deepEqual(
+    rulesFor({
+      "src/components/helper.ts": 'import { join } from "path";\nexport const helper = join;\n',
+      "src/components/client.tsx": '"use client";\nimport { helper } from "./helper";\nexport const c = helper;\n',
+    }),
+    ["client-reaches-server"],
+  );
+  // A recognised server-only package, reached through a second permitted hop.
+  assert.deepEqual(
+    rulesFor({
+      "src/components/middle.ts": 'import { cookies } from "next/headers";\nexport const middle = cookies;\n',
+      "src/app/helper.ts": 'import { middle } from "../components/middle";\nexport const helper = middle;\n',
+      "src/app/client.tsx": '"use client";\nimport { helper } from "./helper";\nexport const c = helper;\n',
+    }),
+    ["client-reaches-server"],
+  );
+});
+
+test("a browser-safe intermediate keeps a client clean", () => {
+  assert.deepEqual(
+    rulesFor({
+      "src/components/helper.tsx": 'import Image from "next/image";\nexport const helper = Image;\n',
+      "src/components/client.tsx": '"use client";\nimport { helper } from "./helper";\nexport const c = helper;\n',
+    }),
+    [],
+  );
+});
+
 test("the layers of the real tree are the ones this gate measures", () => {
   assert.equal(layerOf("src/core/x.ts"), "core");
   assert.equal(layerOf("src/connect/identifier.ts"), "connect");

@@ -427,7 +427,29 @@ export function analyzeReadiness(snapshot) {
   expect(nextConfigText !== '', 'next-config:missing');
   expect(!/output\s*:\s*['"]export['"]/.test(nextConfigText), 'next-config:static-export');
   expect(!/ignoreBuildErrors/.test(nextConfigText), 'next-config:ignored-build-errors');
-  expect(!/(redirects|rewrites)\s*:/.test(nextConfigText), 'next-config:redirects-or-rewrites');
+  expect(!/(redirects|rewrites)\s*:/u.test(nextConfigText.replace(/async rewrites\(\)[\s\S]*?\n  \},/u, '')), 'next-config:redirects-or-rewrites');
+  /**
+   * `RR3-BR1`: exactly one routing rule is approved — the branding namespace's `beforeFiles` rewrite, which puts every `/brand/**`
+   * request in front of the filesystem so `public/brand/` can never answer one unproved. The allowance is structural rather than a
+   * keyword exemption: one `source`, one `destination`, both the approved literals, no redirect marker and no `afterFiles`/`fallback`
+   * entry. A second rule, a redirect or a different destination is refused, so the rule keeps the property it was written for.
+   */
+  expect(!/redirects\s*:/u.test(nextConfigText), 'next-config:redirects-or-rewrites');
+  const rewritesBlock = /async rewrites\(\)[\s\S]*?\n  \},/u.exec(nextConfigText)?.[0] ?? '';
+  if (/rewrites/u.test(nextConfigText)) {
+    const sources = rewritesBlock.match(/source\s*:/gu) ?? [];
+    const destinations = rewritesBlock.match(/destination\s*:/gu) ?? [];
+    expect(sources.length === 1 && destinations.length === 1, 'next-config:redirects-or-rewrites');
+    expect(rewritesBlock.includes("source: '/brand/:path*'"), 'next-config:redirects-or-rewrites');
+    expect(rewritesBlock.includes("destination: '/api/brand/:path*'"), 'next-config:redirects-or-rewrites');
+    expect(!/permanent|statusCode/u.test(rewritesBlock), 'next-config:redirects-or-rewrites');
+    expect(!/afterFiles\s*:\s*\[[^\]]/u.test(rewritesBlock), 'next-config:redirects-or-rewrites');
+    // Mutation sensitivity: the same block with one more rule is not covered by the allowance.
+    expect(
+      (rewritesBlock.replace('{ source:', '{ source: \'/x\', destination: \'/y\' }, { source:').match(/source\s*:/gu) ?? []).length === 2,
+      'next-config:redirects-or-rewrites',
+    );
+  }
   expect(!/remotePatterns|loader\s*:/.test(nextConfigText), 'next-config:remote-loader');
   /**
    * The config may reference an environment value only through the two named verification-composition inputs.

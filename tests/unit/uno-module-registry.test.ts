@@ -98,6 +98,116 @@ describe("the module registry", () => {
     expect(registry.remove(SYNTHETIC.id).ok).toBe(true);
   });
 
+  it("holds one prerequisite decision across registration, enablement, disablement, removal and re-enablement", () => {
+    const registry = createUnoModuleRegistry();
+    const base = { id: "layout.stack" as const, version: 1 as const };
+    const dependent = { id: "content.pricing" as const, version: 1 as const, requires: ["layout.stack"] as const };
+
+    // A prerequisite must exist before a dependant registers at all.
+    expect(registry.register(dependent)).toEqual({ ok: false, reason: "module:missing-dependency" });
+    expect(registry.register(base).ok).toBe(true);
+    // A prerequisite that exists but is disabled is present, not available.
+    expect(registry.disable(base.id).ok).toBe(true);
+    expect(registry.register(dependent)).toEqual({ ok: false, reason: "module:dependency-unavailable" });
+
+    // Available again: the dependant registers, and the edge is then live in both directions.
+    expect(registry.enable(base.id).ok).toBe(true);
+    expect(registry.register(dependent).ok).toBe(true);
+    expect(registry.enabled().map((descriptor) => descriptor.id)).toEqual([base.id, dependent.id]);
+    expect(registry.disable(base.id)).toEqual({ ok: false, reason: "module:still-required" });
+    expect(registry.remove(base.id)).toEqual({ ok: false, reason: "module:still-required" });
+
+    // Disabling the dependant frees the prerequisite — but not the edge. Removal stays refused, because a disabled
+    // dependant may be enabled again and must not be enabled against a prerequisite that no longer exists.
+    expect(registry.disable(dependent.id).ok).toBe(true);
+    expect(registry.disable(base.id).ok).toBe(true);
+    expect(registry.enable(dependent.id)).toEqual({ ok: false, reason: "module:dependency-unavailable" });
+    expect(registry.remove(base.id)).toEqual({ ok: false, reason: "module:still-required" });
+
+    // Removing the dependant ends the edge; the prerequisite may then go, and re-enablement is an unknown module rather
+    // than a resurrection of one that was removed.
+    expect(registry.remove(dependent.id).ok).toBe(true);
+    expect(registry.remove(base.id).ok).toBe(true);
+    expect(registry.enable(dependent.id)).toEqual({ ok: false, reason: "module:unknown-module" });
+    expect(registry.enable(base.id)).toEqual({ ok: false, reason: "module:unknown-module" });
+  });
+
+  it("applies the prerequisite closure transitively, not just one hop", () => {
+    const registry = createUnoModuleRegistry();
+    expect(registry.register({ id: "layout.stack", version: 1 }).ok).toBe(true);
+    expect(registry.register({ id: "content.pricing", version: 1, requires: ["layout.stack"] }).ok).toBe(true);
+    expect(registry.register({ id: "content.timeline", version: 1, requires: ["content.pricing"] }).ok).toBe(true);
+
+    // Neither the middle module nor its own prerequisite may be taken away while the chain is live.
+    expect(registry.disable("layout.stack")).toEqual({ ok: false, reason: "module:still-required" });
+    expect(registry.disable("content.pricing")).toEqual({ ok: false, reason: "module:still-required" });
+
+    // Tear the chain down from the outside in; it may only be rebuilt from the inside out.
+    expect(registry.disable("content.timeline").ok).toBe(true);
+    expect(registry.disable("content.pricing").ok).toBe(true);
+    expect(registry.disable("layout.stack").ok).toBe(true);
+    expect(registry.enable("content.pricing")).toEqual({ ok: false, reason: "module:dependency-unavailable" });
+    expect(registry.enable("content.timeline")).toEqual({ ok: false, reason: "module:dependency-unavailable" });
+    expect(registry.isEnabled("content.timeline")).toBe(false);
+    expect(registry.enabled()).toEqual([]);
+
+    expect(registry.enable("layout.stack").ok).toBe(true);
+    expect(registry.enable("content.pricing").ok).toBe(true);
+    expect(registry.enable("content.timeline").ok).toBe(true);
+    expect(registry.enabled().map((descriptor) => descriptor.id)).toEqual([
+      "layout.stack",
+      "content.pricing",
+      "content.timeline",
+    ]);
+  });
+
+  it("makes live document admission and the renderer host observe the same prerequisite decision", () => {
+    const registry = createUnoModuleRegistry();
+    const lookup = lookupForRegistry(registry);
+    const contractFor = (id: "layout.stack" | "content.pricing"): UnoModuleContract => ({
+      id,
+      contract: UNO_MODULE_CONTRACT_VERSION,
+      children: { kind: "none" },
+      readProps: () => ({ ok: true, props: {} }),
+    });
+    const host = createUnoModuleHost(lookup, {
+      "layout.stack": () => createElement("p", { className: "synthetic" }, "stack"),
+      "content.pricing": () => createElement("p", { className: "synthetic" }, "pricing"),
+    });
+    const page = [
+      { id: "a", module: "layout.stack" },
+      { id: "b", module: "content.pricing" },
+    ];
+
+    // Nothing is registered, so the Page is refused before a renderer is consulted and the host draws nothing.
+    expect(unoPageModulesAdmitted(page, lookup)).toBe(false);
+    expect(host("content.pricing", {})).toBeNull();
+
+    expect(registry.register({ id: "layout.stack", version: 1, pageContract: contractFor("layout.stack") }).ok).toBe(true);
+    expect(
+      registry.register({
+        id: "content.pricing",
+        version: 1,
+        pageContract: contractFor("content.pricing"),
+        requires: ["layout.stack"],
+      }).ok,
+    ).toBe(true);
+    expect(unoPageModulesAdmitted(page, lookup)).toBe(true);
+    expect(renderToStaticMarkup(host("content.pricing", {}) as never)).toContain("pricing");
+
+    // Disabling the dependant is the only way to take it out, and both observers see it at the same moment.
+    expect(registry.disable("content.pricing").ok).toBe(true);
+    expect(unoPageModulesAdmitted(page, lookup)).toBe(false);
+    expect(host("content.pricing", {})).toBeNull();
+    expect(host("layout.stack", {})).not.toBeNull();
+
+    // With the dependant disabled the prerequisite may be disabled too — then no declared module is available at all.
+    expect(registry.disable("layout.stack").ok).toBe(true);
+    expect(unoPageModulesAdmitted([{ id: "a", module: "layout.stack" }], lookup)).toBe(false);
+    expect(host("layout.stack", {})).toBeNull();
+    expect(registry.enabled()).toEqual([]);
+  });
+
   it("keeps every approved capability enabled in the production composition", () => {
     expect(unoComposition.enabled().map((descriptor) => descriptor.id)).toEqual([...UNO_ALL_CAPABILITIES]);
     expect(unoModulesEnabled(unoComposition, [...UNO_ALL_CAPABILITIES])).toBe(true);

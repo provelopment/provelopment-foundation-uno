@@ -13,7 +13,7 @@
  */
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { createServer } from "node:net";
 import { join, resolve } from "node:path";
@@ -981,6 +981,53 @@ async function checkF6Business(port) {
   }
 }
 
+/**
+ * `RR3-BR1`: the whole `/brand` namespace, proved through the production serving pipeline.
+ *
+ * The proxy rewrites a *qualifying* flat name to the route that proves its bytes and refuses everything else in the namespace. A file
+ * that exists in `public/brand/` but is never admitted — a nested file, a flat name with a type the reader does not serve — is exactly
+ * the case the static pipeline used to hand over, so it is the case that proves mediation has no unmediated remainder.
+ */
+async function checkBrandNamespace(port) {
+  const nested = join(ROOT, "public", "brand", "mediation");
+  const flat = join(ROOT, "public", "brand", "wo-f6-notes.txt");
+  rmSync(nested, { recursive: true, force: true });
+  mkdirSync(nested, { recursive: true });
+  writeFileSync(join(nested, "notes.txt"), "not artwork\n");
+  writeFileSync(flat, "not artwork\n");
+  try {
+    const accepted = await rawGet(port, "/brand/uno-logo.svg");
+    check(
+      "BRAND_NAMESPACE the admitted mark is served as the type the reader proved",
+      accepted.status === 200 && String(accepted.headers["content-type"] ?? "").startsWith("image/svg+xml"),
+      `${accepted.status} ${String(accepted.headers["content-type"] ?? "")}`,
+    );
+    const cases = [
+      ["a nested file that exists on disk", "/brand/mediation/notes.txt"],
+      ["a flat file whose type is not artwork", "/brand/wo-f6-notes.txt"],
+      ["a name that is not there", "/brand/wo-f6-absent.svg"],
+      ["the namespace itself", "/brand"],
+    ];
+    for (const [label, path] of cases) {
+      const refused = await rawGet(port, path);
+      // The property is what matters, and it is the one the static pipeline broke: the fixture's bytes are never delivered.
+      check(
+        `BRAND_NAMESPACE ${label} is never served from the public directory`,
+        !refused.text.includes("not artwork"),
+        `${refused.status} / ${String(refused.text).length} bytes`,
+      );
+      check(
+        `BRAND_NAMESPACE ${label} answers a refusal rather than a document`,
+        refused.status === 404 || refused.status === 308,
+        String(refused.status),
+      );
+    }
+  } finally {
+    rmSync(nested, { recursive: true, force: true });
+    rmSync(flat, { force: true });
+  }
+}
+
 async function main() {
   const port = await freePort();
   const restores = [];
@@ -1029,6 +1076,8 @@ async function main() {
     // `F6`: the footer mark, the Site icon, the authorized business graph, and the place a locale cannot resolve — all on the same fixture, with
     // both declarations restored to the bytes this phase found.
     await checkF6Business(port);
+    // `RR3-BR1`: the whole branding namespace is mediated, including the addresses the static pipeline used to answer.
+    await checkBrandNamespace(port);
 
   } finally {
     if (server !== null) server.stop();

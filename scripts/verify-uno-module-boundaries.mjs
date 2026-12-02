@@ -17,6 +17,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { isServerOnlyPackageSpecifier } from "./uno-server-only-specifiers.mjs";
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 /** The layer of one authored file, by directory. */
@@ -181,6 +183,8 @@ function resolveSpecifier(fromFile, specifier, root) {
 function analyze(root) {
   const violations = [];
   const edges = new Map();
+  /** Per file: the specifiers that are a *server terminal* — a Node builtin or a recognised server-only package. */
+  const serverSpecifiers = new Map();
   const files = sourceFiles(root).map((file) => relative(root, file).split(sep).join("/"));
 
   for (const path of files) {
@@ -189,10 +193,18 @@ function analyze(root) {
     const source = readFileSync(join(root, path), "utf8");
     const client = /^\s*['"]use client['"]/mu.test(source);
     const targets = [];
+    const serverOnly = [];
 
     for (const specifier of specifiersOf(source)) {
+      const serverTerminal = isNodeBuiltin(specifier) || isServerOnlyPackageSpecifier(specifier);
+      if (serverTerminal) serverOnly.push(specifier);
       if (layer === "core" && (isNodeBuiltin(specifier) || CORE_FORBIDDEN.some((pattern) => pattern.test(specifier)))) {
         violations.push({ path, kind: "core-framework", detail: specifier });
+      }
+      // A client module's own server terminal. A bare package specifier resolves to no file, so this is the only place
+      // the direct form of it can be seen at all.
+      if (client && serverTerminal) {
+        violations.push({ path, kind: "client-server", detail: specifier });
       }
       const target = resolveSpecifier(join(root, path), specifier, root);
       // A directory import resolves under TypeScript but NOT under the Node ESM loader the gates use, so the same source
@@ -221,11 +233,14 @@ function analyze(root) {
       }
     }
     edges.set(path, targets);
+    serverSpecifiers.set(path, serverOnly);
   }
 
-  // Client/server separation is transitive. A client module that imports `components/thing`, which imports an adapter, puts
-  // that adapter in the browser bundle just the same; only the direct edge was checked before (`R-A2 residual`). Direct
-  // leaks are already reported above, so this reports only the ones reached through an intermediate module.
+  // Client/server separation is transitive, and the *terminal* is what matters. A client may import an intermediate that
+  // is architecturally permitted — a sibling component, another `app` module — and that intermediate may reach the server.
+  // The earlier pass only looked at the layer of the reached file, so a Node builtin or a server-only package imported by
+  // a permitted intermediate was invisible (`A-01 residual`). Both terminals are now read from the intermediate's own
+  // specifiers, and a server layer still counts when it is reached rather than imported directly.
   for (const [path, targets] of edges) {
     if (!/^\s*['"]use client['"]/mu.test(readFileSync(join(root, path), "utf8"))) continue;
     const reached = new Set();
@@ -238,9 +253,12 @@ function analyze(root) {
     }
     for (const target of reached) {
       const targetLayer = layerOf(target);
-      const serverOnly = targetLayer === "adapters" || targetLayer === "config" || targetLayer === "composition";
-      if (serverOnly && !targets.includes(target)) {
+      const isServerLayer = targetLayer === "adapters" || targetLayer === "config" || targetLayer === "composition";
+      if (isServerLayer && !targets.includes(target)) {
         violations.push({ path, kind: "client-server", detail: `${target} (transitive)` });
+      }
+      for (const specifier of serverSpecifiers.get(target) ?? []) {
+        violations.push({ path, kind: "client-server", detail: `${target} -> ${specifier} (transitive)` });
       }
     }
   }
@@ -298,7 +316,29 @@ function selfTest() {
       "src/core/modules/aliased.ts",
       'import {\n  x,\n} from "@/adapters/mail/probe";\nexport const al = x;\n',
     );
-    // `R-A2 residual`: a client module reaching a server layer through one intermediate module.
+    // `A-01 residual`: the terminals a permitted intermediate can hide. Each hop below is a component or an `app`
+    // module — a legal import for its importer — so no direction rule fires and only the closure can see the leak.
+    write("src/components/hop-node.ts", 'import { readFileSync } from "node:fs";\nexport const hopNode = readFileSync;\n');
+    write(
+      "src/app/transitive-node.ts",
+      '"use client";\nimport { hopNode } from "../components/hop-node";\nexport const tn = hopNode;\n',
+    );
+    write("src/components/hop-bare.ts", 'import { join } from "path";\nexport const hopBare = join;\n');
+    write(
+      "src/app/transitive-bare.ts",
+      '"use client";\nimport { hopBare } from "../components/hop-bare";\nexport const tb = hopBare;\n',
+    );
+    write("src/components/hop-server-only.ts", 'import "server-only";\nexport const hopServerOnly = 1;\n');
+    write(
+      "src/app/transitive-server-only.ts",
+      '"use client";\nimport { hopServerOnly } from "../components/hop-server-only";\nexport const ts = hopServerOnly;\n',
+    );
+    // Positive control: a browser-safe intermediate, reached the same way, must stay silent.
+    write("src/components/hop-safe.ts", 'import Image from "next/image";\nexport const hopSafe = Image;\n');
+    write(
+      "src/app/safe-client.ts",
+      '"use client";\nimport { hopSafe } from "../components/hop-safe";\nexport const sc = hopSafe;\n',
+    );
     write("src/components/hop.ts", 'import { z } from "../config/probe";\nexport const hop = z;\n');
     write("src/app/transitive.ts", '"use client";\nimport { hop } from "../components/hop";\nexport const t = hop;\n');
 
@@ -328,14 +368,49 @@ function selfTest() {
         violation.kind === "client-server" &&
         String(violation.detail).includes("transitive"),
     );
-    if (!bareBuiltin || !multiline || commented || !aliased || !transitive) {
+    // The three terminals a permitted intermediate can hide, each asserted individually so a scanner that stopped reading
+    // one of them fails here rather than passing a smaller check.
+    const transitiveNode = violations.some(
+      (violation) =>
+        violation.path === "src/app/transitive-node.ts" &&
+        violation.kind === "client-server" &&
+        String(violation.detail).includes("hop-node") &&
+        String(violation.detail).includes("node:fs"),
+    );
+    const transitiveBare = violations.some(
+      (violation) =>
+        violation.path === "src/app/transitive-bare.ts" &&
+        violation.kind === "client-server" &&
+        String(violation.detail).includes("path"),
+    );
+    const transitiveServerOnly = violations.some(
+      (violation) =>
+        violation.path === "src/app/transitive-server-only.ts" &&
+        violation.kind === "client-server" &&
+        String(violation.detail).includes("server-only"),
+    );
+    // A browser-safe intermediate reached in exactly the same way must produce no finding at all.
+    const safeClient = violations.some((violation) => violation.path === "src/app/safe-client.ts");
+    if (
+      !bareBuiltin ||
+      !multiline ||
+      commented ||
+      !aliased ||
+      !transitive ||
+      !transitiveNode ||
+      !transitiveBare ||
+      !transitiveServerOnly ||
+      safeClient
+    ) {
       console.error(
-        `boundary self-test: bare-builtin=${bareBuiltin} multiline=${multiline} commented-out-edge=${commented} aliased-multiline=${aliased} transitive-client-server=${transitive}`,
+        `boundary self-test: bare-builtin=${bareBuiltin} multiline=${multiline} commented-out-edge=${commented} ` +
+          `aliased-multiline=${aliased} transitive-client-server=${transitive} transitive-node=${transitiveNode} ` +
+          `transitive-bare-builtin=${transitiveBare} transitive-server-only=${transitiveServerOnly} safe-client=${safeClient}`,
       );
       return 1;
     }
     console.log(
-      `boundary self-test: ${violations.length} injected violations across ${expected.length} kinds were reported; bare builtin and multiline imports were classified, and a commented-out import was not`,
+      `boundary self-test: ${violations.length} injected violations across ${expected.length} kinds were reported; bare builtin, multiline and aliased imports were classified, the three server terminals were found through a permitted intermediate, a commented-out import was not, and a browser-safe intermediate stayed silent`,
     );
     return 0;
   } finally {

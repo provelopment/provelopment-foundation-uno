@@ -2060,3 +2060,99 @@ token and a fixed fake provider key). No real credential is read, written or pri
 | `test:distribution` | **216 passed, 0 failed**, reproducible digest unchanged |
 
 This closes the eleven locally omitted blocking commands named in the previous section.
+
+---
+
+## Consolidated remediation — CR1–CR6 (RR2–RR5 revisions)
+
+**Base candidate:** `d97054264200088e185cba8ab9950290e8bcac0c`. The eleven Architect-accepted findings (A-01, A-02, RR2-M1,
+RR2-M2, RR3-BR1, RR3-BR2, RR3-AN1, RR4-01, RR4-02, RR4-03, RR4-04) and the three RR5 findings are addressed below in the six bounded
+increments the direction named. No U08 stage was introduced and no product stage was closed.
+
+### CR1 — module lifecycle and architecture assurance
+
+- **One prerequisite decision.** `src/core/modules/module-registry.ts` now derives availability — registered, not disabled, and every
+  declared prerequisite available — and uses it for registration, enablement, disablement, removal, `enabled()`, `isEnabled()` and therefore
+  the renderer host and live document admission (`unoPageModulesAdmitted` takes the lookup it is given, so a caller cannot bypass the rule).
+  Disabling a prerequisite refuses while an available dependant declares it; removal refuses while any dependant exists; re-enablement after
+  removal is `module:unknown-module`. New closed reason: `module:dependency-unavailable`.
+- **Complete transitive dependency verification.** `scripts/uno-server-only-specifiers.mjs` is the one definition of a server-only package
+  terminal; both scanners now walk the client closure and report the *intermediate's own* Node-builtin, server-only-package or server-layer
+  edge. Negative controls: `node:fs`, bare `path` and `server-only` through a permitted component hop; positive control: `next/image` through
+  the same hop stays silent. The graph's closure bug (the seeded set omitted direct targets) was found by these controls and fixed.
+- **Extension gate reliability.** `runWithFinalChecks` derives the exit status **after** the final checks, so restoration and final-phase
+  failures fail the build; `--self-test` proves failing-final → 1, sound-final → 0, failing-body → 1. The uncomposed refusal is now proved
+  with the authored Page and route **held constant**: a control Page declaring only approved modules is served 200 in the same manifest in
+  every state, so the refusal is the capability's decision, not a missing Page. Registration, admission, render, disablement, removal and
+  independent restoration are each asserted.
+
+### CR2 — authoritative private configuration assurance
+
+- `src/core/contact/uno-private-configuration.ts` is one machine-readable classification (recipient list, sender, reply-to selector,
+  destination URL, host allowlist, opaque credential, provider key, platform marker, control). It names no reader — a framework-free core file
+  may not name an adapter — and the gate enforces it against the real readers in both directions.
+- Ingestion is by **kind**, not shape: only a recipient list and a host allowlist split; a short, numeric, name-shaped or comma-bearing
+  credential is a needle at any length; control values are never needles. Diagnostics quote neither the value nor a guess-checkable fingerprint.
+- 17 deterministic self-test cases and 13 contract tests cover short/numeric/comma/name-shaped values, multiple recipients, the exact Resend
+  key, partial and malformed authority, control values, clean bundles, and all three enforcement failures.
+
+### CR3 — branding and analytics contracts
+
+- **The whole namespace is mediated.** `next.config.ts` declares one `beforeFiles` rewrite — `/brand/:path*` → `/api/brand/:path*` — because a
+  `beforeFiles` rewrite runs ahead of the filesystem, which is the only place the static handler could answer an existing file. The readiness
+  gate was made structural: one `source`, one `destination`, both the approved literals, no redirect marker and no `afterFiles`/`fallback` entry,
+  with a mutation probe. `src/proxy.ts` keeps its own early refusal for any `/brand/**` name this build does not admit, so the namespace has no
+  unmediated remainder. Proven over the production serving pipeline: a nested file that exists on disk and a flat file of a non-artwork type are
+  both refused with no bytes.
+- **Inert artwork is positively defined.** `src/adapters/brand/uno-brand-asset.ts` now requires a real SVG document root in the SVG namespace,
+  refuses `<!DOCTYPE>`/`<!ENTITY>` and any non-leading processing instruction, and admits only an allowlisted inert element vocabulary — so
+  `<script>`, `<foreignObject>`, `<image>` (any embedded media, including an SVG data URI), animation, nested documents and every future element
+  are refused without a threat list. References must be `#fragment` or an inert non-SVG data image; `@import` and fetching `url()` are refused.
+  The committed mark still resolves and delivers its exact bytes. The trusted immutable deployment-tree assumption is stated in the reader.
+- **Analytics tells the truth about a 2xx.** `forwardUnoAnalyticsEvent` returns `forwarded` only for a **complete** 2xx; a truncated 2xx, an
+  oversized body and a redirect are `uncertain` with their own reason; a non-2xx is the collector's refusal; a timeout/transport error is a
+  failure. The route answers `504` for `uncertain` and never retries. Eight injected-connector tests cover every case.
+
+### CR4 — independent handoff and release identity
+
+- **The installer travels inside the release.** `scripts/package-release.mjs` ships `scripts/install-release.mjs`, and `OPERATIONS.md` documents
+  the literal commands (`verify`, `install`, `upgrade`, `rollback`) that run from the directory holding the release, not from a checkout.
+- **Release identity is validated before any write.** `RELEASE.json` now records `record: 1`, the exact 40-character commit, name, version, the
+  expected toolchain, file count and the aggregate digest; the packager refuses a tree without an exact commit. Manifest entries are confined to
+  canonical relative paths (route groups and dynamic segments allowed, `.`/`..`/absolute/backslash/control characters refused), duplicates are
+  refused, unlisted files are refused by name, and the installation destination is confined (no filesystem root, no overlap with the release).
+- **Self-consistency is not authentication**, and the notice, `RELEASE.json` and the operator guide all say so: the anchor is `SHA256SUMS` or the
+  archive checksum compared with a publisher value obtained by another channel.
+
+
+### CR5 — adopter ownership, activation and recovery
+
+- **The complete adopter inventory** is carried forward: authored content and declared media (`deployment/efs/content`, `deployment/efs/capsule`,
+  `deployment/efs/assets`), adopter brand content (`deployment/content/assets`, `public/brand`), dictionaries (`deployment/i18n`), the EFS
+  manifest, the address map, the presentation and the action/place declarations. Bytes are compared after the upgrade, and the upgraded
+  installation serves the preserved Page and brand mark.
+- **A completed release is a real boundary.** Dependencies, build, required runtime files, then `.uno-complete` with that release's own identity.
+  A directory with a build marker and no completion record is neither active nor a rollback candidate, and an existing directory is reused only
+  when its completion record matches the release being installed — a half-built tree from an interrupted run is prepared again.
+- **Activation is atomic** (write, then rename the installation record), and rollback selects the most recent **completed** other release by its
+  own `completedAt`, restoring that release's identity.
+- **Real interruption, different digest.** The gate installs a genuinely different derived release, waits for an observed preparation checkpoint
+  (the new release directory carries `package.json` and no completion record), terminates the process, proves it exited, proves the prior release
+  is still recorded and still serves through the installed launcher with the adopter's bytes intact, retries, and then serves and rolls back the
+  recovered release through the documented commands.
+
+### CR6 — integrated verification and exact-candidate evidence
+
+- **The media discrepancy was the capture, not the product.** Against a real production build, all three declared occurrences are
+  `complete: false, naturalWidth: 0` before they are scrolled into view and `complete: true, 64×40` afterwards, rendered at 552×346 and 176×111,
+  with `/uno-media/en-001/components/{0,1,2}` answering `200 image/png` (191 bytes each). The retained screenshot was full-page without scrolling,
+  so lazy images had not loaded. The capture procedure now scrolls, decodes and waits; no product change was made for it.
+- **Gates at this candidate (local, this pass):** unit **1,904 / 1,904**; architecture 47/47; boundaries self-test **19 violations / 6 kinds** and
+  169 files / 482 edges / **0 violations**; architecture graph 170 modules / 529 edges / 0 findings; bundle privacy 17 client files PASS with
+  16/16 self-test cases; distribution **308 passed, 0 failed**; presentation **281 passed, 0 failed** including the new branding-namespace cases;
+  SEO, locale, actions, media, contact lifecycle, provider contracts, module extension (40 passed), trace, function inputs, U03 HTTP, U03
+  published HTTP and the U04 JSON slice all exit 0; `tsc`, ESLint and `next build` clean.
+- **Exact artifact identity and production evidence** are recorded in the handback and in `.documents/Reports/evidence/rr5-production/run.json`,
+  which binds the candidate SHA, the alias, the observation interval, each requested path with its status, viewport, scheme and parsed metadata,
+  the measured values with explicit `unavailable` reasons, and every screenshot with its SHA-256.
+
