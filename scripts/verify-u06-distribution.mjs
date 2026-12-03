@@ -121,6 +121,42 @@ function terminate(child) {
 }
 
 /** The canonical origin one installation declares, and the authority it answers on. */
+/**
+ * A complete, byte-exact snapshot of one generation, **including** `.next` and `node_modules` (`7E`).
+ *
+ * The ordinary zone inventory deliberately excludes runtime output, because separately prepared installations legitimately differ there. This is
+ * the opposite question: has *this* generation been disturbed at all? So it takes everything, records links without following them, and never
+ * traverses a package-manager link into the store.
+ */
+function protectedTreeSnapshot(root) {
+  const entries = [];
+  const walk = (absolute, relative) => {
+    const info = lstatSync(absolute);
+    if (info.isSymbolicLink()) {
+      entries.push([relative, "link", readlinkSync(absolute)]);
+      return;
+    }
+    if (info.isDirectory()) {
+      entries.push([relative, "dir"]);
+      for (const name of readdirSync(absolute).sort()) walk(join(absolute, name), relative === "." ? name : `${relative}/${name}`);
+      return;
+    }
+    entries.push([relative, "file", info.size, digestOf(absolute)]);
+  };
+  walk(root, ".");
+  return entries;
+}
+
+/** The installation's own record. */
+function installedRecord(target) {
+  return JSON.parse(readFileSync(join(target, "installation.json"), "utf8"));
+}
+
+/** Two snapshots describe the same tree. */
+function sameSnapshot(left, right) {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
 function declaredBase(target) {
   const config = JSON.parse(readFileSync(join(target, "deployment/uno.config.json"), "utf8"));
   const canonical = String(config.base?.canonical ?? "");
@@ -1493,6 +1529,11 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
     return lines.join("|");
   };
 
+  // `7C`/`7E`: A1 is the completed generation **containing the adopter's work**, so it is captured here — after every adopter fixture and before the
+  // upgrade. Captured earlier it would describe a pristine starter and prove nothing about preservation.
+  const generationA1 = installedRecord(cleanB);
+  const protectedA1 = protectedTreeSnapshot(generationA1.active);
+
   // A second, genuinely different release: one harmless source change, re-digested so it is a valid release in its own right.
   const derived = deriveRelease(release, join(sandbox, "derived"));
   report.check("U06_UPGRADE the derived release has its own digest", derived.digest !== packaged.digest, derived.digest);
@@ -1794,6 +1835,88 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
     await assertInstallation(report, cleanB, "U06_UPGRADE", derived.digest);
   }
 
+  // --- 7C: independent generation verification, A → B → A ---------------------------------------------------------------
+  //
+  // The same distributed payload must produce two **physically distinct** completed installations, because the adopter's state differs. Before the
+  // generation model, this scenario reused one directory: the reactivation adopted into an already completed generation and rewrote its
+  // completion record, which is how a rollback candidate could be modified while being adopted into.
+  {
+    const generationB1 = installedRecord(cleanB);
+    report.check(
+      "U06_GENERATIONS B1 carries the different payload",
+      generationB1.digest === derived.digest && generationB1.digest !== generationA1.digest,
+      generationB1.digest,
+    );
+    report.check("U06_GENERATIONS B1 is a different physical generation", generationB1.active !== generationA1.active, generationB1.active);
+
+    // Change the adopter's added Page in the *active* B generation. No optional guard: a silent no-op mutation would make the whole regression
+    // prove nothing while reporting success.
+    const changedPagePath = join(generationB1.active, "deployment/efs/content/adopter.en-001.json");
+    const changedPage = JSON.parse(readFileSync(changedPagePath, "utf8"));
+    const changedProse = changedPage.sections.find((section) => section.id === "adopter-copy");
+    report.check("U06_GENERATIONS the adopter prose fixture exists to change", changedProse !== undefined);
+    const changedMarker = "U06_INDEPENDENT_GENERATION_A2";
+    if (changedProse) changedProse.props.text = changedMarker;
+    writeFileSync(changedPagePath, `${JSON.stringify(changedPage, null, 2)}\n`, "utf8");
+    const changedBytes = readFileSync(changedPagePath, "utf8");
+    report.check(
+      "U06_GENERATIONS the changed marker replaced the previous text",
+      changedBytes.includes(changedMarker) && !changedBytes.includes("U06_ADOPTER_PAGE_MARKER"),
+    );
+
+    // The expected state is B1 **after** the change, not any earlier draft of the fixture.
+    const adopterZones = [
+      "deployment/efs/content", "deployment/efs/capsule", "deployment/efs/assets", "deployment/efs/manifest.json",
+      "deployment/content/assets", "deployment/i18n", "deployment/actions.config.json", "deployment/uno.config.json",
+      "deployment/site.config.json", "public/brand", "public/platform",
+    ];
+    const expectedA2 = Object.fromEntries(adopterZones.map((zone) => [zone, inventoryOf(generationB1.active, zone)]));
+    const protectedB = protectedTreeSnapshot(generationB1.active);
+
+    const originalInstaller = join(release, "scripts/install-release.mjs");
+    const reactivated = runCli(originalInstaller, ["upgrade", release, cleanB], sandbox);
+    report.check(
+      "U06_GENERATIONS the original payload reinstalls over a changed generation",
+      reactivated.code === 0 && reactivated.parsed?.ok === true,
+      `${reactivated.parsed?.reason ?? ""} ${reactivated.output}`.slice(0, 400),
+    );
+    if (reactivated.parsed?.ok === true) {
+      const generationA2 = installedRecord(cleanB);
+      report.check("U06_GENERATIONS A2 keeps the original payload identity", generationA2.digest === generationA1.digest, generationA2.digest);
+      report.check("U06_GENERATIONS A2 is not A1", generationA2.active !== generationA1.active, generationA2.active);
+      report.check("U06_GENERATIONS A2 is not B", generationA2.active !== generationB1.active, generationA2.active);
+      // Protection is measured against the same physical generation, and A1/B are snapshot-compared after the reactivation — so a preparation that
+      // reached into either one would show here even if the active pointer looked right.
+      report.check("U06_GENERATIONS A1 is completely intact", sameSnapshot(protectedA1, protectedTreeSnapshot(generationA1.active)));
+      report.check("U06_GENERATIONS B is completely intact", sameSnapshot(protectedB, protectedTreeSnapshot(generationB1.active)));
+      const carried = adopterZones.filter((zone) => inventoryOf(generationA2.active, zone) !== expectedA2[zone]);
+      report.check("U06_GENERATIONS A2 carries the complete changed adopter inventory", carried.length === 0, carried.join(","));
+      const completionA2 = JSON.parse(readFileSync(join(generationA2.active, ".uno-complete"), "utf8"));
+      report.check(
+        "U06_GENERATIONS A2 has its own completed generation identity",
+        typeof completionA2.metadataDigest === "string" && /^[0-9a-f]{64}$/u.test(completionA2.metadataDigest) && completionA2.digest === generationA1.digest,
+        String(completionA2.metadataDigest),
+      );
+      report.check(
+        "U06_GENERATIONS A2 was prepared from the original source identity",
+        completionA2.commit === generationA1.commit && completionA2.name === generationA1.name && completionA2.version === generationA1.version,
+        completionA2.commit,
+      );
+      await assertInstallation(report, cleanB, "U06_GENERATIONS_A2", packaged.digest);
+      const servedA2 = await startInstalled(cleanB);
+      try {
+        const pageA2 = await request(servedA2.port, "/en-001/adopter", servedA2.base.host);
+        report.check(
+          "U06_GENERATIONS A2 serves the changed adopter marker",
+          pageA2.status === 200 && pageA2.body.includes(changedMarker),
+          String(pageA2.status),
+        );
+      } finally {
+        servedA2.stop();
+      }
+    }
+  }
+
   // --- 4. A tampered release is refused, and the live installation is untouched ---------------------------------------------
   const tamperedRoot = join(sandbox, "tampered");
   cpSync(release, tamperedRoot, { recursive: true });
@@ -1868,7 +1991,7 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
     `${rolledBack.parsed?.reason ?? ""} ${rolledBack.output}`.slice(0, 300),
   );
   if (rolledBack.parsed?.ok === true) {
-    await assertInstallation(report, cleanB, "U06_ROLLBACK", packaged.digest);
+    await assertInstallation(report, cleanB, "U06_ROLLBACK", derived.digest);
     const restored = JSON.parse(readFileSync(join(cleanB, "installation.json"), "utf8"));
     report.check(
       "U06_ROLLBACK the restored installation is the release that was running before the upgrade",
