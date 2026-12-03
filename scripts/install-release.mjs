@@ -518,6 +518,11 @@ export function activatePreparedGeneration({ root, releasePath, expectedIdentity
     }
     const launcher = writeLauncher(root, prepared.path, expectedSupportDigest);
     if (!launcher.ok) return launcher;
+  } else {
+    // A rollback keeps the established launcher and support implementation. Publishing an active record over support that is missing, linked or no
+    // longer agreeing with the digest the launcher trusts is not a rollback — it is a repoint onto infrastructure that will refuse to start.
+    const retained = inspectRetainedSupport(root);
+    if (!retained.ok) return retained;
   }
 
   const record = writeRecord(root, prepared.path, prepared.completion, preserved, mode, previous);
@@ -588,7 +593,16 @@ export function writeLauncher(root, releasePath, expectedSupportDigest) {
   const support = establishSupport(root, releasePath, expectedSupportDigest);
   if (!support.ok) return support;
 
-  const body = [
+  writeFileSync(join(root, "start.mjs"), renderLauncher(support.digest), "utf8");
+  return { ok: true, digest: support.digest };
+}
+
+/**
+ * Render the launcher text for a given expected support digest. Pure — no filesystem access — so the same rendering that establishes a launcher can
+ * also check a retained one without executing it and without inventing a second, diverging template.
+ */
+function renderLauncher(expectedSupportDigest) {
+  return [
     "#!/usr/bin/env node",
     "/** Foundation Uno — the installation launcher. Starts the active release from its own physical directory. */",
     'import { lstatSync, readFileSync, realpathSync } from "node:fs";',
@@ -599,7 +613,7 @@ export function writeLauncher(root, releasePath, expectedSupportDigest) {
     "",
     "// The support digest is embedded here, from the verified release bytes. It is deliberately not read from `installation.json`:",
     "// a digest the launcher fetches from the thing it is checking is not a check.",
-    `const EXPECTED_SUPPORT_DIGEST = "${support.digest}";`,
+    `const EXPECTED_SUPPORT_DIGEST = "${expectedSupportDigest}";`,
     "const root = dirname(fileURLToPath(import.meta.url));",
     "",
     "function refuse(reason, detail) {",
@@ -643,9 +657,60 @@ export function writeLauncher(root, releasePath, expectedSupportDigest) {
     "  }",
     "}",
     "",
-  ];
-  writeFileSync(join(root, "start.mjs"), body.join("\n"), "utf8");
-  return { ok: true, digest: support.digest };
+  ].join("\n");
+}
+
+/**
+ * Validate the retained launcher/support pair as it already stands (`1C`). The launcher is the retained local authority: it was written from the
+ * verified distribution inventory, so agreement with it proves the installed bytes are the ones that authority trusts. A digest recomputed from the
+ * rollback candidate's source would be a new authority manufactured at rollback time, which is the defect this refuses.
+ *
+ * This reads and compares only. It does not import, spawn or otherwise execute the support module to establish its own integrity.
+ */
+function inspectRetainedSupport(root) {
+  const launcherPath = join(root, "start.mjs");
+  let launcherInfo;
+  try {
+    launcherInfo = lstatSync(launcherPath);
+  } catch {
+    return { ok: false, reason: "install:launcher-missing" };
+  }
+  if (launcherInfo.isSymbolicLink() || !launcherInfo.isFile()) return { ok: false, reason: "install:launcher-unconfined" };
+
+  const directory = join(root, "runtime-support");
+  let directoryInfo;
+  try {
+    directoryInfo = lstatSync(directory);
+  } catch {
+    return { ok: false, reason: "install:support-missing" };
+  }
+  if (directoryInfo.isSymbolicLink() || !directoryInfo.isDirectory()) return { ok: false, reason: "install:support-unconfined" };
+
+  const supportPath = join(directory, "eligibility-v1.mjs");
+  let supportInfo;
+  try {
+    supportInfo = lstatSync(supportPath);
+  } catch {
+    return { ok: false, reason: "install:support-missing" };
+  }
+  if (supportInfo.isSymbolicLink() || !supportInfo.isFile()) return { ok: false, reason: "install:support-invalid" };
+
+  // Exactly one embedded digest, taken from the established declaration rather than from any SHA-256-shaped string in the file.
+  const launcherText = readFileSync(launcherPath, "utf8");
+  const embedded = launcherText.match(/^const EXPECTED_SUPPORT_DIGEST = "([0-9a-f]{64})";$/gm);
+  if (embedded === null || embedded.length !== 1) return { ok: false, reason: "install:launcher-identity-mismatch" };
+  const expectedSupportDigest = embedded[0].slice(embedded[0].indexOf("\"") + 1, -2);
+  if (!DIGEST.test(expectedSupportDigest)) return { ok: false, reason: "install:launcher-identity-mismatch" };
+
+  // The retained launcher must be exactly what this template renders for that digest, so a rewritten launcher is not mistaken for a trusted one.
+  if (launcherText !== renderLauncher(expectedSupportDigest)) return { ok: false, reason: "install:launcher-identity-mismatch" };
+
+  const actual = createHash("sha256").update(readFileSync(supportPath)).digest("hex");
+  if (actual !== expectedSupportDigest) {
+    return { ok: false, reason: "install:support-identity-mismatch", detail: "eligibility-v1.mjs" };
+  }
+
+  return { ok: true, digest: expectedSupportDigest };
 }
 
 /**
