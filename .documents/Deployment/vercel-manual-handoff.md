@@ -27,7 +27,7 @@ implied by a successful manual preview.
 | --- | --- |
 | Repository | `https://github.com/provelopment/provelopment-foundation-uno` |
 | Branch | `main` |
-| Commit | the **final accepted head** recorded in `.documents/Reports/execution-report.md` and stated in the Owner handback for this order |
+| Commit | the **final accepted head** recorded in `.documents/execution-report.md` and stated in the Owner handback for this order |
 | Root directory | repository root — **not** a subdirectory |
 | Artifact | the committed source tree; never a locally built `.next` output |
 
