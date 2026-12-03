@@ -391,9 +391,13 @@ function run(command, args, cwd) {
  * runtime files are present, and it carries the release's own identity. A directory with a `.next/BUILD_ID` and no completion record is an
  * interrupted preparation, not a release.
  */
-function writeCompletion(releasePath, facts, digest, metadataDigest, mode, preserved) {
+function writeCompletion(releasePath, facts, digest, metadataDigest, mode, preserved, generationId) {
   const record = {
     record: INSTALL_RECORD_VERSION,
+    // `8.4`: the completion record must name **which physical generation this is**, not only which payload it came from. Two generations can be
+    // prepared from the same payload — that is the whole point of the independent-generation model — so a record without this field cannot say
+    // which one an installation record is pointing at. The allocator supplies it; it is never inferred from the payload or regenerated here.
+    generationId,
     name: facts.name,
     version: facts.version,
     commit: facts.commit,
@@ -529,13 +533,15 @@ function writeRecord(root, active, identity, preserved, mode, previous) {
   // `RR4-01`/`IC4.2`: the recorded command must be one an operator can actually run here, and it must answer the question this
   // object can answer. `verify` is a *payload* identity and needs `MANIFEST.sha256`, which an installation deliberately does not
   // carry; `status` is the *installed* identity and reads the record plus the completion record. Two identities, two commands.
+  // `8.4`: an installation record that cannot state the generation it points at is not a record this installer can reason about. Projection
+  // happens **before** any temporary file is written, so a refusal leaves the previous active record exactly as it was — there is nothing to
+  // clean up and nothing that half-replaced what is serving.
+  const projected = projectGenerationIdentity(identity);
+  if (!projected.ok) return { ok: false, reason: projected.reason, ...(projected.detail === undefined ? {} : { detail: projected.detail }) };
   const release = relative(root, active).replaceAll("\\", "/");
   const record = {
     record: INSTALL_RECORD_VERSION,
-    name: identity.name,
-    version: identity.version,
-    commit: identity.commit,
-    digest: identity.digest,
+    ...projected.identity,
     mode,
     active,
     previous: previous ?? null,
@@ -675,6 +681,7 @@ import {
   PREPARING_FILE,
   RELEASE_COMPLETION_FILE,
   VERSION,
+  projectGenerationIdentity,
   readCompletion,
 } from "./uno-installation-eligibility.mjs";
 
@@ -977,7 +984,7 @@ export function installRelease({ releaseDir, target, mode = "fresh", expect, cre
       rmSync(releasePath, { recursive: true, force: true });
       return { ok: false, reason: "install:release-path-is-a-link" };
     }
-    writeCompletion(releasePath, verified.facts, verified.digest, verified.metadataDigest, mode, preserved);
+    writeCompletion(releasePath, verified.facts, verified.digest, verified.metadataDigest, mode, preserved, generation.generationId);
     // The generation becomes eligible only now: the checkpoint is cleared after the completion record it guards is on disk.
     rmSync(join(releasePath, PREPARING_FILE), { force: true });
   }
@@ -987,6 +994,8 @@ export function installRelease({ releaseDir, target, mode = "fresh", expect, cre
   const completion = readCompletion(releasePath);
   if (completion === null) return { ok: false, reason: "install:completion-not-recorded" };
   const record = writeRecord(root, releasePath, completion, preserved, mode, previous);
+  // A refused identity is a refused activation: the pointer is untouched, and the operation reports the refusal rather than a record.
+  if (record.ok === false) return record;
   return {
     ok: true,
     digest: verified.digest,
@@ -1028,6 +1037,7 @@ export function rollbackRelease({ target }) {
     "rollback",
     current,
   );
+  if (record.ok === false) return record;
   return { ok: true, restored: previous.path, kept: current, record };
 }
 

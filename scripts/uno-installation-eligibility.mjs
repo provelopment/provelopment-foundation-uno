@@ -186,6 +186,9 @@ export function readCompletion(releasePath) {
   try {
     const record = JSON.parse(readFileSync(join(releasePath, RELEASE_COMPLETION_FILE), "utf8"));
     if (record.record !== INSTALL_RECORD_VERSION) return null;
+    // `8.4`: projection is the structural identity contract, and `generationId` is part of it. Two generations can be prepared from one payload,
+    // so a completion that does not name its own generation cannot be matched against an installation record — it must be ineligible, not tolerated.
+    if (!projectGenerationIdentity(record).ok) return null;
     if (typeof record.name !== "string" || !NAME.test(record.name)) return null;
     if (typeof record.version !== "string" || !VERSION.test(record.version)) return null;
     if (typeof record.commit !== "string" || !COMMIT.test(record.commit)) return null;
