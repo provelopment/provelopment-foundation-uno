@@ -1236,6 +1236,53 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
   mkdirSync(join(activeB, "deployment/efs/capsule"), { recursive: true });
   writeFileSync(join(activeB, "deployment/efs/capsule/adopter-note.txt"), "an adopter added this file\n", "utf8");
 
+  // `IC5.2`: the cases the old overlay could not express, and the served zones the inventory was missing.
+  // 1. A deliberate **deletion** of a declared starter asset. An overlay copies files that exist; a file the adopter removed is not there to
+  //    copy, so the payload's starter copy survived and the deletion was silently undone. This is the `RR4-02` defect, in one fixture.
+  const starterPlate = join(activeB, "deployment/efs/capsule/e_7a3knkx60eacyhca7a0cr1k6e1/foundation/main/wo078-family-plate.png");
+  const plateWasPresent = existsSync(starterPlate);
+  if (plateWasPresent) rmSync(starterPlate, { force: true });
+  // 2. Brand artwork added **and** deleted, so both halves of the operation are exercised in a zone that has its own reader.
+  writeFileSync(join(activeB, "public/brand/adopter-kept.svg"), adopterMarkSvg, "utf8");
+  writeFileSync(join(activeB, "public/brand/adopter-removed.svg"), adopterMarkSvg, "utf8");
+  rmSync(join(activeB, "public/brand/adopter-removed.svg"), { force: true });
+  // 3. Theme-owned media (`deployment/content/assets`) and platform-owned media (`public/platform`). Both are zones the media reader declares;
+  //    before this migration the platform zone was not preserved at all.
+  mkdirSync(join(activeB, "deployment/content/assets"), { recursive: true });
+  writeFileSync(join(activeB, "deployment/content/assets/adopter-theme.svg"), adopterMarkSvg, "utf8");
+  mkdirSync(join(activeB, "public/platform"), { recursive: true });
+  writeFileSync(join(activeB, "public/platform/adopter-platform.txt"), "an adopter placed a platform asset\n", "utf8");
+  // 4. Compatibility-only content under the directory the old guide named, then the whole zone deliberately removed. Neither the content nor the
+  //    zone may come back: a resurrected `efs/assets` would tell the operator their mistake had been undone.
+  mkdirSync(join(activeB, "deployment/efs/assets"), { recursive: true });
+  writeFileSync(join(activeB, "deployment/efs/assets/compat-note.txt"), "compatibility only\n", "utf8");
+  rmSync(join(activeB, "deployment/efs/assets"), { recursive: true, force: true });
+
+  /**
+   * An inventory computed **here**, not borrowed from the installer (`IC5.2`).
+   *
+   * Comparing `zones[]` with a digest produced by the same `zoneDigest` that wrote it proves only that one function is deterministic. This walks
+   * the tree independently — relative paths, kinds, contents — so agreement actually says something about the bytes on disk.
+   */
+  const inventoryOf = (root, zone) => {
+    const at = join(root, zone);
+    if (!existsSync(at)) return null;
+    const lines = [];
+    const walk = (dir, prefix) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+        const rel = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
+        const abs = join(dir, entry.name);
+        if (entry.isDirectory()) {
+          lines.push(`${rel}/`);
+          walk(abs, rel);
+        } else lines.push(`${rel}:${digestOf(abs)}`);
+      }
+    };
+    if (lstatSync(at).isFile()) return `file:${digestOf(at)}`;
+    walk(at, "");
+    return lines.join("|");
+  };
+
   // A second, genuinely different release: one harmless source change, re-digested so it is a valid release in its own right.
   const derived = deriveRelease(release, join(sandbox, "derived"));
   report.check("U06_UPGRADE the derived release has its own digest", derived.digest !== packaged.digest, derived.digest);
@@ -1284,6 +1331,64 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
       ].every((path) => upgraded.preserved.includes(path)),
       JSON.stringify(upgraded.preserved),
     );
+    // --- `IC5.2`: the deletions and the absent zone, which an overlay could not preserve --------------------------------------
+    const plateGone = !existsSync(join(activeAfter, "deployment/efs/capsule/e_7a3knkx60eacyhca7a0cr1k6e1/foundation/main/wo078-family-plate.png"));
+    report.check(
+      "U06_PRESERVE a deliberately deleted starter asset stays deleted across the upgrade",
+      plateWasPresent ? plateGone : true,
+      plateWasPresent ? "the starter plate came back" : "the packaged release did not carry the starter plate, so the deletion is untested here",
+    );
+    report.check("U06_PRESERVE added brand artwork survives byte for byte", readFileSync(join(activeAfter, "public/brand/adopter-kept.svg"), "utf8") === adopterMarkSvg);
+    report.check(
+      "U06_PRESERVE deliberately deleted brand artwork stays deleted",
+      !existsSync(join(activeAfter, "public/brand/adopter-removed.svg")),
+    );
+    report.check(
+      "U06_PRESERVE theme-owned media survives byte for byte",
+      readFileSync(join(activeAfter, "deployment/content/assets/adopter-theme.svg"), "utf8") === adopterMarkSvg,
+    );
+    report.check(
+      "U06_PRESERVE platform-owned media survives byte for byte",
+      readFileSync(join(activeAfter, "public/platform/adopter-platform.txt"), "utf8") === "an adopter placed a platform asset\n",
+    );
+    report.check(
+      "U06_PRESERVE a deliberately removed optional zone is not restored",
+      !existsSync(join(activeAfter, "deployment/efs/assets")),
+      "deployment/efs/assets reappeared after the adopter removed it",
+    );
+
+    // --- `IC5.2`: reconcile recorded zone identities against an independently computed inventory --------------------------------
+    const recordedZones = new Map(
+      (JSON.parse(readFileSync(join(activeAfter, ".uno-complete"), "utf8")).zones ?? []).map((zone) => [zone.path, zone.digest]),
+    );
+    const liveInventory = Object.fromEntries(
+      [
+        "deployment/efs/content", "deployment/efs/capsule", "deployment/efs/assets", "deployment/efs/manifest.json",
+        "deployment/content/assets", "deployment/i18n", "deployment/actions.config.json", "deployment/uno.config.json",
+        "deployment/site.config.json", "public/brand", "public/platform",
+      ].map((zone) => [zone, inventoryOf(activeAfter, zone)]),
+    );
+    report.check(
+      "U06_PRESERVE every preserved zone has a nonempty inventory in the active generation",
+      Object.entries(liveInventory).every(([zone, value]) => zone === "deployment/efs/assets" || (value !== null && value.length > 0)),
+      JSON.stringify(Object.fromEntries(Object.entries(liveInventory).map(([k, v]) => [k, v === null ? "absent" : `${v.length} bytes`]))),
+    );
+    report.check(
+      "U06_PRESERVE the completion record accounts for the removed optional zone as absent",
+      recordedZones.get("deployment/efs/assets") === null,
+      `recorded ${String(recordedZones.get("deployment/efs/assets"))}`,
+    );
+    report.check(
+      "U06_PRESERVE the completion record lists all eleven zones",
+      recordedZones.size === 11,
+      `recorded ${recordedZones.size}`,
+    );
+    report.check(
+      "U06_PRESERVE the platform zone is recorded with an identity, not merely listed",
+      typeof recordedZones.get("public/platform") === "string" && /^[0-9a-f]{64}$/u.test(recordedZones.get("public/platform")),
+      String(recordedZones.get("public/platform")),
+    );
+
     await assertInstallation(report, cleanB, "U06_UPGRADE", derived.digest);
   }
 

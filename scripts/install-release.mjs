@@ -79,6 +79,8 @@ const EXPECTED_KEYS = Object.freeze(["format", "name", "version", "identity", "c
 export const ADOPTER_PATHS = Object.freeze([
   "deployment/efs/content",
   "deployment/efs/capsule",
+  // Compatibility only (`IC5.2`): no reader opens this directory, and `OPERATIONS.md` used to send operators here by mistake. It is preserved
+  // so that artwork already placed there is not thrown away by an upgrade. It is **not** a media zone and nothing serves it.
   "deployment/efs/assets",
   "deployment/efs/manifest.json",
   "deployment/content/assets",
@@ -87,6 +89,9 @@ export const ADOPTER_PATHS = Object.freeze([
   "deployment/uno.config.json",
   "deployment/site.config.json",
   "public/brand",
+  // `IC5.2`: a served `platform` media zone the reader declares (`uno-owned-media.ts`). It was absent from this list, so a platform asset the
+  // operator installed was silently lost on upgrade — the same defect class as `RR4-02`, found by reconciling zones against readers.
+  "public/platform",
 ]);
 
 const COMMIT = /^[0-9a-f]{40}$/u;
