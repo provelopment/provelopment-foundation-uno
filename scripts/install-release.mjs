@@ -509,10 +509,13 @@ export function activatePreparedGeneration({ root, releasePath, expectedIdentity
   const prepared = inspectCompletedGeneration({ installationRoot: root, generationPath: releasePath, expectedIdentity });
   if (!prepared.ok) return prepared;
 
-  // `1C`: a rollback preserves the established launcher and support implementation. Re-establishing support from the restored generation's own
-  // source would make that generation a new integrity authority merely because its completion record is valid, so the caller passes no digest and
-  // the existing bytes stay in place.
-  if (expectedSupportDigest !== undefined) {
+  // `1C`: an ordinary installation or upgrade must carry the digest the verified manifest supplied. A missing or malformed expectation is not a
+  // reason to skip support establishment — skipping it would leave a launcher that was never anchored to anything, which is the same defect as
+  // trusting the prepared bytes, arriving by omission instead.
+  if (mode !== "rollback") {
+    if (typeof expectedSupportDigest !== "string" || !DIGEST.test(expectedSupportDigest)) {
+      return { ok: false, reason: "install:support-identity-missing", detail: SUPPORT_SOURCE };
+    }
     const launcher = writeLauncher(root, prepared.path, expectedSupportDigest);
     if (!launcher.ok) return launcher;
   }

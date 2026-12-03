@@ -540,6 +540,11 @@ test("support is reused when identical and refused when different, without touch
 // ---------------------------------------------------------------------------
 function preparedCandidate(root, digest, metaDigest, generationId) {
   const path = generationDirectory(root, digest, generationId);
+  mkdirSync(join(path, "scripts"), { recursive: true });
+  writeFileSync(join(path, "scripts", "uno-installation-eligibility.mjs"), ELIGIBILITY_SOURCE);
+  // `1C`: a candidate now carries the verified support source, because activation requires the manifest digest and establishment reads these bytes.
+  mkdirSync(join(path, "scripts"), { recursive: true });
+  writeFileSync(join(path, "scripts", "uno-installation-eligibility.mjs"), ELIGIBILITY_SOURCE);
   for (const [relativePath, bytes] of [
     [".next/BUILD_ID", "fixture-build\n"],
     ["node_modules/next/package.json", JSON.stringify({ name: "next", type: "commonjs" })],
@@ -573,6 +578,7 @@ test("activation refuses a mismatched expected identity and changes nothing", (t
   const result = activatePreparedGeneration({
     root: fixture.root,
     releasePath: candidate.path,
+    expectedSupportDigest: ELIGIBILITY_DIGEST,
     expectedIdentity: {
       generationId: ID_B,
       name: FACTS.name,
@@ -613,6 +619,7 @@ function rollbackFixture(t) {
   const activatedB = activatePreparedGeneration({
     root: fixture.root,
     releasePath: candidateB.path,
+    expectedSupportDigest: ELIGIBILITY_DIGEST,
     expectedIdentity: {
       generationId: ID_B,
       name: FACTS.name,
@@ -754,6 +761,7 @@ test("rollback orders equal timestamps by generation id, not by directory order"
   const result = activatePreparedGeneration({
     root: fixture.root,
     releasePath: candidate.path,
+    expectedSupportDigest: ELIGIBILITY_DIGEST,
     expectedIdentity: {
       generationId: ID_B,
       name: FACTS.name,
