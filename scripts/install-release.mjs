@@ -720,6 +720,29 @@ function linkOnChain(path, label) {
   return null;
 }
 
+import { randomUUID } from "node:crypto";
+
+/**
+ * Allocate the physical directory for one prepared generation (`IC5.3`).
+ *
+ * TWO IDENTITIES, NOT ONE. The payload digest says *which distributed release* supplied these bytes. The generation identifier says *which
+ * physical prepared installation* was built from it — and the same payload can legitimately produce several, because the adopter's state differs
+ * each time. Naming the directory after the payload alone is what forced the previous implementation to reuse a directory in place, and reuse is
+ * how a completed rollback candidate could be rewritten while the adopter's current work was being adopted into it.
+ *
+ * `createId` is an ordinary parameter so a test can pin the identifier and stand a prohibited link at the exact path preparation will use. It is
+ * not reachable from the CLI and there is no environment override: production always allocates with `randomUUID`.
+ */
+export function allocateGeneration(releasesRoot, verified, createId = randomUUID) {
+  const generationId = createId();
+  const { name, version } = verified.facts;
+  const directoryName = `${name}-${version}-${verified.digest.slice(0, 12)}-${generationId}`;
+  const path = join(releasesRoot, directoryName);
+  // Nothing is created here: the caller checks the path first. An existing destination is never deleted to resolve a collision — a collision
+  // means the allocator handed out an identity that is already in use, which is a defect to refuse, not to clean up.
+  return { generationId, path };
+}
+
 /**
  * The physical preconditions for installation, all evaluated before the first byte is written (`IC4.4`).
  *
@@ -791,7 +814,7 @@ function preparedIssue(releasePath) {
  * installed; anything else — a half-built tree left by an interrupted run, a directory with a build marker and no completion, a directory
  * prepared from different bytes — is removed and prepared again. That is why a build marker alone cannot stand in for success.
  */
-export function installRelease({ releaseDir, target, mode = "fresh", expect }) {
+export function installRelease({ releaseDir, target, mode = "fresh", expect, createId }) {
   // `IC4.2`/`IC4.3`: whenever an expected identity is supplied it is enforced *here*, before the first byte is written, so installation
   // cannot proceed on a payload the operator's expected values do not describe.
   const verified = verifyRelease(releaseDir, expect === undefined ? {} : { expect });
@@ -812,21 +835,56 @@ export function installRelease({ releaseDir, target, mode = "fresh", expect }) {
   }
 
   const releasesRoot = join(root, "releases");
-  const releasePath = join(releasesRoot, `${verified.facts.name}-${verified.facts.version}-${verified.digest.slice(0, 12)}`);
+  const previous = activeRelease(root);
+  // `IC5.3`/`7.3`: an unchanged same-active operation is a genuine no-op.
+  //
+  // Not "the payload digest matches the one we already have" — that would call a same-release reactivation with *changed adopter state* a no-op and
+  // silently leave the changed Page unbuilt. The generation is unchanged only when it was built from this payload, this commit, and its recorded
+  // prepared state still equals what the adopter has now. Anything else must be prepared independently.
+  //
+  // This is also why a legitimate adopter edit does not make an installation unusable: eligibility (can this generation start?) and sameness (is
+  // there anything to do?) are different questions, and only this one consults the adopter's current bytes.
+  if (previous !== null) {
+    const completedBefore = readCompletion(previous);
+    if (completedBefore !== null && completedBefore.digest === verified.digest && completedBefore.commit === verified.facts.commit) {
+      const current = new Map(zoneState(previous).map((zone) => [zone.path, zone.digest]));
+      const recorded = completedBefore.zones ?? [];
+      const unchanged = recorded.length === current.size && recorded.every((zone) => current.get(zone.path) === zone.digest);
+      if (unchanged) {
+        // Nothing is copied, built, rewritten or repointed. The active record is read for the answer, not replaced.
+        return {
+          ok: true,
+          unchanged: true,
+          digest: verified.digest,
+          facts: verified.facts,
+          releasePath: previous,
+          previous: null,
+          target: root,
+          preserved: completedBefore.preserved ?? [],
+          record: JSON.parse(readFileSync(join(root, "installation.json"), "utf8")),
+        };
+      }
+    }
+  }
+
+  // Otherwise this transaction owns a **new** physical generation. Two independently prepared installations of the same payload are normal: the
+  // adopter's state differs, so the prepared installation differs, and the older one stays intact as a rollback candidate.
+  const generation = allocateGeneration(releasesRoot, verified, createId);
+  const releasePath = generation.path;
+  if (existsSync(releasePath)) return { ok: false, reason: `install:generation-exists:${releasePath}` };
   // `IC4.5`: the prepared generation is a mutation boundary. Checked before `rmSync`/`cpSync` act on it, and before the toolchain is asked
   // to do anything — a refused preparation must leave every existing installation exactly as it was.
   const prepared = preparedIssue(releasePath);
   if (prepared !== null) return { ok: false, reason: prepared };
   const pnpmIssue = actualPnpmIssue(verified.facts.toolchain.pnpm);
   if (pnpmIssue !== null) return { ok: false, reason: pnpmIssue };
-  const previous = activeRelease(root);
   mkdirSync(releasesRoot, { recursive: true });
   const preserved = [];
 
-  const completed = readCompletion(releasePath);
-  const reusable = completed !== null && completed.digest === verified.digest;
-
-  if (!reusable) {
+  // `7.4`: this generation was allocated for this transaction, so it cannot already hold a completed installation. The in-place reuse branch is
+  // gone — it could adopt into a completed rollback candidate while rewriting that candidate's own completion record, which is the defect this
+  // migration exists to remove. A same-active operation never reaches here; it returned above.
+  {
     rmSync(releasePath, { recursive: true, force: true });
     mkdirSync(releasePath, { recursive: true });
     // `IC5.1`: the checkpoint goes down before the generation is mutated, so an interruption is distinguishable from "never started".
@@ -871,17 +929,6 @@ export function installRelease({ releaseDir, target, mode = "fresh", expect }) {
     writeCompletion(releasePath, verified.facts, verified.digest, mode, preserved);
     // The generation becomes eligible only now: the checkpoint is cleared after the completion record it guards is on disk.
     rmSync(join(releasePath, PREPARING_FILE), { force: true });
-  } else if (previous !== null && physicalPath(previous) !== physicalPath(releasePath)) {
-    // A completed release is being activated again (an upgrade back to a known release): the adopter's current work still moves forward into
-    // it, so re-activating an older release cannot silently restore a stale Page. It is *replaced* in place of an overlay for the same
-    // reason as above, and its completion record is rewritten because its adopter content has changed (`IC5.3` reports this as a rebuild).
-    adoptInto(releasePath, previous, preserved);
-    writeCompletion(releasePath, verified.facts, verified.digest, mode, preserved);
-    rmSync(join(releasePath, PREPARING_FILE), { force: true });
-  } else if (previous !== null) {
-    // Same active release, asked for again. Nothing is copied, nothing is rebuilt and nothing is rewritten: the completed installation is
-    // already exactly what was requested, and a reactivation that mutated a known-good generation would be a defect, not an idempotency.
-    preserved.push(...ADOPTER_PATHS.filter((path) => existsSync(join(releasePath, path))));
   }
 
   // Activation is last, and it is one atomic record replacement. Everything above can fail without touching what is serving.
