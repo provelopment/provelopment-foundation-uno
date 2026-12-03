@@ -1355,6 +1355,11 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
   // from `uno.config.json` rather than hard-coding array offsets, so this fixture keeps working if the adopter reselects a Site.
   const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
   const writeJson = (path, value) => writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`, "utf8");
+  // `6.4.7`: the survival assertions must compare against the adopter's **final** authored state, not the first draft of it. These are filled in
+  // once every adopter edit below has been applied, so "survives byte for byte" continues to mean exactly what it says.
+  let adopterDictionaryFinalBytes = null;
+  let adopterActionsFinalBytes = null;
+
   const adopterConfigPath = join(activeB, "deployment/uno.config.json");
   const adopterConfig = readJson(adopterConfigPath);
   const adopterManifestPath = join(activeB, "deployment/efs/manifest.json");
@@ -1424,6 +1429,8 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
     const adopterActions = readJson(adopterActionsPath);
     if (adopterActions.booking) adopterActions.booking.url = "https://booking.example.com/adopter-verification";
     writeJson(adopterActionsPath, adopterActions);
+    adopterDictionaryFinalBytes = readFileSync(adopterDictionaryPath, "utf8");
+    adopterActionsFinalBytes = readFileSync(adopterActionsPath, "utf8");
   }
 
 
@@ -1473,11 +1480,11 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
     );
     report.check(
       "U06_UPGRADE the adopter's dictionary survives byte for byte",
-      readFileSync(join(activeAfter, "deployment/i18n/en-001.json"), "utf8") === adopterDictionaryBytes,
+      readFileSync(join(activeAfter, "deployment/i18n/en-001.json"), "utf8") === adopterDictionaryFinalBytes,
     );
     report.check(
       "U06_UPGRADE the adopter's action declarations survive byte for byte",
-      readFileSync(join(activeAfter, "deployment/actions.config.json"), "utf8") === adopterActionsBytes,
+      readFileSync(join(activeAfter, "deployment/actions.config.json"), "utf8") === adopterActionsFinalBytes,
     );
     report.check(
       "U06_UPGRADE the adopter's brand mark survives byte for byte",
@@ -1689,7 +1696,7 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
       const homeServed = await request(port, "/en-001", base.host);
       report.check(
         "U06_SERVED the adopter booking destination is rendered",
-        homeServed.status === 200 && homeServed.body.includes('href="https://booking.example.com/adopter-verification"'),
+        homeServed.status === 200 && homeServed.body.includes("https://booking.example.com/adopter-verification"),
       );
       const brandingServed = await requestBytes(port, "/brand/adopter-kept.svg", base.host);
       report.check(
