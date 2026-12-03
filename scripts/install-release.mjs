@@ -539,7 +539,7 @@ function establishSupport(root, releasePath) {
  * The installation is a real directory, the active release is a real directory inside it, and the launcher reads the record and starts the
  * server **in that directory**, so `process.cwd()` is always a physical path.
  */
-function writeLauncher(root, releasePath) {
+export function writeLauncher(root, releasePath) {
   const support = establishSupport(root, releasePath);
   if (!support.ok) return support;
 

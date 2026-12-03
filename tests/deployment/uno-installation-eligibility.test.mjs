@@ -115,11 +115,12 @@ test("comparison reports the first disagreeing field in a stable order", () => {
 // `8.4` Task 3 — the real writers. `writeCompletion` and `writeRecord` are exported behind the installer's existing CLI-entry guard, so importing
 // this module never executes `main`. These controls exercise the production functions; nothing here re-implements the objects they build.
 // ---------------------------------------------------------------------------
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { statusDirectory, writeCompletion, writeRecord } from "../../scripts/install-release.mjs";
+import { statusDirectory, writeCompletion, writeLauncher, writeRecord } from "../../scripts/install-release.mjs";
 
 import { ADOPTER_PATHS, inspectActiveInstallation } from "../../scripts/uno-installation-eligibility.mjs";
 
@@ -376,3 +377,155 @@ test("status refuses an ineligible active generation rather than reporting it", 
   assert.equal(inspectActiveInstallation(fixture.root).reason, "completion:runtime-missing");
 });
 
+
+
+// ---------------------------------------------------------------------------
+// `7.3` — the actual launcher. The fixture carries the real shared module bytes at the location `establishSupport` expects, the launcher is
+// produced by the real `writeLauncher`, and the synthetic Next executable writes a sentinel. That sentinel belongs to the synthetic runtime only;
+// nothing in production eligibility depends on it.
+// ---------------------------------------------------------------------------
+const ELIGIBILITY_SOURCE = readFileSync(new URL("../../scripts/uno-installation-eligibility.mjs", import.meta.url));
+
+function launcherFixture(t) {
+  const fixture = statusFixture(t);
+
+  // The launcher's support module comes from the release being installed, exactly as `establishSupport` expects in production.
+  mkdirSync(join(fixture.generationPath, "scripts"), { recursive: true });
+  writeFileSync(join(fixture.generationPath, "scripts", "uno-installation-eligibility.mjs"), ELIGIBILITY_SOURCE);
+
+  // The runtime the launcher spawns. It records that it ran and exits cleanly.
+  mkdirSync(join(fixture.generationPath, "node_modules/next/dist/bin"), { recursive: true });
+  writeFileSync(
+    join(fixture.generationPath, "node_modules/next/dist/bin/next"),
+    'require("node:fs").writeFileSync(process.env.UNO_TEST_STARTUP_SENTINEL, "started\\n");\n',
+  );
+
+  const launched = writeLauncher(fixture.root, fixture.generationPath);
+  assert.equal(launched.ok, true, "the fixture's support module is established");
+
+  return {
+    ...fixture,
+    sentinel: join(fixture.root, "startup-executed.txt"),
+    launcherPath: join(fixture.root, "start.mjs"),
+    supportPath: join(fixture.root, "runtime-support", "eligibility-v1.mjs"),
+  };
+}
+
+function invokeLauncher(root, sentinel) {
+  rmSync(sentinel, { force: true });
+  return spawnSync(process.execPath, [join(root, "start.mjs")], {
+    cwd: root,
+    env: { ...process.env, UNO_TEST_STARTUP_SENTINEL: sentinel },
+    encoding: "utf8",
+    timeout: 10_000,
+  });
+}
+
+/** A refusal is a parsed eligibility diagnostic, not merely a nonzero exit. */
+function refusalOf(result) {
+  assert.equal(result.error, undefined, "the launcher itself ran");
+  assert.equal(result.signal, null, "the launcher was not killed");
+  return JSON.parse(result.stderr.trim());
+}
+
+test("the launcher starts an eligible generation", (t) => {
+  const fixture = launcherFixture(t);
+  const result = invokeLauncher(fixture.root, fixture.sentinel);
+
+  assert.equal(result.status, 0);
+  assert.equal(readFileSync(fixture.sentinel, "utf8"), "started\n");
+});
+
+test("the launcher refuses an absent installation record without starting a child", (t) => {
+  const fixture = launcherFixture(t);
+  assert.equal(invokeLauncher(fixture.root, fixture.sentinel).status, 0, "eligible before mutation");
+
+  rmSync(fixture.installationRecordPath);
+  const result = invokeLauncher(fixture.root, fixture.sentinel);
+
+  assert.equal(result.status, 1);
+  assert.equal(refusalOf(result).reason, "installation:record-absent");
+  assert.equal(existsSync(fixture.sentinel), false);
+});
+
+test("the launcher refuses an identity disagreement naming the field", (t) => {
+  const fixture = launcherFixture(t);
+  const record = JSON.parse(readFileSync(fixture.installationRecordPath, "utf8"));
+  record.metadataDigest = "f".repeat(64);
+  writeFileSync(fixture.installationRecordPath, `${JSON.stringify(record, null, 2)}\n`);
+
+  const result = invokeLauncher(fixture.root, fixture.sentinel);
+
+  assert.equal(result.status, 1);
+  const refusal = refusalOf(result);
+  assert.equal(refusal.reason, "completion:identity-mismatch");
+  assert.equal(refusal.detail, "metadataDigest");
+  assert.equal(existsSync(fixture.sentinel), false);
+});
+
+test("the launcher refuses a generation with no Next executable", (t) => {
+  const fixture = launcherFixture(t);
+  rmSync(join(fixture.generationPath, "node_modules/next/dist/bin/next"));
+
+  const result = invokeLauncher(fixture.root, fixture.sentinel);
+
+  assert.equal(result.status, 1);
+  assert.equal(refusalOf(result).reason, "completion:runtime-missing");
+  assert.equal(existsSync(fixture.sentinel), false);
+
+test("an unverified support module is refused before its code is evaluated", (t) => {
+  const fixture = launcherFixture(t);
+  assert.equal(invokeLauncher(fixture.root, fixture.sentinel).status, 0, "eligible before mutation");
+
+  // Syntactically valid, and it would leave proof of evaluation outside the support directory. Appending harmless bytes would prove the hash
+  // mismatch but not the ordering; this proves the digest check runs *before* the module body.
+  const evaluationSentinel = join(fixture.root, "unverified-module-executed.txt");
+  writeFileSync(
+    fixture.supportPath,
+    `import { writeFileSync } from "node:fs";\n\nwriteFileSync(${JSON.stringify(evaluationSentinel)}, "unverified module executed\\n");\n\nexport function inspectActiveInstallation() {\n  return { ok: false, reason: "unexpected" };\n}\n`,
+  );
+
+  const result = invokeLauncher(fixture.root, fixture.sentinel);
+
+  assert.equal(result.status, 1);
+  const refusal = refusalOf(result);
+  assert.equal(refusal.reason, "startup:support-identity-mismatch");
+  assert.equal(refusal.detail, "eligibility-v1.mjs");
+  assert.equal(existsSync(evaluationSentinel), false, "unverified support code never ran");
+  assert.equal(existsSync(fixture.sentinel), false, "no child process was started");
+});
+
+test("a missing support implementation is refused without starting a child", (t) => {
+  const fixture = launcherFixture(t);
+  rmSync(fixture.supportPath);
+
+  const result = invokeLauncher(fixture.root, fixture.sentinel);
+
+  assert.equal(result.status, 1);
+  assert.equal(refusalOf(result).reason, "startup:support-missing");
+  assert.equal(existsSync(fixture.sentinel), false);
+});
+
+test("support is reused when identical and refused when different, without touching the launcher", (t) => {
+  const fixture = launcherFixture(t);
+  const installedBytes = readFileSync(fixture.supportPath);
+  const launcherBytes = readFileSync(fixture.launcherPath);
+
+  // Reuse: the same verified release establishes nothing new.
+  const again = writeLauncher(fixture.root, fixture.generationPath);
+  assert.equal(again.ok, true);
+  assert.ok(readFileSync(fixture.supportPath).equals(installedBytes), "identical support was not rewritten");
+  assert.ok(readFileSync(fixture.launcherPath).equals(launcherBytes), "the launcher is unchanged");
+
+  // A different implementation is refused rather than swapped under a running installation.
+  writeFileSync(fixture.supportPath, "export function inspectActiveInstallation() { return { ok: true }; }\n");
+  const different = readFileSync(fixture.supportPath);
+  const refused = writeLauncher(fixture.root, fixture.generationPath);
+
+  assert.equal(refused.ok, false);
+  assert.equal(refused.reason, "install:support-identity-mismatch");
+  assert.ok(readFileSync(fixture.supportPath).equals(different), "refused establishment left support bytes untouched");
+  assert.ok(readFileSync(fixture.launcherPath).equals(launcherBytes), "refused establishment left the launcher untouched");
+});
+
+});
