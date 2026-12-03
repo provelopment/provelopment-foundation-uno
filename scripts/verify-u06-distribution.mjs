@@ -1835,13 +1835,14 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
     await assertInstallation(report, cleanB, "U06_UPGRADE", derived.digest);
   }
 
+  let generationB1 = null;
   // --- 7C: independent generation verification, A → B → A ---------------------------------------------------------------
   //
   // The same distributed payload must produce two **physically distinct** completed installations, because the adopter's state differs. Before the
   // generation model, this scenario reused one directory: the reactivation adopted into an already completed generation and rewrote its
   // completion record, which is how a rollback candidate could be modified while being adopted into.
   {
-    const generationB1 = installedRecord(cleanB);
+    generationB1 = installedRecord(cleanB);
     report.check(
       "U06_GENERATIONS B1 carries the different payload",
       generationB1.digest === derived.digest && generationB1.digest !== generationA1.digest,
@@ -1995,11 +1996,11 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
     const restored = JSON.parse(readFileSync(join(cleanB, "installation.json"), "utf8"));
     report.check(
       "U06_ROLLBACK the restored installation is the release that was running before the upgrade",
-      String(restored.active ?? "") === activeB,
+      String(restored.active ?? "") === generationB1.active,
       String(restored.active ?? ""),
     );
-    report.check("U06_ROLLBACK the restored identity is the restored release's own", restored.digest === packaged.digest, String(restored.digest));
-    report.check("U06_ROLLBACK the adopter's Page is still there after the rollback", readFileSync(adopterPage, "utf8") === adopterMark);
+    report.check("U06_ROLLBACK the restored identity is the restored release's own", restored.digest === derived.digest, String(restored.digest));
+    report.check("U06_ROLLBACK the adopter's Page is still there after the rollback in the restored generation", readFileSync(join(String(restored.active), "deployment/efs/content/about.en-001.md"), "utf8") === adopterMark);
     report.check(
       "U06_ROLLBACK the restored release is not the build-marker decoy",
       String(restored.active ?? "") !== decoy,
