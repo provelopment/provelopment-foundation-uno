@@ -487,6 +487,51 @@ function adoptInto(releasePath, liveDir, preserved) {
 
 
 /**
+ * Install the shared eligibility implementation at the fixed support location (`7.2`).
+ *
+ * The launcher must decide eligibility with the same code the installer and `status` use. Shipping a second copy as launcher text is what let them
+ * disagree: the generated launcher checked for two marker files while everything else asked a detailed question about identity and runtime.
+ *
+ * Reuse rather than overwrite. An existing byte-identical module is left alone, because the active generation may be executing it right now; a
+ * *different* implementation is refused rather than replaced, since swapping code under a running installation is not a repair.
+ */
+function establishSupport(root, releasePath) {
+  const source = join(releasePath, "scripts", "uno-installation-eligibility.mjs");
+  let sourceInfo;
+  try {
+    sourceInfo = lstatSync(source);
+  } catch {
+    return { ok: false, reason: "install:support-missing" };
+  }
+  if (sourceInfo.isSymbolicLink() || !sourceInfo.isFile()) return { ok: false, reason: "install:support-unconfined" };
+
+  const bytes = readFileSync(source);
+  const digest = createHash("sha256").update(bytes).digest("hex");
+
+  const directory = join(root, "runtime-support");
+  const target = join(directory, "eligibility-v1.mjs");
+
+  if (existsSync(directory)) {
+    const info = lstatSync(directory);
+    if (info.isSymbolicLink() || !info.isDirectory()) return { ok: false, reason: "install:support-unconfined" };
+  } else {
+    mkdirSync(directory, { recursive: true });
+  }
+
+  if (existsSync(target)) {
+    const info = lstatSync(target);
+    if (info.isSymbolicLink() || !info.isFile()) return { ok: false, reason: "install:support-invalid" };
+    const installed = createHash("sha256").update(readFileSync(target)).digest("hex");
+    if (installed !== digest) return { ok: false, reason: "install:support-identity-mismatch" };
+    return { ok: true, digest };
+  }
+
+  writeFileSync(target, bytes);
+  return { ok: true, digest };
+}
+
+
+/**
  * Write the operator launcher.
  *
  * WHY A LAUNCHER AND NOT A LINK. The product refuses a **symlinked source root** on purpose: a confined read whose root is a link could be
@@ -494,32 +539,68 @@ function adoptInto(releasePath, liveDir, preserved) {
  * The installation is a real directory, the active release is a real directory inside it, and the launcher reads the record and starts the
  * server **in that directory**, so `process.cwd()` is always a physical path.
  */
-function writeLauncher(root) {
+function writeLauncher(root, releasePath) {
+  const support = establishSupport(root, releasePath);
+  if (!support.ok) return support;
+
   const body = [
     "#!/usr/bin/env node",
     "/** Foundation Uno — the installation launcher. Starts the active release from its own physical directory. */",
-    'import { existsSync, readFileSync } from "node:fs";',
+    'import { lstatSync, readFileSync, realpathSync } from "node:fs";',
     'import { spawn } from "node:child_process";',
-    "import { dirname, join, resolve } from \"node:path\";",
+    'import { createHash } from "node:crypto";',
+    'import { dirname, isAbsolute, join, relative, sep } from "node:path";',
+    'import { fileURLToPath, pathToFileURL } from "node:url";',
     "",
-    'import { fileURLToPath } from "node:url";',
+    "// The support digest is embedded here, from the verified release bytes. It is deliberately not read from `installation.json`:",
+    "// a digest the launcher fetches from the thing it is checking is not a check.",
+    `const EXPECTED_SUPPORT_DIGEST = "${support.digest}";`,
     "const root = dirname(fileURLToPath(import.meta.url));",
-    "const record = JSON.parse(readFileSync(join(root, \"installation.json\"), \"utf8\"));",
-    "const active = resolve(record.active);",
-    // `8.10`: startup now applies the same structural contract the installer and `status` use. A build directory alone is not startup eligibility:
-    // a generation with no completion record — an interrupted or hand-copied directory — or one still carrying a preparation checkpoint is refused
-    // before any child process exists, so the launcher cannot serve something the rest of the installation does not consider completed.
-    "if (!existsSync(join(active, \".uno-complete\")) || existsSync(join(active, \".uno-preparing\"))) {",
-    "  console.error(JSON.stringify({ ok: false, reason: \"start:generation-not-complete\" }));",
+    "",
+    "function refuse(reason, detail) {",
+    "  console.error(JSON.stringify({ ok: false, reason, ...(detail === undefined ? {} : { detail }) }));",
     "  process.exitCode = 1;",
-    "} else {",
-    "  const args = [join(active, \"node_modules/next/dist/bin/next\"), \"start\", ...process.argv.slice(2)];",
-    "  const child = spawn(process.execPath, args, { cwd: active, stdio: \"inherit\", env: { ...process.env, NODE_ENV: \"production\" } });",
-    "  child.on(\"exit\", (code) => { process.exitCode = code ?? 0; });",
+    "  return undefined;",
+    "}",
+    "",
+    "/** Establish the fixed executable-support boundary before any support code is loaded. */",
+    "function supportHref(expectedDigest) {",
+    '  const directory = join(root, "runtime-support");',
+    '  const file = join(directory, "eligibility-v1.mjs");',
+    "  let directoryInfo;",
+    '  try { directoryInfo = lstatSync(directory); } catch { return refuse("startup:support-missing", "runtime-support"); }',
+    '  if (directoryInfo.isSymbolicLink() || !directoryInfo.isDirectory()) return refuse("startup:support-unconfined", "runtime-support");',
+    "  let fileInfo;",
+    '  try { fileInfo = lstatSync(file); } catch { return refuse("startup:support-missing", "eligibility-v1.mjs"); }',
+    '  if (fileInfo.isSymbolicLink() || !fileInfo.isFile()) return refuse("startup:support-invalid", "eligibility-v1.mjs");',
+    "  // The loaded file must physically live in the support directory, not merely be reachable through it.",
+    "  const physicalDirectory = realpathSync(directory);",
+    "  const physicalFile = realpathSync(file);",
+    "  const inside = relative(physicalDirectory, physicalFile);",
+    '  if (inside === "" || inside.startsWith("..") || isAbsolute(inside) || inside.includes(sep)) return refuse("startup:support-unconfined", "eligibility-v1.mjs");',
+    '  const digest = createHash("sha256").update(readFileSync(physicalFile)).digest("hex");',
+    '  if (digest !== expectedDigest) return refuse("startup:support-identity-mismatch", "eligibility-v1.mjs");',
+    "  return pathToFileURL(physicalFile).href;",
+    "}",
+    "",
+    "const href = supportHref(EXPECTED_SUPPORT_DIGEST);",
+    "",
+    "if (href !== undefined) {",
+    "  const { inspectActiveInstallation } = await import(href);",
+    "  const active = inspectActiveInstallation(root);",
+    "  if (!active.ok) {",
+    "    refuse(active.reason, active.detail);",
+    "  } else {",
+    "    // `active.path` is the generation the shared resolver validated. No other active path is resolved afterwards.",
+    '    const executable = join(active.path, "node_modules", "next", "dist", "bin", "next");',
+    '    const child = spawn(process.execPath, [executable, "start", ...process.argv.slice(2)], { cwd: active.path, stdio: "inherit", env: { ...process.env, NODE_ENV: "production" } });',
+    '    child.on("exit", (code) => { process.exitCode = code ?? 0; });',
+    "  }",
     "}",
     "",
   ];
   writeFileSync(join(root, "start.mjs"), body.join("\n"), "utf8");
+  return { ok: true, digest: support.digest };
 }
 
 /**
@@ -1010,7 +1091,8 @@ export function installRelease({ releaseDir, target, mode = "fresh", expect, cre
   });
   if (!preparedCandidate.ok) return preparedCandidate;
 
-  writeLauncher(root);
+  const launcher = writeLauncher(root, preparedCandidate.path);
+  if (!launcher.ok) return launcher;
   const record = writeRecord(root, preparedCandidate.path, preparedCandidate.completion, preserved, mode, previous);
   // A refused identity is a refused activation: the pointer is untouched, and the operation reports the refusal rather than a record.
   if (record.ok === false) return record;
@@ -1046,7 +1128,8 @@ export function rollbackRelease({ target }) {
     .sort((left, right) => (left.completion.completedAt < right.completion.completedAt ? 1 : -1));
   const previous = candidates[0];
   if (previous === undefined) return { ok: false, reason: "rollback:nothing-to-restore" };
-  writeLauncher(root);
+  const launcher = writeLauncher(root, previous.path);
+  if (!launcher.ok) return launcher;
   const record = writeRecord(
     root,
     previous.path,
