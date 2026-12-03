@@ -693,6 +693,50 @@ test("an unchanged support source establishes and embeds the verified digest", (
   );
 });
 
+// ---------------------------------------------------------------------------
+// `1C` — ordinary activation must carry the digest the verified manifest supplied. A missing or malformed expectation is not permission to skip support
+// establishment; it is a refusal. Each case leaves the installation byte-identical, so the control proves the guard runs *before* anything is mutated.
+// ---------------------------------------------------------------------------
+const invalidSupportDigests = [
+  ["missing", undefined],
+  ["empty", ""],
+  ["short", "abc"],
+  ["invalid characters", "z".repeat(64)],
+];
+
+for (const [name, expectedSupportDigest] of invalidSupportDigests) {
+  test(`ordinary activation refuses a ${name} support digest without touching the installation`, (t) => {
+    const fixture = launcherFixture(t);
+    const candidate = preparedCandidate(fixture.root, DIGEST_B, META_B, ID_B);
+    const before = snapshotActivationState(fixture.root);
+
+    const result = activatePreparedGeneration({
+      root: fixture.root,
+      releasePath: candidate.path,
+      expectedIdentity: {
+        generationId: ID_B,
+        name: FACTS.name,
+        version: FACTS.version,
+        commit: FACTS.commit,
+        digest: DIGEST_B,
+        metadataDigest: META_B,
+      },
+      preserved: [],
+      mode: "upgrade",
+      previous: fixture.generationPath,
+      expectedSupportDigest,
+    });
+
+    assert.equal(result.ok, false, JSON.stringify(result));
+    assert.equal(result.reason, "install:support-identity-missing");
+    assert.equal(result.detail, "scripts/uno-installation-eligibility.mjs");
+
+    // Nothing was established, rewritten or published: the candidate is otherwise eligible, so only the missing expectation can explain the refusal.
+    assert.deepEqual(snapshotActivationState(fixture.root), before);
+  });
+}
+
+
 
   const result = rollbackRelease({ target: fixture.root });
 
