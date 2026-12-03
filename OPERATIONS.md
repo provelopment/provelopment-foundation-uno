@@ -97,8 +97,16 @@ nothing, and every request is served from the files on disk.
   `unlisted` Pages render but are excluded from discovery; `draft` Pages are refused.
 - **Locale identity.** A locale is the authored full tag (`en-001`, `de-DE`). It is never inferred from `Accept-Language`, a cookie
   or an environment value, and a locale that is not authored is refused.
-- **Media.** Every image must be owned by the operator, placed under `deployment/efs/assets/` and recorded in the manifest. A media
-  address that is not owned and declared is refused; there is no fallback image, no remote fetch and no proxy.
+- **Media.** Every image must be owned by the operator and placed in the zone that actually serves it — there are four, and the reader
+  declares them, so there is nothing to infer. **Authored Page media** goes under
+  `deployment/efs/capsule/<entity>/<facet>/<site>/`, where the three trailing segments are the accepted Page's own identity: an asset can
+  never be borrowed from another Entity, facet or Site. **Theme assets** go under `deployment/content/assets/`, **platform** assets under
+  `public/platform/`, and generated output under `public/_uno-generated/` — the last is written by the product and is not operator source.
+  A media address that is not owned and declared is refused; there is no fallback image, no remote fetch and no proxy.
+  **Correction, `IC5.2`.** Earlier revisions of this guide said to place media under `deployment/efs/assets/`. That directory is not a media
+  zone: no reader opens it, and it does not exist in a distribution. Following that instruction put artwork where nothing looks for it, and
+  the request was then refused as unowned. The zone list above is the contract; `deployment/efs/assets/` is retained only as a
+  **preserved** location so that an operator who has already placed files there keeps them across an upgrade. It is not served.
 - **Properties.** `deployment/efs/manifest.json` also holds authored properties. `public` is authorship metadata: marking a property
   public does **not** project it into any Page. A fact you want visitors to see must be authored **as content** — for example a
   `mailto:` action in a `content.actions` section for a contact address.
