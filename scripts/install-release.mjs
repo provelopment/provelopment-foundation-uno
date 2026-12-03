@@ -430,7 +430,7 @@ function run(command, args, cwd) {
  * runtime files are present, and it carries the release's own identity. A directory with a `.next/BUILD_ID` and no completion record is an
  * interrupted preparation, not a release.
  */
-function writeCompletion(releasePath, facts, digest, mode, preserved) {
+function writeCompletion(releasePath, facts, digest, metadataDigest, mode, preserved) {
   const record = {
     record: INSTALL_RECORD_VERSION,
     name: facts.name,
@@ -440,6 +440,9 @@ function writeCompletion(releasePath, facts, digest, mode, preserved) {
     // installation* actually contains after the adopter's state was carried in. They are deliberately different, and a generation whose
     // zones do not match what was adopted is not the generation the operator was promised.
     digest,
+    // `7A`: the metadata identity is carried separately from the payload digest. `RELEASE.json` bytes are not the payload, and a payload that
+    // matches while the publisher's metadata does not is a different release. Absent metadata must not silently compare equal to anything.
+    metadataDigest,
     toolchain: { node: facts.toolchain.node, pnpm: facts.toolchain.pnpm },
     mode,
     preserved,
@@ -464,6 +467,9 @@ export function readCompletion(releasePath) {
     if (typeof record.version !== "string" || !VERSION.test(record.version)) return null;
     if (typeof record.commit !== "string" || !COMMIT.test(record.commit)) return null;
     if (typeof record.digest !== "string" || !DIGEST.test(record.digest)) return null;
+    // `7A`: a completion record that cannot state its metadata identity is not a completed generation this installer can reason about, and a
+    // missing field must never compare equal to a verified one by both being `undefined`.
+    if (typeof record.metadataDigest !== "string" || !DIGEST.test(record.metadataDigest)) return null;
     // `IC5.1`: the prepared-installation identity is part of eligibility. A generation that cannot state what adopter state it contains is
     // not a completed installation, however healthy its build directory looks.
     if (!Array.isArray(record.zones)) return null;
@@ -903,10 +909,24 @@ export function installRelease({ releaseDir, target, mode = "fresh", expect, cre
   // there anything to do?) are different questions, and only this one consults the adopter's current bytes.
   if (previous !== null) {
     const completedBefore = readCompletion(previous);
-    if (completedBefore !== null && completedBefore.digest === verified.digest && completedBefore.commit === verified.facts.commit) {
+    if (completedBefore !== null
+      && completedBefore.digest === verified.digest
+      && completedBefore.commit === verified.facts.commit
+      && completedBefore.metadataDigest === verified.metadataDigest) {
       const current = new Map(zoneState(previous).map((zone) => [zone.path, zone.digest]));
       const recorded = completedBefore.zones ?? [];
-      const unchanged = recorded.length === current.size && recorded.every((zone) => current.get(zone.path) === zone.digest);
+      // Exact membership, not a length comparison: a record that repeats one zone and omits another has the right length and would otherwise pass.
+      const supported = new Set(ADOPTER_PATHS);
+      const seen = new Set();
+      let unchanged = recorded.length === supported.size && current.size === supported.size;
+      for (const zone of recorded) {
+        if (!supported.has(zone.path) || seen.has(zone.path) || current.get(zone.path) !== zone.digest) {
+          unchanged = false;
+          break;
+        }
+        seen.add(zone.path);
+      }
+      if (unchanged && seen.size !== supported.size) unchanged = false;
       if (unchanged) {
         // Nothing is copied, built, rewritten or repointed. The active record is read for the answer, not replaced.
         return {
@@ -1002,7 +1022,7 @@ export function installRelease({ releaseDir, target, mode = "fresh", expect, cre
       rmSync(releasePath, { recursive: true, force: true });
       return { ok: false, reason: "install:release-path-is-a-link" };
     }
-    writeCompletion(releasePath, verified.facts, verified.digest, mode, preserved);
+    writeCompletion(releasePath, verified.facts, verified.digest, verified.metadataDigest, mode, preserved);
     // The generation becomes eligible only now: the checkpoint is cleared after the completion record it guards is on disk.
     rmSync(join(releasePath, PREPARING_FILE), { force: true });
   }
