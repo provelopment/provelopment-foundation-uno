@@ -1406,6 +1406,79 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
       String(recordedZones.get("public/platform")),
     );
 
+    // --- `IC5.2`/`IC6.3`: reconcile recorded zone identities against an independently computed inventory -------------------------
+    //
+    // The previous version of this block asserted that a digest was *present and 64 hex characters long*. That is a shape check, not evidence:
+    // a wrong-but-well-formed digest passed. Here the serialization `zoneDigest` uses is reconstructed from its documented contract —
+    // sorted relative paths, `dir` / `link <target>` / `file <sha256>` records joined by newlines, SHA-256 over the result, `null` for an
+    // absent zone — and computed from an inspection written here, in this file, without importing the production function.
+    const { createHash } = await import("node:crypto");
+    const independentInventory = (root) => {
+      const inspect = (absolute, relativePath) => {
+        const info = lstatSync(absolute);
+        if (info.isSymbolicLink()) return [{ path: relativePath, kind: "link", target: readlinkSync(absolute).replaceAll("\\", "/") }];
+        if (info.isDirectory()) {
+          const entries = [{ path: relativePath, kind: "dir" }];
+          for (const child of readdirSync(absolute).sort()) {
+            entries.push(...inspect(join(absolute, child), relativePath === "." ? child : `${relativePath}/${child}`));
+          }
+          return entries;
+        }
+        return [{ path: relativePath, kind: "file", digest: digestOf(absolute) }];
+      };
+      if (!existsSync(root)) return { present: false, entries: [] };
+      if (lstatSync(root).isFile()) return { present: true, single: true, entries: [{ path: ".", kind: "file", digest: digestOf(root) }] };
+      return { present: true, single: false, entries: inspect(root, ".") };
+    };
+    const independentZoneDigest = (inventory) => {
+      if (!inventory.present) return null;
+      if (inventory.single) return createHash("sha256").update(`file ${inventory.entries[0].digest}`).digest("hex");
+      const records = inventory.entries
+        .filter((entry) => entry.path !== ".")
+        .map((entry) => (entry.kind === "link" ? `${entry.path} link ${entry.target}` : entry.kind === "dir" ? `${entry.path} dir` : `${entry.path} file ${entry.digest}`));
+      return createHash("sha256").update(records.join("\n")).digest("hex");
+    };
+
+    const zonesUnderTest = [
+      "deployment/efs/content", "deployment/efs/capsule", "deployment/efs/assets", "deployment/efs/manifest.json",
+      "deployment/content/assets", "deployment/i18n", "deployment/actions.config.json", "deployment/uno.config.json",
+      "deployment/site.config.json", "public/brand", "public/platform",
+    ];
+    const mismatches = [];
+    for (const zone of zonesUnderTest) {
+      const actual = independentZoneDigest(independentInventory(join(activeAfter, zone)));
+      const recorded = recordedZones.get(zone);
+      if (actual !== recorded) mismatches.push(`${zone}: recorded ${String(recorded)} computed ${String(actual)}`);
+    }
+    report.check(
+      "U06_PRESERVE every recorded zone identity is the independently recomputed identity",
+      mismatches.length === 0,
+      mismatches.join("; "),
+    );
+
+    // A digest that cannot change proves nothing. One byte in one fixture file must move its zone identity.
+    const sensitivityProbe = join(activeAfter, "public/platform/adopter-platform.txt");
+    const beforeProbe = independentZoneDigest(independentInventory(join(activeAfter, "public/platform")));
+    const probeBytes = readFileSync(sensitivityProbe);
+    writeFileSync(sensitivityProbe, Buffer.concat([probeBytes, Buffer.from("x")]));
+    const afterProbe = independentZoneDigest(independentInventory(join(activeAfter, "public/platform")));
+    writeFileSync(sensitivityProbe, probeBytes);
+    report.check(
+      "U06_PRESERVE the zone identity is sensitive to a single changed byte",
+      beforeProbe !== afterProbe && independentZoneDigest(independentInventory(join(activeAfter, "public/platform"))) === beforeProbe,
+      `${beforeProbe} -> ${afterProbe}`,
+    );
+
+    // Absent and empty are different states and must not produce the same identity.
+    const emptyProbe = join(sandbox, "empty-zone-probe");
+    mkdirSync(emptyProbe, { recursive: true });
+    const emptyDigest = independentZoneDigest(independentInventory(emptyProbe));
+    report.check(
+      "U06_PRESERVE an absent zone is distinguishable from an existing empty zone",
+      emptyDigest !== null && emptyDigest !== independentZoneDigest(independentInventory(join(sandbox, "absent-zone-probe"))),
+      `empty ${String(emptyDigest)}`,
+    );
+
     await assertInstallation(report, cleanB, "U06_UPGRADE", derived.digest);
   }
 
