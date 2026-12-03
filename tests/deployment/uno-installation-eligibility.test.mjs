@@ -120,7 +120,7 @@ import { mkdirSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { statusDirectory, writeCompletion, writeLauncher, writeRecord } from "../../scripts/install-release.mjs";
+import { activatePreparedGeneration, statusDirectory, writeCompletion, writeLauncher, writeRecord } from "../../scripts/install-release.mjs";
 
 import { ADOPTER_PATHS, inspectActiveInstallation } from "../../scripts/uno-installation-eligibility.mjs";
 
@@ -528,4 +528,100 @@ test("support is reused when identical and refused when different, without touch
   assert.ok(readFileSync(fixture.launcherPath).equals(launcherBytes), "refused establishment left the launcher untouched");
 });
 
+});
+
+
+// ---------------------------------------------------------------------------
+// `Task 1` — the activation boundary. Both controls go through the real `activatePreparedGeneration`, so refusal ordering and successful
+// publication are proven through the same code path installRelease uses.
+// ---------------------------------------------------------------------------
+function preparedCandidate(root, digest, metaDigest, generationId) {
+  const path = generationDirectory(root, digest, generationId);
+  for (const [relativePath, bytes] of [
+    [".next/BUILD_ID", "fixture-build\n"],
+    ["node_modules/next/package.json", JSON.stringify({ name: "next", type: "commonjs" })],
+    ["node_modules/next/dist/bin/next", `require("node:fs").writeFileSync(process.env.UNO_TEST_STARTUP_SENTINEL, ${JSON.stringify(generationId)});\n`],
+  ]) {
+    mkdirSync(dirname(join(path, relativePath)), { recursive: true });
+    writeFileSync(join(path, relativePath), bytes);
+  }
+  mkdirSync(join(path, "scripts"), { recursive: true });
+  writeFileSync(join(path, "scripts", "uno-installation-eligibility.mjs"), ELIGIBILITY_SOURCE);
+  return { path, completion: writeCompletion(path, FACTS, digest, metaDigest, "upgrade", [], generationId) };
+}
+
+function snapshotActivationState(root) {
+  const support = join(root, "runtime-support");
+  return {
+    record: readFileSync(join(root, "installation.json")),
+    launcher: readFileSync(join(root, "start.mjs")),
+    support: readFileSync(join(support, "eligibility-v1.mjs")),
+    rootEntries: readdirSync(root).sort(),
+    supportEntries: readdirSync(support).sort(),
+  };
+}
+
+test("activation refuses a mismatched expected identity and changes nothing", (t) => {
+  const fixture = launcherFixture(t);
+  const candidate = preparedCandidate(fixture.root, DIGEST_B, META_B, ID_B);
+  const before = snapshotActivationState(fixture.root);
+
+  // The expected metadata digest is supplied independently of the candidate's own record — as it is in production, from the verified release.
+  const result = activatePreparedGeneration({
+    root: fixture.root,
+    releasePath: candidate.path,
+    expectedIdentity: {
+      generationId: ID_B,
+      name: FACTS.name,
+      version: FACTS.version,
+      commit: FACTS.commit,
+      digest: DIGEST_B,
+      metadataDigest: "e".repeat(64),
+    },
+    preserved: [],
+    mode: "upgrade",
+    previous: fixture.generationPath,
+  });
+
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "completion:identity-mismatch");
+  assert.equal(result.detail, "metadataDigest");
+
+  // Refusal happens before the launcher is written and before the pointer moves, so every byte is where it was.
+  assert.deepEqual(snapshotActivationState(fixture.root), before);
+
+  // And the generation that was serving still serves.
+  const launched = invokeLauncher(fixture.root, fixture.sentinel);
+  assert.equal(launched.status, 0);
+  assert.equal(readFileSync(fixture.sentinel, "utf8"), "started\n");
+});
+
+test("activation publishes a candidate whose identity agrees, and it then starts", (t) => {
+  const fixture = launcherFixture(t);
+  const candidate = preparedCandidate(fixture.root, DIGEST_B, META_B, ID_B);
+
+  const result = activatePreparedGeneration({
+    root: fixture.root,
+    releasePath: candidate.path,
+    expectedIdentity: {
+      generationId: ID_B,
+      name: FACTS.name,
+      version: FACTS.version,
+      commit: FACTS.commit,
+      digest: DIGEST_B,
+      metadataDigest: META_B,
+    },
+    preserved: [],
+    mode: "upgrade",
+    previous: fixture.generationPath,
+  });
+
+  assert.equal(result.ok, true);
+  assert.equal(result.record.generationId, ID_B);
+  assert.equal(result.record.previous, fixture.generationPath, "the replaced generation is retained");
+
+  // The candidate's runtime writes its own generation id, so starting it proves *which* generation ran.
+  const launched = invokeLauncher(fixture.root, fixture.sentinel);
+  assert.equal(launched.status, 0);
+  assert.equal(readFileSync(fixture.sentinel, "utf8"), ID_B);
 });

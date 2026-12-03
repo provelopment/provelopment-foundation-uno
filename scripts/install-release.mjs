@@ -487,6 +487,29 @@ function adoptInto(releasePath, liveDir, preserved) {
 
 
 /**
+ * Prove a prepared generation and publish it (`Task 1`).
+ *
+ * This is the one validate-and-publish boundary: inspection first, then launcher/support establishment, then the single atomic record replacement.
+ * Ordering is the whole point — eligibility is decided **before** anything is published or any executable launcher state changes, so a refused
+ * generation leaves the pointer, `start.mjs` and the installed support module exactly as they were.
+ *
+ * The expected identity is supplied by the caller from the verified release and the allocated generation. It is never derived from the completion
+ * being inspected, which would compare a record with itself and always agree.
+ */
+export function activatePreparedGeneration({ root, releasePath, expectedIdentity, preserved, mode, previous }) {
+  const prepared = inspectCompletedGeneration({ installationRoot: root, generationPath: releasePath, expectedIdentity });
+  if (!prepared.ok) return prepared;
+
+  const launcher = writeLauncher(root, prepared.path);
+  if (!launcher.ok) return launcher;
+
+  const record = writeRecord(root, prepared.path, prepared.completion, preserved, mode, previous);
+  if (record.ok === false) return record;
+
+  return { ok: true, path: prepared.path, completion: prepared.completion, record };
+}
+
+/**
  * Install the shared eligibility implementation at the fixed support location (`7.2`).
  *
  * The launcher must decide eligibility with the same code the installer and `status` use. Shipping a second copy as launcher text is what let them
@@ -1072,14 +1095,10 @@ export function installRelease({ releaseDir, target, mode = "fresh", expect, cre
     rmSync(join(releasePath, PREPARING_FILE), { force: true });
   }
 
-  // Activation is last, and eligibility is established **before** anything is published or any executable launcher state changes, so a refused
-  // generation leaves both the pointer and `start.mjs` exactly as they were.
-  //
-  // The expected identity is built from the verified release and the allocated generation — never from the completion being inspected, which would
-  // make the check agree with whatever it was handed.
-  const preparedCandidate = inspectCompletedGeneration({
-    installationRoot: root,
-    generationPath: releasePath,
+  // Activation is last. `activatePreparedGeneration` decides eligibility before it publishes anything or touches executable launcher state.
+  const activated = activatePreparedGeneration({
+    root,
+    releasePath,
     expectedIdentity: {
       generationId: generation.generationId,
       name: verified.facts.name,
@@ -1088,14 +1107,12 @@ export function installRelease({ releaseDir, target, mode = "fresh", expect, cre
       digest: verified.digest,
       metadataDigest: verified.metadataDigest,
     },
+    preserved,
+    mode,
+    previous,
   });
-  if (!preparedCandidate.ok) return preparedCandidate;
-
-  const launcher = writeLauncher(root, preparedCandidate.path);
-  if (!launcher.ok) return launcher;
-  const record = writeRecord(root, preparedCandidate.path, preparedCandidate.completion, preserved, mode, previous);
-  // A refused identity is a refused activation: the pointer is untouched, and the operation reports the refusal rather than a record.
-  if (record.ok === false) return record;
+  if (!activated.ok) return activated;
+  const record = activated.record;
   return {
     ok: true,
     digest: verified.digest,
