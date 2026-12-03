@@ -121,9 +121,9 @@ import { mkdirSync, existsSync, mkdtempSync, readFileSync, readdirSync, renameSy
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { activatePreparedGeneration, rollbackRelease, statusDirectory, writeCompletion, writeLauncher, writeRecord } from "../../scripts/install-release.mjs";
+import { activatePreparedGeneration, reclaimInterruptedGenerations, rollbackRelease, statusDirectory, writeCompletion, writeLauncher, writeRecord } from "../../scripts/install-release.mjs";
 
-import { ADOPTER_PATHS, inspectActiveInstallation } from "../../scripts/uno-installation-eligibility.mjs";
+import { ADOPTER_PATHS, PREPARING_FILE, inspectActiveInstallation, inspectInstallTarget } from "../../scripts/uno-installation-eligibility.mjs";
 
 const FACTS = {
   name: "provelopment-foundation-uno",
@@ -241,28 +241,12 @@ test("an invalid identity is refused without touching the active record or the d
 
 // ---------------------------------------------------------------------------
 // `Task 6` — the shared active resolver, exercised through the real writers. One fixture, table-driven mutations: every negative control first
-// proves the fixture was eligible, so a refusal cannot be an artefact of a broken setup.
+// proves the fixture was eligible, so a refusal cannot be an artefact of a broken setup. The fixture itself is `statusFixture` below, which is
+// the same construction at module scope; there is one way to build an eligible installation in this suite, not two.
 // ---------------------------------------------------------------------------
-function writeFixtureFile(root, relativePath, bytes) {
-  const path = join(root, relativePath);
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, bytes);
-  return path;
-}
-
-function createEligibleFixture(t) {
-  const root = temporaryInstallation(t);
-  const generationPath = generationDirectory(root, DIGEST_A, ID_A);
-  writeFixtureFile(generationPath, ".next/BUILD_ID", "fixture-build\n");
-  writeFixtureFile(generationPath, "node_modules/next/package.json", JSON.stringify({ name: "next", type: "commonjs" }));
-  writeFixtureFile(generationPath, "node_modules/next/dist/bin/next", "process.exitCode = 0;\n");
-  const completion = writeCompletion(generationPath, FACTS, DIGEST_A, META_A, "fresh", [], ID_A);
-  writeRecord(root, generationPath, completion, [], "fresh", null);
-  return { root, generationPath, completion, installationRecordPath: join(root, "installation.json") };
-}
 
 test("the active resolver accepts a genuinely eligible installation", (t) => {
-  const fixture = createEligibleFixture(t);
+  const fixture = statusFixture(t);
   const result = inspectActiveInstallation(fixture.root);
 
   assert.equal(result.ok, true);
@@ -271,7 +255,7 @@ test("the active resolver accepts a genuinely eligible installation", (t) => {
 });
 
 test("the active resolver names an absent installation record", (t) => {
-  const fixture = createEligibleFixture(t);
+  const fixture = statusFixture(t);
   rmSync(fixture.installationRecordPath);
 
   const result = inspectActiveInstallation(fixture.root);
@@ -282,7 +266,7 @@ test("the active resolver names an absent installation record", (t) => {
 });
 
 test("the active resolver names a malformed installation record", (t) => {
-  const fixture = createEligibleFixture(t);
+  const fixture = statusFixture(t);
   writeFileSync(fixture.installationRecordPath, "{ not json");
 
   const result = inspectActiveInstallation(fixture.root);
@@ -292,7 +276,7 @@ test("the active resolver names a malformed installation record", (t) => {
 });
 
 test("active-record metadata disagreement is an identity refusal naming the field", (t) => {
-  const fixture = createEligibleFixture(t);
+  const fixture = statusFixture(t);
   assert.equal(inspectActiveInstallation(fixture.root).ok, true);
 
   const record = JSON.parse(readFileSync(fixture.installationRecordPath, "utf8"));
@@ -309,7 +293,7 @@ test("active-record metadata disagreement is an identity refusal naming the fiel
 });
 
 test("a missing Next executable is a runtime refusal, not a marker check", (t) => {
-  const fixture = createEligibleFixture(t);
+  const fixture = statusFixture(t);
   assert.equal(inspectActiveInstallation(fixture.root).ok, true);
 
   rmSync(join(fixture.generationPath, "node_modules/next/dist/bin/next"));
@@ -950,3 +934,174 @@ test("rollback orders equal timestamps by generation id, not by directory order"
   assert.equal(launched.status, 0);
   assert.equal(readFileSync(fixture.sentinel, "utf8"), ID_B);
 });
+
+/** One generation directory carrying only a preparation checkpoint — the shape an interrupted `install` leaves behind. */
+function abandonedGeneration(releasesRoot, { digest, id }) {
+  const path = join(releasesRoot, `${FACTS.name}-${FACTS.version}-${digest.slice(0, 12)}-${id}`);
+  mkdirSync(path, { recursive: true });
+  writeFileSync(
+    join(path, PREPARING_FILE),
+    `${JSON.stringify({ record: 1, generationId: id, name: FACTS.name, version: FACTS.version, commit: FACTS.commit, digest, mode: "upgrade", startedAt: "2026-01-01T00:00:00.000Z" }, null, 2)}\n`,
+  );
+  return path;
+}
+
+// ---------------------------------------------------------------------------
+// `IC5.5` — preparation authority. `activeRelease` answers `null` for four unrelated states, and preparation used to read that `null` as
+// "empty target". These controls pin the three-valued answer so a damaged installation cannot be silently repointed, and so a genuine fresh
+// target is still preparable without any ceremony.
+// ---------------------------------------------------------------------------
+test("preparation accepts a target that does not exist yet", (t) => {
+  const parent = mkdtempSync(join(tmpdir(), "uno-prepare-"));
+  t.after(() => rmSync(parent, { recursive: true, force: true }));
+
+  const result = inspectInstallTarget(join(parent, "not-created-yet"));
+
+  assert.equal(result.ok, true);
+  assert.equal(result.fresh, true);
+  assert.equal(result.previous, null);
+});
+
+test("preparation accepts an empty target and reports nothing to replace", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "uno-prepare-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+
+  const result = inspectInstallTarget(root);
+
+  assert.equal(result.ok, true);
+  assert.equal(result.fresh, true);
+  assert.equal(result.previous, null);
+});
+
+test("preparation names a malformed record instead of treating it as an empty target", (t) => {
+  const fixture = statusFixture(t);
+  assert.equal(inspectInstallTarget(fixture.root).fresh, false, "the fixture starts installed");
+
+  writeFileSync(fixture.installationRecordPath, "{ not json");
+
+  const result = inspectInstallTarget(fixture.root);
+
+  assert.equal(result.ok, false, "damaged state is refused, never prepared over");
+  assert.equal(result.reason, "installation:record-malformed");
+});
+
+test("preparation refuses a record whose active generation cannot start", (t) => {
+  const fixture = statusFixture(t);
+  rmSync(join(fixture.generationPath, "node_modules/next/dist/bin/next"));
+
+  const result = inspectInstallTarget(fixture.root);
+
+  assert.equal(result.ok, false);
+  // The generation is named, so the operator learns which layer failed rather than being told "not installed".
+  assert.equal(result.reason, "installation:active-ineligible");
+  assert.equal(result.detail, "node_modules/next/dist/bin/next");
+});
+
+test("preparation refuses a lost record while a completed generation is present", (t) => {
+  const fixture = statusFixture(t);
+  rmSync(fixture.installationRecordPath);
+
+  const result = inspectInstallTarget(fixture.root);
+
+  assert.equal(result.ok, false, "a finished installation with no pointer is not a fresh target");
+  assert.equal(result.reason, "installation:record-absent-but-completed");
+  assert.equal(result.detail, fixture.generationPath);
+});
+
+test("preparation accepts a target holding only an abandoned preparation", (t) => {
+  const root = temporaryInstallation(t);
+  abandonedGeneration(join(root, "releases"), { digest: DIGEST_B, id: ID_B });
+
+  const result = inspectInstallTarget(root);
+
+  // An interrupted first install never wrote a record and never completed, so there is nothing to lose by preparing again; reclamation then
+  // removes the abandoned directory under its own narrow rules.
+  assert.equal(result.ok, true);
+  assert.equal(result.fresh, true);
+});
+
+test("preparation returns the eligible active generation as the predecessor", (t) => {
+  const fixture = statusFixture(t);
+
+  const result = inspectInstallTarget(fixture.root);
+
+  assert.equal(result.ok, true);
+  assert.equal(result.fresh, false);
+  assert.equal(result.previous, fixture.generationPath);
+  assert.equal(result.completion.generationId, ID_A);
+});
+
+test("an adopter edit changes sameness, never eligibility", (t) => {
+  const fixture = statusFixture(t);
+  mkdirSync(join(fixture.generationPath, "deployment/i18n"), { recursive: true });
+  writeFileSync(join(fixture.generationPath, "deployment/i18n/en-001.json"), "{}\n");
+
+  const before = inspectActiveInstallation(fixture.root);
+  writeFileSync(join(fixture.generationPath, "deployment/i18n/en-001.json"), JSON.stringify({ edited: true }));
+
+  const after = inspectActiveInstallation(fixture.root);
+
+
+// ---------------------------------------------------------------------------
+// `7.2`/`2.4` — reclamation. Its whole safety story is that it deletes almost nothing: `abandonedGeneration` builds the shapes it must
+// distinguish, and every "kept" case is proved by the directory still being there rather than by its absence from a list.
+// ---------------------------------------------------------------------------
+test("reclamation removes a confined, non-active, unfinished generation whose checkpoint names it", (t) => {
+  const root = temporaryInstallation(t);
+  const releasesRoot = join(root, "releases");
+  const abandoned = abandonedGeneration(releasesRoot, { digest: DIGEST_B, id: ID_B });
+
+  const result = reclaimInterruptedGenerations(releasesRoot, null);
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.reclaimed, [abandoned]);
+  assert.equal(existsSync(abandoned), false);
+});
+
+test("reclamation keeps the active generation, a completed one, a disagreeing name and an unreadable checkpoint", (t) => {
+  const root = temporaryInstallation(t);
+  const releasesRoot = join(root, "releases");
+
+  const active = abandonedGeneration(releasesRoot, { digest: DIGEST_A, id: ID_A });
+  const completed = preparedCandidate(root, DIGEST_B, META_B, ID_B).path;
+  // A checkpoint whose directory name does not describe the same generation: the directory is not proven abandoned, so it stays.
+  const disagreeing = abandonedGeneration(releasesRoot, { digest: "d".repeat(64), id: "cccccccc-bbbb-4ccc-8ddd-eeeeeeeeeeee" });
+  writeFileSync(
+    join(disagreeing, PREPARING_FILE),
+    `${JSON.stringify({ record: 1, generationId: "dddddddd-bbbb-4ccc-8ddd-eeeeeeeeeeee", name: FACTS.name, version: FACTS.version, digest: "d".repeat(64) })}\n`,
+  );
+  const unreadable = abandonedGeneration(releasesRoot, { digest: "e".repeat(64), id: "eeeeeeee-bbbb-4ccc-8ddd-eeeeeeeeeeee" });
+  writeFileSync(join(unreadable, PREPARING_FILE), "{ not json");
+
+  const result = reclaimInterruptedGenerations(releasesRoot, active);
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.reclaimed, []);
+  for (const kept of [active, completed, disagreeing, unreadable]) {
+    assert.equal(existsSync(kept), true, `${kept} was not deleted`);
+  }
+});
+
+test("reclamation refuses rather than deleting when a candidate is reached through a link", (t) => {
+  const root = temporaryInstallation(t);
+  const releasesRoot = join(root, "releases");
+  const outside = mkdtempSync(join(tmpdir(), "uno-outside-"));
+  t.after(() => rmSync(outside, { recursive: true, force: true }));
+  const linked = join(releasesRoot, `${FACTS.name}-${FACTS.version}-${DIGEST_A.slice(0, 12)}-${ID_A}`);
+  symlinkSync(outside, linked, "junction");
+  writeFileSync(join(outside, PREPARING_FILE), JSON.stringify({ record: 1, generationId: ID_A }));
+
+  const result = reclaimInterruptedGenerations(releasesRoot, null);
+
+  assert.equal(result.ok, false);
+  assert.match(String(result.reason), /^install:reclaim-(candidate|unconfined)/u);
+  // Nothing was removed: the refusal is the outcome, not a partial deletion followed by an error.
+  assert.equal(existsSync(join(outside, PREPARING_FILE)), true);
+});
+
+  // The operator's own bytes are theirs to change; they are not a statement about whether the generation can start.
+  assert.equal(before.ok, true);
+  assert.equal(after.ok, true);
+  assert.equal(inspectInstallTarget(fixture.root).previous, fixture.generationPath);
+});
+

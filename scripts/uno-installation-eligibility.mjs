@@ -8,7 +8,7 @@
  * It depends on Node built-ins alone. It must never import the installer, read the source checkout, or require Next or pnpm to *exist in order to
  * decide* — it inspects what is there and answers. It performs no mutation, so asking "is this eligible?" can never change the answer.
  */
-import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 /**
@@ -364,6 +364,72 @@ export function readValidatedInstallationRecord(installationRoot) {
   }
 
   return { ok: true, record };
+}
+
+/**
+ * May this target be prepared as a fresh installation, and what is it replacing?
+ *
+ * WHY THIS EXISTS. `activeRelease` answers `null` for four different situations, and preparation treated all four as "empty target": an
+ * installation that was never installed, an installation whose record is damaged, an installation whose record names a generation that cannot
+ * start, and an installation that finished but lost its record. Only the first is a fresh target. Preparing the others is a **silent repair** —
+ * the new record would repoint the installation without the predecessor's adopter state, so the operator's Pages and dictionaries would be
+ * discarded by a command that reported success.
+ *
+ * The answer is therefore three-valued, and it is derived from what is physically present rather than from the absence of a pointer:
+ *
+ *   · `fresh: true`  — nothing completed lives here. A never-installed target, an empty directory, or a target holding only generations that
+ *                      an interrupted preparation abandoned (which reclamation may remove under its own narrow rules).
+ *   · `fresh: false` — a validated record names an eligible active generation, which becomes the predecessor the upgrade adopts from.
+ *   · refusal        — damaged state. It is named, not repaired: ineligibility is never deletion authority and never preparation authority.
+ *
+ * Read-only, like every other inspector in this file.
+ */
+export function inspectInstallTarget(installationRoot) {
+  if (typeof installationRoot !== "string" || installationRoot.length === 0) return refuse("installation:root-required");
+
+  let info;
+  try {
+    info = lstatSync(installationRoot);
+  } catch (error) {
+    // A target that does not exist yet is the ordinary fresh case: `install` creates it.
+    return error.code === "ENOENT" ? { ok: true, fresh: true, previous: null } : refuse("installation:root-unreadable", installationRoot);
+  }
+  if (info.isSymbolicLink() || !info.isDirectory()) return refuse("installation:root-invalid", installationRoot);
+
+  const installed = readValidatedInstallationRecord(installationRoot);
+  if (installed.ok) {
+    const active = inspectCompletedGeneration({
+      installationRoot,
+      generationPath: installed.record.active,
+      expectedIdentity: installed.record,
+    });
+    // A record pointing at something that cannot start is damaged state. Installing over it would repoint the installation and leave the
+    // operator's adopter content behind in a generation nothing will ever adopt from again.
+    if (!active.ok) return refuse("installation:active-ineligible", active.detail ?? active.reason);
+    return { ok: true, fresh: false, previous: active.path, record: installed.record, completion: active.completion };
+  }
+
+  // Every failure other than genuine absence is damage, and damage is refused rather than replaced.
+  if (installed.reason !== "installation:record-absent") return installed;
+
+  // Record absent. That is only a fresh target when nothing here has ever completed: a completed generation with no pointer is a lost
+  // record, and the only honest answer is to tell the operator to restore it.
+  let entries = [];
+  try {
+    entries = readdirSync(join(installationRoot, "releases"), { withFileTypes: true });
+  } catch {
+    // No releases root, or an unreadable one: there is nothing completed to contradict a fresh preparation.
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const candidate = inspectCompletedGeneration({
+      installationRoot,
+      generationPath: join(installationRoot, "releases", entry.name),
+    });
+    if (candidate.ok) return refuse("installation:record-absent-but-completed", candidate.path);
+  }
+
+  return { ok: true, fresh: true, previous: null };
 }
 
 /**

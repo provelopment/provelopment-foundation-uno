@@ -219,6 +219,40 @@ Rollback points `installation.json` back at the most recent other **complete** r
 its digest, version and commit — and leaves the replaced release in place for inspection. A directory left behind by an interrupted
 preparation is never a rollback candidate.
 
+Running `install` again with the same release when nothing under the adopter-owned zones has changed is an exact **no-op**: the active record
+is read for the answer and left in place, and no directory, dependency or build is touched. Change one authored Page and the same command
+prepares a new generation instead, because *the same payload* and *nothing to do* are different questions.
+
+Prepare a generation only on a target you know is yours. An installation whose record is malformed, whose active generation cannot start, or
+whose record has been lost while a completed generation remains is **refused** rather than prepared over
+(`installation:record-malformed`, `installation:active-ineligible`, `installation:record-absent-but-completed`); see section 7.
+
+### The launcher and the support it runs (`IC5.4`)
+
+An installation is three things: `installation.json` (what is serving), `start.mjs` (how it starts) and
+`runtime-support/eligibility-v1.mjs` (the shared eligibility implementation the launcher loads). The launcher embeds the SHA-256 of that support
+file and checks it before the module is imported, refusing `startup:support-identity-mismatch` if it differs. A digest read from the file being
+checked would not be a check, so the anchor lives in the launcher text.
+
+Install and upgrade **reuse or refuse** the installed support. A byte-identical module is left exactly as it is, because the active generation
+may be executing it; a *different* module is refused (`install:support-identity-mismatch`) rather than replaced, because swapping code under a
+running installation is not a repair. The digest compared against is the one the verified manifest carries — never one recomputed from the file
+being installed, which would make the check agree with whatever was substituted.
+
+Rollback keeps the established launcher and support. Before it republishes the record it proves the retained launcher is exactly what this
+release's template renders, that it embeds one well-formed digest, and that the retained support hashes to it. A rollback onto missing, linked
+or disagreeing support is refused (`install:launcher-missing`, `install:launcher-unconfined`, `install:launcher-identity-mismatch`,
+`install:support-*`): repointing an installation at infrastructure that will refuse to start is not a rollback.
+
+**One installation, one maintenance window.** Install, upgrade, rollback and reclamation are not safe concurrently against one installation,
+and they do not take a lock — the supported precondition is an operator who runs one at a time. Before retrying an interrupted install, confirm
+the previous installer and any process it started (a `pnpm install`, a `next build`) have actually stopped; a preparation marker is not proof
+either way.
+
+**What the support boundary claims, and what it does not.** It proves the module bytes are the ones the launcher was built to trust, and that
+the module physically lives inside `runtime-support/` rather than behind a link. It does not defend against a process that can rewrite both the
+launcher and the support while the installation runs, and it is no substitute for filesystem permissions on the installation directory.
+
 ## 6. Integrity verification
 
 Every release carries `MANIFEST.sha256` (one line per file) and `RELEASE.json` (record version, exact source commit, name, version, the
@@ -245,6 +279,18 @@ name (`install:unexpected-file:<path>`), an unsafe manifest path (`install:manif
 identity field (`install:facts-*`) or a digest that disagrees with `RELEASE.json` (`install:digest-mismatch`) **before it writes
 anything**.
 
+**Two identities, two questions.** The **payload** identity is what `verify` answers: `MANIFEST.sha256` over the distributed files, with
+`RELEASE.json` naming the source commit, version, toolchain floors and tree digest. The **installed** identity is what `status` answers: the
+completion record inside the active generation, reached through `installation.json`, naming that generation's own id, digest, commit and
+metadata digest together with the adopter zones it was prepared with. They describe different objects — an installed generation deliberately
+carries no `MANIFEST.sha256`, and after a build it contains `node_modules` and `.next`, which no payload manifest names — so asking `verify`
+about an installed release can only ever answer `install:manifest-missing`.
+
+Each generation is named `<name>-<version>-<digest-prefix>-<generationId>`, and is eligible only when it carries a completion record whose six
+identity fields are internally valid and agree with the record that points at it, and when the runtime the launcher executes
+(`node_modules/next/package.json`, `node_modules/next/dist/bin/next` and a non-empty `.next/BUILD_ID`) is present and physically confined to the
+generation. `status` reports that installed identity and the zones; a refusal names the layer that failed instead of saying "not installed".
+
 ### Hosting platform packaging
 
 A hosting platform bundles each server route separately. If a route reads the declarations at request time — this product's routes do —
@@ -269,8 +315,16 @@ indexed.
 
 ## 7. Failure recovery
 
-- **A refused or interrupted install.** `installation.json` is not rewritten until the release has built successfully, so the running
-  installation keeps running. A partial release directory is discarded or rebuilt by the next install; a complete release is reused.
+- **A refused or interrupted install.** `installation.json` is not rewritten until the release has built and proved itself, so the running
+  installation keeps running. Every transaction prepares a **new** physical generation; the next install reclaims a generation left behind by an
+  interrupted preparation only when its checkpoint names that very directory, it carries no completion record, and it is not the active one.
+  Everything else — a completed release, the active release, a directory whose checkpoint disagrees with its own name, an unreadable checkpoint —
+  is left exactly where it is.
+- **An install into a damaged or unrecorded installation.** It is refused rather than repaired: `installation:record-malformed`,
+  `installation:record-invalid`, `installation:active-ineligible` and `installation:record-absent-but-completed` all mean *restore the record or
+  choose another directory*. Preparing a generation over state nobody has proved would repoint the installation and leave your authored Pages
+  behind in a generation nothing will adopt from again. A target that merely holds the remains of an interrupted first attempt is still a fresh
+  target and is accepted.
 - **A failed upgrade.** Re-run the install, or roll back (section 5).
 - **Every Site address answers `404` while `/` answers `200`.** Ask `/api/uno-health` first. `serving:authority-unavailable` means the
   declarations were not readable (check that `deployment/` shipped and that the path holds no symlink); `serving:deploy-origin-invalid`

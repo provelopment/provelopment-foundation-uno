@@ -868,6 +868,7 @@ import {
   generationDirectoryName,
   inspectActiveInstallation,
   inspectCompletedGeneration,
+  inspectInstallTarget,
   projectGenerationIdentity,
   readCompletion,
 } from "./uno-installation-eligibility.mjs";
@@ -990,8 +991,11 @@ function preparedIssue(releasePath) {
  * This runs under the supported exclusive-maintenance precondition: installation, upgrade, rollback and reclamation never operate concurrently
  * against one installation, and the operator ensures a previous interrupted installer and its owned subprocesses have stopped before retrying.
  * A marker is not proof of termination, which is why the gate demonstrates termination rather than inferring it.
+ *
+ * Exported so the focused suite can drive it against real directories instead of asserting its rules from the outside; the distribution gate
+ * reaches it through `install` on an interrupted installation.
  */
-function reclaimInterruptedGenerations(releasesRoot, activePath) {
+export function reclaimInterruptedGenerations(releasesRoot, activePath) {
   let entries;
   try {
     entries = readdirSync(releasesRoot, { withFileTypes: true });
@@ -1053,7 +1057,13 @@ export function installRelease({ releaseDir, target, mode = "fresh", expect, cre
   }
 
   const releasesRoot = join(root, "releases");
-  const previous = activeRelease(root);
+  // `IC5.5`: preparation authority is decided by what is physically present, not by a nullable pointer. `activeRelease` collapses "never
+  // installed", "damaged record", "the active generation cannot start" and "it completed but the record is gone" into one `null`, and treating
+  // that `null` as an empty target is how an install becomes a silent repair: the new record repoints the installation and the adopter's Pages
+  // stay behind in a generation nothing will adopt from again. Only genuine absence may be prepared over, and it is named as such.
+  const preparation = inspectInstallTarget(root);
+  if (!preparation.ok) return preparation;
+  const previous = preparation.previous;
   // `IC5.3`/`7.3`: an unchanged same-active operation is a genuine no-op.
   //
   // Not "the payload digest matches the one we already have" — that would call a same-release reactivation with *changed adopter state* a no-op and
@@ -1093,7 +1103,8 @@ export function installRelease({ releaseDir, target, mode = "fresh", expect, cre
           previous: null,
           target: root,
           preserved: completedBefore.preserved ?? [],
-          record: JSON.parse(readFileSync(join(root, "installation.json"), "utf8")),
+          // The record this transaction read, not a second parse of the same file: two readers of one file is how they disagree.
+          record: preparation.record,
         };
       }
     }
