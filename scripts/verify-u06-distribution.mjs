@@ -184,7 +184,85 @@ async function startInstalled(target) {
   }
 }
 
-/** One request with an explicit authority, so the Site decision sees the declared host rather than the bind address. */
+/**
+ * One request whose bytes are preserved (`IC5.2`/`6.4`).
+ *
+ * `request()` decodes chunks to strings, which is right for HTML and useless for proving that the PNG an operator placed in a zone is the PNG
+ * being served: a lossy decode would let different bytes compare equal. This returns a Buffer, and a network failure is a named result rather
+ * than an exception, so a failed request can never be mistaken for a 404 that satisfies a deletion assertion.
+ */
+function requestBytes(port, pathname, host) {
+  return new Promise((done) => {
+    let settled = false;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      done(result);
+    };
+    const fail = (reason) => finish({ status: 0, headers: {}, bytes: Buffer.alloc(0), error: String(reason) });
+    const call = httpRequest({ host: HOST, port, path: pathname, method: "GET", headers: { host, accept: "*/*" } }, (response) => {
+      const chunks = [];
+      response.on("data", (chunk) => chunks.push(Buffer.from(chunk)));
+      response.on("error", (error) => fail(error.message));
+      response.on("aborted", () => fail("Incomplete HTTP response"));
+      response.on("end", () => {
+        if (!response.complete) return fail("Incomplete HTTP response");
+        finish({ status: response.statusCode ?? 0, headers: response.headers, bytes: Buffer.concat(chunks), error: null });
+      });
+    });
+    call.on("error", (error) => fail(error.message));
+    call.setTimeout(15_000, () => {
+      call.destroy();
+      fail("HTTP timeout");
+    });
+    call.end();
+  });
+}
+
+/**
+ * The `<img>` elements inside `<main>`, as `{ src, alt }`.
+ *
+ * A fixture-specific extractor rather than a general parser: the controlled fixture emits double-quoted attributes and simple ASCII alt text, and
+ * the alternative is a new dependency for one regex. Only `<main>` is read so a shell-level logo cannot be mistaken for an authored occurrence.
+ */
+function fixtureImageAttributes(html) {
+  const main = html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/iu);
+  if (!main) return [];
+  return [...main[1].matchAll(/<img\b[^>]*>/giu)]
+    .map(([tag]) => Object.fromEntries([...tag.matchAll(/\b(src|alt)\s*=\s*"([^"]*)"/giu)].map((match) => [match[1].toLowerCase(), match[2]])))
+    .filter((image) => typeof image.src === "string" && typeof image.alt === "string");
+}
+
+/**
+ * Prove the three declared media zones over real HTTP, by occurrence, not by guessed filename.
+ *
+ * The media route addresses an occurrence of an image within a Page, so `/uno-media/.../adopter-page.png` is not a contract and asserting it
+ * would be asserting something the product never promised. Each expected image is identified by its authored alt text, required to occur exactly
+ * once, required to carry a distinct locator, and then fetched and compared byte for byte.
+ */
+async function assertAdopterMedia(report, port, host, html, expectedMedia, label) {
+  const images = fixtureImageAttributes(html);
+  const usedLocators = new Set();
+  for (const expected of expectedMedia) {
+    const matches = images.filter((image) => image.alt === expected.alt);
+    report.check(`${label} ${expected.zone} media has exactly one rendered occurrence`, matches.length === 1, JSON.stringify(matches));
+    if (matches.length !== 1) continue;
+    const src = matches[0].src;
+    const owned = src.startsWith("/uno-media/") && !src.includes("?") && !src.includes("#");
+    report.check(`${label} ${expected.zone} media is addressed by an owned-media locator`, owned, src);
+    if (!owned) continue;
+    report.check(`${label} ${expected.zone} media has a locator of its own`, !usedLocators.has(src), src);
+    usedLocators.add(src);
+    const served = await requestBytes(port, src, host);
+    report.check(
+      `${label} ${expected.zone} media serves the adopter's exact bytes`,
+      served.status === 200 && served.headers["content-type"] === "image/png" && served.bytes.equals(expected.bytes),
+      JSON.stringify({ locator: src, status: served.status, mime: served.headers["content-type"], expected: expected.bytes.length, actual: served.bytes.length, error: served.error }),
+    );
+  }
+}
+
+
 function request(port, pathname, host) {
   return new Promise((done) => {
     const call = httpRequest(
@@ -1336,6 +1414,16 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
     // A changed canonical origin is observable: canonical, sitemap and Host-based selection all derive from it.
     adopterConfig.base.canonical = "https://uno-adopter.example";
     writeJson(adopterConfigPath, adopterConfig);
+
+    // `6.4.7`: two more supported inputs whose consumption is visible in rendered output rather than only in JSON equality.
+    const adopterDictionaryPath = join(activeB, "deployment/i18n/en-001.json");
+    const adopterDictionary = readJson(adopterDictionaryPath);
+    adopterDictionary["footer.nav"] = "Adopter footer navigation";
+    writeJson(adopterDictionaryPath, adopterDictionary);
+    const adopterActionsPath = join(activeB, "deployment/actions.config.json");
+    const adopterActions = readJson(adopterActionsPath);
+    if (adopterActions.booking) adopterActions.booking.url = "https://booking.example.com/adopter-verification";
+    writeJson(adopterActionsPath, adopterActions);
   }
 
 
@@ -1576,6 +1664,64 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
     report.check("U06_ADOPTER the changed reading column and description survive", afterPresentation.sites[0]?.layout === "wide"
       && afterPresentation.sites[0]?.seo?.descriptions?.["en-001"] === "U06_ADOPTER_PRESENTATION_MARKER");
     report.check("U06_ADOPTER the selected branding artwork survives", afterPresentation.sites[0]?.branding?.header?.path === "adopter-kept.svg");
+
+    // --- `6.4`: what the installation actually serves, through the real launcher ---------------------------------------------------
+    //
+    // One session, reused for the upgraded state here and available to the recovered and rolled-back states later. Nothing is asserted from JSON
+    // that could be asserted from a rendered response, because a file surviving on disk is not proof that the product consumes it.
+    const servedAdopter = await startInstalled(cleanB);
+    try {
+      const { port, base } = servedAdopter;
+      const adopterServed = await request(port, "/en-001/adopter", base.host);
+      report.check("U06_SERVED the added adopter Page is served", adopterServed.status === 200, String(adopterServed.status));
+      report.check("U06_SERVED the added Page serves its authored marker", adopterServed.body.includes("U06_ADOPTER_PAGE_MARKER"));
+      report.check(
+        "U06_SERVED the added Page declares its own canonical address",
+        adopterServed.body.includes(`rel="canonical" href="${base.canonical}/en-001/adopter"`),
+        `${base.canonical}/en-001/adopter`,
+      );
+      report.check("U06_SERVED the added Page declares the authored full locale", /<html[^>]*lang="en-001"/u.test(adopterServed.body));
+      report.check("U06_SERVED the adopter footer dictionary is consumed", adopterServed.body.includes('aria-label="Adopter footer navigation"'));
+      report.check(
+        "U06_SERVED every starter Page is still served beside the added one",
+        (await Promise.all(["/en-001", "/en-001/about", "/en-001/components"].map((path) => request(port, path, base.host)))).every((page) => page.status === 200),
+      );
+      const homeServed = await request(port, "/en-001", base.host);
+      report.check(
+        "U06_SERVED the adopter booking destination is rendered",
+        homeServed.status === 200 && homeServed.body.includes('href="https://booking.example.com/adopter-verification"'),
+      );
+      const brandingServed = await requestBytes(port, "/brand/adopter-kept.svg", base.host);
+      report.check(
+        "U06_SERVED the selected branding artwork is served with the adopter's exact bytes",
+        brandingServed.status === 200 && brandingServed.headers["content-type"]?.startsWith("image/svg") && brandingServed.bytes.equals(Buffer.from(adopterMarkSvg, "utf8")),
+        JSON.stringify({ status: brandingServed.status, mime: brandingServed.headers["content-type"], actual: brandingServed.bytes.length, error: brandingServed.error }),
+      );
+      await assertAdopterMedia(
+        report,
+        port,
+        base.host,
+        adopterServed.body,
+        [
+          { zone: "page", alt: "Adopter page verification image", bytes: plateBytes },
+          { zone: "theme", alt: "Adopter theme verification image", bytes: plateBytes },
+          { zone: "platform", alt: "Adopter platform verification image", bytes: plateBytes },
+        ],
+        "U06_SERVED",
+      );
+      // A foreign authority may legitimately serve the single authored Site; what it must not do is redefine the canonical origin (6.4.8).
+      const foreign = await request(port, "/en-001", "evil.example");
+      report.check("U06_SERVED a foreign authority does not redirect", [200, 404].includes(foreign.status), String(foreign.status));
+      if (foreign.status === 200) {
+        report.check(
+          "U06_SERVED a foreign Host cannot redefine the canonical origin",
+          foreign.body.includes(`rel="canonical" href="${base.canonical}/en-001"`),
+        );
+      }
+      report.check("U06_SERVED an unpublished address remains refused", (await request(port, "/en-001/no-such-page", base.host)).status === 404);
+    } finally {
+      servedAdopter.stop();
+    }
     for (const [root, name] of [
       [join("deployment/efs/capsule", String(afterEntity?.id), String(afterFacet?.id), String(afterSite?.id)), "adopter-page.png"],
       ["deployment/content/assets", "adopter-theme.png"],
