@@ -1704,7 +1704,7 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
     report.check("U06_ADOPTER the changed canonical origin survives", afterConfig.base.canonical === "https://uno-adopter.example", afterConfig.base.canonical);
     report.check("U06_ADOPTER the changed reading column and description survive", afterPresentation.sites[0]?.layout === "wide"
       && afterPresentation.sites[0]?.seo?.descriptions?.["en-001"] === "U06_ADOPTER_PRESENTATION_MARKER");
-    report.check("U06_ADOPTER the three media fixtures are genuinely distinct", new Set(["page", "theme", "platform"].map((zone) => digestOf(ADOPTER_PNG[zone]))).size === 3 && plateBytes.length > 0);
+    report.check("U06_ADOPTER the three media fixtures are genuinely distinct", new Set(["page", "theme", "platform"].map((zone) => ADOPTER_PNG[zone].toString("base64"))).size === 3 && plateBytes.length > 0);
     report.check("U06_ADOPTER the selected branding artwork survives", afterPresentation.sites[0]?.branding?.header?.path === "adopter-kept.svg");
 
     // --- `6.4`: what the installation actually serves, through the real launcher ---------------------------------------------------
