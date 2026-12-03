@@ -565,17 +565,10 @@ export function writeRecord(root, active, identity, preserved, mode, previous) {
  * points at an incomplete release is not an active release.
  */
 export function activeRelease(root) {
-  try {
-    const record = JSON.parse(readFileSync(join(root, "installation.json"), "utf8"));
-    if (typeof record.active !== "string" || record.active.length === 0) return null;
-    const active = resolve(record.active);
-    const completion = readCompletion(active);
-    if (completion === null) return null;
-    if (completion.digest !== record.digest) return null;
-    return active;
-  } catch {
-    return null;
-  }
+  // `5D`: one resolution boundary. `null` still means "nothing usable is serving", but the detailed result — absent record, malformed record,
+  // ineligible generation, identity disagreement — is available to the operations that must tell those apart.
+  const active = inspectActiveInstallation(root);
+  return active.ok ? active.path : null;
 }
 
 /** True when `child` is `parent` itself or lives inside it, with a real path comparison rather than a string prefix. */
@@ -681,6 +674,8 @@ import {
   PREPARING_FILE,
   RELEASE_COMPLETION_FILE,
   VERSION,
+  generationDirectoryName,
+  inspectActiveInstallation,
   projectGenerationIdentity,
   readCompletion,
 } from "./uno-installation-eligibility.mjs";
@@ -703,8 +698,14 @@ export {
  */
 export function allocateGeneration(releasesRoot, verified, createId = randomUUID) {
   const generationId = createId();
-  const { name, version } = verified.facts;
-  const directoryName = `${name}-${version}-${verified.digest.slice(0, 12)}-${generationId}`;
+  // `5A`: one naming implementation. The allocator and the eligibility inspector must agree on what a generation directory is called, or the
+  // inspector's naming check would be validating a convention that nothing writes.
+  const directoryName = generationDirectoryName({
+    name: verified.facts.name,
+    version: verified.facts.version,
+    digest: verified.digest,
+    generationId,
+  });
   const path = join(releasesRoot, directoryName);
   // Nothing is created here: the caller checks the path first. An existing destination is never deleted to resolve a collision — a collision
   // means the allocator handed out an identity that is already in use, which is a defect to refuse, not to clean up.

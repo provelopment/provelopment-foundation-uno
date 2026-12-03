@@ -304,3 +304,84 @@ export function readCompletion(releasePath) {
   const result = inspectCompletedGeneration({ installationRoot: dirname(dirname(generationPath)), generationPath });
   return result.ok ? result.completion : null;
 }
+
+
+/**
+ * Read and validate `installation.json`, saying **which** kind of failure occurred.
+ *
+ * `null` from `activeRelease` cannot distinguish a fresh target from a damaged installation, and those two demand opposite responses: one may be
+ * prepared fresh, the other must be refused. Read-only — it never repairs, deletes or recreates anything.
+ */
+export function readValidatedInstallationRecord(installationRoot) {
+  if (typeof installationRoot !== "string" || installationRoot.length === 0) return refuse("installation:root-required");
+
+  let root;
+  try {
+    root = realpathSync(installationRoot);
+  } catch {
+    return refuse("installation:root-absent", installationRoot);
+  }
+
+  const path = join(root, "installation.json");
+  let info;
+  try {
+    info = lstatSync(path);
+  } catch (error) {
+    return refuse(error.code === "ENOENT" ? "installation:record-absent" : "installation:record-unreadable", "installation.json");
+  }
+  // A linked record would let the active pointer live outside the installation it claims to describe.
+  if (info.isSymbolicLink() || !info.isFile()) return refuse("installation:record-invalid-file", "installation.json");
+
+  let bytes;
+  try {
+    bytes = readFileSync(path, "utf8");
+  } catch {
+    return refuse("installation:record-unreadable", "installation.json");
+  }
+
+  let record;
+  try {
+    record = JSON.parse(bytes);
+  } catch {
+    return refuse("installation:record-malformed", "installation.json");
+  }
+  if (record === null || typeof record !== "object" || Array.isArray(record)) return refuse("installation:record-invalid", "record");
+  if (record.record !== INSTALL_RECORD_VERSION) return refuse("installation:record-invalid", "record");
+
+  // The record must carry the same six-field identity a completion does, validated the same way.
+  const projected = projectGenerationIdentity(record);
+  if (!projected.ok) return projected;
+
+  if (typeof record.active !== "string" || record.active.length === 0 || !isAbsolute(record.active)) {
+    return refuse("installation:record-invalid", "active");
+  }
+
+  // `previous` is the generation this one replaced: absent on a fresh install, otherwise an absolute path to a generation that existed.
+  if (record.previous !== undefined && record.previous !== null) {
+    if (typeof record.previous !== "string" || record.previous.length === 0 || !isAbsolute(record.previous)) {
+      return refuse("installation:record-invalid", "previous");
+    }
+  }
+
+  return { ok: true, record };
+}
+
+/**
+ * The authoritative answer to "what is serving?".
+ *
+ * Identity agreement is not repeated here: `inspectCompletedGeneration` already compares the completion against `expectedIdentity`, so this function
+ * only sequences the two readers and carries the record forward.
+ */
+export function inspectActiveInstallation(installationRoot) {
+  const installed = readValidatedInstallationRecord(installationRoot);
+  if (!installed.ok) return installed;
+
+  const candidate = inspectCompletedGeneration({
+    installationRoot,
+    generationPath: installed.record.active,
+    expectedIdentity: installed.record,
+  });
+  if (!candidate.ok) return candidate;
+
+  return { ...candidate, installationRecord: installed.record };
+}

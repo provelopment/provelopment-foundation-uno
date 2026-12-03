@@ -115,13 +115,13 @@ test("comparison reports the first disagreeing field in a stable order", () => {
 // `8.4` Task 3 — the real writers. `writeCompletion` and `writeRecord` are exported behind the installer's existing CLI-entry guard, so importing
 // this module never executes `main`. These controls exercise the production functions; nothing here re-implements the objects they build.
 // ---------------------------------------------------------------------------
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { writeCompletion, writeRecord } from "../../scripts/install-release.mjs";
 
-import { ADOPTER_PATHS } from "../../scripts/uno-installation-eligibility.mjs";
+import { ADOPTER_PATHS, inspectActiveInstallation } from "../../scripts/uno-installation-eligibility.mjs";
 
 const FACTS = {
   name: "provelopment-foundation-uno",
@@ -236,5 +236,88 @@ test("an invalid identity is refused without touching the active record or the d
     assert.deepEqual(readdirSync(root).sort(), inventoryBefore, `${item.name} left no stray entry`);
   }
 });
+
+// ---------------------------------------------------------------------------
+// `Task 6` — the shared active resolver, exercised through the real writers. One fixture, table-driven mutations: every negative control first
+// proves the fixture was eligible, so a refusal cannot be an artefact of a broken setup.
+// ---------------------------------------------------------------------------
+function writeFixtureFile(root, relativePath, bytes) {
+  const path = join(root, relativePath);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, bytes);
+  return path;
+}
+
+function createEligibleFixture(t) {
+  const root = temporaryInstallation(t);
+  const generationPath = generationDirectory(root, DIGEST_A, ID_A);
+  writeFixtureFile(generationPath, ".next/BUILD_ID", "fixture-build\n");
+  writeFixtureFile(generationPath, "node_modules/next/package.json", JSON.stringify({ name: "next", type: "commonjs" }));
+  writeFixtureFile(generationPath, "node_modules/next/dist/bin/next", "process.exitCode = 0;\n");
+  const completion = writeCompletion(generationPath, FACTS, DIGEST_A, META_A, "fresh", [], ID_A);
+  writeRecord(root, generationPath, completion, [], "fresh", null);
+  return { root, generationPath, completion, installationRecordPath: join(root, "installation.json") };
+}
+
+test("the active resolver accepts a genuinely eligible installation", (t) => {
+  const fixture = createEligibleFixture(t);
+  const result = inspectActiveInstallation(fixture.root);
+
+  assert.equal(result.ok, true);
+  assert.equal(result.completion.generationId, ID_A);
+  assert.equal(result.installationRecord.generationId, ID_A);
+});
+
+test("the active resolver names an absent installation record", (t) => {
+  const fixture = createEligibleFixture(t);
+  rmSync(fixture.installationRecordPath);
+
+  const result = inspectActiveInstallation(fixture.root);
+
+  assert.equal(result.ok, false);
+  // Absence is reported as absence: it is not the same fact as a damaged installation, and only one of them permits fresh preparation.
+  assert.equal(result.reason, "installation:record-absent");
+});
+
+test("the active resolver names a malformed installation record", (t) => {
+  const fixture = createEligibleFixture(t);
+  writeFileSync(fixture.installationRecordPath, "{ not json");
+
+  const result = inspectActiveInstallation(fixture.root);
+
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "installation:record-malformed");
+});
+
+test("active-record metadata disagreement is an identity refusal naming the field", (t) => {
+  const fixture = createEligibleFixture(t);
+  assert.equal(inspectActiveInstallation(fixture.root).ok, true);
+
+  const record = JSON.parse(readFileSync(fixture.installationRecordPath, "utf8"));
+  const replacement = "f".repeat(64);
+  assert.notEqual(record.metadataDigest, replacement);
+  record.metadataDigest = replacement;
+  writeFileSync(fixture.installationRecordPath, `${JSON.stringify(record, null, 2)}\n`);
+
+  const result = inspectActiveInstallation(fixture.root);
+
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "completion:identity-mismatch");
+  assert.equal(result.detail, "metadataDigest");
+});
+
+test("a missing Next executable is a runtime refusal, not a marker check", (t) => {
+  const fixture = createEligibleFixture(t);
+  assert.equal(inspectActiveInstallation(fixture.root).ok, true);
+
+  rmSync(join(fixture.generationPath, "node_modules/next/dist/bin/next"));
+
+  const result = inspectActiveInstallation(fixture.root);
+
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "completion:runtime-missing");
+  assert.equal(result.detail, "node_modules/next/dist/bin/next");
+});
+
 
 });
