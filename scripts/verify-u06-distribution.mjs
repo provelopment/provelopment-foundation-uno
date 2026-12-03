@@ -1239,6 +1239,17 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
   // `IC5.2`: the cases the old overlay could not express, and the served zones the inventory was missing.
   // 1. A deliberate **deletion** of a declared starter asset. An overlay copies files that exist; a file the adopter removed is not there to
   //    copy, so the payload's starter copy survived and the deletion was silently undone. This is the `RR4-02` defect, in one fixture.
+  //
+  //    The asset is shared: `wo078-family-plate.png` is declared three times, by two sections of the `components` Page (`family-4-media` and
+  //    `family-5-gallery`). Deleting the bytes alone leaves a Page that declares media which is not there, and the product refuses such a Page —
+  //    correctly. So the authored references and the bytes go together, exactly as an operator retiring an image would do it. The Page stays
+  //    valid and published; what disappears is the image and every place it was declared.
+  const adopterComponents = join(activeB, "deployment/efs/content/components.en-001.json");
+  const componentsDocument = JSON.parse(readFileSync(adopterComponents, "utf8"));
+  const retiredSections = ["family-4-media", "family-5-gallery"];
+  const keptSections = (componentsDocument.sections ?? []).filter((section) => !retiredSections.includes(section.id));
+  const retiredReferences = (componentsDocument.sections ?? []).length - keptSections.length;
+  writeFileSync(adopterComponents, `${JSON.stringify({ ...componentsDocument, sections: keptSections }, null, 2)}\n`, "utf8");
   const starterPlate = join(activeB, "deployment/efs/capsule/e_7a3knkx60eacyhca7a0cr1k6e1/foundation/main/wo078-family-plate.png");
   const plateWasPresent = existsSync(starterPlate);
   if (plateWasPresent) rmSync(starterPlate, { force: true });
@@ -1338,6 +1349,12 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
       plateWasPresent ? plateGone : true,
       plateWasPresent ? "the starter plate came back" : "the packaged release did not carry the starter plate, so the deletion is untested here",
     );
+    report.check(
+      "U06_PRESERVE the deleted asset is not declared anywhere either",
+      !readFileSync(join(activeAfter, "deployment/efs/content/components.en-001.json"), "utf8").includes("wo078-family-plate.png"),
+      "the authored reference to the retired image came back",
+    );
+    report.check("U06_PRESERVE both retiring sections were removed by the adopter, not by the product", retiredReferences === 2, `removed ${retiredReferences}`);
     report.check("U06_PRESERVE added brand artwork survives byte for byte", readFileSync(join(activeAfter, "public/brand/adopter-kept.svg"), "utf8") === adopterMarkSvg);
     report.check(
       "U06_PRESERVE deliberately deleted brand artwork stays deleted",
