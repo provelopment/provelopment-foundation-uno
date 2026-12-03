@@ -8,8 +8,8 @@
  * It depends on Node built-ins alone. It must never import the installer, read the source checkout, or require Next or pnpm to *exist in order to
  * decide* — it inspects what is there and answers. It performs no mutation, so asking "is this eligible?" can never change the answer.
  */
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { join, relative, sep, isAbsolute } from "node:path";
+import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 /**
  * Resolve one required runtime file, allowing a legitimate link but not one that escapes.
@@ -176,52 +176,131 @@ export const NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/u;
 export const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u;
 
 
+/** A refusal in the one shape every consumer understands: a closed reason and the field or file that caused it. */
+function refuse(reason, detail = null) {
+  return { ok: false, reason, detail };
+}
+
+/** The generation directory the allocator builds, so a validator cannot invent a second naming convention. */
+export function generationDirectoryName(record) {
+  return `${record.name}-${record.version}-${record.digest.slice(0, 12)}-${record.generationId}`;
+}
+
 /**
- * Read one release's completion record, or `null` when the release is not complete.
+ * Inspect one completed generation and say **why** it is ineligible, not merely that it is.
  *
- * Eligibility is deliberately strict: a parseable record of the supported version, a digest, an exact commit, a name, a version, and a real
- * build beside it. A build marker alone answers `null`, which is what keeps an interrupted preparation out of activation and out of rollback.
+ * The root is supplied by the caller, deliberately: deriving an installation root from the candidate's own path would make the candidate the
+ * authority on its own confinement. `readCompletion` is the compatibility wrapper for callers that only need a record or `null`.
+ */
+export function inspectCompletedGeneration({ installationRoot, generationPath, expectedIdentity = null }) {
+  if (typeof installationRoot !== "string" || typeof generationPath !== "string") return refuse("completion:path-required");
+
+  let root;
+  let releasesRoot;
+  try {
+    root = realpathSync(installationRoot);
+    releasesRoot = realpathSync(join(installationRoot, "releases"));
+  } catch {
+    return refuse("generation:releases-absent", "releases");
+  }
+
+  // The generation must be a real directory: a link or junction here would let "this generation" mean bytes that belong to something else.
+  let info;
+  try {
+    info = lstatSync(generationPath);
+  } catch (error) {
+    return refuse(error.code === "ENOENT" ? "generation:absent" : "generation:unreadable", generationPath);
+  }
+  if (info.isSymbolicLink() || !info.isDirectory()) return refuse("generation:invalid-file", generationPath);
+
+  let generationReal;
+  try {
+    generationReal = realpathSync(generationPath);
+  } catch {
+    return refuse("generation:unreadable", generationPath);
+  }
+
+  // A direct child of `releases/`, physically inside the installation — not a sibling, not a nested path, not a traversal.
+  const insideReleases = relative(releasesRoot, generationReal);
+  if (insideReleases === "" || insideReleases.startsWith("..") || isAbsolute(insideReleases) || insideReleases.includes(sep)) {
+    return refuse("generation:unconfined", generationPath);
+  }
+  if (relative(root, generationReal).startsWith("..")) return refuse("generation:unconfined", generationPath);
+
+  // An unfinished preparation says so, and it is never cleaned up here: inspection is read-only.
+  if (existsSync(join(generationReal, PREPARING_FILE))) return refuse("completion:preparing", PREPARING_FILE);
+
+  const completionPath = join(generationReal, RELEASE_COMPLETION_FILE);
+  let completionInfo;
+  try {
+    completionInfo = lstatSync(completionPath);
+  } catch (error) {
+    return refuse(error.code === "ENOENT" ? "completion:absent" : "completion:unreadable", RELEASE_COMPLETION_FILE);
+  }
+  if (completionInfo.isSymbolicLink() || !completionInfo.isFile()) return refuse("completion:invalid-file", RELEASE_COMPLETION_FILE);
+
+  let bytes;
+  try {
+    bytes = readFileSync(completionPath, "utf8");
+  } catch {
+    return refuse("completion:unreadable", RELEASE_COMPLETION_FILE);
+  }
+
+  let record;
+  try {
+    record = JSON.parse(bytes);
+  } catch {
+    return refuse("completion:record-malformed", RELEASE_COMPLETION_FILE);
+  }
+  if (record === null || typeof record !== "object" || Array.isArray(record)) return refuse("completion:record-invalid", RELEASE_COMPLETION_FILE);
+  if (record.record !== INSTALL_RECORD_VERSION) return refuse("completion:record-invalid", "record");
+
+  // `8.4`: projection validates all six identity fields — a completion that cannot name its own generation is ineligible, not tolerated.
+  const projected = projectGenerationIdentity(record);
+  if (!projected.ok) return projected;
+
+  // A correctly formatted identity inside the wrong generation directory is still the wrong generation.
+  if (basename(generationReal) !== generationDirectoryName(record)) return refuse("completion:identity-mismatch", "generationId");
+
+  // `IC5.1`: the prepared-installation identity is part of eligibility.
+  if (!Array.isArray(record.zones)) return refuse("completion:zones-invalid", "zones");
+  const seenZones = new Set();
+  for (const zone of record.zones) {
+    if (zone === null || typeof zone !== "object") return refuse("completion:zones-invalid", "zones");
+    if (!ADOPTER_PATHS.includes(zone.path)) return refuse("completion:zones-invalid", zone.path);
+    if (zone.digest !== null && (typeof zone.digest !== "string" || !DIGEST.test(zone.digest))) return refuse("completion:zones-invalid", zone.path);
+    // `8.3`: exact membership — no duplicates, no omissions.
+    if (seenZones.has(zone.path)) return refuse("completion:zone-duplicate", zone.path);
+    seenZones.add(zone.path);
+  }
+  if (seenZones.size !== ADOPTER_PATHS.length) return refuse("completion:zone-missing", "zones");
+
+  // `8.3`: rollback orders candidates by completion, so a timestamp that is not a real instant is not a cosmetic defect.
+  if (typeof record.completedAt !== "string" || Number.isNaN(Date.parse(record.completedAt))) return refuse("completion:timestamp-invalid", "completedAt");
+
+  // `8.3`: a build marker is not startup eligibility; the launcher executes the Next binary.
+  const runtime = inspectRequiredRuntime(generationReal);
+  if (!runtime.ok) return runtime;
+
+  // Agreement is meaningful only after both identities are structurally valid, which is why projection ran first.
+  if (expectedIdentity !== null) {
+    const expected = projectGenerationIdentity(expectedIdentity);
+    if (!expected.ok) return expected;
+    const agreement = compareGenerationIdentity(projected.identity, expected.identity);
+    if (!agreement.ok) return agreement;
+  }
+
+  return { ok: true, path: generationReal, completion: record };
+}
+
+/**
+ * Compatibility wrapper: the completion record, or `null` when the generation is not eligible.
+ *
+ * The installation root is derived here **only** because existing callers pass one path. New consumers call
+ * `inspectCompletedGeneration` with the root they already know, so a candidate never becomes the authority on its own confinement.
  */
 export function readCompletion(releasePath) {
-  try {
-    const record = JSON.parse(readFileSync(join(releasePath, RELEASE_COMPLETION_FILE), "utf8"));
-    if (record.record !== INSTALL_RECORD_VERSION) return null;
-    // `8.4`: projection is the structural identity contract, and `generationId` is part of it. Two generations can be prepared from one payload,
-    // so a completion that does not name its own generation cannot be matched against an installation record — it must be ineligible, not tolerated.
-    if (!projectGenerationIdentity(record).ok) return null;
-    if (typeof record.name !== "string" || !NAME.test(record.name)) return null;
-    if (typeof record.version !== "string" || !VERSION.test(record.version)) return null;
-    if (typeof record.commit !== "string" || !COMMIT.test(record.commit)) return null;
-    if (typeof record.digest !== "string" || !DIGEST.test(record.digest)) return null;
-    // `7A`: a completion record that cannot state its metadata identity is not a completed generation this installer can reason about, and a
-    // missing field must never compare equal to a verified one by both being `undefined`.
-    if (typeof record.metadataDigest !== "string" || !DIGEST.test(record.metadataDigest)) return null;
-    // `IC5.1`: the prepared-installation identity is part of eligibility. A generation that cannot state what adopter state it contains is
-    // not a completed installation, however healthy its build directory looks.
-    if (!Array.isArray(record.zones)) return null;
-    for (const zone of record.zones) {
-      if (zone === null || typeof zone !== "object") return null;
-      if (!ADOPTER_PATHS.includes(zone.path)) return null;
-      if (zone.digest !== null && (typeof zone.digest !== "string" || !DIGEST.test(zone.digest))) return null;
-    }
-    // `8.3`: the inventory must be **exactly** the supported ownership contract — no duplicates, no omissions. The shape loop above accepts a
-    // record that repeats one zone and drops another, which makes "the prepared state is recorded" true of a record that does not record it.
-    const seenZones = new Set();
-    for (const zone of record.zones) {
-      if (seenZones.has(zone.path)) return null;
-      seenZones.add(zone.path);
-    }
-    if (seenZones.size !== ADOPTER_PATHS.length) return null;
-    // `8.3`: rollback orders candidates by completion, so a timestamp that is not a real instant is not a cosmetic defect.
-    if (typeof record.completedAt !== "string" || Number.isNaN(Date.parse(record.completedAt))) return null;
-    // An unfinished preparation says so, and a marker that survives means the run stopped mid-write.
-    if (existsSync(join(releasePath, PREPARING_FILE))) return null;
-    // `8.3`: a build marker is not startup eligibility. The launcher executes the Next binary, so the completion contract now requires the actual
-    // runtime: the Next package identity, the executable the launcher runs, and a nonempty build identity. Each may resolve through a legitimate
-    // package-manager link, but not through one that leaves the generation.
-    if (!inspectRequiredRuntime(releasePath).ok) return null;
-    return record;
-  } catch {
-    return null;
-  }
+  const generationPath = resolve(releasePath);
+  const result = inspectCompletedGeneration({ installationRoot: dirname(dirname(generationPath)), generationPath });
+  return result.ok ? result.completion : null;
 }
