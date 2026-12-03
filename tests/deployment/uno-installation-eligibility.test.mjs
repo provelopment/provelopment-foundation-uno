@@ -119,7 +119,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { writeCompletion, writeRecord } from "../../scripts/install-release.mjs";
+import { statusDirectory, writeCompletion, writeRecord } from "../../scripts/install-release.mjs";
 
 import { ADOPTER_PATHS, inspectActiveInstallation } from "../../scripts/uno-installation-eligibility.mjs";
 
@@ -321,3 +321,58 @@ test("a missing Next executable is a runtime refusal, not a marker check", (t) =
 
 
 });
+
+// ---------------------------------------------------------------------------
+// `5D` — the actual status consumer. Status is not a second opinion: it must agree with the shared resolver on the same installation, and its
+// operator-facing vocabulary must remain the one `OPERATIONS.md` documents and the gate asserts.
+// ---------------------------------------------------------------------------
+function statusFixture(t) {
+  const root = temporaryInstallation(t);
+  const generationPath = generationDirectory(root, DIGEST_A, ID_A);
+  for (const [relativePath, bytes] of [
+    [".next/BUILD_ID", "fixture-build\n"],
+    ["node_modules/next/package.json", JSON.stringify({ name: "next", type: "commonjs" })],
+    ["node_modules/next/dist/bin/next", "process.exitCode = 0;\n"],
+  ]) {
+    mkdirSync(dirname(join(generationPath, relativePath)), { recursive: true });
+    writeFileSync(join(generationPath, relativePath), bytes);
+  }
+  const completion = writeCompletion(generationPath, FACTS, DIGEST_A, META_A, "fresh", [], ID_A);
+  writeRecord(root, generationPath, completion, [], "fresh", null);
+  return { root, generationPath, completion, installationRecordPath: join(root, "installation.json") };
+}
+
+test("status agrees with the shared resolver and keeps its documented vocabulary", (t) => {
+  const fixture = statusFixture(t);
+
+  const healthy = statusDirectory(fixture.root);
+  assert.equal(healthy.ok, true);
+  assert.equal(healthy.active, fixture.generationPath);
+  assert.equal(healthy.zones.length, ADOPTER_PATHS.length);
+  assert.equal(healthy.completedAt, fixture.completion.completedAt);
+
+  // Absence keeps the documented string even though the resolver's reason is more specific — status is a vocabulary, the resolver is a diagnosis.
+  rmSync(fixture.installationRecordPath);
+  assert.equal(statusDirectory(fixture.root).reason, "status:record-missing");
+  assert.equal(inspectActiveInstallation(fixture.root).reason, "installation:record-absent");
+});
+
+test("status refuses a malformed record as missing, matching its previous behaviour", (t) => {
+  const fixture = statusFixture(t);
+  writeFileSync(fixture.installationRecordPath, "{ not json");
+
+  assert.equal(statusDirectory(fixture.root).reason, "status:record-missing");
+  assert.equal(inspectActiveInstallation(fixture.root).reason, "installation:record-malformed");
+});
+
+test("status refuses an ineligible active generation rather than reporting it", (t) => {
+  const fixture = statusFixture(t);
+  assert.equal(statusDirectory(fixture.root).ok, true);
+
+  rmSync(join(fixture.generationPath, "node_modules/next/dist/bin/next"));
+
+  assert.equal(statusDirectory(fixture.root).reason, "status:active-incomplete");
+  // The resolver, not status, is where an operator or a test learns *why*.
+  assert.equal(inspectActiveInstallation(fixture.root).reason, "completion:runtime-missing");
+});
+

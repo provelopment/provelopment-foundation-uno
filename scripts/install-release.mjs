@@ -1055,17 +1055,20 @@ export function rollbackRelease({ target }) {
  * the installation record. This answers from that pair, and it says plainly which of the two conditions failed.
  */
 export function statusDirectory(root) {
-  const directory = resolve(root);
-  let record;
-  try {
-    record = JSON.parse(readFileSync(join(directory, "installation.json"), "utf8"));
-  } catch {
-    return { ok: false, reason: "status:record-missing" };
+  // `5D`: one resolution. The record used to be parsed here *and* again inside `activeRelease`, so two readers could disagree about the same file.
+  const active = inspectActiveInstallation(resolve(root));
+  if (!active.ok) {
+    // The detailed reasons distinguish cases the nullable path collapsed, but the operator-facing strings are the ones `OPERATIONS.md` documents
+    // and the distribution gate asserts, so they are preserved exactly.
+    if (active.reason === "installation:record-absent" || active.reason === "installation:record-malformed") {
+      return { ok: false, reason: "status:record-missing" };
+    }
+    if (active.reason === "installation:record-invalid" && active.detail === "active") return { ok: false, reason: "status:no-active" };
+    if (active.reason === "generation:unconfined") return { ok: false, reason: "status:active-not-confined" };
+    return { ok: false, reason: "status:active-incomplete" };
   }
-  if (typeof record.active !== "string" || record.active.length === 0) return { ok: false, reason: "status:no-active" };
-  if (!isInside(resolve(record.active), directory)) return { ok: false, reason: "status:active-not-confined" };
-  if (activeRelease(directory) === null) return { ok: false, reason: "status:active-incomplete" };
-  const completion = readCompletion(resolve(record.active));
+  const record = active.installationRecord;
+  const completion = active.completion;
   return {
     ok: true,
     name: record.name,
@@ -1075,11 +1078,11 @@ export function statusDirectory(root) {
     mode: record.mode,
     active: record.active,
     previous: record.previous ?? null,
-    completedAt: completion?.completedAt ?? null,
-    preserved: completion?.preserved ?? [],
+    completedAt: completion.completedAt,
+    preserved: completion.preserved ?? [],
     // `IC5.1`: the installed status reports what the *prepared installation* contains, which is not the payload digest. An operator asking
     // "is this what I installed?" needs this, and cannot derive it from the distributed identity.
-    zones: completion?.zones ?? [],
+    zones: completion.zones ?? [],
   };
 }
 
