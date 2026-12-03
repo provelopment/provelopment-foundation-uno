@@ -120,7 +120,7 @@ import { mkdirSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { activatePreparedGeneration, statusDirectory, writeCompletion, writeLauncher, writeRecord } from "../../scripts/install-release.mjs";
+import { activatePreparedGeneration, rollbackRelease, statusDirectory, writeCompletion, writeLauncher, writeRecord } from "../../scripts/install-release.mjs";
 
 import { ADOPTER_PATHS, inspectActiveInstallation } from "../../scripts/uno-installation-eligibility.mjs";
 
@@ -597,6 +597,105 @@ test("activation refuses a mismatched expected identity and changes nothing", (t
 });
 
 test("activation publishes a candidate whose identity agrees, and it then starts", (t) => {
+
+// ---------------------------------------------------------------------------
+// `Task 1.3` — actual rollback. A is the eligible retained predecessor, B the current active generation, C a newer candidate that was initially
+// eligible and then had its runtime removed. Each synthetic runtime writes its own generation id, so a sentinel proves *which* generation ran.
+// ---------------------------------------------------------------------------
+function rollbackFixture(t) {
+  const fixture = launcherFixture(t);
+
+  // B is a newer, eligible generation, activated so that A becomes its predecessor.
+  const candidateB = preparedCandidate(fixture.root, DIGEST_B, META_B, ID_B);
+  const activatedB = activatePreparedGeneration({
+    root: fixture.root,
+    releasePath: candidateB.path,
+    expectedIdentity: {
+      generationId: ID_B,
+      name: FACTS.name,
+      version: FACTS.version,
+      commit: FACTS.commit,
+      digest: DIGEST_B,
+      metadataDigest: META_B,
+    },
+    preserved: [],
+    mode: "upgrade",
+    previous: fixture.generationPath,
+  });
+  assert.equal(activatedB.ok, true);
+
+  return { ...fixture, predecessorA: fixture.generationPath, currentB: candidateB.path };
+}
+
+test("rollback restores the eligible predecessor, not a newer ineligible candidate", (t) => {
+  const fixture = rollbackFixture(t);
+
+  // C is newer than both, eligible at first, then loses the executable the launcher would run.
+  const candidateC = preparedCandidate(fixture.root, "e".repeat(64), "f".repeat(64), "32345678-1234-4234-8234-123456789abc");
+  assert.equal(inspectActiveInstallation(fixture.root).ok, true);
+  rmSync(join(candidateC.path, "node_modules/next/dist/bin/next"));
+
+  const result = rollbackRelease({ target: fixture.root });
+
+  assert.equal(result.ok, true);
+  assert.equal(result.restored, fixture.predecessorA, "the eligible predecessor was restored");
+
+  const record = JSON.parse(readFileSync(join(fixture.root, "installation.json"), "utf8"));
+  for (const field of IDENTITY_FIELDS) {
+    assert.ok(Object.hasOwn(record, field), `restored record is missing ${field}`);
+  }
+  assert.equal(record.generationId, ID_A);
+  assert.equal(record.digest, DIGEST_A);
+  assert.equal(record.metadataDigest, META_A);
+  // The predecessor's own runtime ran, which is stronger than "a child process started".
+  assert.equal(invokeLauncher(fixture.root, fixture.sentinel).status, 0);
+  assert.equal(readFileSync(fixture.sentinel, "utf8"), "started\n");
+});
+
+test("rollback with no eligible predecessor refuses and changes nothing", (t) => {
+  const fixture = launcherFixture(t);
+  const before = snapshotActivationState(fixture.root);
+
+  // Only generation A exists and it is active, so there is nothing else to restore.
+  const result = rollbackRelease({ target: fixture.root });
+
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "rollback:nothing-to-restore");
+  assert.deepEqual(snapshotActivationState(fixture.root), before);
+});
+
+test("rollback refuses a damaged current installation instead of treating it as empty", (t) => {
+  const fixture = rollbackFixture(t);
+  writeFileSync(fixture.installationRecordPath, "{ not json");
+
+  const result = rollbackRelease({ target: fixture.root });
+
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "installation:record-malformed");
+  // A rollback must not become a silent repair of a record nobody proved.
+  assert.equal(readFileSync(fixture.installationRecordPath, "utf8"), "{ not json");
+});
+
+test("rollback orders equal timestamps by generation id, not by directory order", (t) => {
+  const fixture = rollbackFixture(t);
+
+  // Two eligible candidates with identical completion timestamps. Their ids decide, so the result cannot depend on enumeration order.
+  const low = preparedCandidate(fixture.root, "1".repeat(64), "2".repeat(64), "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee");
+  const high = preparedCandidate(fixture.root, "3".repeat(64), "4".repeat(64), "bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee");
+  for (const candidate of [low, high]) {
+    const path = join(candidate.path, ".uno-complete");
+    const record = JSON.parse(readFileSync(path, "utf8"));
+    record.completedAt = "2030-01-01T00:00:00.000Z";
+    writeFileSync(path, `${JSON.stringify(record, null, 2)}\n`);
+  }
+
+  const result = rollbackRelease({ target: fixture.root });
+
+  assert.equal(result.ok, true);
+  // Ascending generation id is the tie-break, and `aaaa...` sorts first.
+  assert.equal(result.restored, low.path);
+});
+
   const fixture = launcherFixture(t);
   const candidate = preparedCandidate(fixture.root, DIGEST_B, META_B, ID_B);
 

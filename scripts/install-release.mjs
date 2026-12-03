@@ -1137,26 +1137,48 @@ export function rollbackRelease({ target }) {
   const root = resolve(target);
   const releasesRoot = join(root, "releases");
   if (!existsSync(releasesRoot)) return { ok: false, reason: "rollback:nothing-to-restore" };
-  const current = activeRelease(root);
-  const candidates = readdirSync(releasesRoot, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => ({ path: join(releasesRoot, entry.name), completion: readCompletion(join(releasesRoot, entry.name)) }))
-    .filter((candidate) => candidate.completion !== null && candidate.path !== current)
-    .sort((left, right) => (left.completion.completedAt < right.completion.completedAt ? 1 : -1));
-  const previous = candidates[0];
-  if (previous === undefined) return { ok: false, reason: "rollback:nothing-to-restore" };
-  const launcher = writeLauncher(root, previous.path);
-  if (!launcher.ok) return launcher;
-  const record = writeRecord(
+
+  // A damaged current installation is not an empty one. Refusing here stops a rollback from becoming a silent repair of state nobody proved.
+  const current = inspectActiveInstallation(root);
+  if (!current.ok && current.reason !== "installation:record-absent") return current;
+  const currentPath = current.ok ? current.path : null;
+
+  const candidates = [];
+  for (const entry of readdirSync(releasesRoot, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const path = join(releasesRoot, entry.name);
+    if (currentPath !== null && resolve(path) === resolve(currentPath)) continue;
+    // Every candidate is inspected with the installation root the caller knows, not one inferred from the candidate's own path.
+    const inspected = inspectCompletedGeneration({ installationRoot: root, generationPath: path });
+    if (inspected.ok) candidates.push(inspected);
+  }
+
+  // Deterministic: newest completion first, generation id as a stable tie-break. Never directory modification times, and never a rewritten
+  // completion record — ordering that can be influenced by touching the filesystem is ordering an operator cannot reason about.
+  candidates.sort((left, right) => {
+    const time = Date.parse(right.completion.completedAt) - Date.parse(left.completion.completedAt);
+    if (time !== 0) return time;
+    const leftId = left.completion.generationId;
+    const rightId = right.completion.generationId;
+    return leftId < rightId ? -1 : leftId > rightId ? 1 : 0;
+  });
+
+  const selected = candidates[0];
+  if (selected === undefined) return { ok: false, reason: "rollback:nothing-to-restore" };
+
+  // Publication goes through the same boundary activation uses. The candidate's own validated completion is the expected identity here: a
+  // completed generation is the authority on what it contains, and there is no independent statement of a predecessor's identity to prefer.
+  const activated = activatePreparedGeneration({
     root,
-    previous.path,
-    previous.completion,
-    previous.completion.preserved ?? [],
-    "rollback",
-    current,
-  );
-  if (record.ok === false) return record;
-  return { ok: true, restored: previous.path, kept: current, record };
+    releasePath: selected.path,
+    expectedIdentity: selected.completion,
+    preserved: selected.completion.preserved ?? [],
+    mode: "rollback",
+    previous: currentPath,
+  });
+  if (!activated.ok) return activated;
+
+  return { ok: true, restored: selected.path, kept: currentPath, record: activated.record };
 }
 
 /**
