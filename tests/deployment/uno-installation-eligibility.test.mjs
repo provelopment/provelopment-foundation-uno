@@ -736,6 +736,42 @@ for (const [name, expectedSupportDigest] of invalidSupportDigests) {
   });
 }
 
+// ---------------------------------------------------------------------------
+// `1C` — retained rollback support. Rollback publishes against infrastructure it inherits, so the pair it inherits must still be the pair the launcher
+// trusts. These controls mutate only what rollback validates, and require the active record to be untouched either way.
+// ---------------------------------------------------------------------------
+test("rollback refuses retained support that no longer matches the launcher's digest", (t) => {
+  const fixture = rollbackFixture(t);
+  const recordPath = join(fixture.root, "installation.json");
+  const before = readFileSync(recordPath);
+
+  writeFileSync(join(fixture.root, "runtime-support", "eligibility-v1.mjs"), "export const tampered = true;\n");
+
+  const result = rollbackRelease({ target: fixture.root });
+
+  assert.equal(result.ok, false, JSON.stringify(result));
+  assert.equal(result.reason, "install:support-identity-mismatch");
+  assert.equal(result.detail, "eligibility-v1.mjs");
+  assert.deepEqual(readFileSync(recordPath), before);
+});
+
+test("rollback refuses a retained launcher that is not the established one", (t) => {
+  const fixture = rollbackFixture(t);
+  const launcherPath = join(fixture.root, "start.mjs");
+  const recordPath = join(fixture.root, "installation.json");
+  const before = readFileSync(recordPath);
+
+  // Its embedded digest is still well formed, so only the structural comparison can catch this.
+  writeFileSync(launcherPath, `${readFileSync(launcherPath, "utf8")}\n// injected\n`, "utf8");
+
+  const result = rollbackRelease({ target: fixture.root });
+
+  assert.equal(result.ok, false, JSON.stringify(result));
+  assert.equal(result.reason, "install:launcher-identity-mismatch");
+  assert.deepEqual(readFileSync(recordPath), before);
+});
+
+
 
 
   const result = rollbackRelease({ target: fixture.root });
