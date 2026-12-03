@@ -675,7 +675,6 @@ import {
   PREPARING_FILE,
   RELEASE_COMPLETION_FILE,
   VERSION,
-  inspectRequiredRuntime,
   readCompletion,
 } from "./uno-installation-eligibility.mjs";
 
