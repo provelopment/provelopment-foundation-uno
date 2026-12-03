@@ -490,7 +490,10 @@ export function readCompletion(releasePath) {
     if (typeof record.completedAt !== "string" || Number.isNaN(Date.parse(record.completedAt))) return null;
     // An unfinished preparation says so, and a marker that survives means the run stopped mid-write.
     if (existsSync(join(releasePath, PREPARING_FILE))) return null;
-    if (!existsSync(join(releasePath, ".next", "BUILD_ID"))) return null;
+    // `8.3`: a build marker is not startup eligibility. The launcher executes the Next binary, so the completion contract now requires the actual
+    // runtime: the Next package identity, the executable the launcher runs, and a nonempty build identity. Each may resolve through a legitimate
+    // package-manager link, but not through one that leaves the generation.
+    if (!inspectRequiredRuntime(releasePath).ok) return null;
     return record;
   } catch {
     return null;
@@ -745,6 +748,8 @@ function linkOnChain(path, label) {
 }
 
 import { randomUUID } from "node:crypto";
+
+import { inspectRequiredRuntime } from "./uno-installation-eligibility.mjs";
 
 /**
  * Allocate the physical directory for one prepared generation (`IC5.3`).

@@ -39,6 +39,7 @@ const INCLUDE = Object.freeze([
   // `CR4`: the installer travels **inside** the release. `OPERATIONS.md` tells an adopter to run it, so a handoff that omitted it would
   // document a command nobody could execute; nothing else from the development `scripts/` directory is shipped.
   "scripts/install-release.mjs",
+  "scripts/uno-installation-eligibility.mjs",
 ]);
 
 /** Workspace material an installation must never ship. */
