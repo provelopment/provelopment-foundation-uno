@@ -185,7 +185,33 @@ async function startInstalled(target) {
 }
 
 /**
- * One request whose bytes are preserved (`IC5.2`/`6.4`).
+ * Three distinct, valid 8x8 RGB PNG fixtures (`6.4.2`).
+ *
+ * Identical bytes cannot distinguish a wrong-zone read from a correct one: if all three zones hold the same image, a product that served the
+ * theme file when asked for the platform file would still compare equal. These are genuinely different images, so each zone's served bytes
+ * identify that zone. They live only in the fixture — they are not new starter assets.
+ */
+const ADOPTER_PNG = Object.freeze({
+  page: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4oaGBFTEMLQkAgl1GAWqNFmsAAAAASUVORK5CYII=", "base64"),
+  theme: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGPQWGCDFTEMLQkAYT9BAZjEcQwAAAAASUVORK5CYII=", "base64"),
+  platform: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGOQCziBFTEMLQkAHgpNgV/XE+wAAAAASUVORK5CYII=", "base64"),
+});
+
+/**
+ * The `<a>` elements of a rendered page, as `{ href, label }` (`1.5`).
+ *
+ * The same extraction the F1 action gate uses, so the booking destination is verified as a real anchor with a real label rather than as a substring
+ * somewhere in the document.
+ */
+function actionAnchors(html) {
+  return [...html.matchAll(/<a\b[^>]*href="([^"]*)"[^>]*>([^<]*)<\/a>/gu)].map(([, href, label]) => ({
+    href: href.replaceAll("&amp;", "&"),
+    label: label.trim(),
+  }));
+}
+
+/**
+ * One request whose bytes are preserved (`6.4.1`).
  *
  * `request()` decodes chunks to strings, which is right for HTML and useless for proving that the PNG an operator placed in a zone is the PNG
  * being served: a lossy decode would let different bytes compare equal. This returns a Buffer, and a network failure is a named result rather
@@ -1373,10 +1399,10 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
     const pageMediaRoot = join(activeB, "deployment/efs/capsule", selectedEntity.id, selectedFacet.id, selectedSite.id);
     const themeMediaRoot = join(activeB, "deployment/content/assets");
     const platformMediaRoot = join(activeB, "public/platform");
-    // Real PNG bytes: the plate captured before it was retired, so no new synthetic format has to be invented.
-    for (const [root, name] of [[pageMediaRoot, "adopter-page.png"], [themeMediaRoot, "adopter-theme.png"], [platformMediaRoot, "adopter-platform.png"]]) {
+    // Real PNG bytes: three genuinely distinct images, one per zone, so a wrong-zone read cannot compare equal.
+    for (const [zone, root, name] of [[ "page", pageMediaRoot, "adopter-page.png" ], [ "theme", themeMediaRoot, "adopter-theme.png" ], [ "platform", platformMediaRoot, "adopter-platform.png" ]]) {
       mkdirSync(root, { recursive: true });
-      if (plateBytes.length > 0) writeFileSync(join(root, name), plateBytes);
+      writeFileSync(join(root, name), ADOPTER_PNG[zone]);
     }
     writeJson(join(activeB, "deployment/efs/content/adopter.en-001.json"), {
       version: 1,
@@ -1427,7 +1453,15 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
     writeJson(adopterDictionaryPath, adopterDictionary);
     const adopterActionsPath = join(activeB, "deployment/actions.config.json");
     const adopterActions = readJson(adopterActionsPath);
-    if (adopterActions.booking) adopterActions.booking.url = "https://booking.example.com/adopter-verification";
+    // `actions.config.json` is a **`sites` array**. Writing `booking` at the document root silently changed nothing — which is exactly what the
+    // failing fixture did: the URL never reached the declaration reader, so the rendered anchor kept the starter destination and my assertion was
+    // the only thing that noticed. The block is replaced whole on the selected Site entry, because `provider: "none"` beside a URL is a
+    // contradictory declaration the reader refuses, and rewriting only the nested URL can leave exactly that.
+    const actionSites = (adopterActions.sites ?? []).filter(
+      (entry) => entry.site?.facetId === adopterConfig.selectedSite.facetId && entry.site?.siteId === adopterConfig.selectedSite.siteId,
+    );
+    report.check("U06_ADOPTER the adopter selected action entry resolves", actionSites.length === 1, String(actionSites.length));
+    if (actionSites.length === 1) actionSites[0].booking = { provider: "external-url", url: "https://booking.example.com/adopter-verification" };
     writeJson(adopterActionsPath, adopterActions);
     adopterDictionaryFinalBytes = readFileSync(adopterDictionaryPath, "utf8");
     adopterActionsFinalBytes = readFileSync(adopterActionsPath, "utf8");
@@ -1670,6 +1704,7 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
     report.check("U06_ADOPTER the changed canonical origin survives", afterConfig.base.canonical === "https://uno-adopter.example", afterConfig.base.canonical);
     report.check("U06_ADOPTER the changed reading column and description survive", afterPresentation.sites[0]?.layout === "wide"
       && afterPresentation.sites[0]?.seo?.descriptions?.["en-001"] === "U06_ADOPTER_PRESENTATION_MARKER");
+    report.check("U06_ADOPTER the three media fixtures are genuinely distinct", new Set(["page", "theme", "platform"].map((zone) => digestOf(ADOPTER_PNG[zone]))).size === 3 && plateBytes.length > 0);
     report.check("U06_ADOPTER the selected branding artwork survives", afterPresentation.sites[0]?.branding?.header?.path === "adopter-kept.svg");
 
     // --- `6.4`: what the installation actually serves, through the real launcher ---------------------------------------------------
@@ -1694,9 +1729,23 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
         (await Promise.all(["/en-001", "/en-001/about", "/en-001/components"].map((path) => request(port, path, base.host)))).every((page) => page.status === 200),
       );
       const homeServed = await request(port, "/en-001", base.host);
+      // `1.5`: the destination is proven as a real anchor with its authored label, using the same extraction as the F1 action gate. Home declares
+      // `linkId: "booking"` in `home-visit-actions` and resolves it through the application link, so the anchor label is "Book a time".
+      const bookingAnchors = actionAnchors(homeServed.body).filter((anchor) => anchor.label === "Book a time");
+      report.check("U06_SERVED the authored booking action is one real anchor", bookingAnchors.length === 1, JSON.stringify(bookingAnchors));
       report.check(
-        "U06_SERVED the adopter booking destination is rendered",
-        homeServed.status === 200 && homeServed.body.includes("https://booking.example.com/adopter-verification"),
+        "U06_SERVED the booking anchor uses the adopter destination",
+        bookingAnchors.length === 1 && bookingAnchors[0].href === "https://booking.example.com/adopter-verification",
+        JSON.stringify(bookingAnchors),
+      );
+      // `1.4`: if the anchor is wrong, the first question is whether the authored document still contains the action at all.
+      const servedHomeDocument = readJson(join(activeAfter, "deployment/efs/content/home.en-001.json"));
+      const visitActions = (servedHomeDocument.sections ?? []).find((section) => section.id === "home-visit-actions");
+      report.check(
+        "U06_SERVED the authored Home still declares the application booking action",
+        (visitActions?.props?.items ?? []).some((item) => item.label === "Book a time" && item.linkId === "booking")
+          && servedHomeDocument.links?.booking?.reference === "applicationLink",
+        JSON.stringify(servedHomeDocument.links?.booking ?? null),
       );
       const brandingServed = await requestBytes(port, "/brand/adopter-kept.svg", base.host);
       report.check(
@@ -1710,9 +1759,9 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
         base.host,
         adopterServed.body,
         [
-          { zone: "page", alt: "Adopter page verification image", bytes: plateBytes },
-          { zone: "theme", alt: "Adopter theme verification image", bytes: plateBytes },
-          { zone: "platform", alt: "Adopter platform verification image", bytes: plateBytes },
+          { zone: "page", alt: "Adopter page verification image", bytes: ADOPTER_PNG.page },
+          { zone: "theme", alt: "Adopter theme verification image", bytes: ADOPTER_PNG.theme },
+          { zone: "platform", alt: "Adopter platform verification image", bytes: ADOPTER_PNG.platform },
         ],
         "U06_SERVED",
       );
@@ -1729,15 +1778,15 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
     } finally {
       servedAdopter.stop();
     }
-    for (const [root, name] of [
-      [join("deployment/efs/capsule", String(afterEntity?.id), String(afterFacet?.id), String(afterSite?.id)), "adopter-page.png"],
-      ["deployment/content/assets", "adopter-theme.png"],
-      ["public/platform", "adopter-platform.png"],
+    for (const [zone, root, name] of [
+      ["page", join("deployment/efs/capsule", String(afterEntity?.id), String(afterFacet?.id), String(afterSite?.id)), "adopter-page.png"],
+      ["theme", "deployment/content/assets", "adopter-theme.png"],
+      ["platform", "public/platform", "adopter-platform.png"],
     ]) {
       const target = join(activeAfter, root, name);
       report.check(
-        `U06_ADOPTER declared media survives byte for byte: ${name}`,
-        plateBytes.length > 0 && existsSync(target) && readFileSync(target).equals(plateBytes),
+        `U06_ADOPTER declared ${zone} media survives with its own bytes: ${name}`,
+        existsSync(target) && readFileSync(target).equals(ADOPTER_PNG[zone]),
         existsSync(target) ? "present but bytes differ" : "absent",
       );
     }
