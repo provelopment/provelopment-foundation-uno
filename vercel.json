@@ -1,5 +1,15 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "//": "Foundation Uno — deployment inputs and deployment suppression. The three functions carry `deployment/**` because every served Page, robots.txt and sitemap.xml is read from those declarations at request time.",
+  "// ignoreCommand": "MCA-IA: a commit that changes only documentation must not produce a deployment. Exit 0 tells Vercel to skip the build. `git diff` fails safe: no parent commit (a shallow CI clone) or a git error exits non-zero and the build runs, so the suppressions can only ever be an optimisation for prose, never a way to hide a technical input. `.documents/` wholesale is documentation; `AGENTS.md` and `README.md` are too.",
+  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ':(exclude).documents' ':(exclude)AGENTS.md' ':(exclude)README.md'",
+  "// git.deploymentEnabled": "MCA-IA transition: the documentation branch and the assigned implementation branch must not deploy. `main` keeps its established automatic deployment, which is why it is not listed here. Setting a branch to `false` is the only repository-side switch that stops a branch deployment; it is not a substitute for the project's own settings, so the dashboard remains the authority and this is reported as a repository-side intent only.",
+  "git": {
+    "deploymentEnabled": {
+      "docs/mca-ia": false,
+      "work/uno-assurance": false
+    }
+  },
   "functions": {
     "src/app/(site)/[...segments]/page.tsx": {
       "includeFiles": "deployment/**"
