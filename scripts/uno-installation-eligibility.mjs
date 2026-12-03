@@ -79,6 +79,65 @@ export const RELEASE_COMPLETION_FILE = ".uno-complete";
  */
 export const PREPARING_FILE = ".uno-preparing";
 
+/**
+ * Project the six identity fields out of a validated completion record, or refuse.
+ *
+ * WHY PROJECTION RATHER THAN A SPREAD. `writeRecord` used to be handed whatever object the caller had to hand, and it copied four fields out of it.
+ * A property that is `undefined` does not survive `JSON.stringify` — it is silently dropped — so a missing `generationId` or `metadataDigest`
+ * produced an `installation.json` that simply did not mention it, with no error anywhere. An installation record that cannot name the generation it
+ * points at is the defect; a record that *looks* like it names it but does not is worse, because nothing downstream can tell the difference.
+ *
+ * Each field is validated, not merely copied, and matched against the same pattern the completion reader uses. The UUID form is the one
+ * `randomUUID()` produces, which is what `allocateGeneration()` allocates.
+ */
+const GENERATION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
+
+/** The six fields that together identify one physical generation. */
+export const IDENTITY_FIELDS = Object.freeze(["generationId", "name", "version", "commit", "digest", "metadataDigest"]);
+
+export function projectGenerationIdentity(completion) {
+  if (completion === null || typeof completion !== "object" || Array.isArray(completion)) {
+    return { ok: false, reason: "completion:identity-invalid" };
+  }
+
+  const fields = [
+    ["name", NAME],
+    ["version", VERSION],
+    ["commit", COMMIT],
+    ["digest", DIGEST],
+    ["metadataDigest", DIGEST],
+    ["generationId", GENERATION_ID],
+  ];
+
+  const identity = {};
+
+  for (const [field, pattern] of fields) {
+    const value = completion[field];
+    if (!Object.hasOwn(completion, field) || typeof value !== "string" || !pattern.test(value)) {
+      return { ok: false, reason: "completion:identity-invalid", detail: field };
+    }
+    identity[field] = value;
+  }
+
+  return { ok: true, identity: Object.freeze(identity) };
+}
+
+/**
+ * Compare two projected identities field by field.
+ *
+ * Structural validity is `projectGenerationIdentity`'s job; this only answers agreement. Two malformed strings that happen to match are not a
+ * valid identity, which is why callers project first.
+ */
+export function compareGenerationIdentity(actual, expected) {
+  for (const field of IDENTITY_FIELDS) {
+    if (!Object.hasOwn(actual, field) || !Object.hasOwn(expected, field) || actual[field] !== expected[field]) {
+      return { ok: false, reason: "completion:identity-mismatch", detail: field };
+    }
+  }
+
+  return { ok: true };
+}
+
 
 
 /**
