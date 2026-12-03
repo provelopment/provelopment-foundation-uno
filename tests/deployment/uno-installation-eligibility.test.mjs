@@ -117,7 +117,7 @@ test("comparison reports the first disagreeing field in a stable order", () => {
 // ---------------------------------------------------------------------------
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -770,6 +770,92 @@ test("rollback refuses a retained launcher that is not the established one", (t)
   assert.equal(result.reason, "install:launcher-identity-mismatch");
   assert.deepEqual(readFileSync(recordPath), before);
 });
+
+// ---------------------------------------------------------------------------
+// `Step 2` — the two support-confinement refusals the startup contract names but nothing executed, plus the retained-infrastructure refusals rollback
+// now owns. The junction keeps the *correct* bytes outside the installation, so only confinement can explain the refusal.
+// ---------------------------------------------------------------------------
+test("a junction at the installed support directory is refused as unconfined", (t) => {
+  const fixture = launcherFixture(t);
+  const installed = join(fixture.root, "runtime-support");
+  const external = join(dirname(fixture.root), `uno-external-support-${Date.now()}`);
+
+  renameSync(installed, external);
+  symlinkSync(external, installed, process.platform === "win32" ? "junction" : "dir");
+  t.after(() => rmSync(external, { recursive: true, force: true }));
+
+  assert.equal(readFileSync(join(external, "eligibility-v1.mjs")).equals(ELIGIBILITY_SOURCE), true, "the target holds the verified bytes");
+
+  const result = invokeLauncher(fixture.root, fixture.sentinel);
+  const refusal = refusalOf(result);
+
+  assert.equal(refusal.reason, "startup:support-unconfined");
+  assert.notEqual(result.status, 0);
+  assert.equal(existsSync(fixture.sentinel), false, "no child was started");
+
+  // Remove the link itself; the external target is left for the cleanup hook above.
+  try {
+    unlinkSync(installed);
+  } catch {
+    rmSync(installed, { recursive: true, force: true });
+  }
+});
+
+test("a directory where the support file belongs is refused as invalid", (t) => {
+  const fixture = launcherFixture(t);
+  const supportPath = join(fixture.root, "runtime-support", "eligibility-v1.mjs");
+
+  rmSync(supportPath, { force: true });
+  mkdirSync(supportPath);
+
+  const result = invokeLauncher(fixture.root, fixture.sentinel);
+  const refusal = refusalOf(result);
+
+  assert.equal(refusal.reason, "startup:support-invalid");
+  assert.equal(refusal.detail, "eligibility-v1.mjs");
+  assert.equal(existsSync(fixture.sentinel), false, "no child was started");
+});
+
+test("rollback refuses when the retained support is missing", (t) => {
+  const fixture = rollbackFixture(t);
+  const recordPath = join(fixture.root, "installation.json");
+  const before = readFileSync(recordPath);
+
+  rmSync(join(fixture.root, "runtime-support"), { recursive: true, force: true });
+
+  const result = rollbackRelease({ target: fixture.root });
+
+  assert.equal(result.ok, false, JSON.stringify(result));
+  assert.equal(result.reason, "install:support-missing");
+  assert.deepEqual(readFileSync(recordPath), before);
+});
+
+test("rollback refuses when the retained launcher is missing", (t) => {
+  const fixture = rollbackFixture(t);
+  const recordPath = join(fixture.root, "installation.json");
+  const before = readFileSync(recordPath);
+
+  rmSync(join(fixture.root, "start.mjs"), { force: true });
+
+  const result = rollbackRelease({ target: fixture.root });
+
+  assert.equal(result.ok, false, JSON.stringify(result));
+  assert.equal(result.reason, "install:launcher-missing");
+  assert.deepEqual(readFileSync(recordPath), before);
+});
+
+test("the launcher refuses a malformed installation record without starting a child", (t) => {
+  const fixture = launcherFixture(t);
+  writeFileSync(join(fixture.root, "installation.json"), "{ not json\n", "utf8");
+
+  const result = invokeLauncher(fixture.root, fixture.sentinel);
+  const refusal = refusalOf(result);
+
+  assert.equal(refusal.reason.startsWith("installation:"), true, JSON.stringify(refusal));
+  assert.notEqual(result.status, 0);
+  assert.equal(existsSync(fixture.sentinel), false, "no child was started");
+});
+
 
 
 
