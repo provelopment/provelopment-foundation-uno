@@ -478,6 +478,16 @@ export function readCompletion(releasePath) {
       if (!ADOPTER_PATHS.includes(zone.path)) return null;
       if (zone.digest !== null && (typeof zone.digest !== "string" || !DIGEST.test(zone.digest))) return null;
     }
+    // `8.3`: the inventory must be **exactly** the supported ownership contract — no duplicates, no omissions. The shape loop above accepts a
+    // record that repeats one zone and drops another, which makes "the prepared state is recorded" true of a record that does not record it.
+    const seenZones = new Set();
+    for (const zone of record.zones) {
+      if (seenZones.has(zone.path)) return null;
+      seenZones.add(zone.path);
+    }
+    if (seenZones.size !== ADOPTER_PATHS.length) return null;
+    // `8.3`: rollback orders candidates by completion, so a timestamp that is not a real instant is not a cosmetic defect.
+    if (typeof record.completedAt !== "string" || Number.isNaN(Date.parse(record.completedAt))) return null;
     // An unfinished preparation says so, and a marker that survives means the run stopped mid-write.
     if (existsSync(join(releasePath, PREPARING_FILE))) return null;
     if (!existsSync(join(releasePath, ".next", "BUILD_ID"))) return null;
@@ -566,7 +576,7 @@ function writeLauncher(root) {
   const body = [
     "#!/usr/bin/env node",
     "/** Foundation Uno — the installation launcher. Starts the active release from its own physical directory. */",
-    'import { readFileSync } from "node:fs";',
+    'import { existsSync, readFileSync } from "node:fs";',
     'import { spawn } from "node:child_process";',
     "import { dirname, join, resolve } from \"node:path\";",
     "",
@@ -574,9 +584,17 @@ function writeLauncher(root) {
     "const root = dirname(fileURLToPath(import.meta.url));",
     "const record = JSON.parse(readFileSync(join(root, \"installation.json\"), \"utf8\"));",
     "const active = resolve(record.active);",
-    "const args = [join(active, \"node_modules/next/dist/bin/next\"), \"start\", ...process.argv.slice(2)];",
-    "const child = spawn(process.execPath, args, { cwd: active, stdio: \"inherit\", env: { ...process.env, NODE_ENV: \"production\" } });",
-    "child.on(\"exit\", (code) => { process.exitCode = code ?? 0; });",
+    // `8.10`: startup now applies the same structural contract the installer and `status` use. A build directory alone is not startup eligibility:
+    // a generation with no completion record — an interrupted or hand-copied directory — or one still carrying a preparation checkpoint is refused
+    // before any child process exists, so the launcher cannot serve something the rest of the installation does not consider completed.
+    "if (!existsSync(join(active, \".uno-complete\")) || existsSync(join(active, \".uno-preparing\"))) {",
+    "  console.error(JSON.stringify({ ok: false, reason: \"start:generation-not-complete\" }));",
+    "  process.exitCode = 1;",
+    "} else {",
+    "  const args = [join(active, \"node_modules/next/dist/bin/next\"), \"start\", ...process.argv.slice(2)];",
+    "  const child = spawn(process.execPath, args, { cwd: active, stdio: \"inherit\", env: { ...process.env, NODE_ENV: \"production\" } });",
+    "  child.on(\"exit\", (code) => { process.exitCode = code ?? 0; });",
+    "}",
     "",
   ];
   writeFileSync(join(root, "start.mjs"), body.join("\n"), "utf8");
