@@ -628,10 +628,12 @@ export function analyzeReadiness(snapshot) {
     'layout:unapproved-provider',
   );
 
-  // --- 6. Git must keep the private ACTIVE out of the public tree ----------------------
+  // --- 6. Git must expose the published documentation and never publish credentials -------------
   const gitignoreText = gitignore;
   expect(gitignoreText.trim() !== '', 'gitignore:missing');
-  expect(gitignoreText.includes('/.documents/WIP/workorder-active.md'), 'gitignore:active-order');
+  // `MCA-IA`: the documentation tree is the published authority, so screening it wholesale is the defect now.
+  // The retired private work-order path is gone, and scratch keeps its own bounded exclusion.
+  expect(!/^\/?\.documents\/?$/mu.test(gitignoreText), 'gitignore:documents');
   expect(gitignoreText.includes('/.temp/'), 'gitignore:temp');
   expect(gitignoreText.includes('/.vercel/'), 'gitignore:vercel-dir');
   expect(gitignoreText.includes('.env') && gitignoreText.includes('.env.*'), 'gitignore:env');

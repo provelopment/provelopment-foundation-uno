@@ -36,7 +36,7 @@ const VALID_FILES = {
   'README.md':
     '# Foundation Uno\n\n' +
     'Foundation Uno is a **technical baseline**, adapted from audited Foundation code. ' +
-    'Read current `main` and the [single execution report](.documents/Reports/execution-report.md) ' +
+    'Read current `main` and the [single execution report](.documents/execution-report.md) ' +
     'for progress; the repository is https://github.com/provelopment/provelopment-foundation-uno. ' +
     'A technical baseline or passing test does not establish a published website and does not ' +
     'authorize release or deployment without separate Owner authorization.\n',
@@ -44,13 +44,12 @@ const VALID_FILES = {
   LICENSE:
     '\n                                 Apache License\n' +
     '                           Version 2.0, January 2004\n',
-  '.gitignore': '/.documents/WIP/workorder-active.md\n/workorder-active.md\n/.temp/\n',
-  '.documents/SOP/sop-implementation.md':
-    '# Local implementation SOP\n\n1. One Entity only.\n2. Write only inside the root.\n',
+  '.gitignore': '/.temp/\n',
+  '.documents/architecture.md': '# Architecture\n\nFixture contract.\n',
+  '.documents/mca-sop.md': '# MCA procedure\n\nNever self-accept.\n',
+  '.documents/plan/wip-plan.md': '# Current run\n\nFixture assignment.\n',
+  '.documents/plan/delivery-plan.md': '# Delivery plan\n\nFixture.\n',
   '.documents/Architecture/source-inventory.md': '# Source inventory\n\nU00 fixture.\n',
-  '.documents/WIP/plan-roadmap.md': '# Roadmap\n\nU00 is open.\n',
-  '.documents/WIP/plan-next.md': '# Foundation Uno — Next\n',
-  '.documents/WIP/plan-outlook.md': '# Outlook\n\nIdeas only, never requirements.\n',
   '.github/workflows/verify-bootstrap.yml':
     'name: Uno Bootstrap Verify\non:\n  push:\n    branches: [main]\npermissions:\n  contents: read\n',
   'tests/bootstrap.test.mjs': '// fixture placeholder for the bootstrap test file\n',
@@ -118,20 +117,9 @@ test('a LICENSE that is not Apache-2.0 is refused', () => {
   assert.ok(issues.some((i) => i.includes('Apache License')), JSON.stringify(issues));
 });
 
-test('a missing work-order ignore pattern is refused', () => {
-  const root = makeFixture('no-workorder-ignore', {
-    override: { '.gitignore': '/.temp/\n' },
-  });
-  const issues = validateBootstrap(root);
-  assert.ok(
-    issues.some((i) => i.includes('workorder-active.md')),
-    `expected a work-order ignore diagnostic, got: ${JSON.stringify(issues)}`,
-  );
-});
-
 test('a missing .temp ignore pattern is refused', () => {
   const root = makeFixture('no-temp-ignore', {
-    override: { '.gitignore': '/.documents/WIP/workorder-active.md\n' },
+    override: { '.gitignore': '# nothing is screened\n' },
   });
   const issues = validateBootstrap(root);
   assert.ok(issues.some((i) => i.includes('.temp')), JSON.stringify(issues));
@@ -177,7 +165,7 @@ test('a README without the baseline, progress authority or disclaimer is refused
     ['missing-current-main', VALID_README.replace('current `main`', 'the default branch')],
     [
       'missing-report-link',
-      VALID_README.replace('.documents/Reports/execution-report.md', 'the report'),
+      VALID_README.replace('.documents/execution-report.md', 'the report'),
     ],
     [
       'missing-publication-disclaimer',
@@ -270,34 +258,34 @@ test('a non-existent root is reported rather than thrown', () => {
   assert.ok(issues[0].includes('does not exist'), issues[0]);
 });
 
-test('a missing local implementation SOP is refused', () => {
-  const root = makeFixture('no-sop', { omit: ['.documents/SOP/sop-implementation.md'] });
+test('a missing current assignment is refused', () => {
+  const root = makeFixture('no-assignment', { omit: ['.documents/plan/wip-plan.md'] });
   const issues = validateBootstrap(root);
   assert.ok(
-    issues.some((i) => i.includes('sop-implementation.md')),
-    `expected a missing-SOP diagnostic, got: ${JSON.stringify(issues)}`,
+    issues.some((i) => i.includes('wip-plan.md')),
+    `expected a missing-assignment diagnostic, got: ${JSON.stringify(issues)}`,
   );
 });
 
-test('an over-broad .gitignore that screens the whole WIP directory is refused', () => {
-  const root = makeFixture('wip-dir-ignored', {
+test('an over-broad .gitignore that screens the whole documentation tree is refused', () => {
+  const root = makeFixture('documents-ignored', {
     override: {
-      '.gitignore': '/.documents/WIP/workorder-active.md\n/.documents/WIP/\n/.temp/\n',
+      '.gitignore': '/.documents/\n/.temp/\n',
     },
   });
   const issues = validateBootstrap(root);
   assert.ok(
-    issues.some((i) => i.includes('entire .documents/WIP directory must not be ignored')),
-    `expected a whole-directory ignore refusal, got: ${JSON.stringify(issues)}`,
+    issues.some((i) => i.includes('.documents tree must stay trackable')),
+    `expected a whole-tree ignore refusal, got: ${JSON.stringify(issues)}`,
   );
 });
 
 test('plans can be reorganized without an order or fixed slots', () => {
   const root = makeFixture('flexible-plans', {
-    omit: ['.documents/WIP/plan-roadmap.md'],
-    extra: { '.documents/WIP/design/plan-execution.md': '# Plan' },
+    omit: ['.documents/plan/delivery-plan.md'],
+    extra: { '.documents/plan/design/execution.md': '# Plan' },
   });
   assert.deepEqual(validateBootstrap(root), []);
-  write(join(root, '.documents/WIP/design/plan-execution.md'), 'C:/Users/someone/private');
+  write(join(root, '.documents/plan/design/execution.md'), 'C:/Users/someone/private');
   assert.ok(validateBootstrap(root).some((issue) => issue.includes('private path')));
 });

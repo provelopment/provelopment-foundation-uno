@@ -1927,11 +1927,13 @@ function preflight() {
     unexpected.length === 0,
     unexpected.join(" | "),
   );
-  const active = spawnSync("git", ["check-ignore", "--", ".documents/WIP/workorder-active.md"], {
+  // `MCA-IA`: there is no private work order any more; the invariant worth proving is that task scratch, which a
+  // gate does write, is never committed by accident.
+  const scratch = spawnSync("git", ["check-ignore", "--", ".temp/uno-scratch-probe"], {
     cwd: ROOT,
     encoding: "utf8",
   });
-  check("the private ACTIVE stays ignored", active.status === 0);
+  check("task scratch stays ignored", scratch.status === 0);
 }
 
 

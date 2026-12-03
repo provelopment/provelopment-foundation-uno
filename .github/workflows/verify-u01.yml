@@ -7,7 +7,20 @@ name: Verify U01 baseline
 
 on:
   push:
-    branches: [main]
+    branches: [main, work/uno-assurance]
+    # `MCA-IA`: a documentation-only push must not spend a thirty-minute two-host technical suite. These paths are the
+    # pure-prose surface — the assignment, plans, procedure, report and the two entry points. Everything else still runs,
+    # including every packaged or tested technical input: `.documents/Architecture/**`, `.documents/Brand/**`,
+    # `.documents/Deployment/**` and `.documents/Reports/**` are deliberately NOT ignored, because those files are read by
+    # gates, packaged into releases, or cited as evidence. Mixed pushes (docs plus anything else) are not ignored either,
+    # since `paths-ignore` only skips a commit that touches nothing else. Workflow files are never ignored.
+    paths-ignore:
+      - '.documents/architecture.md'
+      - '.documents/mca-sop.md'
+      - '.documents/execution-report.md'
+      - '.documents/plan/**'
+      - 'AGENTS.md'
+      - 'README.md'
   pull_request:
 
 permissions:

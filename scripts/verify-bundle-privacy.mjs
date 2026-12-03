@@ -446,7 +446,7 @@ export async function selfTest() {
       return { ingested, findings, rules: [...new Set(findings.map((finding) => finding.rule))].sort() };
     };
     detectionCases({ scanChunk, record, declaredNames, entries });
-    controlCases({ scanChunk, record, entries });
+    controlCases({ scanChunk, record });
     enforcementCases({ entries, record });
     completenessCases({ record });
     presenceCases({ record, entries });
@@ -559,7 +559,7 @@ function detectionCases({ scanChunk, record }) {
 
 
 /** The remaining detection cases: control values, a comma-bearing destination, an environment name and a clean chunk. */
-function controlCases({ scanChunk, record, entries }) {
+function controlCases({ scanChunk, record }) {
   // Control values are never needles, whatever they look like or however long they are.
   const controls = scanChunk(
     {

@@ -35,7 +35,11 @@ const INCLUDE = Object.freeze([
   "deployment",
   "public",
   ".documents/Architecture",
-  ".documents/SOP",
+  // `MCA-IA`: the adopter's copy of the release must carry the architecture contract and the method it was produced
+  // under. The retired `SOP` path is replaced by the canonical entry points, so nothing in a distribution points at a
+  // document that no longer exists.
+  ".documents/architecture.md",
+  ".documents/mca-sop.md",
   // `CR4`: the installer travels **inside** the release. `OPERATIONS.md` tells an adopter to run it, so a handoff that omitted it would
   // document a command nobody could execute; nothing else from the development `scripts/` directory is shipped.
   "scripts/install-release.mjs",

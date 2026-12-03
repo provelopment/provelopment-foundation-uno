@@ -119,8 +119,7 @@ function validSnapshot() {
   ].join('\n');
 
   const gitignore = [
-    '# private authority',
-    '/.documents/WIP/workorder-active.md',
+    '# documentation is published; scratch is not',
     '/.temp/',
     '/.vercel/',
     '/.next/',
@@ -450,9 +449,9 @@ test('refuses an invented canonical or hreflang alternate', () => {
   assertRefused(analyzeReadiness(snapshot), 'layout:canonical-or-hreflang');
 });
 
-test('refuses a gitignore that would publish the private ACTIVE order', () => {
-  const snapshot = withChange('gitignore', (text) => text.split('/.documents/WIP/workorder-active.md\n').join(''));
-  assertRefused(analyzeReadiness(snapshot), 'gitignore:active-order');
+test('refuses a gitignore that would screen the whole published documentation tree', () => {
+  const snapshot = withChange('gitignore', (text) => `${text}/.documents/\n`);
+  assertRefused(analyzeReadiness(snapshot), 'gitignore:documents');
 });
 
 test('refuses an upload exclusion that drops the documents tree', () => {

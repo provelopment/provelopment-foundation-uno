@@ -21,20 +21,25 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-/** Files that must exist, be ordinary files, and be non-empty. */
+/**
+ * Files that must exist, be ordinary files, and be non-empty.
+ *
+ * `MCA-IA`: the required set is the canonical documentation entry points — the agent entry point, the durable architecture, the
+ * current assignment and the MCA procedure — not the retired U00 SOP and plan slots. A validator that insisted on a retired path
+ * would have to be satisfied by a compatibility stub, which turns a check into an obstacle.
+ */
 export const REQUIRED_FILES = Object.freeze([
   'README.md',
   'AGENTS.md',
   'LICENSE',
   '.gitignore',
-  '.documents/SOP/sop-implementation.md',
+  '.documents/architecture.md',
+  '.documents/mca-sop.md',
+  '.documents/plan/wip-plan.md',
   '.documents/Architecture/source-inventory.md',
   '.github/workflows/verify-bootstrap.yml',
   'tests/bootstrap.test.mjs',
 ]);
-
-/** Legacy private file: exclude it from publication and never read it. */
-export const WORK_ORDER_IGNORE_PATH = '.documents/WIP/workorder-active.md';
 
 /**
  * Public prose that must never carry secrets or a machine-specific private path.
@@ -43,9 +48,10 @@ export const WORK_ORDER_IGNORE_PATH = '.documents/WIP/workorder-active.md';
 export const PUBLIC_DOCUMENTS = Object.freeze([
   'README.md',
   'AGENTS.md',
-  '.documents/SOP/sop-implementation.md',
+  '.documents/architecture.md',
+  '.documents/mca-sop.md',
+  '.documents/execution-report.md',
   '.documents/Architecture/source-inventory.md',
-  '.documents/Reports/execution-report.md',
 ]);
 
 /** Paths that must not exist at all: Hub/Spoke data and copied upstream runtime. */
@@ -249,19 +255,16 @@ export function validateBootstrap(root) {
     }
   }
 
-  // --- 5. Private authority and task scratch are screened from publication ----
+  // --- 5. Documentation stays trackable, and task scratch stays screened ---------
   if (isNonEmptyFile(at('.gitignore'))) {
     const rules = gitignoreRules(text('.gitignore'));
 
-    if (!rules.includes(WORK_ORDER_IGNORE_PATH)) {
+    // `MCA-IA`: the documentation *is* the repository's published authority, so a rule that screened the
+    // whole tree would hide exactly what the entry point tells a reader to fetch. Scratch keeps its own
+    // bounded exclusion instead, and it is the only permanent local exclusion the model needs.
+    if (rules.includes('.documents')) {
       issues.push(
-        `.gitignore must exclude the exact Owner work order path (${WORK_ORDER_IGNORE_PATH})`,
-      );
-    }
-    if (rules.includes('.documents/WIP')) {
-      issues.push(
-        'the entire .documents/WIP directory must not be ignored: ' +
-          'only the private work order is screened, public planning notes must stay trackable',
+        'the .documents tree must stay trackable: nothing may screen the published documentation wholesale',
       );
     }
     if (!rules.includes('.temp')) {
@@ -281,15 +284,14 @@ export function validateBootstrap(root) {
   const walkPlans = (dir) => {
     for (const entry of readdirSync(at(dir), { withFileTypes: true })) {
       const rel = `${dir}/${entry.name}`;
-      if (rel === WORK_ORDER_IGNORE_PATH) continue;
       if (entry.isDirectory()) walkPlans(rel);
       else if (entry.isFile() && /\.md$/i.test(entry.name)) plans.push(rel);
     }
   };
   try {
-    if (existsSync(at('.documents/WIP'))) walkPlans('.documents/WIP');
+    if (existsSync(at('.documents/plan'))) walkPlans('.documents/plan');
   } catch {
-    issues.push('.documents/WIP is not readable');
+    issues.push('.documents/plan is not readable');
   }
   for (const rel of [...PUBLIC_DOCUMENTS, ...plans]) {
     if (!existsSync(at(rel))) continue; // optional documents are skipped when absent

@@ -791,7 +791,9 @@ test('README and AGENTS describe the current technical baseline truthfully', () 
   // activation, expenditure and unrelated infrastructure keep their own boundary.
   assert.match(agents, /Routine pushes of stable, verified work/i);
   assert.match(agents, /public release tagging, live provider activation, expenditure and unrelated infrastructure/i);
-  assert.match(doc('.documents/SOP/sop-implementation.md'), /not authorization/i);
+  // `MCA-IA`: the report is evidence, not authorization — and the procedure says so where an agent will read it.
+  assert.match(agents, /is evidence, not authorization/i);
+  assert.match(doc('.documents/mca-sop.md'), /self-accept/i);
 
   // The README must point progress at GitHub instead of freezing a stage or a commit.
   assert.match(readme, /github\.com\/provelopment\/provelopment-foundation-uno/);
@@ -820,7 +822,7 @@ test('a README that drops the disclaimer, its progress authority, reintroduces s
   const mutations = [
     ['removed publication disclaimer', readme.replace('does not establish a published website', 'is not finished')],
     ['removed release disclaimer', readme.replace('does not authorize release or deployment', 'is not released')],
-    ['missing report link', readme.replaceAll('.documents/Reports/execution-report.md', 'the report')],
+    ['missing report link', readme.replaceAll('.documents/execution-report.md', 'the report')],
     ['missing current main', readme.replaceAll(/current\s+`main`/giu, 'the default branch')],
     ['missing progress-authority repository', readme.replaceAll('provelopment/provelopment-foundation-uno', 'the repository')],
     ['missing baseline', readme.replaceAll(/technical baseline/giu, 'repository')],
