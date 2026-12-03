@@ -391,7 +391,7 @@ function run(command, args, cwd) {
  * runtime files are present, and it carries the release's own identity. A directory with a `.next/BUILD_ID` and no completion record is an
  * interrupted preparation, not a release.
  */
-function writeCompletion(releasePath, facts, digest, metadataDigest, mode, preserved, generationId) {
+export function writeCompletion(releasePath, facts, digest, metadataDigest, mode, preserved, generationId) {
   const record = {
     record: INSTALL_RECORD_VERSION,
     // `8.4`: the completion record must name **which physical generation this is**, not only which payload it came from. Two generations can be
@@ -529,7 +529,7 @@ function writeLauncher(root) {
  * new record is written beside it and renamed into place, and a rename within one directory replaces the target on every supported platform,
  * so a reader sees either the old record or the new one and never something in between.
  */
-function writeRecord(root, active, identity, preserved, mode, previous) {
+export function writeRecord(root, active, identity, preserved, mode, previous) {
   // `RR4-01`/`IC4.2`: the recorded command must be one an operator can actually run here, and it must answer the question this
   // object can answer. `verify` is a *payload* identity and needs `MANIFEST.sha256`, which an installation deliberately does not
   // carry; `status` is the *installed* identity and reads the record plus the completion record. Two identities, two commands.

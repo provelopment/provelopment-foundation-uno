@@ -109,3 +109,132 @@ test("comparison reports the first disagreeing field in a stable order", () => {
   assert.equal(mismatch.ok, false);
   assert.equal(mismatch.detail, "name", "IDENTITY_FIELDS order decides, not object key order");
 });
+
+
+// ---------------------------------------------------------------------------
+// `8.4` Task 3 — the real writers. `writeCompletion` and `writeRecord` are exported behind the installer's existing CLI-entry guard, so importing
+// this module never executes `main`. These controls exercise the production functions; nothing here re-implements the objects they build.
+// ---------------------------------------------------------------------------
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { writeCompletion, writeRecord } from "../../scripts/install-release.mjs";
+
+import { ADOPTER_PATHS } from "../../scripts/uno-installation-eligibility.mjs";
+
+const FACTS = {
+  name: "provelopment-foundation-uno",
+  version: "0.1.0",
+  commit: "a".repeat(40),
+  toolchain: { node: ">=20", pnpm: "9" },
+};
+
+/** A throwaway installation root with a `releases/` directory, removed when the test ends. */
+function temporaryInstallation(t) {
+  const root = mkdtempSync(join(tmpdir(), "uno-identity-"));
+  mkdirSync(join(root, "releases"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  return root;
+}
+
+/** The production naming contract: `${name}-${version}-${digest.slice(0,12)}-${generationId}`. */
+function generationDirectory(root, digest, generationId) {
+  const path = join(root, "releases", `${FACTS.name}-${FACTS.version}-${digest.slice(0, 12)}-${generationId}`);
+  mkdirSync(path, { recursive: true });
+  return path;
+}
+
+const ID_A = "12345678-1234-4234-8234-123456789abc";
+const ID_B = "22345678-1234-4234-8234-123456789abc";
+const DIGEST_A = "a".repeat(64);
+const META_A = "b".repeat(64);
+const DIGEST_B = "c".repeat(64);
+const META_B = "d".repeat(64);
+
+test("the real completion writer persists all six identity fields", (t) => {
+  const root = temporaryInstallation(t);
+  const path = generationDirectory(root, DIGEST_A, ID_A);
+
+  const completed = writeCompletion(path, FACTS, DIGEST_A, META_A, "fresh", [], ID_A);
+
+  // Read what was actually persisted, not what the function returned.
+  const persisted = JSON.parse(readFileSync(join(path, ".uno-complete"), "utf8"));
+
+  assert.equal(persisted.generationId, ID_A);
+  assert.equal(persisted.metadataDigest, META_A);
+  assert.equal(persisted.digest, DIGEST_A);
+  assert.equal(projectGenerationIdentity(persisted).ok, true);
+  assert.deepEqual(persisted, completed, "returned record equals the persisted one");
+
+  // Every supported adopter zone is recorded, absent ones as null — the real writer's inventory, not a hand-built one.
+  assert.deepEqual(persisted.zones.map((zone) => zone.path), [...ADOPTER_PATHS]);
+});
+
+
+test("publication carries the published generation's own identity, A then B then A", (t) => {
+  const root = temporaryInstallation(t);
+  const pathA = generationDirectory(root, DIGEST_A, ID_A);
+  const pathB = generationDirectory(root, DIGEST_B, ID_B);
+  const completionA = writeCompletion(pathA, FACTS, DIGEST_A, META_A, "fresh", [], ID_A);
+  const completionB = writeCompletion(pathB, FACTS, DIGEST_B, META_B, "upgrade", [], ID_B);
+
+  const published = (expected) => {
+    const record = JSON.parse(readFileSync(join(root, "installation.json"), "utf8"));
+    for (const field of IDENTITY_FIELDS) {
+      assert.ok(Object.hasOwn(record, field), `published record is missing ${field}`);
+      assert.equal(record[field], expected[field], `published ${field} is not the generation's own`);
+    }
+    return record;
+  };
+
+  writeRecord(root, pathA, completionA, [], "fresh", null);
+  assert.equal(published(completionA).generationId, ID_A);
+
+  writeRecord(root, pathB, completionB, [], "upgrade", pathA);
+  const upgraded = published(completionB);
+  assert.equal(upgraded.generationId, ID_B);
+  assert.equal(upgraded.active, pathB);
+
+  // A rollback republishes the restored generation's identity, never the one it replaces.
+  writeRecord(root, pathA, completionA, [], "rollback", pathB);
+  const restored = published(completionA);
+  assert.equal(restored.generationId, ID_A);
+  assert.equal(restored.previous, pathB, "the replaced generation is retained as the predecessor");
+
+test("an invalid identity is refused without touching the active record or the directory", (t) => {
+  const root = temporaryInstallation(t);
+  const pathA = generationDirectory(root, DIGEST_A, ID_A);
+  const completionA = writeCompletion(pathA, FACTS, DIGEST_A, META_A, "fresh", [], ID_A);
+  writeRecord(root, pathA, completionA, [], "fresh", null);
+
+  const recordPath = join(root, "installation.json");
+  const before = readFileSync(recordPath);
+  const inventoryBefore = readdirSync(root).sort();
+
+  const cases = [
+    { name: "missing generation", detail: "generationId", mutate: (r) => delete r.generationId },
+    { name: "undefined generation", detail: "generationId", mutate: (r) => { r.generationId = undefined; } },
+    { name: "malformed generation", detail: "generationId", mutate: (r) => { r.generationId = "invalid"; } },
+    { name: "missing metadata", detail: "metadataDigest", mutate: (r) => delete r.metadataDigest },
+    { name: "malformed metadata", detail: "metadataDigest", mutate: (r) => { r.metadataDigest = "invalid"; } },
+    { name: "malformed digest", detail: "digest", mutate: (r) => { r.digest = "short"; } },
+  ];
+
+  for (const item of cases) {
+    const malformed = { ...completionA };
+    item.mutate(malformed);
+
+    const result = writeRecord(root, pathA, malformed, [], "upgrade", null);
+
+    assert.equal(result.ok, false, `${item.name} was refused`);
+    assert.equal(result.reason, "completion:identity-invalid", `${item.name} names identity`);
+    assert.equal(result.detail, item.detail, `${item.name} names the offending field`);
+
+    assert.ok(readFileSync(recordPath).equals(before), `${item.name} left the active record untouched`);
+    // The temporary record is written only after projection succeeds, so a refusal leaves nothing behind.
+    assert.deepEqual(readdirSync(root).sort(), inventoryBefore, `${item.name} left no stray entry`);
+  }
+});
+
+});
