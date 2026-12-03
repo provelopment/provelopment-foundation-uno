@@ -814,6 +814,63 @@ function preparedIssue(releasePath) {
  * installed; anything else — a half-built tree left by an interrupted run, a directory with a build marker and no completion, a directory
  * prepared from different bytes — is removed and prepared again. That is why a build marker alone cannot stand in for success.
  */
+/**
+ * Reclaim generations abandoned by an interrupted preparation (`7.2`/`2.4`).
+ *
+ * A killed installer cannot clean up after itself, so one incomplete generation survives every interruption. Leaving them to accumulate is
+ * untidy. Deleting every directory that carries a preparation marker is unsafe, because the marker identifies **transaction state**, not
+ * abandonment — so the rule is deliberately narrow, and everything not proven reclaimable is left exactly where it is:
+ *
+ *   · inside this releases root, and not reached through a link;
+ *   · not the active generation (the prior installation must stay usable);
+ *   · carrying a checkpoint that agrees with its own directory identity;
+ *   · carrying **no** completion record — a generation with both is a state that needs a decision, not a deletion.
+ *
+ * This runs under the supported exclusive-maintenance precondition: installation, upgrade, rollback and reclamation never operate concurrently
+ * against one installation, and the operator ensures a previous interrupted installer and its owned subprocesses have stopped before retrying.
+ * A marker is not proof of termination, which is why the gate demonstrates termination rather than inferring it.
+ */
+function reclaimInterruptedGenerations(releasesRoot, activePath) {
+  let entries;
+  try {
+    entries = readdirSync(releasesRoot, { withFileTypes: true });
+  } catch {
+    // Nothing to reclaim: an installation with no releases root has no abandoned generation.
+    return { ok: true, reclaimed: [] };
+  }
+  const reclaimable = [];
+  for (const entry of entries) {
+    const candidate = join(releasesRoot, entry.name);
+    if (!isPhysicallyInside(candidate, releasesRoot)) return { ok: false, reason: `install:reclaim-unconfined:${candidate}` };
+    const chain = linkOnChain(candidate, "reclaim-candidate");
+    if (chain !== null) return { ok: false, reason: chain };
+    if (!entry.isDirectory() || !entry.name.includes("-")) continue;
+    if (activePath !== null && physicalPath(candidate) === physicalPath(activePath)) continue;
+    const checkpointPath = join(candidate, PREPARING_FILE);
+    if (!existsSync(checkpointPath)) continue;
+    // A completion record means the generation finished. Both present is not an abandoned preparation.
+    if (readCompletion(candidate) !== null) continue;
+    let checkpoint;
+    try {
+      checkpoint = JSON.parse(readFileSync(checkpointPath, "utf8"));
+    } catch {
+      // An unreadable checkpoint cannot prove what the directory is, so nothing is deleted on its word.
+      continue;
+    }
+    const prefix = `${checkpoint?.name}-${checkpoint?.version}-${String(checkpoint?.digest ?? "").slice(0, 12)}`;
+    const agrees = checkpoint?.record === 1
+      && typeof checkpoint?.generationId === "string"
+      && checkpoint.generationId.length > 0
+      && entry.name === `${prefix}-${checkpoint.generationId}`;
+    if (!agrees) continue;
+    reclaimable.push(candidate);
+  }
+  // The complete plan is established before the first deletion, so a refusal part-way through cannot leave half a reclamation behind.
+  for (const path of reclaimable) rmSync(path, { recursive: true, force: true });
+  return { ok: true, reclaimed: reclaimable };
+}
+
+
 export function installRelease({ releaseDir, target, mode = "fresh", expect, createId }) {
   // `IC4.2`/`IC4.3`: whenever an expected identity is supplied it is enforced *here*, before the first byte is written, so installation
   // cannot proceed on a payload the operator's expected values do not describe.
@@ -869,6 +926,12 @@ export function installRelease({ releaseDir, target, mode = "fresh", expect, cre
 
   // Otherwise this transaction owns a **new** physical generation. Two independently prepared installations of the same payload are normal: the
   // adopter's state differs, so the prepared installation differs, and the older one stays intact as a rollback candidate.
+  mkdirSync(releasesRoot, { recursive: true });
+  // `2.5`: reclamation runs only after the incoming release, its expected identity, the metadata contract, the actual toolchain and the target
+  // have all been validated — an invalid release must not acquire permission to delete installation content — and it never touches the active
+  // generation or a completed candidate.
+  const reclaimed = reclaimInterruptedGenerations(releasesRoot, previous);
+  if (!reclaimed.ok) return { ok: false, reason: reclaimed.reason };
   const generation = allocateGeneration(releasesRoot, verified, createId);
   const releasePath = generation.path;
   if (existsSync(releasePath)) return { ok: false, reason: `install:generation-exists:${releasePath}` };
@@ -888,7 +951,20 @@ export function installRelease({ releaseDir, target, mode = "fresh", expect, cre
     rmSync(releasePath, { recursive: true, force: true });
     mkdirSync(releasePath, { recursive: true });
     // `IC5.1`: the checkpoint goes down before the generation is mutated, so an interruption is distinguishable from "never started".
-    writeFileSync(join(releasePath, PREPARING_FILE), `${new Date().toISOString()} ${mode}\n`, "utf8");
+    // `7.2`/`2.3`: the checkpoint identifies the preparation that created this directory. A bare timestamp says only that *something* was
+    // happening; an identity lets reclamation prove that the abandoned directory is the one this checkpoint describes, and refuse otherwise.
+    const checkpoint = {
+      record: 1,
+      generationId: generation.generationId,
+      name: verified.facts.name,
+      version: verified.facts.version,
+      commit: verified.facts.commit,
+      digest: verified.digest,
+      mode,
+      startedAt: new Date().toISOString(),
+    };
+    writeFileSync(join(releasePath, PREPARING_FILE), `${JSON.stringify(checkpoint, null, 2)}\n`, "utf8");
+
     cpSync(releaseDir, releasePath, {
       recursive: true,
       filter: (source) => !source.endsWith("MANIFEST.sha256") && !source.endsWith("RELEASE.json"),
