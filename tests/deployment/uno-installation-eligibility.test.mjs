@@ -116,6 +116,7 @@ test("comparison reports the first disagreeing field in a stable order", () => {
 // this module never executes `main`. These controls exercise the production functions; nothing here re-implements the objects they build.
 // ---------------------------------------------------------------------------
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdirSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -385,6 +386,8 @@ test("status refuses an ineligible active generation rather than reporting it", 
 // nothing in production eligibility depends on it.
 // ---------------------------------------------------------------------------
 const ELIGIBILITY_SOURCE = readFileSync(new URL("../../scripts/uno-installation-eligibility.mjs", import.meta.url));
+// The digest the manifest would carry for this file. Support establishment now takes it as an argument rather than deriving it.
+const ELIGIBILITY_DIGEST = createHash("sha256").update(ELIGIBILITY_SOURCE).digest("hex");
 
 function launcherFixture(t) {
   const fixture = statusFixture(t);
@@ -400,7 +403,7 @@ function launcherFixture(t) {
     'require("node:fs").writeFileSync(process.env.UNO_TEST_STARTUP_SENTINEL, "started\\n");\n',
   );
 
-  const launched = writeLauncher(fixture.root, fixture.generationPath);
+  const launched = writeLauncher(fixture.root, fixture.generationPath, ELIGIBILITY_DIGEST);
   assert.equal(launched.ok, true, "the fixture's support module is established");
 
   return {
@@ -512,7 +515,7 @@ test("support is reused when identical and refused when different, without touch
   const launcherBytes = readFileSync(fixture.launcherPath);
 
   // Reuse: the same verified release establishes nothing new.
-  const again = writeLauncher(fixture.root, fixture.generationPath);
+  const again = writeLauncher(fixture.root, fixture.generationPath, ELIGIBILITY_DIGEST);
   assert.equal(again.ok, true);
   assert.ok(readFileSync(fixture.supportPath).equals(installedBytes), "identical support was not rewritten");
   assert.ok(readFileSync(fixture.launcherPath).equals(launcherBytes), "the launcher is unchanged");
@@ -520,7 +523,7 @@ test("support is reused when identical and refused when different, without touch
   // A different implementation is refused rather than swapped under a running installation.
   writeFileSync(fixture.supportPath, "export function inspectActiveInstallation() { return { ok: true }; }\n");
   const different = readFileSync(fixture.supportPath);
-  const refused = writeLauncher(fixture.root, fixture.generationPath);
+  const refused = writeLauncher(fixture.root, fixture.generationPath, ELIGIBILITY_DIGEST);
 
   assert.equal(refused.ok, false);
   assert.equal(refused.reason, "install:support-identity-mismatch");
@@ -634,6 +637,55 @@ test("rollback restores the eligible predecessor, not a newer ineligible candida
   const candidateC = preparedCandidate(fixture.root, "e".repeat(64), "f".repeat(64), "32345678-1234-4234-8234-123456789abc");
   assert.equal(inspectActiveInstallation(fixture.root).ok, true);
   rmSync(join(candidateC.path, "node_modules/next/dist/bin/next"));
+
+// ---------------------------------------------------------------------------
+// `Task 2B` — substitution between distribution verification and support establishment. The expected digest is the one the verified manifest
+// carries; the prepared source is a different, syntactically valid module. This is the case a fresh installation exposes and an existing one can
+// hide behind its compatibility comparison.
+// ---------------------------------------------------------------------------
+test("a substituted support source is refused before any support or launcher is written", (t) => {
+  const root = temporaryInstallation(t);
+  const path = generationDirectory(root, DIGEST_A, ID_A);
+
+  mkdirSync(join(path, "scripts"), { recursive: true });
+  writeFileSync(
+    join(path, "scripts", "uno-installation-eligibility.mjs"),
+    'export function inspectActiveInstallation() { return { ok: true }; }\n',
+  );
+
+  // The verified-manifest digest, not a digest of the bytes on disk.
+  const result = writeLauncher(root, path, ELIGIBILITY_DIGEST);
+
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "install:support-identity-mismatch");
+  assert.equal(result.detail, "eligibility-v1.mjs");
+
+  // Nothing was trusted into existence: no launcher, no installed support, no stray temporary entry.
+  assert.equal(existsSync(join(root, "start.mjs")), false);
+  assert.equal(existsSync(join(root, "runtime-support")), false);
+  assert.deepEqual(readdirSync(root).sort(), ["releases"]);
+});
+
+test("an unchanged support source establishes and embeds the verified digest", (t) => {
+  const root = temporaryInstallation(t);
+  const path = generationDirectory(root, DIGEST_A, ID_A);
+
+  mkdirSync(join(path, "scripts"), { recursive: true });
+  writeFileSync(join(path, "scripts", "uno-installation-eligibility.mjs"), ELIGIBILITY_SOURCE);
+
+  const result = writeLauncher(root, path, ELIGIBILITY_DIGEST);
+  assert.equal(result.ok, true);
+  assert.equal(result.digest, ELIGIBILITY_DIGEST);
+
+  // The launcher's embedded expectation is the independently verified digest, not something recomputed at run time.
+  const launcher = readFileSync(join(root, "start.mjs"), "utf8");
+  assert.ok(launcher.includes(ELIGIBILITY_DIGEST), "the launcher embeds the verified digest");
+  assert.equal(
+    createHash("sha256").update(readFileSync(join(root, "runtime-support", "eligibility-v1.mjs"))).digest("hex"),
+    ELIGIBILITY_DIGEST,
+  );
+});
+
 
   const result = rollbackRelease({ target: fixture.root });
 

@@ -298,6 +298,8 @@ function metadataContractIssue(releaseDir, facts, listed) {
 }
 
 /** Verify every file, the tree digest and the recorded facts, before anything is written. */
+export const SUPPORT_SOURCE = "scripts/uno-installation-eligibility.mjs";
+
 export function verifyRelease(releaseDir, options = {}) {
   const manifest = readManifest(releaseDir);
   if (!manifest.ok) return manifest;
@@ -365,7 +367,14 @@ export function verifyRelease(releaseDir, options = {}) {
     const mismatch = expectedIssue(expectation, facts, metadataDigest);
     if (mismatch !== null) return { ok: false, reason: mismatch };
   }
-  return { ok: true, digest, metadataDigest, identity: facts.identity ?? null, facts };
+  // `Task 1A`: the support module's identity comes from the **verified manifest entry**, not from hashing the file at install time. Verification
+  // has already proved every entry matches its recorded digest, so this value is anchored to the distributed inventory. Recomputing it later
+  // would trust whatever bytes happened to be on disk when support was established — which is precisely the substitution this must refuse.
+  const supportDigest = entries.find(([path]) => path === SUPPORT_SOURCE)?.[1];
+  if (typeof supportDigest !== "string" || !DIGEST.test(supportDigest)) {
+    return { ok: false, reason: "install:support-identity-missing", detail: SUPPORT_SOURCE };
+  }
+  return { ok: true, digest, metadataDigest, identity: facts.identity ?? null, facts, supportDigest };
 }
 
 
@@ -496,12 +505,17 @@ function adoptInto(releasePath, liveDir, preserved) {
  * The expected identity is supplied by the caller from the verified release and the allocated generation. It is never derived from the completion
  * being inspected, which would compare a record with itself and always agree.
  */
-export function activatePreparedGeneration({ root, releasePath, expectedIdentity, preserved, mode, previous }) {
+export function activatePreparedGeneration({ root, releasePath, expectedIdentity, preserved, mode, previous, expectedSupportDigest }) {
   const prepared = inspectCompletedGeneration({ installationRoot: root, generationPath: releasePath, expectedIdentity });
   if (!prepared.ok) return prepared;
 
-  const launcher = writeLauncher(root, prepared.path);
-  if (!launcher.ok) return launcher;
+  // `1C`: a rollback preserves the established launcher and support implementation. Re-establishing support from the restored generation's own
+  // source would make that generation a new integrity authority merely because its completion record is valid, so the caller passes no digest and
+  // the existing bytes stay in place.
+  if (expectedSupportDigest !== undefined) {
+    const launcher = writeLauncher(root, prepared.path, expectedSupportDigest);
+    if (!launcher.ok) return launcher;
+  }
 
   const record = writeRecord(root, prepared.path, prepared.completion, preserved, mode, previous);
   if (record.ok === false) return record;
@@ -518,8 +532,8 @@ export function activatePreparedGeneration({ root, releasePath, expectedIdentity
  * Reuse rather than overwrite. An existing byte-identical module is left alone, because the active generation may be executing it right now; a
  * *different* implementation is refused rather than replaced, since swapping code under a running installation is not a repair.
  */
-function establishSupport(root, releasePath) {
-  const source = join(releasePath, "scripts", "uno-installation-eligibility.mjs");
+function establishSupport(root, releasePath, expectedSupportDigest) {
+  const source = join(releasePath, SUPPORT_SOURCE);
   let sourceInfo;
   try {
     sourceInfo = lstatSync(source);
@@ -528,8 +542,13 @@ function establishSupport(root, releasePath) {
   }
   if (sourceInfo.isSymbolicLink() || !sourceInfo.isFile()) return { ok: false, reason: "install:support-unconfined" };
 
+  // The expected digest was carried from the verified manifest. The bytes are hashed only to prove they are the bytes that were verified — they are
+  // never used to *define* the expectation, which would make the check agree with whatever was substituted.
   const bytes = readFileSync(source);
   const digest = createHash("sha256").update(bytes).digest("hex");
+  if (digest !== expectedSupportDigest) {
+    return { ok: false, reason: "install:support-identity-mismatch", detail: "eligibility-v1.mjs" };
+  }
 
   const directory = join(root, "runtime-support");
   const target = join(directory, "eligibility-v1.mjs");
@@ -562,8 +581,8 @@ function establishSupport(root, releasePath) {
  * The installation is a real directory, the active release is a real directory inside it, and the launcher reads the record and starts the
  * server **in that directory**, so `process.cwd()` is always a physical path.
  */
-export function writeLauncher(root, releasePath) {
-  const support = establishSupport(root, releasePath);
+export function writeLauncher(root, releasePath, expectedSupportDigest) {
+  const support = establishSupport(root, releasePath, expectedSupportDigest);
   if (!support.ok) return support;
 
   const body = [
@@ -1110,6 +1129,7 @@ export function installRelease({ releaseDir, target, mode = "fresh", expect, cre
     preserved,
     mode,
     previous,
+    expectedSupportDigest: verified.supportDigest,
   });
   if (!activated.ok) return activated;
   const record = activated.record;
