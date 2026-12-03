@@ -676,6 +676,7 @@ import {
   VERSION,
   generationDirectoryName,
   inspectActiveInstallation,
+  inspectCompletedGeneration,
   projectGenerationIdentity,
   readCompletion,
 } from "./uno-installation-eligibility.mjs";
@@ -990,11 +991,27 @@ export function installRelease({ releaseDir, target, mode = "fresh", expect, cre
     rmSync(join(releasePath, PREPARING_FILE), { force: true });
   }
 
-  // Activation is last, and it is one atomic record replacement. Everything above can fail without touching what is serving.
+  // Activation is last, and eligibility is established **before** anything is published or any executable launcher state changes, so a refused
+  // generation leaves both the pointer and `start.mjs` exactly as they were.
+  //
+  // The expected identity is built from the verified release and the allocated generation — never from the completion being inspected, which would
+  // make the check agree with whatever it was handed.
+  const preparedCandidate = inspectCompletedGeneration({
+    installationRoot: root,
+    generationPath: releasePath,
+    expectedIdentity: {
+      generationId: generation.generationId,
+      name: verified.facts.name,
+      version: verified.facts.version,
+      commit: verified.facts.commit,
+      digest: verified.digest,
+      metadataDigest: verified.metadataDigest,
+    },
+  });
+  if (!preparedCandidate.ok) return preparedCandidate;
+
   writeLauncher(root);
-  const completion = readCompletion(releasePath);
-  if (completion === null) return { ok: false, reason: "install:completion-not-recorded" };
-  const record = writeRecord(root, releasePath, completion, preserved, mode, previous);
+  const record = writeRecord(root, preparedCandidate.path, preparedCandidate.completion, preserved, mode, previous);
   // A refused identity is a refused activation: the pointer is untouched, and the operation reports the refusal rather than a record.
   if (record.ok === false) return record;
   return {
