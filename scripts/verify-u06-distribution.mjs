@@ -1252,6 +1252,8 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
   writeFileSync(adopterComponents, `${JSON.stringify({ ...componentsDocument, sections: keptSections }, null, 2)}\n`, "utf8");
   const starterPlate = join(activeB, "deployment/efs/capsule/e_7a3knkx60eacyhca7a0cr1k6e1/foundation/main/wo078-family-plate.png");
   const plateWasPresent = existsSync(starterPlate);
+  // Captured before retirement: the adopter media fixtures reuse these real PNG bytes rather than inventing a format the product must trust.
+  const plateBytes = plateWasPresent ? readFileSync(starterPlate) : Buffer.alloc(0);
   if (plateWasPresent) rmSync(starterPlate, { force: true });
   // 2. Brand artwork added **and** deleted, so both halves of the operation are exercised in a zone that has its own reader.
   writeFileSync(join(activeB, "public/brand/adopter-kept.svg"), adopterMarkSvg, "utf8");
@@ -1268,6 +1270,74 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
   mkdirSync(join(activeB, "deployment/efs/assets"), { recursive: true });
   writeFileSync(join(activeB, "deployment/efs/assets/compat-note.txt"), "compatibility only\n", "utf8");
   rmSync(join(activeB, "deployment/efs/assets"), { recursive: true, force: true });
+
+  // --- `IC5.2`: a genuinely added, published Page, declared through the real manifest ------------------------------
+  //
+  // A Page file alone publishes nothing: `deployment/efs/manifest.json` is what makes a Page address exist. The selected identity is resolved
+  // from `uno.config.json` rather than hard-coding array offsets, so this fixture keeps working if the adopter reselects a Site.
+  const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
+  const writeJson = (path, value) => writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`, "utf8");
+  const adopterConfigPath = join(activeB, "deployment/uno.config.json");
+  const adopterConfig = readJson(adopterConfigPath);
+  const adopterManifestPath = join(activeB, "deployment/efs/manifest.json");
+  const adopterManifest = readJson(adopterManifestPath);
+  const selectedEntity = adopterManifest.entities.find((item) => item.id === adopterConfig.entityId);
+  const selectedFacet = selectedEntity?.facets.find((item) => item.id === adopterConfig.selectedSite.facetId);
+  const selectedSite = selectedFacet?.sites.find((item) => item.id === adopterConfig.selectedSite.siteId);
+  report.check("U06_ADOPTER the adopter selected identity resolves through the manifest", Boolean(selectedSite));
+  if (selectedEntity && selectedFacet && selectedSite) {
+    // Supported Page media lives under the accepted Page's own identity, so the fixture writes there and nowhere else.
+    const pageMediaRoot = join(activeB, "deployment/efs/capsule", selectedEntity.id, selectedFacet.id, selectedSite.id);
+    const themeMediaRoot = join(activeB, "deployment/content/assets");
+    const platformMediaRoot = join(activeB, "public/platform");
+    // Real PNG bytes: the plate captured before it was retired, so no new synthetic format has to be invented.
+    for (const [root, name] of [[pageMediaRoot, "adopter-page.png"], [themeMediaRoot, "adopter-theme.png"], [platformMediaRoot, "adopter-platform.png"]]) {
+      mkdirSync(root, { recursive: true });
+      if (plateBytes.length > 0) writeFileSync(join(root, name), plateBytes);
+    }
+    writeJson(join(activeB, "deployment/efs/content/adopter.en-001.json"), {
+      version: 1,
+      title: "Adopter verification",
+      description: "An independently installed adopter Page.",
+      visibility: "public",
+      sections: [
+        { id: "adopter-heading", module: "content.heading", props: { text: "Adopter-owned publication", level: 2 } },
+        { id: "adopter-copy", module: "content.prose", props: { text: "U06_ADOPTER_PAGE_MARKER" } },
+        // The three zones the media reader declares, declared through the same `media.image` contract Components uses.
+        { id: "adopter-page-media", module: "media.image", props: { asset: { zone: "page", path: "adopter-page.png" }, alt: "Adopter page verification image", caption: "U06_ADOPTER_PAGE_MEDIA" } },
+        { id: "adopter-theme-media", module: "media.image", props: { asset: { zone: "theme", path: "adopter-theme.png" }, alt: "Adopter theme verification image", caption: "U06_ADOPTER_THEME_MEDIA" } },
+        { id: "adopter-platform-media", module: "media.image", props: { asset: { zone: "platform", path: "adopter-platform.png" }, alt: "Adopter platform verification image", caption: "U06_ADOPTER_PLATFORM_MEDIA" } },
+      ],
+    });
+    selectedSite.pages.push({
+      id: "adopter",
+      route: ["adopter"],
+      publication: "published",
+      representations: [{ locale: "en-001", sources: [{ kind: "json", path: "deployment/efs/content/adopter.en-001.json" }] }],
+    });
+    writeJson(adopterManifestPath, adopterManifest);
+
+    // A published Page that is not in the navigation would satisfy a Pages assertion while leaving the operator with an unreachable Page.
+    const adopterPresentationPath = join(activeB, "deployment/site.config.json");
+    const adopterPresentation = readJson(adopterPresentationPath);
+    const selectedPresentation = adopterPresentation.sites.find(
+      (entry) => entry.site.facetId === adopterConfig.selectedSite.facetId && entry.site.siteId === adopterConfig.selectedSite.siteId,
+    );
+    report.check("U06_ADOPTER the adopter selected presentation resolves", Boolean(selectedPresentation));
+    if (selectedPresentation) {
+      selectedPresentation.navigation.items.push({ page: "adopter" });
+      // Supported presentation fields, not invented ones: the reading column and the authored description.
+      selectedPresentation.layout = "wide";
+      selectedPresentation.seo.descriptions["en-001"] = "U06_ADOPTER_PRESENTATION_MARKER";
+      // Select the artwork the adopter added, through the real branding declaration rather than a stray file.
+      selectedPresentation.branding.header = { zone: "brand", path: "adopter-kept.svg" };
+      writeJson(adopterPresentationPath, adopterPresentation);
+    }
+    // A changed canonical origin is observable: canonical, sitemap and Host-based selection all derive from it.
+    adopterConfig.base.canonical = "https://uno-adopter.example";
+    writeJson(adopterConfigPath, adopterConfig);
+  }
+
 
   /**
    * An inventory computed **here**, not borrowed from the installer (`IC5.2`).
@@ -1478,6 +1548,46 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
       emptyDigest !== null && emptyDigest !== independentZoneDigest(independentInventory(join(sandbox, "absent-zone-probe"))),
       `empty ${String(emptyDigest)}`,
     );
+
+    // --- `IC5.2`: the added Page, its declaration, its navigation entry and its three media zones ------------------------------
+    const afterConfig = readJson(join(activeAfter, "deployment/uno.config.json"));
+    const afterManifest = readJson(join(activeAfter, "deployment/efs/manifest.json"));
+    const afterPresentation = readJson(join(activeAfter, "deployment/site.config.json"));
+    const afterEntity = afterManifest.entities.find((item) => item.id === afterConfig.entityId);
+    const afterFacet = afterEntity?.facets.find((item) => item.id === afterConfig.selectedSite.facetId);
+    const afterSite = afterFacet?.sites.find((item) => item.id === afterConfig.selectedSite.siteId);
+    report.check(
+      "U06_ADOPTER the added Page survives byte for byte",
+      readFileSync(join(activeAfter, "deployment/efs/content/adopter.en-001.json"), "utf8") === readFileSync(join(activeB, "deployment/efs/content/adopter.en-001.json"), "utf8"),
+    );
+    report.check(
+      "U06_ADOPTER the added Page is still declared published with its representation",
+      (afterSite?.pages ?? []).some((page) => page.id === "adopter" && page.publication === "published"
+        && page.route.join("/") === "adopter"
+        && page.representations.some((representation) => representation.locale === "en-001"
+          && representation.sources.some((source) => source.path === "deployment/efs/content/adopter.en-001.json"))),
+    );
+    report.check(
+      "U06_ADOPTER the added Page is reachable from navigation alongside the starter Pages",
+      JSON.stringify((afterPresentation.sites[0]?.navigation?.items ?? []).map((item) => item.page)) === JSON.stringify(["home", "about", "components", "adopter"]),
+      JSON.stringify(afterPresentation.sites[0]?.navigation?.items),
+    );
+    report.check("U06_ADOPTER the changed canonical origin survives", afterConfig.base.canonical === "https://uno-adopter.example", afterConfig.base.canonical);
+    report.check("U06_ADOPTER the changed reading column and description survive", afterPresentation.sites[0]?.layout === "wide"
+      && afterPresentation.sites[0]?.seo?.descriptions?.["en-001"] === "U06_ADOPTER_PRESENTATION_MARKER");
+    report.check("U06_ADOPTER the selected branding artwork survives", afterPresentation.sites[0]?.branding?.header?.path === "adopter-kept.svg");
+    for (const [root, name] of [
+      [join("deployment/efs/capsule", String(afterEntity?.id), String(afterFacet?.id), String(afterSite?.id)), "adopter-page.png"],
+      ["deployment/content/assets", "adopter-theme.png"],
+      ["public/platform", "adopter-platform.png"],
+    ]) {
+      const target = join(activeAfter, root, name);
+      report.check(
+        `U06_ADOPTER declared media survives byte for byte: ${name}`,
+        plateBytes.length > 0 && existsSync(target) && readFileSync(target).equals(plateBytes),
+        existsSync(target) ? "present but bytes differ" : "absent",
+      );
+    }
 
     await assertInstallation(report, cleanB, "U06_UPGRADE", derived.digest);
   }
