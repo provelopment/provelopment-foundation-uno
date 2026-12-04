@@ -624,7 +624,8 @@ export function inspectInstallTarget(installationRoot) {
   if (installed.reason !== "installation:record-absent") return installed;
 
   // Record absent. The target is fresh only when that absence is *proved* by an empty, classifiable tree — not when a generation happens to be
-  // ineligible. `releases/` is the only entry a target may hold: anything else is a populated root this installer did not write.
+  // ineligible. `releases/` is the only entry a target may hold, but the reason matters: a lost record with a completed generation in it is a
+  // sharper diagnosis than "something is here", so the generations are classified first and the remaining root entries decide last.
   let root;
   try {
     root = realpathSync(installationRoot);
@@ -638,9 +639,7 @@ export function inspectInstallTarget(installationRoot) {
   } catch {
     return refuse("installation:root-unreadable", installationRoot);
   }
-  for (const entry of entries) {
-    if (entry.name !== "releases") return refuse("installation:record-absent-but-occupied", entry.name);
-  }
+  const unexpected = entries.filter((entry) => entry.name !== "releases");
 
   const releasesRoot = join(root, "releases");
   let releasesInfo = null;
@@ -649,7 +648,12 @@ export function inspectInstallTarget(installationRoot) {
   } catch (error) {
     if (error.code !== "ENOENT") return refuse("installation:releases-unreadable", "releases");
   }
-  if (releasesInfo === null) return { ok: true, fresh: true, previous: null };
+  if (releasesInfo === null) {
+    // No releases root. Fresh only when nothing else is here: an installation whose record went missing still has `start.mjs` and
+    // `runtime-support/` at its root, and calling that fresh is how preparation becomes a silent repair.
+    if (unexpected.length > 0) return refuse("installation:record-absent-but-occupied", unexpected[0].name);
+    return { ok: true, fresh: true, previous: null };
+  }
   if (releasesInfo.isSymbolicLink()) return refuse("installation:releases-linked", "releases");
   if (!releasesInfo.isDirectory()) return refuse("installation:releases-invalid", "releases");
 
@@ -684,6 +688,10 @@ export function inspectInstallTarget(installationRoot) {
       return refuse("installation:record-absent-but-occupied", `${entry.name} (${why})`);
     }
   }
+
+  // Finally: anything at the root that is not `releases/` means the operator has something here that is not an abandoned preparation. `start.mjs`
+  // and `runtime-support/` are exactly what a record-less installation leaves behind, so this is refused rather than called fresh.
+  if (unexpected.length > 0) return refuse("installation:record-absent-but-occupied", unexpected[0].name);
 
   return { ok: true, fresh: true, previous: null };
 }
