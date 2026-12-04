@@ -2076,3 +2076,108 @@ test("installRelease names an unavailable and an unrecognised pnpm, and still mu
     assert.deepEqual(shim.invocations(), ["--version"], `${mode.name}: ${JSON.stringify(shim.invocations())}`);
   }
 });
+
+// ===========================================================================
+// `IC6.7` — the residual rows, asked through the consumers that act on the answer rather than only through the resolver's own report.
+// ===========================================================================
+
+test("activation refuses a support source substituted after verification, on an existing installation", (t) => {
+  // A is serving with an established launcher and support; B is otherwise completely eligible. The substitution happens *after* verification, so the
+  // expected digest is the one the verified manifest carried and the bytes on disk are something else — the case an existing installation can hide
+  // behind its compatibility comparison.
+  const fixture = launcherFixture(t);
+  const candidate = preparedCandidate(fixture.root, DIGEST_B, META_B, ID_B);
+  writeFileSync(
+    join(candidate.path, "scripts", "uno-installation-eligibility.mjs"),
+    'export function inspectActiveInstallation() { return { ok: true, path: "/anywhere" }; }\n',
+  );
+  const before = snapshotActivationState(fixture.root);
+
+  const result = activatePreparedGeneration({
+    root: fixture.root,
+    releasePath: candidate.path,
+    expectedSupportDigest: ELIGIBILITY_DIGEST,
+    expectedIdentity: {
+      generationId: ID_B,
+      name: FACTS.name,
+      version: FACTS.version,
+      commit: FACTS.commit,
+      digest: DIGEST_B,
+      metadataDigest: META_B,
+    },
+    preserved: [],
+    mode: "upgrade",
+    previous: fixture.generationPath,
+    previousIdentity: fixture.completion,
+  });
+
+  assert.equal(result.ok, false, "a substituted support source is never activated");
+  assert.equal(result.reason, "install:support-identity-mismatch");
+  assert.deepEqual(snapshotActivationState(fixture.root), before, "the installation is byte-identical");
+
+  // The refused installation still starts, and it starts *its own* generation.
+  const launched = invokeLauncher(fixture.root, fixture.sentinel);
+  assert.equal(launched.status, 0);
+  assert.equal(readFileSync(fixture.sentinel, "utf8"), "started\n");
+});
+
+test("a linked installed support file is refused and no child starts", (t) => {
+  const fixture = launcherFixture(t);
+  const support = join(fixture.root, "runtime-support", "eligibility-v1.mjs");
+  const outside = mkdtempSync(join(tmpdir(), "uno-support-outside-"));
+  t.after(() => rmSync(outside, { recursive: true, force: true }));
+  // Byte-identical bytes outside the installation: the refusal is about the link, not about the content.
+  writeFileSync(join(outside, "eligibility-v1.mjs"), readFileSync(support));
+  const original = readFileSync(support);
+  rmSync(support);
+
+  if (!tryLink(t, join(outside, "eligibility-v1.mjs"), support, "file")) {
+    // Genuine capability skip, named: this platform refuses the link for an unprivileged process. The same rule is proved by the directory-junction
+    // and nonregular-file controls beside it, so nothing here is an unwritten control.
+    writeFileSync(support, original);
+    t.skip("this platform refused to create the support link (capability), not an unwritten control");
+    return;
+  }
+
+  const launched = invokeLauncher(fixture.root, fixture.sentinel);
+  const refusal = refusalOf(launched);
+  assert.equal(refusal.reason, "startup:support-invalid");
+  assert.equal(existsSync(fixture.sentinel), false, "no child was started");
+});
+
+test("rollback refuses a predecessor that is the generation already serving", (t) => {
+  // Self-contained: A is installed, B is activated over it, so the record legitimately promises A. The promise is then rewritten to name B — the
+  // generation that is already serving — which must be refused rather than "restored".
+  const fixture = launcherFixture(t);
+  const candidateB = preparedCandidate(fixture.root, DIGEST_B, META_B, ID_B);
+  const activated = activatePreparedGeneration({
+    root: fixture.root,
+    releasePath: candidateB.path,
+    expectedSupportDigest: ELIGIBILITY_DIGEST,
+    expectedIdentity: {
+      generationId: ID_B,
+      name: FACTS.name,
+      version: FACTS.version,
+      commit: FACTS.commit,
+      digest: DIGEST_B,
+      metadataDigest: META_B,
+    },
+    preserved: [],
+    mode: "upgrade",
+    previous: fixture.generationPath,
+    previousIdentity: fixture.completion,
+  });
+  assert.equal(activated.ok, true, JSON.stringify(activated).slice(0, 200));
+
+  const recordPath = join(fixture.root, "installation.json");
+  const record = JSON.parse(readFileSync(recordPath, "utf8"));
+  writeFileSync(recordPath, `${JSON.stringify({ ...record, previous: record.active, previousIdentity: null }, null, 2)}\n`, "utf8");
+  const before = snapshotActivationState(fixture.root);
+
+  const result = rollbackRelease({ target: fixture.root });
+
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "rollback:predecessor-is-active");
+  assert.deepEqual(snapshotActivationState(fixture.root), before, "nothing was repointed");
+});
+

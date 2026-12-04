@@ -125,9 +125,21 @@ function writeAckShim(directory, ackFile) {
     script,
     [
       'import { appendFileSync } from "node:fs";',
+      'import { spawn } from "node:child_process";',
       "const args = process.argv.slice(2);",
       'if (args.includes("--version")) { process.stdout.write("9.0.0\\n"); process.exit(0); }',
-      "appendFileSync(process.env.UNO_ACK_FILE, `${JSON.stringify({ pid: process.pid, cwd: process.cwd(), argv: args })}\\n`);",
+      "// `IC6.5`: a uniquely owned grandchild that outlives a direct-child kill. Killing the installer alone used to leave this running; now the",
+      "// acknowledgement names it, and the gate has to prove it is gone before the scenario may continue. It is deliberately not detached, so on",
+      "// POSIX it sits inside the installer's process group.",
+      'const grandchild = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });',
+      "appendFileSync(process.env.UNO_ACK_FILE, `${JSON.stringify({",
+      "  nonce: process.env.UNO_ACK_NONCE ?? null,",
+      "  pid: process.pid,",
+      "  parentPid: process.ppid,",
+      "  grandchildPid: grandchild.pid ?? null,",
+      "  cwd: process.cwd(),",
+      "  argv: args,",
+      "})}\\n`);",
       "setInterval(() => {}, 1000);",
       "",
     ].join("\n"),
@@ -170,40 +182,75 @@ function acknowledgements(ackFile) {
     .map((line) => JSON.parse(line));
 }
 
-/** Whether one process is still running. `EPERM` means it exists and belongs to somebody else, which still counts as alive. */
+/**
+ * Whether one process is absent, proved by the only answer that proves it.
+ *
+ * `ESRCH` means "no such process" and nothing else does. `EPERM` means the process exists and belongs to somebody else, and any other error is an
+ * answer this gate does not understand — so an unknown or ambiguous answer is **not** proof of absence, and an unknown pid can never be proved gone.
+ */
+function processGone(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return false;
+  } catch (error) {
+    return String(error?.code ?? "") === "ESRCH";
+  }
+}
+
+/** Whether one process exists right now, for the live-ownership check before anything is signalled. */
 function processAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
   try {
     process.kill(pid, 0);
     return true;
   } catch (error) {
-    return String(error?.code ?? "") === "EPERM";
+    return String(error?.code ?? "") !== "ESRCH";
   }
 }
 
 /**
- * Terminate an **owned** installer and everything it spawned, and say whether the whole tree is gone.
+ * Terminate an **owned** installer and everything it spawned, and say whether the whole tree is proved gone.
  *
- * Only pids this gate started are ever signalled: the installer it spawned, and the acknowledged shim that installer started. There is no pattern
- * matching, no name matching and no blanket cleanup, so a slow machine or another operator's process cannot be hit by this. On POSIX the installer
- * is its own process group (`detached`), so the group kill reaches the shim; on Windows `taskkill /T /F` walks the same tree.
+ * Only pids this gate started are ever signalled: the installer it spawned, and the shim and grandchild that installer acknowledged. There is no
+ * pattern matching, no name matching and no blanket cleanup. On POSIX the installer is its own process group (`detached`), so a group kill reaches
+ * the grandchild; on Windows `taskkill /T /F` walks the tree, and its result is recorded rather than discarded — a kill that reports failure is
+ * evidence about the machine, and the caller must see it.
  */
-async function terminateOwnedTree(installer, acknowledgedPids) {
+async function terminateOwnedTree(installer, acknowledged) {
+  const signal = { platform: process.platform, method: null, result: null };
   try {
     if (process.platform === "win32") {
-      spawnSync("taskkill", ["/PID", String(installer.pid), "/T", "/F"], { stdio: "ignore" });
+      const killed = spawnSync("taskkill", ["/PID", String(installer.pid), "/T", "/F"], { encoding: "utf8" });
+      signal.method = `taskkill /PID ${installer.pid} /T /F`;
+      signal.result = { status: killed.status, stderr: String(killed.stderr ?? "").trim().slice(0, 240) };
     } else {
       process.kill(-installer.pid, "SIGKILL");
+      signal.method = `kill(-${installer.pid}, SIGKILL)`;
+      signal.result = { status: 0 };
     }
-  } catch {
+  } catch (error) {
+    signal.method = signal.method ?? "kill";
+    signal.result = { error: String(error?.code ?? error) };
     try {
       installer.kill("SIGKILL");
     } catch {
       // Already gone.
     }
   }
-  const installerGone = await waitUntil(() => installer.exitCode !== null || installer.signalCode !== null, 30_000);
-  const childrenGone = await waitUntil(() => acknowledgedPids.every((pid) => !processAlive(pid)), 30_000);
-  return { installerGone, childrenGone };
+
+  const children = acknowledged.map((entry) => Number(entry.pid)).filter((pid) => Number.isInteger(pid));
+  const grandchildren = acknowledged.map((entry) => Number(entry.grandchildPid)).filter((pid) => Number.isInteger(pid));
+  const installerGone = await waitUntil(() => processGone(installer.pid), 30_000);
+  const childrenGone = await waitUntil(() => children.length > 0 && children.every(processGone), 30_000);
+  const grandchildrenGone = await waitUntil(() => grandchildren.length > 0 && grandchildren.every(processGone), 30_000);
+  return {
+    signal,
+    installerGone,
+    childrenGone,
+    grandchildrenGone,
+    proved: installerGone && childrenGone && grandchildrenGone,
+  };
 }
 
 /** The canonical origin one installation declares, and the authority it answers on. */
@@ -1037,6 +1084,43 @@ function inventoryDifference(before, after) {
     if (before[index] !== after[index]) return `at ${index}: was ${String(before[index])}, now ${String(after[index])}`;
   }
   return null;
+}
+
+/**
+ * The bytes of the three files that make an installation an installation: the record, the launcher and the shared support module.
+ *
+ * Comparing them is not the same question as comparing a generation: an upgrade or an interruption must not rewrite the record, the launcher or the
+ * support, and "the digest is unchanged" says nothing about those three files.
+ */
+function installationInfrastructure(root) {
+  const read = (name) => {
+    try {
+      const bytes = readFileSync(join(root, name));
+      return { bytes: bytes.length, digest: digestOf(join(root, name)), body: bytes };
+    } catch {
+      return null;
+    }
+  };
+  const record = read("installation.json");
+  const launcher = read("start.mjs");
+  const support = read("runtime-support/eligibility-v1.mjs");
+  return {
+    record: record === null ? null : JSON.parse(record.body.toString("utf8")),
+    recordDigest: record?.digest ?? null,
+    launcherDigest: launcher?.digest ?? null,
+    supportDigest: support?.digest ?? null,
+    launcherBytes: launcher?.bytes ?? null,
+    supportBytes: support?.bytes ?? null,
+  };
+}
+
+/** Whether two infrastructure captures are the same files with the same bytes. */
+function sameInfrastructure(left, right) {
+  return left !== null && right !== null
+    && JSON.stringify(left.record) === JSON.stringify(right.record)
+    && left.recordDigest === right.recordDigest
+    && left.launcherDigest === right.launcherDigest
+    && left.supportDigest === right.supportDigest;
 }
 
 /**
@@ -2304,12 +2388,35 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
   report.check("U06_CONTINUOUS the no-op installs and builds nothing", noopInvocations === "", noopInvocations.slice(0, 240));
   report.check("U06_CONTINUOUS the no-op leaves the installation byte-identical", sameSnapshot(beforeNoop, protectedTreeSnapshot(cleanA)));
 
+  // `IC6.7`: the no-op above is a *success*, so it must not be available to a damaged installation. The retained launcher is overwritten and the same
+  // invocation must refuse with the retained-infrastructure vocabulary instead of reporting "unchanged" — and once the bytes are restored, it is a
+  // no-op again, so the refusal was about the damage and not about the invocation.
+  const launcherPath = join(cleanA, "start.mjs");
+  const launcherBytes = readFileSync(launcherPath);
+  writeFileSync(launcherPath, "// rewritten under a running installation\n", "utf8");
+  const damagedNoop = runCli(derivedInstaller, ["install", packaged.releaseDir, cleanA, "upgrade"], sandbox);
+  report.check(
+    "U06_CONTINUOUS a damaged retained launcher is refused instead of reported as a no-op",
+    damagedNoop.code !== 0 && /^install:launcher-/u.test(String(damagedNoop.parsed?.reason ?? "")),
+    `${String(damagedNoop.parsed?.reason ?? "")} ${damagedNoop.output}`.slice(0, 240),
+  );
+  writeFileSync(launcherPath, launcherBytes);
+  const restoredNoop = runCli(derivedInstaller, ["install", packaged.releaseDir, cleanA, "upgrade"], sandbox);
+  report.check(
+    "U06_CONTINUOUS the restored launcher makes the same invocation a no-op again",
+    restoredNoop.code === 0 && restoredNoop.parsed?.unchanged === true,
+    `${String(restoredNoop.parsed?.reason ?? "")} ${restoredNoop.output}`.slice(0, 240),
+  );
+
   // 7.2 The adopter's work is served on A1 *before* it is retired, then carried into B1 by an ordinary upgrade.
   const adopterMarkA = `${readFileSync(adopterPageA, "utf8").trimEnd()}\n\nWritten before an uninterrupted upgrade.\n`;
   writeFileSync(adopterPageA, adopterMarkA, "utf8");
   const a1Snapshot = protectedTreeSnapshot(activeA1);
 
   const servedA1 = await startInstalled(cleanA);
+  const plateRelative = "deployment/efs/capsule/e_7a3knkx60eacyhca7a0cr1k6e1/foundation/main/wo078-family-plate.png";
+  let plateLocator = null;
+  let continuousPlateBytes = null;
   try {
     const served = await request(servedA1.port, "/en-001/about", servedA1.base.host);
     report.check(
@@ -2317,6 +2424,34 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
       served.status === 200 && served.body.includes("Written before an uninterrupted upgrade."),
       String(served.status),
     );
+
+    // `IC6.6`: the plate is a *declared media asset*, so it is fetched through the locator the Page actually renders — not `/en-001/about`, which
+    // is HTML. The file is read before the generation that carries it is retired, and the served bytes are compared with it exactly.
+    continuousPlateBytes = existsSync(join(activeA1, plateRelative)) ? readFileSync(join(activeA1, plateRelative)) : null;
+    report.check("U06_CONTINUOUS the serving generation carries the declared starter plate", continuousPlateBytes !== null, plateRelative);
+    if (continuousPlateBytes !== null) {
+      const components = await request(servedA1.port, "/en-001/components", servedA1.base.host);
+      const locators = fixtureImageAttributes(components.body)
+        .map((image) => image.src)
+        .filter((src) => src.startsWith("/uno-media/"));
+      for (const locator of locators) {
+        const candidate = await requestBytes(servedA1.port, locator, servedA1.base.host);
+        if (candidate.status === 200 && candidate.bytes.equals(continuousPlateBytes)) {
+          plateLocator = locator;
+          report.check(
+            "U06_CONTINUOUS the declared original plate is served before retirement with its content type and exact bytes",
+            candidate.headers["content-type"] === "image/png" && candidate.bytes.length === continuousPlateBytes.length,
+            JSON.stringify({ locator, status: candidate.status, mime: candidate.headers["content-type"], bytes: candidate.bytes.length }),
+          );
+          break;
+        }
+      }
+      report.check(
+        "U06_CONTINUOUS the declared original plate is reachable through a locator of its own",
+        plateLocator !== null,
+        `${locators.length} media locators on /en-001/components`,
+      );
+    }
   } finally {
     servedA1.stop();
   }
@@ -2336,6 +2471,19 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
     readFileSync(join(activeB1, "deployment/efs/content/about.en-001.md"), "utf8") === adopterMarkA,
   );
   report.check("U06_CONTINUOUS A1 is preserved byte for byte", sameSnapshot(a1Snapshot, protectedTreeSnapshot(activeA1)));
+
+  // `IC6.6`: the adopter removes the declared plate in the generation that is now serving. The removal has to stay a removal — through the
+  // interruption, the retry and the adopted state — so it is recorded here and re-checked at every later stage rather than assumed.
+  const plateRetired = join(activeB1, plateRelative);
+  const plateExistedInB1 = existsSync(plateRetired);
+  if (plateExistedInB1) rmSync(plateRetired, { force: true });
+  report.check(
+    "U06_CONTINUOUS the adopter's removal of the declared plate is observable in the serving generation",
+    plateExistedInB1 && !existsSync(plateRetired),
+    plateRetired,
+  );
+  // The full infrastructure bytes, captured once and compared at every later stage: the record, the launcher and the shared support.
+  const b1Infrastructure = installationInfrastructure(cleanA);
 
   // 7.3 Further adopter work on B1, then an attempt at A that is interrupted inside its own preparation.
   const b1AdopterPage = join(activeB1, "deployment/efs/content/about.en-001.md");
@@ -2383,6 +2531,7 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
   // The acknowledgement is the observation. The child that is doing the work reports its own pid, working directory and arguments from inside
   // preparation — not a file another part of preparation happened to write, and not a sleep long enough to "probably" land in the right place.
   let acknowledged = [];
+  let terminationProved = false;
   try {
     const sawAcknowledgement = await waitUntil(() => acknowledgements(ackFile).length > 0, 120_000);
     acknowledged = acknowledgements(ackFile);
@@ -2393,36 +2542,96 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
     );
 
     const acknowledgedGeneration = String(acknowledged[0]?.cwd ?? "");
+    const releasesA = join(cleanA, "releases");
+    // A **direct child** of this installation's `releases/`, physically — not a path that merely starts with one.
     report.check(
-      "U06_CONTINUOUS the acknowledged work is inside a generation of this installation",
-      acknowledgedGeneration.startsWith(join(cleanA, "releases")) && resolve(acknowledgedGeneration) !== resolve(activeB1),
-      acknowledgedGeneration,
-    );
-    report.check(
-      "U06_CONTINUOUS the acknowledged generation carries a checkpoint and no completion",
+      "U06_CONTINUOUS the acknowledged work is in a direct child of this installation's releases",
       acknowledgedGeneration.length > 0
-        && existsSync(join(acknowledgedGeneration, ".uno-preparing"))
-        && !existsSync(join(acknowledgedGeneration, ".uno-complete")),
+        && existsSync(acknowledgedGeneration)
+        && resolve(dirname(resolve(acknowledgedGeneration))) === resolve(releasesA),
       acknowledgedGeneration,
     );
+    report.check(
+      "U06_CONTINUOUS the acknowledged generation is not the one that is serving",
+      resolve(acknowledgedGeneration) !== resolve(activeB1),
+      `${acknowledgedGeneration} vs ${activeB1}`,
+    );
+    // The checkpoint is **parsed and compared** with what this attempt intended to prepare. A marker that exists says nothing about which payload
+    // the directory holds, and that is exactly the question reclamation will ask.
+    let checkpoint = null;
+    try {
+      checkpoint = JSON.parse(readFileSync(join(acknowledgedGeneration, ".uno-preparing"), "utf8"));
+    } catch {
+      checkpoint = null;
+    }
+    report.check(
+      "U06_CONTINUOUS the preparation checkpoint is a parsed record of this attempt",
+      checkpoint !== null && checkpoint.record === 1,
+      JSON.stringify(checkpoint).slice(0, 240),
+    );
+    if (checkpoint !== null) {
+      report.check(
+        "U06_CONTINUOUS the checkpoint names the payload this attempt prepared",
+        checkpoint.name === packaged.facts.name
+          && checkpoint.version === packaged.facts.version
+          && checkpoint.commit === packaged.facts.commit
+          && checkpoint.digest === packaged.digest,
+        JSON.stringify({ name: checkpoint.name, version: checkpoint.version, commit: checkpoint.commit, digest: checkpoint.digest }).slice(0, 240),
+      );
+      report.check(
+        "U06_CONTINUOUS the checkpoint's generation id is the directory's own",
+        typeof checkpoint.generationId === "string" && basename(acknowledgedGeneration).endsWith(checkpoint.generationId),
+        `${String(checkpoint.generationId)} in ${basename(acknowledgedGeneration)}`,
+      );
+      report.check(
+        "U06_CONTINUOUS the checkpoint records an upgrade that started at a real time",
+        checkpoint.mode === "upgrade" && Number.isFinite(Date.parse(String(checkpoint.startedAt))),
+        `${String(checkpoint.mode)} ${String(checkpoint.startedAt)}`,
+      );
+      report.check(
+        "U06_CONTINUOUS the acknowledged generation carries no completion",
+        !existsSync(join(acknowledgedGeneration, ".uno-complete")),
+        acknowledgedGeneration,
+      );
+    }
     report.check(
       "U06_CONTINUOUS the acknowledged invocation is a dependency install",
       Array.isArray(acknowledged[0]?.argv) && acknowledged[0].argv.includes("install"),
       JSON.stringify(acknowledged[0]?.argv ?? null),
     );
-
-    const owned = await terminateOwnedTree(interruptedInstaller, acknowledged.map((entry) => Number(entry.pid)));
-    report.check("U06_CONTINUOUS the owned installer exited", owned.installerGone);
-    // The acknowledged child is the one process this gate proved was running inside preparation, and its descendants die with it.
+    // Live ownership **before** anything is signalled: the acknowledgement names processes that exist now, so their absence afterwards means
+    // something. An unknown or ambiguous answer is never read as "gone".
     report.check(
-      "U06_CONTINUOUS the acknowledged child and its descendants are gone",
+      "U06_CONTINUOUS the acknowledged processes are live before the gate signals anything",
+      acknowledged.every(
+        (entry) => processAlive(Number(entry.pid)) && (entry.grandchildPid === null || processAlive(Number(entry.grandchildPid))),
+      ),
+      JSON.stringify(acknowledged.map((entry) => [entry.pid, entry.grandchildPid])),
+    );
+
+    const owned = await terminateOwnedTree(interruptedInstaller, acknowledged);
+    terminationProved = owned.proved;
+    report.check(
+      "U06_CONTINUOUS the termination command was issued and its result recorded",
+      owned.signal.method !== null && owned.signal.result !== null,
+      JSON.stringify(owned.signal).slice(0, 240),
+    );
+    report.check("U06_CONTINUOUS the owned installer exited", owned.installerGone, JSON.stringify(owned.signal.result).slice(0, 240));
+    report.check(
+      "U06_CONTINUOUS the acknowledged shim is gone",
       owned.childrenGone,
       JSON.stringify(acknowledged.map((entry) => entry.pid)),
+    );
+    report.check(
+      "U06_CONTINUOUS the uniquely owned grandchild is gone",
+      owned.grandchildrenGone,
+      JSON.stringify(acknowledged.map((entry) => entry.grandchildPid)),
     );
   } finally {
     // Bounded and owned: only the installer this block started is signalled, and only if it is somehow still running. Nothing is matched by name.
     if (interruptedInstaller.exitCode === null && interruptedInstaller.signalCode === null) {
-      await terminateOwnedTree(interruptedInstaller, acknowledged.map((entry) => Number(entry.pid)));
+      const cleanup = await terminateOwnedTree(interruptedInstaller, acknowledged);
+      if (!cleanup.proved) terminationProved = false;
     }
   }
 
@@ -2436,6 +2645,16 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
   report.check(
     "U06_CONTINUOUS B1's protected generation is byte-identical after the interruption",
     sameSnapshot(b1Snapshot, protectedTreeSnapshot(activeB1)),
+  );
+  // The record, the launcher and the support are the installation, not the generation: none of them may be rewritten by an interruption.
+  report.check(
+    "U06_CONTINUOUS the interruption rewrote neither the record, the launcher nor the support",
+    sameInfrastructure(b1Infrastructure, installationInfrastructure(cleanA)),
+    JSON.stringify({
+      record: sameInfrastructure(b1Infrastructure, installationInfrastructure(cleanA)) ? "identical" : "changed",
+      launcher: b1Infrastructure.launcherBytes,
+      support: b1Infrastructure.supportBytes,
+    }).slice(0, 240),
   );
   report.check(
     "U06_CONTINUOUS the interrupted generation remains, incomplete",
@@ -2454,11 +2673,30 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
       served.status === 200 && served.body.includes("Written on B1, before an interrupted attempt."),
       String(served.status),
     );
+    // The same locator that answered 200 with the plate's exact bytes before retirement now answers nothing: the removal retired the media.
+    if (plateLocator !== null) {
+      const afterRemoval = await requestBytes(servedB1.port, plateLocator, servedB1.base.host);
+      report.check(
+        "U06_CONTINUOUS the removed plate is no longer served through its declared locator",
+        afterRemoval.status === 404,
+        JSON.stringify({ locator: plateLocator, status: afterRemoval.status, bytes: afterRemoval.bytes.length }),
+      );
+    }
   } finally {
     servedB1.stop();
   }
 
   // 7.4 Retry with the real toolchain: the acknowledged generation is reclaimed and A2 is a new physical installation.
+  //
+  // `IC6.5`: this block runs **only** when the interruption was acknowledged and the whole owned tree is proved gone. Reclamation asks a directory
+  // to prove it was abandoned; if the gate cannot prove the process that was writing it has stopped, it must not ask, and the run says so instead.
+  if (!terminationProved) {
+    report.check(
+      "U06_CONTINUOUS the scenario stopped before retry because the interruption was not proved",
+      false,
+      JSON.stringify({ acknowledged: acknowledged.length, exitCode: interruptedInstaller.exitCode, proved: terminationProved }),
+    );
+  } else {
   const retry = runCli(derivedInstaller, ["install", packaged.releaseDir, cleanA, "upgrade"], sandbox);
   report.check(
     "U06_CONTINUOUS the retried installation succeeds",
@@ -2495,6 +2733,11 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
       directoryZone,
     );
   }
+  report.check(
+    "U06_CONTINUOUS the removed plate is still a removal in A2",
+    !existsSync(join(activeA2, plateRelative)),
+    join(activeA2, plateRelative),
+  );
 
   const servedA2 = await startInstalled(cleanA);
   try {
@@ -2504,6 +2747,14 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
       served.status === 200 && served.body.includes("Written on B1, before an interrupted attempt."),
       String(served.status),
     );
+    if (plateLocator !== null) {
+      const plateAfterRecovery = await requestBytes(servedA2.port, plateLocator, servedA2.base.host);
+      report.check(
+        "U06_CONTINUOUS the removed plate is still refused after the retry",
+        plateAfterRecovery.status === 404,
+        JSON.stringify({ locator: plateLocator, status: plateAfterRecovery.status }),
+      );
+    }
   } finally {
     servedA2.stop();
   }
@@ -2521,15 +2772,20 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
     String(restored.active ?? "") === activeB1,
     `${String(restored.active ?? "")} vs ${activeB1}`,
   );
+  // `IC6.6`: all six identity fields, compared independently of the record's own prose — a check that compared only the digest and the generation id
+  // would pass a record whose commit, name, version or metadata had been replaced.
+  const identityFields = ["generationId", "name", "version", "commit", "digest", "metadataDigest"];
+  const identityOf = (record) => Object.fromEntries(identityFields.map((field) => [field, String(record?.[field] ?? "")]));
   report.check(
-    "U06_CONTINUOUS the restored record carries B1's own six-field identity",
-    restored.digest === derived.digest && restored.generationId === recordB1.generationId,
-    `${String(restored.digest)} ${String(restored.generationId)}`,
+    "U06_CONTINUOUS the restored record carries all six of B1's identity fields",
+    JSON.stringify(identityOf(restored)) === JSON.stringify(identityOf(recordB1)),
+    JSON.stringify({ restored: identityOf(restored), b1: identityOf(recordB1) }).slice(0, 280),
   );
   report.check(
-    "U06_CONTINUOUS the rollback records the generation it replaced, by identity",
-    String(restored.previous ?? "") === activeA2 && String(restored.previousIdentity?.generationId ?? "") === String(recordA2.generationId ?? ""),
-    JSON.stringify({ previous: restored.previous, previousIdentity: restored.previousIdentity?.generationId ?? null }).slice(0, 240),
+    "U06_CONTINUOUS the rollback records all six identity fields of the generation it replaced",
+    String(restored.previous ?? "") === activeA2
+      && JSON.stringify(identityOf(restored.previousIdentity)) === JSON.stringify(identityOf(recordA2)),
+    JSON.stringify({ previous: identityOf(restored.previousIdentity), a2: identityOf(recordA2) }).slice(0, 280),
   );
   await assertInstallation(report, cleanA, "U06_CONTINUOUS_ROLLBACK", derived.digest);
 
@@ -2543,6 +2799,34 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
     );
   } finally {
     servedBack.stop();
+  }
+
+  // `IC6.6`: the same payload with *changed* adopter state is not a no-op. The unchanged case at the start of this section proves the fast path; this
+  // proves the fast path does not swallow a real change — an independent generation is prepared and activated, and the previous one stays intact.
+  const changedBefore = installedRecord(cleanA);
+  const changedPage = join(String(changedBefore.active ?? ""), "deployment/efs/content/about.en-001.md");
+  writeFileSync(changedPage, `${readFileSync(changedPage, "utf8").trimEnd()}\n\nChanged after the rollback, same payload.\n`, "utf8");
+  const changedState = runCli(derivedInstaller, ["install", derived.releaseDir, cleanA, "upgrade"], sandbox);
+  report.check(
+    "U06_CONTINUOUS a changed zone with the same payload prepares a new generation",
+    changedState.code === 0 && changedState.parsed?.ok === true && changedState.parsed?.unchanged !== true,
+    `${changedState.parsed?.reason ?? ""} ${changedState.output}`.slice(0, 240),
+  );
+  const changedAfter = installedRecord(cleanA);
+  report.check(
+    "U06_CONTINUOUS the new generation is independent of the one it replaced",
+    String(changedAfter.active ?? "") !== String(changedBefore.active ?? ""),
+    `${String(changedBefore.active ?? "")} -> ${String(changedAfter.active ?? "")}`,
+  );
+  report.check(
+    "U06_CONTINUOUS the replaced generation is preserved beside the new one",
+    existsSync(join(String(changedBefore.active ?? ""), ".uno-complete")),
+    String(changedBefore.active ?? ""),
+  );
+  report.check(
+    "U06_CONTINUOUS the new generation carries the changed state",
+    readFileSync(join(String(changedAfter.active ?? ""), "deployment/efs/content/about.en-001.md"), "utf8").includes("Changed after the rollback, same payload."),
+  );
   }
 
   // --- 7. The distribution is reproducible from the same inputs ------------------------------------------------------------
