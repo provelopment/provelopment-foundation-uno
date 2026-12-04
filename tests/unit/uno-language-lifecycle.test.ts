@@ -145,6 +145,29 @@ describe("the explicit choice", () => {
       reason: "choice:ambiguous",
     });
   });
+
+  // `R1`: the returned path becomes a `Location`, and a browser reads a `Location` as an address. Only a local single-slash pathname may leave this
+  // planner, so a canonical URL that would produce a protocol-relative or backslash authority is refused instead of being normalised into a redirect
+  // away from the Site the choice was authorized for.
+  it("returns a local single-slash path and nothing a browser could read as another origin", () => {
+    const planned = planUnoLanguageChoice({ entries, localeKey: "de-ch", routePath: "about" });
+    expect(planned.status).toBe("planned");
+    if (planned.status === "planned") {
+      expect(planned.path).toBe("/de-ch/about");
+      expect(planned.path.startsWith("//")).toBe(false);
+    }
+
+    const hostile = (canonicalUrl: string): readonly UnoDiscoveryEntryView[] =>
+      Object.freeze([{ ...entry("de-CH", "about", "/de-ch/about"), canonicalUrl }]);
+    // A URL parser treats a backslash in a special-scheme URL as a separator and strips tab/newline, so the reachable hostile shape is the
+    // protocol-relative path: `//other.example/about` would leave the Site if it were emitted as a `Location`.
+    for (const canonicalUrl of ["https://uno.example//other.example/about", "not a url"]) {
+      expect(planUnoLanguageChoice({ entries: hostile(canonicalUrl), localeKey: "de-ch", routePath: "about" })).toEqual({
+        status: "refused",
+        reason: "choice:input-invalid",
+      });
+    }
+  });
 });
 
 describe("the route path", () => {

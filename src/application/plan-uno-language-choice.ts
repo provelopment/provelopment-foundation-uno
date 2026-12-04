@@ -31,11 +31,26 @@ export type UnoLanguageChoice =
       readonly reason: "choice:input-invalid" | "choice:not-offered" | "choice:ambiguous";
     };
 
-/** The same-origin path of one canonical URL, or `null`. */
+/**
+ * The same-origin path of one canonical URL, or `null`.
+ *
+ * WHY A SINGLE-SLASH GUARANTEE RATHER THAN `url.pathname` ALONE. This value becomes the `Location` of the choice's own `303`, and a browser reads a
+ * `Location` as an **address**, not as a path: `//other.example/x` is another origin (protocol-relative), and `\\other.example\x` is the same authority in
+ * a spelling some clients normalise. A canonical URL whose path began that way would turn an authorized language choice into a redirect away from the
+ * Site it was authorized for. So the only shape this planner returns is a local pathname that begins with exactly one `/`, carries no backslash and no
+ * control character. Anything else is refused rather than rewritten.
+ */
 function pathOf(canonicalUrl: string): string | null {
   try {
     const url = new URL(canonicalUrl);
-    return url.pathname.length === 0 ? "/" : url.pathname;
+    const path = url.pathname.length === 0 ? "/" : url.pathname;
+    if (!path.startsWith("/") || path.startsWith("//") || path.includes("\\")) return null;
+    // Control characters would split a header value; a path that needs one is not an address this product authored.
+    for (const character of path) {
+      const code = character.codePointAt(0) ?? 0;
+      if (code <= 0x1f || code === 0x7f) return null;
+    }
+    return path;
   } catch {
     return null;
   }

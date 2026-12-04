@@ -154,6 +154,49 @@ function cookieOf(response) {
   return String(first).split(";")[0] ?? null;
 }
 
+/**
+ * One raw exchange that keeps the response **bytes**, for the browser transport below.
+ *
+ * A browser asks for resources this gate does not parse (an SVG mark, a script chunk, a PNG), so the body is kept as bytes and the request headers are
+ * forwarded from a small allowlist: the authority, the preference intent headers, the saved cookie and the accepted language. `accept-encoding` is
+ * deliberately not forwarded, so the answer is never compressed and the fulfilled body needs no decode step.
+ */
+function rawExchange(port, method, path, headers = {}) {
+  return new Promise((done, fail) => {
+    const forwarded = { host: AUTHORITY };
+    for (const name of ["cookie", "sec-fetch-site", "sec-fetch-mode", "sec-fetch-dest", "sec-fetch-user", "accept-language", "purpose", "sec-purpose"]) {
+      if (typeof headers[name] === "string") forwarded[name] = headers[name];
+    }
+    const request = httpRequest({ host: HOST, port, path, method, headers: forwarded }, (response) => {
+      const chunks = [];
+      response.on("data", (chunk) => chunks.push(chunk));
+      response.on("end", () => done({ status: response.statusCode ?? 0, headers: response.headers, raw: Buffer.concat(chunks) }));
+    });
+    request.on("error", fail);
+    request.setTimeout(20_000, () => request.destroy(new Error("timeout")));
+    // The preference addresses read no body; a form submission's fields are not authority here, and forwarding a stale length would hang the socket.
+    if (method !== "GET" && method !== "HEAD") request.setHeader("content-length", 0);
+    request.end();
+  });
+}
+
+/** The response headers a fulfilled navigation may keep; hop-by-hop and encoding headers are dropped. */
+const FULFIL_HEADERS = Object.freeze([
+  "content-type",
+  "cache-control",
+  "content-language",
+  "location",
+  "referrer-policy",
+  "set-cookie",
+  "x-robots-tag",
+]);
+
+/** The `Location` of one response verbatim, so an absolute redirect cannot pass for a relative one. */
+function rawLocation(response) {
+  const header = response.headers.location;
+  return header === undefined ? null : String(header);
+}
+
 /** The `Location` of one response, with the local origin removed so a comparison names a path. */
 function locationOf(response) {
   const header = response.headers.location;
@@ -622,6 +665,102 @@ async function checkGerman(port) {
   check("F5_PRECEDENCE the explicit choice lands on the German representation", locationOf(chosen) === "/de-ch/about", String(locationOf(chosen)));
   check("F5_PRECEDENCE the choice is recorded", cookieOf(chosen) === "uno-language=de-CH", String(cookieOf(chosen)));
   check("F5_PRECEDENCE a Page published in one locale refuses the other", (await rawPost(port, "/uno-language/de-ch/components", DELIBERATE)).status === 404);
+}
+
+/**
+ * `R1` — the language choice, activated in a real browser on an **authorized, non-default** host.
+ *
+ * WHY THIS EXISTS SEPARATELY FROM `checkGerman`. That check posts to the address with `node:http` and compares a `Location` with the origin stripped, so an
+ * absolute redirect through `request.nextUrl.origin` — the address the server listens on, not the name the visitor used — looked identical to a relative
+ * one. Here the visitor's name is a real browser origin, the control is the one the Page rendered, and the `Location` is read **raw**: an absolute value
+ * fails even when its path is right.
+ *
+ * Chromium cannot be given an arbitrary `Host` per navigation, so the transport is intercepted the way the multi-Site gate already does it: the
+ * navigation address is the fixture authority, which never resolves over DNS, and every request is forwarded to loopback carrying that authority. The
+ * DOM, focus, layout and navigation are real; only the socket is loopback.
+ */
+async function checkHostedLanguageChoice(port) {
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ headless: true });
+  const origin = `http://${AUTHORITY}`;
+  const posts = [];
+  try {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    await page.route("**/*", async (route) => {
+      const request = route.request();
+      const target = new URL(request.url());
+      const response = await rawExchange(port, request.method(), `${target.pathname}${target.search}`, request.headers());
+      if (request.method() === "POST" && target.pathname.startsWith("/uno-language/")) {
+        posts.push({ path: target.pathname, status: response.status, location: rawLocation(response) });
+      }
+      const headers = {};
+      for (const name of FULFIL_HEADERS) {
+        const value = response.headers[name];
+        if (typeof value === "string") headers[name] = value;
+      }
+      await route.fulfill({ status: response.status, headers, body: response.raw });
+    });
+
+    const source = await page.goto(`${origin}/en-001/about`, { waitUntil: "load" });
+    check("R1_HOST the authorized non-default host serves the Page", source !== null && source.status() === 200, String(source?.status()));
+
+    // The control that is actually rendered, activated the way a visitor activates it. No `goto`, no forced navigation: the browser follows the form.
+    const control = page.locator('form[action="/uno-language/de-ch/about"] button');
+    check("R1_HOST the rendered language control is present", (await control.count()) === 1, String(await control.count()));
+    await Promise.all([page.waitForURL("**/de-ch/about", { waitUntil: "load" }), control.first().click()]);
+
+    const post = posts[0] ?? null;
+    check("R1_HOST the browser really submitted the choice", post !== null && post.status === 303, JSON.stringify(post));
+    // The sensitive assertion: the header is a local path, not an absolute URL built from the runtime's own origin.
+    check(
+      "R1_HOST the 303 Location is a same-origin local path, never an absolute URL",
+      post !== null && post.location === "/de-ch/about",
+      String(post?.location),
+    );
+    check(
+      "R1_HOST the Location carries no scheme, authority, backslash or double slash",
+      post !== null && !/^(?:[a-z][a-z0-9+.-]*:|\/\/)/iu.test(post.location ?? "") && !(post?.location ?? "").includes("\\"),
+      String(post?.location),
+    );
+    const landed = new URL(page.url());
+    check("R1_HOST the browser landed on the authorized origin it started from", landed.origin === origin, landed.origin);
+    check("R1_HOST the browser landed on the German representation of the same Page", landed.pathname === "/de-ch/about", landed.pathname);
+
+    const document = await page.evaluate(() => ({
+      lang: document.documentElement.getAttribute("lang"),
+      canonical: document.querySelector('link[rel="canonical"]')?.getAttribute("href") ?? null,
+      heading: document.querySelector("main h1")?.textContent?.trim() ?? null,
+    }));
+    check("R1_HOST the served document is the selected locale", document.lang === "de-CH", String(document.lang));
+    check("R1_HOST the served document carries its own canonical", document.canonical === `https://${AUTHORITY}/de-ch/about`, String(document.canonical));
+    check("R1_HOST the landed document still carries a Page heading", (document.heading ?? "").length > 0, String(document.heading));
+
+    const cookie = (await context.cookies()).find((entry) => entry.name === "uno-language") ?? null;
+    check(
+      "R1_HOST the choice was recorded on the visitor's own origin",
+      cookie?.value === "de-CH" && cookie?.domain.replace(/^\./u, "") === AUTHORITY,
+      JSON.stringify(cookie),
+    );
+
+    // Continued use, without any preference header: the visitor who arrives at the locale-less address is sent to the language they chose.
+    await page.goto(`${origin}/about`, { waitUntil: "load" });
+    check("R1_HOST the saved choice keeps working on the next natural navigation", new URL(page.url()).pathname === "/de-ch/about", new URL(page.url()).pathname);
+    check("R1_HOST the continued navigation stays on the same origin", new URL(page.url()).origin === origin, new URL(page.url()).origin);
+
+    // A script submission still reaches the destination it named — the link must never look broken — but records nothing, so the deliberate choice stands.
+    await page.goto(`${origin}/en-001/about`, { waitUntil: "load" });
+    await page.evaluate(() => {
+      const form = document.querySelector('form[action="/uno-language/de-ch/about"]');
+      if (form !== null) form.submit();
+    });
+    await page.waitForLoadState("load");
+    const afterScript = (await context.cookies()).find((entry) => entry.name === "uno-language") ?? null;
+    check("R1_HOST a script submission is not recorded as a deliberate choice", afterScript?.value === "de-CH", JSON.stringify(afterScript));
+    await context.close();
+  } finally {
+    await browser.close();
+  }
 }
 
 /**
@@ -1796,6 +1935,8 @@ async function main() {
     // `IC6.10`: the fixture Site declares the wide layout, so this is where the two geometries really differ.
     await checkPreferenceGeometry(port);
     await checkGerman(port);
+    // `R1`: the same choice, activated by a real browser on an authorized non-default host, with the raw `Location` measured.
+    await checkHostedLanguageChoice(port);
     await checkRecovery(port);
     await checkBrowser(port);
     // `IC6.9`: after the sampled checks, the full traversal and the measured contrast — the two things the sample could not claim.
