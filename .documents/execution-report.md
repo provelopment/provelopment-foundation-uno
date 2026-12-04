@@ -120,9 +120,20 @@ No Vercel status exists for any commit on this branch: `0edf371`, `85ab744`, `b1
 deployment. Production main remains `cc78e36`.
 
 A prose-only commit (`c655faa`, one operator-guide paragraph about the reclamation rule) was pushed separately to **observe** the filter rather than
-assume it. The observation: the full baseline **ran**, because `OPERATIONS.md` is a shipped, gate-read document and is deliberately absent from the
-workflow's `paths-ignore` list — a change to it is a change to a verified input. That is the documented intent of the filter, and it is what
-happened. The cheap case is a `.documents/`-only push, which is recorded with its run in the addendum below.
+assume it. The observation: the full baseline **ran** on both hosts, because `OPERATIONS.md` is a shipped, gate-read document and is deliberately
+absent from the workflow's `paths-ignore` list — a change to it is a change to a verified input. That is the filter's documented intent, and it is
+what happened; the run is [#332](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47272161952).
+
+The cheap case was then observed with a real purpose. `700b525` is a **`.documents/`-only** commit (it syncs this report onto the technical branch):
+
+| What | Observation |
+| --- | --- |
+| `Uno Bootstrap Verify` | ran and succeeded — [#340](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47273373251) |
+| `Verify U01 baseline` | **no run was created at all**: `paths-ignore` skipped the workflow for a commit that touched nothing else |
+| Vercel | no status, no deployment |
+
+So the two cases behave as documented: prose inside the shipped tree costs a full two-host baseline, and an operating-documentation-only sync costs
+only the governance gate.
 
 ## 7. Not verified in this session, and why
 
