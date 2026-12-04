@@ -940,6 +940,112 @@ async function checkMeasuredContrast(port) {
   }
 }
 
+/**
+ * `IC6.10` — preference geometry, measured in the browser the visitor is using.
+ *
+ * The fixture Site declares a **wide** layout, so this is the one place where the two layouts draw differently: the reading column really is a
+ * different width, and a reader who chooses narrow must see it change and then change back. The choice is submitted through the form the Page
+ * actually renders — a real POST, a real 303 and a real cookie — and what is measured afterwards is `getBoundingClientRect` in the same context, not
+ * a class name, a configuration string or a forced style.
+ *
+ * The colour scheme is restored in the same context and on the same Page, so "the theme changed" cannot be confused with "the Page changed".
+ */
+async function checkPreferenceGeometry(port) {
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ headless: true });
+  const path = "/en-001/about";
+  const address = `http://${HOST}:${port}${path}`;
+  try {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: "light" });
+    const page = await context.newPage();
+    const measure = () =>
+      page.evaluate(() => {
+        const main = document.querySelector("main#main");
+        const column = document.querySelector("main#main > *");
+        return {
+          layout: document.documentElement.getAttribute("data-layout"),
+          frame: document.querySelector(".uno-frame")?.getAttribute("data-layout") ?? null,
+          theme: document.documentElement.getAttribute("data-theme"),
+          main: main === null ? 0 : Math.round(main.getBoundingClientRect().width),
+          column: column === null ? 0 : Math.round(column.getBoundingClientRect().width),
+          path: location.pathname,
+          canonical: document.querySelector('link[rel="canonical"]')?.getAttribute("href") ?? "",
+        };
+      });
+    const prefer = async (kind, value) => {
+      const button = page.locator(`form[action="/uno-${kind}/${value}${path}"] button`).first();
+      check(`F5_GEOMETRY the Page renders its own ${kind} control for ${value}`, (await button.count()) > 0, `${kind}/${value}`);
+      if ((await button.count()) === 0) return false;
+      const posted = page.waitForResponse((response) => response.request().method() === "POST", { timeout: 15000 }).catch(() => undefined);
+      await button.click();
+      await posted;
+      // The choice is read on the reader's next navigation, which is what a 303 asks the browser to make, so the document measured afterwards is
+      // rendered from the cookie rather than from whatever the client already had in memory.
+      await page.goto(address, { waitUntil: "load" });
+      return true;
+    };
+    try {
+      await page.goto(address, { waitUntil: "load" });
+      const wide = await measure();
+      // The composed layout is the frame's, and an explicit visitor choice is the document's: with no choice made, `data-layout` on `<html>` is
+      // absent and the Site's own declaration is what draws. Asserting the document attribute here would be asserting an override nobody made.
+      check("F5_GEOMETRY the fixture Site composes the declared wide layout", wide.frame === "wide", String(wide.frame));
+      check("F5_GEOMETRY the visitor has stated no layout override yet", wide.layout === null, String(wide.layout));
+      check("F5_GEOMETRY the wide layout composes a reading column", wide.column > 0, String(wide.column));
+
+      // 1. Narrow: the form the Page renders, submitted for real.
+      if (await prefer("layout", "narrow")) {
+        const narrow = await measure();
+        const cookie = (await context.cookies()).find((entry) => entry.name === "uno-layout")?.value ?? "";
+        check("F5_GEOMETRY the submitted choice records the layout", cookie === "narrow", cookie);
+        check("F5_GEOMETRY the narrow layout is applied to the document", narrow.layout === "narrow", String(narrow.layout));
+        check("F5_GEOMETRY the choice stays on the same Page in the same locale", narrow.path === path && narrow.canonical === wide.canonical, `${narrow.path} ${narrow.canonical}`);
+        check(
+          "F5_GEOMETRY the reading column really narrows",
+          narrow.column < wide.column - 20,
+          `wide ${wide.column}px, narrow ${narrow.column}px`,
+        );
+
+        // 2. Wide again: restoration, measured the same way, in the same context.
+        if (await prefer("layout", "wide")) {
+          const restored = await measure();
+          const cookieBack = (await context.cookies()).find((entry) => entry.name === "uno-layout")?.value ?? "";
+          check("F5_GEOMETRY the restored choice records the layout", cookieBack === "wide", cookieBack);
+          check("F5_GEOMETRY the wide layout is applied again", restored.layout === "wide", String(restored.layout));
+          check(
+            "F5_GEOMETRY the reading column is restored within two CSS pixels",
+            Math.abs(restored.column - wide.column) <= 2,
+            `was ${wide.column}px, now ${restored.column}px`,
+          );
+          check("F5_GEOMETRY restoration keeps the same Page and locale", restored.path === path && restored.canonical === wide.canonical, `${restored.path} ${restored.canonical}`);
+          check(
+            "F5_GEOMETRY the visitor is still interacting with a live shell",
+            (await page.evaluate(() => document.querySelectorAll("a[href], button, input").length)) > 5,
+          );
+        }
+      }
+
+      // 3. The colour scheme, in the same context and on the same Page.
+      for (const [choice, expected] of [["dark", "dark"], ["light", "light"], ["auto", null]]) {
+        if (!(await prefer("theme", choice))) continue;
+        const themed = await measure();
+        const cookie = (await context.cookies()).find((entry) => entry.name === "uno-theme")?.value ?? "";
+        check(`F5_GEOMETRY the ${choice} scheme is recorded`, cookie === choice, cookie);
+        check(
+          `F5_GEOMETRY the ${choice} scheme is applied to the document`,
+          expected === null ? themed.theme === null : themed.theme === expected,
+          String(themed.theme),
+        );
+        check(`F5_GEOMETRY the ${choice} scheme leaves the Page where it was`, themed.path === path && themed.canonical === wide.canonical, `${themed.path} ${themed.canonical}`);
+      }
+    } finally {
+      await context.close();
+    }
+  } finally {
+    await browser.close().catch(() => undefined);
+  }
+}
+
 /** Phase 4: Chromium at four CSS widths in both colour schemes, with keyboard, reduced motion and overflow. */
 async function checkBrowser(port) {
   const { chromium } = await import("playwright");
@@ -1451,6 +1557,8 @@ async function main() {
 
     await checkDiagnostic(port);
     await checkFixture(port);
+    // `IC6.10`: the fixture Site declares the wide layout, so this is where the two geometries really differ.
+    await checkPreferenceGeometry(port);
     await checkGerman(port);
     await checkRecovery(port);
     await checkBrowser(port);
