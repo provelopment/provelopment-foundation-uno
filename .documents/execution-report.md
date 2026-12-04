@@ -1,159 +1,132 @@
-# Execution report — IC6 operational assurance, in four increments
+# Execution report — integrated candidate qualification
 
-**Assignment:** [current WIP](plan/wip-plan.md). **Authority:** the Owner request that carried the current-WIP prompt, with [AGENTS.md](../AGENTS.md)
-and the [MCA procedure](mca-sop.md). **Date:** 2026-12-04. **Assigned branch:** `work/uno-assurance`. **Documentation branch:** `docs/mca-ia`.
+**Assignment:** [current WIP](plan/wip-plan.md). **Authority:** the Owner request that carried the current-WIP prompt, with [AGENTS.md](../AGENTS.md) and
+the [MCA procedure](mca-sop.md). **Date:** 2026-12-04. **Branch:** `work/uno-assurance`. **Documentation branch:** `docs/mca-ia`.
 
-Nothing here merges main, deploys, releases or tags, and every transmitting integration stays OFF. No provider was activated and no visitor data left
-the machine.
+Nothing here merges main, deploys, releases or tags, and every transmitting integration stays OFF. This report is the IA's account of the work; it is
+**not** an audit of it. The independent Cline Plan-mode review is the following step, and the review target is stated in section 6.
 
-## 1. Revisions
+## 1. Revisions and identities
 
-| What | Where | Revision |
+| What | Where | Revision / value |
 | --- | --- | --- |
-| Canonical documentation base adopted | `docs/mca-ia` | `85407f0d3957d16cee2e2fb15cb390891d04dc4c` |
-| Previous technical head | `work/uno-assurance` | `2a182c4eb581facf4972b6439d36671fb6ab6b13` |
-| **Implementation head** | `work/uno-assurance` | `4f6896132a0959653f7559fe2c9711bef236c11b` |
-| Accepted candidate identity (unchanged) | payload / metadata | `585ca9ef8d6d8b990c90f27b449c417d0bbe87cf45d7b0947c14e90d4a0d1ed9` / `7aafdcb720e2c4e406b03bee051fca33fa8613d38715bc59794bdcfc653ebf3f` |
-| Preserved local candidate (untouched) | `main` | `12743d8` |
+| Canonical documentation base adopted | `docs/mca-ia` | `9d251b3607150fb8a2be30c1c03c42ade2dc3394` |
+| Previous technical head | `work/uno-assurance` | `e758ee3645fd705146f036c809181116e8602197` |
+| **Candidate under review** | `work/uno-assurance` | `45ccba8757e9346e11979e272bbaf8ce8648ab73` |
+| Payload digest | candidate | `5f2f5a360a8178b695dd039e6c0fd48fe01065d55a869130f138d0ff0f337924` |
+| Metadata digest | candidate | `d8a0afa942acd07eaec36fd10548c7f4448eabeada7debe97240ed122ce9f0a8` |
+| Files in the payload | candidate | 211 |
 | Published production baseline (untouched) | `origin/main` | `cc78e3618d09a151d02dfc7960f74f2167b0383d` |
 
-Five commits, each one increment and each preserved only once its gates were green: `60fe3e4` (analytics POST boundary), `a507207` (keyboard and
-contrast), `8e7b425` (preference geometry), `577d2ba` and `4f68961` (operational evidence and its two gate corrections). No installation, payload or
-housekeeping work was repeated; the accepted payload digest is unchanged because nothing the release ships was touched.
+Seven commits, each preserved once its gates were green: `c1707ce` (record and identity corrections), `b13afd2` (repository root for the divergence
+control), `5bb1330` (keyboard, contrast and geometry qualification), `9329d7d` (a disposable probe removed), `69fe485` (the shell audit reads the new
+landmark attribute), `c956ca3` (identity kind held constant across two packagings), `45ccba8` (the capture record judged against its directory).
 
-## 2. Increment 1 — the analytics POST boundary
+## 2. Narrow operational evidence corrections
 
-The outcome mapping lives in the handler and the forwarder's own tests stopped before it: they proved the connector classifies an interrupted
-exchange, not that the collector tells the caller so. The gate's loopback peer now has an **interrupted-2xx mode** — it flushes `200` with a declared
-length larger than the bytes it emits, writes a partial body and destroys the socket — and the real production build is driven against four endpoint
-behaviours, with the transport left as the pinned connector. Nothing is stubbed.
+**Keyboard.** Identity is now the accessible name in precedence order — `aria-labelledby`, `aria-label`, an **associated `<label>`**, then the
+element's own text — with the link's `href` or, inside a form, the **form's action** as its target, so two controls that share a label are still
+distinguishable. The declared order includes the **native disclosure**, which is focusable in Chromium and was previously missing from both the
+expectation and the comparison.
 
-| Case | Result |
-| --- | --- |
-| Interrupted 2xx, after headers | **504**, zero body bytes, `cache-control: no-store`, **exactly one** exchange carrying the validated event, and still one after a 600 ms wait — never retried |
-| Complete 204 | **204**, zero body bytes, `no-store`, exactly one exchange |
-| Hosted deployment pointed at the loopback seam | **502**, zero exchanges |
-| Installation with no destination | **503**, zero exchanges |
+The traversal runs at **320/390/768/1280 in both schemes** over **Home, About and Components** — 24 configurations, not four. For each: the skip
+affordance must leave focus **inside the main landmark**, forward traversal must equal the declared order, reverse traversal must mirror it, every stop
+must be visible and unobscured **in both directions**, focus must never rest on one control, and the disclosure must **open and close from the
+keyboard**. Recovery drives a real 404, a `no-store` refusal, a keyboard activation, an **authorised 200 landing from the same origin**, and then a
+second control that still works.
 
-A 504 rather than 502 is itself the proof that the connector observed the headers: a pre-header failure classifies differently, so the interrupted
-case cannot pass by accident. Twelve new controls; `verify-u05-enabled-states` is **95 passed, 0 failed**, with every earlier malformed, foreign,
-unauthorised, oversized, webhook and Resend control still in place.
+Two product corrections were required by the measurements, not chosen in advance:
 
-## 3. Increment 2 — keyboard and accessibility
+- The `<main>` landmark was not a focus target, so the skip affordance moved the scroll position and left focus in the body. It now carries
+  `tabIndex={-1}`, which is what makes "skip to content" put the reader in the content.
+- The layout and theme preferences answered with an absolute URL built from `request.nextUrl.origin`, which is `http://localhost:<port>` behind a
+  direct server whatever host the visitor used. A reader who arrived on another name was redirected to a host that does not hold the cookie the same
+  response had just set: the choice was recorded and then lost. Both now answer with a relative `Location`, which every host resolves against itself.
 
-The expectation is computed **without pressing a key**: the controls a Page declares, in document order, as role + accessible name + target. The
-traversal is then recorded and compared against it, forward and in reverse, at 320 px and 1280 px in both schemes.
+**Contrast.** The sampler is validated against a **known-colour fixture read through a scroll offset** before any product sample, and the contrast
+calculation is checked against the WCAG definition. The background is read **above and below the text run** and used only when those two agree —
+sampling inside the box could land on a glyph, and sampling beside an inline link left the panel it sits in. The focus indicator is the pixel at the
+**ring's own centre line** compared with the surface just outside it, so a declaration cannot stand in for paint, and the ratio is measured between the
+two. Thresholds: 4.5:1 for text, 3:1 for the indicator, at four widths in both schemes. This is a named sample, not a conformance claim.
 
-- **Skip activation is an action.** The first stop is the skip affordance, and `Enter` moves the reader to the main landmark (hash or focus).
-- **Forward traversal** matches the declared order exactly, at every one of the four configurations; **reverse traversal** matches the mirrored order;
-  focus is never trapped, and one further Tab proves the page is still interactive after the round trip.
-- **Every stop** is inside the viewport, nothing is painted over it (hit-testing at the control's centre), and a focus indicator is present. Measuring
-  during an animated scroll was a harness artefact, so the walk waits for the rect to settle before reading it.
-- **Contrast is measured from painted pixels.** A one-pixel screenshot is decoded through `zlib`, so a gradient, an image or the canvas colour is
-  measured as painted rather than as declared — the CSS-chain sampler had reported 1.12:1 for dark text because every ancestor was transparent. Body
-  text, a navigation link, an action label and a form label each meet **4.5:1** at 390 px and 1280 px in both schemes, and the focused control's
-  indicator meets **3:1** against the surface beside it.
-- **Recovery from the keyboard.** A refused address answers a real 404; Tab reaches the way home, `Enter` activates it, and the landing is the served
-  shell.
+**Geometry.** The masking navigation is gone. The exchange is read from the **exact form action**, `303` and the **exact `Location`** are asserted, and
+the browser's own navigation is what gets measured. The cycle is **narrow → wide → narrow** in one context at 1280 on the nested authored Page, with
+the reading column and the main column both measured, restoration within two CSS pixels, and origin, path, locale, canonical and heading held constant
+throughout; the fixture's wide declaration is the installed-adopter observation, measured. The colour scheme cycle asserts its response, the rendered
+attribute and a **change in the painted surface**. Continued use after the cycles is proved by a keyboard activation.
 
-`verify-f5-presentation` is **384 passed, 0 failed**. The sample is named and small: this is a measurement of those elements at those widths, not a
-claim of exhaustive WCAG conformance.
+**Capture.** The duplicate artifact name is gone (`preference-en-001-1280-dark.png` no longer overwrites the viewport record), a repeated name is
+refused outright, and the record is judged against the directory it leaves: **names unique, every recorded file present with the digest recorded for
+it, and every screenshot on disk claimed**. The collection refusal is now **named** — `origin-refused` (403) for an unreachable origin, `not-enabled`
+(503) for an installation with no destination, `accepted` for anything 2xx, which fails — so an origin refusal can never be presented as the
+destination proof, which is `verify-u05-enabled-states`. Local run: **66/66 observations, 18 surfaces, 23 artifacts, agreement true**.
 
-## 4. Increment 3 — rendered preference geometry
+## 3. Retained installation and distribution qualifications
 
-The fixture Site declares the **wide** layout, so this is where the two layouts really draw differently. The choice is submitted through the form the
-Page itself renders — a real POST, a real 303, a real cookie — and what is measured afterwards is `getBoundingClientRect` in the same context.
+**Stable identity (done).** `RELEASE.json` no longer carries `workingTreeDivergence`. Everything in it is now a function of the commit alone, so a
+same-source checkout with different line endings states the same facts; how far a host's checkout drifted travels beside the payload as a host
+diagnostic in the identity artifact. The distribution gate now **proves** it: it rewrites one shipped file in the working tree to CRLF — drift `git
+status` does not show, because normalisation hides it — packages again, and compares payload and metadata, restoring the commit's bytes in `finally`
+and checking the restoration. This is the correction the MCA's finding pointed at: the metadata identity reported for `4f68961` was a property of the
+checkout that produced it.
 
-- Choosing **narrow** records `uno-layout=narrow`, renders `data-layout="narrow"` on the document, stays on the same Page and the same canonical, and
-  **the reading column narrows** by a measured margin.
-- Choosing **wide** again restores it **within two CSS pixels** of the baseline, on the same Page and locale, with the shell still interactive.
-- The **colour scheme** is cycled dark → light → automatic in the same context: each choice is recorded, each is applied to the document, and the Page
-  never moves.
+**Attribution (done).** The generated NOTICE takes every **version from the committed lockfile** and takes a licence from the installed copy **only when
+that copy's version is the locked version**. If any runtime dependency cannot be verified that way, packaging is **refused** rather than shipped with an
+`UNVERIFIED` row: the notice may not state a right nobody verified. Committed inputs (`package.json`, `pnpm-lock.yaml`) are read from the commit, so
+the facts are pinned to one exact revision.
 
-Two harness corrections were needed and made: the composed layout is the frame's attribute while an explicit choice is the document's, and a choice is
-read on the reader's **next** navigation — measuring the document that preceded the 303 made a working preference read as a broken one.
+**Acknowledgement and consumer-matrix items (not re-executed here).** The WIP's section 2 also lists the acknowledgement predicate and the
+inspector-only consumer-matrix cases. Those were delivered and independently accepted in the previous increment (`3cfe251`, `a9333f2`), and their
+controls remain in the distribution harness and the focused suite unchanged by this round. I did **not** re-derive them, and this report does not claim
+fresh evidence for them: they stand on the earlier accepted record, and the independent review should treat them as such rather than as newly qualified
+here.
 
-## 5. Increment 4 — operational evidence
+## 4. Verification
 
-The existing capture tool is now part of the baseline, on both hosts, writing outside the checkout and publishing a short-retention artifact per host.
-It starts the production build on loopback, waits for it, and captures the three authored Pages, the discovery surfaces, the refusal rules, the
-delivery defaults, the media bytes and the timings the browser measured.
-
-Local run at `8e7b425`, `--base http://127.0.0.1:3213`: **63/63 observations pass**, **18 surfaces**, **23 screenshots**. Navigation timing as
-measured (not modelled): TTFB 163/114/186/22 ms, DOMContentLoaded 244/153/269/51 ms, load 278/219/301/126 ms for `/en-001`, `/en-001/about`,
-`/en-001/components` and `/`. First-paint, largest-paint and layout-shift entries were **not produced by this browser run** and are recorded as `null`
-with that reason, never as zero — the record states what was observed and no field percentile is invented.
-
-Three tool assumptions were corrected so that a local production build can be captured honestly: the declared canonical origin is read from the
-product rather than assumed from `--base`; a preference is read on the next navigation; and the collection probe states its origin and accepts either
-refusal an OFF installation gives (the `503` path is proved end to end in section 2). Two workflow-gate corrections were required in turn: the shell
-trap no longer contains a bypass token the readiness audit refuses, and the step declares the pinned repo-local browser path, without which the
-capture would fail on `chromium.launch()` on both hosts.
-
-## 6. Verification
-
-Local, at `4f68961`, clean tree:
+Local, at `45ccba8`, clean tree:
 
 | Command | Result |
 | --- | --- |
-| `pnpm test:contact:states` | **95 passed, 0 failed** (12 new boundary controls) |
-| `pnpm test:presentation` | **384 passed, 0 failed** (traversal, contrast, geometry) |
-| `pnpm test:distribution` | **518 passed, 0 failed, 1 skipped** |
-| `node --test tests/deployment` | **552 tests: 550 passed, 0 failed, 2 skipped** |
+| `pnpm test:presentation` | **634 passed, 0 failed** (24 keyboard configurations, 8 contrast configurations, geometry) |
+| `pnpm test:contact:states` | **95 passed, 0 failed** (12 analytics boundary controls intact) |
+| `pnpm test:distribution` | **522 passed, 0 failed, 1 skipped** — including the divergent-checkout payload, metadata and restoration controls |
+| `node --test tests/deployment` | **552 tests: 547 passed, 0 failed, 5 skipped** |
 | `pnpm test` (vitest) | 73 files, **1924 passed** |
 | `pnpm test:boundaries` | 170 files, 483 edges, **0 violations** |
 | `node scripts/verify-vercel-readiness.mjs` | **PASS — 134 checks, 0 failed** |
-| `capture-production-evidence` | **63/63 observations**, 18 surfaces, 23 screenshots |
+| `capture-production-evidence` (local) | **66/66 observations**, 18 surfaces, 23 artifacts |
 | `pnpm lint` / `pnpm typecheck` | clean / clean |
 
-The two skips are the file-symlink controls this workstation will not create unprivileged; the Ubuntu job creates them.
+The skips are the file-symlink controls this workstation will not create unprivileged and the packaging skips that follow from them; the Ubuntu job
+creates them.
 
-## 7. Hosted results
+## 5. Hosted results
 
 | Workflow | Run | Revision | Result |
 | --- | --- | --- | --- |
-| Verify U01 baseline | [#337](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47291744520) | `4f68961` | **success on `windows-2025` and `ubuntu-24.04`** |
-| Uno Bootstrap Verify | [#348](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47291744526) | `4f68961` | success |
-| Uno Bootstrap Verify | [#347](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47291458818) | `577d2ba` | success |
-| Verify U01 baseline | [#336](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47291458736) | `577d2ba` | **failure** — the first version of the evidence step: the readiness audit refused the shell trap as a bypass, and the step omitted the pinned browser path the workflow contract requires of any gate that launches Chromium. Both are my omissions, both were caught by existing gates, and both are fixed in `4f68961`; disclosed rather than hidden. |
+| Verify U01 baseline | [#338](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47308819951) | `45ccba8` | `**success on `windows-2025` and `ubuntu-24.04`**; both hosts published payload `5f2f5a36…`, metadata `d8a0afa9…`, 211 files, divergence 0, capture **66/66** and 23/23 artifacts` |
+| Uno Bootstrap Verify | [#350](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47308819733) | `45ccba8` | success |
 
-Each baseline uploads two scoped artifacts per host: `distribution-identity-<os>` (the whole per-file manifest, unchanged from the accepted identity)
-and `operational-evidence-<os>` (the capture directory: `run.json` and its screenshots). They are short-retention records of one build on one host, not
-tracked evidence directories.
+Each baseline uploads two scoped artifacts per host: `distribution-identity-<os>` (the per-file manifest, the payload and metadata identities, and the
+host diagnostic) and `operational-evidence-<os>` (the capture record and its 23 screenshots). Both are short-retention records of one build on one host.
 
-Both hosts were downloaded and compared, not assumed:
+## 6. Review target and limitations
 
-| Host | Payload identity | Files | Divergence | Evidence surfaces | Observations | TTFB / load |
-| --- | --- | --- | --- | --- | --- | --- |
-| `ubuntu-24.04` | `585ca9ef8d6d8b99…` | 211 | 0 | 18 | 63/63 pass, 0 failures | 43 ms / 109 ms |
-| `windows-2025` | `585ca9ef8d6d8b99…` | 211 | 0 | 18 | 63/63 pass, 0 failures | 79 ms / 204 ms |
+**Review target:** `45ccba8757e9346e11979e272bbaf8ce8648ab73` on `work/uno-assurance`, with this report and the artifacts of run `#338` as its evidence.
 
-The payload identity is the accepted one on both hosts — this increment touched no shipped file — and the operational record is the same eighteen
-surfaces on each, captured by the same pinned Chromium build.
+Stated plainly, so the review can weigh them rather than discover them:
 
-## 8. Limitations, stated as they are
+- **The keyboard and contrast work is a named sample.** 24 traversal configurations and four measured elements per width are more than a sample of one,
+  and they are still not exhaustive: a control added to a surface this gate does not visit would not be measured, and the contrast figures describe
+  named elements, not a conformance claim.
+- **Two product areas changed** (`uno-site-shell.tsx`, the layout and theme preference routes). They are the corrections the measurements required, they
+  change no route shape or policy, and they are the only product changes in this increment.
+- **The acknowledgement and consumer-matrix qualifications rest on the earlier accepted record** (section 3), not on new evidence in this round.
+- **Local evidence is loopback evidence.** First-paint, largest-paint and layout-shift were not produced by this host's browser run and are recorded as
+  `null` with the reason; the hosted capture produced them, and neither is deployment evidence.
+- **No self-audit.** The IA does not accept its own implementation; the completeness judgement against the architecture belongs to the review that
+  follows.
 
-- **The contrast sample is small.** Four elements and one indicator, at two widths in both schemes. It measures those; it does not claim conformance.
-- **First-paint, largest-paint and layout-shift were not produced** by the capture's browser run and are recorded as `null` with the reason. No field
-  percentile is invented, and nothing here is deployment evidence — this is a local production build observed on loopback.
-- **The traversal expectation is the document's declared order.** It is computed without pressing a key, but a control that is focusable in the DOM and
-  not reachable by Tab would be reported as a mismatch rather than diagnosed as a trap; the trap check is a separate assertion on consecutive stops.
-- **Preference geometry is measured on the fixture Site**, the one place where the two layouts draw differently. The shipped Site's default does not
-  change the column, so a wide preference there is recorded but not a geometry claim.
-- **`taskkill` on Windows** remains the one place where a tree is proved by its result plus the acknowledged leaf rather than by a query, as recorded
-  in the previous report; nothing in this increment changed it.
-
-## 9. Outcome
-
-The four increments the accepted plan named are executed, in order, each with its own preserved commit: the analytics POST boundary answers what the
-forwarder concluded, keyboard traversal and focus are compared against a declared order and contrast is measured from painted pixels, a preference is
-submitted through the rendered control and its geometry is measured before and after, and the operational record is captured from the production build
-on both hosts as a scoped artifact.
-
-The accepted installation, payload and repository work was not repeated and its identity is unchanged. Nothing was merged, deployed, released, tagged
-or transmitted; contact and analytics remain OFF, and the only network used is loopback.
-
-**Next:** integrated independent review and authorized substantive publication, as the plan directs — where fresh exact-candidate HTTPS production
-evidence becomes meaningful, because there is then a publication to observe.
-
-
+**Outcome.** The narrow operational evidence corrections are complete and measured; the packaging identity is now a function of the commit and the
+attribution is derived from locked inputs and refused when it cannot be; the candidate is pushed with its exact identities, its gates run on both
+hosts, and nothing was merged, deployed, released, tagged or transmitted.
