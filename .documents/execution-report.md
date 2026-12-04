@@ -13,6 +13,7 @@ This report is evidence, not authorization. Nothing here merges main, deploys, t
 | Previous technical head | `work/uno-assurance` | `7590a76ada93827a70442184467e51443b36a577` |
 | **Implementation head** | `work/uno-assurance` | `b130286f894a881a78ba293ee959926c455ba53c` |
 | Prose-only follow-through (observed separately) | `work/uno-assurance` | `c655faa` |
+| Current branch head (documents sync) | `work/uno-assurance` | `700b525` |
 | Preserved local candidate (untouched) | `main` | `12743d8` |
 | Published production baseline (untouched) | `origin/main` | `cc78e3618d09a151d02dfc7960f74f2167b0383d` |
 
