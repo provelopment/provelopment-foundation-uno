@@ -54,7 +54,13 @@ payload is the commit.
 | --- | --- | --- | --- | --- | --- |
 | `ubuntu-24.04` | `585ca9ef8d6d8b990c90f27b449c417d0bbe87cf45d7b0947c14e90d4a0d1ed9` | `7aafdcb720e2c4e406b03bee051fca33fa8613d38715bc59794bdcfc653ebf3f` | 211 | `29e7390de8c09843bd294b66747ef90878ad8ac164fc9f1809a33c0eaaa5b32c` | 0 |
 | `windows-2025` | `585ca9ef…` **identical** | `7aafdcb7…` **identical** | 211 | **byte-identical** | 0 |
-| this workstation (Windows 11, Node 26.13.1) | `585ca9ef…` **identical** | `7aafdcb7…` **identical** | 211 | identical | 0 (fresh state) |
+| this workstation (Windows 11, Node 26.13.1), at the later commit `805b6d9` | `585ca9ef…` **identical** | `0b1987a8…` — a different commit, so a different `RELEASE.json` | 211 | **byte-identical** | **43** |
+
+The workstation's metadata digest is *not* the hosted value, and that is correct rather than a regression: it packaged a later commit (`805b6d9`, the
+documentation sync), so `RELEASE.json` names a different commit. Its **43 divergent working-tree paths** are the original defect still present in a
+checkout that has never been re-read: the payload digest is nevertheless identical to both hosts, which is the property that matters — the candidate
+no longer depends on the checkout at all.
+
 
 The per-file manifests are byte-identical between hosts, not merely the same length. The only field that differs across the artifacts is the
 recorded Node runtime (`v26.13.1` on Ubuntu, `v26.14.0` on Windows) — a fact about the host, not about the payload. No platform-specific payload
