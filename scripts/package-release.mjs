@@ -414,7 +414,9 @@ export function packageRelease(options = {}) {
   // `IC4.2`: the candidate is the committed source. A tree with local edits still packages — that is ordinary engineering — but it
   // packages as a **fixture**, and `requireClean` turns the same measurement into a refusal for the release path.
   const changes = workingTreeChanges();
-  const identityKind = changes.length === 0 ? "candidate" : "fixture";
+  // An explicit identity is honoured so a comparison can hold it constant: two packagings of the same commit must be compared as the same kind of
+  // artifact, whatever the first one's own output directory did to `git status` in between.
+  const identityKind = options.identity ?? (changes.length === 0 ? "candidate" : "fixture");
   if (options.requireClean === true && identityKind !== "candidate") {
     throw new Error(
       `package-release: refusing to label uncommitted bytes as the candidate; commit or discard first (${changes.length} change(s): ${changes[0]})`,
