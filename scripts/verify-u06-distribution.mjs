@@ -11,11 +11,11 @@
  */
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, delimiter, dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { hashList, packageRelease } from "./package-release.mjs";
@@ -70,12 +70,12 @@ const digestOf = (path) => createHash("sha256").update(readFileSync(path)).diges
  *
  * The command prints one JSON object; it is parsed so an assertion can quote the actual refusal reason.
  */
-function runCli(releaseScript, args, cwd) {
+function runCli(releaseScript, args, cwd, env = {}) {
   const result = spawnSync(process.execPath, [releaseScript, ...args], {
     cwd,
     encoding: "utf8",
     timeout: 900_000,
-    env: { ...process.env, CI: "1" },
+    env: { ...process.env, CI: "1", ...env },
   });
   const text = `${result.stdout ?? ""}${result.stderr ?? ""}`;
   let parsed = null;
@@ -106,18 +106,104 @@ async function waitUntil(predicate, timeoutMs) {
   return false;
 }
 
-/** Terminate one child and its process group, so an interrupted installer really stops rather than finishing behind the gate. */
-function terminate(child) {
+/**
+ * `IC6.2` — the controlled package-manager shim the interruption proof drives.
+ *
+ * Real preparation reaches the package manager and then spends minutes installing and building. A gate cannot interrupt that deterministically by
+ * watching for a file: it would either kill the installer before the work started or wait for a build it intends to interrupt. So the shim *is* the
+ * interruption point. It answers `--version` exactly as a supported pnpm would — the preflight must pass, or preparation would stop before the
+ * interesting state exists — and on any other invocation it writes one acknowledgement line naming its own pid, its working directory and its
+ * arguments, then waits to be killed.
+ *
+ * The acknowledgement is what the gate waits for. It is a fact reported by the process that is doing the work, not an inference from a file some
+ * other part of preparation may have written.
+ */
+function writeAckShim(directory, ackFile) {
+  mkdirSync(directory, { recursive: true });
+  const script = join(directory, "ack-shim.mjs");
+  writeFileSync(
+    script,
+    [
+      'import { appendFileSync } from "node:fs";',
+      "const args = process.argv.slice(2);",
+      'if (args.includes("--version")) { process.stdout.write("9.0.0\\n"); process.exit(0); }',
+      "appendFileSync(process.env.UNO_ACK_FILE, `${JSON.stringify({ pid: process.pid, cwd: process.cwd(), argv: args })}\\n`);",
+      "setInterval(() => {}, 1000);",
+      "",
+    ].join("\n"),
+    "utf8",
+  );
+  if (process.platform === "win32") {
+    writeFileSync(join(directory, "pnpm.cmd"), `@node "%~dp0ack-shim.mjs" %*\r\n`, "utf8");
+  } else {
+    const wrapper = join(directory, "pnpm");
+    writeFileSync(wrapper, `#!/bin/sh\nexec "${process.execPath}" "$(dirname "$0")/ack-shim.mjs" "$@"\n`, "utf8");
+    chmodSync(wrapper, 0o755);
+  }
+  return ackFile;
+}
+
+/**
+ * A package manager that only records what it was asked to do.
+ *
+ * Used where the *absence* of work is the claim: an unchanged same-active invocation must not install or build anything, and a shim that records
+ * and exits proves that without ever blocking the gate the way the acknowledging shim deliberately does.
+ */
+function writeRecordingShim(directory, log) {
+  mkdirSync(directory, { recursive: true });
+  if (process.platform === "win32") {
+    writeFileSync(join(directory, "pnpm.cmd"), `@echo off\r\necho %*>>"%UNO_PNPM_LOG%"\r\nexit /b 0\r\n`, "utf8");
+  } else {
+    const wrapper = join(directory, "pnpm");
+    writeFileSync(wrapper, `#!/bin/sh\necho "$@" >> "$UNO_PNPM_LOG"\nexit 0\n`, "utf8");
+    chmodSync(wrapper, 0o755);
+  }
+  return log;
+}
+
+/** The acknowledgement lines a shim has written so far. */
+function acknowledgements(ackFile) {
+  if (!existsSync(ackFile)) return [];
+  return readFileSync(ackFile, "utf8")
+    .split(/\r?\n/u)
+    .filter((line) => line.trim() !== "")
+    .map((line) => JSON.parse(line));
+}
+
+/** Whether one process is still running. `EPERM` means it exists and belongs to somebody else, which still counts as alive. */
+function processAlive(pid) {
   try {
-    if (process.platform !== "win32" && child.pid !== undefined) process.kill(-child.pid, "SIGKILL");
-    else child.kill("SIGKILL");
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return String(error?.code ?? "") === "EPERM";
+  }
+}
+
+/**
+ * Terminate an **owned** installer and everything it spawned, and say whether the whole tree is gone.
+ *
+ * Only pids this gate started are ever signalled: the installer it spawned, and the acknowledged shim that installer started. There is no pattern
+ * matching, no name matching and no blanket cleanup, so a slow machine or another operator's process cannot be hit by this. On POSIX the installer
+ * is its own process group (`detached`), so the group kill reaches the shim; on Windows `taskkill /T /F` walks the same tree.
+ */
+async function terminateOwnedTree(installer, acknowledgedPids) {
+  try {
+    if (process.platform === "win32") {
+      spawnSync("taskkill", ["/PID", String(installer.pid), "/T", "/F"], { stdio: "ignore" });
+    } else {
+      process.kill(-installer.pid, "SIGKILL");
+    }
   } catch {
     try {
-      child.kill("SIGKILL");
+      installer.kill("SIGKILL");
     } catch {
       // Already gone.
     }
   }
+  const installerGone = await waitUntil(() => installer.exitCode !== null || installer.signalCode !== null, 30_000);
+  const childrenGone = await waitUntil(() => acknowledgedPids.every((pid) => !processAlive(pid)), 30_000);
+  return { installerGone, childrenGone };
 }
 
 /** The canonical origin one installation declares, and the authority it answers on. */
@@ -951,6 +1037,26 @@ function inventoryDifference(before, after) {
     if (before[index] !== after[index]) return `at ${index}: was ${String(before[index])}, now ${String(after[index])}`;
   }
   return null;
+}
+
+/**
+ * The content identity of one adopter-owned zone, computed by this gate rather than read from the installer's own record.
+ *
+ * A zone is absent, a file or a whole directory of authored material, and the three answers have to be distinguishable: an absent zone is the
+ * adopter's deliberate deletion, which must stay a deletion. `inventoryTree` records links without following them, so a package-manager link
+ * inside a zone cannot be mistaken for an infinite tree.
+ */
+function zoneDigestOf(root, zonePath) {
+  const absolute = join(root, zonePath);
+  let info;
+  try {
+    info = lstatSync(absolute);
+  } catch {
+    return "absent";
+  }
+  if (info.isSymbolicLink()) return `link ${readlinkSync(absolute).replaceAll("\\", "/")}`;
+  if (info.isDirectory()) return `tree ${JSON.stringify(inventoryTree(absolute))}`;
+  return `file ${digestOf(absolute)}`;
 }
 
 /** Write a set of sentinel files outside the installation, whose whole purpose is to be compared afterwards. */
@@ -2062,82 +2168,276 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
     );
   }
 
-  // --- 7. Real interruption of a different release, then recovery ------------------------------------------------------------
-  // The adopter's work in clean A exists *before* the interrupted upgrade, so recovery is proved to carry it, not merely to leave files alone.
-  const activeA = String(JSON.parse(readFileSync(join(cleanA, "installation.json"), "utf8")).active ?? "");
-  const adopterPageA = join(activeA, "deployment/efs/content/about.en-001.md");
-  const adopterMarkA = `${readFileSync(adopterPageA, "utf8").trimEnd()}\n\nWritten before an interrupted upgrade.\n`;
-  writeFileSync(adopterPageA, adopterMarkA, "utf8");
+  // --- 7. The continuous transaction on one installation: A1 → B1 → interrupted attempt → A2 → rollback to B1 ---------------
+  //
+  // Everything below happens to the **same** physical installation (`cleanA`), in order, because the question is not "can one step be made to
+  // work" but "does a served installation survive the whole lifecycle with the adopter's work intact". `cleanB` above stays the independent second
+  // installation, and its A→B→rollback history remains as evidence that the same release behaves the same way twice.
 
-  const releasesA = join(cleanA, "releases");
-  const interrupted = spawn(process.execPath, [derivedInstaller, "upgrade", derived.releaseDir, cleanA], {
+  // 7.1 The unchanged same-active invocation is a recognised no-op, and it runs nothing at all.
+  const recordA1 = installedRecord(cleanA);
+  const activeA1 = String(recordA1.active ?? "");
+  const adopterPageA = join(activeA1, "deployment/efs/content/about.en-001.md");
+
+  const noopLog = writeRecordingShim(join(sandbox, "noop-shim"), join(sandbox, "noop-invocations.log"));
+  const beforeNoop = protectedTreeSnapshot(cleanA);
+  const noop = runCli(derivedInstaller, ["install", packaged.releaseDir, cleanA, "upgrade"], sandbox, {
+    PATH: `${join(sandbox, "noop-shim")}${delimiter}${process.env.PATH ?? ""}`,
+    UNO_PNPM_LOG: noopLog,
+  });
+  const noopInvocations = existsSync(noopLog) ? readFileSync(noopLog, "utf8").trim() : "";
+  report.check(
+    "U06_CONTINUOUS an unchanged same-active invocation reports success",
+    noop.code === 0 && noop.parsed?.ok === true,
+    `${noop.parsed?.reason ?? ""} ${noop.output}`.slice(0, 240),
+  );
+  report.check(
+    "U06_CONTINUOUS the unchanged invocation is reported as a no-op",
+    noop.parsed?.unchanged === true,
+    JSON.stringify(noop.parsed ?? {}).slice(0, 240),
+  );
+  // A no-op that installed or built would be work the operator never asked for. The shim records every invocation, so this is observed.
+  report.check("U06_CONTINUOUS the no-op installs and builds nothing", noopInvocations === "", noopInvocations.slice(0, 240));
+  report.check("U06_CONTINUOUS the no-op leaves the installation byte-identical", sameSnapshot(beforeNoop, protectedTreeSnapshot(cleanA)));
+
+  // 7.2 The adopter's work is served on A1 *before* it is retired, then carried into B1 by an ordinary upgrade.
+  const adopterMarkA = `${readFileSync(adopterPageA, "utf8").trimEnd()}\n\nWritten before an uninterrupted upgrade.\n`;
+  writeFileSync(adopterPageA, adopterMarkA, "utf8");
+  const a1Snapshot = protectedTreeSnapshot(activeA1);
+
+  const servedA1 = await startInstalled(cleanA);
+  try {
+    const served = await request(servedA1.port, "/en-001/about", servedA1.base.host);
+    report.check(
+      "U06_CONTINUOUS the original plate serves the adopter's edit before it is retired",
+      served.status === 200 && served.body.includes("Written before an uninterrupted upgrade."),
+      String(served.status),
+    );
+  } finally {
+    servedA1.stop();
+  }
+
+  const toB1 = runCli(derivedInstaller, ["upgrade", derived.releaseDir, cleanA], sandbox);
+  report.check(
+    "U06_CONTINUOUS the upgrade to B1 succeeds",
+    toB1.code === 0 && toB1.parsed?.ok === true,
+    `${toB1.parsed?.reason ?? ""} ${toB1.output}`.slice(0, 240),
+  );
+  const recordB1 = installedRecord(cleanA);
+  const activeB1 = String(recordB1.active ?? "");
+  report.check("U06_CONTINUOUS B1 is the different payload", recordB1.digest === derived.digest, String(recordB1.digest));
+  report.check("U06_CONTINUOUS B1 is a different physical generation", activeB1 !== activeA1, String(activeB1));
+  report.check(
+    "U06_CONTINUOUS the adopter's edit travelled into B1",
+    readFileSync(join(activeB1, "deployment/efs/content/about.en-001.md"), "utf8") === adopterMarkA,
+  );
+  report.check("U06_CONTINUOUS A1 is preserved byte for byte", sameSnapshot(a1Snapshot, protectedTreeSnapshot(activeA1)));
+
+  // 7.3 Further adopter work on B1, then an attempt at A that is interrupted inside its own preparation.
+  const b1AdopterPage = join(activeB1, "deployment/efs/content/about.en-001.md");
+  const adopterMarkB = `${readFileSync(b1AdopterPage, "utf8").trimEnd()}\n\nWritten on B1, before an interrupted attempt.\n`;
+  writeFileSync(b1AdopterPage, adopterMarkB, "utf8");
+  // Add a file inside an adopter-owned directory zone, then remove it again: an addition must be carried, and a removal must stay a removal.
+  const zonePaths = (recordB1.zones ?? []).map((zone) => String(zone.path));
+  const directoryZone = zonePaths.find((zone) => {
+    try {
+      return lstatSync(join(activeB1, zone)).isDirectory();
+    } catch {
+      return false;
+    }
+  });
+  report.check("U06_CONTINUOUS B1 exposes a directory zone to extend", directoryZone !== undefined, JSON.stringify(zonePaths).slice(0, 240));
+  const addedFile = directoryZone === undefined ? null : join(activeB1, directoryZone, "u06-continuous-addition.txt");
+  const zoneDigestBeforeAdd = directoryZone === undefined ? null : zoneDigestOf(activeB1, directoryZone);
+  if (addedFile !== null) writeFileSync(addedFile, "added on B1\n", "utf8");
+  report.check(
+    "U06_CONTINUOUS an addition inside an adopter zone changes that zone's identity",
+    directoryZone === undefined || zoneDigestOf(activeB1, directoryZone) !== zoneDigestBeforeAdd,
+    String(directoryZone),
+  );
+  // The removal is the state that must survive the interruption and the retry, so it is applied before the snapshots are taken.
+  if (addedFile !== null) rmSync(addedFile, { force: true });
+  const b1Snapshot = protectedTreeSnapshot(activeB1);
+  const b1Zones = zonePaths.map((zone) => [zone, zoneDigestOf(activeB1, zone)]);
+
+  const ackFile = join(sandbox, "interrupt-ack.jsonl");
+  const shimDir = join(sandbox, "ack-shim");
+  writeAckShim(shimDir, ackFile);
+  const interruptedInstaller = spawn(process.execPath, [derivedInstaller, "install", packaged.releaseDir, cleanA, "upgrade"], {
     cwd: sandbox,
-    stdio: "ignore",
+    stdio: ["ignore", "ignore", "ignore"],
     detached: process.platform !== "win32",
     windowsHide: true,
-    env: { ...process.env, CI: "1" },
+    env: {
+      ...process.env,
+      CI: "1",
+      PATH: `${shimDir}${delimiter}${process.env.PATH ?? ""}`,
+      UNO_ACK_FILE: ackFile,
+    },
   });
-  // The defined checkpoint: the new release directory exists and its `package.json` has already been copied into it. That is real preparation
-  // work — after the copy, before the dependency install and the build — so the interruption happens *inside* preparation rather than racing the
-  // process's startup. The release being installed has a different digest from the one that is live, which is what the earlier same-digest
-  // scenario never proved.
-  const checkpoint = await waitUntil(
-    () =>
-      existsSync(releasesA) &&
-      readdirSync(releasesA, { withFileTypes: true }).some(
-        (entry) =>
-          entry.isDirectory() &&
-          existsSync(join(releasesA, entry.name, "package.json")) &&
-          !existsSync(join(releasesA, entry.name, ".uno-complete")),
-      ),
-    120_000,
-  );
-  report.check("U06_RECOVERY the interrupted run reached the preparation checkpoint", checkpoint);
-  // The directory under preparation is the one with work in it and no completion record — never the completed release that is already live.
-  const interruptedDir =
-    readdirSync(releasesA, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => join(releasesA, entry.name))
-      .find((path) => existsSync(join(path, "package.json")) && !existsSync(join(path, ".uno-complete"))) ?? "";
-  terminate(interrupted);
-  const terminated = await waitUntil(() => interrupted.exitCode !== null || interrupted.signalCode !== null, 30_000);
-  report.check("U06_RECOVERY the interrupted installer is terminated", terminated, String(interrupted.exitCode));
-  report.check(
-    "U06_RECOVERY the interrupted release carries no completion record",
-    interruptedDir.length > 0 && !existsSync(join(interruptedDir, ".uno-complete")),
-    interruptedDir,
-  );
+  // The acknowledgement is the observation. The child that is doing the work reports its own pid, working directory and arguments from inside
+  // preparation — not a file another part of preparation happened to write, and not a sleep long enough to "probably" land in the right place.
+  let acknowledged = [];
+  try {
+    const sawAcknowledgement = await waitUntil(() => acknowledgements(ackFile).length > 0, 120_000);
+    acknowledged = acknowledgements(ackFile);
+    report.check(
+      "U06_CONTINUOUS the interrupted preparation acknowledged itself",
+      sawAcknowledgement && acknowledged.length >= 1,
+      JSON.stringify(acknowledged).slice(0, 240),
+    );
 
-  // 1–3. The live installation is untouched, the prior release still starts and serves, and the adopter's work is intact.
-  const afterInterrupt = JSON.parse(readFileSync(join(cleanA, "installation.json"), "utf8"));
+    const acknowledgedGeneration = String(acknowledged[0]?.cwd ?? "");
+    report.check(
+      "U06_CONTINUOUS the acknowledged work is inside a generation of this installation",
+      acknowledgedGeneration.startsWith(join(cleanA, "releases")) && resolve(acknowledgedGeneration) !== resolve(activeB1),
+      acknowledgedGeneration,
+    );
+    report.check(
+      "U06_CONTINUOUS the acknowledged generation carries a checkpoint and no completion",
+      acknowledgedGeneration.length > 0
+        && existsSync(join(acknowledgedGeneration, ".uno-preparing"))
+        && !existsSync(join(acknowledgedGeneration, ".uno-complete")),
+      acknowledgedGeneration,
+    );
+    report.check(
+      "U06_CONTINUOUS the acknowledged invocation is a dependency install",
+      Array.isArray(acknowledged[0]?.argv) && acknowledged[0].argv.includes("install"),
+      JSON.stringify(acknowledged[0]?.argv ?? null),
+    );
+
+    const owned = await terminateOwnedTree(interruptedInstaller, acknowledged.map((entry) => Number(entry.pid)));
+    report.check("U06_CONTINUOUS the owned installer exited", owned.installerGone);
+    // The acknowledged child is the one process this gate proved was running inside preparation, and its descendants die with it.
+    report.check(
+      "U06_CONTINUOUS the acknowledged child and its descendants are gone",
+      owned.childrenGone,
+      JSON.stringify(acknowledged.map((entry) => entry.pid)),
+    );
+  } finally {
+    // Bounded and owned: only the installer this block started is signalled, and only if it is somehow still running. Nothing is matched by name.
+    if (interruptedInstaller.exitCode === null && interruptedInstaller.signalCode === null) {
+      await terminateOwnedTree(interruptedInstaller, acknowledged.map((entry) => Number(entry.pid)));
+    }
+  }
+
+  const interruptedGeneration = String(acknowledged[0]?.cwd ?? "");
+  const afterInterrupt = installedRecord(cleanA);
   report.check(
-    "U06_RECOVERY the interrupted run leaves the prior release recorded",
-    afterInterrupt.digest === packaged.digest && String(afterInterrupt.active ?? "") === activeA,
+    "U06_CONTINUOUS the interruption leaves B1 recorded and unchanged",
+    afterInterrupt.digest === derived.digest && String(afterInterrupt.active ?? "") === activeB1,
     `${String(afterInterrupt.digest)} ${String(afterInterrupt.active)}`,
   );
-  await assertInstallation(report, cleanA, "U06_RECOVERY", packaged.digest);
-  report.check("U06_RECOVERY the adopter's Page survived the interruption", readFileSync(adopterPageA, "utf8") === adopterMarkA);
-
-  // 4–7. Retry safely, activate the intended release, start it, and verify its identity and the adopter's work.
-  const retry = runCli(derivedInstaller, ["upgrade", derived.releaseDir, cleanA], sandbox);
   report.check(
-    "U06_RECOVERY the retried upgrade succeeds",
+    "U06_CONTINUOUS B1's protected generation is byte-identical after the interruption",
+    sameSnapshot(b1Snapshot, protectedTreeSnapshot(activeB1)),
+  );
+  report.check(
+    "U06_CONTINUOUS the interrupted generation remains, incomplete",
+    interruptedGeneration.length > 0
+      && existsSync(interruptedGeneration)
+      && !existsSync(join(interruptedGeneration, ".uno-complete")),
+    interruptedGeneration,
+  );
+
+  // B1 still starts and serves the latest adopter work, which is the point of refusing to repoint it.
+  const servedB1 = await startInstalled(cleanA);
+  try {
+    const served = await request(servedB1.port, "/en-001/about", servedB1.base.host);
+    report.check(
+      "U06_CONTINUOUS B1 still starts and serves after the interruption",
+      served.status === 200 && served.body.includes("Written on B1, before an interrupted attempt."),
+      String(served.status),
+    );
+  } finally {
+    servedB1.stop();
+  }
+
+  // 7.4 Retry with the real toolchain: the acknowledged generation is reclaimed and A2 is a new physical installation.
+  const retry = runCli(derivedInstaller, ["install", packaged.releaseDir, cleanA, "upgrade"], sandbox);
+  report.check(
+    "U06_CONTINUOUS the retried installation succeeds",
     retry.code === 0 && retry.parsed?.ok === true,
     `${retry.parsed?.reason ?? ""} ${retry.output}`.slice(0, 300),
   );
-  const partial = readdirSync(releasesA, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && !existsSync(join(releasesA, entry.name, ".uno-complete"))).length;
-  report.check("U06_RECOVERY no incomplete release is left behind", partial === 0, String(partial));
-  if (retry.parsed?.ok === true) {
-    const recovered = JSON.parse(readFileSync(join(cleanA, "installation.json"), "utf8"));
-    report.check("U06_RECOVERY the retried upgrade activates the intended release", recovered.digest === derived.digest, String(recovered.digest));
+
+  const recordA2 = installedRecord(cleanA);
+  const activeA2 = String(recordA2.active ?? "");
+  report.check("U06_CONTINUOUS A2 carries the attempted payload", recordA2.digest === packaged.digest, String(recordA2.digest));
+  report.check(
+    "U06_CONTINUOUS A2 is a new physical generation, distinct from A1, B1 and the interrupted path",
+    [activeA1, activeB1, interruptedGeneration].every((path) => path === "" || resolve(path) !== resolve(activeA2)),
+    `${activeA1} | ${activeB1} | ${interruptedGeneration} | ${activeA2}`,
+  );
+  // Not a tautology: the abandoned generation was there a moment ago, and it must be gone because reclamation proved it abandoned.
+  report.check(
+    "U06_CONTINUOUS the acknowledged abandoned generation was reclaimed",
+    interruptedGeneration.length > 0 && !existsSync(interruptedGeneration),
+    interruptedGeneration,
+  );
+  report.check("U06_CONTINUOUS A2 carries a completion record", existsSync(join(activeA2, ".uno-complete")), activeA2);
+  // The adopted state is compared with B1 as it stood immediately before the retry, zone by zone.
+  report.check(
+    "U06_CONTINUOUS A2 adopted exactly the state B1 held before the retry",
+    JSON.stringify(b1Zones) === JSON.stringify(zonePaths.map((zone) => [zone, zoneDigestOf(activeA2, zone)])),
+    JSON.stringify(zonePaths.map((zone) => [zone, zoneDigestOf(activeA2, zone)])).slice(0, 300),
+  );
+  report.check("U06_CONTINUOUS B1 is preserved byte for byte", sameSnapshot(b1Snapshot, protectedTreeSnapshot(activeB1)));
+  if (directoryZone !== undefined) {
     report.check(
-      "U06_RECOVERY the activated release is the one that was prepared",
-      resolve(String(recovered.active ?? "")) !== resolve(interruptedDir) || existsSync(join(interruptedDir, ".uno-complete")),
-      String(recovered.active ?? ""),
+      "U06_CONTINUOUS the removed addition is still a removal in A2",
+      !existsSync(join(activeA2, directoryZone, "u06-continuous-addition.txt")),
+      directoryZone,
     );
-    report.check("U06_RECOVERY the adopter's Page survived the retry", readFileSync(adopterPageA, "utf8") === adopterMarkA);
-    await assertInstallation(report, cleanA, "U06_RECOVERY_UPGRADE", derived.digest);
+  }
+
+  const servedA2 = await startInstalled(cleanA);
+  try {
+    const served = await request(servedA2.port, "/en-001/about", servedA2.base.host);
+    report.check(
+      "U06_CONTINUOUS A2 starts and serves the adopter's latest work",
+      served.status === 200 && served.body.includes("Written on B1, before an interrupted attempt."),
+      String(served.status),
+    );
+  } finally {
+    servedA2.stop();
+  }
+
+  // 7.5 Rollback through the shipped command restores B1, by the identity the record promised rather than by "newest".
+  const rollbackA = runCli(derivedInstaller, ["rollback", cleanA], sandbox);
+  report.check(
+    "U06_CONTINUOUS the documented rollback command succeeds",
+    rollbackA.code === 0 && rollbackA.parsed?.ok === true,
+    `${rollbackA.parsed?.reason ?? ""} ${rollbackA.output}`.slice(0, 300),
+  );
+  const restored = installedRecord(cleanA);
+  report.check(
+    "U06_CONTINUOUS the rollback restores the recorded B1, not merely the newest generation",
+    String(restored.active ?? "") === activeB1,
+    `${String(restored.active ?? "")} vs ${activeB1}`,
+  );
+  report.check(
+    "U06_CONTINUOUS the restored record carries B1's own six-field identity",
+    restored.digest === derived.digest && restored.generationId === recordB1.generationId,
+    `${String(restored.digest)} ${String(restored.generationId)}`,
+  );
+  report.check(
+    "U06_CONTINUOUS the rollback records the generation it replaced, by identity",
+    String(restored.previous ?? "") === activeA2 && String(restored.previousIdentity?.generationId ?? "") === String(recordA2.generationId ?? ""),
+    JSON.stringify({ previous: restored.previous, previousIdentity: restored.previousIdentity?.generationId ?? null }).slice(0, 240),
+  );
+  await assertInstallation(report, cleanA, "U06_CONTINUOUS_ROLLBACK", derived.digest);
+
+  const servedBack = await startInstalled(cleanA);
+  try {
+    const served = await request(servedBack.port, "/en-001/about", servedBack.base.host);
+    report.check(
+      "U06_CONTINUOUS the restored B1 serves the adopter's work again",
+      served.status === 200 && served.body.includes("Written on B1, before an interrupted attempt."),
+      String(served.status),
+    );
+  } finally {
+    servedBack.stop();
   }
 
   // --- 7. The distribution is reproducible from the same inputs ------------------------------------------------------------

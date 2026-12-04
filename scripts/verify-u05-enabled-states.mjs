@@ -915,9 +915,20 @@ async function runTransportOutcomes(browser, report) {
           ids[0] !== ids[1],
         JSON.stringify(ids),
       );
+      // `IC6.1`: the substantive independence proof is `tests/unit/uno-contact-enquiry.test.ts`, which drives the real use case with a controlled
+      // identifier that spells `ada` and shows the identifier is the port's value and nothing else. A served page can observe only the delivered
+      // identifier, and `!id.includes("ada")` was the wrong instrument: `ada` is three hexadecimal characters, so a legitimate UUID (`…-4dde-adab-…`)
+      // failed a correct product. This asserts what is actually observable — that no submitted value appears in it — which a hexadecimal identifier
+      // cannot satisfy by coincidence.
+      const submittedValues = [
+        "Ada Lovelace",
+        "ada@example.com",
+        "A transport outcome",
+        "A synthetic message used to prove one transport outcome.",
+      ];
       report.check(
-        "U05_TRANSPORT the attempt identifier carries nothing the visitor wrote",
-        ids.every((id) => !String(id).includes("ada") && !String(id).includes("example.com")),
+        "U05_TRANSPORT the attempt identifier carries no submitted visitor value",
+        ids.every((id) => submittedValues.every((value) => !String(id).includes(value))),
         JSON.stringify(ids),
       );
 

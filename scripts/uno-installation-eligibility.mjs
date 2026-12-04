@@ -8,7 +8,7 @@
  * It depends on Node built-ins alone. It must never import the installer, read the source checkout, or require Next or pnpm to *exist in order to
  * decide* — it inspects what is there and answers. It performs no mutation, so asking "is this eligible?" can never change the answer.
  */
-import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { lstatSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 /**
@@ -219,6 +219,62 @@ export function projectCheckpointIdentity(checkpoint) {
 export const PREPARATION_MODES = Object.freeze(["fresh", "upgrade", "rollback"]);
 
 /**
+ * The first link on the chain of one path's ancestors, or `null`.
+ *
+ * `realpathSync` resolves a link silently, so a generation reached *through* a junction reports its target as though that target were the
+ * installation: the confinement comparison then agrees with itself and proves nothing. This walks the ancestors with `lstat` and names the link
+ * instead. It starts at the parent, because the path itself is checked by the caller with the error it wants to report.
+ */
+function ancestorLink(path) {
+  let current = resolve(path);
+  for (;;) {
+    let info;
+    try {
+      info = lstatSync(current);
+    } catch {
+      // A missing ancestor cannot be traversed, so it cannot be a link this inspection acts through.
+      return null;
+    }
+    if (info.isSymbolicLink()) return current;
+    const parent = dirname(current);
+    if (parent === current) return null;
+    current = parent;
+  }
+}
+
+/**
+ * The installation root and its `releases/` entry, both proved to be real directories of this tree.
+ *
+ * `IC5.6`/`IC6.1`: `realpathSync` on the root and on `releases/` was enough to compare paths and not enough to prove them. A junction standing in for
+ * either — including one *inside* an otherwise real root, which redirects `releases/` into another tree — resolved without complaint, so a
+ * generation in that other tree could satisfy the confinement comparison. The entries are inspected with `lstat`, and the root's ancestors are
+ * walked, before any candidate is considered.
+ */
+export function installationRootIssue(installationRoot) {
+  const ancestor = ancestorLink(dirname(resolve(installationRoot)));
+  if (ancestor !== null) return refuse("installation:root-ancestor-link", ancestor);
+
+  let rootEntry;
+  try {
+    rootEntry = lstatSync(installationRoot);
+  } catch (error) {
+    return refuse(error.code === "ENOENT" ? "installation:root-absent" : "installation:root-unreadable", installationRoot);
+  }
+  if (rootEntry.isSymbolicLink() || !rootEntry.isDirectory()) return refuse("installation:root-invalid", installationRoot);
+
+  let releasesEntry;
+  try {
+    releasesEntry = lstatSync(join(resolve(installationRoot), "releases"));
+  } catch (error) {
+    return refuse(error.code === "ENOENT" ? "generation:releases-absent" : "generation:releases-unreadable", "releases");
+  }
+  if (releasesEntry.isSymbolicLink()) return refuse("generation:releases-linked", "releases");
+  if (!releasesEntry.isDirectory()) return refuse("generation:releases-invalid", "releases");
+
+  return null;
+}
+
+/**
  * Inspect one completed generation and say **why** it is ineligible, not merely that it is.
  *
  * The root is supplied by the caller, deliberately: deriving an installation root from the candidate's own path would make the candidate the
@@ -227,14 +283,11 @@ export const PREPARATION_MODES = Object.freeze(["fresh", "upgrade", "rollback"])
 export function inspectCompletedGeneration({ installationRoot, generationPath, expectedIdentity = null }) {
   if (typeof installationRoot !== "string" || typeof generationPath !== "string") return refuse("completion:path-required");
 
-  let root;
-  let releasesRoot;
-  try {
-    root = realpathSync(installationRoot);
-    releasesRoot = realpathSync(join(installationRoot, "releases"));
-  } catch {
-    return refuse("generation:releases-absent", "releases");
-  }
+  const rootIssue = installationRootIssue(installationRoot);
+  if (rootIssue !== null) return rootIssue;
+
+  const root = realpathSync(installationRoot);
+  const releasesRoot = realpathSync(join(installationRoot, "releases"));
 
   // The generation must be a real directory: a link or junction here would let "this generation" mean bytes that belong to something else.
   let info;
@@ -259,8 +312,16 @@ export function inspectCompletedGeneration({ installationRoot, generationPath, e
   }
   if (relative(root, generationReal).startsWith("..")) return refuse("generation:unconfined", generationPath);
 
-  // An unfinished preparation says so, and it is never cleaned up here: inspection is read-only.
-  if (existsSync(join(generationReal, PREPARING_FILE))) return refuse("completion:preparing", PREPARING_FILE);
+  // An unfinished preparation says so, and it is never cleaned up here: inspection is read-only. Presence is decided by `lstat`: `existsSync`
+  // resolves the entry, so a **dangling** preparation link — the exact shape a redirected preparation leaves — answered `false` and the generation
+  // went on to be judged by a completion it does not have.
+  let preparingInfo = null;
+  try {
+    preparingInfo = lstatSync(join(generationReal, PREPARING_FILE));
+  } catch (error) {
+    if (error.code !== "ENOENT") return refuse("completion:preparing-unreadable", PREPARING_FILE);
+  }
+  if (preparingInfo !== null) return refuse("completion:preparing", PREPARING_FILE);
 
   const completionPath = join(generationReal, RELEASE_COMPLETION_FILE);
   let completionInfo;
@@ -541,6 +602,10 @@ export function inspectInstallTarget(installationRoot) {
     return error.code === "ENOENT" ? { ok: true, fresh: true, previous: null } : refuse("installation:root-unreadable", installationRoot);
   }
   if (info.isSymbolicLink() || !info.isDirectory()) return refuse("installation:root-invalid", installationRoot);
+
+  // `IC6.1`: a root reached *through* a junction is another tree's directory. `lstat` on the root cannot see that, so the ancestors are walked.
+  const ancestor = ancestorLink(dirname(resolve(installationRoot)));
+  if (ancestor !== null) return refuse("installation:root-ancestor-link", ancestor);
 
   const installed = readValidatedInstallationRecord(installationRoot);
   if (installed.ok) {

@@ -1204,6 +1204,12 @@ export function installRelease({ releaseDir, target, mode = "fresh", expect, cre
       }
       if (unchanged && seen.size !== supported.size) unchanged = false;
       if (unchanged) {
+        // `IC6.1`: an unchanged generation is only a successful no-op when the infrastructure that starts it is still the established one. A
+        // missing, linked or rewritten launcher/support is not "nothing to do" — reporting success would hand the operator an installation that
+        // cannot start. The retention policy itself is unchanged: an identical module is reused, a different one is refused, and neither is
+        // rewritten here.
+        const retained = inspectRetainedSupport(root);
+        if (!retained.ok) return retained;
         // Nothing is copied, built, rewritten or repointed. The active record is read for the answer, not replaced.
         return {
           ok: true,
@@ -1412,6 +1418,12 @@ export function rollbackRelease({ target }) {
   const promised = currentRecord.previous ?? null;
   const promisedIdentity = currentRecord.previousIdentity ?? null;
   if (promised !== null) {
+    // `IC6.1`: a promise that names the generation already serving is not a predecessor. Repointing to it would publish a record whose rollback
+    // target is itself — a broken record made permanent — and it would report a rollback that changed nothing as a restore. The comparison is
+    // physical, so two spellings of one directory agree and the answer never depends on the string form a record happens to carry.
+    if (physicalPath(promised) === physicalPath(currentPath)) {
+      return { ok: false, reason: "rollback:predecessor-is-active", detail: promised };
+    }
     const inspected = promisedIdentity === null
       // A pre-`IC5.6` record promises a path only. Honour it when it is independently eligible, and fall through to the deterministic rule when it
       // is not — never silently treat it as a different generation.

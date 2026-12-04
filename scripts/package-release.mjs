@@ -64,8 +64,12 @@ function collect(path) {
     // `lstat`, not `stat`: a link must be seen as a link. `stat` resolves it, and the walk would then copy whatever the link points at — an
     // external tree, a sibling checkout, a local secret — into a candidate release.
     stats = lstatSync(absolute);
-  } catch {
-    return [];
+  } catch (error) {
+    // `IC6.1`: a declared input that is missing or unreadable is a packaging defect, not an empty directory. Returning `[]` here silently shrank
+    // the payload while the manifest still described a complete tree, so an adopter could receive a release missing a file the README names.
+    throw new Error(
+      `package-release: required input is ${error.code === "ENOENT" ? "missing" : "unreadable"}: ${path}`,
+    );
   }
   if (stats.isSymbolicLink()) {
     throw new Error(`package-release: the payload may not contain a link: ${path}`);
@@ -77,8 +81,14 @@ function collect(path) {
   if (!stats.isDirectory()) {
     throw new Error(`package-release: the payload may not contain a special file: ${path}`);
   }
+  let entries;
+  try {
+    entries = readdirSync(absolute, { withFileTypes: true }).sort((left, right) => (left.name < right.name ? -1 : 1));
+  } catch (error) {
+    throw new Error(`package-release: required input is unreadable: ${path} (${String(error.code)})`);
+  }
   const found = [];
-  for (const entry of readdirSync(absolute, { withFileTypes: true }).sort((left, right) => (left.name < right.name ? -1 : 1))) {
+  for (const entry of entries) {
     if (EXCLUDE_SEGMENTS.includes(entry.name) || EXCLUDE_NAMES.includes(entry.name)) continue;
     if (entry.isSymbolicLink()) {
       throw new Error(`package-release: the payload may not contain a link: ${join(path, entry.name)}`);
@@ -92,6 +102,32 @@ function collect(path) {
 function trackedPaths() {
   const output = execFileSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "utf8" });
   return new Set(output.split("\0").filter((path) => path !== ""));
+}
+
+/** Whether a repository-relative path is excluded from the payload by name, by exact path, or by any of its segments. */
+function excludedPath(path) {
+  const normalised = path.replaceAll("\\", "/");
+  if (EXCLUDE_PATHS.includes(normalised)) return true;
+  const segments = normalised.split("/");
+  if (segments.some((segment) => EXCLUDE_SEGMENTS.includes(segment))) return true;
+  return EXCLUDE_NAMES.includes(segments[segments.length - 1]);
+}
+
+/**
+ * The files this payload is **supposed** to contain, derived from what git tracks rather than from what the walk happened to find.
+ *
+ * `IC6.1`: the two directions are different questions and both matter. "Every collected file is tracked" stops an ignored artefact entering the
+ * candidate; "every tracked file under a declared input was collected" stops a missing or unreadable input silently shrinking it. The second
+ * cannot be answered by the walk, which is the instrument under suspicion, so it is answered by the commit.
+ */
+function expectedPayloadPaths(tracked) {
+  const expected = [];
+  for (const path of tracked) {
+    const normalised = path.replaceAll("\\", "/");
+    const covered = INCLUDE.some((entry) => normalised === entry || normalised.startsWith(`${entry}/`));
+    if (covered && !excludedPath(normalised)) expected.push(normalised);
+  }
+  return expected.sort();
 }
 
 /** The SHA-256 of one file. */
@@ -266,14 +302,20 @@ export function packageRelease(options = {}) {
     );
   }
   const files = [...new Set(INCLUDE.flatMap((entry) => collect(entry)))].sort();
-  // `MCA-IA`/`IC5.6`: fail closed on the inventory. The walk sees the filesystem; git sees what is committed, and the candidate is the commit. An
-  // ignored artefact (a local environment file, a build output) or an untracked file therefore may not enter a payload: it is not part of the release
-  // anybody verified, and shipping it would put bytes in the candidate that the commit it is labelled with does not describe.
+  // `MCA-IA`/`IC6.1`: fail closed on the inventory, in both directions, and do it **before** the output directory is touched — a refusal must leave
+  // whatever was already there exactly as it was. The walk sees the filesystem; git sees what is committed, and the candidate is the commit.
+  const collected = new Set(files.map((path) => path.replaceAll("\\", "/")));
   const tracked = trackedPaths();
-  const notTracked = files.filter((path) => !tracked.has(path.replaceAll("\\", "/")));
+  const notTracked = [...collected].filter((path) => !tracked.has(path));
   if (notTracked.length > 0) {
     throw new Error(
       `package-release: the payload may contain only tracked files; ${notTracked.length} are not committed: ${notTracked.slice(0, 3).join(", ")}`,
+    );
+  }
+  const missing = expectedPayloadPaths(tracked).filter((path) => !collected.has(path));
+  if (missing.length > 0) {
+    throw new Error(
+      `package-release: ${missing.length} committed files under a declared input were not collected: ${missing.slice(0, 3).join(", ")}`,
     );
   }
   const manifest = JSON.parse(readFileSync(resolve(ROOT, "package.json"), "utf8"));

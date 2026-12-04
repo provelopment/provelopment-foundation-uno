@@ -119,12 +119,12 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, mkdirSync, existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, dirname, join } from "node:path";
+import { basename, delimiter, dirname, join } from "node:path";
 
 import { activatePreparedGeneration, installRelease, reclaimInterruptedGenerations, rollbackRelease, statusDirectory, writeCompletion, writeLauncher, writeRecord } from "../../scripts/install-release.mjs";
 import { packageRelease } from "../../scripts/package-release.mjs";
 
-import { ADOPTER_PATHS, PREPARING_FILE, inspectActiveInstallation, inspectInstallTarget } from "../../scripts/uno-installation-eligibility.mjs";
+import { ADOPTER_PATHS, PREPARING_FILE, inspectActiveInstallation, inspectCompletedGeneration, inspectInstallTarget } from "../../scripts/uno-installation-eligibility.mjs";
 
 const FACTS = {
   name: "provelopment-foundation-uno",
@@ -1566,6 +1566,268 @@ test("activation refuses an unidentified predecessor before it writes the launch
 });
 
 // ---------------------------------------------------------------------------
+// ===========================================================================
+// `IC6.1` — the residual consumer boundaries. Every control here is driven through `inspectCompletedGeneration`, which is the one implementation
+// the installer, the launcher and `status` all consume, so a control at this boundary is evidence for all three. The outward vocabulary and the
+// "no child starts" half are proved separately.
+// ===========================================================================
+
+/** A link this platform will let an unprivileged test create, or a named capability skip. */
+function tryLink(t, target, path, type) {
+  try {
+    symlinkSync(target, path, type);
+    return true;
+  } catch (error) {
+    t.diagnostic(`link capability: ${String(error.code)} refused for ${type} at ${basename(path)}`);
+    return false;
+  }
+}
+
+test("the shared resolver refuses every damaged completed generation by its precise layer", (t) => {
+  /** The six-field identity the fixture generation actually has, so a case can disagree with exactly one field. */
+  const identity = (overrides = {}) => ({
+    generationId: ID_A,
+    name: FACTS.name,
+    version: FACTS.version,
+    commit: FACTS.commit,
+    digest: DIGEST_A,
+    metadataDigest: META_A,
+    ...overrides,
+  });
+
+  const cases = [
+    {
+      name: "a completion whose directory name belongs to another generation",
+      build: (path) => {
+        // Same bytes, wrong directory: the name is part of the identity the completion states.
+        const other = join(dirname(path), `${FACTS.name}-${FACTS.version}-${DIGEST_B.slice(0, 12)}-${ID_B}`);
+        renameSync(path, other);
+        return other;
+      },
+      reason: "completion:identity-mismatch",
+      detail: "generationId",
+    },
+    {
+      name: "a completion that disagrees with the expected commit",
+      build: (path) => path,
+      expected: identity({ commit: "b".repeat(40) }),
+      reason: "completion:identity-mismatch",
+      detail: "commit",
+    },
+    {
+      name: "a completion that disagrees with the expected payload",
+      build: (path) => path,
+      expected: identity({ digest: DIGEST_B }),
+      reason: "completion:identity-mismatch",
+      detail: "digest",
+    },
+    {
+      name: "a completion with a duplicated ownership entry",
+      build: (path) => {
+        const file = join(path, ".uno-complete");
+        const record = JSON.parse(readFileSync(file, "utf8"));
+        record.zones = [...record.zones.slice(0, -1), { ...record.zones[0] }];
+        writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`);
+      },
+      reason: "completion:zone-duplicate",
+    },
+    {
+      name: "a completion that omits an ownership entry",
+      build: (path) => {
+        const file = join(path, ".uno-complete");
+        const record = JSON.parse(readFileSync(file, "utf8"));
+        record.zones = record.zones.slice(0, -1);
+        writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`);
+      },
+      reason: "completion:zone-missing",
+    },
+    {
+      name: "a completion with an impossible timestamp",
+      build: (path) => {
+        const file = join(path, ".uno-complete");
+        const record = JSON.parse(readFileSync(file, "utf8"));
+        record.completedAt = "not a time";
+        writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`);
+      },
+      reason: "completion:timestamp-invalid",
+      detail: "completedAt",
+    },
+    {
+      name: "a generation whose build identifier is blank",
+      build: (path) => {
+        writeFileSync(join(path, ".next/BUILD_ID"), "   \n");
+      },
+      reason: "completion:runtime-invalid",
+      detail: ".next/BUILD_ID",
+    },
+    {
+      name: "a generation whose Next package is not Next",
+      build: (path) => {
+        writeFileSync(join(path, "node_modules/next/package.json"), JSON.stringify({ name: "not-next" }));
+      },
+      reason: "completion:runtime-invalid",
+      detail: "node_modules/next/package.json",
+    },
+  ];
+
+  for (const item of cases) {
+    const root = temporaryInstallation(t);
+    let path = preparedCandidate(root, DIGEST_A, META_A, ID_A).path;
+    path = item.build(path) ?? path;
+
+    const result = inspectCompletedGeneration({
+      installationRoot: root,
+      generationPath: path,
+      expectedIdentity: item.expected ?? null,
+    });
+
+    assert.equal(result.ok, false, `${item.name}: accepted`);
+    assert.equal(result.reason, item.reason, `${item.name}: ${JSON.stringify(result)}`);
+    if (item.detail !== undefined) assert.equal(result.detail, item.detail, `${item.name}: names the layer`);
+  }
+});
+
+test("a generation is confined to a real directory of this releases root", (t) => {
+  const outside = () => {
+    const dir = mkdtempSync(join(tmpdir(), "uno-outside-"));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    return dir;
+  };
+
+  // 1. The candidate path is a junction: `lstat` sees a link, so "this generation" would mean somebody else's bytes.
+  {
+    const root = temporaryInstallation(t);
+    const path = preparedCandidate(root, DIGEST_A, META_A, ID_A).path;
+    const linked = `${path}-linked`;
+    if (tryLink(t, path, linked, "junction")) {
+      const result = inspectCompletedGeneration({ installationRoot: root, generationPath: linked });
+      assert.equal(result.ok, false, "a junction at the candidate path is never eligible");
+      assert.equal(result.reason, "generation:invalid-file");
+    }
+  }
+
+  // 2. A real directory one level too deep: a direct child of `releases/` is the only shape this installer writes.
+  {
+    const root = temporaryInstallation(t);
+    const path = preparedCandidate(root, DIGEST_A, META_A, ID_A).path;
+    const nested = join(dirname(path), "nested");
+    mkdirSync(nested, { recursive: true });
+    const moved = join(nested, basename(path));
+    renameSync(path, moved);
+
+    const result = inspectCompletedGeneration({ installationRoot: root, generationPath: moved });
+    assert.equal(result.ok, false, "a nested generation is outside the releases root");
+    assert.equal(result.reason, "generation:unconfined");
+  }
+
+  // 3. A generation that lives in another tree entirely, reached by a path that merely looks local.
+  {
+    const root = temporaryInstallation(t);
+    const elsewhere = outside();
+    mkdirSync(join(elsewhere, "releases"), { recursive: true });
+    preparedCandidate(elsewhere, DIGEST_A, META_A, ID_A);
+    const candidate = join(root, "releases", `${FACTS.name}-${FACTS.version}-${DIGEST_A.slice(0, 12)}-${ID_A}`);
+
+    const result = inspectCompletedGeneration({ installationRoot: root, generationPath: candidate });
+    assert.equal(result.ok, false);
+    assert.equal(result.reason, "generation:absent");
+  }
+});
+
+test("a runtime link is judged by where it points, not by being a link", (t) => {
+  const root = temporaryInstallation(t);
+  const path = preparedCandidate(root, DIGEST_A, META_A, ID_A).path;
+  const nextDir = join(path, "node_modules/next");
+  rmSync(nextDir, { recursive: true, force: true });
+
+  // A junction that resolves *inside* the generation is how a package manager legitimately lays out one installation.
+  const confinedTarget = join(path, "store/next-copy");
+  mkdirSync(join(confinedTarget, "dist/bin"), { recursive: true });
+  writeFileSync(join(confinedTarget, "package.json"), JSON.stringify({ name: "next" }));
+  writeFileSync(join(confinedTarget, "dist/bin/next"), "process.exitCode = 0;\n");
+  if (tryLink(t, confinedTarget, nextDir, "junction")) {
+    const confined = inspectCompletedGeneration({ installationRoot: root, generationPath: path });
+    assert.equal(confined.ok, true, `a confined runtime link stays eligible: ${JSON.stringify(confined)}`);
+  }
+
+  // The same shape pointing outside the generation is a claim about somebody else's bytes.
+  const external = mkdtempSync(join(tmpdir(), "uno-outside-"));
+  t.after(() => rmSync(external, { recursive: true, force: true }));
+  writeFileSync(join(external, "package.json"), JSON.stringify({ name: "next" }));
+  rmSync(nextDir, { recursive: true, force: true });
+  if (tryLink(t, external, nextDir, "junction")) {
+    const escaped = inspectCompletedGeneration({ installationRoot: root, generationPath: path });
+    assert.equal(escaped.ok, false, "a runtime link that leaves the generation is unconfined");
+    assert.equal(escaped.reason, "completion:runtime-unconfined");
+  }
+});
+
+test("a redirected releases root is refused before any candidate is considered", (t) => {
+  // The launcher is established here too, so "no child starts" is proved against a real `start.mjs` rather than a missing file.
+  const fixture = launcherFixture(t);
+  const root = fixture.root;
+  // A perfectly valid generation, in another tree that this root's `releases/` will point at.
+  const elsewhere = mkdtempSync(join(tmpdir(), "uno-redirected-"));
+  t.after(() => rmSync(elsewhere, { recursive: true, force: true }));
+  mkdirSync(join(elsewhere, "releases"), { recursive: true });
+  preparedCandidate(elsewhere, DIGEST_A, META_A, ID_A);
+
+  rmSync(join(root, "releases"), { recursive: true, force: true });
+  if (!tryLink(t, join(elsewhere, "releases"), join(root, "releases"), "junction")) {
+    t.skip("this platform refused to create the redirecting junction (capability), not an unwritten control");
+    return;
+  }
+
+  const candidate = join(root, "releases", `${FACTS.name}-${FACTS.version}-${DIGEST_A.slice(0, 12)}-${ID_A}`);
+  const result = inspectCompletedGeneration({ installationRoot: root, generationPath: candidate });
+
+  // `realpathSync` on both sides would have resolved into the other tree and agreed with itself. The entry is inspected instead.
+  assert.equal(result.ok, false, "a redirected releases root is never confined");
+  assert.equal(result.reason, "generation:releases-linked");
+  assert.equal(result.detail, "releases");
+
+  // The mutation consumers agree: preparation refuses the same target rather than treating it as fresh or as an installation. The outward mapping
+  // stays the established one (an installed target whose active generation is ineligible), and the precise layer is the resolver's answer above.
+  const target = inspectInstallTarget(root);
+  assert.equal(target.ok, false);
+  assert.equal(target.reason, "installation:active-ineligible");
+  assert.equal(target.detail, "releases");
+
+  // And the launcher refuses without starting a child, because it consumes the same resolver.
+  const launched = invokeLauncher(root, fixture.sentinel);
+  const refusal = refusalOf(launched);
+  assert.equal(refusal.reason, "generation:releases-linked");
+  assert.equal(existsSync(fixture.sentinel), false, "no child was started");
+});
+
+test("a dangling preparation link is an unfinished preparation, not an absent one", (t) => {
+  const root = temporaryInstallation(t);
+  const path = preparedCandidate(root, DIGEST_A, META_A, ID_A).path;
+  // The completion goes, so the only question left is the marker. `existsSync` follows the link, finds nothing and answers "absent" — which is how a
+  // redirected preparation became eligible. `lstat` sees the link itself.
+  rmSync(join(path, ".uno-complete"));
+
+  const missingTarget = join(root, "target-that-was-never-created", "checkpoint.json");
+  if (!tryLink(t, missingTarget, join(path, PREPARING_FILE), "file")) {
+    // A genuine capability skip, named as such: this platform refuses to create a dangling file link for an unprivileged process. The same rule is
+    // proved by the non-dangling marker cases and by the reclamation table, so nothing here is an unwritten control.
+    t.skip("this platform refused to create a dangling file link (capability), not an unwritten control");
+    return;
+  }
+
+  const result = inspectCompletedGeneration({ installationRoot: root, generationPath: path });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "completion:preparing");
+  assert.equal(result.detail, PREPARING_FILE);
+
+  // Reclamation must protect it too: a link is not proof of abandonment.
+  const reclaimed = reclaimInterruptedGenerations(root, null);
+  assert.equal(reclaimed.ok, true);
+  assert.deepEqual(reclaimed.reclaimed, []);
+  assert.equal(existsSync(path), true);
+});
+
+// ---------------------------------------------------------------------------
 // `IC5.6` rule 5 — every read-only precondition is established before the first create, remove, copy or build. This drives the real `installRelease`
 // with a real packaged candidate payload, because "the ordering is correct" is a claim about the production sequence, not about a helper.
 //
@@ -1627,7 +1889,6 @@ test("a refused precondition leaves the installation and a reclaimable generatio
     writeFileSync(posix, `#!/bin/sh\necho "$@" >> "$UNO_PNPM_LOG"\necho "7.0.0"\nexit 0\n`);
     chmodSync(posix, 0o755);
   }
-
   const previousPath = process.env.PATH;
   const previousLog = process.env.UNO_PNPM_LOG;
   process.env.PATH = `${shim}${delimiter}${previousPath ?? ""}`;
@@ -1654,4 +1915,163 @@ test("a refused precondition leaves the installation and a reclaimable generatio
   assert.deepEqual(invocations, ["--version"], `only the preflight ran: ${JSON.stringify(invocations)}`);
   // The generation reclamation would have removed is still there, byte for byte, because it was never reached.
   assert.equal(existsSync(join(releasesRoot, `${FACTS.name}-${FACTS.version}-${"7".repeat(12)}-77777777-7777-4777-8777-777777777777`)), true);
+});
+
+/** A `pnpm` that records every invocation and answers `--version` with whatever a control needs. */
+function installPnpmShim(t, { version = "7.0.0", status = 0 } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), "uno-pnpm-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const log = join(dir, "invocations.log");
+  if (process.platform === "win32") {
+    writeFileSync(join(dir, "pnpm.cmd"), `@echo off\r\necho %*>>"%UNO_PNPM_LOG%"\r\necho ${version}\r\nexit /b ${status}\r\n`);
+  } else {
+    const posix = join(dir, "pnpm");
+    writeFileSync(posix, `#!/bin/sh\necho "$@" >> "$UNO_PNPM_LOG"\necho "${version}"\nexit ${status}\n`);
+    chmodSync(posix, 0o755);
+  }
+  const previousPath = process.env.PATH;
+  const previousLog = process.env.UNO_PNPM_LOG;
+  process.env.PATH = `${dir}${delimiter}${previousPath ?? ""}`;
+  process.env.UNO_PNPM_LOG = log;
+  t.after(() => {
+    process.env.PATH = previousPath;
+    if (previousLog === undefined) delete process.env.UNO_PNPM_LOG;
+    else process.env.UNO_PNPM_LOG = previousLog;
+  });
+  return {
+    invocations: () =>
+      existsSync(log) ? readFileSync(log, "utf8").split(/\r?\n/u).filter((line) => line.trim() !== "") : [],
+  };
+}
+
+test("installRelease refuses a damaged installation before it runs anything", (t) => {
+  const outputRoot = mkdtempSync(join(tmpdir(), "uno-payload-"));
+  t.after(() => rmSync(outputRoot, { recursive: true, force: true }));
+
+  let packaged;
+  try {
+    packaged = packageRelease({ outputRoot, requireClean: true });
+  } catch (error) {
+    t.skip(`a candidate payload requires a committed tree (${String(error.message).slice(0, 90)})`);
+    return;
+  }
+
+  const shim = installPnpmShim(t);
+  const cases = [
+    {
+      name: "a populated installation whose record is gone",
+      damage: (fixture) => rmSync(fixture.installationRecordPath),
+      reason: "installation:record-absent-but-completed",
+    },
+    {
+      name: "a malformed installation record",
+      damage: (fixture) => writeFileSync(fixture.installationRecordPath, "{ not json"),
+      reason: "installation:record-malformed",
+    },
+    {
+      name: "an active generation that can no longer start",
+      damage: (fixture) => rmSync(join(fixture.predecessorA, "node_modules/next/dist/bin/next")),
+      reason: "installation:active-ineligible",
+    },
+    {
+      name: "a payload the operator's expectation does not describe",
+      // The expectation travels beside the payload; this one names a commit the payload does not contain.
+      expectation: (root) => {
+        const original = readFileSync(join(outputRoot, "EXPECTED.sha256"), "utf8");
+        const wrong = original.replace(/^commit .*$/mu, `commit ${"c".repeat(40)}`);
+        const path = join(root, "expected-wrong.txt");
+        writeFileSync(path, wrong);
+        return path;
+      },
+      reason: /^install:expect-mismatch:commit:/u,
+    },
+  ];
+
+  for (const item of cases) {
+    const fixture = predecessorFixture(t);
+    // A generation reclamation would remove, so "nothing was reclaimed" is observable rather than assumed.
+    const abandoned = abandonedGeneration(join(fixture.root, "releases"), {
+      digest: "8".repeat(64),
+      id: "88888888-8888-4888-8888-888888888888",
+    });
+    item.damage?.(fixture);
+    const expectPath = item.expectation?.(fixture.root);
+    const before = inventoryOf(fixture.root);
+
+    const result = installRelease({
+      releaseDir: packaged.releaseDir,
+      target: fixture.root,
+      createId: () => "66666666-6666-4666-8666-666666666666",
+      expect: expectPath,
+    });
+
+    assert.equal(result.ok, false, `${item.name}: accepted`);
+    if (typeof item.reason === "string") {
+      assert.equal(result.reason, item.reason, `${item.name}: ${JSON.stringify(result)}`);
+    } else {
+      assert.match(String(result.reason), item.reason, `${item.name}: ${JSON.stringify(result)}`);
+    }
+
+    // Byte-identical: nothing created, copied, repointed or reclaimed.
+    assert.deepEqual(inventoryOf(fixture.root), before, `${item.name}: changed the installation`);
+    assert.equal(existsSync(abandoned), true, `${item.name}: an abandoned generation was reclaimed`);
+    // And no package manager ran at all — not even the `--version` preflight, because these refusals precede allocation.
+    assert.deepEqual(shim.invocations(), [], `${item.name}: pnpm was invoked`);
+  }
+});
+
+test("installRelease names an unavailable and an unrecognised pnpm, and still mutates nothing", (t) => {
+  const outputRoot = mkdtempSync(join(tmpdir(), "uno-payload-"));
+  t.after(() => rmSync(outputRoot, { recursive: true, force: true }));
+
+  let packaged;
+  try {
+    packaged = packageRelease({ outputRoot, requireClean: true });
+  } catch (error) {
+    t.skip(`a candidate payload requires a committed tree (${String(error.message).slice(0, 90)})`);
+    return;
+  }
+
+  const modes = [
+    // An executable that exists and answers `--version` with something this contract cannot read.
+    {
+      name: "unrecognised",
+      shim: { version: "not-a-version" },
+      reason: /^install:toolchain-pnpm-unrecognised:/u,
+    },
+    // An executable that exists and fails: "unavailable" is about asking and being refused, not about a missing file.
+    {
+      name: "unavailable",
+      shim: { version: "9.0.0", status: 1 },
+      reason: "install:toolchain-pnpm-unavailable",
+    },
+  ];
+
+  for (const mode of modes) {
+    const fixture = predecessorFixture(t);
+    const abandoned = abandonedGeneration(join(fixture.root, "releases"), {
+      digest: "9".repeat(64),
+      id: "99999999-9999-4999-8999-999999999999",
+    });
+    const before = inventoryOf(fixture.root);
+    const shim = installPnpmShim(t, mode.shim);
+
+    const result = installRelease({
+      releaseDir: packaged.releaseDir,
+      target: fixture.root,
+      createId: () => "77777777-7777-4777-8777-777777777777",
+    });
+
+    assert.equal(result.ok, false, `${mode.name}: accepted`);
+    if (typeof mode.reason === "string") {
+      assert.equal(result.reason, mode.reason, `${mode.name}: ${JSON.stringify(result)}`);
+    } else {
+      assert.match(String(result.reason), mode.reason, `${mode.name}: ${JSON.stringify(result)}`);
+    }
+
+    assert.deepEqual(inventoryOf(fixture.root), before, `${mode.name}: changed the installation`);
+    assert.equal(existsSync(abandoned), true, `${mode.name}: an abandoned generation was reclaimed`);
+    // Only the preflight question was asked: no dependency install, no build.
+    assert.deepEqual(shim.invocations(), ["--version"], `${mode.name}: ${JSON.stringify(shim.invocations())}`);
+  }
 });
