@@ -219,13 +219,32 @@ Rollback points `installation.json` back at the most recent other **complete** r
 its digest, version and commit — and leaves the replaced release in place for inspection. A directory left behind by an interrupted
 preparation is never a rollback candidate.
 
+It restores the release the record **promised**, not simply the newest one. `installation.json` carries `previous` (the absolute path of the
+generation the active one replaced) and `previousIdentity` (that generation's six identity fields: name, version, commit, payload digest,
+metadata digest and generation id). The two are validated together, so a rollback that finds a different generation at the promised path — or one
+that can no longer start — is refused (`rollback:predecessor-mismatch`) instead of restoring something else and calling it the predecessor. The
+generation being replaced is retained by path and identity in the new record, so the rollback can itself be undone the same way.
+
+A record written before `previousIdentity` existed is still readable. It promises a path only; that path is honoured when it is independently
+eligible, and when it is not the documented fallback applies — the newest independently eligible generation, generation id as the tie-break — and
+the command reports which generation it actually restored. A record that names an identity with no predecessor is refused
+(`installation:record-invalid`), and a rollback on an installation whose record is gone is refused (`rollback:record-absent-but-installed`) rather
+than read as an empty target: a lost pointer is a state to report, not to repair. A promise that names the generation already serving is refused
+(`rollback:predecessor-is-active`) rather than repointing the record at itself.
+
 Running `install` again with the same release when nothing under the adopter-owned zones has changed is an exact **no-op**: the active record
 is read for the answer and left in place, and no directory, dependency or build is touched. Change one authored Page and the same command
-prepares a new generation instead, because *the same payload* and *nothing to do* are different questions.
+prepares a new generation instead, because *the same payload* and *nothing to do* are different questions. The answer is only "unchanged" while
+the launcher and support that start that generation are still the established ones: a missing, linked or rewritten `start.mjs` or
+`runtime-support/eligibility-v1.mjs` is refused with the `install:launcher-*` / `install:support-*` vocabulary below, because reporting success
+would hand the operator an installation that cannot start.
 
 Prepare a generation only on a target you know is yours. An installation whose record is malformed, whose active generation cannot start, or
 whose record has been lost while a completed generation remains is **refused** rather than prepared over
-(`installation:record-malformed`, `installation:active-ineligible`, `installation:record-absent-but-completed`); see section 7.
+(`installation:record-malformed`, `installation:active-ineligible`, `installation:record-absent-but-completed`), and so is a target holding
+anything this installer did not write (`installation:record-absent-but-occupied`); see section 7. The installation root, its ancestors and its
+`releases/` entry must be real directories: a root or a `releases/` junction is refused (`installation:root-ancestor-link`,
+`generation:releases-linked`) rather than resolved, because every path below it would then describe another tree.
 
 ### The launcher and the support it runs (`IC5.4`)
 

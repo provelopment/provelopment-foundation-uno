@@ -1271,16 +1271,34 @@ function assertReleaseContents(report, releaseDir) {
     report.check(`U06_DOCS the delivery runbook covers ${topic}`, deliveryHeadings.some((h) => h.includes(topic)), topic);
   }
 
-  // `MCA-IA`: the payload carries the product documentation and never the operating tree. The inventory is asserted in the built
-  // release rather than read back from the packager's own source list, so a future `INCLUDE` edit cannot pass by asserting itself.
-  for (const carried of [
-    "docs/architecture/module-framework.md",
-    "docs/operations/connect-mail.md",
-    "docs/provenance/source-inventory.md",
-    "docs/provenance/u04-family-parity.md",
-  ]) {
+  // `MCA-IA`/`IC6.3`: the payload carries the product documentation and never the operating tree. The inventory is asserted against the **source
+  // tree** rather than a list written here, so a document added to `docs/` is required in the payload the day it is written; and the README the
+  // adopter receives must link to documents the adopter also receives.
+  const sourceDocs = [];
+  const walkDocs = (directory, prefix) => {
+    for (const entry of readdirSync(directory, { withFileTypes: true }).sort((left, right) => (left.name < right.name ? -1 : 1))) {
+      if (entry.isDirectory()) walkDocs(join(directory, entry.name), `${prefix}${entry.name}/`);
+      else sourceDocs.push(`docs/${prefix}${entry.name}`);
+    }
+  };
+  walkDocs(join(process.cwd(), "docs"), "");
+  report.check("U06_RELEASE the source tree carries the twelve product documents", sourceDocs.length === 12, String(sourceDocs.length));
+  for (const carried of sourceDocs) {
     report.check(`U06_RELEASE carries the product document ${carried}`, existsSync(join(releaseDir, carried)), carried);
   }
+
+  const shippedReadme = readFileSync(join(releaseDir, "README.md"), "utf8");
+  const readmeTargets = [...shippedReadme.matchAll(/\]\((?<target>[^)\s]+)\)/gu)]
+    .map((match) => match.groups.target.replace(/^\.\//u, ""))
+    .filter((target) => !/^[a-z]+:/iu.test(target) && !target.startsWith("#"))
+    .filter((target) => !target.includes("#"));
+  const unresolvedLinks = readmeTargets.filter((target) => !existsSync(join(releaseDir, target)));
+  report.check(
+    "U06_RELEASE every relative link in the shipped README resolves inside the payload",
+    unresolvedLinks.length === 0,
+    JSON.stringify(unresolvedLinks.slice(0, 3)),
+  );
+
   report.check(
     "U06_RELEASE excludes the operating documentation tree",
     !existsSync(join(releaseDir, ".documents")),
@@ -1323,6 +1341,35 @@ function assertReleaseContents(report, releaseDir) {
       refused,
       "docs/payload-link-probe",
     );
+
+    // `IC6.3`: an input git does not track may not become a candidate, and the refusal must leave the output directory exactly as it found it —
+    // a half-built release beside a refusal is how a stale artefact gets published by mistake.
+    const untrackedProbe = join(resolve("docs"), "payload-untracked-probe.md");
+    const untrackedOutput = mkdtempSync(join(tmpdir(), "uno-untracked-output-"));
+    const marker = join(untrackedOutput, "marker.txt");
+    writeFileSync(marker, "before\n", "utf8");
+    let untrackedRefused = false;
+    try {
+      writeFileSync(untrackedProbe, "# probe\n", "utf8");
+      try {
+        packageRelease({ outputRoot: untrackedOutput });
+      } catch (error) {
+        untrackedRefused = /may contain only tracked files/u.test(String(error.message));
+      }
+    } finally {
+      rmSync(untrackedProbe, { force: true });
+    }
+    report.check(
+      "U06_RELEASE an input git does not track is refused rather than shipped",
+      untrackedRefused,
+      "docs/payload-untracked-probe.md",
+    );
+    report.check(
+      "U06_RELEASE a refused packaging leaves the output directory untouched",
+      readFileSync(marker, "utf8") === "before\n" && readdirSync(untrackedOutput).length === 1,
+      readdirSync(untrackedOutput).join(", "),
+    );
+    rmSync(untrackedOutput, { recursive: true, force: true });
   }
 
   // `F1`: the Site's action and place declaration is a runtime input, so it must ship beside the other declarations.
