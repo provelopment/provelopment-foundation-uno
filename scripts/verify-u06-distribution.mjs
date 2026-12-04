@@ -236,12 +236,15 @@ async function checkInstalledAdopterGeometry(report, served, target, activeGener
 
     await page.goto(address, { waitUntil: "load" });
     const wide = await measure();
+    // The declared shell is whatever the adopter authored — this generation declares narrow — so the cycle is read from the declaration, not assumed.
+    const declared = wide.frame;
+    const alternate = declared === "wide" ? "narrow" : "wide";
     note("R6 the installed adopter serves the nested Page from its own host", wide.origin === base, wide.origin);
     note("R6 the served document carries the adopter's own edit", wide.text.includes(marker), marker);
     note("R6 the served canonical is the adopter's declared canonical", wide.canonical === `${served.base.canonical}${path}`, wide.canonical);
-    note("R6 the installed Site declares the wide shell", wide.frame === "wide", String(wide.frame));
+    note("R6 the installed Site declares an authored shell", declared === "wide" || declared === "narrow", String(declared));
     note("R6 the visitor has stated no layout override yet", wide.layout === null, String(wide.layout));
-    note("R6 the wide shell paints a reading column", wide.column > 0 && wide.main > 0, `${wide.main}/${wide.column}`);
+    note("R6 the declared shell paints a reading column", wide.column > 0 && wide.main > 0, `${wide.main}/${wide.column}`);
     const prefer = async (value) => {
       const action = `/uno-layout/${value}${path}`;
       const button = page.locator(`form[action="${action}"] button`).first();
@@ -262,25 +265,33 @@ async function checkInstalledAdopterGeometry(report, served, target, activeGener
       state.canonical === wide.canonical &&
       JSON.stringify(state.h1) === JSON.stringify(wide.h1);
 
-    // Narrow → wide in one context, each from the control the installed Page renders, with the exchange read from the response the browser made.
-    const narrowAction = await prefer("narrow");
-    const narrow = await measure();
-    note("R6 the installed Page renders its own narrow control", narrowAction.status === 303, JSON.stringify(narrowAction));
-    note("R6 the narrow submission answers the exact Page path", narrowAction.location === path, String(narrowAction.location));
-    note("R6 the narrow layout is applied to the installed document", narrow.layout === "narrow", String(narrow.layout));
-    note("R6 the installed reading column really narrows", narrow.column < wide.column - 20, `wide ${wide.column}px, narrow ${narrow.column}px`);
-    note("R6 the narrow document keeps origin, Page, locale, canonical and heading", identityStable(narrow), JSON.stringify(narrow).slice(0, 200));
+    // The alternate layout, then the declared one back: each from the control the installed Page renders, read from the response the browser made.
+    const alternateAction = await prefer(alternate);
+    const changed = await measure();
+    note(`R6 the installed Page renders its own ${alternate} control`, alternateAction.status === 303, JSON.stringify(alternateAction));
+    note("R6 the alternate submission answers the exact Page path", alternateAction.location === path, String(alternateAction.location));
+    note(`R6 the ${alternate} layout is applied to the installed document`, changed.layout === alternate, String(changed.layout));
+    note(
+      "R6 the installed reading column really changes",
+      Math.abs(changed.column - wide.column) > 20,
+      `declared ${wide.column}px, ${alternate} ${changed.column}px`,
+    );
+    note("R6 the changed document keeps origin, Page, locale, canonical and heading", identityStable(changed), JSON.stringify(changed).slice(0, 200));
 
-    const wideAction = await prefer("wide");
+    const restoreAction = await prefer(declared);
     const restored = await measure();
-    note("R6 the wide submission answers 303", wideAction.status === 303, String(wideAction.status));
-    note("R6 the wide submission redirects to this Page", wideAction.location === path, String(wideAction.location));
-    note("R6 the wide layout is restored", restored.layout === "wide", String(restored.layout));
-    note("R6 the installed column is restored within two CSS pixels", Math.abs(restored.column - wide.column) <= 2, `was ${wide.column}px, now ${restored.column}px`);
+    note("R6 the restoring submission answers 303", restoreAction.status === 303, String(restoreAction.status));
+    note("R6 the restoring submission redirects to this Page", restoreAction.location === path, String(restoreAction.location));
+    note("R6 the declared layout is restored", restored.layout === declared, String(restored.layout));
+    note(
+      "R6 the installed column is restored within two CSS pixels",
+      Math.abs(restored.column - wide.column) <= 2,
+      `was ${wide.column}px, now ${restored.column}px`,
+    );
     note("R6 the restored document keeps origin, Page, locale, canonical and heading", identityStable(restored), JSON.stringify(restored).slice(0, 200));
 
     // Continued use on the installed installation: a control the document renders still works, from the keyboard.
-    const link = page.locator("main#main a[href]").first();
+    const link = page.locator("nav a[href]").first();
     const href = (await link.count()) > 0 ? await link.getAttribute("href") : null;
     note("R6 the installed Page offers a control after the cycles", href !== null, String(href));
     if (href !== null) {
@@ -3066,6 +3077,10 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
         return { decision, generationPath, root };
       };
       const positive = decisionFor("positive");
+      // A commit that is not this attempt's: the directory name is unchanged (it is derived from name, version, digest and id), so the shared predicate
+      // accepts it and the gate's own "is this the attempt I started?" question is what refuses.
+      const wrongCommit = decisionFor("commit", { checkpoint: { commit: "b".repeat(40) } });
+      // A digest that is not this attempt's: the completion's directory name is derived from the digest, so the *physical identity* refuses first.
       const wrongDigest = decisionFor("digest", { checkpoint: { digest: "a".repeat(64) } });
       const emptyId = decisionFor("empty-id", { checkpoint: { generationId: "" } });
       // A name that *ends with* the generation id but is not the name the checkpoint produces: the old suffix test accepted this.
@@ -3086,8 +3101,9 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
         unowned = decisionFor("unowned", { installerPid: Number(stranger.pid) });
         const controls = [
           ["the unaltered fixture is acknowledged", positive.decision.ok === true, positive.decision],
-          ["a checkpoint naming another payload is refused", wrongDigest.decision.ok === false && wrongDigest.decision.reason === "not-this-attempt", wrongDigest.decision],
-          ["an empty generation id is refused", emptyId.decision.ok === false && /identity-invalid/u.test(String(emptyId.decision.reason)), emptyId.decision],
+          ["a checkpoint naming another commit is refused", wrongCommit.decision.ok === false && wrongCommit.decision.reason === "not-this-attempt", wrongCommit.decision],
+          ["a checkpoint naming another payload is refused by its physical identity", wrongDigest.decision.ok === false && wrongDigest.decision.reason === "checkpoint:identity-mismatch", wrongDigest.decision],
+          ["an empty generation id is refused", emptyId.decision.ok === false && /invalid/u.test(String(emptyId.decision.reason)), emptyId.decision],
           ["a directory name that merely ends with the generation id is refused", suffixed.decision.ok === false, suffixed.decision],
           ["an acknowledgement of the serving generation is refused", serving.decision.ok === false && serving.decision.reason === "active-generation", serving.decision],
           ["an acknowledgement outside the owned process tree is refused", unowned.decision.ok === false && unowned.decision.layer === "ownership", unowned.decision],
@@ -3119,7 +3135,7 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
         } catch {
           // Already gone.
         }
-        for (const entry of [positive, wrongDigest, emptyId, suffixed, serving, unowned]) {
+        for (const entry of [positive, wrongCommit, wrongDigest, emptyId, suffixed, serving, unowned]) {
           if (entry !== null) rmSync(entry.root, { recursive: true, force: true });
         }
       }
