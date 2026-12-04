@@ -268,6 +268,11 @@ and they do not take a lock — the supported precondition is an operator who ru
 the previous installer and any process it started (a `pnpm install`, a `next build`) have actually stopped; a preparation marker is not proof
 either way.
 
+Reclamation is deliberately narrow. A generation is removed only when it is a real directory inside `releases/`, is not the active one, carries a
+valid preparation checkpoint that describes exactly that directory, and carries **no** completion entry of any kind. A completion that is present
+but unreadable, a completion that is a link, a completion beside its checkpoint, and a directory with no checkpoint are all left where they are:
+they are states that need an operator, not tidying. A file you put in `releases/` yourself is never touched.
+
 **What the support boundary claims, and what it does not.** It proves the module bytes are the ones the launcher was built to trust, and that
 the module physically lives inside `runtime-support/` rather than behind a link. It does not defend against a process that can rewrite both the
 launcher and the support while the installation runs, and it is no substitute for filesystem permissions on the installation directory.
