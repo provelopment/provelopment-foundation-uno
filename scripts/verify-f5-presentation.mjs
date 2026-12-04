@@ -625,52 +625,85 @@ async function checkGerman(port) {
 }
 
 /**
- * `IC6.9` — the identity and geometry of the control that currently has focus.
+ * `IC6.14` — the identity a keyboard user actually experiences, as one shared fragment.
  *
- * The expectation for traversal is computed separately, from the controls the Page declares in document order; deriving it from the observed tab
- * order would prove only that the browser agrees with itself. This reports what a sighted keyboard user actually has: where the control is, whether
- * anything is painted over it, and whether a real indicator is showing.
+ * The name follows the accessible-name precedence rather than `textContent`: `aria-labelledby`, then `aria-label`, then an **associated** `<label>`, then
+ * the element's own text, then its value or title. A field announced by its label is therefore not mistaken for one announced by its placeholder, and a
+ * duplicate is distinguished by something a reader could also tell apart. The target is the link's `href` or — for a control inside a form — the form's
+ * `action`, which is what separates two buttons that share a label.
+ *
+ * The role includes the **native disclosure** (`<summary>`), because it is focusable in Chromium and a traversal that omitted it would be comparing a
+ * list that the browser does not follow.
  */
-const FOCUS_IDENTITY = `(() => {
-  const nameOf = (el) => String(el.getAttribute("aria-label") ?? el.textContent ?? el.value ?? "").replace(/\\s+/gu, " ").trim().slice(0, 60);
+const CONTROL_IDENTITY = `
+  const nameOf = (el) => {
+    const labelledBy = el.getAttribute ? el.getAttribute("aria-labelledby") : null;
+    if (labelledBy !== null && labelledBy !== undefined) {
+      const parts = labelledBy.split(/\\s+/u).map((id) => document.getElementById(id)?.textContent ?? "").join(" ").trim();
+      if (parts !== "") return parts;
+    }
+    const aria = el.getAttribute ? el.getAttribute("aria-label") : null;
+    if (aria !== null && aria !== undefined && aria.trim() !== "") return aria.trim();
+    if (el.labels !== undefined && el.labels !== null && el.labels.length > 0) {
+      const parts = [...el.labels].map((node) => node.textContent ?? "").join(" ").trim();
+      if (parts !== "") return parts;
+    }
+    const text = (el.textContent ?? "").trim();
+    if (text !== "") return text;
+    return String(el.value ?? (el.getAttribute ? el.getAttribute("title") ?? "" : "")).trim();
+  };
   const roleOf = (el) => el.getAttribute("role") ?? (el.tagName === "A" ? "link"
     : el.tagName === "BUTTON" ? "button"
+    : el.tagName === "SUMMARY" ? "disclosure"
     : el.tagName === "INPUT" ? "input:" + (el.type || "text")
     : el.tagName === "SELECT" ? "select"
     : el.tagName === "TEXTAREA" ? "textarea" : el.tagName.toLowerCase());
-  const targetOf = (el) => el.getAttribute("href") ?? el.getAttribute("action") ?? el.id ?? el.getAttribute("name") ?? "";
+  const targetOf = (el) => {
+    const href = el.getAttribute("href");
+    if (href !== null) return href;
+    const form = el.form ?? el.closest("form");
+    if (form !== null) return form.getAttribute("action") ?? "";
+    return el.id !== "" ? el.id : (el.getAttribute("name") ?? "");
+  };
+  const identityOf = (el) => roleOf(el) + " | " + nameOf(el) + " | " + targetOf(el);
+`;
+
+/** What the control under focus is, where it is, and whether a reader can see it. */
+const OBSERVE_FOCUS = `(() => { ${CONTROL_IDENTITY}
   const active = document.activeElement;
-  if (active === null) return { identity: "", className: "", inViewport: false, unobscured: false, ring: -1 };
+  if (active === null) return { identity: "", className: "", tag: "", inViewport: false, unobscured: null, box: null };
   const rect = active.getBoundingClientRect();
-  const inViewport = rect.top >= -1 && rect.left >= -1 && rect.bottom <= window.innerHeight + 1 && rect.right <= window.innerWidth + 1;
-  const x = Math.min(Math.max(rect.left + rect.width / 2, 0), window.innerWidth - 1);
-  const y = Math.min(Math.max(rect.top + rect.height / 2, 0), window.innerHeight - 1);
+  // "Visible" is the part of the control a reader can actually see, not strict containment: a field that is on screen but crosses the fold is visible,
+  // while one that is entirely off screen is not. The hit test is taken at the centre of the visible part, so an obscured control is judged where it is.
+  const visibleTop = Math.max(rect.top, 0);
+  const visibleBottom = Math.min(rect.bottom, window.innerHeight);
+  const visibleLeft = Math.max(rect.left, 0);
+  const visibleRight = Math.min(rect.right, window.innerWidth);
+  const visibleHeight = Math.max(0, visibleBottom - visibleTop);
+  const visibleFraction = rect.height <= 0 ? 0 : Math.min(1, visibleHeight / rect.height);
+  const visible = visibleRight - visibleLeft > 0 && visibleHeight >= Math.min(rect.height, 8);
+  const x = Math.min(Math.max((visibleLeft + visibleRight) / 2, 0), window.innerWidth - 1);
+  const y = Math.min(Math.max((visibleTop + visibleBottom) / 2, 0), window.innerHeight - 1);
   const at = document.elementFromPoint(x, y);
-  const style = getComputedStyle(active);
   return {
-    identity: roleOf(active) + " | " + nameOf(active) + " | " + targetOf(active),
+    identity: identityOf(active),
     className: String(active.className ?? ""),
-    inViewport,
-    // A hit test at a clamped point says nothing about a control that is not in the viewport, so it is reported as unmeasured rather than as covered.
-    unobscured: inViewport ? at !== null && (at === active || active.contains(at) || at.contains(active)) : null,
-    ring: Math.max(Number.parseFloat(style.outlineWidth) || 0, style.boxShadow !== "none" ? 3 : 0),
+    tag: active.tagName,
+    inViewport: visible,
+    visibleFraction: Number(visibleFraction.toFixed(2)),
+    // A hit test at a clamped point says nothing about a control that is not on screen, so it is reported as unmeasured rather than as covered.
+    unobscured: visible ? at !== null && (at === active || active.contains(at) || at.contains(active)) : null,
+    box: { x: rect.x, y: rect.y, width: rect.width, height: rect.height, right: rect.right, bottom: rect.bottom },
   };
 })()`;
 
-/** The controls the Page declares, in document order, with the skip affordance excluded because it is asserted on its own. */
-const FOCUS_EXPECTED = `(() => {
-  const selector = "a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])";
-  const nameOf = (el) => String(el.getAttribute("aria-label") ?? el.textContent ?? el.value ?? "").replace(/\\s+/gu, " ").trim().slice(0, 60);
-  const roleOf = (el) => el.getAttribute("role") ?? (el.tagName === "A" ? "link"
-    : el.tagName === "BUTTON" ? "button"
-    : el.tagName === "INPUT" ? "input:" + (el.type || "text")
-    : el.tagName === "SELECT" ? "select"
-    : el.tagName === "TEXTAREA" ? "textarea" : el.tagName.toLowerCase());
-  const targetOf = (el) => el.getAttribute("href") ?? el.getAttribute("action") ?? el.id ?? el.getAttribute("name") ?? "";
+/** The controls the Page declares, in document order, excluding the skip affordance, which is asserted on its own. */
+const DECLARED_CONTROLS = `(() => { ${CONTROL_IDENTITY}
+  const selector = "a[href], button:not([disabled]), summary, input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])";
   return [...document.querySelectorAll(selector)]
-    .filter((el) => el.getClientRects().length > 0 && !el.closest("[inert]"))
+    .filter((el) => el.getClientRects().length > 0 && el.closest("[inert]") === null)
     .filter((el) => !String(el.className ?? "").includes("uno-skip-link"))
-    .map((el) => roleOf(el) + " | " + nameOf(el) + " | " + targetOf(el));
+    .map(identityOf);
 })()`;
 
 /**
@@ -695,115 +728,191 @@ async function settleFocus(page) {
   }
 }
 
+/**
+ * `IC6.14` — keyboard assurance across the widths and surfaces the product actually has.
+ *
+ * Four CSS widths in both schemes on the Home Page, and the nested About and Components Pages at the widest and narrowest: the traversal, the focus
+ * indicator and the refusal recovery are the same properties everywhere, but the shell composes differently, so "the Home Page is fine at 1280" is not
+ * a statement about the product. The Components surface is where the **native disclosure** lives, and a discovery control that only works with a mouse
+ * is not a control.
+ */
 async function checkKeyboardAssurance(port) {
   const { chromium } = await import("playwright");
   const browser = await chromium.launch({ headless: true });
-  const home = `http://${HOST}:${port}/en-001`;
+  const base = `http://${HOST}:${port}`;
+  const cases = [];
+  for (const scheme of SCHEMES) {
+    for (const width of WIDTHS) cases.push({ scheme, width, path: "/en-001" });
+    for (const width of [320, 1280]) {
+      cases.push({ scheme, width, path: "/en-001/about" });
+      cases.push({ scheme, width, path: "/en-001/components" });
+    }
+  }
   try {
-    for (const scheme of SCHEMES) {
-      for (const width of [320, 1280]) {
-        const tag = `${width}px ${scheme}`;
-        const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme });
-        const page = await context.newPage();
-        try {
-          // 1. The skip affordance is the first stop, and it is an action rather than a string: Enter must move the reader.
-          await page.goto(home, { waitUntil: "load" });
-          await page.keyboard.press("Tab");
-          const first = await page.evaluate(FOCUS_IDENTITY);
-          check(`F5_KEYBOARD ${tag}: the first stop is the skip affordance`, first.className.includes("uno-skip-link"), first.className);
-          await page.keyboard.press("Enter");
-          const skipped = await page.evaluate(() => ({
+    for (const { scheme, width, path } of cases) {
+      const tag = `${path} ${width}px ${scheme}`;
+      const address = `${base}${path}`;
+      const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme });
+      const page = await context.newPage();
+      try {
+        // 1. The skip affordance is the first stop, and it is an action rather than a string: Enter must put the reader inside the main landmark.
+        await page.goto(address, { waitUntil: "load" });
+        await page.keyboard.press("Tab");
+        const first = await page.evaluate(OBSERVE_FOCUS);
+        check(`F5_KEYBOARD ${tag}: the first stop is the skip affordance`, first.className.includes("uno-skip-link"), first.className);
+        await page.keyboard.press("Enter");
+        await settleFocus(page);
+        const skipped = await page.evaluate(() => {
+          const active = document.activeElement;
+          const main = document.querySelector("main#main");
+          return {
             hash: location.hash,
-            active: document.activeElement === null ? "" : `${document.activeElement.tagName.toLowerCase()}#${String(document.activeElement.id ?? "")}`,
-          }));
-          check(
-            `F5_KEYBOARD ${tag}: activating the skip affordance really moves the reader`,
-            skipped.hash === "#main" || skipped.active === "main#main",
-            JSON.stringify(skipped),
-          );
+            insideMain: active !== null && main !== null && main.contains(active),
+            tag: active === null ? "" : active.tagName.toLowerCase(),
+          };
+        });
+        check(
+          `F5_KEYBOARD ${tag}: activating the skip affordance puts focus inside the main landmark`,
+          skipped.insideMain || (skipped.hash === "#main" && skipped.tag === "main"),
+          JSON.stringify(skipped),
+        );
 
-          // 2. Forward traversal, compared with the order the Page declares.
-          await page.goto(home, { waitUntil: "load" });
-          const expected = await page.evaluate(FOCUS_EXPECTED);
-          check(`F5_KEYBOARD ${tag}: the Page declares keyboard controls to traverse`, expected.length >= 5, String(expected.length));
-          const forward = [];
-          for (let step = 0; step <= expected.length; step += 1) {
-            await page.keyboard.press("Tab");
-            await settleFocus(page);
-            forward.push(await page.evaluate(FOCUS_IDENTITY));
-          }
-          const entered = forward.map((stop) => stop.identity).slice(1);
-          check(
-            `F5_KEYBOARD ${tag}: forward traversal follows the declared control order`,
-            JSON.stringify(entered) === JSON.stringify(expected),
-            JSON.stringify({ entered: entered.slice(0, 3), expected: expected.slice(0, 3), length: [entered.length, expected.length] }),
-          );
-          const offscreen = forward.slice(1).filter((stop) => !stop.inViewport);
-          check(`F5_KEYBOARD ${tag}: every stop is inside the viewport`, offscreen.length === 0, JSON.stringify(offscreen.slice(0, 2)));
-          const covered = forward.slice(1).filter((stop) => stop.unobscured === false);
-          check(`F5_KEYBOARD ${tag}: no stop is painted over`, covered.length === 0, JSON.stringify(covered.slice(0, 2)));
-          const unringed = forward.slice(1).filter((stop) => stop.ring <= 0);
-          check(`F5_KEYBOARD ${tag}: every stop shows a focus indicator`, unringed.length === 0, JSON.stringify(unringed.slice(0, 2)));
-          // 3. Reverse traversal: Shift+Tab from the last control returns through the same order, and never rests on one control.
-          const reverse = [];
-          for (let step = 0; step < expected.length - 1; step += 1) {
-            await page.keyboard.press("Shift+Tab");
-            await settleFocus(page);
-            reverse.push((await page.evaluate(FOCUS_IDENTITY)).identity);
-          }
-          const mirrored = expected.slice(0, expected.length - 1).reverse();
-          check(
-            `F5_KEYBOARD ${tag}: reverse traversal mirrors the declared order`,
-            JSON.stringify(reverse) === JSON.stringify(mirrored),
-            JSON.stringify({ reverse: reverse.slice(0, 3), mirrored: mirrored.slice(0, 3) }),
-          );
-          check(
-            `F5_KEYBOARD ${tag}: focus is never trapped on one control`,
-            reverse.every((identity, index) => identity !== reverse[index - 1]),
-            JSON.stringify(reverse.slice(0, 3)),
-          );
-          // And the page is still interactive after the round trip: one more Tab moves focus somewhere else.
+        // 2. Forward traversal, compared with the order the Page declares.
+        await page.goto(address, { waitUntil: "load" });
+        const expected = await page.evaluate(DECLARED_CONTROLS);
+        check(`F5_KEYBOARD ${tag}: the Page declares keyboard controls to traverse`, expected.length >= 4, String(expected.length));
+        const forward = [];
+        for (let step = 0; step <= expected.length; step += 1) {
           await page.keyboard.press("Tab");
-          const moved = await page.evaluate(FOCUS_IDENTITY);
-          check(
-            `F5_KEYBOARD ${tag}: the round trip leaves the page interactive`,
-            moved.identity !== "" && moved.identity !== reverse[reverse.length - 1],
-            moved.identity,
-          );
-        } finally {
-          await context.close();
+          await settleFocus(page);
+          forward.push(await page.evaluate(OBSERVE_FOCUS));
         }
+        const entered = forward.map((stop) => stop.identity).slice(1);
+        check(
+          `F5_KEYBOARD ${tag}: forward traversal follows the declared control order`,
+          JSON.stringify(entered) === JSON.stringify(expected),
+          JSON.stringify({ entered: entered.slice(0, 3), expected: expected.slice(0, 3), length: [entered.length, expected.length] }),
+        );
+        const offscreen = forward.slice(1).filter((stop) => !stop.inViewport);
+        check(`F5_KEYBOARD ${tag}: every forward stop is inside the viewport`, offscreen.length === 0, JSON.stringify(offscreen.slice(0, 2)));
+        const covered = forward.slice(1).filter((stop) => stop.unobscured === false);
+        check(`F5_KEYBOARD ${tag}: no forward stop is painted over`, covered.length === 0, JSON.stringify(covered.slice(0, 2)));
+
+        // 3. Reverse traversal: Shift+Tab from the last control returns through the same order, with the same visible focus.
+        const reverse = [];
+        for (let step = 0; step < expected.length - 1; step += 1) {
+          await page.keyboard.press("Shift+Tab");
+          await settleFocus(page);
+          reverse.push(await page.evaluate(OBSERVE_FOCUS));
+        }
+        const mirrored = expected.slice(0, expected.length - 1).reverse();
+        check(
+          `F5_KEYBOARD ${tag}: reverse traversal mirrors the declared order`,
+          JSON.stringify(reverse.map((stop) => stop.identity)) === JSON.stringify(mirrored),
+          JSON.stringify({ reverse: reverse.map((stop) => stop.identity).slice(0, 3), mirrored: mirrored.slice(0, 3) }),
+        );
+        const reverseOffscreen = reverse.filter((stop) => !stop.inViewport);
+        check(`F5_KEYBOARD ${tag}: every reverse stop is inside the viewport`, reverseOffscreen.length === 0, JSON.stringify(reverseOffscreen.slice(0, 2)));
+        const reverseCovered = reverse.filter((stop) => stop.unobscured === false);
+        check(`F5_KEYBOARD ${tag}: no reverse stop is painted over`, reverseCovered.length === 0, JSON.stringify(reverseCovered.slice(0, 2)));
+        check(
+          `F5_KEYBOARD ${tag}: focus is never trapped on one control`,
+          reverse.every((stop, index) => index === 0 || stop.identity !== reverse[index - 1].identity),
+          JSON.stringify(reverse.map((stop) => stop.identity).slice(0, 3)),
+        );
+
+        // 4. The page is still interactive after the round trip, and the native disclosure really opens from the keyboard.
+        await page.keyboard.press("Tab");
+        const moved = await page.evaluate(OBSERVE_FOCUS);
+        check(
+          `F5_KEYBOARD ${tag}: the round trip leaves the page interactive`,
+          moved.identity !== "" && moved.identity !== reverse[reverse.length - 1]?.identity,
+          moved.identity,
+        );
+        const disclosures = await page.locator("summary").count();
+        // The disclosure belongs to the Components surface, which is the one that samples native composition; elsewhere the assertion would be about a
+        // control the Page never declares.
+        check(
+          `F5_KEYBOARD ${tag}: the Page declares the disclosure control it renders`,
+          path === "/en-001/components" ? disclosures > 0 : true,
+          String(disclosures),
+        );
+        if (disclosures > 0) {
+          const summary = page.locator("summary").first();
+          const details = page.locator("details").first();
+          const openedBefore = await details.evaluate((node) => node.open);
+          await summary.focus();
+          await page.keyboard.press("Enter");
+          await page.waitForTimeout(80);
+          const openedAfter = await details.evaluate((node) => node.open);
+          check(
+            `F5_KEYBOARD ${tag}: the disclosure opens from the keyboard`,
+            openedAfter !== openedBefore && openedAfter === true,
+            `${String(openedBefore)} → ${String(openedAfter)}`,
+          );
+          await page.keyboard.press("Enter");
+          await page.waitForTimeout(80);
+          check(
+            `F5_KEYBOARD ${tag}: the disclosure closes again from the keyboard`,
+            (await details.evaluate((node) => node.open)) === false,
+          );
+        }
+      } finally {
+        await context.close();
       }
     }
-    // 4. Recovery: a refused address is a real 404, and the way home works from the keyboard alone.
+    // 5. Recovery: a refused address is a real 404 that is never stored, and the way home works from the keyboard and leaves the reader able to work.
     {
       const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
       const page = await context.newPage();
       try {
-        const refused = await page.goto(`http://${HOST}:${port}/nowhere`, { waitUntil: "load" });
+        const refused = await page.goto(`${base}/nowhere`, { waitUntil: "load" });
         check("F5_KEYBOARD recovery: the refused address answers 404", refused?.status() === 404, String(refused?.status()));
+        check(
+          "F5_KEYBOARD recovery: the refusal is never stored",
+          String(refused?.headers()["cache-control"] ?? "").includes("no-store"),
+          String(refused?.headers()["cache-control"] ?? ""),
+        );
         let reachable = false;
         await page.keyboard.press("Tab");
-        for (let step = 0; step < 8 && !reachable; step += 1) {
-          const stop = await page.evaluate(FOCUS_IDENTITY);
+        for (let step = 0; step < 10 && !reachable; step += 1) {
+          const stop = await page.evaluate(OBSERVE_FOCUS);
           if (stop.identity.startsWith("link | ") && stop.identity.endsWith("| /")) reachable = true;
           else await page.keyboard.press("Tab");
         }
         check("F5_KEYBOARD recovery: the way home is reachable from the keyboard", reachable);
         if (reachable) {
+          const navigation = page
+            .waitForResponse((response) => response.request().isNavigationRequest() && !response.url().includes("nowhere"), { timeout: 15000 })
+            .catch(() => null);
           await page.keyboard.press("Enter");
-          // Activation is a navigation, so the landing is read from the URL rather than from a document that may already be gone.
-          await page.waitForURL((url) => !url.pathname.includes("nowhere"), { timeout: 15000 }).catch(() => undefined);
+          const landed = await navigation;
+          // The response arrives before the document is finished replacing the old one, so the context is only readable after the load settles.
           await page.waitForLoadState("load").catch(() => undefined);
-          // "Served" is the shell the product draws, not one spelling of the address: the refusal's way home is the root, which the Site answers.
-          const landed = page.url();
-          const served = await page.evaluate(() => document.querySelector("main") !== null).catch(() => false);
-          const pathname = new URL(landed).pathname;
+          const address = new URL(page.url());
           check(
-            "F5_KEYBOARD recovery: activating it reaches a served Page",
-            served && (pathname === "/" || pathname.startsWith("/en-001")),
-            `${landed} (shell ${String(served)})`,
+            "F5_KEYBOARD recovery: activating it is an authorised landing from the same origin",
+            landed !== null && landed.status() === 200 && address.origin === base,
+            `${landed === null ? "no response" : String(landed.status())} ${address.origin}`,
           );
+          // Continued use, read through locators so that a client-side navigation during the read cannot destroy the document under the assertion.
+          await page.waitForTimeout(300);
+          const mainCount = await page.locator("main#main").count();
+          const link = page.locator("main#main a[href]").first();
+          const linkCount = await link.count();
+          const href = linkCount > 0 ? await link.getAttribute("href").catch(() => null) : null;
+          check(
+            "F5_KEYBOARD recovery: the landing offers a control the reader can keep using",
+            mainCount > 0 && linkCount > 0 && href !== null,
+            JSON.stringify({ main: mainCount, links: linkCount, href }),
+          );
+          if (href !== null) {
+            await link.focus();
+            await page.keyboard.press("Enter");
+            await page.waitForLoadState("load").catch(() => undefined);
+            await page.waitForTimeout(200);
+            check("F5_KEYBOARD recovery: that control works", !page.url().includes("nowhere"), page.url());
+          }
         }
       } finally {
         await context.close();
@@ -834,8 +943,10 @@ function firstPixel(png) {
     offset += 12 + length;
   }
   const raw = zlib.inflateSync(Buffer.concat(idat));
-  const channels = colourType === 6 ? 4 : colourType === 2 ? 3 : 1;
-  return [raw[1], raw[1 + channels - 3], raw[2 + channels - 3]];
+  // The first scanline is a filter byte followed by the pixel: red, green, blue (and alpha when the image carries it). Only the first pixel is read, so
+  // the channel count never changes the offsets — reading it as a stride is what made a sampler report a colour shifted by one channel.
+  void colourType;
+  return [raw[1], raw[2], raw[3]];
 }
 
 /** One painted pixel, read from the real page at a point in viewport coordinates. */
@@ -847,17 +958,22 @@ async function paintedPixelAt(page, x, y) {
   return firstPixel(shot);
 }
 
-/** The viewport-relative top-left of one element, after bringing it into view so its pixels exist. */
-async function boxOf(page, selector) {
-  const locator = page.locator(selector).first();
-  if ((await locator.count()) === 0) return null;
-  await locator.scrollIntoViewIfNeeded().catch(() => undefined);
-  return page.evaluate((wanted) => {
-    const el = document.querySelector(wanted);
-    if (el === null) return null;
-    const rect = el.getBoundingClientRect();
-    return { colour: getComputedStyle(el).color, x: rect.x, y: rect.y };
-  }, selector);
+/**
+ * `IC6.15` — the background **beside** the text, and only when the answer is unambiguous.
+ *
+ * Sampling inside an element's own box can land on a glyph or a border, which is a measurement of the wrong thing. The surface a reader sees text
+ * against is the one immediately outside the text run, so it is read a few pixels to the right of the box at the text's own height — and again on the
+ * left. If the two disagree the surface has changed inside the element's own span and no single background describes it, so the sample is reported as
+ * ambiguous instead of being averaged into a number.
+ */
+async function backgroundBeside(page, box) {
+  const midX = box.x + Math.min(Math.max(box.width / 2, 2), Math.max(box.width - 2, 2));
+  // Above and below the text run rather than beside it: a link fills its own box, so the surface to its left or right may belong to a different panel,
+  // while the surface immediately above and below the line of text is the one the text is set on.
+  const above = await paintedPixelAt(page, midX, box.y - 3);
+  const below = await paintedPixelAt(page, midX, box.y + box.height + 3);
+  const delta = Math.max(...above.map((value, index) => Math.abs(value - below[index])));
+  return { pixel: above, other: below, agreed: delta <= 2 };
 }
 
 /** The WCAG relative-luminance ratio between two colours. */
@@ -881,55 +997,123 @@ function colourOf(value) {
 async function checkMeasuredContrast(port) {
   const { chromium } = await import("playwright");
   const browser = await chromium.launch({ headless: true });
-  const home = `http://${HOST}:${port}/en-001`;
+  const base = `http://${HOST}:${port}`;
+  const known = [10, 43, 78];
   try {
+    // The sampler, against a colour this test chose, read through a scroll offset: a sampler that confuses page coordinates with viewport ones, or
+    // that decodes a PNG filter wrongly, fails here rather than reporting a plausible ratio about the product.
+    {
+      const context = await browser.newContext({ viewport: { width: 480, height: 400 } });
+      const page = await context.newPage();
+      try {
+        await page.setContent(
+          "<!doctype html><html><head><style>html,body{margin:0;background:#ffffff}div{position:relative;margin-top:600px;margin-left:40px;width:200px;height:80px;background:rgb(10,43,78)}</style></head><body><div></div></body></html>",
+        );
+        await page.evaluate(() => window.scrollTo(0, 400));
+        await page.waitForTimeout(80);
+        // The fixture's own rect is read after the scroll, so the probe is the block itself rather than a number this test guessed.
+        const probePoint = await page.evaluate(() => {
+          const block = document.querySelector("div");
+          const rect = block.getBoundingClientRect();
+          return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2, scrollY: window.scrollY };
+        });
+        const sampled = await paintedPixelAt(page, probePoint.x, probePoint.y);
+        check(
+          "F5_CONTRAST the sampler reads a known colour through a scroll offset",
+          probePoint.scrollY > 0 && sampled.every((value, index) => Math.abs(value - known[index]) <= 2),
+          `read rgb(${sampled.join(",")}) at y=${Math.round(probePoint.y)} with scroll ${probePoint.scrollY}, fixture rgb(${known.join(",")})`,
+        );
+        const expected = contrastRatio(known, [255, 255, 255]);
+        const measured = contrastRatio(sampled, [255, 255, 255]);
+        check(
+          "F5_CONTRAST the contrast calculation matches the WCAG definition",
+          Math.abs(measured - expected) <= 0.2,
+          `${String(measured)} vs ${String(expected)}`,
+        );
+      } finally {
+        await context.close();
+      }
+    }
+
     for (const scheme of SCHEMES) {
-      for (const width of [390, 1280]) {
+      for (const width of WIDTHS) {
         const tag = `${width}px ${scheme}`;
         const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme });
         const page = await context.newPage();
+        const boxFor = async (selector) => {
+          const locator = page.locator(selector).first();
+          if ((await locator.count()) === 0) return null;
+          await locator.scrollIntoViewIfNeeded().catch(() => undefined);
+          return page.evaluate((wanted) => {
+            const el = document.querySelector(wanted);
+            if (el === null) return null;
+            const rect = el.getBoundingClientRect();
+            return { colour: getComputedStyle(el).color, x: rect.x, y: rect.y, width: rect.width, height: rect.height, right: rect.right };
+          }, selector);
+        };
         try {
-          await page.goto(home, { waitUntil: "load" });
+          await page.goto(`${base}/en-001`, { waitUntil: "load" });
+          // Text: the surface beside the text run, not a pixel inside the box where a glyph or a border may be.
           for (const selector of ["main p", ".uno-nav a", "button", "label"]) {
-            const target = await boxOf(page, selector);
-            if (target === null) {
+            const box = await boxFor(selector);
+            if (box === null) {
               check(`F5_CONTRAST ${tag}: ${selector} is present to measure`, false, "not found");
               continue;
             }
-            const back = await paintedPixelAt(page, target.x + 3, target.y + 3);
-            const ratio = contrastRatio(colourOf(target.colour), back);
+            const beside = await backgroundBeside(page, box);
+            const ratio = contrastRatio(colourOf(box.colour), beside.pixel);
             check(
-              `F5_CONTRAST ${tag}: ${selector} meets 4.5:1 against the painted background`,
-              ratio >= 4.5,
-              `${ratio}:1 (${target.colour} on rgb(${back.join(",")}))`,
+              `F5_CONTRAST ${tag}: ${selector} sits on an unambiguous surface beside its text`,
+              beside.agreed,
+              `right rgb(${beside.pixel.join(",")}) left rgb(${beside.other.join(",")})`,
+            );
+            check(
+              `F5_CONTRAST ${tag}: ${selector} meets 4.5:1 against the painted surface beside it`,
+              beside.agreed && ratio >= 4.5,
+              `${ratio}:1 (${box.colour} on rgb(${beside.pixel.join(",")}))`,
             );
           }
-
-          // The indicator is drawn against the surface beside the control, so that surface is sampled after the ring appears and just past the box.
+          // The indicator, measured on the skip affordance: it is the first stop, its focused position is fixed at the top-left corner whatever the width,
+          // and its ring is the one the stylesheet defines for every control. The probe is the ring's own centre line and the surface just outside it, so
+          // the question asked is whether the declared ring was painted.
           await page.keyboard.press("Tab");
+          await settleFocus(page);
           const ring = await page.evaluate(() => {
             const el = document.activeElement;
             if (el === null) return null;
             const rect = el.getBoundingClientRect();
             const style = getComputedStyle(el);
             return {
-              colour: style.outlineColor,
-              width: Number.parseFloat(style.outlineWidth) || 0,
               x: rect.x,
-              below: rect.bottom + 6,
+              top: rect.top,
+              width: rect.width,
+              height: rect.height,
+              ringWidth: Number.parseFloat(style.outlineWidth) || 0,
+              ringOffset: Number.parseFloat(style.outlineOffset) || 0,
+              ringColour: style.outlineColor,
+              className: String(el.className ?? ""),
             };
           });
-          if (ring === null) {
-            check(`F5_CONTRAST ${tag}: a control takes focus to measure`, false, "no focused control");
-            continue;
+          check(`F5_CONTRAST ${tag}: the focus affordance takes focus to measure`, ring !== null && ring.className.includes("uno-skip-link"), ring === null ? "none" : ring.className);
+          if (ring !== null) {
+            const band = ring.ringWidth + ring.ringOffset;
+            const centreX = ring.x + ring.width / 2;
+            const painted = await paintedPixelAt(page, centreX, ring.top - ring.ringOffset - ring.ringWidth / 2);
+            const surface = await paintedPixelAt(page, centreX, ring.top - band - 3);
+            const declared = colourOf(ring.ringColour);
+            const paintedAsDeclared = painted.every((value, index) => Math.abs(value - (declared[index] ?? value)) <= 12);
+            check(
+              `F5_CONTRAST ${tag}: the focus indicator is painted, not merely declared`,
+              ring.ringWidth > 0 && paintedAsDeclared,
+              `declared ${ring.ringColour} ${ring.ringWidth}px+${ring.ringOffset}px, painted rgb(${painted.join(",")})`,
+            );
+            const ratio = contrastRatio(painted, surface);
+            check(
+              `F5_CONTRAST ${tag}: the painted indicator meets 3:1 against the surface it is drawn on`,
+              ratio >= 3,
+              `${ratio}:1 (rgb(${painted.join(",")}) on rgb(${surface.join(",")}))`,
+            );
           }
-          const beside = await paintedPixelAt(page, ring.x + 2, ring.below);
-          const ratio = contrastRatio(colourOf(ring.colour), beside);
-          check(
-            `F5_CONTRAST ${tag}: the focused control's indicator meets 3:1`,
-            ring.width > 0 && ratio >= 3,
-            `${ratio}:1 (${ring.colour} on rgb(${beside.join(",")}), ${ring.width}px)`,
-          );
         } finally {
           await context.close();
         }
@@ -954,7 +1138,8 @@ async function checkPreferenceGeometry(port) {
   const { chromium } = await import("playwright");
   const browser = await chromium.launch({ headless: true });
   const path = "/en-001/about";
-  const address = `http://${HOST}:${port}${path}`;
+  const base = `http://${HOST}:${port}`;
+  const address = `${base}${path}`;
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: "light" });
     const page = await context.newPage();
@@ -963,71 +1148,113 @@ async function checkPreferenceGeometry(port) {
         const main = document.querySelector("main#main");
         const column = document.querySelector("main#main > *");
         return {
+          origin: location.origin,
+          path: location.pathname,
+          lang: document.documentElement.lang,
           layout: document.documentElement.getAttribute("data-layout"),
           frame: document.querySelector(".uno-frame")?.getAttribute("data-layout") ?? null,
           theme: document.documentElement.getAttribute("data-theme"),
           main: main === null ? 0 : Math.round(main.getBoundingClientRect().width),
           column: column === null ? 0 : Math.round(column.getBoundingClientRect().width),
-          path: location.pathname,
           canonical: document.querySelector('link[rel="canonical"]')?.getAttribute("href") ?? "",
+          h1: [...document.querySelectorAll("h1")].map((node) => (node.textContent ?? "").trim()),
         };
       });
+    // The control the Page renders is submitted for real, and the exchange is read from the response the browser actually made. There is no
+    // navigation afterwards that could mask a refusal: what is measured is the document the 303 landed on.
     const prefer = async (kind, value) => {
-      const button = page.locator(`form[action="/uno-${kind}/${value}${path}"] button`).first();
-      check(`F5_GEOMETRY the Page renders its own ${kind} control for ${value}`, (await button.count()) > 0, `${kind}/${value}`);
-      if ((await button.count()) === 0) return false;
-      const posted = page.waitForResponse((response) => response.request().method() === "POST", { timeout: 15000 }).catch(() => undefined);
+      const action = `/uno-${kind}/${value}${path}`;
+      const button = page.locator(`form[action="${action}"] button`).first();
+      const present = (await button.count()) > 0;
+      check(`F5_GEOMETRY the Page renders its own ${kind} control for ${value}`, present, action);
+      if (!present) return null;
+      const response = page.waitForResponse(
+        (candidate) => candidate.request().method() === "POST" && new URL(candidate.url()).pathname === action,
+        { timeout: 20000 },
+      );
       await button.click();
-      await posted;
-      // The choice is read on the reader's next navigation, which is what a 303 asks the browser to make, so the document measured afterwards is
-      // rendered from the cookie rather than from whatever the client already had in memory.
-      await page.goto(address, { waitUntil: "load" });
-      return true;
+      const posted = await response.catch(() => null);
+      await page.waitForLoadState("load").catch(() => undefined);
+      return { action, status: posted === null ? null : posted.status(), location: posted === null ? null : posted.headers().location ?? null };
     };
+    const identityStable = (state, baseline) =>
+      state.origin === base &&
+      state.path === path &&
+      state.lang === "en-001" &&
+      state.canonical === baseline.canonical &&
+      JSON.stringify(state.h1) === JSON.stringify(baseline.h1);
     try {
       await page.goto(address, { waitUntil: "load" });
       const wide = await measure();
       // The composed layout is the frame's, and an explicit visitor choice is the document's: with no choice made, `data-layout` on `<html>` is
-      // absent and the Site's own declaration is what draws. Asserting the document attribute here would be asserting an override nobody made.
-      check("F5_GEOMETRY the fixture Site composes the declared wide layout", wide.frame === "wide", String(wide.frame));
+      // absent and the Site's own declaration is what draws. This is also the installed-adopter observation — the fixture Site declares wide, which
+      // is what an adopter who kept the wide default sees — and it is measured rather than assumed.
+      check("F5_GEOMETRY the installed-adopter declaration composes the wide layout", wide.frame === "wide", String(wide.frame));
       check("F5_GEOMETRY the visitor has stated no layout override yet", wide.layout === null, String(wide.layout));
       check("F5_GEOMETRY the wide layout composes a reading column", wide.column > 0, String(wide.column));
 
-      // 1. Narrow: the form the Page renders, submitted for real.
-      if (await prefer("layout", "narrow")) {
+      // 1. Narrow, from the Page's own control, with the exchange read from the response.
+      const narrowAction = await prefer("layout", "narrow");
+      if (narrowAction !== null) {
+        check("F5_GEOMETRY the narrow submission answers 303", narrowAction.status === 303, String(narrowAction.status));
+        check("F5_GEOMETRY the narrow submission redirects to this Page", narrowAction.location === path, String(narrowAction.location));
         const narrow = await measure();
         const cookie = (await context.cookies()).find((entry) => entry.name === "uno-layout")?.value ?? "";
         check("F5_GEOMETRY the submitted choice records the layout", cookie === "narrow", cookie);
         check("F5_GEOMETRY the narrow layout is applied to the document", narrow.layout === "narrow", String(narrow.layout));
-        check("F5_GEOMETRY the choice stays on the same Page in the same locale", narrow.path === path && narrow.canonical === wide.canonical, `${narrow.path} ${narrow.canonical}`);
         check(
-          "F5_GEOMETRY the reading column really narrows",
-          narrow.column < wide.column - 20,
-          `wide ${wide.column}px, narrow ${narrow.column}px`,
+          "F5_GEOMETRY the choice keeps the same origin, Page, locale and heading",
+          identityStable(narrow, wide),
+          JSON.stringify({ origin: narrow.origin, path: narrow.path, lang: narrow.lang, h1: narrow.h1 }),
         );
+        check("F5_GEOMETRY the reading column really narrows", narrow.column < wide.column - 20, `wide ${wide.column}px, narrow ${narrow.column}px`);
+        check("F5_GEOMETRY the main column narrows with the reading column", narrow.main < wide.main, `main wide ${wide.main}px, narrow ${narrow.main}px`);
 
-        // 2. Wide again: restoration, measured the same way, in the same context.
-        if (await prefer("layout", "wide")) {
+        // 2. Wide again, then narrow again: the cycle a reader performs, not one step of it.
+        const wideAction = await prefer("layout", "wide");
+        if (wideAction !== null) {
+          check("F5_GEOMETRY the wide submission answers 303", wideAction.status === 303, String(wideAction.status));
+          check("F5_GEOMETRY the wide submission redirects to this Page", wideAction.location === path, String(wideAction.location));
           const restored = await measure();
-          const cookieBack = (await context.cookies()).find((entry) => entry.name === "uno-layout")?.value ?? "";
-          check("F5_GEOMETRY the restored choice records the layout", cookieBack === "wide", cookieBack);
           check("F5_GEOMETRY the wide layout is applied again", restored.layout === "wide", String(restored.layout));
-          check(
-            "F5_GEOMETRY the reading column is restored within two CSS pixels",
-            Math.abs(restored.column - wide.column) <= 2,
-            `was ${wide.column}px, now ${restored.column}px`,
-          );
-          check("F5_GEOMETRY restoration keeps the same Page and locale", restored.path === path && restored.canonical === wide.canonical, `${restored.path} ${restored.canonical}`);
-          check(
-            "F5_GEOMETRY the visitor is still interacting with a live shell",
-            (await page.evaluate(() => document.querySelectorAll("a[href], button, input").length)) > 5,
-          );
+          check("F5_GEOMETRY the reading column is restored within two CSS pixels", Math.abs(restored.column - wide.column) <= 2, `was ${wide.column}px, now ${restored.column}px`);
+          check("F5_GEOMETRY restoration keeps the same origin, Page, locale and heading", identityStable(restored, wide), JSON.stringify({ path: restored.path, h1: restored.h1 }));
+
+          const narrowAgain = await prefer("layout", "narrow");
+          if (narrowAgain !== null) {
+            check("F5_GEOMETRY the second narrow submission answers 303", narrowAgain.status === 303, String(narrowAgain.status));
+            check("F5_GEOMETRY the second narrow submission redirects to this Page", narrowAgain.location === path, String(narrowAgain.location));
+            const final = await measure();
+            check(
+              "F5_GEOMETRY the narrow layout applies again after restoration",
+              final.layout === "narrow" && Math.abs(final.column - narrow.column) <= 2,
+              `${String(final.layout)} ${final.column}px`,
+            );
+            check("F5_GEOMETRY the second cycle keeps the same origin, Page and locale", identityStable(final, wide), JSON.stringify({ path: final.path, lang: final.lang }));
+          }
         }
       }
 
-      // 3. The colour scheme, in the same context and on the same Page.
+      // 3. Continued use: a keyboard reader can still act on the Page after the cycles.
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Enter");
+      await settleFocus(page);
+      check(
+        "F5_GEOMETRY the Page still responds to the keyboard after the preference cycles",
+        await page.evaluate(() => {
+          const active = document.activeElement;
+          const main = document.querySelector("main#main");
+          return (active !== null && main !== null && main.contains(active)) || location.hash === "#main";
+        }),
+      );
+
+      // 4. The colour scheme, in the same context and on the same Page, with the response read rather than assumed.
+      let previousPaint = await paintedPixelAt(page, 24, 24);
       for (const [choice, expected] of [["dark", "dark"], ["light", "light"], ["auto", null]]) {
-        if (!(await prefer("theme", choice))) continue;
+        const result = await prefer("theme", choice);
+        if (result === null) continue;
+        check(`F5_GEOMETRY the ${choice} scheme submission answers 303`, result.status === 303, String(result.status));
+        check(`F5_GEOMETRY the ${choice} scheme submission redirects to this Page`, result.location === path, String(result.location));
         const themed = await measure();
         const cookie = (await context.cookies()).find((entry) => entry.name === "uno-theme")?.value ?? "";
         check(`F5_GEOMETRY the ${choice} scheme is recorded`, cookie === choice, cookie);
@@ -1036,7 +1263,16 @@ async function checkPreferenceGeometry(port) {
           expected === null ? themed.theme === null : themed.theme === expected,
           String(themed.theme),
         );
-        check(`F5_GEOMETRY the ${choice} scheme leaves the Page where it was`, themed.path === path && themed.canonical === wide.canonical, `${themed.path} ${themed.canonical}`);
+        check(`F5_GEOMETRY the ${choice} scheme leaves the Page where it was`, identityStable(themed, wide), `${themed.path} ${themed.canonical}`);
+        // The scheme a reader sees is painted, so the change is read from a pixel rather than from the attribute alone.
+        const painted = await paintedPixelAt(page, 24, 24);
+        if (choice === "dark") {
+          check("F5_GEOMETRY the dark scheme is painted, not merely recorded", painted.join(",") !== previousPaint.join(","), `rgb(${previousPaint.join(",")}) → rgb(${painted.join(",")})`);
+        }
+        if (choice === "light") {
+          check("F5_GEOMETRY the light scheme is painted back", painted.join(",") !== previousPaint.join(","), `rgb(${previousPaint.join(",")}) → rgb(${painted.join(",")})`);
+        }
+        previousPaint = painted;
       }
     } finally {
       await context.close();

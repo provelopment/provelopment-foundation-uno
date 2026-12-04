@@ -57,7 +57,12 @@ export async function POST(
   const decision = await resolveUnoServingRequest({ host: request.headers.get('host') ?? '', pathname });
   if (decision.kind !== 'page') return refusal();
 
-  const response = NextResponse.redirect(new URL(decision.page.identity.pathname, request.nextUrl.origin), 303);
+  // The destination is the Page's own path, not an absolute URL built from the runtime's idea of its origin. `request.nextUrl.origin` is
+  // `http://localhost:<port>` behind a direct server whatever host the visitor used, so an absolute redirect moved a reader who arrived on another
+  // name to a host that does not hold the cookie this response has just set — the preference was recorded and then lost. A relative `Location` is
+  // resolved by the browser against the origin it is already on, which is the only origin whose cookie can matter here.
+  const response = new NextResponse(null, { status: 303, headers: { location: decision.page.identity.pathname } });
+
   if (readUnoPreferenceIntent(request.headers) === 'deliberate') {
     response.cookies.set({ name: LAYOUT_COOKIE, value, path: '/', maxAge: MAX_AGE_SECONDS, sameSite: 'lax' });
   }

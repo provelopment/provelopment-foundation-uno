@@ -237,7 +237,7 @@ export function UnoSiteHeader({
 /** The document body column: the one authored width a Site may choose, and the one `<main>` the document renders. */
 export function UnoSiteMain({ children, layout }: { readonly children: ReactNode; readonly layout: UnoLayout | null }) {
   return (
-    <main className={layout === "wide" ? "uno-shell uno-wide" : "uno-shell uno-narrow"} id="main">
+    <main className={layout === "wide" ? "uno-shell uno-wide" : "uno-shell uno-narrow"} id="main" tabIndex={-1}>
       {children}
     </main>
   );
