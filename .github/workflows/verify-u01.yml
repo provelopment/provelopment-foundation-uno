@@ -426,6 +426,9 @@ jobs:
           # `IC6.4`: each host publishes what it actually packaged, so two hosts running one commit are compared path by path rather than by
           # assertion. The file is written outside the repository and uploaded as a short-retention artifact.
           UNO_IDENTITY_OUT: ${{ runner.temp }}/uno-identity/distribution-identity.json
+          # `R6`: the installed adopter's geometry is measured in a real browser, so this step needs the same repository-local pinned Chromium every
+          # other browser-driven gate uses. The P6 contract requires it on any step whose gate launches one.
+          PLAYWRIGHT_BROWSERS_PATH: .temp/uno-u03-browsers
 
       - name: Publish this host's distribution identity
         if: always()
