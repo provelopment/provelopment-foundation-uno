@@ -818,6 +818,17 @@ function summarise() {
   const checks = [];
   const check = (name, ok, detail = "") => checks.push({ name, ok, detail });
   check("the candidate commit was supplied", /^[0-9a-f]{40}$/u.test(SHA), SHA);
+  // `IC6.12`: the record must describe the directory it leaves behind — one name, one file, one digest, and every screenshot on disk claimed.
+  check("every artifact name is recorded once", record.inventory.uniqueNames === record.inventory.recorded, `${record.inventory.uniqueNames}/${record.inventory.recorded}`);
+  check(
+    "every recorded artifact exists and keeps the digest recorded for it",
+    record.artifacts.every((entry) => entry.bytes !== null && artifactDigest(join(OUT, entry.name)) === entry.sha256),
+  );
+  check(
+    "the record names exactly the screenshots the directory holds",
+    record.inventory.namesAgreeWithDirectory === true,
+    JSON.stringify({ recorded: record.inventory.recorded, onDisk: record.inventory.onDisk }),
+  );
   check("every captured surface answered 200", record.surfaces.every((surface) => surface.status === 200));
   check("every captured surface declares exactly one h1", record.surfaces.every((surface) => surface.h1.length === 1));
   check("no captured surface overflows horizontally", record.surfaces.every((surface) => surface.overflow <= 1));
@@ -940,9 +951,6 @@ async function main() {
     onDisk: onDisk.length,
     namesAgreeWithDirectory: onDisk.length === names.length && onDisk.every((entry) => names.includes(entry)),
   };
-  check("every artifact name is recorded once", record.inventory.uniqueNames === record.inventory.recorded, `${record.inventory.uniqueNames}/${record.inventory.recorded}`);
-  check("every recorded artifact exists and keeps the digest recorded for it", record.artifacts.every((entry) => entry.bytes !== null && artifactDigest(join(OUT, entry.name)) === entry.sha256));
-  check("the record names exactly the screenshots the directory holds", record.inventory.namesAgreeWithDirectory, JSON.stringify({ recorded: record.inventory.recorded, onDisk: record.inventory.onDisk }));
 
   const checks = summarise();
   record.checks = {
