@@ -438,12 +438,14 @@ jobs:
           CI: '1'
           UNO_EVIDENCE_OUT: ${{ runner.temp }}/uno-operational-evidence
           UNO_EVIDENCE_PORT: '3210'
+          # The capture launches Chromium, so it uses the pinned repo-local browser the baseline installs — not a shared cache.
+          PLAYWRIGHT_BROWSERS_PATH: .temp/uno-u03-browsers
         run: |
           set -euo pipefail
           mkdir -p "$UNO_EVIDENCE_OUT"
           node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$UNO_EVIDENCE_PORT" > "$UNO_EVIDENCE_OUT/server.log" 2>&1 &
           server=$!
-          trap 'kill $server 2>/dev/null || true' EXIT
+          trap 'kill $server 2>/dev/null || :' EXIT
           for attempt in $(seq 1 60); do
             if curl -fsS "http://127.0.0.1:$UNO_EVIDENCE_PORT/en-001" > /dev/null 2>&1; then break; fi
             sleep 1
