@@ -1192,6 +1192,35 @@ function assertReleaseContents(report, releaseDir) {
   for (const required of ["LICENSE", "NOTICE.md", "README.md", "OPERATIONS.md", "RELEASE.json", "MANIFEST.sha256", "package.json", "pnpm-lock.yaml"]) {
     report.check(`U06_RELEASE carries ${required}`, existsSync(join(releaseDir, required)), required);
   }
+  // `IC6.4`: the payload is the commit, byte for byte. Hashing the checkout made the identity a property of the host — three hosts packaged this
+  // same commit as three different digests, because a working tree's line endings are not the commit's bytes. `git hash-object` of the packaged
+  // file and `git rev-parse HEAD:<path>` are independent of the packager: equal object ids mean equal bytes, for text and for images alike.
+  {
+    const shipped = readFileSync(join(releaseDir, "MANIFEST.sha256"), "utf8")
+      .split("\n")
+      .filter((line) => line.trim() !== "")
+      .map((line) => line.split(/\s{2}/u)[1])
+      .filter((path) => !["NOTICE.md", "MANIFEST.sha256", "RELEASE.json"].includes(path));
+    const packagedIds = spawnSync("git", ["hash-object", "--stdin-paths"], {
+      input: `${shipped.map((path) => join(releaseDir, path)).join("\n")}\n`,
+      encoding: "utf8",
+      maxBuffer: 64 * 1024 * 1024,
+    }).stdout.trim().split("\n");
+    const committedIds = spawnSync("git", ["rev-parse", ...shipped.map((path) => `HEAD:${path}`)], {
+      encoding: "utf8",
+      maxBuffer: 64 * 1024 * 1024,
+    }).stdout.trim().split("\n");
+    const differing = shipped.filter((path, index) => packagedIds[index] !== committedIds[index]);
+    report.check(
+      "U06_RELEASE every packaged byte is the committed byte",
+      shipped.length > 0 && differing.length === 0,
+      `${differing.length} differ: ${differing.slice(0, 3).join(", ")}`,
+    );
+    report.check(
+      "U06_RELEASE the release states that its payload is the commit",
+      JSON.parse(readFileSync(join(releaseDir, "RELEASE.json"), "utf8")).payload === "commit",
+    );
+  }
   const notice = readFileSync(join(releaseDir, "NOTICE.md"), "utf8");
   report.check("U06_RELEASE the notice names runtime dependencies with their licences", /next/u.test(notice) && /MIT/u.test(notice));
   // `RR4-01`: the notice is the operator's first instruction, so its commands must be executable from the directory it names. The
@@ -1466,6 +1495,34 @@ export async function main() {
   // --- 1. Package, transfer, and verify ------------------------------------------------------------------------------------
   const packaged = packageRelease({ outputRoot: artifactRoot, requireClean: true });
   assertReleaseContents(report, packaged.releaseDir);
+
+  // `IC6.4`: when asked, this host publishes what it actually packaged — the whole per-file manifest, not just the headline digest — so two hosts
+  // running the same commit can be compared path by path instead of by the claim that they agree. `UNO_IDENTITY_OUT` is set by the workflow and
+  // the file is uploaded as a short-retention artifact; nothing is written into the repository.
+  if (typeof process.env.UNO_IDENTITY_OUT === "string" && process.env.UNO_IDENTITY_OUT !== "") {
+    mkdirSync(dirname(process.env.UNO_IDENTITY_OUT), { recursive: true });
+    writeFileSync(
+      process.env.UNO_IDENTITY_OUT,
+      `${JSON.stringify(
+        {
+          host: `${process.platform}-${process.arch}`,
+          node: process.version,
+          commit: packaged.facts.commit,
+          identity: packaged.facts.identity,
+          payload: packaged.facts.payload,
+          digest: packaged.digest,
+          metadataDigest: packaged.metadataDigest,
+          files: packaged.facts.files,
+          workingTreeDivergence: packaged.facts.workingTreeDivergence,
+          manifestDigest: createHash("sha256").update(readFileSync(join(packaged.releaseDir, "MANIFEST.sha256"))).digest("hex"),
+          manifest: readFileSync(join(packaged.releaseDir, "MANIFEST.sha256"), "utf8"),
+        },
+        null,
+        2,
+      )}\n`,
+      "utf8",
+    );
+  }
   assertReleaseIdentity(report, packaged, sandbox);
   assertPackageContract(report, packaged, sandbox);
   assertConfinement(report, packaged, sandbox);

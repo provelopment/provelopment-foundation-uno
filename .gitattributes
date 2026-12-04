@@ -3,7 +3,7 @@
 # Every authored text file in this repository uses LF. Line endings are normalised on
 # commit so Windows and Linux checkouts produce identical content and identical diffs.
 
-* text=auto
+* text=auto eol=lf
 
 # Authored text surfaces: force LF everywhere, including on Windows.
 *.md         text eol=lf

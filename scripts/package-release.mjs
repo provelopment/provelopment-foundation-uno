@@ -11,12 +11,15 @@
  * report direct this project; they are not the product). An installation therefore cannot borrow anything from the environment
  * the release was built in, and an adopter receives a product rather than a checkout.
  *
- * DETERMINISM. File order is sorted and the archive is written with the timestamp and ownership pinned, so the same inputs produce the
- * same digests on the same platform. The digests, not the archive bytes, are the identity an operator verifies.
+ * DETERMINISM. File order is sorted, the archive is written with the timestamp and ownership pinned, and — `IC6.4` — the payload bytes
+ * are the **committed blobs**, not whatever the checkout has on disk. A working tree's line endings are a property of the machine
+ * (`core.autocrlf`, a stale file that git considers clean because it normalises), so hashing the checkout made the "candidate" a function
+ * of the host: three hosts packaged the same commit as three different digests. The commit is the candidate, so the commit's bytes are
+ * what ship, and the same source now has one identity everywhere.
  */
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
 const ROOT = process.cwd();
@@ -130,6 +133,43 @@ function expectedPayloadPaths(tracked) {
   return expected.sort();
 }
 
+/**
+ * The bytes of one committed blob per path, read in one process (`IC6.4`).
+ *
+ * `git cat-file --batch` is asked for `HEAD:<path>` — the commit, not the index and not the checkout — and its output is parsed by length
+ * rather than by lines, because a PNG or a font contains whatever bytes it contains. A path that is not in the commit is a packaging defect and is
+ * refused here rather than silently omitted.
+ */
+function committedBlobs(paths) {
+  const input = `${paths.map((path) => `HEAD:${path}`).join("\n")}\n`;
+  const result = spawnSync("git", ["cat-file", "--batch"], {
+    cwd: ROOT,
+    input,
+    maxBuffer: 512 * 1024 * 1024,
+  });
+  if (result.error !== undefined || result.status !== 0) {
+    throw new Error(`package-release: could not read the committed payload (${String(result.error?.message ?? result.status)})`);
+  }
+  const output = result.stdout;
+  const blobs = new Map();
+  let offset = 0;
+  for (const path of paths) {
+    const headerEnd = output.indexOf(0x0a, offset);
+    if (headerEnd === -1) throw new Error(`package-release: truncated git output while reading ${path}`);
+    const header = output.subarray(offset, headerEnd).toString("utf8");
+    const parts = header.split(" ");
+    if (parts.length === 2 && parts[1] === "missing") {
+      throw new Error(`package-release: required input is not in the commit: ${path}`);
+    }
+    const size = Number(parts[2]);
+    if (!Number.isSafeInteger(size) || size < 0) throw new Error(`package-release: unreadable object size for ${path}`);
+    const start = headerEnd + 1;
+    blobs.set(path, output.subarray(start, start + size));
+    offset = start + size + 1;
+  }
+  return blobs;
+}
+
 /** The SHA-256 of one file. */
 function hashFile(path) {
   return createHash("sha256").update(readFileSync(path)).digest("hex");
@@ -231,7 +271,7 @@ function writeNotice(target) {
 }
 
 /** The version, commit and digest facts an operator records and re-verifies. */
-function releaseFacts(files, digest, identityKind) {
+function releaseFacts(files, digest, identityKind, workingTreeDivergence = 0) {
   // `CR4`: the exact source commit is required. A release is identified by the commit that produced it, so a tree that cannot state one —
   // an exported copy, a dirty directory outside git — is refused rather than labelled "uncommitted" and shipped as if it were identifiable.
   const commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).trim();
@@ -248,12 +288,16 @@ function releaseFacts(files, digest, identityKind) {
     commit,
     digest,
     files: files.length,
+    payload: "commit",
+    workingTreeDivergence,
     toolchain: {
       node: String(engines.node ?? ">=22"),
       pnpm: String(manifest.packageManager ?? "pnpm"),
     },
     builtAt: "1970-01-01T00:00:00.000Z",
     notes: [
+      "`payload` is `commit`: these bytes are the committed blobs, not the checkout's working-tree bytes, so the same commit has one payload digest on every host whatever its line-ending configuration.",
+      "`workingTreeDivergence` counts shipped paths whose working-tree bytes differ from the commit — usually line endings. It is diagnostic only; nothing from it is shipped.",
       "MANIFEST.sha256 plus this digest make the release self-consistent: the files are the files it describes.",
       "They do not authenticate it. Compare SHA256SUMS (or the archive checksum) with the value the publisher gave you by another channel.",
       `Verify from the directory that holds this release: node ./${manifest.name}-${manifest.version}/scripts/install-release.mjs verify ./${manifest.name}-${manifest.version}`,
@@ -321,11 +365,22 @@ export function packageRelease(options = {}) {
   const manifest = JSON.parse(readFileSync(resolve(ROOT, "package.json"), "utf8"));
   const releaseDir = join(outputRoot, `${manifest.name}-${manifest.version}`);
 
+  // `IC6.4`: read the payload from the commit, write the commit's bytes, and record how far the checkout had drifted from it. Divergence is
+  // reported, not silently repaired: a working tree that differs from the commit is exactly the state this identity must not depend on.
+  const blobs = committedBlobs(files);
+  const divergent = [];
+
   rmSync(releaseDir, { recursive: true, force: true });
   mkdirSync(releaseDir, { recursive: true });
   for (const path of files) {
+    const bytes = blobs.get(path);
     mkdirSync(dirname(join(releaseDir, path)), { recursive: true });
-    copyFileSync(resolve(ROOT, path), join(releaseDir, path));
+    writeFileSync(join(releaseDir, path), bytes);
+    try {
+      if (!readFileSync(resolve(ROOT, path)).equals(bytes)) divergent.push(path);
+    } catch {
+      divergent.push(path);
+    }
   }
   writeNotice(join(releaseDir, "NOTICE.md"));
 
@@ -338,7 +393,7 @@ export function packageRelease(options = {}) {
     `${entries.map(([path, hash]) => `${hash}  ${path}`).join("\n")}\n`,
     "utf8",
   );
-  const facts = releaseFacts(shipped, digest, identityKind);
+  const facts = releaseFacts(shipped, digest, identityKind, divergent.length);
   const factsBytes = `${JSON.stringify(facts, null, 2)}\n`;
   writeFileSync(join(releaseDir, "RELEASE.json"), factsBytes, "utf8");
   // The metadata identity is the digest of the shipped `RELEASE.json` bytes: an adopter recomputes it from the file they received.

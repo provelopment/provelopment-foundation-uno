@@ -415,3 +415,15 @@ jobs:
         shell: bash
         env:
           CI: '1'
+          # `IC6.4`: each host publishes what it actually packaged, so two hosts running one commit are compared path by path rather than by
+          # assertion. The file is written outside the repository and uploaded as a short-retention artifact.
+          UNO_IDENTITY_OUT: ${{ runner.temp }}/uno-identity/distribution-identity.json
+
+      - name: Publish this host's distribution identity
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: distribution-identity-${{ matrix.os }}
+          path: ${{ runner.temp }}/uno-identity/distribution-identity.json
+          retention-days: 3
+          if-no-files-found: warn
