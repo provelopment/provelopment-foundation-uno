@@ -22,6 +22,8 @@ import { createHash } from "node:crypto";
 import { lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
+import { REVIEWED_RUNTIME_ATTRIBUTION } from "./uno-runtime-attribution.mjs";
+
 const ROOT = process.cwd();
 
 /** The directories and files an installation needs, in a fixed order. */
@@ -249,46 +251,134 @@ function lockedRuntimeVersions() {
 }
 
 /**
- * The production runtime dependencies and their attribution, from locked inputs.
+ * The locked content digest of every release in the committed lockfile's `packages:` section.
  *
- * The version is the lockfile's. The licence is read from the installed copy **only when that copy's version is the locked version**, which makes it a
- * fact about this candidate rather than about the folder. Anything else is refused: the notice may not state a right nobody verified, and it may not
- * quietly drop one either.
+ * WHY THE SECTION IS TRACKED EXPLICITLY. A lockfile v9 lists `packages:` — one entry per resolved release, carrying `resolution.integrity` — and then
+ * `snapshots:` for peer-resolved variants, which carry no digest. A scan of the whole file would eventually meet a snapshot entry for the same
+ * `name@version` and find nothing, so the section is entered at `packages:` and left at the next top-level key.
  */
-function runtimeDependencies() {
-  const manifest = JSON.parse(committedBytes("package.json").toString("utf8"));
-  const locked = lockedRuntimeVersions();
-  const notices = [];
-  const unverified = [];
-  for (const name of Object.keys(manifest.dependencies ?? {}).sort()) {
-    const lockedVersion = locked.get(name);
-    let installed = null;
-    try {
-      installed = JSON.parse(readFileSync(resolve(ROOT, "node_modules", name, "package.json"), "utf8"));
-    } catch {
-      installed = null;
-    }
-    const installedVersion = installed === null ? null : String(installed.version ?? "");
-    if (lockedVersion === undefined || installed === null || installedVersion !== lockedVersion) {
-      notices.push({ name, version: lockedVersion ?? "UNVERIFIED", licence: "UNVERIFIED" });
-      unverified.push(`${name} (locked ${lockedVersion ?? "absent"}, installed ${installedVersion ?? "absent"})`);
+function lockedIntegrities() {
+  const lines = committedBytes("pnpm-lock.yaml").toString("utf8").split("\n");
+  const digests = new Map();
+  let inPackages = false;
+  let pending = null;
+  for (const line of lines) {
+    if (/^packages:\s*$/u.test(line)) {
+      inPackages = true;
       continue;
     }
-    notices.push({ name, version: lockedVersion, licence: String(installed.license ?? "UNSPECIFIED") });
+    if (inPackages && /^\S/u.test(line)) {
+      inPackages = false;
+      pending = null;
+      continue;
+    }
+    if (!inPackages) continue;
+    const header = /^ {2}'?([^'\s]+)'?:$/u.exec(line);
+    if (header !== null) {
+      pending = header[1];
+      continue;
+    }
+    const integrity = /^\s{4}resolution: \{integrity: (sha\d+-[^}\s]+)\}$/u.exec(line);
+    if (integrity !== null && pending !== null) {
+      digests.set(pending, integrity[1]);
+      pending = null;
+    }
   }
-  return { manifest, notices, unverified };
+  return digests;
 }
 
-/** Write the attribution notice the distribution must carry. */
-function writeNotice(target) {
-  const { manifest, notices, unverified } = runtimeDependencies();
-  // Fail closed: a notice that cannot state a verified right is not a notice. Packaging from an install that disagrees with the lockfile is refused
-  // rather than shipped with an `UNVERIFIED` row, because the adopter would have no way to tell the difference.
-  if (unverified.length > 0) {
+/**
+ * Decide whether a release may publish its attribution, as one pure answer (`R2`).
+ *
+ * WHY A PURE FUNCTION. Every refusal this rule makes has to be provable: a manifest dependency nobody reviewed, a locked version or lockfile digest that
+ * disagrees with the reviewed record, a reviewed row that is no longer declared, or an installed copy whose own name, version or licence string is not
+ * the reviewed fact. Keeping the decision here — given the manifest, the locked facts, the installed facts and the reviewed map — lets the gate drive
+ * every one of those inputs directly, including the ones a test cannot produce by editing a checkout.
+ */
+export function verifyRuntimeAttribution({ declared, versions, integrities, installedOf, reviewed }) {
+  const rows = [];
+  const refusals = [];
+
+  for (const name of declared) {
+    const lockedVersion = versions.get(name);
+    const lockedIntegrity = lockedVersion === undefined ? undefined : integrities.get(`${name}@${lockedVersion}`);
+    const expected = reviewed[name];
+
+    if (expected === undefined) {
+      refusals.push(`${name} (no reviewed attribution)`);
+      continue;
+    }
+    if (lockedVersion === undefined || expected.version !== lockedVersion) {
+      refusals.push(`${name} (reviewed ${expected.version}, locked ${lockedVersion ?? "absent"})`);
+      continue;
+    }
+    if (lockedIntegrity === undefined || expected.integrity !== lockedIntegrity) {
+      refusals.push(`${name}@${lockedVersion} (lockfile integrity disagrees with the reviewed attribution)`);
+      continue;
+    }
+
+    const installed = installedOf(name);
+    if (installed === null || installed.name !== name || installed.version !== lockedVersion) {
+      refusals.push(`${name} (installed ${installed === null ? "absent" : `${String(installed.name)}@${String(installed.version)}`} is not the locked release)`);
+      continue;
+    }
+    if (typeof installed.license !== "string" || installed.license.trim() === "" || installed.license !== expected.license) {
+      refusals.push(`${name}@${lockedVersion} (installed licence ${JSON.stringify(installed.license)} is not the reviewed ${JSON.stringify(expected.license)})`);
+      continue;
+    }
+
+    rows.push({ name, version: lockedVersion, license: expected.license });
+  }
+
+  // A reviewed row whose package left the manifest is a stale fact, not an extra sentence: the next release must be reviewed again rather than quietly
+  // carrying an attribution for something it no longer ships.
+  for (const name of Object.keys(reviewed)) {
+    if (!declared.includes(name)) refusals.push(`${name} (reviewed attribution is no longer a declared dependency)`);
+  }
+
+  return refusals.length === 0 ? { ok: true, rows } : { ok: false, refusals };
+}
+
+/**
+ * The reviewed attribution of every direct runtime dependency, or a named refusal (`R2`).
+ *
+ * THE THREE QUESTIONS, AND WHY ALL THREE ARE ASKED. A version is a fact about the commit (the locked version and the lockfile's digest for those bytes);
+ * an attribution is a fact that was **reviewed** (the committed map); and the installed copy is the thing the packager can actually inspect. A notice is
+ * publishable only when all three agree. Nothing is repaired, defaulted or left `UNSPECIFIED`.
+ */
+function reviewedRuntimeAttribution() {
+  const manifest = JSON.parse(committedBytes("package.json").toString("utf8"));
+  const versions = lockedRuntimeVersions();
+  const integrities = lockedIntegrities();
+  const verified = verifyRuntimeAttribution({
+    declared: Object.keys(manifest.dependencies ?? {}).sort(),
+    versions,
+    integrities,
+    reviewed: REVIEWED_RUNTIME_ATTRIBUTION,
+    installedOf: (name) => {
+      try {
+        return JSON.parse(readFileSync(resolve(ROOT, "node_modules", name, "package.json"), "utf8"));
+      } catch {
+        return null;
+      }
+    },
+  });
+  if (!verified.ok) {
     throw new Error(
-      `package-release: the runtime attribution cannot be verified from the committed lockfile: ${unverified.join("; ")}. Run a clean install of this commit and package again.`,
+      `package-release: unverified runtime attribution: ${verified.refusals.join("; ")}. Review the committed attribution map against the lockfile and a clean install of this commit.`,
     );
   }
+  return { manifest, rows: verified.rows };
+}
+
+/**
+ * Render the attribution notice the distribution must carry, from reviewed facts only (`R2`).
+ *
+ * WHY THIS IS A PURE RENDERER. The packager used to write the payload first and call `writeNotice`, which could then throw — leaving a half-built
+ * release, and in the worst case a removed directory, behind a refusal. Rendering the notice from `reviewedRuntimeAttribution()` **before** anything is
+ * removed or written makes the refusal side-effect free: the pre-existing release, archive, sums and expected identity are exactly as they were.
+ */
+function noticeText(manifest, rows) {
   const lines = [
     "# Foundation Uno — attribution notice",
     "",
@@ -307,9 +397,13 @@ function writeNotice(target) {
     "",
     "## Runtime dependencies",
     "",
+    "Each row is the exact release the committed lockfile resolves and pins by content digest, and the licence that release states.",
+    "A dependency whose locked version, lockfile integrity or own licence disagrees with the reviewed attribution is refused at packaging time",
+    "rather than described here.",
+    "",
     "| Package | Version | Licence |",
     "| --- | --- | --- |",
-    ...notices.map((entry) => `| \`${entry.name}\` | \`${entry.version}\` | ${entry.licence} |`),
+    ...rows.map((entry) => `| \`${entry.name}\` | \`${entry.version}\` | ${entry.license} |`),
     "",
     "## Operator documentation",
     "",
@@ -342,7 +436,7 @@ function writeNotice(target) {
     "is synthetic starter text written for this distribution, and every image an installation serves must be owned by the operator.",
     "",
   ];
-  writeFileSync(target, `${lines.join("\n")}\n`, "utf8");
+  return `${lines.join("\n")}\n`;
 }
 
 /** The version, commit and digest facts an operator records and re-verifies. */
@@ -372,7 +466,7 @@ function releaseFacts(files, digest, identityKind) {
     notes: [
       "`payload` is `commit`: these bytes are the committed blobs, not the checkout's working-tree bytes, so the same commit has one payload digest on every host whatever its line-ending configuration.",
       "Everything in this record is a function of the commit alone. A host that checked the same commit out with different line endings packages the same bytes and states the same facts; how far its checkout had drifted is a host diagnostic and is reported outside this payload.",
-      "The runtime attribution in NOTICE.md takes each version from the committed lockfile and each licence from the installed copy only when that copy's version is the locked one, so a notice cannot describe a dependency the candidate does not pin.",
+      "The runtime attribution in NOTICE.md is the committed, reviewed attribution map for this candidate: each row's version and lockfile content digest are the committed lockfile's, and each licence is the exact release's own reviewed fact. A dependency whose locked facts or installed licence disagree with that map refuses packaging rather than publishing a claim nobody verified.",
       "MANIFEST.sha256 plus this digest make the release self-consistent: the files are the files it describes.",
       "They do not authenticate it. Compare SHA256SUMS (or the archive checksum) with the value the publisher gave you by another channel.",
       `Verify from the directory that holds this release: node ./${manifest.name}-${manifest.version}/scripts/install-release.mjs verify ./${manifest.name}-${manifest.version}`,
@@ -439,9 +533,13 @@ export function packageRelease(options = {}) {
       `package-release: ${missing.length} committed files under a declared input were not collected: ${missing.slice(0, 3).join(", ")}`,
     );
   }
-  const manifest = JSON.parse(readFileSync(resolve(ROOT, "package.json"), "utf8"));
+  // `R2`: the reviewed attribution is settled **before** the output directory is touched. Its refusal is therefore side-effect free — an existing
+  // release, archive, `SHA256SUMS` and `EXPECTED.sha256` are left exactly as they were — and the notice is rendered from reviewed facts rather than from
+  // whatever string an installed copy happens to carry. The release name is derived from the committed manifest for the same reason.
+  const attribution = reviewedRuntimeAttribution();
+  const manifest = attribution.manifest;
+  const notice = noticeText(manifest, attribution.rows);
   const releaseDir = join(outputRoot, `${manifest.name}-${manifest.version}`);
-
   // `IC6.4`: read the payload from the commit, write the commit's bytes, and record how far the checkout had drifted from it. Divergence is
   // reported, not silently repaired: a working tree that differs from the commit is exactly the state this identity must not depend on.
   const blobs = committedBlobs(files);
@@ -459,7 +557,7 @@ export function packageRelease(options = {}) {
       divergent.push(path);
     }
   }
-  writeNotice(join(releaseDir, "NOTICE.md"));
+  writeFileSync(join(releaseDir, "NOTICE.md"), notice, "utf8");
 
   // Digests cover the release exactly as an adopter receives it, including the notice generated here.
   const shipped = [...files, "NOTICE.md"].sort();
