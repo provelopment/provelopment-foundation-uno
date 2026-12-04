@@ -1970,7 +1970,8 @@ test("installRelease refuses a damaged installation before it runs anything", (t
     },
     {
       name: "an active generation that can no longer start",
-      damage: (fixture) => rmSync(join(fixture.predecessorA, "node_modules/next/dist/bin/next")),
+      // The *active* generation, not the recorded predecessor: preparation inspects what the record names.
+      damage: (fixture) => rmSync(join(fixture.currentB, "node_modules/next/dist/bin/next")),
       reason: "installation:active-ineligible",
     },
     {
