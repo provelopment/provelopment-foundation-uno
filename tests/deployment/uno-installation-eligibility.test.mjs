@@ -2181,3 +2181,208 @@ test("rollback refuses a predecessor that is the generation already serving", (t
   assert.deepEqual(snapshotActivationState(fixture.root), before, "nothing was repointed");
 });
 
+// ===========================================================================
+// `R4` — the consumer matrix.
+//
+// The damaged-completion table above drives `inspectCompletedGeneration` only: it proves the diagnosis, not what any consumer does with it. Here each case
+// is built as an **otherwise valid, serving** installation with the real writers (`writeCompletion`, `writeRecord`, `writeLauncher`,
+// `activatePreparedGeneration`), exactly one property is damaged, and every consumer that acts on the answer is driven against it: the shared active
+// resolver, `status`, the installed launcher, upgrade preparation (`installRelease`) and rollback (`rollbackRelease`). A consumer that cannot observe a row
+// is recorded as N/A with the reason, never as a pass.
+// ===========================================================================
+
+/** Rewrite one completion record in place, so the damage is the only change. */
+function mutateCompletion(generationPath, change) {
+  const file = join(generationPath, ".uno-complete");
+  const record = JSON.parse(readFileSync(file, "utf8"));
+  change(record);
+  writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`, "utf8");
+}
+
+/** Point the installation record at a generation's new path, so the record and the directory agree about where it is. */
+function repointRecord(root, from, to) {
+  const file = join(root, "installation.json");
+  const record = JSON.parse(readFileSync(file, "utf8"));
+  if (record.active === from) record.active = to;
+  if (record.previous === from) record.previous = to;
+  writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`, "utf8");
+}
+
+
+test("R4 every damaged completion is refused by every consumer that acts on it", (t) => {
+  const outputRoot = mkdtempSync(join(tmpdir(), "uno-r4-payload-"));
+  t.after(() => rmSync(outputRoot, { recursive: true, force: true }));
+
+  let packaged;
+  try {
+    packaged = packageRelease({ outputRoot, requireClean: true });
+  } catch (error) {
+    t.skip(`a candidate payload requires a committed tree (${String(error.message).slice(0, 90)})`);
+    return;
+  }
+
+  const shim = installPnpmShim(t);
+  const rows = [
+    {
+      name: "a completion whose directory name belongs to another generation",
+      damage: (fixture) => {
+        const renamed = join(fixture.root, "releases", `uno-renamed-${ID_B}`);
+        renameSync(fixture.currentB, renamed);
+        repointRecord(fixture.root, fixture.currentB, renamed);
+      },
+      resolver: { reason: "completion:identity-mismatch", detail: "generationId" },
+      status: "status:active-incomplete",
+      install: "installation:active-ineligible",
+    },
+    {
+      name: "a completion with a duplicated ownership entry",
+      damage: (fixture) =>
+        mutateCompletion(fixture.currentB, (record) => {
+          record.zones = [...record.zones.slice(0, -1), { ...record.zones[0] }];
+        }),
+      resolver: { reason: "completion:zone-duplicate" },
+      status: "status:active-incomplete",
+      install: "installation:active-ineligible",
+    },
+    {
+      name: "a completion that omits an ownership entry",
+      damage: (fixture) =>
+        mutateCompletion(fixture.currentB, (record) => {
+          record.zones = record.zones.slice(0, -1);
+        }),
+      resolver: { reason: "completion:zone-missing" },
+      status: "status:active-incomplete",
+      install: "installation:active-ineligible",
+    },
+    {
+      name: "a completion with an impossible timestamp",
+      damage: (fixture) =>
+        mutateCompletion(fixture.currentB, (record) => {
+          record.completedAt = "not a time";
+        }),
+      resolver: { reason: "completion:timestamp-invalid", detail: "completedAt" },
+      status: "status:active-incomplete",
+      install: "installation:active-ineligible",
+    },
+  ];
+  rows.push(
+    {
+      name: "a generation whose build identifier is blank",
+      damage: (fixture) => writeFileSync(join(fixture.currentB, ".next/BUILD_ID"), "   \n"),
+      resolver: { reason: "completion:runtime-invalid", detail: ".next/BUILD_ID" },
+      status: "status:active-incomplete",
+      install: "installation:active-ineligible",
+    },
+    {
+      name: "a generation whose Next package is not Next",
+      damage: (fixture) => writeFileSync(join(fixture.currentB, "node_modules/next/package.json"), JSON.stringify({ name: "not-next" })),
+      resolver: { reason: "completion:runtime-invalid", detail: "node_modules/next/package.json" },
+      status: "status:active-incomplete",
+      install: "installation:active-ineligible",
+    },
+    {
+      name: "a generation whose runtime file is a link outside the generation",
+      damage: (fixture) => {
+        const outside = mkdtempSync(join(tmpdir(), "uno-r4-outside-"));
+        t.after(() => rmSync(outside, { recursive: true, force: true }));
+        const target = join(outside, "package.json");
+        writeFileSync(target, JSON.stringify({ name: "next" }));
+        const runtime = join(fixture.currentB, "node_modules/next/package.json");
+        rmSync(runtime);
+        return tryLink(t, target, runtime, "file") ? null : "this platform refused to create the escaping runtime link (capability)";
+      },
+      resolver: { reason: "completion:runtime-unconfined", detail: "node_modules/next/package.json" },
+      status: "status:active-incomplete",
+      install: "installation:active-ineligible",
+    },
+    {
+      name: "an installation record that is gone",
+      damage: (fixture) => rmSync(fixture.installationRecordPath),
+      resolver: { reason: "installation:record-absent" },
+      status: "status:record-missing",
+      install: "installation:record-absent-but-completed",
+      rollback: /^rollback:/u,
+    },
+    {
+      name: "an installation record that is malformed",
+      damage: (fixture) => writeFileSync(fixture.installationRecordPath, "{ not json"),
+      resolver: { reason: "installation:record-malformed" },
+      status: "status:record-missing",
+      install: "installation:record-malformed",
+      rollback: /^rollback:/u,
+    },
+  );
+  const matrix = [];
+  for (const row of rows) {
+    const fixture = predecessorFixture(t);
+    const notApplicable = row.damage(fixture) ?? null;
+    const cells = { resolver: "N/A", status: "N/A", launcher: "N/A", upgrade: "N/A", rollback: "N/A" };
+
+    if (notApplicable !== null) {
+      // A capability skip is named in the matrix; the row is not counted as exercised.
+      cells.resolver = "capability";
+      matrix.push([row.name, cells, notApplicable]);
+      continue;
+    }
+
+    // 1. The active resolver — the diagnosis every other consumer derives from.
+    const resolved = inspectActiveInstallation(fixture.root);
+    assert.equal(resolved.ok, false, `${row.name}: the resolver accepted the damage`);
+    assert.equal(resolved.reason, row.resolver.reason, `${row.name}: resolver reason`);
+    if (row.resolver.detail !== undefined) assert.equal(resolved.detail, row.resolver.detail, `${row.name}: resolver detail`);
+    cells.resolver = `${resolved.reason}${resolved.detail === undefined ? "" : `/${resolved.detail}`}`;
+
+    // 2. `status` — the operator vocabulary, not a second diagnosis.
+    const status = statusDirectory(fixture.root);
+    assert.equal(status.ok, false, `${row.name}: status reported a damaged installation as healthy`);
+    assert.equal(status.reason, row.status, `${row.name}: status vocabulary`);
+    cells.status = status.reason;
+
+    // 3. The installed launcher — a real child process, a parsed refusal and no startup.
+    const launched = invokeLauncher(fixture.root, fixture.sentinel);
+    assert.equal(launched.status, 1, `${row.name}: the launcher exited successfully`);
+    const refusal = refusalOf(launched);
+    assert.equal(refusal.reason, row.resolver.reason, `${row.name}: launcher refusal`);
+    if (row.resolver.detail !== undefined) assert.equal(refusal.detail, row.resolver.detail, `${row.name}: launcher detail`);
+    assert.equal(existsSync(fixture.sentinel), false, `${row.name}: a child was started`);
+    cells.launcher = refusal.reason;
+
+    // 4. Upgrade preparation — refused before any dependency work, with the installation byte-identical.
+    const before = inventoryOf(fixture.root);
+    const upgrade = installRelease({ releaseDir: packaged.releaseDir, target: fixture.root });
+    assert.equal(upgrade.ok, false, `${row.name}: upgrade accepted a damaged installation`);
+    if (typeof row.install === "string") assert.equal(upgrade.reason, row.install, `${row.name}: upgrade refusal`);
+    else assert.match(String(upgrade.reason), row.install, `${row.name}: upgrade refusal family`);
+    assert.deepEqual(shim.invocations(), [], `${row.name}: preparation ran the package manager`);
+    assert.deepEqual(inventoryOf(fixture.root), before, `${row.name}: upgrade changed the installation`);
+    cells.upgrade = String(upgrade.reason);
+
+    // 5. Rollback — refused rather than "restoring" over damage, and nothing repointed. Its outward vocabulary is either the underlying diagnosis
+    //    (a refusal propagated by name) or a `rollback:` reason; both are recorded in the matrix rather than assumed.
+    const beforeRollback = inventoryOf(fixture.root);
+    const rollback = rollbackRelease({ target: fixture.root });
+    assert.equal(rollback.ok, false, `${row.name}: rollback accepted a damaged installation`);
+    assert.ok(
+      String(rollback.reason) === row.resolver.reason || /^rollback:/u.test(String(rollback.reason)),
+      `${row.name}: rollback refusal vocabulary (${String(rollback.reason)})`,
+    );
+    assert.deepEqual(inventoryOf(fixture.root), beforeRollback, `${row.name}: rollback changed the installation`);
+    cells.rollback = String(rollback.reason);
+
+    matrix.push([row.name, cells, null]);
+  }
+  // The matrix, not a count: every row's five cells are named, so an N/A or a capability skip cannot hide in a total.
+  for (const [name, cells, note] of matrix) {
+    t.diagnostic(
+      `R4 ${name} :: resolver=${cells.resolver} status=${cells.status} launcher=${cells.launcher} upgrade=${cells.upgrade} rollback=${cells.rollback}${note === null ? "" : ` (${note})`}`,
+    );
+  }
+  const exercised = matrix.filter(([, , note]) => note === null);
+  assert.ok(exercised.length >= rows.length - 1, `at least ${rows.length - 1} of ${rows.length} rows were exercised on this host`);
+  assert.ok(
+    exercised.every(([, cells]) => Object.values(cells).every((cell) => cell !== "N/A")),
+    "every exercised row reached all five consumers",
+  );
+});
+
+
