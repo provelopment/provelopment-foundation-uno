@@ -21,6 +21,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { hashList, packageRelease } from "./package-release.mjs";
 import { REVIEWED_RUNTIME_ATTRIBUTION } from "./uno-runtime-attribution.mjs";
 import {
+  IDENTITY_FIELDS,
   PREPARING_FILE,
   RELEASE_COMPLETION_FILE,
   generationDirectoryName,
@@ -178,6 +179,123 @@ function writeRecordingShim(directory, log) {
     chmodSync(wrapper, 0o755);
   }
   return log;
+}
+
+/**
+ * `R6` — the rendered geometry of the **installed adopter**, measured on the process the shipped launcher started.
+ *
+ * WHY THIS IS NOT F5'S MEASUREMENT. F5 restarts its own presentation fixture and measures that; U06 compared the adopter's on-disk `wide` declaration. Both
+ * can pass while the installed installation serves a different composition, so this drives the installed launcher's own session: it records which
+ * generation is active and its six identity fields, proves the launcher-owned process is the one serving, then submits the **rendered** preference forms in
+ * one browser context, reading the exchange from the response the browser actually made and the geometry from the document the `303` landed on.
+ */
+async function checkInstalledAdopterGeometry(report, served, target, activeGeneration, marker) {
+  const { chromium } = await import("playwright");
+  const notes = [];
+  const note = (name, condition, detail) => notes.push({ name, ok: condition === true, detail: detail ?? "" });
+  const record = installedRecord(target);
+  const identity = Object.fromEntries(IDENTITY_FIELDS.map((field) => [field, String(record[field] ?? "")]));
+  const path = "/en-001/about";
+  const base = `http://${HOST}:${served.port}`;
+  const address = `${base}${path}`;
+
+  note("R6 the active record is the generation this scenario names", resolve(String(record.active ?? "")) === resolve(activeGeneration), String(record.active));
+  note(
+    "R6 the active record carries all six identity fields",
+    IDENTITY_FIELDS.every((field) => typeof identity[field] === "string" && identity[field].length > 0),
+    JSON.stringify(identity),
+  );
+  note("R6 the launcher-owned process is live", served.pid !== null && processAlive(Number(served.pid)), String(served.pid));
+  note(
+    "R6 the installation declares the host it answers on",
+    served.base.host.length > 0 && served.base.canonical.startsWith("https://"),
+    `${served.base.host} ${served.base.canonical}`,
+  );
+
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: "light" });
+    const page = await context.newPage();
+    const measure = () =>
+      page.evaluate(() => {
+        const main = document.querySelector("main#main");
+        const column = document.querySelector("main#main > *");
+        return {
+          origin: location.origin,
+          path: location.pathname,
+          lang: document.documentElement.lang,
+          layout: document.documentElement.getAttribute("data-layout"),
+          frame: document.querySelector(".uno-frame")?.getAttribute("data-layout") ?? null,
+          canonical: document.querySelector('link[rel="canonical"]')?.getAttribute("href") ?? "",
+          h1: [...document.querySelectorAll("h1")].map((node) => (node.textContent ?? "").trim()),
+          text: document.body.textContent ?? "",
+          main: main === null ? 0 : Math.round(main.getBoundingClientRect().width),
+          column: column === null ? 0 : Math.round(column.getBoundingClientRect().width),
+        };
+      });
+
+    await page.goto(address, { waitUntil: "load" });
+    const wide = await measure();
+    note("R6 the installed adopter serves the nested Page from its own host", wide.origin === base, wide.origin);
+    note("R6 the served document carries the adopter's own edit", wide.text.includes(marker), marker);
+    note("R6 the served canonical is the adopter's declared canonical", wide.canonical === `${served.base.canonical}${path}`, wide.canonical);
+    note("R6 the installed Site declares the wide shell", wide.frame === "wide", String(wide.frame));
+    note("R6 the visitor has stated no layout override yet", wide.layout === null, String(wide.layout));
+    note("R6 the wide shell paints a reading column", wide.column > 0 && wide.main > 0, `${wide.main}/${wide.column}`);
+    const prefer = async (value) => {
+      const action = `/uno-layout/${value}${path}`;
+      const button = page.locator(`form[action="${action}"] button`).first();
+      if ((await button.count()) === 0) return { action, status: null, location: null };
+      const response = page.waitForResponse(
+        (candidate) => candidate.request().method() === "POST" && new URL(candidate.url()).pathname === action,
+        { timeout: 20000 },
+      );
+      await button.click();
+      const posted = await response.catch(() => null);
+      await page.waitForLoadState("load").catch(() => undefined);
+      return { action, status: posted === null ? null : posted.status(), location: posted === null ? null : posted.headers().location ?? null };
+    };
+    const identityStable = (state) =>
+      state.origin === base &&
+      state.path === path &&
+      state.lang === wide.lang &&
+      state.canonical === wide.canonical &&
+      JSON.stringify(state.h1) === JSON.stringify(wide.h1);
+
+    // Narrow → wide in one context, each from the control the installed Page renders, with the exchange read from the response the browser made.
+    const narrowAction = await prefer("narrow");
+    const narrow = await measure();
+    note("R6 the installed Page renders its own narrow control", narrowAction.status === 303, JSON.stringify(narrowAction));
+    note("R6 the narrow submission answers the exact Page path", narrowAction.location === path, String(narrowAction.location));
+    note("R6 the narrow layout is applied to the installed document", narrow.layout === "narrow", String(narrow.layout));
+    note("R6 the installed reading column really narrows", narrow.column < wide.column - 20, `wide ${wide.column}px, narrow ${narrow.column}px`);
+    note("R6 the narrow document keeps origin, Page, locale, canonical and heading", identityStable(narrow), JSON.stringify(narrow).slice(0, 200));
+
+    const wideAction = await prefer("wide");
+    const restored = await measure();
+    note("R6 the wide submission answers 303", wideAction.status === 303, String(wideAction.status));
+    note("R6 the wide submission redirects to this Page", wideAction.location === path, String(wideAction.location));
+    note("R6 the wide layout is restored", restored.layout === "wide", String(restored.layout));
+    note("R6 the installed column is restored within two CSS pixels", Math.abs(restored.column - wide.column) <= 2, `was ${wide.column}px, now ${restored.column}px`);
+    note("R6 the restored document keeps origin, Page, locale, canonical and heading", identityStable(restored), JSON.stringify(restored).slice(0, 200));
+
+    // Continued use on the installed installation: a control the document renders still works, from the keyboard.
+    const link = page.locator("main#main a[href]").first();
+    const href = (await link.count()) > 0 ? await link.getAttribute("href") : null;
+    note("R6 the installed Page offers a control after the cycles", href !== null, String(href));
+    if (href !== null) {
+      await link.focus();
+      await page.keyboard.press("Enter");
+      await page.waitForLoadState("load").catch(() => undefined);
+      await page.waitForTimeout(150);
+      note("R6 that control works on the installed installation", page.url().startsWith(base), page.url());
+    }
+    await context.close();
+  } finally {
+    await browser.close().catch(() => undefined);
+  }
+
+  for (const entry of notes) report.check(`U06_INSTALLED ${entry.name}`, entry.ok, entry.detail);
 }
 
 /** The acknowledgement lines a shim has written so far. */
@@ -481,7 +599,7 @@ async function startInstalled(target) {
     if (Date.now() - started > READY_TIMEOUT_MS) throw new Error(`installed release did not start: ${output.slice(-2000)}`);
     try {
       const response = await fetch(`http://${HOST}:${port}/`, { redirect: "manual", signal: AbortSignal.timeout(10_000) });
-      if (response.status === 200) return { port, base, stop };
+      if (response.status === 200) return { port, base, stop, pid: child.pid ?? null };
     } catch (error) {
       // Only "not listening yet" is retried. Anything else is a defect in this gate and must surface at once, not after two minutes.
       const code = typeof error === "object" && error !== null ? String(error.cause?.code ?? error.code ?? "") : "";
@@ -2895,6 +3013,8 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
         JSON.stringify({ locator: plateLocator, status: afterRemoval.status, bytes: afterRemoval.bytes.length }),
       );
     }
+    // `R6`: the geometry of this installed adopter, measured on the process the launcher in this session started — not on a separate fixture server.
+    await checkInstalledAdopterGeometry(report, servedB1, cleanA, activeB1, "Written on B1, before an interrupted attempt.");
   } finally {
     servedB1.stop();
   }
