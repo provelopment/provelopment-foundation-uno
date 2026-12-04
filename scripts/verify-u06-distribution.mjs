@@ -11,7 +11,7 @@
  */
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
@@ -1180,6 +1180,44 @@ function assertReleaseContents(report, releaseDir) {
     !existsSync(join(releaseDir, ".documents")),
     "no .documents/ in a distribution",
   );
+
+  // `IC5.6`: the payload inventory is fail-closed in both directions, and both are proved here rather than inferred from the packager's source.
+  {
+    // Positive: what was actually built carries no link, so no shipped byte is a claim about something outside the release.
+    const links = [];
+    const walkReleased = (directory) => {
+      for (const entry of readdirSync(directory, { withFileTypes: true })) {
+        const path = join(directory, entry.name);
+        if (entry.isSymbolicLink()) links.push(path);
+        else if (entry.isDirectory()) walkReleased(path);
+      }
+    };
+    walkReleased(releaseDir);
+    report.check("U06_RELEASE the built payload contains no link", links.length === 0, links.slice(0, 2).join(", "));
+
+    // Refusal: a link inside a packaged input is refused, not followed. Following it would copy an external tree into a candidate release.
+    const probe = join(resolve("docs"), "payload-link-probe");
+    const external = mkdtempSync(join(tmpdir(), "uno-payload-probe-"));
+    const output = mkdtempSync(join(tmpdir(), "uno-payload-output-"));
+    let refused = false;
+    try {
+      symlinkSync(external, probe, "junction");
+      try {
+        packageRelease({ outputRoot: output });
+      } catch (error) {
+        refused = /may not contain a link/u.test(String(error.message));
+      }
+    } finally {
+      rmSync(probe, { recursive: true, force: true });
+      rmSync(external, { recursive: true, force: true });
+      rmSync(output, { recursive: true, force: true });
+    }
+    report.check(
+      "U06_RELEASE a link inside a packaged input is refused instead of followed",
+      refused,
+      "docs/payload-link-probe",
+    );
+  }
 
   // `F1`: the Site's action and place declaration is a runtime input, so it must ship beside the other declarations.
   const actionConfig = join(releaseDir, "deployment/actions.config.json");

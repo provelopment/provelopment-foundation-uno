@@ -94,6 +94,13 @@ jobs:
         run: node --test tests/deployment/node26-security-floor.test.mjs
         shell: bash
 
+      # `IC5.6`: the focused installation suite is a blocking gate on both hosts. `pnpm test` selects `tests/unit` only, and this workflow lists
+      # its deployment suites explicitly, so without this step the 68 installation controls — preparation authority, reclamation, predecessor
+      # identity and precondition ordering — would never run in CI at all.
+      - name: Installation eligibility and mutation authority
+        run: node --test tests/deployment/uno-installation-eligibility.test.mjs
+        shell: bash
+
       # Blocking brand and copy gate (UNO-WO-015 / R01): exact visitor copy, retired-claim
       # refusals, SVG validity/sanitisation and header/favicon byte parity.
       - name: Brand and copy contract

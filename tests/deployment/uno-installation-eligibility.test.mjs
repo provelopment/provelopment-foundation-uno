@@ -117,11 +117,12 @@ test("comparison reports the first disagreeing field in a stable order", () => {
 // ---------------------------------------------------------------------------
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 
-import { activatePreparedGeneration, reclaimInterruptedGenerations, rollbackRelease, statusDirectory, writeCompletion, writeLauncher, writeRecord } from "../../scripts/install-release.mjs";
+import { activatePreparedGeneration, installRelease, reclaimInterruptedGenerations, rollbackRelease, statusDirectory, writeCompletion, writeLauncher, writeRecord } from "../../scripts/install-release.mjs";
+import { packageRelease } from "../../scripts/package-release.mjs";
 
 import { ADOPTER_PATHS, PREPARING_FILE, inspectActiveInstallation, inspectInstallTarget } from "../../scripts/uno-installation-eligibility.mjs";
 
@@ -193,13 +194,13 @@ test("publication carries the published generation's own identity, A then B then
   writeRecord(root, pathA, completionA, [], "fresh", null);
   assert.equal(published(completionA).generationId, ID_A);
 
-  writeRecord(root, pathB, completionB, [], "upgrade", pathA);
+  writeRecord(root, pathB, completionB, [], "upgrade", pathA, completionA);
   const upgraded = published(completionB);
   assert.equal(upgraded.generationId, ID_B);
   assert.equal(upgraded.active, pathB);
 
   // A rollback republishes the restored generation's identity, never the one it replaces.
-  writeRecord(root, pathA, completionA, [], "rollback", pathB);
+  writeRecord(root, pathA, completionA, [], "rollback", pathB, completionB);
   const restored = published(completionA);
   assert.equal(restored.generationId, ID_A);
   assert.equal(restored.previous, pathB, "the replaced generation is retained as the predecessor");
@@ -574,6 +575,7 @@ test("activation refuses a mismatched expected identity and changes nothing", (t
     preserved: [],
     mode: "upgrade",
     previous: fixture.generationPath,
+    previousIdentity: fixture.completion,
   });
 
   assert.equal(result.ok, false);
@@ -615,6 +617,7 @@ function rollbackFixture(t) {
     preserved: [],
     mode: "upgrade",
     previous: fixture.generationPath,
+    previousIdentity: fixture.completion,
   });
   assert.equal(activatedB.ok, true);
 
@@ -708,6 +711,7 @@ for (const [name, expectedSupportDigest] of invalidSupportDigests) {
       preserved: [],
       mode: "upgrade",
       previous: fixture.generationPath,
+    previousIdentity: fixture.completion,
       expectedSupportDigest,
     });
 
@@ -886,7 +890,9 @@ test("rollback refuses a damaged current installation instead of treating it as 
 });
 
 test("rollback orders equal timestamps by generation id, not by directory order", (t) => {
-  const fixture = rollbackFixture(t);
+  // A **fresh** installation: its record names no predecessor, so the deterministic fallback decides between the older generations. A fixture with a
+  // recorded predecessor would exercise the authoritative-predecessor rule instead, which is a different control (`IC5.6`).
+  const fixture = launcherFixture(t);
 
   // Two eligible candidates with identical completion timestamps. Their ids decide, so the result cannot depend on enumeration order.
   const low = preparedCandidate(fixture.root, "1".repeat(64), "2".repeat(64), "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee");
@@ -923,6 +929,7 @@ test("rollback orders equal timestamps by generation id, not by directory order"
     preserved: [],
     mode: "upgrade",
     previous: fixture.generationPath,
+    previousIdentity: fixture.completion,
   });
 
   assert.equal(result.ok, true);
@@ -1041,6 +1048,12 @@ test("an adopter edit changes sameness, never eligibility", (t) => {
 
   const after = inspectActiveInstallation(fixture.root);
 
+  // The operator's own bytes are theirs to change; they are not a statement about whether the generation can start.
+  assert.equal(before.ok, true);
+  assert.equal(after.ok, true);
+  assert.equal(inspectInstallTarget(fixture.root).previous, fixture.generationPath);
+});
+
 
 // ---------------------------------------------------------------------------
 // `7.2`/`2.4` — reclamation. Its whole safety story is that it deletes almost nothing: `abandonedGeneration` builds the shapes it must
@@ -1051,7 +1064,7 @@ test("reclamation removes a confined, non-active, unfinished generation whose ch
   const releasesRoot = join(root, "releases");
   const abandoned = abandonedGeneration(releasesRoot, { digest: DIGEST_B, id: ID_B });
 
-  const result = reclaimInterruptedGenerations(releasesRoot, null);
+  const result = reclaimInterruptedGenerations(root, null);
 
   assert.equal(result.ok, true);
   assert.deepEqual(result.reclaimed, [abandoned]);
@@ -1073,7 +1086,7 @@ test("reclamation keeps the active generation, a completed one, a disagreeing na
   const unreadable = abandonedGeneration(releasesRoot, { digest: "e".repeat(64), id: "eeeeeeee-bbbb-4ccc-8ddd-eeeeeeeeeeee" });
   writeFileSync(join(unreadable, PREPARING_FILE), "{ not json");
 
-  const result = reclaimInterruptedGenerations(releasesRoot, active);
+  const result = reclaimInterruptedGenerations(root, active);
 
   assert.equal(result.ok, true);
   assert.deepEqual(result.reclaimed, []);
@@ -1091,7 +1104,7 @@ test("reclamation refuses rather than deleting when a candidate is reached throu
   symlinkSync(outside, linked, "junction");
   writeFileSync(join(outside, PREPARING_FILE), JSON.stringify({ record: 1, generationId: ID_A }));
 
-  const result = reclaimInterruptedGenerations(releasesRoot, null);
+  const result = reclaimInterruptedGenerations(root, null);
 
   assert.equal(result.ok, false);
   assert.match(String(result.reason), /^install:reclaim-(candidate|unconfined)/u);
@@ -1099,9 +1112,546 @@ test("reclamation refuses rather than deleting when a candidate is reached throu
   assert.equal(existsSync(join(outside, PREPARING_FILE)), true);
 });
 
-  // The operator's own bytes are theirs to change; they are not a statement about whether the generation can start.
-  assert.equal(before.ok, true);
-  assert.equal(after.ok, true);
-  assert.equal(inspectInstallTarget(fixture.root).previous, fixture.generationPath);
+// ===========================================================================
+// `IC5.6` — preparation authority, reclamation authority, predecessor identity and precondition ordering.
+//
+// The controls above prove the rules that were already there. These prove the four defects the MCA confirmed against the source, and every one of
+// them is driven through a production operation: `inspectInstallTarget`, `reclaimInterruptedGenerations`, `rollbackRelease`, `writeRecord`,
+// `activatePreparedGeneration` and `installRelease`. Nothing here re-implements the rules it is checking.
+// ===========================================================================
+
+/** A byte-level snapshot of one tree: relative path, kind and content identity, in a stable order. */
+function inventoryOf(root) {
+  const entries = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
+      const path = join(dir, entry.name);
+      const rel = path.slice(root.length + 1).replaceAll("\\", "/");
+      if (entry.isSymbolicLink()) {
+        entries.push([rel, "link"]);
+        continue;
+      }
+      if (entry.isDirectory()) {
+        entries.push([rel, "dir"]);
+        walk(path);
+        continue;
+      }
+      entries.push([rel, "file", createHash("sha256").update(readFileSync(path)).digest("hex")]);
+    }
+  };
+  walk(root);
+  return entries;
+}
+
+/** The checkpoint the real installer writes, in the shape `inspectAbandonedPreparation` must be able to read. */
+function writeCheckpoint(path, overrides = {}) {
+  const checkpoint = {
+    record: 1,
+    generationId: ID_B,
+    name: FACTS.name,
+    version: FACTS.version,
+    commit: FACTS.commit,
+    digest: DIGEST_B,
+    mode: "upgrade",
+    startedAt: "2026-01-01T00:00:00.000Z",
+    ...overrides,
+  };
+  writeFileSync(join(path, PREPARING_FILE), `${JSON.stringify(checkpoint, null, 2)}\n`, "utf8");
+  return checkpoint;
+}
+
+/** The pre-`IC5.6` shape of the same fixture, for the backward-compatibility control: a promised path with no promised identity. */
+function predecessorFixture(t) {
+  const fixture = launcherFixture(t);
+  const candidateB = preparedCandidate(fixture.root, DIGEST_B, META_B, ID_B);
+  const activated = activatePreparedGeneration({
+    root: fixture.root,
+    releasePath: candidateB.path,
+    expectedSupportDigest: ELIGIBILITY_DIGEST,
+    expectedIdentity: {
+      generationId: ID_B,
+      name: FACTS.name,
+      version: FACTS.version,
+      commit: FACTS.commit,
+      digest: DIGEST_B,
+      metadataDigest: META_B,
+    },
+    preserved: [],
+    mode: "upgrade",
+    previous: fixture.generationPath,
+    previousIdentity: fixture.completion,
+  });
+  assert.equal(activated.ok, true, "the fixture publishes B over A");
+  assert.equal(activated.record.previousIdentity.generationId, ID_A, "the fixture promises A by identity");
+  return { ...fixture, predecessorA: fixture.generationPath, currentB: candidateB.path };
+}
+
+// ---------------------------------------------------------------------------
+// `IC5.6` rule 1 — absence must be *proved*, never inferred from an eligibility failure. Each case below used to return `fresh: true` because the
+// generation failed inspection, which is exactly how a damaged installation became an empty one.
+// ---------------------------------------------------------------------------
+test("preparation refuses every ambiguous target instead of calling it fresh", (t) => {
+  const external = () => {
+    const dir = mkdtempSync(join(tmpdir(), "uno-outside-"));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    return dir;
+  };
+
+  const cases = [
+    {
+      name: "a damaged completed generation",
+      build: (root) => {
+        const path = generationDirectory(root, DIGEST_B, ID_B);
+        writeFileSync(join(path, ".uno-complete"), "{ not json");
+      },
+      detail: "completion:record-malformed",
+    },
+    {
+      name: "a linked completion record",
+      build: (root) => {
+        const path = generationDirectory(root, DIGEST_B, ID_B);
+        // A junction: the unprivileged form of a link, so this control runs on every host instead of being skipped where a file symlink needs
+        // elevation. `lstat` sees a link either way, which is the fact the rule depends on.
+        symlinkSync(external(), join(path, ".uno-complete"), "junction");
+      },
+      detail: "completion:invalid-file",
+    },
+    {
+      name: "a completion that is a directory",
+      build: (root) => {
+        const path = generationDirectory(root, DIGEST_B, ID_B);
+        mkdirSync(join(path, ".uno-complete"), { recursive: true });
+      },
+      detail: "completion:invalid-file",
+    },
+    {
+      name: "a completion beside its checkpoint",
+      build: (root) => {
+        const path = generationDirectory(root, DIGEST_B, ID_B);
+        writeCheckpoint(path);
+        writeFileSync(join(path, ".uno-complete"), `${JSON.stringify({ record: 1 })}\n`);
+      },
+      detail: "checkpoint:completed",
+    },
+    {
+      name: "a checkpoint describing another generation",
+      build: (root) => {
+        const path = generationDirectory(root, DIGEST_B, ID_B);
+        writeCheckpoint(path, { generationId: "99999999-9999-4999-8999-999999999999" });
+      },
+      detail: "checkpoint:identity-mismatch",
+    },
+    {
+      name: "a directory that is neither preparing nor complete",
+      build: (root) => {
+        generationDirectory(root, DIGEST_B, ID_B);
+      },
+      detail: "checkpoint:absent",
+    },
+    {
+      name: "an entry this installer did not write",
+      build: (root) => {
+        writeFileSync(join(root, "operator-notes.txt"), "kept by hand\n");
+      },
+      detail: "operator-notes.txt",
+    },
+  ];
+
+  for (const item of cases) {
+    const root = temporaryInstallation(t);
+    item.build(root);
+
+    const result = inspectInstallTarget(root);
+
+    assert.equal(result.ok, false, `${item.name} is refused`);
+    assert.equal(result.reason, "installation:record-absent-but-occupied", `${item.name} names occupancy`);
+    assert.ok(String(result.detail).includes(item.detail), `${item.name}: ${JSON.stringify(result)}`);
+  }
 });
 
+// ---------------------------------------------------------------------------
+// `IC5.6` rule 2 — reclamation is not eligibility. The previous rule asked `readCompletion(candidate) !== null`, and that is `null` for a malformed
+// completion, a linked completion and a completion that is a directory — so "both present" and "damaged" were deletable. Every case below must
+// survive, and each one is a state the installer itself can leave behind or an operator can create.
+// ---------------------------------------------------------------------------
+test("reclamation preserves every state it cannot prove abandoned", (t) => {
+  const external = () => {
+    const dir = mkdtempSync(join(tmpdir(), "uno-outside-"));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    return dir;
+  };
+
+  const cases = [
+    {
+      name: "a malformed completion beside its checkpoint",
+      build: (path) => {
+        writeCheckpoint(path);
+        writeFileSync(join(path, ".uno-complete"), "{ not json");
+      },
+    },
+    {
+      name: "a linked completion beside its checkpoint",
+      build: (path) => {
+        writeCheckpoint(path);
+        symlinkSync(external(), join(path, ".uno-complete"), "junction");
+      },
+    },
+    {
+      name: "a completion directory beside its checkpoint",
+      build: (path) => {
+        writeCheckpoint(path);
+        mkdirSync(join(path, ".uno-complete"), { recursive: true });
+      },
+    },
+    {
+      name: "a completion record beside its checkpoint",
+      build: (path) => {
+        writeCheckpoint(path);
+        writeFileSync(join(path, ".uno-complete"), `${JSON.stringify({ record: 1 })}\n`);
+      },
+    },
+    {
+      name: "a checkpoint with no commit",
+      build: (path) => {
+        writeCheckpoint(path, { commit: undefined });
+      },
+    },
+    {
+      name: "a checkpoint with an impossible start time",
+      build: (path) => {
+        writeCheckpoint(path, { startedAt: "not a time" });
+      },
+    },
+    {
+      name: "a checkpoint naming another generation",
+      build: (path) => {
+        writeCheckpoint(path, { generationId: "99999999-9999-4999-8999-999999999999" });
+      },
+    },
+    {
+      name: "a checkpoint with an unknown mode",
+      build: (path) => {
+        writeCheckpoint(path, { mode: "repair" });
+      },
+    },
+    {
+      name: "a directory with no checkpoint at all",
+      build: () => {},
+    },
+  ];
+
+  for (const item of cases) {
+    const root = temporaryInstallation(t);
+    const path = generationDirectory(root, DIGEST_B, ID_B);
+    item.build(path);
+
+    const result = reclaimInterruptedGenerations(root, null);
+
+    assert.equal(result.ok, true, `${item.name}: reclamation refused outright`);
+    assert.deepEqual(result.reclaimed, [], `${item.name} was scheduled for deletion`);
+    assert.equal(existsSync(path), true, `${item.name} survived`);
+  }
+});
+
+test("reclamation preserves a file an operator left in the releases root", (t) => {
+  const root = temporaryInstallation(t);
+  const releasesRoot = join(root, "releases");
+  const note = join(releasesRoot, "operator-note.txt");
+  writeFileSync(note, "kept by hand\n");
+  const abandoned = abandonedGeneration(releasesRoot, { digest: DIGEST_B, id: ID_B });
+
+  const result = reclaimInterruptedGenerations(root, null);
+
+  assert.equal(result.ok, true);
+  // The proven-abandoned generation is still collected; the operator's own file is not this function's to delete.
+  assert.deepEqual(result.reclaimed, [abandoned]);
+  assert.equal(existsSync(note), true, "an unrelated file was deleted");
+});
+
+test("reclamation refuses when the installation or the releases root is a link", (t) => {
+  const parent = mkdtempSync(join(tmpdir(), "uno-reclaim-"));
+  t.after(() => rmSync(parent, { recursive: true, force: true }));
+
+  // The installation itself reached through a junction: every path below it would describe another tree.
+  const real = join(parent, "real");
+  mkdirSync(join(real, "releases"), { recursive: true });
+  const linkedRoot = join(parent, "linked-root");
+  symlinkSync(real, linkedRoot, "junction");
+  const rootLink = reclaimInterruptedGenerations(linkedRoot, null);
+  assert.equal(rootLink.ok, false);
+  assert.match(String(rootLink.reason), /^install:reclaim-root-link:/u);
+
+  // A junction where `releases/` belongs, with an otherwise perfectly reclaimable generation inside the target.
+  const installation = mkdtempSync(join(tmpdir(), "uno-reclaim-"));
+  t.after(() => rmSync(installation, { recursive: true, force: true }));
+  const elsewhere = mkdtempSync(join(tmpdir(), "uno-reclaim-"));
+  t.after(() => rmSync(elsewhere, { recursive: true, force: true }));
+  const abandoned = abandonedGeneration(elsewhere, { digest: DIGEST_B, id: ID_B });
+  symlinkSync(elsewhere, join(installation, "releases"), "junction");
+
+  const releasesLink = reclaimInterruptedGenerations(installation, null);
+  assert.equal(releasesLink.ok, false);
+  assert.match(String(releasesLink.reason), /^install:reclaim-releases-link:/u);
+  // Nothing was deleted through the link: the plan is abandoned before a single removal.
+  assert.equal(existsSync(abandoned), true);
+});
+
+// ---------------------------------------------------------------------------
+// `IC5.6` rule 3 — rollback authority. A populated installation with no pointer is not an empty one, and a recorded predecessor is a promise about
+// *which* generation, not merely about which path.
+// ---------------------------------------------------------------------------
+test("rollback refuses a populated installation whose record is gone instead of recovering it", (t) => {
+  const fixture = predecessorFixture(t);
+  rmSync(fixture.installationRecordPath);
+  const before = inventoryOf(fixture.root);
+
+  const result = rollbackRelease({ target: fixture.root });
+
+  assert.equal(result.ok, false, "a lost record is reported, not repaired");
+  assert.equal(result.reason, "rollback:record-absent-but-installed");
+  // Nothing was repointed and nothing was deleted: both generations are exactly as they were.
+  assert.deepEqual(inventoryOf(fixture.root), before);
+  assert.equal(existsSync(fixture.currentB), true);
+  assert.equal(existsSync(fixture.predecessorA), true);
+});
+
+test("rollback on a target that was never installed says there is nothing to restore", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "uno-empty-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+
+  const result = rollbackRelease({ target: root });
+
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "rollback:nothing-to-restore");
+});
+
+test("rollback restores the recorded predecessor and records the replaced generation's identity", (t) => {
+  const fixture = predecessorFixture(t);
+
+  const result = rollbackRelease({ target: fixture.root });
+
+  assert.equal(result.ok, true);
+  assert.equal(result.restored, fixture.predecessorA, "the promised predecessor, not merely the newest eligible one");
+
+  // The published record names the generation it replaced by path **and** identity.
+  const record = JSON.parse(readFileSync(fixture.installationRecordPath, "utf8"));
+  assert.equal(record.active, fixture.predecessorA);
+  assert.equal(record.previous, fixture.currentB);
+  assert.equal(record.previousIdentity.generationId, ID_B, "the replaced generation's identity is recorded");
+  assert.equal(record.previousIdentity.digest, DIGEST_B);
+  // And what is active is now the generation that was restored.
+  assert.equal(record.generationId, ID_A);
+});
+
+test("rollback refuses when the predecessor no longer states the recorded identity", (t) => {
+  const fixture = predecessorFixture(t);
+  const recordBefore = readFileSync(fixture.installationRecordPath);
+
+  // The generation at the promised path is still eligible, but it is no longer the generation the record promised.
+  const completionPath = join(fixture.predecessorA, ".uno-complete");
+  const completion = JSON.parse(readFileSync(completionPath, "utf8"));
+  completion.metadataDigest = "9".repeat(64);
+  writeFileSync(completionPath, `${JSON.stringify(completion, null, 2)}\n`);
+
+  const result = rollbackRelease({ target: fixture.root });
+
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "rollback:predecessor-mismatch");
+  // Never reinterpreted as "some other generation": the pointer and the record are untouched.
+  assert.ok(readFileSync(fixture.installationRecordPath).equals(recordBefore), "the active record is unchanged");
+  assert.equal(existsSync(fixture.currentB), true);
+});
+
+test("rollback refuses when the recorded predecessor can no longer start", (t) => {
+  const fixture = predecessorFixture(t);
+  const recordBefore = readFileSync(fixture.installationRecordPath);
+  rmSync(join(fixture.predecessorA, "node_modules/next/dist/bin/next"));
+
+  const result = rollbackRelease({ target: fixture.root });
+
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "rollback:predecessor-mismatch");
+  assert.ok(readFileSync(fixture.installationRecordPath).equals(recordBefore));
+});
+
+test("a record written before this contract is still readable, and its promised path is honoured when eligible", (t) => {
+  const fixture = predecessorFixture(t);
+
+  // The pre-`IC5.6` shape: a path, no identity. That is the documented backward-compatibility case.
+  const record = JSON.parse(readFileSync(fixture.installationRecordPath, "utf8"));
+  delete record.previousIdentity;
+  writeFileSync(fixture.installationRecordPath, `${JSON.stringify(record, null, 2)}\n`);
+
+  const result = rollbackRelease({ target: fixture.root });
+
+  assert.equal(result.ok, true, "a legacy record is not a damaged one");
+  assert.equal(result.restored, fixture.predecessorA);
+  // Publishing the rollback starts recording identities again.
+  const published = JSON.parse(readFileSync(fixture.installationRecordPath, "utf8"));
+  assert.equal(published.previousIdentity.generationId, ID_B);
+});
+
+test("a record that names an identity without a predecessor is refused when read", (t) => {
+  const fixture = predecessorFixture(t);
+  const record = JSON.parse(readFileSync(fixture.installationRecordPath, "utf8"));
+  record.previous = null;
+  writeFileSync(fixture.installationRecordPath, `${JSON.stringify(record, null, 2)}\n`);
+
+  const result = rollbackRelease({ target: fixture.root });
+
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "installation:record-invalid");
+  assert.equal(result.detail, "previousIdentity");
+});
+
+// ---------------------------------------------------------------------------
+// `IC5.6` rule 4 — the record contract itself. Publishing a predecessor is a promise about a path *and* a generation, so a writer that cannot state
+// the identity refuses instead of writing a record whose promise can never be checked.
+// ---------------------------------------------------------------------------
+test("the record writer refuses a predecessor it cannot identify", (t) => {
+  const root = temporaryInstallation(t);
+  const pathA = generationDirectory(root, DIGEST_A, ID_A);
+  const pathB = generationDirectory(root, DIGEST_B, ID_B);
+  const completionA = writeCompletion(pathA, FACTS, DIGEST_A, META_A, "fresh", [], ID_A);
+  const completionB = writeCompletion(pathB, FACTS, DIGEST_B, META_B, "upgrade", [], ID_B);
+  writeRecord(root, pathA, completionA, [], "fresh", null);
+  const before = readFileSync(join(root, "installation.json"));
+  const entriesBefore = readdirSync(root).sort();
+
+  const missing = writeRecord(root, pathB, completionB, [], "upgrade", pathA);
+  assert.equal(missing.ok, false);
+  assert.equal(missing.reason, "installation:previous-identity-required");
+  assert.equal(missing.detail, "previousIdentity");
+
+  const malformed = writeRecord(root, pathB, completionB, [], "upgrade", pathA, { ...completionA, generationId: "not-a-uuid" });
+  assert.equal(malformed.ok, false);
+  assert.equal(malformed.reason, "installation:previous-identity-invalid");
+  assert.equal(malformed.detail, "generationId");
+
+  // A refusal leaves the active record and the directory exactly as they were — there is nothing to clean up.
+  assert.ok(readFileSync(join(root, "installation.json")).equals(before));
+  assert.deepEqual(readdirSync(root).sort(), entriesBefore);
+});
+
+test("activation refuses an unidentified predecessor before it writes the launcher", (t) => {
+  const fixture = launcherFixture(t);
+  const candidate = preparedCandidate(fixture.root, DIGEST_B, META_B, ID_B);
+  const before = snapshotActivationState(fixture.root);
+
+  const result = activatePreparedGeneration({
+    root: fixture.root,
+    releasePath: candidate.path,
+    expectedSupportDigest: ELIGIBILITY_DIGEST,
+    expectedIdentity: {
+      generationId: ID_B,
+      name: FACTS.name,
+      version: FACTS.version,
+      commit: FACTS.commit,
+      digest: DIGEST_B,
+      metadataDigest: META_B,
+    },
+    preserved: [],
+    mode: "upgrade",
+    previous: fixture.generationPath,
+  });
+
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "installation:previous-identity-required");
+  // The check runs before support/launcher establishment, so a refusal is byte-identical rather than half-applied.
+  assert.deepEqual(snapshotActivationState(fixture.root), before);
+  // And the generation that was serving still serves.
+  const launched = invokeLauncher(fixture.root, fixture.sentinel);
+  assert.equal(launched.status, 0);
+  assert.equal(readFileSync(fixture.sentinel, "utf8"), "started\n");
+});
+
+// ---------------------------------------------------------------------------
+// `IC5.6` rule 5 — every read-only precondition is established before the first create, remove, copy or build. This drives the real `installRelease`
+// with a real packaged candidate payload, because "the ordering is correct" is a claim about the production sequence, not about a helper.
+//
+// The payload needs a **committed** tree: the packager refuses to label uncommitted bytes as the candidate, which is the production rule. When the
+// checkout is dirty this control reports a skip instead of pretending it ran.
+// ---------------------------------------------------------------------------
+test("a refused precondition leaves the installation and a reclaimable generation byte-identical", (t) => {
+  const outputRoot = mkdtempSync(join(tmpdir(), "uno-payload-"));
+  t.after(() => rmSync(outputRoot, { recursive: true, force: true }));
+
+  let packaged;
+  try {
+    packaged = packageRelease({ outputRoot, requireClean: true });
+  } catch (error) {
+    t.skip(`a candidate payload requires a committed tree (${String(error.message).slice(0, 90)})`);
+    return;
+  }
+
+  // A protected installation (A active, B completed, launcher and support established) plus a generation reclamation would otherwise remove.
+  const fixture = predecessorFixture(t);
+  const releasesRoot = join(fixture.root, "releases");
+  abandonedGeneration(releasesRoot, { digest: "7".repeat(64), id: "77777777-7777-4777-8777-777777777777" });
+
+  // --- 1. A junction standing at exactly the generation this transaction would use ---
+  const generationId = "44444444-4444-4444-8444-444444444444";
+  const proposed = join(
+    releasesRoot,
+    `${packaged.facts.name}-${packaged.facts.version}-${packaged.digest.slice(0, 12)}-${generationId}`,
+  );
+  const external = mkdtempSync(join(tmpdir(), "uno-external-"));
+  t.after(() => rmSync(external, { recursive: true, force: true }));
+  const sentinel = join(external, "sentinel.txt");
+  writeFileSync(sentinel, "untouched\n");
+  symlinkSync(external, proposed, "junction");
+
+  const beforePath = inventoryOf(fixture.root);
+  const refusedPath = installRelease({
+    releaseDir: packaged.releaseDir,
+    target: fixture.root,
+    createId: () => generationId,
+  });
+
+  assert.equal(refusedPath.ok, false, "a prohibited generation path is refused");
+  assert.match(String(refusedPath.reason), /^install:prepared-path-link:/u);
+  assert.deepEqual(inventoryOf(fixture.root), beforePath, "a refused path changed nothing in the installation");
+  assert.equal(readFileSync(sentinel, "utf8"), "untouched\n", "nothing was written through the link");
+  rmSync(proposed, { recursive: true, force: true });
+
+  // --- 2. The pnpm that would actually run reports an unsupported version ---
+  const shim = mkdtempSync(join(tmpdir(), "uno-pnpm-"));
+  t.after(() => rmSync(shim, { recursive: true, force: true }));
+  const log = join(shim, "invocations.log");
+  // A shim that records every invocation and answers `--version` with a major this installer refuses. If preparation ever reaches `install` or
+  // `build`, the log says so — which is the point of the control, not an incidental detail.
+  if (process.platform === "win32") {
+    writeFileSync(join(shim, "pnpm.cmd"), `@echo off\r\necho %*>>"%UNO_PNPM_LOG%"\r\necho 7.0.0\r\nexit /b 0\r\n`);
+  } else {
+    const posix = join(shim, "pnpm");
+    writeFileSync(posix, `#!/bin/sh\necho "$@" >> "$UNO_PNPM_LOG"\necho "7.0.0"\nexit 0\n`);
+    chmodSync(posix, 0o755);
+  }
+
+  const previousPath = process.env.PATH;
+  const previousLog = process.env.UNO_PNPM_LOG;
+  process.env.PATH = `${shim}${delimiter}${previousPath ?? ""}`;
+  process.env.UNO_PNPM_LOG = log;
+  t.after(() => {
+    process.env.PATH = previousPath;
+    if (previousLog === undefined) delete process.env.UNO_PNPM_LOG;
+    else process.env.UNO_PNPM_LOG = previousLog;
+  });
+
+  const beforeToolchain = inventoryOf(fixture.root);
+  const refusedToolchain = installRelease({
+    releaseDir: packaged.releaseDir,
+    target: fixture.root,
+    createId: () => "55555555-5555-4555-8555-555555555555",
+  });
+
+  assert.equal(refusedToolchain.ok, false, "an unsatisfied toolchain is refused");
+  assert.match(String(refusedToolchain.reason), /^install:toolchain-pnpm-(unavailable|unrecognised|unsatisfied)/u);
+  assert.deepEqual(inventoryOf(fixture.root), beforeToolchain, "a refused toolchain changed nothing in the installation");
+
+  // Exactly one invocation, and it is the preflight question. No install, no build, no reclamation.
+  const invocations = existsSync(log) ? readFileSync(log, "utf8").split(/\r?\n/u).filter((line) => line.trim() !== "") : [];
+  assert.deepEqual(invocations, ["--version"], `only the preflight ran: ${JSON.stringify(invocations)}`);
+  // The generation reclamation would have removed is still there, byte for byte, because it was never reached.
+  assert.equal(existsSync(join(releasesRoot, `${FACTS.name}-${FACTS.version}-${"7".repeat(12)}-77777777-7777-4777-8777-777777777777`)), true);
+});

@@ -16,7 +16,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
 const ROOT = process.cwd();
@@ -61,20 +61,37 @@ function collect(path) {
   const absolute = resolve(ROOT, path);
   let stats;
   try {
-    stats = statSync(absolute);
+    // `lstat`, not `stat`: a link must be seen as a link. `stat` resolves it, and the walk would then copy whatever the link points at — an
+    // external tree, a sibling checkout, a local secret — into a candidate release.
+    stats = lstatSync(absolute);
   } catch {
     return [];
+  }
+  if (stats.isSymbolicLink()) {
+    throw new Error(`package-release: the payload may not contain a link: ${path}`);
   }
   if (stats.isFile()) {
       const relative = path.replaceAll("\\", "/");
       return EXCLUDE_NAMES.includes(path) || EXCLUDE_PATHS.includes(relative) ? [] : [relative];
     }
+  if (!stats.isDirectory()) {
+    throw new Error(`package-release: the payload may not contain a special file: ${path}`);
+  }
   const found = [];
   for (const entry of readdirSync(absolute, { withFileTypes: true }).sort((left, right) => (left.name < right.name ? -1 : 1))) {
     if (EXCLUDE_SEGMENTS.includes(entry.name) || EXCLUDE_NAMES.includes(entry.name)) continue;
+    if (entry.isSymbolicLink()) {
+      throw new Error(`package-release: the payload may not contain a link: ${join(path, entry.name)}`);
+    }
     found.push(...collect(join(path, entry.name)));
   }
   return found;
+}
+
+/** The paths git tracks, in one call, so an inventory check costs one process rather than one per file. */
+function trackedPaths() {
+  const output = execFileSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "utf8" });
+  return new Set(output.split("\0").filter((path) => path !== ""));
 }
 
 /** The SHA-256 of one file. */
@@ -249,6 +266,16 @@ export function packageRelease(options = {}) {
     );
   }
   const files = [...new Set(INCLUDE.flatMap((entry) => collect(entry)))].sort();
+  // `MCA-IA`/`IC5.6`: fail closed on the inventory. The walk sees the filesystem; git sees what is committed, and the candidate is the commit. An
+  // ignored artefact (a local environment file, a build output) or an untracked file therefore may not enter a payload: it is not part of the release
+  // anybody verified, and shipping it would put bytes in the candidate that the commit it is labelled with does not describe.
+  const tracked = trackedPaths();
+  const notTracked = files.filter((path) => !tracked.has(path.replaceAll("\\", "/")));
+  if (notTracked.length > 0) {
+    throw new Error(
+      `package-release: the payload may contain only tracked files; ${notTracked.length} are not committed: ${notTracked.slice(0, 3).join(", ")}`,
+    );
+  }
   const manifest = JSON.parse(readFileSync(resolve(ROOT, "package.json"), "utf8"));
   const releaseDir = join(outputRoot, `${manifest.name}-${manifest.version}`);
 

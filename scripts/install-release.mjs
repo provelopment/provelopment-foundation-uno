@@ -505,9 +505,26 @@ function adoptInto(releasePath, liveDir, preserved) {
  * The expected identity is supplied by the caller from the verified release and the allocated generation. It is never derived from the completion
  * being inspected, which would compare a record with itself and always agree.
  */
-export function activatePreparedGeneration({ root, releasePath, expectedIdentity, preserved, mode, previous, expectedSupportDigest }) {
+export function activatePreparedGeneration({ root, releasePath, expectedIdentity, preserved, mode, previous, previousIdentity = null, expectedSupportDigest }) {
   const prepared = inspectCompletedGeneration({ installationRoot: root, generationPath: releasePath, expectedIdentity });
   if (!prepared.ok) return prepared;
+
+  // `IC5.6`: a published record names its predecessor by path **and** identity together. That is checked before the launcher is replaced, so a
+  // caller that cannot state the predecessor's identity gets a refusal rather than half of an activation: the launcher rewritten and the pointer
+  // unchanged.
+  if (previous !== null && previous !== undefined) {
+    if (previousIdentity === null || previousIdentity === undefined) {
+      return { ok: false, reason: "installation:previous-identity-required", detail: "previousIdentity" };
+    }
+    const projectedPrevious = projectGenerationIdentity(previousIdentity);
+    if (!projectedPrevious.ok) {
+      return {
+        ok: false,
+        reason: "installation:previous-identity-invalid",
+        detail: projectedPrevious.detail ?? "previousIdentity",
+      };
+    }
+  }
 
   // `1C`: an ordinary installation or upgrade must carry the digest the verified manifest supplied. A missing or malformed expectation is not a
   // reason to skip support establishment — skipping it would leave a launcher that was never anchored to anything, which is the same defect as
@@ -525,7 +542,7 @@ export function activatePreparedGeneration({ root, releasePath, expectedIdentity
     if (!retained.ok) return retained;
   }
 
-  const record = writeRecord(root, prepared.path, prepared.completion, preserved, mode, previous);
+  const record = writeRecord(root, prepared.path, prepared.completion, preserved, mode, previous, previousIdentity);
   if (record.ok === false) return record;
 
   return { ok: true, path: prepared.path, completion: prepared.completion, record };
@@ -720,7 +737,7 @@ function inspectRetainedSupport(root) {
  * new record is written beside it and renamed into place, and a rename within one directory replaces the target on every supported platform,
  * so a reader sees either the old record or the new one and never something in between.
  */
-export function writeRecord(root, active, identity, preserved, mode, previous) {
+export function writeRecord(root, active, identity, preserved, mode, previous, previousIdentity = null) {
   // `RR4-01`/`IC4.2`: the recorded command must be one an operator can actually run here, and it must answer the question this
   // object can answer. `verify` is a *payload* identity and needs `MANIFEST.sha256`, which an installation deliberately does not
   // carry; `status` is the *installed* identity and reads the record plus the completion record. Two identities, two commands.
@@ -729,6 +746,29 @@ export function writeRecord(root, active, identity, preserved, mode, previous) {
   // clean up and nothing that half-replaced what is serving.
   const projected = projectGenerationIdentity(identity);
   if (!projected.ok) return { ok: false, reason: projected.reason, ...(projected.detail === undefined ? {} : { detail: projected.detail }) };
+
+  // `IC5.6`: the predecessor is recorded by path **and** identity. The identity is projected from the predecessor's own validated completion by the
+  // caller, so it can be neither invented here nor inherited from the generation being published. A record that named a path without an identity
+  // would let a rollback restore whatever now lives there; a record that named an identity without a path would promise a generation with nowhere
+  // to find it. Neither shape is written, and `readValidatedInstallationRecord` refuses the second when it is read.
+  let previousIdentityFields = null;
+  if (previous !== null && previous !== undefined) {
+    if (previousIdentity === null || previousIdentity === undefined) {
+      // A predecessor without an identity is the pre-`IC5.6` shape. It is readable, but this writer does not produce it: the whole point of the new
+      // record is that the promise can be checked.
+      return { ok: false, reason: "installation:previous-identity-required", detail: "previousIdentity" };
+    }
+    const projectedPrevious = projectGenerationIdentity(previousIdentity);
+    if (!projectedPrevious.ok) {
+      return {
+        ok: false,
+        reason: "installation:previous-identity-invalid",
+        detail: projectedPrevious.detail ?? "previousIdentity",
+      };
+    }
+    previousIdentityFields = projectedPrevious.identity;
+  }
+
   const release = relative(root, active).replaceAll("\\", "/");
   const record = {
     record: INSTALL_RECORD_VERSION,
@@ -736,6 +776,7 @@ export function writeRecord(root, active, identity, preserved, mode, previous) {
     mode,
     active,
     previous: previous ?? null,
+    previousIdentity: previousIdentityFields,
     preserved,
     activatedAt: new Date().toISOString(),
     start: "node start.mjs",
@@ -866,6 +907,7 @@ import {
   RELEASE_COMPLETION_FILE,
   VERSION,
   generationDirectoryName,
+  inspectAbandonedPreparation,
   inspectActiveInstallation,
   inspectCompletedGeneration,
   inspectInstallTarget,
@@ -954,6 +996,21 @@ function actualPnpmIssue(declared) {
 }
 
 /**
+ * Whether an entry exists at this path — including a **dangling** link, which `existsSync` answers `false` for because it resolves the target.
+ *
+ * A collision check that used `existsSync` would therefore miss a broken junction standing exactly where a generation is about to be created, and
+ * the subsequent `mkdir` would fail (or worse, follow it on a platform that allows that) after reclamation had already run.
+ */
+function pathPresent(path) {
+  try {
+    lstatSync(path);
+    return true;
+  } catch (error) {
+    return error.code !== "ENOENT";
+  }
+}
+
+/**
  * The prepared generation path, checked before it is created, removed or reused (`IC4.4`/`IC4.5`).
  *
  * `confinementIssue` covers the target and the release source. The generation directory lives one level below the target and is removed
@@ -962,8 +1019,29 @@ function actualPnpmIssue(declared) {
  * they are legitimate once the directory itself is confined.
  */
 function preparedIssue(releasePath) {
-  if (existsSync(releasePath) && lstatSync(releasePath).isSymbolicLink()) return `install:prepared-path-link:${releasePath}`;
+  try {
+    if (lstatSync(releasePath).isSymbolicLink()) return `install:prepared-path-link:${releasePath}`;
+  } catch (error) {
+    if (error.code !== "ENOENT") return `install:prepared-path-unreadable:${releasePath}`;
+  }
   return linkOnChain(dirname(releasePath), "prepared-ancestor");
+}
+
+/**
+ * The releases root, inspected before anything is created inside it.
+ *
+ * `lstat`, so a junction standing in for `releases/` is seen for what it is rather than resolved into a directory somewhere else. An installation
+ * whose releases root is a link would make every generation path below it a claim about bytes that belong to another tree.
+ */
+function releasesRootIssue(releasesRoot) {
+  try {
+    const info = lstatSync(releasesRoot);
+    if (info.isSymbolicLink()) return `install:releases-root-link:${releasesRoot}`;
+    if (!info.isDirectory()) return `install:releases-root-invalid:${releasesRoot}`;
+  } catch (error) {
+    if (error.code !== "ENOENT") return `install:releases-root-unreadable:${releasesRoot}`;
+  }
+  return linkOnChain(dirname(releasesRoot), "releases-ancestor");
 }
 
 /**
@@ -981,12 +1059,20 @@ function preparedIssue(releasePath) {
  *
  * A killed installer cannot clean up after itself, so one incomplete generation survives every interruption. Leaving them to accumulate is
  * untidy. Deleting every directory that carries a preparation marker is unsafe, because the marker identifies **transaction state**, not
- * abandonment — so the rule is deliberately narrow, and everything not proven reclaimable is left exactly where it is:
+ * abandonment — so the rule is deliberately narrow, and everything not *exclusively proven* reclaimable is left exactly where it is:
  *
- *   · inside this releases root, and not reached through a link;
+ *   · a real directory inside this installation's releases root, not reached through a link;
  *   · not the active generation (the prior installation must stay usable);
- *   · carrying a checkpoint that agrees with its own directory identity;
- *   · carrying **no** completion record — a generation with both is a state that needs a decision, not a deletion.
+ *   · carrying a real, regular, confined checkpoint whose record, name, version, commit, digest, generation id, mode and start time are valid and
+ *     whose identity is exactly this directory's name;
+ *   · carrying **no** completion entry at all — decided by `lstat`, where only ENOENT is absence. A completion that is present but malformed, a
+ *     completion that is a link, and a completion beside a checkpoint are states that need an operator, not a deletion.
+ *
+ * `8.2`/`IC5.6`: the abandonment rule is `inspectAbandonedPreparation` in the shared eligibility module, which is also what preparation uses to
+ * decide whether an unrecorded target is fresh. One predicate, so the two cannot drift into "preparation accepts what reclamation deletes".
+ *
+ * The installation root is a parameter and the releases root is derived from it. The previous signature took a releases root and inferred the
+ * installation from the candidate's own path, which made the candidate the authority on its own confinement.
  *
  * This runs under the supported exclusive-maintenance precondition: installation, upgrade, rollback and reclamation never operate concurrently
  * against one installation, and the operator ensures a previous interrupted installer and its owned subprocesses have stopped before retrying.
@@ -995,39 +1081,52 @@ function preparedIssue(releasePath) {
  * Exported so the focused suite can drive it against real directories instead of asserting its rules from the outside; the distribution gate
  * reaches it through `install` on an interrupted installation.
  */
-export function reclaimInterruptedGenerations(releasesRoot, activePath) {
+export function reclaimInterruptedGenerations(installationRoot, activePath) {
+  const root = resolve(installationRoot);
+  // The installation root itself must be a real directory. A link here would make every path below it mean somewhere else.
+  let rootInfo;
+  try {
+    rootInfo = lstatSync(root);
+  } catch (error) {
+    return error.code === "ENOENT"
+      ? { ok: true, reclaimed: [] }
+      : { ok: false, reason: `install:reclaim-root-unreadable:${root}` };
+  }
+  if (rootInfo.isSymbolicLink()) return { ok: false, reason: `install:reclaim-root-link:${root}` };
+  if (!rootInfo.isDirectory()) return { ok: false, reason: `install:reclaim-root-invalid:${root}` };
+
+  const releasesRoot = join(root, "releases");
+  let releasesInfo;
+  try {
+    releasesInfo = lstatSync(releasesRoot);
+  } catch (error) {
+    // Nothing to reclaim: an installation with no releases root has no abandoned generation.
+    if (error.code === "ENOENT") return { ok: true, reclaimed: [] };
+    return { ok: false, reason: `install:reclaim-releases-unreadable:${releasesRoot}` };
+  }
+  if (releasesInfo.isSymbolicLink()) return { ok: false, reason: `install:reclaim-releases-link:${releasesRoot}` };
+  if (!releasesInfo.isDirectory()) return { ok: false, reason: `install:reclaim-releases-invalid:${releasesRoot}` };
+
   let entries;
   try {
     entries = readdirSync(releasesRoot, { withFileTypes: true });
   } catch {
-    // Nothing to reclaim: an installation with no releases root has no abandoned generation.
-    return { ok: true, reclaimed: [] };
+    return { ok: false, reason: `install:reclaim-releases-unreadable:${releasesRoot}` };
   }
+
   const reclaimable = [];
   for (const entry of entries) {
     const candidate = join(releasesRoot, entry.name);
     if (!isPhysicallyInside(candidate, releasesRoot)) return { ok: false, reason: `install:reclaim-unconfined:${candidate}` };
     const chain = linkOnChain(candidate, "reclaim-candidate");
     if (chain !== null) return { ok: false, reason: chain };
-    if (!entry.isDirectory() || !entry.name.includes("-")) continue;
+    if (entry.isSymbolicLink()) return { ok: false, reason: `install:reclaim-candidate-link:${candidate}` };
+    // A plain file is not a generation. It is preserved: this function's authority is over abandoned generations, not over anything else an
+    // operator left in the directory.
+    if (!entry.isDirectory()) continue;
     if (activePath !== null && physicalPath(candidate) === physicalPath(activePath)) continue;
-    const checkpointPath = join(candidate, PREPARING_FILE);
-    if (!existsSync(checkpointPath)) continue;
-    // A completion record means the generation finished. Both present is not an abandoned preparation.
-    if (readCompletion(candidate) !== null) continue;
-    let checkpoint;
-    try {
-      checkpoint = JSON.parse(readFileSync(checkpointPath, "utf8"));
-    } catch {
-      // An unreadable checkpoint cannot prove what the directory is, so nothing is deleted on its word.
-      continue;
-    }
-    const prefix = `${checkpoint?.name}-${checkpoint?.version}-${String(checkpoint?.digest ?? "").slice(0, 12)}`;
-    const agrees = checkpoint?.record === 1
-      && typeof checkpoint?.generationId === "string"
-      && checkpoint.generationId.length > 0
-      && entry.name === `${prefix}-${checkpoint.generationId}`;
-    if (!agrees) continue;
+    const abandoned = inspectAbandonedPreparation({ installationRoot: root, generationPath: candidate });
+    if (!abandoned.ok) continue;
     reclaimable.push(candidate);
   }
   // The complete plan is established before the first deletion, so a refusal part-way through cannot leave half a reclamation behind.
@@ -1057,6 +1156,10 @@ export function installRelease({ releaseDir, target, mode = "fresh", expect, cre
   }
 
   const releasesRoot = join(root, "releases");
+  // `IC5.6`: the releases root is inspected before anything is created or removed inside it. A junction here, or a plain file where a directory
+  // belongs, would make every generation path below it a claim about a tree that is not this installation.
+  const releasesIssue = releasesRootIssue(releasesRoot);
+  if (releasesIssue !== null) return { ok: false, reason: releasesIssue };
   // `IC5.5`: preparation authority is decided by what is physically present, not by a nullable pointer. `activeRelease` collapses "never
   // installed", "damaged record", "the active generation cannot start" and "it completed but the record is gone" into one `null`, and treating
   // that `null` as an empty target is how an install becomes a silent repair: the new record repoints the installation and the adopter's Pages
@@ -1064,6 +1167,12 @@ export function installRelease({ releaseDir, target, mode = "fresh", expect, cre
   const preparation = inspectInstallTarget(root);
   if (!preparation.ok) return preparation;
   const previous = preparation.previous;
+  // `IC5.6`: the predecessor's identity is *projected from its own validated completion*, never invented from the incoming release and never
+  // inferred from the path. Recording the identity beside the path is what lets a later rollback prove it is restoring the generation the operator
+  // was promised, rather than whatever now happens to live at that path.
+  const previousProjection = previous === null ? null : projectGenerationIdentity(preparation.completion);
+  if (previousProjection !== null && !previousProjection.ok) return previousProjection;
+  const previousIdentity = previousProjection === null ? null : previousProjection.identity;
   // `IC5.3`/`7.3`: an unchanged same-active operation is a genuine no-op.
   //
   // Not "the payload digest matches the one we already have" — that would call a same-release reactivation with *changed adopter state* a no-op and
@@ -1073,7 +1182,9 @@ export function installRelease({ releaseDir, target, mode = "fresh", expect, cre
   // This is also why a legitimate adopter edit does not make an installation unusable: eligibility (can this generation start?) and sameness (is
   // there anything to do?) are different questions, and only this one consults the adopter's current bytes.
   if (previous !== null) {
-    const completedBefore = readCompletion(previous);
+    // `IC5.6`: the completion this transaction already validated, not a second read of the same generation. Two readers of one file is how they
+    // disagree — and the second one would derive the installation root from the candidate's own path.
+    const completedBefore = preparation.completion;
     if (completedBefore !== null
       && completedBefore.digest === verified.digest
       && completedBefore.commit === verified.facts.commit
@@ -1112,22 +1223,33 @@ export function installRelease({ releaseDir, target, mode = "fresh", expect, cre
 
   // Otherwise this transaction owns a **new** physical generation. Two independently prepared installations of the same payload are normal: the
   // adopter's state differs, so the prepared installation differs, and the older one stays intact as a rollback candidate.
+  //
+  // `IC5.6` — ORDER. Every read-only precondition is established here, before the first `mkdir`, `rm`, copy or build:
+  //   · the incoming release, its expected identity, metadata contract and toolchain declaration (`verifyRelease`, above);
+  //   · the physical confinement of source and target (`confinementIssue`, above);
+  //   · the preparation authority of the target (`inspectInstallTarget`, above);
+  //   · this transaction's own generation path (allocation, collision, link on the path);
+  //   · the pnpm that would actually run.
+  // Previously allocation ran *after* reclamation, so an invalid toolchain or a prohibited path could still reach the point where another
+  // installation's abandoned generation had already been deleted. A refusal must be a refusal: nothing created, nothing removed, nothing built.
+  const generation = allocateGeneration(releasesRoot, verified, createId);
+  const releasePath = generation.path;
+  // `IC4.5`: the prepared generation is a mutation boundary. Checked before `rmSync`/`cpSync` act on it, and before the toolchain is asked to do
+  // anything. The link check comes first: a junction standing where the generation belongs is a prohibited path, not a collision, and naming it as
+  // the link it is tells an operator what to remove. `lstat`, not `exists`: a dangling link is exactly the case `existsSync` answers `false` for.
+  const prepared = preparedIssue(releasePath);
+  if (prepared !== null) return { ok: false, reason: prepared };
+  if (pathPresent(releasePath)) return { ok: false, reason: `install:generation-exists:${releasePath}` };
+  const pnpmIssue = actualPnpmIssue(verified.facts.toolchain.pnpm);
+  if (pnpmIssue !== null) return { ok: false, reason: pnpmIssue };
+
+  // --- The mutation sequence begins here -----------------------------------------------------------------------------------------------
   mkdirSync(releasesRoot, { recursive: true });
   // `2.5`: reclamation runs only after the incoming release, its expected identity, the metadata contract, the actual toolchain and the target
   // have all been validated — an invalid release must not acquire permission to delete installation content — and it never touches the active
   // generation or a completed candidate.
-  const reclaimed = reclaimInterruptedGenerations(releasesRoot, previous);
+  const reclaimed = reclaimInterruptedGenerations(root, previous);
   if (!reclaimed.ok) return { ok: false, reason: reclaimed.reason };
-  const generation = allocateGeneration(releasesRoot, verified, createId);
-  const releasePath = generation.path;
-  if (existsSync(releasePath)) return { ok: false, reason: `install:generation-exists:${releasePath}` };
-  // `IC4.5`: the prepared generation is a mutation boundary. Checked before `rmSync`/`cpSync` act on it, and before the toolchain is asked
-  // to do anything — a refused preparation must leave every existing installation exactly as it was.
-  const prepared = preparedIssue(releasePath);
-  if (prepared !== null) return { ok: false, reason: prepared };
-  const pnpmIssue = actualPnpmIssue(verified.facts.toolchain.pnpm);
-  if (pnpmIssue !== null) return { ok: false, reason: pnpmIssue };
-  mkdirSync(releasesRoot, { recursive: true });
   const preserved = [];
 
   // `7.4`: this generation was allocated for this transaction, so it cannot already hold a completed installation. The in-place reuse branch is
@@ -1208,6 +1330,7 @@ export function installRelease({ releaseDir, target, mode = "fresh", expect, cre
     preserved,
     mode,
     previous,
+    previousIdentity,
     expectedSupportDigest: verified.supportDigest,
   });
   if (!activated.ok) return activated;
@@ -1226,27 +1349,93 @@ export function installRelease({ releaseDir, target, mode = "fresh", expect, cre
 
 
 /**
- * Point the installation at the most recent **other completed** release.
+ * Point the installation at a **proved** predecessor.
  *
  * Eligibility is the completion record, not a build marker and not a directory name: a release is a candidate only when it can state its own
  * name, version, commit and digest. The restored record carries that release's identity, so a rollback restores the release that ran rather
  * than inheriting the identity of the one it replaces.
+ *
+ * `IC5.6` — THREE RULES, IN ORDER.
+ *
+ *   1. **A populated installation with no readable pointer is refused** (`rollback:record-absent-but-installed`). The old code treated an absent
+ *      record as an empty installation and then restored the newest eligible candidate, which is a silent repair: nobody proved the installation
+ *      was broken, and the operator's Pages are still in the generation the lost record used to name. Absence is a state to report, not to recover.
+ *   2. **A recorded predecessor with a recorded identity is authoritative.** The path and the six identity fields are validated together: the
+ *      generation at that path must still state that identity and still be eligible. A disagreement is refused (`rollback:predecessor-mismatch`)
+ *      rather than reinterpreted — restoring a different generation and calling it the promised one is exactly the failure this record exists for.
+ *   3. **Otherwise** — a record written before this contract (path without identity), or a fresh install with no predecessor — the deterministic
+ *      rule applies: the newest independently eligible generation, generation id as the tie-break. That selection is a fallback, it is honest about
+ *      which generation it restored, and it never claims to be a promise nobody recorded.
  */
 export function rollbackRelease({ target }) {
   const root = resolve(target);
   const releasesRoot = join(root, "releases");
-  if (!existsSync(releasesRoot)) return { ok: false, reason: "rollback:nothing-to-restore" };
+  // Read through `lstat` before anything else: a junction standing in for `releases/` would make every candidate path a claim about another tree.
+  const releasesIssue = releasesRootIssue(releasesRoot);
+  if (releasesIssue !== null) {
+    return releasesIssue.startsWith("install:releases-root-") && releasesIssue.includes("ENOENT")
+      ? { ok: false, reason: "rollback:nothing-to-restore" }
+      : { ok: false, reason: releasesIssue };
+  }
 
-  // A damaged current installation is not an empty one. Refusing here stops a rollback from becoming a silent repair of state nobody proved.
+  // A damaged or pointer-less installation is not an empty one. Refusing here stops a rollback from becoming a silent repair of state nobody proved.
   const current = inspectActiveInstallation(root);
-  if (!current.ok && current.reason !== "installation:record-absent") return current;
-  const currentPath = current.ok ? current.path : null;
+  if (!current.ok) {
+    if (current.reason !== "installation:record-absent") return current;
+    // No pointer. Whether that is "nothing installed" or "an installation that lost its record" is decided by what is physically present.
+    const preparation = inspectInstallTarget(root);
+    if (preparation.ok) return { ok: false, reason: "rollback:nothing-to-restore" };
+    return { ok: false, reason: "rollback:record-absent-but-installed", detail: preparation.detail ?? preparation.reason };
+  }
+  const currentPath = current.path;
+  const currentRecord = current.installationRecord;
+
+  // `IC5.6`: the generation being replaced is recorded by path and identity in the record the rollback publishes.
+  const replacedProjection = projectGenerationIdentity(current.completion);
+  if (!replacedProjection.ok) return replacedProjection;
+
+  const restore = (selected) => {
+    const activated = activatePreparedGeneration({
+      root,
+      releasePath: selected.path,
+      expectedIdentity: selected.completion,
+      preserved: selected.completion.preserved ?? [],
+      mode: "rollback",
+      previous: currentPath,
+      previousIdentity: replacedProjection.identity,
+    });
+    if (!activated.ok) return activated;
+    return { ok: true, restored: selected.path, kept: currentPath, record: activated.record };
+  };
+
+  // 2. A promised predecessor is proved, not assumed.
+  const promised = currentRecord.previous ?? null;
+  const promisedIdentity = currentRecord.previousIdentity ?? null;
+  if (promised !== null) {
+    const inspected = promisedIdentity === null
+      // A pre-`IC5.6` record promises a path only. Honour it when it is independently eligible, and fall through to the deterministic rule when it
+      // is not — never silently treat it as a different generation.
+      ? inspectCompletedGeneration({ installationRoot: root, generationPath: promised })
+      : inspectCompletedGeneration({ installationRoot: root, generationPath: promised, expectedIdentity: promisedIdentity });
+    if (inspected.ok) return restore(inspected);
+    if (promisedIdentity !== null) {
+      return { ok: false, reason: "rollback:predecessor-mismatch", detail: inspected.detail ?? inspected.reason };
+    }
+  }
+
+  // 3. Deterministic fallback over independently eligible generations.
+  let entries;
+  try {
+    entries = readdirSync(releasesRoot, { withFileTypes: true });
+  } catch {
+    return { ok: false, reason: `install:releases-root-unreadable:${releasesRoot}` };
+  }
 
   const candidates = [];
-  for (const entry of readdirSync(releasesRoot, { withFileTypes: true })) {
+  for (const entry of entries) {
     if (!entry.isDirectory()) continue;
     const path = join(releasesRoot, entry.name);
-    if (currentPath !== null && resolve(path) === resolve(currentPath)) continue;
+    if (resolve(path) === resolve(currentPath)) continue;
     // Every candidate is inspected with the installation root the caller knows, not one inferred from the candidate's own path.
     const inspected = inspectCompletedGeneration({ installationRoot: root, generationPath: path });
     if (inspected.ok) candidates.push(inspected);
@@ -1265,19 +1454,8 @@ export function rollbackRelease({ target }) {
   const selected = candidates[0];
   if (selected === undefined) return { ok: false, reason: "rollback:nothing-to-restore" };
 
-  // Publication goes through the same boundary activation uses. The candidate's own validated completion is the expected identity here: a
-  // completed generation is the authority on what it contains, and there is no independent statement of a predecessor's identity to prefer.
-  const activated = activatePreparedGeneration({
-    root,
-    releasePath: selected.path,
-    expectedIdentity: selected.completion,
-    preserved: selected.completion.preserved ?? [],
-    mode: "rollback",
-    previous: currentPath,
-  });
-  if (!activated.ok) return activated;
-
-  return { ok: true, restored: selected.path, kept: currentPath, record: activated.record };
+  // Publication goes through the same boundary activation uses, and records the replaced generation by path and identity (`IC5.6`).
+  return restore(selected);
 }
 
 /**

@@ -187,6 +187,38 @@ export function generationDirectoryName(record) {
 }
 
 /**
+ * The identity fields a preparation checkpoint writes, projected and validated.
+ *
+ * A checkpoint goes down before the generation is mutated, so it cannot carry the metadata digest the finished release will have: it names the
+ * payload it is about to prepare, the transaction mode and the instant it started. Those are the fields the reclamation rule must be able to read,
+ * and a checkpoint that cannot state them is not proof of anything.
+ */
+export function projectCheckpointIdentity(checkpoint) {
+  if (checkpoint === null || typeof checkpoint !== "object" || Array.isArray(checkpoint)) {
+    return refuse("checkpoint:invalid", "record");
+  }
+  const fields = [
+    ["name", NAME],
+    ["version", VERSION],
+    ["commit", COMMIT],
+    ["digest", DIGEST],
+    ["generationId", GENERATION_ID],
+  ];
+  const identity = {};
+  for (const [field, pattern] of fields) {
+    const value = checkpoint[field];
+    if (!Object.hasOwn(checkpoint, field) || typeof value !== "string" || !pattern.test(value)) {
+      return refuse("checkpoint:invalid", field);
+    }
+    identity[field] = value;
+  }
+  return { ok: true, identity: Object.freeze(identity) };
+}
+
+/** The transaction modes this installer writes. A checkpoint naming anything else was not written by it. */
+export const PREPARATION_MODES = Object.freeze(["fresh", "upgrade", "rollback"]);
+
+/**
  * Inspect one completed generation and say **why** it is ineligible, not merely that it is.
  *
  * The root is supplied by the caller, deliberately: deriving an installation root from the candidate's own path would make the candidate the
@@ -363,7 +395,117 @@ export function readValidatedInstallationRecord(installationRoot) {
     }
   }
 
+  // `IC5.6`: the predecessor is recorded by **path and identity together**. A path alone says where a generation lives; it does not say which
+  // generation the operator was promised, so a rollback that trusted it could restore different bytes under the same name. The identity is
+  // optional because a record written before this contract exists may not carry one — that is the documented backward-compatibility case, and the
+  // rollback falls back to an independently eligible candidate rather than inventing a promise. It is never *invented* here: a record that names a
+  // predecessor without an identity is readable, and a record that names an identity without a predecessor is not.
+  if (record.previousIdentity !== undefined && record.previousIdentity !== null) {
+    if (record.previous === undefined || record.previous === null) {
+      return refuse("installation:record-invalid", "previousIdentity");
+    }
+    const previousProjection = projectGenerationIdentity(record.previousIdentity);
+    if (!previousProjection.ok) return refuse("installation:record-invalid", "previousIdentity");
+  }
+
   return { ok: true, record };
+}
+
+/**
+ * Is this directory **exclusively proven** to be a preparation an interrupted run abandoned?
+ *
+ * WHY A PREDICATE AND NOT A MARKER TEST. `readCompletion(candidate) === null` was the old test, and it is null for far more than abandonment: an
+ * absent completion, a malformed one, a linked one, a completion that exists *beside* a checkpoint (a state that needs a decision), and a
+ * directory whose checkpoint describes a different generation. Deleting on that answer makes reclamation a cleanup tool for damaged installations,
+ * which is the opposite of its job.
+ *
+ * The answer is deliberately narrow and read-only. Everything it cannot prove is *protected*, and the caller decides what protected means for it:
+ * preparation refuses an occupied target, reclamation leaves the directory exactly where it is.
+ *
+ * The root is supplied, never derived from the candidate: a candidate that could name its own installation root would be the authority on its own
+ * confinement.
+ */
+export function inspectAbandonedPreparation({ installationRoot, generationPath }) {
+  if (typeof installationRoot !== "string" || typeof generationPath !== "string") return refuse("generation:path-required");
+
+  let root;
+  let releasesRoot;
+  try {
+    root = realpathSync(installationRoot);
+    releasesRoot = realpathSync(join(installationRoot, "releases"));
+  } catch {
+    return refuse("generation:releases-absent", "releases");
+  }
+
+  let info;
+  try {
+    info = lstatSync(generationPath);
+  } catch (error) {
+    return refuse(error.code === "ENOENT" ? "generation:absent" : "generation:unreadable", generationPath);
+  }
+  if (info.isSymbolicLink()) return refuse("generation:link", generationPath);
+  if (!info.isDirectory()) return refuse("generation:invalid-file", generationPath);
+
+  let real;
+  try {
+    real = realpathSync(generationPath);
+  } catch {
+    return refuse("generation:unreadable", generationPath);
+  }
+  const inside = relative(releasesRoot, real);
+  if (inside === "" || inside.startsWith("..") || isAbsolute(inside) || inside.includes(sep)) {
+    return refuse("generation:unconfined", generationPath);
+  }
+  if (relative(root, real).startsWith("..")) return refuse("generation:unconfined", generationPath);
+
+  const checkpointPath = join(real, PREPARING_FILE);
+  let checkpointInfo;
+  try {
+    checkpointInfo = lstatSync(checkpointPath);
+  } catch (error) {
+    return refuse(error.code === "ENOENT" ? "checkpoint:absent" : "checkpoint:unreadable", PREPARING_FILE);
+  }
+  if (checkpointInfo.isSymbolicLink() || !checkpointInfo.isFile()) return refuse("checkpoint:invalid-file", PREPARING_FILE);
+
+  // Completion presence is decided by `lstat`, and only ENOENT is absence. A present file, link, directory or unreadable entry is a state that
+  // needs an operator, not a deletion: `readCompletion` answered `null` for a malformed or linked record and called it abandoned.
+  let completionInfo = null;
+  try {
+    completionInfo = lstatSync(join(real, RELEASE_COMPLETION_FILE));
+  } catch (error) {
+    if (error.code !== "ENOENT") return refuse("completion:unreadable", RELEASE_COMPLETION_FILE);
+  }
+  if (completionInfo !== null) return refuse("checkpoint:completed", RELEASE_COMPLETION_FILE);
+
+  let bytes;
+  try {
+    bytes = readFileSync(checkpointPath, "utf8");
+  } catch {
+    return refuse("checkpoint:unreadable", PREPARING_FILE);
+  }
+
+  let checkpoint;
+  try {
+    checkpoint = JSON.parse(bytes);
+  } catch {
+    return refuse("checkpoint:malformed", PREPARING_FILE);
+  }
+  if (checkpoint === null || typeof checkpoint !== "object" || Array.isArray(checkpoint)) {
+    return refuse("checkpoint:invalid", "record");
+  }
+  if (checkpoint.record !== INSTALL_RECORD_VERSION) return refuse("checkpoint:invalid", "record");
+
+  const projected = projectCheckpointIdentity(checkpoint);
+  if (!projected.ok) return projected;
+  if (!PREPARATION_MODES.includes(checkpoint.mode)) return refuse("checkpoint:invalid", "mode");
+  if (typeof checkpoint.startedAt !== "string" || Number.isNaN(Date.parse(checkpoint.startedAt))) {
+    return refuse("checkpoint:invalid", "startedAt");
+  }
+
+  // The directory must be exactly the generation the checkpoint describes, under the same naming contract the allocator uses.
+  if (basename(real) !== generationDirectoryName(checkpoint)) return refuse("checkpoint:identity-mismatch", "generationId");
+
+  return { ok: true, path: real, generationId: checkpoint.generationId };
 }
 
 /**
@@ -377,10 +519,14 @@ export function readValidatedInstallationRecord(installationRoot) {
  *
  * The answer is therefore three-valued, and it is derived from what is physically present rather than from the absence of a pointer:
  *
- *   · `fresh: true`  — nothing completed lives here. A never-installed target, an empty directory, or a target holding only generations that
- *                      an interrupted preparation abandoned (which reclamation may remove under its own narrow rules).
+ *   · `fresh: true`  — absence is **proved**: the target does not exist, it is empty, or everything under `releases/` is *exclusively proven* to
+ *                      be a preparation an interrupted run abandoned (which reclamation may then remove under the same rule).
  *   · `fresh: false` — a validated record names an eligible active generation, which becomes the predecessor the upgrade adopts from.
- *   · refusal        — damaged state. It is named, not repaired: ineligibility is never deletion authority and never preparation authority.
+ *   · refusal        — anything else. Damage, an ambiguous directory, an unreadable or linked releases root and a directory nobody can classify are
+ *                      refused, because ineligibility is never deletion authority and never preparation authority.
+ *
+ * Absence is never inferred from an eligibility failure. That inference is the defect: a generation that failed inspection because its completion
+ * was malformed, or because its record was linked, used to look exactly like an empty target.
  *
  * Read-only, like every other inspector in this file.
  */
@@ -412,21 +558,66 @@ export function inspectInstallTarget(installationRoot) {
   // Every failure other than genuine absence is damage, and damage is refused rather than replaced.
   if (installed.reason !== "installation:record-absent") return installed;
 
-  // Record absent. That is only a fresh target when nothing here has ever completed: a completed generation with no pointer is a lost
-  // record, and the only honest answer is to tell the operator to restore it.
-  let entries = [];
+  // Record absent. The target is fresh only when that absence is *proved* by an empty, classifiable tree — not when a generation happens to be
+  // ineligible. `releases/` is the only entry a target may hold: anything else is a populated root this installer did not write.
+  let root;
   try {
-    entries = readdirSync(join(installationRoot, "releases"), { withFileTypes: true });
+    root = realpathSync(installationRoot);
   } catch {
-    // No releases root, or an unreadable one: there is nothing completed to contradict a fresh preparation.
+    return refuse("installation:root-unreadable", installationRoot);
+  }
+
+  let entries;
+  try {
+    entries = readdirSync(root, { withFileTypes: true });
+  } catch {
+    return refuse("installation:root-unreadable", installationRoot);
   }
   for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
-    const candidate = inspectCompletedGeneration({
-      installationRoot,
-      generationPath: join(installationRoot, "releases", entry.name),
-    });
-    if (candidate.ok) return refuse("installation:record-absent-but-completed", candidate.path);
+    if (entry.name !== "releases") return refuse("installation:record-absent-but-occupied", entry.name);
+  }
+
+  const releasesRoot = join(root, "releases");
+  let releasesInfo = null;
+  try {
+    releasesInfo = lstatSync(releasesRoot);
+  } catch (error) {
+    if (error.code !== "ENOENT") return refuse("installation:releases-unreadable", "releases");
+  }
+  if (releasesInfo === null) return { ok: true, fresh: true, previous: null };
+  if (releasesInfo.isSymbolicLink()) return refuse("installation:releases-linked", "releases");
+  if (!releasesInfo.isDirectory()) return refuse("installation:releases-invalid", "releases");
+
+  let releases;
+  try {
+    releases = readdirSync(releasesRoot, { withFileTypes: true });
+  } catch {
+    return refuse("installation:releases-unreadable", "releases");
+  }
+
+  for (const entry of releases) {
+    const candidate = join(releasesRoot, entry.name);
+    const completed = inspectCompletedGeneration({ installationRoot: root, generationPath: candidate });
+    if (completed.ok) return refuse("installation:record-absent-but-completed", completed.path);
+    // Every remaining entry must be *exclusively proven* abandoned, or the target is ambiguous and is refused. A damaged completed generation, a
+    // forged or incomplete checkpoint, a link and an unknown directory all land here — and all of them are refused by name.
+    const abandoned = inspectAbandonedPreparation({ installationRoot: root, generationPath: candidate });
+    if (!abandoned.ok) {
+      // When the directory carries a completion entry at all, the completion diagnosis is the useful one: "the completion is malformed" tells an
+      // operator what to repair, where "no checkpoint" only says this is not an abandoned preparation. Presence is decided by `lstat`, so a
+      // dangling completion link is reported as the invalid file it is rather than as absent.
+      let completionPresent = false;
+      try {
+        lstatSync(join(candidate, RELEASE_COMPLETION_FILE));
+        completionPresent = true;
+      } catch {
+        completionPresent = false;
+      }
+      const why = abandoned.reason === "checkpoint:absent" && completionPresent
+        ? (completed.detail === null || completed.detail === undefined ? completed.reason : completed.reason)
+        : abandoned.reason;
+      return refuse("installation:record-absent-but-occupied", `${entry.name} (${why})`);
+    }
   }
 
   return { ok: true, fresh: true, previous: null };
