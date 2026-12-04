@@ -2238,7 +2238,8 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
   const adopterMarkB = `${readFileSync(b1AdopterPage, "utf8").trimEnd()}\n\nWritten on B1, before an interrupted attempt.\n`;
   writeFileSync(b1AdopterPage, adopterMarkB, "utf8");
   // Add a file inside an adopter-owned directory zone, then remove it again: an addition must be carried, and a removal must stay a removal.
-  const zonePaths = (recordB1.zones ?? []).map((zone) => String(zone.path));
+  // The zone inventory lives in the generation's completion record; the installation record names the generation, not its contents.
+  const zonePaths = (JSON.parse(readFileSync(join(activeB1, ".uno-complete"), "utf8")).zones ?? []).map((zone) => String(zone.path));
   const directoryZone = zonePaths.find((zone) => {
     try {
       return lstatSync(join(activeB1, zone)).isDirectory();
