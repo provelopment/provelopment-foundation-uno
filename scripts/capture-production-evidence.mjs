@@ -21,7 +21,7 @@
  * source file names the hosting repository's domain. An operator (or a CI job) states the alias it is actually observing.
  */
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
@@ -86,11 +86,20 @@ mkdirSync(OUT, { recursive: true });
 /** The SHA-256 of one artifact, so the record can prove the file it names is the file it measured. */
 const artifactDigest = (path) => createHash("sha256").update(readFileSync(path)).digest("hex");
 
-/** One screenshot, recorded by name and digest. */
+/**
+ * One screenshot, recorded by name and digest.
+ *
+ * `IC6.12`: a name is written once. The same surface captured twice — a viewport record and a preference record that happened to agree on width and
+ * scheme — used to overwrite the first file while leaving two records naming it, which is a record that cannot be checked against the directory it
+ * claims to describe. A duplicate is now refused outright rather than silently merged.
+ */
 async function screenshot(page, name) {
+  if (record.artifacts.some((entry) => entry.name === name)) {
+    throw new Error(`capture-production-evidence: the artifact name ${name} is already recorded`);
+  }
   const file = join(OUT, name);
   await page.screenshot({ path: file, fullPage: true });
-  record.artifacts.push({ file, sha256: artifactDigest(file) });
+  record.artifacts.push({ name, file, sha256: artifactDigest(file) });
   return name;
 }
 
@@ -399,7 +408,7 @@ async function capturePreferences(browser, width) {
     );
     const darkRatio = contrastRatio(dark.color, dark.background);
     mark("the dark presentation keeps text contrast at 4.5:1", darkRatio !== null && darkRatio >= 4.5, String(darkRatio));
-    await screenshot(page, `en-001-${width}-dark.png`);
+    await screenshot(page, `preference-en-001-${width}-dark.png`);
     result.dark = { ...dark, ratio: darkRatio, action: darkAction };
 
     const wideAction = await submitPreference(page, "/uno-layout/wide");
@@ -683,6 +692,18 @@ async function capturePublication(browser) {
       redirect: "manual",
     });
     result.delivery.analyticsStatus = analytics.status;
+    // `IC6.12`: which refusal it was, named rather than collapsed into a status code. `503` is the destination stage — the installation has nowhere to
+    // send and says so — and is proved end to end in `verify-u05-enabled-states`. `403` is the collector refusing earlier, because it cannot establish
+    // that the request came from its own origin. A `2xx` would be acceptance, and must fail this record.
+    result.delivery.analyticsRefusal =
+      analytics.status === 503
+        ? "not-enabled"
+        : analytics.status === 403
+          ? "origin-refused"
+          : analytics.status >= 200 && analytics.status < 300
+            ? "accepted"
+            : `unexpected-${analytics.status}`;
+    result.delivery.analyticsBodyBytes = Buffer.byteLength(await analytics.text());
 
     // The mediated branding surface and the owned-media route, as delivered.
     const brand = await page.request.get(`${BASE}/brand/uno-logo.svg`, { maxRedirects: 0, timeout: 30_000 });
@@ -847,8 +868,13 @@ function summarise() {
   check("the served contact fields are not editable", (delivery.readOnlyFields ?? 0) > 0);
   check("the served Page states that delivery is off", delivery.noticeSaysOff === true);
   // The collector refuses the event either way: `403` when it cannot establish that the request came from its own origin, and `503` when it can and
-  // has no destination. Both are refusals and neither is `204`; the `503` path is proved end to end, with a destination configured, in the U05 gate.
-  check("analytics is OFF at the collector", [403, 503].includes(delivery.analyticsStatus));
+  // has no destination. The refusal is named, so a record cannot present an origin refusal as the destination proof; that proof is
+  // `verify-u05-enabled-states`, and `204` here is acceptance and fails.
+  check(
+    "analytics is OFF at the collector",
+    delivery.analyticsRefusal === "not-enabled" || delivery.analyticsRefusal === "origin-refused",
+    String(delivery.analyticsRefusal),
+  );
   check(
     "the mediated brand asset is served as SVG",
     delivery.brand?.status === 200 && String(delivery.brand?.contentType).startsWith("image/svg+xml"),
@@ -902,6 +928,22 @@ async function main() {
     "First-paint and largest-paint entries are reported only when the browser produced them; `unavailable` says why a value is null.",
     "Contrast is computed from the computed styles Chromium reports, not by a screen reader or a certified auditor.",
   );
+
+  // `IC6.12`: the record must describe the directory it leaves behind. One name, one file, one digest — and every screenshot on disk is claimed by a
+  // record, so an artifact cannot exist without provenance or be claimed without existing.
+  const names = record.artifacts.map((entry) => entry.name);
+  const onDisk = existsSync(OUT) ? readdirSync(OUT).filter((entry) => entry.endsWith(".png")).sort() : [];
+  record.artifacts = record.artifacts.map((entry) => ({ name: entry.name, sha256: entry.sha256, bytes: existsSync(entry.file) ? readFileSync(entry.file).length : null }));
+  record.inventory = {
+    recorded: record.artifacts.length,
+    uniqueNames: new Set(names).size,
+    onDisk: onDisk.length,
+    namesAgreeWithDirectory: onDisk.length === names.length && onDisk.every((entry) => names.includes(entry)),
+  };
+  check("every artifact name is recorded once", record.inventory.uniqueNames === record.inventory.recorded, `${record.inventory.uniqueNames}/${record.inventory.recorded}`);
+  check("every recorded artifact exists and keeps the digest recorded for it", record.artifacts.every((entry) => entry.bytes !== null && artifactDigest(join(OUT, entry.name)) === entry.sha256));
+  check("the record names exactly the screenshots the directory holds", record.inventory.namesAgreeWithDirectory, JSON.stringify({ recorded: record.inventory.recorded, onDisk: record.inventory.onDisk }));
+
   const checks = summarise();
   record.checks = {
     total: checks.length,

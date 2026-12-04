@@ -195,25 +195,100 @@ function workingTreeChanges() {
     .filter((line) => line.length > 0);
 }
 
-/** The production runtime dependencies, read from disk so no network is needed. */
-function runtimeDependencies() {
-  const manifest = JSON.parse(readFileSync(resolve(ROOT, "package.json"), "utf8"));
-  const names = Object.keys(manifest.dependencies ?? {}).sort();
-  const notices = [];
-  for (const name of names) {
-    try {
-      const pkg = JSON.parse(readFileSync(resolve(ROOT, "node_modules", name, "package.json"), "utf8"));
-      notices.push({ name, version: String(pkg.version ?? ""), licence: String(pkg.license ?? "UNSPECIFIED") });
-    } catch {
-      notices.push({ name, version: String(manifest.dependencies[name]), licence: "UNSPECIFIED" });
+/** One committed file's bytes, read from the commit rather than from the checkout. */
+function committedBytes(path) {
+  return execFileSync("git", ["cat-file", "blob", `HEAD:${path}`], { cwd: ROOT, maxBuffer: 64 * 1024 * 1024 });
+}
+
+/**
+ * The locked version of every runtime dependency, read from the **committed** lockfile's root importer.
+ *
+ * `IC6.13`: the notice used to take its versions from whatever `node_modules` happened to hold, which is a fact about the machine rather than about the
+ * candidate. The lockfile is a committed input, so its root importer states the version the candidate is built and tested against; the installed copy
+ * is then *checked against* that statement instead of standing in for it. A `version` carrying peer suffixes (`16.4.6(@babel/core@…)`) is trimmed to
+ * the semver it starts with.
+ */
+function lockedRuntimeVersions() {
+  const lines = committedBytes("pnpm-lock.yaml").toString("utf8").split("\n");
+  const versions = new Map();
+  let inImporter = false;
+  let inDependencies = false;
+  let pending = null;
+  for (const line of lines) {
+    if (/^  \.:\s*$/u.test(line)) {
+      inImporter = true;
+      continue;
+    }
+    if (inImporter && /^  \S/u.test(line) && !/^  \.:/u.test(line)) {
+      inImporter = false;
+      inDependencies = false;
+      continue;
+    }
+    if (!inImporter) continue;
+    if (/^    dependencies:\s*$/u.test(line)) {
+      inDependencies = true;
+      continue;
+    }
+    if (/^    \w+:\s*$/u.test(line)) {
+      inDependencies = false;
+      continue;
+    }
+    if (!inDependencies) continue;
+    const name = /^      '?([^':]+)'?:\s*$/u.exec(line);
+    if (name !== null) {
+      pending = name[1];
+      continue;
+    }
+    const version = /^        version:\s*(\S+)/u.exec(line);
+    if (version !== null && pending !== null) {
+      versions.set(pending, version[1].split("(")[0]);
+      pending = null;
     }
   }
-  return { manifest, notices };
+  return versions;
+}
+
+/**
+ * The production runtime dependencies and their attribution, from locked inputs.
+ *
+ * The version is the lockfile's. The licence is read from the installed copy **only when that copy's version is the locked version**, which makes it a
+ * fact about this candidate rather than about the folder. Anything else is refused: the notice may not state a right nobody verified, and it may not
+ * quietly drop one either.
+ */
+function runtimeDependencies() {
+  const manifest = JSON.parse(committedBytes("package.json").toString("utf8"));
+  const locked = lockedRuntimeVersions();
+  const notices = [];
+  const unverified = [];
+  for (const name of Object.keys(manifest.dependencies ?? {}).sort()) {
+    const lockedVersion = locked.get(name);
+    let installed = null;
+    try {
+      installed = JSON.parse(readFileSync(resolve(ROOT, "node_modules", name, "package.json"), "utf8"));
+    } catch {
+      installed = null;
+    }
+    const installedVersion = installed === null ? null : String(installed.version ?? "");
+    if (lockedVersion === undefined || installed === null || installedVersion !== lockedVersion) {
+      notices.push({ name, version: lockedVersion ?? "UNVERIFIED", licence: "UNVERIFIED" });
+      unverified.push(`${name} (locked ${lockedVersion ?? "absent"}, installed ${installedVersion ?? "absent"})`);
+      continue;
+    }
+    notices.push({ name, version: lockedVersion, licence: String(installed.license ?? "UNSPECIFIED") });
+  }
+  return { manifest, notices, unverified };
 }
 
 /** Write the attribution notice the distribution must carry. */
 function writeNotice(target) {
-  const { manifest, notices } = runtimeDependencies();
+  const { manifest, notices, unverified } = runtimeDependencies();
+  // Fail closed: a notice that cannot state a verified right is not a notice. Packaging from an install that disagrees with the lockfile is refused
+  // rather than shipped with an `UNVERIFIED` row, because the adopter would have no way to tell the difference.
+  if (unverified.length > 0) {
+    throw new Error(
+      `package-release: the runtime attribution cannot be verified from the committed lockfile: ${unverified.join("; ")}. Run a clean install of this commit and package again.`,
+    );
+  }
   const lines = [
     "# Foundation Uno — attribution notice",
     "",
@@ -271,14 +346,14 @@ function writeNotice(target) {
 }
 
 /** The version, commit and digest facts an operator records and re-verifies. */
-function releaseFacts(files, digest, identityKind, workingTreeDivergence = 0) {
+function releaseFacts(files, digest, identityKind) {
   // `CR4`: the exact source commit is required. A release is identified by the commit that produced it, so a tree that cannot state one —
   // an exported copy, a dirty directory outside git — is refused rather than labelled "uncommitted" and shipped as if it were identifiable.
   const commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).trim();
   if (!/^[0-9a-f]{40}$/u.test(commit)) {
     throw new Error(`package-release: the source tree has no exact git commit (got ${JSON.stringify(commit)})`);
   }
-  const manifest = JSON.parse(readFileSync(resolve(ROOT, "package.json"), "utf8"));
+  const manifest = JSON.parse(committedBytes("package.json").toString("utf8"));
   const engines = manifest.engines ?? {};
   return {
     record: 1,
@@ -289,7 +364,6 @@ function releaseFacts(files, digest, identityKind, workingTreeDivergence = 0) {
     digest,
     files: files.length,
     payload: "commit",
-    workingTreeDivergence,
     toolchain: {
       node: String(engines.node ?? ">=22"),
       pnpm: String(manifest.packageManager ?? "pnpm"),
@@ -297,7 +371,8 @@ function releaseFacts(files, digest, identityKind, workingTreeDivergence = 0) {
     builtAt: "1970-01-01T00:00:00.000Z",
     notes: [
       "`payload` is `commit`: these bytes are the committed blobs, not the checkout's working-tree bytes, so the same commit has one payload digest on every host whatever its line-ending configuration.",
-      "`workingTreeDivergence` counts shipped paths whose working-tree bytes differ from the commit — usually line endings. It is diagnostic only; nothing from it is shipped.",
+      "Everything in this record is a function of the commit alone. A host that checked the same commit out with different line endings packages the same bytes and states the same facts; how far its checkout had drifted is a host diagnostic and is reported outside this payload.",
+      "The runtime attribution in NOTICE.md takes each version from the committed lockfile and each licence from the installed copy only when that copy's version is the locked one, so a notice cannot describe a dependency the candidate does not pin.",
       "MANIFEST.sha256 plus this digest make the release self-consistent: the files are the files it describes.",
       "They do not authenticate it. Compare SHA256SUMS (or the archive checksum) with the value the publisher gave you by another channel.",
       `Verify from the directory that holds this release: node ./${manifest.name}-${manifest.version}/scripts/install-release.mjs verify ./${manifest.name}-${manifest.version}`,
@@ -393,7 +468,7 @@ export function packageRelease(options = {}) {
     `${entries.map(([path, hash]) => `${hash}  ${path}`).join("\n")}\n`,
     "utf8",
   );
-  const facts = releaseFacts(shipped, digest, identityKind, divergent.length);
+  const facts = releaseFacts(shipped, digest, identityKind);
   const factsBytes = `${JSON.stringify(facts, null, 2)}\n`;
   writeFileSync(join(releaseDir, "RELEASE.json"), factsBytes, "utf8");
   // The metadata identity is the digest of the shipped `RELEASE.json` bytes: an adopter recomputes it from the file they received.
@@ -420,7 +495,18 @@ export function packageRelease(options = {}) {
   // The expected identity travels beside the payload, so the value an adopter compares against is not one the payload can restate.
   writeExpectedIdentity(join(outputRoot, "EXPECTED.sha256"), facts, metadataDigest);
 
-  return { releaseDir, archive: archived ? archive : null, digest, metadataDigest, identityKind, files: shipped.length, facts };
+  return {
+    releaseDir,
+    archive: archived ? archive : null,
+    digest,
+    metadataDigest,
+    identityKind,
+    files: shipped.length,
+    facts,
+    // `IC6.13`: how far *this host's* checkout had drifted from the commit. It is a fact about the machine, not about the candidate, so it travels
+    // beside the payload — in the identity artifact a host publishes — and never inside the bytes the identity is computed from.
+    hostDiagnostic: { workingTreeDivergence: divergent.length, divergentSample: divergent.slice(0, 10) },
+  };
 }
 
 if (process.argv[1] !== undefined && resolve(process.argv[1]) === resolve(ROOT, "scripts/package-release.mjs")) {

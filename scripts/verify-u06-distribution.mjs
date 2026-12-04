@@ -1580,6 +1580,41 @@ export async function main() {
   const packaged = packageRelease({ outputRoot: artifactRoot, requireClean: true });
   assertReleaseContents(report, packaged.releaseDir);
 
+  // `IC6.13`: the candidate identity is a function of the commit, not of the checkout that produced it. One shipped file is rewritten in this host's
+  // working tree — the line-ending drift a Windows checkout really has, which `git status` does not show because normalisation hides it — packaged
+  // again, and compared. The stable facts must not move; the host diagnostic must. The file is restored from the commit's own bytes in `finally`, and
+  // the restoration is checked, so the gate leaves the checkout exactly as it found it.
+  {
+    const driftTarget = "OPERATIONS.md";
+    const original = spawnSync("git", ["cat-file", "blob", `HEAD:${driftTarget}`], { cwd: ROOT }).stdout;
+    try {
+      const text = readFileSync(join(ROOT, driftTarget), "utf8");
+      writeFileSync(join(ROOT, driftTarget), text.replace(/\r?\n/gu, "\r\n"), "utf8");
+      const drifted = packageRelease({ outputRoot: join(sandbox, "artifact-drift"), requireClean: false });
+      report.check(
+        "U06_IDENTITY a divergent checkout of the same commit packages the same payload",
+        drifted.digest === packaged.digest,
+        `${drifted.digest} vs ${packaged.digest}`,
+      );
+      report.check(
+        "U06_IDENTITY a divergent checkout of the same commit states the same metadata",
+        drifted.metadataDigest === packaged.metadataDigest,
+        `${drifted.metadataDigest} vs ${packaged.metadataDigest}`,
+      );
+      report.check(
+        "U06_IDENTITY the checkout's drift is a host diagnostic, never part of the identity",
+        drifted.hostDiagnostic.workingTreeDivergence > 0 && !Object.hasOwn(drifted.facts, "workingTreeDivergence"),
+        JSON.stringify(drifted.hostDiagnostic),
+      );
+    } finally {
+      writeFileSync(join(ROOT, driftTarget), original);
+    }
+    report.check(
+      "U06_IDENTITY the diverged checkout is restored byte for byte",
+      readFileSync(join(ROOT, driftTarget)).equals(original),
+    );
+  }
+
   // `IC6.4`: when asked, this host publishes what it actually packaged — the whole per-file manifest, not just the headline digest — so two hosts
   // running the same commit can be compared path by path instead of by the claim that they agree. `UNO_IDENTITY_OUT` is set by the workflow and
   // the file is uploaded as a short-retention artifact; nothing is written into the repository.
@@ -1597,7 +1632,9 @@ export async function main() {
           digest: packaged.digest,
           metadataDigest: packaged.metadataDigest,
           files: packaged.facts.files,
-          workingTreeDivergence: packaged.facts.workingTreeDivergence,
+          // A host diagnostic, published beside the payload: the stable identity above is a function of the commit, and this says how far the
+          // checkout that produced it had drifted. Two hosts that agree on `digest` and `metadataDigest` agree on the candidate whatever this says.
+          hostDiagnostic: packaged.hostDiagnostic,
           manifestDigest: createHash("sha256").update(readFileSync(join(packaged.releaseDir, "MANIFEST.sha256"))).digest("hex"),
           manifest: readFileSync(join(packaged.releaseDir, "MANIFEST.sha256"), "utf8"),
         },
