@@ -1585,11 +1585,12 @@ export async function main() {
   // again, and compared. The stable facts must not move; the host diagnostic must. The file is restored from the commit's own bytes in `finally`, and
   // the restoration is checked, so the gate leaves the checkout exactly as it found it.
   {
+    const repo = resolve(import.meta.dirname, "..");
     const driftTarget = "OPERATIONS.md";
-    const original = spawnSync("git", ["cat-file", "blob", `HEAD:${driftTarget}`], { cwd: ROOT }).stdout;
+    const original = spawnSync("git", ["cat-file", "blob", `HEAD:${driftTarget}`], { cwd: repo }).stdout;
     try {
-      const text = readFileSync(join(ROOT, driftTarget), "utf8");
-      writeFileSync(join(ROOT, driftTarget), text.replace(/\r?\n/gu, "\r\n"), "utf8");
+      const text = readFileSync(join(repo, driftTarget), "utf8");
+      writeFileSync(join(repo, driftTarget), text.replace(/\r?\n/gu, "\r\n"), "utf8");
       const drifted = packageRelease({ outputRoot: join(sandbox, "artifact-drift"), requireClean: false });
       report.check(
         "U06_IDENTITY a divergent checkout of the same commit packages the same payload",
@@ -1607,11 +1608,11 @@ export async function main() {
         JSON.stringify(drifted.hostDiagnostic),
       );
     } finally {
-      writeFileSync(join(ROOT, driftTarget), original);
+      writeFileSync(join(repo, driftTarget), original);
     }
     report.check(
       "U06_IDENTITY the diverged checkout is restored byte for byte",
-      readFileSync(join(ROOT, driftTarget)).equals(original),
+      readFileSync(join(repo, driftTarget)).equals(original),
     );
   }
 
