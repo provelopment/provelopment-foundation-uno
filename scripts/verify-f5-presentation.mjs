@@ -17,6 +17,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { request as httpRequest } from "node:http";
 import { createServer } from "node:net";
 import { join, resolve } from "node:path";
+import zlib from "node:zlib";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const HOST = "127.0.0.1";
@@ -623,6 +624,322 @@ async function checkGerman(port) {
   check("F5_PRECEDENCE a Page published in one locale refuses the other", (await rawPost(port, "/uno-language/de-ch/components", DELIBERATE)).status === 404);
 }
 
+/**
+ * `IC6.9` — the identity and geometry of the control that currently has focus.
+ *
+ * The expectation for traversal is computed separately, from the controls the Page declares in document order; deriving it from the observed tab
+ * order would prove only that the browser agrees with itself. This reports what a sighted keyboard user actually has: where the control is, whether
+ * anything is painted over it, and whether a real indicator is showing.
+ */
+const FOCUS_IDENTITY = `(() => {
+  const nameOf = (el) => String(el.getAttribute("aria-label") ?? el.textContent ?? el.value ?? "").replace(/\\s+/gu, " ").trim().slice(0, 60);
+  const roleOf = (el) => el.getAttribute("role") ?? (el.tagName === "A" ? "link"
+    : el.tagName === "BUTTON" ? "button"
+    : el.tagName === "INPUT" ? "input:" + (el.type || "text")
+    : el.tagName === "SELECT" ? "select"
+    : el.tagName === "TEXTAREA" ? "textarea" : el.tagName.toLowerCase());
+  const targetOf = (el) => el.getAttribute("href") ?? el.getAttribute("action") ?? el.id ?? el.getAttribute("name") ?? "";
+  const active = document.activeElement;
+  if (active === null) return { identity: "", className: "", inViewport: false, unobscured: false, ring: -1 };
+  const rect = active.getBoundingClientRect();
+  const inViewport = rect.top >= -1 && rect.left >= -1 && rect.bottom <= window.innerHeight + 1 && rect.right <= window.innerWidth + 1;
+  const x = Math.min(Math.max(rect.left + rect.width / 2, 0), window.innerWidth - 1);
+  const y = Math.min(Math.max(rect.top + rect.height / 2, 0), window.innerHeight - 1);
+  const at = document.elementFromPoint(x, y);
+  const style = getComputedStyle(active);
+  return {
+    identity: roleOf(active) + " | " + nameOf(active) + " | " + targetOf(active),
+    className: String(active.className ?? ""),
+    inViewport,
+    // A hit test at a clamped point says nothing about a control that is not in the viewport, so it is reported as unmeasured rather than as covered.
+    unobscured: inViewport ? at !== null && (at === active || active.contains(at) || at.contains(active)) : null,
+    ring: Math.max(Number.parseFloat(style.outlineWidth) || 0, style.boxShadow !== "none" ? 3 : 0),
+  };
+})()`;
+
+/** The controls the Page declares, in document order, with the skip affordance excluded because it is asserted on its own. */
+const FOCUS_EXPECTED = `(() => {
+  const selector = "a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])";
+  const nameOf = (el) => String(el.getAttribute("aria-label") ?? el.textContent ?? el.value ?? "").replace(/\\s+/gu, " ").trim().slice(0, 60);
+  const roleOf = (el) => el.getAttribute("role") ?? (el.tagName === "A" ? "link"
+    : el.tagName === "BUTTON" ? "button"
+    : el.tagName === "INPUT" ? "input:" + (el.type || "text")
+    : el.tagName === "SELECT" ? "select"
+    : el.tagName === "TEXTAREA" ? "textarea" : el.tagName.toLowerCase());
+  const targetOf = (el) => el.getAttribute("href") ?? el.getAttribute("action") ?? el.id ?? el.getAttribute("name") ?? "";
+  return [...document.querySelectorAll(selector)]
+    .filter((el) => el.getClientRects().length > 0 && !el.closest("[inert]"))
+    .filter((el) => !String(el.className ?? "").includes("uno-skip-link"))
+    .map((el) => roleOf(el) + " | " + nameOf(el) + " | " + targetOf(el));
+})()`;
+
+/**
+ * Wait until the focus ring has stopped moving.
+ *
+ * A browser scrolls a newly focused control into view, and a stylesheet is free to animate that scroll. Measuring during the animation reports a
+ * control "outside the viewport" that a reader would see arrive — a harness artefact dressed up as a product defect. Two consecutive identical rects
+ * is the settle condition; the budget keeps a genuinely stuck control from passing for an animated one.
+ */
+async function settleFocus(page) {
+  let previous = null;
+  for (let attempt = 0; attempt < 24; attempt += 1) {
+    const current = await page.evaluate(() => {
+      const el = document.activeElement;
+      if (el === null) return null;
+      const rect = el.getBoundingClientRect();
+      return `${Math.round(rect.top)}:${Math.round(rect.bottom)}`;
+    });
+    if (current !== null && current === previous) return;
+    previous = current;
+    await page.waitForTimeout(50);
+  }
+}
+
+async function checkKeyboardAssurance(port) {
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ headless: true });
+  const home = `http://${HOST}:${port}/en-001`;
+  try {
+    for (const scheme of SCHEMES) {
+      for (const width of [320, 1280]) {
+        const tag = `${width}px ${scheme}`;
+        const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme });
+        const page = await context.newPage();
+        try {
+          // 1. The skip affordance is the first stop, and it is an action rather than a string: Enter must move the reader.
+          await page.goto(home, { waitUntil: "load" });
+          await page.keyboard.press("Tab");
+          const first = await page.evaluate(FOCUS_IDENTITY);
+          check(`F5_KEYBOARD ${tag}: the first stop is the skip affordance`, first.className.includes("uno-skip-link"), first.className);
+          await page.keyboard.press("Enter");
+          const skipped = await page.evaluate(() => ({
+            hash: location.hash,
+            active: document.activeElement === null ? "" : `${document.activeElement.tagName.toLowerCase()}#${String(document.activeElement.id ?? "")}`,
+          }));
+          check(
+            `F5_KEYBOARD ${tag}: activating the skip affordance really moves the reader`,
+            skipped.hash === "#main" || skipped.active === "main#main",
+            JSON.stringify(skipped),
+          );
+
+          // 2. Forward traversal, compared with the order the Page declares.
+          await page.goto(home, { waitUntil: "load" });
+          const expected = await page.evaluate(FOCUS_EXPECTED);
+          check(`F5_KEYBOARD ${tag}: the Page declares keyboard controls to traverse`, expected.length >= 5, String(expected.length));
+          const forward = [];
+          for (let step = 0; step <= expected.length; step += 1) {
+            await page.keyboard.press("Tab");
+            await settleFocus(page);
+            forward.push(await page.evaluate(FOCUS_IDENTITY));
+          }
+          const entered = forward.map((stop) => stop.identity).slice(1);
+          check(
+            `F5_KEYBOARD ${tag}: forward traversal follows the declared control order`,
+            JSON.stringify(entered) === JSON.stringify(expected),
+            JSON.stringify({ entered: entered.slice(0, 3), expected: expected.slice(0, 3), length: [entered.length, expected.length] }),
+          );
+          const offscreen = forward.slice(1).filter((stop) => !stop.inViewport);
+          check(`F5_KEYBOARD ${tag}: every stop is inside the viewport`, offscreen.length === 0, JSON.stringify(offscreen.slice(0, 2)));
+          const covered = forward.slice(1).filter((stop) => stop.unobscured === false);
+          check(`F5_KEYBOARD ${tag}: no stop is painted over`, covered.length === 0, JSON.stringify(covered.slice(0, 2)));
+          const unringed = forward.slice(1).filter((stop) => stop.ring <= 0);
+          check(`F5_KEYBOARD ${tag}: every stop shows a focus indicator`, unringed.length === 0, JSON.stringify(unringed.slice(0, 2)));
+          // 3. Reverse traversal: Shift+Tab from the last control returns through the same order, and never rests on one control.
+          const reverse = [];
+          for (let step = 0; step < expected.length - 1; step += 1) {
+            await page.keyboard.press("Shift+Tab");
+            await settleFocus(page);
+            reverse.push((await page.evaluate(FOCUS_IDENTITY)).identity);
+          }
+          const mirrored = expected.slice(0, expected.length - 1).reverse();
+          check(
+            `F5_KEYBOARD ${tag}: reverse traversal mirrors the declared order`,
+            JSON.stringify(reverse) === JSON.stringify(mirrored),
+            JSON.stringify({ reverse: reverse.slice(0, 3), mirrored: mirrored.slice(0, 3) }),
+          );
+          check(
+            `F5_KEYBOARD ${tag}: focus is never trapped on one control`,
+            reverse.every((identity, index) => identity !== reverse[index - 1]),
+            JSON.stringify(reverse.slice(0, 3)),
+          );
+          // And the page is still interactive after the round trip: one more Tab moves focus somewhere else.
+          await page.keyboard.press("Tab");
+          const moved = await page.evaluate(FOCUS_IDENTITY);
+          check(
+            `F5_KEYBOARD ${tag}: the round trip leaves the page interactive`,
+            moved.identity !== "" && moved.identity !== reverse[reverse.length - 1],
+            moved.identity,
+          );
+        } finally {
+          await context.close();
+        }
+      }
+    }
+    // 4. Recovery: a refused address is a real 404, and the way home works from the keyboard alone.
+    {
+      const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+      const page = await context.newPage();
+      try {
+        const refused = await page.goto(`http://${HOST}:${port}/nowhere`, { waitUntil: "load" });
+        check("F5_KEYBOARD recovery: the refused address answers 404", refused?.status() === 404, String(refused?.status()));
+        let reachable = false;
+        await page.keyboard.press("Tab");
+        for (let step = 0; step < 8 && !reachable; step += 1) {
+          const stop = await page.evaluate(FOCUS_IDENTITY);
+          if (stop.identity.startsWith("link | ") && stop.identity.endsWith("| /")) reachable = true;
+          else await page.keyboard.press("Tab");
+        }
+        check("F5_KEYBOARD recovery: the way home is reachable from the keyboard", reachable);
+        if (reachable) {
+          await page.keyboard.press("Enter");
+          // Activation is a navigation, so the landing is read from the URL rather than from a document that may already be gone.
+          await page.waitForURL((url) => !url.pathname.includes("nowhere"), { timeout: 15000 }).catch(() => undefined);
+          await page.waitForLoadState("load").catch(() => undefined);
+          // "Served" is the shell the product draws, not one spelling of the address: the refusal's way home is the root, which the Site answers.
+          const landed = page.url();
+          const served = await page.evaluate(() => document.querySelector("main") !== null).catch(() => false);
+          const pathname = new URL(landed).pathname;
+          check(
+            "F5_KEYBOARD recovery: activating it reaches a served Page",
+            served && (pathname === "/" || pathname.startsWith("/en-001")),
+            `${landed} (shell ${String(served)})`,
+          );
+        }
+      } finally {
+        await context.close();
+      }
+    }
+  } finally {
+    await browser.close().catch(() => undefined);
+  }
+}
+
+/**
+ * `IC6.9` — measured contrast helpers, reading the pixel that was actually painted.
+ *
+ * A stylesheet can paint a surface with a gradient, an image or the browser's own canvas, in which case every `background-color` in the ancestor chain
+ * is transparent and a CSS-only sampler reports contrast against white that nobody is looking at. A one-pixel screenshot is the one case where a PNG
+ * filter cannot hide the value: there is no previous pixel, so filter, Sub and Up all leave the sample intact.
+ */
+function firstPixel(png) {
+  let offset = 8;
+  const idat = [];
+  let colourType = 6;
+  while (offset + 8 <= png.length) {
+    const length = png.readUInt32BE(offset);
+    const type = png.toString("ascii", offset + 4, offset + 8);
+    const data = png.subarray(offset + 8, offset + 8 + length);
+    if (type === "IHDR") colourType = data[9];
+    if (type === "IDAT") idat.push(data);
+    offset += 12 + length;
+  }
+  const raw = zlib.inflateSync(Buffer.concat(idat));
+  const channels = colourType === 6 ? 4 : colourType === 2 ? 3 : 1;
+  return [raw[1], raw[1 + channels - 3], raw[2 + channels - 3]];
+}
+
+/** One painted pixel, read from the real page at a point in viewport coordinates. */
+async function paintedPixelAt(page, x, y) {
+  const bounds = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+  const clipX = Math.min(Math.max(0, Math.round(x)), bounds.width - 1);
+  const clipY = Math.min(Math.max(0, Math.round(y)), bounds.height - 1);
+  const shot = await page.screenshot({ clip: { x: clipX, y: clipY, width: 1, height: 1 } });
+  return firstPixel(shot);
+}
+
+/** The viewport-relative top-left of one element, after bringing it into view so its pixels exist. */
+async function boxOf(page, selector) {
+  const locator = page.locator(selector).first();
+  if ((await locator.count()) === 0) return null;
+  await locator.scrollIntoViewIfNeeded().catch(() => undefined);
+  return page.evaluate((wanted) => {
+    const el = document.querySelector(wanted);
+    if (el === null) return null;
+    const rect = el.getBoundingClientRect();
+    return { colour: getComputedStyle(el).color, x: rect.x, y: rect.y };
+  }, selector);
+}
+
+/** The WCAG relative-luminance ratio between two colours. */
+function contrastRatio(a, b) {
+  const luminance = (rgb) => {
+    const channel = (value) => {
+      const c = value / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * channel(rgb[0]) + 0.7152 * channel(rgb[1]) + 0.0722 * channel(rgb[2]);
+  };
+  const [light, dark] = [luminance(a), luminance(b)].sort((left, right) => right - left);
+  return Number(((light + 0.05) / (dark + 0.05)).toFixed(2));
+}
+
+/** Parse `rgb(...)`/`rgba(...)` into components. */
+function colourOf(value) {
+  return (String(value).match(/[\d.]+/gu) ?? []).map(Number);
+}
+
+async function checkMeasuredContrast(port) {
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ headless: true });
+  const home = `http://${HOST}:${port}/en-001`;
+  try {
+    for (const scheme of SCHEMES) {
+      for (const width of [390, 1280]) {
+        const tag = `${width}px ${scheme}`;
+        const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme });
+        const page = await context.newPage();
+        try {
+          await page.goto(home, { waitUntil: "load" });
+          for (const selector of ["main p", ".uno-nav a", "button", "label"]) {
+            const target = await boxOf(page, selector);
+            if (target === null) {
+              check(`F5_CONTRAST ${tag}: ${selector} is present to measure`, false, "not found");
+              continue;
+            }
+            const back = await paintedPixelAt(page, target.x + 3, target.y + 3);
+            const ratio = contrastRatio(colourOf(target.colour), back);
+            check(
+              `F5_CONTRAST ${tag}: ${selector} meets 4.5:1 against the painted background`,
+              ratio >= 4.5,
+              `${ratio}:1 (${target.colour} on rgb(${back.join(",")}))`,
+            );
+          }
+
+          // The indicator is drawn against the surface beside the control, so that surface is sampled after the ring appears and just past the box.
+          await page.keyboard.press("Tab");
+          const ring = await page.evaluate(() => {
+            const el = document.activeElement;
+            if (el === null) return null;
+            const rect = el.getBoundingClientRect();
+            const style = getComputedStyle(el);
+            return {
+              colour: style.outlineColor,
+              width: Number.parseFloat(style.outlineWidth) || 0,
+              x: rect.x,
+              below: rect.bottom + 6,
+            };
+          });
+          if (ring === null) {
+            check(`F5_CONTRAST ${tag}: a control takes focus to measure`, false, "no focused control");
+            continue;
+          }
+          const beside = await paintedPixelAt(page, ring.x + 2, ring.below);
+          const ratio = contrastRatio(colourOf(ring.colour), beside);
+          check(
+            `F5_CONTRAST ${tag}: the focused control's indicator meets 3:1`,
+            ring.width > 0 && ratio >= 3,
+            `${ratio}:1 (${ring.colour} on rgb(${beside.join(",")}), ${ring.width}px)`,
+          );
+        } finally {
+          await context.close();
+        }
+      }
+    }
+  } finally {
+    await browser.close().catch(() => undefined);
+  }
+}
+
 /** Phase 4: Chromium at four CSS widths in both colour schemes, with keyboard, reduced motion and overflow. */
 async function checkBrowser(port) {
   const { chromium } = await import("playwright");
@@ -1137,6 +1454,9 @@ async function main() {
     await checkGerman(port);
     await checkRecovery(port);
     await checkBrowser(port);
+    // `IC6.9`: after the sampled checks, the full traversal and the measured contrast — the two things the sample could not claim.
+    await checkKeyboardAssurance(port);
+    await checkMeasuredContrast(port);
     await checkUnlisted(port);
     // `F6`: the footer mark, the Site icon, the authorized business graph, and the place a locale cannot resolve — all on the same fixture, with
     // both declarations restored to the bytes this phase found.
