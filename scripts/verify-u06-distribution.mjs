@@ -19,6 +19,13 @@ import { basename, delimiter, dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { hashList, packageRelease } from "./package-release.mjs";
+import { REVIEWED_RUNTIME_ATTRIBUTION } from "./uno-runtime-attribution.mjs";
+import {
+  PREPARING_FILE,
+  RELEASE_COMPLETION_FILE,
+  generationDirectoryName,
+  inspectAbandonedPreparation,
+} from "./uno-installation-eligibility.mjs";
 
 const HOST = "127.0.0.1";
 const READY_TIMEOUT_MS = 120_000;
@@ -251,6 +258,139 @@ async function terminateOwnedTree(installer, acknowledged) {
     grandchildrenGone,
     proved: installerGone && childrenGone && grandchildrenGone,
   };
+}
+
+/**
+ * The parent of one live process, or `null` when this platform cannot say.
+ *
+ * WHY THE PLATFORM IS ASKED DIRECTLY. An acknowledgement names pids, and a pid is an assertion by the process that wrote it. The question the gate has to
+ * answer is different: does this process actually descend from the installer **this harness spawned**? That is a fact about the process table, so it is
+ * read from the process table — `/proc/<pid>/stat` on Linux, `Get-CimInstance` on Windows, `ps` elsewhere. Any answer this function cannot obtain is
+ * `null`, and `null` is never read as proof.
+ */
+function processParentOf(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return null;
+  try {
+    if (process.platform === "linux") {
+      const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+      const close = stat.lastIndexOf(")");
+      if (close < 0) return null;
+      // After the command name the fields are `state ppid …`, so the parent is the second token of the remainder.
+      const parent = Number(stat.slice(close + 2).split(" ")[1]);
+      return Number.isInteger(parent) && parent > 0 ? parent : null;
+    }
+    if (process.platform === "win32") {
+      const result = spawnSync(
+        "powershell",
+        ["-NoProfile", "-NonInteractive", "-Command", `(Get-CimInstance Win32_Process -Filter 'ProcessId=${pid}').ParentProcessId`],
+        { encoding: "utf8", timeout: 20_000, windowsHide: true },
+      );
+      const parent = Number(String(result.stdout ?? "").trim());
+      return result.status === 0 && Number.isInteger(parent) && parent > 0 ? parent : null;
+    }
+    const result = spawnSync("ps", ["-o", "ppid=", "-p", String(pid)], { encoding: "utf8", timeout: 20_000 });
+    const parent = Number(String(result.stdout ?? "").trim());
+    return result.status === 0 && Number.isInteger(parent) && parent > 0 ? parent : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Prove that one live pid descends from `ancestor`, through whatever intermediary the package manager used.
+ *
+ * The chain is followed to a bounded depth, and every step is a real process-table answer. A chain that reaches the ancestor is proved; a chain that
+ * leaves the bound, or meets a pid the platform cannot describe, is **not** proved — an ambiguous ownership question is a refusal, never permission.
+ */
+function descendsFrom(pid, ancestor, limit = 10) {
+  const chain = [];
+  let current = pid;
+  for (let step = 0; step <= limit; step += 1) {
+    if (!Number.isInteger(current) || current <= 0) return { ok: false, chain, reason: "unknown-ancestry" };
+    if (current === ancestor) return { ok: true, chain };
+    chain.push(current);
+    const parent = processParentOf(current);
+    if (parent === null) return { ok: false, chain, reason: "unknown-ancestry" };
+    current = parent;
+  }
+  return { ok: false, chain, reason: "ancestry-too-deep" };
+}
+
+/**
+ * One affirmative answer: may this interruption be treated as an acknowledged preparation of *this* attempt, by *this* process tree? (`R3`)
+ *
+ * WHY ONE ANSWER AND NOT A COUNT OF ASSERTIONS. The gate used to record six separate `report.check` results and then grant retry authority from
+ * `terminationProved` alone, so a wrong checkpoint, an empty generation id or an unowned acknowledgement could all be reported as failures while the retry
+ * still ran. Every precondition is now part of one decision, and only `ok: true` is permission.
+ *
+ * The physical question is answered by the shared abandonment predicate rather than by string arithmetic: a non-linked directory that is a direct child of
+ * this installation's `releases/`, whose checkpoint is a regular confined file describing exactly this directory's generation, with no completion file.
+ * The gate then adds the three facts the shared predicate deliberately does not know: the checkpoint must name **this** attempt's payload, the generation
+ * must not be the one that is serving, and the processes that acknowledged must descend from the installer this harness started.
+ */
+function validateAcknowledgedPreparation({ installationRoot, activeGenerationPath, acknowledged, expected, installerPid }) {
+  const refused = (layer, reason, detail = null) => ({ ok: false, layer, reason, detail, mayRetry: false });
+  const entries = Array.isArray(acknowledged) ? acknowledged.filter((entry) => entry !== null && typeof entry === "object") : [];
+  if (entries.length === 0) return refused("acknowledgement", "absent");
+
+  const [entry] = entries;
+  if (typeof entry.cwd !== "string" || entry.cwd === "") return refused("acknowledgement", "generation-unknown");
+  if (!Number.isInteger(Number(entry.pid)) || !Number.isInteger(Number(entry.parentPid))) {
+    return refused("ownership", "pid-unknown", JSON.stringify([entry.pid, entry.parentPid]));
+  }
+
+  // Physical confinement, exact generation identity, checkpoint shape and completion absence — one shared predicate, not a local re-implementation.
+  const abandoned = inspectAbandonedPreparation({ installationRoot, generationPath: entry.cwd });
+  if (!abandoned.ok) return refused("physical", abandoned.reason, abandoned.detail ?? entry.cwd);
+
+  let checkpoint;
+  try {
+    checkpoint = JSON.parse(readFileSync(join(abandoned.path, PREPARING_FILE), "utf8"));
+  } catch {
+    return refused("checkpoint", "unreadable");
+  }
+  // The shared predicate already validated the shape; the gate asks whether it describes *this attempt*.
+  if (
+    checkpoint.name !== expected.name ||
+    checkpoint.version !== expected.version ||
+    checkpoint.commit !== expected.commit ||
+    checkpoint.digest !== expected.digest
+  ) {
+    return refused("checkpoint", "not-this-attempt", JSON.stringify([checkpoint.name, checkpoint.version, checkpoint.commit, checkpoint.digest]).slice(0, 240));
+  }
+  if (basename(abandoned.path) !== generationDirectoryName(checkpoint)) return refused("checkpoint", "generation-mismatch", basename(abandoned.path));
+  if (activeGenerationPath !== "" && resolve(abandoned.path) === resolve(activeGenerationPath)) return refused("physical", "active-generation");
+
+  if (!Array.isArray(entry.argv) || !entry.argv.includes("install")) return refused("invocation", "not-a-dependency-install");
+
+  // The acknowledgement's pids are the process tree's, not merely live pids: each must descend from the installer this harness spawned.
+  const chain = descendsFrom(Number(entry.pid), Number(installerPid));
+  if (!chain.ok) return refused("ownership", chain.reason, JSON.stringify(chain.chain).slice(0, 200));
+  if (entry.grandchildPid !== null && entry.grandchildPid !== undefined) {
+    const grandchild = descendsFrom(Number(entry.grandchildPid), Number(entry.pid));
+    if (!grandchild.ok) return refused("ownership", `grandchild-${grandchild.reason}`, JSON.stringify(grandchild.chain).slice(0, 200));
+  }
+
+  return { ok: true, layer: "acknowledgement", path: abandoned.path, generationId: checkpoint.generationId, checkpoint, chain: chain.chain, mayRetry: true };
+}
+
+/** The one place retry authority is decided: an acknowledged preparation **and** a proved termination. */
+function mayRetryAfter(acknowledgement, termination) {
+  return acknowledgement !== null && acknowledgement.ok === true && termination !== null && termination.proved === true;
+}
+
+/**
+ * A disposable installation-shaped fixture carrying one preparation checkpoint, so a refusal is exercised on the real decision inputs.
+ *
+ * The abandoned-preparation predicate decides on exactly these entries: the physical `releases/` root, a direct non-linked child, its checkpoint file and
+ * the absence of a completion. Building them under a fresh root makes each injected defect a real question about a real tree, without copying a
+ * half-built generation or touching the installation the scenario is using.
+ */
+function preparationFixture(targetRoot, generationName, checkpoint) {
+  const generationPath = join(targetRoot, "releases", generationName);
+  mkdirSync(generationPath, { recursive: true });
+  writeFileSync(join(generationPath, PREPARING_FILE), `${JSON.stringify(checkpoint, null, 2)}\n`, "utf8");
+  return generationPath;
 }
 
 /** The canonical origin one installation declares, and the authority it answers on. */
@@ -1306,7 +1446,20 @@ function assertReleaseContents(report, releaseDir) {
     );
   }
   const notice = readFileSync(join(releaseDir, "NOTICE.md"), "utf8");
-  report.check("U06_RELEASE the notice names runtime dependencies with their licences", /next/u.test(notice) && /MIT/u.test(notice));
+  // `R2`: the notice must carry the **reviewed** row for every declared runtime dependency — name, locked version and reviewed licence — not merely
+  // some line containing `next` and `MIT`. A dependency nobody reviewed, or a row whose version or licence moved, is refused at packaging time, so this
+  // asserts the published result against the same committed record.
+  const declaredRuntime = Object.keys(JSON.parse(readFileSync(join(releaseDir, "package.json"), "utf8")).dependencies ?? {}).sort();
+  const missingRows = declaredRuntime.filter((name) => {
+    const reviewed = REVIEWED_RUNTIME_ATTRIBUTION[name];
+    return reviewed === undefined || !notice.includes(`| \`${name}\` | \`${reviewed.version}\` | ${reviewed.license} |`);
+  });
+  report.check(
+    "U06_RELEASE the notice carries the reviewed row for every runtime dependency",
+    declaredRuntime.length > 0 && missingRows.length === 0,
+    JSON.stringify({ declared: declaredRuntime.length, missingRows }),
+  );
+  report.check("U06_RELEASE the notice carries no placeholder attribution", !/UNSPECIFIED|UNVERIFIED/u.test(notice));
   // `RR4-01`: the notice is the operator's first instruction, so its commands must be executable from the directory it names. The
   // installer ships inside the release, so a bare `node scripts/install-release.mjs` can only be right in a source checkout.
   const releaseName = /"name"\s*:\s*"([^"]+)"/u.exec(readFileSync(join(releaseDir, "package.json"), "utf8"))?.[1] ?? "";
@@ -2569,7 +2722,8 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
   // The acknowledgement is the observation. The child that is doing the work reports its own pid, working directory and arguments from inside
   // preparation — not a file another part of preparation happened to write, and not a sleep long enough to "probably" land in the right place.
   let acknowledged = [];
-  let terminationProved = false;
+  let acknowledgement = { ok: false, layer: "acknowledgement", reason: "not-run", mayRetry: false };
+  let termination = null;
   try {
     const sawAcknowledgement = await waitUntil(() => acknowledgements(ackFile).length > 0, 120_000);
     acknowledged = acknowledgements(ackFile);
@@ -2581,26 +2735,40 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
 
     const acknowledgedGeneration = String(acknowledged[0]?.cwd ?? "");
     const releasesA = join(cleanA, "releases");
-    // A **direct child** of this installation's `releases/`, physically — not a path that merely starts with one.
+
+    // `R3`: **one** decision, computed while the acknowledged processes are still alive, answering every question the retry depends on — physical
+    // confinement through the shared abandonment predicate, the exact generation identity, that the checkpoint names this attempt, that the generation is
+    // not the one serving, that the invocation is a dependency install, and that the pids descend from the installer this block spawned.
+    acknowledgement = validateAcknowledgedPreparation({
+      installationRoot: cleanA,
+      activeGenerationPath: activeB1,
+      acknowledged,
+      expected: { name: packaged.facts.name, version: packaged.facts.version, commit: packaged.facts.commit, digest: packaged.digest },
+      installerPid: interruptedInstaller.pid,
+    });
+
+    // Diagnostics. They describe the same facts and **cannot** grant permission: `acknowledgement.ok` is the only permission, and the decision above
+    // already refused if any of them was wrong.
     report.check(
-      "U06_CONTINUOUS the acknowledged work is in a direct child of this installation's releases",
+      "U06_CONTINUOUS the acknowledged work is a direct child of this installation's releases",
       acknowledgedGeneration.length > 0
         && existsSync(acknowledgedGeneration)
         && resolve(dirname(resolve(acknowledgedGeneration))) === resolve(releasesA),
-      acknowledgedGeneration,
+      `${acknowledgement.layer}:${acknowledgement.reason} ${acknowledgedGeneration}`,
     );
     report.check(
       "U06_CONTINUOUS the acknowledged generation is not the one that is serving",
-      resolve(acknowledgedGeneration) !== resolve(activeB1),
+      acknowledgement.reason !== "active-generation",
       `${acknowledgedGeneration} vs ${activeB1}`,
     );
-    // The checkpoint is **parsed and compared** with what this attempt intended to prepare. A marker that exists says nothing about which payload
-    // the directory holds, and that is exactly the question reclamation will ask.
-    let checkpoint = null;
-    try {
-      checkpoint = JSON.parse(readFileSync(join(acknowledgedGeneration, ".uno-preparing"), "utf8"));
-    } catch {
-      checkpoint = null;
+    // The checkpoint is parsed for the record; the decision above already required the shared predicate to accept it.
+    let checkpoint = acknowledgement.checkpoint ?? null;
+    if (checkpoint === null) {
+      try {
+        checkpoint = JSON.parse(readFileSync(join(acknowledgedGeneration, PREPARING_FILE), "utf8"));
+      } catch {
+        checkpoint = null;
+      }
     }
     report.check(
       "U06_CONTINUOUS the preparation checkpoint is a parsed record of this attempt",
@@ -2616,9 +2784,10 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
           && checkpoint.digest === packaged.digest,
         JSON.stringify({ name: checkpoint.name, version: checkpoint.version, commit: checkpoint.commit, digest: checkpoint.digest }).slice(0, 240),
       );
+      // Exact identity, not a suffix: the directory name is the one the checkpoint's own generation id produces.
       report.check(
-        "U06_CONTINUOUS the checkpoint's generation id is the directory's own",
-        typeof checkpoint.generationId === "string" && basename(acknowledgedGeneration).endsWith(checkpoint.generationId),
+        "U06_CONTINUOUS the checkpoint's generation id is exactly the directory's own",
+        basename(acknowledgedGeneration) === generationDirectoryName(checkpoint),
         `${String(checkpoint.generationId)} in ${basename(acknowledgedGeneration)}`,
       );
       report.check(
@@ -2628,7 +2797,7 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
       );
       report.check(
         "U06_CONTINUOUS the acknowledged generation carries no completion",
-        !existsSync(join(acknowledgedGeneration, ".uno-complete")),
+        existsSync(join(acknowledgedGeneration, RELEASE_COMPLETION_FILE)) === false,
         acknowledgedGeneration,
       );
     }
@@ -2646,9 +2815,14 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
       ),
       JSON.stringify(acknowledged.map((entry) => [entry.pid, entry.grandchildPid])),
     );
+    report.check(
+      "U06_CONTINUOUS the interruption is acknowledged as this attempt by this owned process tree",
+      acknowledgement.ok === true,
+      JSON.stringify({ layer: acknowledgement.layer, reason: acknowledgement.reason, detail: acknowledgement.detail }),
+    );
 
     const owned = await terminateOwnedTree(interruptedInstaller, acknowledged);
-    terminationProved = owned.proved;
+    termination = owned;
     report.check(
       "U06_CONTINUOUS the termination command was issued and its result recorded",
       owned.signal.method !== null && owned.signal.result !== null,
@@ -2669,7 +2843,8 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
     // Bounded and owned: only the installer this block started is signalled, and only if it is somehow still running. Nothing is matched by name.
     if (interruptedInstaller.exitCode === null && interruptedInstaller.signalCode === null) {
       const cleanup = await terminateOwnedTree(interruptedInstaller, acknowledged);
-      if (!cleanup.proved) terminationProved = false;
+      if (termination === null) termination = cleanup;
+      else if (!cleanup.proved) termination = { ...termination, proved: false };
     }
   }
 
@@ -2726,21 +2901,132 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
 
   // 7.4 Retry with the real toolchain: the acknowledged generation is reclaimed and A2 is a new physical installation.
   //
-  // `IC6.5`: this block runs **only** when the interruption was acknowledged and the whole owned tree is proved gone. Reclamation asks a directory
-  // to prove it was abandoned; if the gate cannot prove the process that was writing it has stopped, it must not ask, and the run says so instead.
-  if (!terminationProved) {
+  // `R3`/`IC6.5`: retry authority is **one** decision — an acknowledged preparation *and* a proved termination — and never a count of assertions. Before
+  // the boundary is reachable, the decision is exercised against disposable fixtures built from the real checkpoint, each changing exactly one fact.
+  // `retryInvocations` is incremented at the boundary and nowhere else, so "the boundary was never invoked" is an observation.
+  let retryInvocations = 0;
+  const retryAuthorised = mayRetryAfter(acknowledgement, termination);
+  {
+    let realCheckpoint = null;
+    try {
+      realCheckpoint = JSON.parse(readFileSync(join(interruptedGeneration, PREPARING_FILE), "utf8"));
+    } catch {
+      realCheckpoint = null;
+    }
+    report.check("U06_CONTINUOUS the real checkpoint is available for the refusal controls", realCheckpoint !== null, interruptedGeneration);
+    if (realCheckpoint !== null) {
+      const recordBefore = JSON.stringify(installedRecord(cleanA));
+      const treeBefore = protectedTreeSnapshot(activeB1);
+      const expectedAttempt = {
+        name: packaged.facts.name,
+        version: packaged.facts.version,
+        commit: packaged.facts.commit,
+        digest: packaged.digest,
+      };
+      const decisionFor = (label, options = {}) => {
+        const root = join(sandbox, `r3-${label}`);
+        rmSync(root, { recursive: true, force: true });
+        const checkpoint = { ...realCheckpoint, ...(options.checkpoint ?? {}) };
+        const generationPath = preparationFixture(root, options.directoryName ?? basename(interruptedGeneration), checkpoint);
+        const entry = {
+          ...acknowledged[0],
+          cwd: generationPath,
+          pid: process.pid,
+          parentPid: process.ppid,
+          grandchildPid: null,
+          ...(options.entry ?? {}),
+        };
+        const decision = validateAcknowledgedPreparation({
+          installationRoot: root,
+          activeGenerationPath: options.activeGenerationPath ?? activeB1,
+          acknowledged: [entry],
+          expected: expectedAttempt,
+          installerPid: options.installerPid ?? process.pid,
+        });
+        return { decision, generationPath, root };
+      };
+      const positive = decisionFor("positive");
+      const wrongDigest = decisionFor("digest", { checkpoint: { digest: "a".repeat(64) } });
+      const emptyId = decisionFor("empty-id", { checkpoint: { generationId: "" } });
+      // A name that *ends with* the generation id but is not the name the checkpoint produces: the old suffix test accepted this.
+      const suffixed = decisionFor("suffixed", { directoryName: `x-${basename(interruptedGeneration)}` });
+      // The fixture's own directory is named as the one serving: the physical exclusion must be about identity, not about where it happens to live.
+      const serving = decisionFor("serving");
+      serving.decision = validateAcknowledgedPreparation({
+        installationRoot: serving.root,
+        activeGenerationPath: serving.generationPath,
+        acknowledged: [{ ...acknowledged[0], cwd: serving.generationPath, pid: process.pid, parentPid: process.ppid, grandchildPid: null }],
+        expected: { name: packaged.facts.name, version: packaged.facts.version, commit: packaged.facts.commit, digest: packaged.digest },
+        installerPid: process.pid,
+      });
+      // Ownership: the gate's own ancestor chain cannot reach a *child* the gate started, so this acknowledgement is unowned however live it is.
+      const stranger = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore", windowsHide: true });
+      let unowned = null;
+      try {
+        unowned = decisionFor("unowned", { installerPid: Number(stranger.pid) });
+        const controls = [
+          ["the unaltered fixture is acknowledged", positive.decision.ok === true, positive.decision],
+          ["a checkpoint naming another payload is refused", wrongDigest.decision.ok === false && wrongDigest.decision.reason === "not-this-attempt", wrongDigest.decision],
+          ["an empty generation id is refused", emptyId.decision.ok === false && /identity-invalid/u.test(String(emptyId.decision.reason)), emptyId.decision],
+          ["a directory name that merely ends with the generation id is refused", suffixed.decision.ok === false, suffixed.decision],
+          ["an acknowledgement of the serving generation is refused", serving.decision.ok === false && serving.decision.reason === "active-generation", serving.decision],
+          ["an acknowledgement outside the owned process tree is refused", unowned.decision.ok === false && unowned.decision.layer === "ownership", unowned.decision],
+        ];
+        for (const [label, refused, decision] of controls) {
+          report.check(
+            `U06_CONTINUOUS ${label}`,
+            refused,
+            JSON.stringify({ layer: decision.layer, reason: decision.reason, detail: decision.detail }).slice(0, 240),
+          );
+        }
+        report.check(
+          "U06_CONTINUOUS every refused acknowledgement denies retry even with a proved termination",
+          controls.slice(1).every(([, , decision]) => mayRetryAfter(decision, { proved: true }) === false),
+        );
+        report.check(
+          "U06_CONTINUOUS a proved termination without an acknowledged preparation denies retry",
+          mayRetryAfter(positive.decision, { proved: false }) === false
+            && mayRetryAfter({ ok: false, layer: "acknowledgement", reason: "absent" }, { proved: true }) === false,
+        );
+        // Nothing may be signalled on behalf of an unowned acknowledgement: the process it named is alive, and so is the gate.
+        report.check("U06_CONTINUOUS an unowned acknowledgement signals nothing", processAlive(Number(stranger.pid)) && processAlive(process.pid));
+        report.check("U06_CONTINUOUS the refusal controls never reached the retry boundary", retryInvocations === 0, String(retryInvocations));
+        report.check("U06_CONTINUOUS the refusal controls left the installation record unchanged", JSON.stringify(installedRecord(cleanA)) === recordBefore);
+        report.check("U06_CONTINUOUS the refusal controls left B1 byte-identical", sameSnapshot(treeBefore, protectedTreeSnapshot(activeB1)));
+      } finally {
+        try {
+          stranger.kill("SIGKILL");
+        } catch {
+          // Already gone.
+        }
+        for (const entry of [positive, wrongDigest, emptyId, suffixed, serving, unowned]) {
+          if (entry !== null) rmSync(entry.root, { recursive: true, force: true });
+        }
+      }
+    }
+  }
+
+  if (!retryAuthorised) {
     report.check(
-      "U06_CONTINUOUS the scenario stopped before retry because the interruption was not proved",
+      "U06_CONTINUOUS the scenario stopped before retry because the interruption was not acknowledged and proved",
       false,
-      JSON.stringify({ acknowledged: acknowledged.length, exitCode: interruptedInstaller.exitCode, proved: terminationProved }),
+      JSON.stringify({
+        acknowledged: acknowledged.length,
+        exitCode: interruptedInstaller.exitCode,
+        layer: acknowledgement.layer,
+        reason: acknowledgement.reason,
+        proved: termination === null ? null : termination.proved,
+      }),
     );
   } else {
+  retryInvocations += 1;
   const retry = runCli(derivedInstaller, ["install", packaged.releaseDir, cleanA, "upgrade"], sandbox);
   report.check(
     "U06_CONTINUOUS the retried installation succeeds",
     retry.code === 0 && retry.parsed?.ok === true,
     `${retry.parsed?.reason ?? ""} ${retry.output}`.slice(0, 300),
   );
+  report.check("U06_CONTINUOUS exactly one retry was invoked for the one proved acknowledgement", retryInvocations === 1, String(retryInvocations));
 
   const recordA2 = installedRecord(cleanA);
   const activeA2 = String(recordA2.active ?? "");
