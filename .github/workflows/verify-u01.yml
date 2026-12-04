@@ -96,9 +96,17 @@ jobs:
 
       # `IC5.6`: the focused installation suite is a blocking gate on both hosts. `pnpm test` selects `tests/unit` only, and this workflow lists
       # its deployment suites explicitly, so without this step the 68 installation controls — preparation authority, reclamation, predecessor
-      # identity and precondition ordering — would never run in CI at all.
+      # identity and precondition ordering — would never run in CI at all. `R4` lives here too: every damaged completion is driven through the active
+      # resolver, `status`, the real launcher, upgrade preparation and rollback, and the file prints the row-by-consumer matrix it executed.
       - name: Installation eligibility and mutation authority
         run: node --test tests/deployment/uno-installation-eligibility.test.mjs
+        shell: bash
+
+      # `R2`: the reviewed runtime attribution. A blocking step of its own, because it drives the real packager: the positive NOTICE rows, the refusal
+      # of a same-version missing/blank/altered licence with a substituted installed copy restored in `finally`, and the proof that a refusal leaves a
+      # pre-existing release, archive, sums and expected identity byte-identical.
+      - name: Runtime attribution (reviewed facts and packaging refusal)
+        run: node --test tests/deployment/u06-runtime-attribution.test.mjs
         shell: bash
 
       # Blocking brand and copy gate (UNO-WO-015 / R01): exact visitor copy, retired-claim
