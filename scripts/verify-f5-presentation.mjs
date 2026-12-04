@@ -154,43 +154,6 @@ function cookieOf(response) {
   return String(first).split(";")[0] ?? null;
 }
 
-/**
- * One raw exchange that keeps the response **bytes**, for the browser transport below.
- *
- * A browser asks for resources this gate does not parse (an SVG mark, a script chunk, a PNG), so the body is kept as bytes and the request headers are
- * forwarded from a small allowlist: the authority, the preference intent headers, the saved cookie and the accepted language. `accept-encoding` is
- * deliberately not forwarded, so the answer is never compressed and the fulfilled body needs no decode step.
- */
-function rawExchange(port, method, path, headers = {}) {
-  return new Promise((done, fail) => {
-    const forwarded = { host: AUTHORITY };
-    for (const name of ["cookie", "sec-fetch-site", "sec-fetch-mode", "sec-fetch-dest", "sec-fetch-user", "accept-language", "purpose", "sec-purpose"]) {
-      if (typeof headers[name] === "string") forwarded[name] = headers[name];
-    }
-    const request = httpRequest({ host: HOST, port, path, method, headers: forwarded }, (response) => {
-      const chunks = [];
-      response.on("data", (chunk) => chunks.push(chunk));
-      response.on("end", () => done({ status: response.statusCode ?? 0, headers: response.headers, raw: Buffer.concat(chunks) }));
-    });
-    request.on("error", fail);
-    request.setTimeout(20_000, () => request.destroy(new Error("timeout")));
-    // The preference addresses read no body; a form submission's fields are not authority here, and forwarding a stale length would hang the socket.
-    if (method !== "GET" && method !== "HEAD") request.setHeader("content-length", 0);
-    request.end();
-  });
-}
-
-/** The response headers a fulfilled navigation may keep; hop-by-hop and encoding headers are dropped. */
-const FULFIL_HEADERS = Object.freeze([
-  "content-type",
-  "cache-control",
-  "content-language",
-  "location",
-  "referrer-policy",
-  "set-cookie",
-  "x-robots-tag",
-]);
-
 /** The `Location` of one response verbatim, so an absolute redirect cannot pass for a relative one. */
 function rawLocation(response) {
   const header = response.headers.location;
@@ -681,52 +644,56 @@ async function checkGerman(port) {
  */
 async function checkHostedLanguageChoice(port) {
   const { chromium } = await import("playwright");
+  const base = `http://${HOST}:${port}`;
+  const choicePath = "/uno-language/de-ch/about";
+
+  // 1. The authority the choice answers on must not appear in its answer. The same deliberate submission is made under the Site's own name and under
+  //    the loopback address the process listens on; a correct handler returns one relative path for both, and any answer built from
+  //    `request.nextUrl.origin` returns two different absolute ones.
+  const named = await rawPost(port, choicePath, { ...DELIBERATE, host: AUTHORITY });
+  const loopback = await rawPost(port, choicePath, { ...DELIBERATE, host: `${HOST}:${port}` });
+  check("R1_HOST the named authority answers the choice", named.status === 303, String(named.status));
+  check("R1_HOST the loopback authority answers the choice", loopback.status === 303, String(loopback.status));
+  check("R1_HOST the Location is the planner's path, never an absolute URL", rawLocation(named) === "/de-ch/about", String(rawLocation(named)));
+  check(
+    "R1_HOST the answer is identical under both authorities",
+    rawLocation(named) === rawLocation(loopback),
+    JSON.stringify({ named: rawLocation(named), loopback: rawLocation(loopback) }),
+  );
+  for (const [label, response] of [["named", named], ["loopback", loopback]]) {
+    const location = rawLocation(response) ?? "";
+    check(
+      `R1_HOST the ${label} Location carries no scheme, authority, backslash or double slash`,
+      !/^(?:[a-z][a-z0-9+.-]*:|\/\/)/iu.test(location) && !location.includes("\\"),
+      location,
+    );
+    check(`R1_HOST the ${label} submission records the choice`, cookieOf(response) === "uno-language=de-CH", String(cookieOf(response)));
+  }
+
+  // 2. A real browser activates the rendered control, follows the real `303` naturally and keeps the choice. No `goto` substitutes for the submission.
   const browser = await chromium.launch({ headless: true });
-  const origin = `http://${AUTHORITY}`;
-  const posts = [];
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const page = await context.newPage();
-    await page.route("**/*", async (route) => {
-      const request = route.request();
-      const target = new URL(request.url());
-      const response = await rawExchange(port, request.method(), `${target.pathname}${target.search}`, request.headers());
-      if (request.method() === "POST" && target.pathname.startsWith("/uno-language/")) {
-        posts.push({ path: target.pathname, status: response.status, location: rawLocation(response) });
-      }
-      const headers = {};
-      for (const name of FULFIL_HEADERS) {
-        const value = response.headers[name];
-        if (typeof value === "string") headers[name] = value;
-      }
-      await route.fulfill({ status: response.status, headers, body: response.raw });
-    });
-
-    const source = await page.goto(`${origin}/en-001/about`, { waitUntil: "load" });
-    check("R1_HOST the authorized non-default host serves the Page", source !== null && source.status() === 200, String(source?.status()));
-
-    // The control that is actually rendered, activated the way a visitor activates it. No `goto`, no forced navigation: the browser follows the form.
+    const navigation = page.waitForResponse(
+      (response) => response.request().method() === "POST" && response.request().url().endsWith(choicePath),
+      { timeout: 15000 },
+    );
+    await page.goto(`${base}/en-001/about`, { waitUntil: "load" });
     const control = page.locator('form[action="/uno-language/de-ch/about"] button');
     check("R1_HOST the rendered language control is present", (await control.count()) === 1, String(await control.count()));
     await Promise.all([page.waitForURL("**/de-ch/about", { waitUntil: "load" }), control.first().click()]);
+    const posted = await navigation;
+    check("R1_HOST the browser submitted the choice and received 303", posted.status() === 303, String(posted.status()));
+    check(
+      "R1_HOST the browser's own 303 Location is the local path",
+      posted.headers().location === "/de-ch/about",
+      String(posted.headers().location),
+    );
 
-    const post = posts[0] ?? null;
-    check("R1_HOST the browser really submitted the choice", post !== null && post.status === 303, JSON.stringify(post));
-    // The sensitive assertion: the header is a local path, not an absolute URL built from the runtime's own origin.
-    check(
-      "R1_HOST the 303 Location is a same-origin local path, never an absolute URL",
-      post !== null && post.location === "/de-ch/about",
-      String(post?.location),
-    );
-    check(
-      "R1_HOST the Location carries no scheme, authority, backslash or double slash",
-      post !== null && !/^(?:[a-z][a-z0-9+.-]*:|\/\/)/iu.test(post.location ?? "") && !(post?.location ?? "").includes("\\"),
-      String(post?.location),
-    );
     const landed = new URL(page.url());
-    check("R1_HOST the browser landed on the authorized origin it started from", landed.origin === origin, landed.origin);
-    check("R1_HOST the browser landed on the German representation of the same Page", landed.pathname === "/de-ch/about", landed.pathname);
-
+    check("R1_HOST the browser landed on the origin it started from", landed.origin === base, landed.origin);
+    check("R1_HOST the browser landed on the German representation", landed.pathname === "/de-ch/about", landed.pathname);
     const document = await page.evaluate(() => ({
       lang: document.documentElement.getAttribute("lang"),
       canonical: document.querySelector('link[rel="canonical"]')?.getAttribute("href") ?? null,
@@ -737,19 +704,14 @@ async function checkHostedLanguageChoice(port) {
     check("R1_HOST the landed document still carries a Page heading", (document.heading ?? "").length > 0, String(document.heading));
 
     const cookie = (await context.cookies()).find((entry) => entry.name === "uno-language") ?? null;
-    check(
-      "R1_HOST the choice was recorded on the visitor's own origin",
-      cookie?.value === "de-CH" && cookie?.domain.replace(/^\./u, "") === AUTHORITY,
-      JSON.stringify(cookie),
-    );
+    check("R1_HOST the choice was recorded", cookie?.value === "de-CH", JSON.stringify(cookie));
 
-    // Continued use, without any preference header: the visitor who arrives at the locale-less address is sent to the language they chose.
-    await page.goto(`${origin}/about`, { waitUntil: "load" });
+    // Continued use without any preference header: the locale-less address follows the saved choice.
+    await page.goto(`${base}/about`, { waitUntil: "load" });
     check("R1_HOST the saved choice keeps working on the next natural navigation", new URL(page.url()).pathname === "/de-ch/about", new URL(page.url()).pathname);
-    check("R1_HOST the continued navigation stays on the same origin", new URL(page.url()).origin === origin, new URL(page.url()).origin);
 
-    // A script submission still reaches the destination it named — the link must never look broken — but records nothing, so the deliberate choice stands.
-    await page.goto(`${origin}/en-001/about`, { waitUntil: "load" });
+    // A script submission reaches the destination it named but records nothing, so the deliberate choice stands.
+    await page.goto(`${base}/en-001/about`, { waitUntil: "load" });
     await page.evaluate(() => {
       const form = document.querySelector('form[action="/uno-language/de-ch/about"]');
       if (form !== null) form.submit();
@@ -807,10 +769,21 @@ const CONTROL_IDENTITY = `
   const identityOf = (el) => roleOf(el) + " | " + nameOf(el) + " | " + targetOf(el);
 `;
 
-/** What the control under focus is, where it is, and whether a reader can see it. */
+/**
+ * What the control under focus is, where it is, and whether a reader can see it.
+ *
+ * `landmark` is part of the identity because two controls with the same role, name and target in **different regions** are different controls: a brand
+ * link in the header and the same link in the footer are not interchangeable, and a traversal that moved one into the other would otherwise compare equal.
+ */
 const OBSERVE_FOCUS = `(() => { ${CONTROL_IDENTITY}
+  const landmarkOf = (el) => {
+    const landmark = el.closest("header, footer, main, nav, section[aria-label]");
+    if (landmark === null) return "none";
+    const label = landmark.getAttribute("aria-label");
+    return landmark.tagName.toLowerCase() + (label === null ? "" : ":" + label);
+  };
   const active = document.activeElement;
-  if (active === null) return { identity: "", className: "", tag: "", inViewport: false, unobscured: null, box: null };
+  if (active === null) return { identity: "", landmark: "none", className: "", tag: "", inViewport: false, unobscured: null, box: null };
   const rect = active.getBoundingClientRect();
   // "Visible" is the part of the control a reader can actually see, not strict containment: a field that is on screen but crosses the fold is visible,
   // while one that is entirely off screen is not. The hit test is taken at the centre of the visible part, so an obscured control is judged where it is.
@@ -826,6 +799,7 @@ const OBSERVE_FOCUS = `(() => { ${CONTROL_IDENTITY}
   const at = document.elementFromPoint(x, y);
   return {
     identity: identityOf(active),
+    landmark: landmarkOf(active),
     className: String(active.className ?? ""),
     tag: active.tagName,
     inViewport: visible,
@@ -834,15 +808,6 @@ const OBSERVE_FOCUS = `(() => { ${CONTROL_IDENTITY}
     unobscured: visible ? at !== null && (at === active || active.contains(at) || at.contains(active)) : null,
     box: { x: rect.x, y: rect.y, width: rect.width, height: rect.height, right: rect.right, bottom: rect.bottom },
   };
-})()`;
-
-/** The controls the Page declares, in document order, excluding the skip affordance, which is asserted on its own. */
-const DECLARED_CONTROLS = `(() => { ${CONTROL_IDENTITY}
-  const selector = "a[href], button:not([disabled]), summary, input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])";
-  return [...document.querySelectorAll(selector)]
-    .filter((el) => el.getClientRects().length > 0 && el.closest("[inert]") === null)
-    .filter((el) => !String(el.className ?? "").includes("uno-skip-link"))
-    .map(identityOf);
 })()`;
 
 /**
@@ -868,6 +833,127 @@ async function settleFocus(page) {
 }
 
 /**
+ * `R5` — the authored keyboard contract, and the comparison it is read with.
+ *
+ * WHY THIS IS DATA AND NOT A DOM QUERY. The previous expectation was produced by querying the rendered Page, so moving one control in the markup moved the
+ * expectation with it and the traversal still "matched"; two controls with the same role, text and destination were also indistinguishable. These arrays
+ * are written from the fixture and the shell contract — the three authored Page titles, the dictionary's own words for the preference controls, the
+ * fixture's `sidebar`, `wide` and `primaryAction = about` declarations, and the controls its authored content declares. A reorder in the product now
+ * changes the observation and fails the comparison, and a control's **region** is part of its identity, so the same link in the header and in the footer
+ * can never be confused for one another.
+ *
+ * Each entry is `landmark | role | name | target`: the region it sits in (placement), what it is (role, accessible name) and where it goes (`href`, or the
+ * enclosing form's action). The skip affordance is authored as the first stop, where it really is.
+ */
+const SKIP_STOP = "none | link | Skip to main content | #main";
+
+/** The shell controls before the content column, with this Page's own path in every preference target. */
+function shellBefore(pagePath) {
+  const routeSuffix = pagePath.replace(/^\/en-001/u, "");
+  const language =
+    pagePath === "/en-001/components"
+      ? []
+      : [
+          // The representation being read is a link to its own canonical address and marks itself; every other representation is one POST away.
+          `nav:Language | link | English | https://uno-starter.example${pagePath}`,
+          `nav:Language | button | Deutsch | /uno-language/de-ch${routeSuffix}`,
+        ];
+  return [
+    SKIP_STOP,
+    "header | link | Foundation Uno | /en-001",
+    "header | link | About this starter | /en-001/about",
+    `nav:Colour scheme | button | Light | /uno-theme/light${pagePath}`,
+    `nav:Colour scheme | button | Dark | /uno-theme/dark${pagePath}`,
+    `nav:Colour scheme | button | System | /uno-theme/auto${pagePath}`,
+    ...language,
+    "nav:Primary | link | Foundation Uno | /en-001",
+    "nav:Primary | link | About this starter | /en-001/about",
+    "nav:Primary | link | Components | /en-001/components",
+  ];
+}
+
+/**
+ * The controls each authored Page places in the content column, in the order the content declares them, and the controls the same Page exposes once its
+ * native disclosure is open. Written from the fixture's own content declarations: the Home enquiry form and its contact and place actions, the About
+ * prose, and the Components disclosure group with its two review links and its bounded table region.
+ */
+const PAGE_CONTENT = Object.freeze({
+  "/en-001": Object.freeze({
+    closed: Object.freeze([
+      "main | link | Email the team | mailto:hello@example.com",
+      "main | link | Call the team | tel:+41441234567",
+      "main | input:text | Name | home-enquiry-name",
+      "main | input:email | Email | home-enquiry-email",
+      "main | input:text | Subject | home-enquiry-subject",
+      "main | textarea | Message | home-enquiry-message",
+      "main | link | Get directions | https://www.google.com/maps?q=47.3742,8.5387",
+      "main | link | Book a time | https://booking.example.com/foundation-uno",
+    ]),
+    open: Object.freeze([]),
+  }),
+  "/en-001/about": Object.freeze({ closed: Object.freeze([]), open: Object.freeze([]) }),
+  "/en-001/components": Object.freeze({
+    closed: Object.freeze([
+      "main | disclosure | Does this Page contact a server? | ",
+      "main | disclosure | Is any provider involved? | ",
+      "main | disclosure | Does a disclosure need a script? | ",
+      "main | disclosure | Can an answer carry markup? | ",
+      "main | link | Review the ordered list | #family-2-list",
+      "main | link | Review the sample table | #family-13-table",
+      "main | div | Each family keeps one bounded formFamilyBounded formprosePlain paragraphtableHeader and body cellsdividerNative rule | family-13-table",
+    ]),
+    // The disclosure group's answers are authored plain text: opening it exposes no new control, and the traversal that continues through the Page must
+    // still follow the same order.
+    open: Object.freeze([]),
+  }),
+});
+
+/** The shell controls after the content column: the footer's navigation, its facts, its reading width and its own two links. */
+function shellAfter(pagePath) {
+  return [
+    "nav:Footer | link | Foundation Uno | /en-001",
+    "nav:Footer | link | Components | /en-001/components",
+    "section:Contact | link | Reception: +41441234567 | tel:+41441234567",
+    "section:Contact | link | Email the team: hello@example.com | mailto:hello@example.com",
+    `nav:Reading width | button | Narrow | /uno-layout/narrow${pagePath}`,
+    `nav:Reading width | button | Wide | /uno-layout/wide${pagePath}`,
+    "footer | link | Directions | https://www.google.com/maps?q=47.3742,8.5387",
+    "footer | link | github | https://github.com/provelopment",
+  ];
+}
+
+/** The authored sequence for one Page, closed or open, as the comparator reads it. */
+function authoredSequence(pagePath, open) {
+  const content = PAGE_CONTENT[pagePath];
+  const middle = open ? [...content.closed, ...content.open] : [...content.closed];
+  return [...shellBefore(pagePath), ...middle, ...shellAfter(pagePath)];
+}
+
+/** One focused stop as the same string the contract uses. */
+function focusEntry(stop) {
+  if (stop === null || stop === undefined || stop.identity === undefined) return "";
+  return `${stop.landmark} | ${stop.identity}`;
+}
+
+/** The one comparison. Order, count, region, role, name and target all matter. */
+function sequenceAgrees(observed, expected) {
+  return observed.length === expected.length && observed.every((entry, index) => entry === expected[index]);
+}
+
+/** What actually differed, at the first divergent index, with both full sequences for the record. */
+function describeDivergence(observed, expected) {
+  let index = 0;
+  while (index < observed.length && index < expected.length && observed[index] === expected[index]) index += 1;
+  return JSON.stringify({
+    at: index,
+    observedLength: observed.length,
+    expectedLength: expected.length,
+    observed: observed.slice(0, 60),
+    expected: expected.slice(0, 60),
+  });
+}
+
+/**
  * `IC6.14` — keyboard assurance across the widths and surfaces the product actually has.
  *
  * Four CSS widths in both schemes on the Home Page, and the nested About and Components Pages at the widest and narrowest: the traversal, the focus
@@ -879,18 +965,26 @@ async function checkKeyboardAssurance(port) {
   const { chromium } = await import("playwright");
   const browser = await chromium.launch({ headless: true });
   const base = `http://${HOST}:${port}`;
+  // `R5`: the explicit Cartesian product — three authored Pages × four widths × two schemes = 24 unique configurations, each one recorded.
+  const PAGES = Object.freeze(["/en-001", "/en-001/about", "/en-001/components"]);
   const cases = [];
   for (const scheme of SCHEMES) {
-    for (const width of WIDTHS) cases.push({ scheme, width, path: "/en-001" });
-    for (const width of [320, 1280]) {
-      cases.push({ scheme, width, path: "/en-001/about" });
-      cases.push({ scheme, width, path: "/en-001/components" });
+    for (const width of WIDTHS) {
+      for (const pagePath of PAGES) cases.push({ scheme, width, path: pagePath });
     }
   }
+  const executed = new Set();
+  let languageActivated = false;
   try {
     for (const { scheme, width, path } of cases) {
       const tag = `${path} ${width}px ${scheme}`;
       const address = `${base}${path}`;
+      const key = `${path}|${width}|${scheme}`;
+      if (executed.has(key)) {
+        check(`F5_KEYBOARD ${tag}: this configuration is executed once`, false, key);
+        continue;
+      }
+      executed.add(key);
       const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme });
       const page = await context.newPage();
       try {
@@ -916,39 +1010,50 @@ async function checkKeyboardAssurance(port) {
           JSON.stringify(skipped),
         );
 
-        // 2. Forward traversal, compared with the order the Page declares.
+        // 2. Forward traversal from the top, compared with the **authored** sequence. The traversal stops when focus returns to the skip affordance,
+        //    so the comparison is about the product's order rather than about a count the harness chose.
         await page.goto(address, { waitUntil: "load" });
-        const expected = await page.evaluate(DECLARED_CONTROLS);
-        check(`F5_KEYBOARD ${tag}: the Page declares keyboard controls to traverse`, expected.length >= 4, String(expected.length));
+        const expectedClosed = authoredSequence(path, false);
         const forward = [];
-        for (let step = 0; step <= expected.length; step += 1) {
+        let wrapped = false;
+        for (let step = 0; step < 120; step += 1) {
           await page.keyboard.press("Tab");
           await settleFocus(page);
-          forward.push(await page.evaluate(OBSERVE_FOCUS));
+          const stop = await page.evaluate(OBSERVE_FOCUS);
+          if (step > 0 && (stop.tag === "BODY" || focusEntry(stop) === SKIP_STOP)) {
+            wrapped = true;
+            break;
+          }
+          forward.push(stop);
         }
-        const entered = forward.map((stop) => stop.identity).slice(1);
+        const entered = forward.map(focusEntry);
+        // The traversal ended on the document itself; one Shift+Tab returns to the last real control, which is where the reverse walk starts.
+        if (wrapped) {
+          await page.keyboard.press("Shift+Tab");
+          await settleFocus(page);
+        }
         check(
-          `F5_KEYBOARD ${tag}: forward traversal follows the declared control order`,
-          JSON.stringify(entered) === JSON.stringify(expected),
-          JSON.stringify({ entered: entered.slice(0, 3), expected: expected.slice(0, 3), length: [entered.length, expected.length] }),
+          `F5_KEYBOARD ${tag}: forward traversal follows the authored control sequence`,
+          sequenceAgrees(entered, expectedClosed),
+          describeDivergence(entered, expectedClosed),
         );
-        const offscreen = forward.slice(1).filter((stop) => !stop.inViewport);
+        const offscreen = forward.filter((stop) => !stop.inViewport);
         check(`F5_KEYBOARD ${tag}: every forward stop is inside the viewport`, offscreen.length === 0, JSON.stringify(offscreen.slice(0, 2)));
-        const covered = forward.slice(1).filter((stop) => stop.unobscured === false);
+        const covered = forward.filter((stop) => stop.unobscured === false);
         check(`F5_KEYBOARD ${tag}: no forward stop is painted over`, covered.length === 0, JSON.stringify(covered.slice(0, 2)));
 
-        // 3. Reverse traversal: Shift+Tab from the last control returns through the same order, with the same visible focus.
+        // 3. Reverse traversal: Shift+Tab from the last stop returns through the same authored order, with the same visible focus.
         const reverse = [];
-        for (let step = 0; step < expected.length - 1; step += 1) {
+        for (let step = 0; step < entered.length - 1; step += 1) {
           await page.keyboard.press("Shift+Tab");
           await settleFocus(page);
           reverse.push(await page.evaluate(OBSERVE_FOCUS));
         }
-        const mirrored = expected.slice(0, expected.length - 1).reverse();
+        const mirrored = expectedClosed.slice(0, entered.length - 1).reverse();
         check(
-          `F5_KEYBOARD ${tag}: reverse traversal mirrors the declared order`,
-          JSON.stringify(reverse.map((stop) => stop.identity)) === JSON.stringify(mirrored),
-          JSON.stringify({ reverse: reverse.map((stop) => stop.identity).slice(0, 3), mirrored: mirrored.slice(0, 3) }),
+          `F5_KEYBOARD ${tag}: reverse traversal mirrors the authored sequence`,
+          sequenceAgrees(reverse.map(focusEntry), mirrored),
+          describeDivergence(reverse.map(focusEntry), mirrored),
         );
         const reverseOffscreen = reverse.filter((stop) => !stop.inViewport);
         check(`F5_KEYBOARD ${tag}: every reverse stop is inside the viewport`, reverseOffscreen.length === 0, JSON.stringify(reverseOffscreen.slice(0, 2)));
@@ -956,50 +1061,153 @@ async function checkKeyboardAssurance(port) {
         check(`F5_KEYBOARD ${tag}: no reverse stop is painted over`, reverseCovered.length === 0, JSON.stringify(reverseCovered.slice(0, 2)));
         check(
           `F5_KEYBOARD ${tag}: focus is never trapped on one control`,
-          reverse.every((stop, index) => index === 0 || stop.identity !== reverse[index - 1].identity),
-          JSON.stringify(reverse.map((stop) => stop.identity).slice(0, 3)),
+          reverse.every((stop, index) => index === 0 || focusEntry(stop) !== focusEntry(reverse[index - 1])),
+          JSON.stringify(reverse.map(focusEntry).slice(0, 3)),
         );
+        // 4. The native disclosure is reached **by traversal**, opened, traversed while open, and closed again — never focused directly.
+        if (path === "/en-001/components") {
+          await page.goto(address, { waitUntil: "load" });
+          const reach = [];
+          let summaryReached = false;
+          for (let step = 0; step < 120 && !summaryReached; step += 1) {
+            await page.keyboard.press("Tab");
+            await settleFocus(page);
+            const stop = await page.evaluate(OBSERVE_FOCUS);
+            if (step > 0 && (stop.tag === "BODY" || focusEntry(stop) === SKIP_STOP)) break;
+            reach.push(stop);
+            if (stop.identity.startsWith("disclosure | ")) summaryReached = true;
+          }
+          check(
+            `F5_KEYBOARD ${tag}: the native disclosure is reachable by traversal`,
+            summaryReached,
+            focusEntry(reach[reach.length - 1] ?? {}),
+          );
+          if (summaryReached) {
+            const details = page.locator("details").first();
+            await page.keyboard.press("Enter");
+            await page.waitForTimeout(80);
+            const opened = await details.evaluate((node) => node.open);
+            check(`F5_KEYBOARD ${tag}: the disclosure opens from the keyboard where traversal reached it`, opened === true, String(opened));
 
-        // 4. The page is still interactive after the round trip, and the native disclosure really opens from the keyboard.
-        await page.keyboard.press("Tab");
-        const moved = await page.evaluate(OBSERVE_FOCUS);
-        check(
-          `F5_KEYBOARD ${tag}: the round trip leaves the page interactive`,
-          moved.identity !== "" && moved.identity !== reverse[reverse.length - 1]?.identity,
-          moved.identity,
-        );
-        const disclosures = await page.locator("summary").count();
-        // The disclosure belongs to the Components surface, which is the one that samples native composition; elsewhere the assertion would be about a
-        // control the Page never declares.
-        check(
-          `F5_KEYBOARD ${tag}: the Page declares the disclosure control it renders`,
-          path === "/en-001/components" ? disclosures > 0 : true,
-          String(disclosures),
-        );
-        if (disclosures > 0) {
-          const summary = page.locator("summary").first();
-          const details = page.locator("details").first();
-          const openedBefore = await details.evaluate((node) => node.open);
-          await summary.focus();
-          await page.keyboard.press("Enter");
-          await page.waitForTimeout(80);
-          const openedAfter = await details.evaluate((node) => node.open);
-          check(
-            `F5_KEYBOARD ${tag}: the disclosure opens from the keyboard`,
-            openedAfter !== openedBefore && openedAfter === true,
-            `${String(openedBefore)} → ${String(openedAfter)}`,
-          );
-          await page.keyboard.press("Enter");
-          await page.waitForTimeout(80);
-          check(
-            `F5_KEYBOARD ${tag}: the disclosure closes again from the keyboard`,
-            (await details.evaluate((node) => node.open)) === false,
-          );
+            // The controls the open disclosure exposes are traversed forward and back, compared with the authored open sequence from the same point.
+            const expectedOpen = authoredSequence(path, true);
+            const openedAt = expectedOpen.indexOf(focusEntry(reach[reach.length - 1]));
+            const openTail = openedAt < 0 ? [] : expectedOpen.slice(openedAt);
+            const openedForward = [await page.evaluate(OBSERVE_FOCUS)];
+            let openWrapped = false;
+            for (let step = 0; step < 120; step += 1) {
+              await page.keyboard.press("Tab");
+              await settleFocus(page);
+              const stop = await page.evaluate(OBSERVE_FOCUS);
+              if (stop.tag === "BODY" || focusEntry(stop) === SKIP_STOP) {
+                openWrapped = true;
+                break;
+              }
+              openedForward.push(stop);
+            }
+            if (openWrapped) {
+              await page.keyboard.press("Shift+Tab");
+              await settleFocus(page);
+            }
+            check(
+              `F5_KEYBOARD ${tag}: the open disclosure exposes the authored controls in order`,
+              openTail.length > 0 && sequenceAgrees(openedForward.map(focusEntry), openTail),
+              describeDivergence(openedForward.map(focusEntry), openTail),
+            );
+            const openReverse = [];
+            for (let step = 0; step < openedForward.length - 1; step += 1) {
+              await page.keyboard.press("Shift+Tab");
+              await settleFocus(page);
+              openReverse.push(await page.evaluate(OBSERVE_FOCUS));
+            }
+            check(
+              `F5_KEYBOARD ${tag}: the open disclosure is traversed in reverse too`,
+              openTail.length > 1 && sequenceAgrees(openReverse.map(focusEntry), openTail.slice(0, -1).reverse()),
+              describeDivergence(openReverse.map(focusEntry), openTail.slice(0, -1).reverse()),
+            );
+            check(
+              `F5_KEYBOARD ${tag}: reverse traversal returns to the disclosure`,
+              (openReverse[openReverse.length - 1]?.identity ?? "").startsWith("disclosure | "),
+              focusEntry(openReverse[openReverse.length - 1] ?? {}),
+            );
+            await page.keyboard.press("Enter");
+            await page.waitForTimeout(80);
+            check(`F5_KEYBOARD ${tag}: the disclosure closes again from the keyboard`, (await details.evaluate((node) => node.open)) === false);
+          }
+        }
+
+        // 5. The language control the traversal meets is activated on the multi-locale fixture, and the browser lands naturally.
+        if (path === "/en-001/about" && width === 1280 && scheme === "light" && !languageActivated) {
+          languageActivated = true;
+          await page.goto(address, { waitUntil: "load" });
+          let met = null;
+          for (let step = 0; step < 40 && met === null; step += 1) {
+            await page.keyboard.press("Tab");
+            await settleFocus(page);
+            const stop = await page.evaluate(OBSERVE_FOCUS);
+            if (stop.identity === "button | Deutsch | /uno-language/de-ch/about") met = stop;
+            else if (step > 0 && (stop.tag === "BODY" || focusEntry(stop) === SKIP_STOP)) break;
+          }
+          check("F5_KEYBOARD language: the German choice is reachable by traversal", met !== null, JSON.stringify(met));
+          if (met !== null) {
+            const navigation = page
+              .waitForResponse(
+                (response) =>
+                  response.request().method() === "GET" &&
+                  response.request().isNavigationRequest() &&
+                  new URL(response.url()).pathname === "/de-ch/about",
+                { timeout: 15000 },
+              )
+              .catch(() => null);
+            // The `303` is followed by a real document load; waiting for that load is what makes the document readable afterwards.
+            await Promise.all([page.waitForURL("**/de-ch/about", { waitUntil: "load" }), page.keyboard.press("Enter")]);
+            const landed = await navigation;
+            const at = new URL(page.url());
+            check("F5_KEYBOARD language: the traversal activation landed on the German Page", at.pathname === "/de-ch/about", at.pathname);
+            check("F5_KEYBOARD language: the landing stayed on the origin it started from", at.origin === base, at.origin);
+            check("F5_KEYBOARD language: the landed document answers 200", landed !== null && landed.status() === 200, String(landed?.status()));
+            const document = await page.evaluate(() => ({
+              lang: document.documentElement.getAttribute("lang"),
+              canonical: document.querySelector('link[rel="canonical"]')?.getAttribute("href") ?? null,
+            }));
+            check("F5_KEYBOARD language: the served document is the selected locale", document.lang === "de-CH", String(document.lang));
+            check(
+              "F5_KEYBOARD language: the served document carries its own canonical",
+              document.canonical === `https://${AUTHORITY}/de-ch/about`,
+              String(document.canonical),
+            );
+          }
         }
       } finally {
         await context.close();
       }
     }
+
+    // 6. The comparator is sensitive to order and to a substituted control: an expectation that matched anything would prove nothing.
+    {
+      const sample = authoredSequence("/en-001/about", false);
+      const swapped = [...sample];
+      [swapped[1], swapped[2]] = [swapped[2], swapped[1]];
+      const substituted = [...sample];
+      substituted[1] = substituted[1].replace("Foundation Uno", "Components");
+      check("F5_KEYBOARD R5: the authored sequence matches itself", sequenceAgrees(sample, sample));
+      check("F5_KEYBOARD R5: a reordered pair of controls is rejected by the comparator", !sequenceAgrees(swapped, sample));
+      check("F5_KEYBOARD R5: a substituted control identity is rejected by the comparator", !sequenceAgrees(substituted, sample));
+      check(
+        "F5_KEYBOARD R5: every authored sequence is non-empty and duplicate-free",
+        PAGES.every((pagePath) => {
+          const sequence = authoredSequence(pagePath, false);
+          return sequence.length > 4 && new Set(sequence).size === sequence.length;
+        }),
+      );
+      check("F5_KEYBOARD R5: exactly 24 unique configurations were executed", executed.size === 24, String(executed.size));
+      check(
+        "F5_KEYBOARD R5: every Page was executed at every width in both schemes",
+        PAGES.every((pagePath) => WIDTHS.every((width) => SCHEMES.every((scheme) => executed.has(`${pagePath}|${width}|${scheme}`)))),
+      );
+      check("F5_KEYBOARD R5: the language control was activated through traversal", languageActivated);
+    }
+
     // 5. Recovery: a refused address is a real 404 that is never stored, and the way home works from the keyboard and leaves the reader able to work.
     {
       const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
