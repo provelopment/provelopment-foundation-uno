@@ -1,6 +1,6 @@
-# Execution report — canonical documentation rationalisation and repository hygiene
+# Execution report — installation eligibility and mutation authority (`IC5.6`)
 
-**Assignment:** [current WIP](plan/wip-plan.md). **Authority:** the Owner request that carried the final-rationalisation prompt, with
+**Assignment:** [current WIP](plan/wip-plan.md). **Authority:** the Owner request that carried the current-WIP prompt, with
 [AGENTS.md](../AGENTS.md) and the [MCA procedure](mca-sop.md). **Date:** 2026-12-04. **Assigned branch:** `work/uno-assurance`.
 **Documentation branch:** `docs/mca-ia`.
 
@@ -11,213 +11,235 @@ integration stays OFF.
 
 | What | Where | Revision |
 | --- | --- | --- |
-| Canonical documentation base adopted by this work | `docs/mca-ia` | `a148b0f2d6b973330735ca13a6440ec7adc5c40d` |
-| Previous technical head | `work/uno-assurance` | `e6adaa5029748802a0bb77392aab5cad87c919a1` |
-| **Implementation head** | `work/uno-assurance` | `67cb5cde50467d535b98567b97e1a2fd9fd1cb1c` |
+| Canonical documentation base adopted by this work | `docs/mca-ia` | `0e6bc6fd7bdd4ebeede635f1c69a251bc0310574` |
+| Previous technical head | `work/uno-assurance` | `67cb5cde50467d535b98567b97e1a2fd9fd1cb1c` |
+| **Implementation head** | `work/uno-assurance` | `7590a76ada93827a70442184467e51443b36a577` |
 | Preserved local implementation candidate (untouched) | `main` | `12743d8`, 43 commits ahead of the published baseline |
 | Published production baseline (untouched) | `origin/main` | `cc78e3618d09a151d02dfc7960f74f2167b0383d` |
 | This report | `docs/mca-ia` | the commit that contains this file |
 
-The technical branch was neither reset nor merged: `a148b0f` reached it as adopted document bytes, and the 43-commit implementation
-history behind `12743d8` is intact. Nothing was pushed to `main`.
+Thirteen files changed against the previous head, +1,304 / −293: two shared contracts (`scripts/uno-installation-eligibility.mjs`,
+`scripts/install-release.mjs`), the packager, the distribution gate, the workflow, the focused suite, and the canonical documents synced from
+`0e6bc6f`. No production merge, no deployment, no release, no tag.
 
-## 2. The structure that now exists
+## 2. Preparation authority no longer infers absence from an eligibility failure
 
-`.documents/` holds **exactly the eight canonical files** — about 78 KB, against 7.17 MB before:
+`inspectInstallTarget` returned `fresh: true` whenever no release **passed** inspection. A damaged completed generation, a completion that was
+a link, a completion that existed beside its checkpoint and a directory nobody could classify were therefore all read as "nothing is
+installed" — the silent-repair path that repoints an installation and abandons the adopter's Pages.
 
-| File | Bytes |
+Absence is now **proved**:
+
+| Target state | Answer |
 | --- | --- |
-| `architecture.md` | 38,896 |
-| `mca-sop.md` | 5,699 |
-| `plan/master-plan.md` | 1,217 |
-| `plan/delivery-plan.md` | 4,689 |
-| `plan/wip-plan.md` | 5,302 |
-| `plan/future-plan.md` | 295 |
-| `plan/history/accepted.md` | 6,523 |
-| `execution-report.md` | this report |
+| does not exist; empty; holds only `releases/` with generations *exclusively proven* abandoned | `fresh: true` |
+| validated record naming an eligible active generation | `fresh: false, previous, completion` |
+| record absent and the root holds anything other than `releases/` | `installation:record-absent-but-occupied` (the entry is named) |
+| record absent and `releases/` is a link, a file, unreadable | `installation:releases-linked`, `installation:releases-invalid`, `installation:releases-unreadable` |
+| record absent and a generation is completed | `installation:record-absent-but-completed` (unchanged) |
+| record absent and a generation is not provably abandoned | `installation:record-absent-but-occupied`, naming the generation and the layer that failed (e.g. `completion:record-malformed`) |
+| damaged or unreadable record; active generation ineligible | unchanged refusals |
 
-`docs/` carries the product documentation (12 files, about 387 KB), adopted byte-for-byte from the MCA:
+## 3. Reclamation is not eligibility
 
-- `docs/architecture/` — the eight specialist contracts: `connect-actions`, `connect-locale`, `connect-media`, `connect-seo`,
-  `connect-shell`, `contact-enquiry`, `governed-properties`, `module-framework`.
-- `docs/operations/connect-mail.md` — the tested private-delivery runbook.
-- `docs/provenance/` — `source-inventory.md`, `u04-family-parity.md`, `uno-mark-provenance.md`.
+`reclaimInterruptedGenerations` deleted a directory when `readCompletion(candidate)` was `null`. That function is `null` for a malformed
+completion, a linked completion, a completion that is a directory, and a completion that exists **beside** a checkpoint — so "damaged" and
+"both present" were deletable, and the checkpoint grammar was checked by a loose string comparison.
 
-**Retired, not recreated** (52 tracked files, about 3.5 MB, every one still retrievable at `cc78e36`): the 47 evidence artefacts under
-`Reports/evidence/` (`u07-live`, `u08-live`, `rr5-production`), the four narrative ledgers
-(`Architecture/architecture-graph.md`, `Architecture/f6-functional-inventory.md`, `Architecture/u05-static-actions.md`,
-`Architecture/u06-starter.md`) and `Deployment/vercel-manual-handoff.md`. The architecture's history section links the graph record and
-the manual handoff by immutable revision. The `.documents/SOP` stub had already been removed at `e6adaa5` and was not restored. No
-historical screenshot, obsolete SOP, deleted temporary authority or retired report came back.
+Deletion now requires the same predicate preparation uses, `inspectAbandonedPreparation`, and every part of it is read-only:
 
-## 3. Migrating the actual consumers
+- the installation root is a parameter (the releases root is derived from it) and both are inspected with `lstat` — a junction at either is a
+  refusal, not a traversed tree;
+- the candidate is a real directory physically inside `releases/`, not reached through a link;
+- completion presence is decided by `lstat`, where **only `ENOENT` is absence**. A file, a link, a directory or an unreadable entry is
+  *protected*, regardless of whether the generation would be eligible;
+- the checkpoint must be a real regular confined file whose `record`, `name`, `version`, `commit`, `digest`, `generationId`, `mode` and
+  `startedAt` are valid — and its identity must be exactly the directory's name;
+- the whole deletion plan is built before the first `rmSync`, under the documented exclusive-maintenance precondition;
+- a plain file an operator left in `releases/` is preserved: this function's authority is over abandoned generations, nothing else.
 
-Every reader that named a moved path now names the real one; nothing was left pointing at a file that no longer exists.
+## 4. Rollback authority and a predecessor identity that can be checked
 
-| Consumer | Was | Now |
-| --- | --- | --- |
-| `scripts/verify-bootstrap.mjs` required files | `.documents/Architecture/source-inventory.md` | `docs/provenance/source-inventory.md`, `docs/provenance/u04-family-parity.md`, `docs/operations/connect-mail.md` |
-| `tests/bootstrap.test.mjs` fixture scaffold | `.documents/Architecture/…` plus four plan slots | the eight canonical documents plus `docs/` |
-| `scripts/verify-u04-22-module-consent.mjs` (2 reads) | `.documents/Architecture/u04-family-parity.md` | `docs/provenance/u04-family-parity.md` |
-| `tests/unit/uno-foundation-families.test.ts` (4 reads) | idem | idem |
-| `src/application/compose-uno-foundation-families.ts` comment | idem | idem |
-| `tests/deployment/r2-operator-docs.test.mjs` (3 references) | `.documents/Architecture/connect-mail.md` | `docs/operations/connect-mail.md` |
-| `deployment/uno.env.example` | idem | idem |
-| `scripts/package-release.mjs` inventory and notice | `.documents/Architecture`, `.documents/architecture.md`, `.documents/mca-sop.md` | `docs` |
-| `scripts/verify-u06-distribution.mjs` guide check | `.documents/Architecture/connect-mail.md` inside the release | `docs/operations/connect-mail.md` |
-| `.github/workflows/verify-u01.yml` filter rationale | ignored `.documents/Architecture`, `Brand`, `Deployment`, `Reports` | `docs/**` deliberately **not** ignored, and the reason stated |
-| `tests/deployment/u03-trace.test.mjs` sentinel | `.documents/WIP/workorder-active.md` (retired authority) | `.documents/plan/wip-plan.md` (a document that exists) |
+`rollbackRelease` treated an absent current record as an empty installation and then restored the newest eligible candidate. That is a silent
+repair of state nobody proved, and it also ignored what the record had promised: `previous` was a **path**, with no statement of *which*
+generation was supposed to live there.
 
-**The validator got stronger, not weaker.** `verify-bootstrap.mjs` now enforces the canonical set in both directions: each of the eight
-must exist and be non-empty, and any additional file under `.documents/` is refused by name — a legacy subtree is how the structure
-decays, so the diagnostic says which path to remove instead of leaving a reader to choose. It also screens `docs/**` for credentials and
-machine-specific private paths exactly as it screens the operating documents, and `OPERATIONS.md` joined the screened set. Two tests
-prove the new refusals (a stray `Reports/` file, a missing plan) and one proves the `docs/` scan (a token in a provenance ledger, then a
-private path in an architecture contract). The former "plans may be reorganised freely" test was **replaced rather than deleted**,
-because the Owner target fixes the eight files; its substantive content — a nested document is still credential-screened — is kept.
+The record now carries `previousIdentity` — the six identity fields of the predecessor, projected from the predecessor's own validated
+completion when the new generation is published. Never invented, never inherited from the release being installed.
 
-## 4. The release payload
+| Rollback input | Behaviour |
+| --- | --- |
+| populated installation, record gone | `rollback:record-absent-but-installed` — reported, never recovered |
+| target never installed | `rollback:nothing-to-restore` |
+| `previous` + `previousIdentity`, path states that identity and is eligible | restored |
+| `previous` + `previousIdentity`, path ineligible or stating another identity | `rollback:predecessor-mismatch` — never reinterpreted as "another generation" |
+| `previous` only (a record written before this contract) | the promised path is honoured when it is independently eligible; otherwise the documented deterministic fallback (newest eligible, generation id tie-break) applies and says which generation it restored |
+| `previousIdentity` with no `previous` | `installation:record-invalid` / `previousIdentity` when the record is read |
+| publishing a predecessor without its identity | `installation:previous-identity-required` from `writeRecord`, and from `activatePreparedGeneration` **before** the launcher is replaced |
 
-The distribution now carries `docs/` and never `.documents/`.
+Every refusal preserves the active record, the launcher, the support module and both generations byte for byte; the controls assert that with a
+full-tree inventory, not with a spot check.
 
-- **Why `docs/` ships.** The release already carries `README.md` and `OPERATIONS.md`, and both link to the runbook and the contract set;
-  omitting them would document files the adopter does not have. The provenance ledgers substantiate the `NOTICE.md` claim that the
-  distribution contains no copied source, and the runbook is the one document this project tests *as shipped*.
-- **Why `.documents/` does not.** The MCA procedure, the current assignment, the plans and the execution report direct *this* project.
-  They are a moving authority, not a product.
-- **New assertions** (`U06_RELEASE`): four named product documents must be present in the built release, and `.documents/` must be
-  absent from it. The inventory is read from the packaged artefact, so a future `INCLUDE` edit cannot pass by asserting itself.
+## 5. Preconditions before mutation
 
-The payload identity changed with the inventory: the gate reports
-`provelopment-foundation-uno@0.1.0 digest 25fc24307e9ff7c5b88288d80ffb5f09084b72d566466f44456b739dee22995a`. The `e6adaa5` digest
-`d2efe2e4…` and the WIP's `e9837118…` identify different payloads of the same product version and must not be quoted as this head's
-identity.
+`installRelease` created `releases/` and reclaimed *before* validating the proposed generation path and the pnpm that would run. A refused
+toolchain could therefore still delete another installation's abandoned generation.
 
-The production-evidence capture tool is kept for the remaining `IC6` work and now writes **outside** the repository: its default output
-is an OS-temporary, candidate-scoped directory, `--out` names an explicit CI artifact path, and its origin is a **required** `--base`
-argument rather than a hardcoded alias. That last change also clears a latent failure — the dormant
-`tests/deployment/u07-deployment-origin.test.mjs` asserts that no tracked file under `src/` or `scripts/` names the hosting domain, and
-the old default violated it.
+The sequence is now: release and identity → confinement → releases root (`lstat`) → preparation authority → **allocation, collision and the
+path's link chain** → the actual pnpm → *then* `mkdir`, reclamation, copy, install, build. The collision check uses `lstat` through
+`pathPresent`, so a **dangling** link is a collision — and the link check runs first, so it is named as the prohibited path it is. The
+same-active no-op uses the completion this transaction already validated instead of parsing the same file a second time.
 
-## 5. Root cleanup, with the evidence that made it safe
+Two refusal proofs drive the real `installRelease` with a **real packaged candidate payload**:
 
-| Removed | Size | Why it was disposable |
-| --- | --- | --- |
-| `.pnpm-store/` | 18,899 files, **471.1 MB** | A project-local pnpm content store that nothing configured or used: no `.npmrc` exists, `pnpm-workspace.yaml` sets no `storeDir`, and no script passes `--store-dir`. Its last write (2026-11-16) predates the installed `node_modules` (2026-12-02) by sixteen days, so it was not the source of the current tree; 1,201 reparse points exist under `node_modules` and **none** targets it; `node_modules` files are hardlinked (link counts in the hundreds), so removing store entries cannot orphan them. After removal, `require.resolve("next")`, `require.resolve("playwright")` and `pnpm exec eslint --version` all still work. |
-| `.next/` | 412 files, **67.9 MB** | Production build from a run before this assignment's edits; regenerated by `pnpm build`. |
-| `tsconfig.tsbuildinfo` | 0.2 MB | Incremental TypeScript cache, regenerated by `pnpm typecheck`. |
-| `.temp/` | 1 file, ~0 MB | Test-harness scratch, recreated only by the harness that bounds itself to it. |
-| `deployment/i18n/sites/foundation/main/` | empty | Fixture residue left by the `F4` locale gate after it restored its fixture. Empty and untracked, so no checkout can be relying on it. |
+1. a junction standing at exactly the generation the transaction would use (`createId` pinned) → `install:prepared-path-link:…`, the
+   installation inventory byte-identical, nothing written through the link;
+2. a `pnpm` shim that reports `7.0.0` → `install:toolchain-pnpm-unsatisfied:required=9:actual=7.0.0`, the inventory byte-identical, the
+   abandoned generation still present — and the shim's invocation log contains **exactly `--version`**, so no install and no build ran.
 
-Nothing else was removed: no Owner file, no tracked source, test, configuration, licensing text or technical input. `node_modules/`
-(456 MB) is kept because development is active; `next-env.d.ts` (295 B) is a legitimate generated file that Next rewrites.
+## 6. Fail-closed payload inventory
 
-**Final physical root — 25 entries** (10 directories, 15 files, hidden entries included): `.documents`, `.git`, `.github`, `deployment`,
-`docs`, `node_modules`, `public`, `scripts`, `src`, `tests`; `.gitattributes`, `.gitignore`, `.vercelignore`, `AGENTS.md`,
-`eslint.config.mjs`, `LICENSE`, `next-env.d.ts`, `next.config.ts`, `OPERATIONS.md`, `package.json`, `pnpm-lock.yaml`,
-`pnpm-workspace.yaml`, `README.md`, `tsconfig.json`, `vercel.json`. Only two entries are ignored (`node_modules/`, `next-env.d.ts`);
-there is no untracked entry and no empty directory. `git status --porcelain -uall` is empty at the head.
+The packager walked the filesystem with `stat` (which resolves links) and never asked git. A link inside a packaged input would have been
+followed — copying an external tree into a candidate — and an ignored artefact could have entered a payload the commit does not describe.
 
-## 6. Verification evidence
+`collect` now uses `lstat` and **refuses** a link (naming it) or a special file instead of following it, and every packaged path must be
+tracked by git (`git ls-files -z`, one call) or the packager throws. Both directions are proved in the distribution gate: the built payload
+carries no link, and a junction placed inside `docs/` makes `packageRelease` refuse rather than copy it. The payload identity changed with the
+canonical README: `3ba315500cd7313226fa3c1d39b6cd5e510d426380fc4f078727fcba12106528`.
 
-Local, Windows 11, Node `v26.13.1`, pnpm `11.6.0`, at `67cb5cd`. The distribution gate ran after the commit (the packager refuses to
-label uncommitted bytes); every other gate ran on the identical working tree immediately before it, and the tree is clean at the head.
+## 7. Small structural follow-through
+
+- Canonical documents synced from `0e6bc6f`: `.documents/` still holds exactly the eight canonical files, and the MCA's README correction is
+  adopted (the release excludes `.documents`; project-only links point at GitHub; development commands are source-checkout instructions).
+- `docs/` still holds the twelve product documents; all twelve ship and no internal governance document does. Provenance bytes are untouched
+  — the historical paths in `source-inventory.md` are historical and resolve through the architecture's immutable links.
+- The focused suite is now a **blocking step on both hosts** in `Verify U01 baseline`. `pnpm test` selects `tests/unit` only and the workflow
+  lists its deployment suites by name, so without that step these controls would never have run in CI.
+
+## 8. Verification evidence
+
+Local, Windows 11, Node `v26.13.1`, pnpm `11.6.0`, at `7590a76` with a clean working tree. The distribution gate and the packaged-payload
+control both ran **after** the commit, because the packager refuses to label uncommitted bytes as the candidate — which is the production rule,
+not a test convenience.
 
 | Command | Result |
 | --- | --- |
-| `node scripts/verify-bootstrap.mjs` | `OK — 12 required files present, 8 canonical operating documents, licence verified, private files screened, no Hub/Spoke data, no credential or private-path leaks` |
-| `node --test tests/bootstrap.test.mjs` | **20 passed, 0 failed** (was 18; two new structure refusals added, one superseded test replaced) |
+| `node --test tests/deployment/uno-installation-eligibility.test.mjs` | **68 passed, 0 failed, 0 skipped** — the 54 retained controls plus 14 new ones, including the packaged-payload ordering control |
+| `pnpm test:distribution` | **493 passed, 0 failed, 1 skipped**; digest `3ba31550…` (was 491 passed; two new inventory controls) |
+| `node --test tests/deployment` | **542 passed, 0 failed, 0 skipped** (was 528; the 14 new controls) |
+| `node --test tests/bootstrap.test.mjs` + `node scripts/verify-bootstrap.mjs` | 20 passed; `OK — 12 required files, 8 canonical operating documents` |
 | `node --test tests/architecture/u01-boundaries.test.mjs` | 47 passed, 0 failed |
-| `pnpm test:architecture:graph` | 23 passed, 0 failed; graph 171 modules, 530 edges, 2 client modules — **PASS** |
-| `pnpm test:boundaries` | self-test: 23 injected violations across 6 kinds; check: 170 files, 483 resolved edges, **0 violations** |
-| `pnpm lint` | clean, 0 problems |
-| `pnpm typecheck` | clean, exit 0 |
-| `pnpm test` (vitest) | 73 files, **1921 tests passed**, 0 failed |
-| `node --test tests/deployment` | **528 passed, 0 failed** (22 suites) |
+| `pnpm test:architecture:graph` | graph 171 modules, 530 edges, 2 client modules — **PASS** |
+| `pnpm test:boundaries` | 170 files, 483 resolved edges, **0 violations** |
 | `node scripts/verify-vercel-readiness.mjs` | **PASS — 134 checks, 0 failed** |
-| `pnpm test:distribution` | **491 passed, 0 failed, 1 skipped**; digest `25fc2430…` (was 486 passed; five new inventory checks) |
-| `pnpm test:presentation` | 295 passed, 0 failed |
-| `pnpm test:media` | 65 passed, 0 failed |
-| `pnpm test:seo` | 75 passed, 0 failed |
-| `pnpm test:locale` | 79 passed, 0 failed |
-| `pnpm test:actions` | 52 passed, 0 failed |
-| `pnpm test:contact` | 38 passed, 0 failed |
-| `pnpm test:contact:states` | 83 passed, 0 failed |
-| `node scripts/verify-u03-trace.mjs --expect committed` | OK — only the declared inputs and authored sources are shipped |
-| `pnpm test:bundle:privacy` | PASS — no environment name, credential, private address or operator destination in the client bundle |
-| `node scripts/verify-u07-function-inputs.mjs` | 6 passed, 0 failed (self-test passed) |
+| `pnpm test` (vitest) | 73 files, **1921 tests passed**, 0 failed |
+| `pnpm lint` / `pnpm typecheck` | clean / clean |
 
-The distribution gate is the end-to-end one: two clean-room installations from a packaged artefact outside the checkout, an upgrade that
-preserves the adopter's bytes, a tampered release, an unlisted file, an interrupted install with a real retry and reclamation, rollback
-and restart, both OFF defaults, and the reproducibility check ("the same tree packages to the same digest"). The one skip is the
-platform-dependent case it already carried: this workstation refused to create the symlink for "a payload file that is a link is
-refused naming the file", so the gate reports the skip rather than assuming a pass.
+The new controls, named as they run:
 
-## 7. Hosted results
+- **Preparation authority:** one table-driven control covers a damaged completed generation, a linked completion, a completion that is a
+  directory, a completion beside its checkpoint, a checkpoint describing another generation, a directory that is neither preparing nor
+  complete, and an entry this installer did not write. Each must be refused as *occupied*, and each refusal must name the layer that failed.
+- **Reclamation:** one table-driven control covers nine protected states — malformed, linked, directory and present completions beside a
+  checkpoint; a checkpoint with no commit, an impossible start time, another generation's identity and an unknown mode; and a directory with
+  no checkpoint at all. Every one must survive, and `reclaimed` must be empty. Two further controls preserve an operator's own file in
+  `releases/` and refuse a junction at the installation root or at `releases/` without deleting anything through it.
+- **Rollback:** seven controls — a populated installation with no record, a target never installed, the recorded predecessor restored with the
+  replaced generation's identity published, a predecessor that no longer states the recorded identity, a predecessor that can no longer start,
+  a pre-`IC5.6` record whose promised path is honoured, and a record naming an identity without a path.
+- **Record contract:** the writer refuses a predecessor without an identity and a malformed one, byte-identically; activation refuses an
+  unidentified predecessor *before* the launcher is written and the generation that was serving still starts.
+- **Ordering:** the packaged-payload control described in section 5, which asserts an unchanged full-tree inventory and a shim log of exactly
+  `["--version"]`.
 
-Pushed to `work/uno-assurance` as `67cb5cde50467d535b98567b97e1a2fd9fd1cb1c`, which is now the remote head. Both workflows ran and both
-finished green on both hosts:
+The one distribution skip is the case that gate already carried: this workstation refused to create a *file* symlink for "a payload file that is
+a link is refused naming the file", so it reports the skip instead of assuming a pass. The packager's own link refusal is exercised
+independently, at the packager boundary, through a junction.
 
-| Workflow | Run | Result |
-| --- | --- | --- |
-| Uno Bootstrap Verify | [#334](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47250466520) | **completed successfully** — `ubuntu-24.04` 14 s, `windows-2025` 43 s |
-| Verify U01 baseline | [#327](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47250466537) | **completed successfully** — `ubuntu-24.04` finished 02:26:02Z, `windows-2025` finished 02:30:01Z, both success |
-| Uno Bootstrap Verify — previous head | [#333](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47124678121) | completed successfully |
-| Verify U01 baseline — previous head `e6adaa5` | [#326](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47124678060) | **completed successfully** on both hosts — the run the previous report left "in progress" finished green |
-
-The hosted `Verify U01 baseline` job is what executed the browser suites this session did not run locally, together with the production
-build, the bounded-trace and bundle-privacy gates, the function-input contract, the dependency audits and the two-host matrix; all of
-it passed at the head that carries the new structure.
-
-This push was **mixed** — documentation plus code — so `Verify U01 baseline` correctly ran: the filtered paths cover prose only, and the
-commit touches scripts, tests, source and configuration. A prose-only push to this branch has still not been observed to skip the suite;
-the policy is asserted by configuration and by the fact that a mixed push is not caught by it.
-
-## 8. Deployment history — observed, not assumed
-
-Read from the commit statuses the Vercel integration posts, which is the only deployment evidence available without account access:
+## 9. Deployment history — observed, not assumed
 
 | Commit | Branch | Vercel status | What it shows |
 | --- | --- | --- | --- |
-| `fa0825c` (previous report) | `docs/mca-ia` | **success** — deployment `FG3XYg2kDky3ajFFUYrFta6s1qrF` | a documentation-only commit **did** create a deployment before the suppression existed |
-| `a148b0f` (MCA rationalisation) | `docs/mca-ia` | none | the same kind of documentation-only commit produced **no** deployment once `vercel.json` carried the suppression |
-| `e6adaa5`, `67cb5cd` | `work/uno-assurance` | none | the technical branch produces no deployment at all |
+| `a148b0f`, `cd742b0`, `0e6bc6f` | `docs/mca-ia` | none | documentation-only commits on a branch whose suppression is committed |
+| `e6adaa5`, `67cb5cd`, `7590a76` | `work/uno-assurance` | none | the technical branch produces no deployment at all |
 
-The prior report's residual — a preview created despite documented suppression — is therefore explained and closed by observation
-rather than by intent. No dashboard setting was changed, no deployment was requested, and production main is untouched at `cc78e36`.
+No dashboard setting was changed, no deployment was requested, and production main is untouched at `cc78e36`.
 
-## 9. Not verified in this session, and why
+## 10. Not verified in this session, and why
 
-- **The browser suites** (`verify-u03-published-http`, `verify-u03-multisite-http`, the U04 JSON-slice browser runner and the U04
-  22-module browser runner) were not run locally: they drive Chromium through fixture installations, and nothing here changes them
-  except the ledger path the 22-module gate reads, whose hermetic contract test did run inside the 528. The hosted job is the
-  instrument that executes them, and its result is reported rather than assumed.
-- **Ubuntu locally** — only Windows was available; the hosted `ubuntu-24.04` job is the evidence for that half.
-- **The `.pnpm-store` removal is not re-proved by a fresh install.** It is proved by the absence of any reference to it, by the
-  reparse-point scan, by the one-month age gap against `node_modules`, and by a working toolchain afterwards. A future `pnpm install`
-  will populate the normal external cache.
+- **The browser suites** (`verify-u03-published-http`, `verify-u03-multisite-http`, the U04 JSON-slice browser runner, the U04 22-module
+  browser runner and the contact/site browser gates) were not run locally: they drive Chromium through fixture installations, and this
+  assignment changes none of them. The hosted job is the instrument that executes them; its result is reported above rather than assumed.
+- **Ubuntu locally** — only Windows was available. The hosted `ubuntu-24.04` job ran the new focused-suite step and it passed there.
+- **A pre-existing false positive was observed once.** `Contact lifecycle …` failed on `ubuntu-24.04` on the first attempt of run #328 and passed on
+  the re-run (section 11); the mechanism is a `"ada"` substring test against a hexadecimal UUID. Nothing in this assignment can cause it, and it is
+  not claimed as green on the strength of Windows alone.
+- **The previous-identity requirement is a behaviour change for callers.** `writeRecord` now refuses to publish a predecessor without an
+  identity, and `activatePreparedGeneration` refuses the same combination before writing the launcher. Any *out-of-tree* caller that passed a
+  predecessor path alone would be refused; in this repository the only callers are the installer and the controls, and both supply it.
 
-## 10. Outcome
+## 11. Hosted results
 
-The physical checkout now has exactly the canonical operating structure: eight files under `.documents/`, twelve product documents under
-`docs/`, and no legacy `Architecture`, `Brand`, `Deployment`, `Reports`, `SOP` or `WIP` subtree. Every technical consumer reads the real
-new path, the bootstrap validator enforces the structure in both directions and screens the product documentation, the release payload
-carries product documentation and neither the operating tree nor any historical evidence, and the payload identity is recorded for this
-head.
+Pushed to `work/uno-assurance` as `7590a76ada93827a70442184467e51443b36a577`, which is the remote head.
 
-The root is clean: 25 entries, two ignored generated entries, no scratch, no stale build, no project-local package cache and no empty
-directory. Nothing was merged into `main`, nothing was released, tagged or deployed, and contact and analytics remain OFF by default in
-every gate that ran.
+| Workflow | Run | Result |
+| --- | --- | --- |
+| Uno Bootstrap Verify | [#335](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47259291982) | **completed successfully** on both hosts |
+| Verify U01 baseline | [#328](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47259291967) | **completed successfully on both hosts** (first attempt: Ubuntu failed one unrelated control; the failed job was re-run and passed) |
+| Installation eligibility and mutation authority (new blocking step) | [#328](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47259291967) | **success on both hosts** — the 68 controls ran on Windows and on Ubuntu |
+| Independent distribution (two clean rooms, upgrade, rollback) | [#328](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47259291967) | **success on both hosts** on the re-run, so the new packager rules are proved against a real packaged candidate in CI |
+| Uno Bootstrap Verify — previous head | [#334](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47250466520) | completed successfully |
+| Verify U01 baseline — previous head `67cb5cd` | [#327](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47250466537) | completed successfully on both hosts |
 
-## 11. Remaining work
+**The first Ubuntu attempt failed one control that is not in this assignment's surface, and the failure is a false positive in the control
+itself.** The exact control was `FAIL U05_TRANSPORT the attempt identifier carries nothing the visitor wrote —
+["5ae46101-0cb4-4aa3-b9ba-00e414f1a9db","df515e94-0377-4dde-adab-f67e72e654a6"]`, reported as 82 passed / 1 failed by
+`verify-u05-enabled-states`. Its assertion is:
+
+```js
+ids.every((id) => !String(id).includes("ada") && !String(id).includes("example.com"))
+```
+
+A v4 attempt identifier is hexadecimal by construction, and the second identifier contains the hex triplet `ada` inside `…-4dde-adab-…`. The
+assertion therefore reports correct product behaviour as a failure when a random UUID happens to spell `ada`; the property it exists for cannot
+be violated by a hexadecimal string, and the neighbouring control already asserts the UUID shape and that the two identifiers differ. On the
+re-run the same step passed, and so did every step that had been skipped behind it — the full Ubuntu chain, including the distribution gate.
+
+The IA has **not** changed that gate. It is outside this assignment, and editing an assertion so a red run turns green is not a side effect
+unrelated work should have. It is recorded here with its mechanism so the MCA can direct the correction: assert against what a visitor could
+actually have written (an address, a dotted host, a full name), not against a substring that hexadecimal can produce by chance.
+
+## 12. Outcome
+
+The four defects the MCA confirmed against the source are closed at the shared contract, not at each call site:
+
+- **Preparation** proves absence instead of inferring it from an eligibility failure, so a damaged, ambiguous, linked or unknown target is
+  refused by name rather than silently repointed.
+- **Reclamation** deletes only what is *exclusively proven* abandoned, using the same predicate preparation uses, `lstat` presence semantics and
+  the full checkpoint grammar — and it protects everything it cannot prove, including the operator's own files.
+- **Rollback** refuses a populated installation with no pointer, and honours a recorded predecessor by path **and** identity, refusing a
+  mismatch instead of reinterpreting it. Legacy records stay readable, with documented fallback semantics.
+- **Ordering** puts every read-only precondition — including the proposed path's link chain and the pnpm that will actually run — before the
+  first mutation, proved at the real boundary with a real packaged candidate and a shim log of exactly `["--version"]`.
+
+The payload is fail-closed (no link, no untracked byte), the canonical documentation is synced, and the focused suite is a blocking gate on both
+hosts rather than a suite that only ran when someone remembered it.
+
+Nothing was merged into `main`, nothing was released, tagged or deployed, and contact and analytics remain OFF by default in every gate that
+ran.
+
+## 13. Remaining work
 
 For the MCA to direct:
 
-- **Two provenance-ledger references now point at retired paths.** `docs/provenance/source-inventory.md` still names
-  `.documents/Deployment/vercel-manual-handoff.md` and `.documents/Architecture/f6-functional-inventory.md`. They are historical
-  descriptions of what existed when the ledger was written, so the IA has not rewritten MCA-owned provenance; if the MCA wants them
-  navigable, they need a Git-history link, as the architecture's history section already does for the graph record and the handoff.
-- **A prose-only push remains unobserved.** The mechanism is configured and a mixed push behaves correctly; one documentation-only push
-  to `work/uno-assurance` would settle it, and the next documentation sync is the natural occasion.
-- **The installation consumer matrix is still incomplete.** Prepared-source substitution against an independently verified digest with
-  the old generation still starting is the clearest remaining gap; the rest of `IC6` stays in the delivery plan, not here.
+- **One unrelated gate carries a coincidence-based false positive.** `verify-u05-enabled-states` asserts that a contact attempt identifier does
+  not contain `"ada"`, which a legitimate hexadecimal UUID can spell by chance (`…-4dde-adab-…`). It failed once on Ubuntu and passed on the
+  re-run. The correction belongs to whoever owns that gate; the IA has not edited it, and the mechanism is recorded in section 11.
+- **The continuous installation lifecycle** — mutation during a *prepared* generation's own build, concurrent operators, and the `IC6` outcome
+  set — remains in the delivery plan. This assignment closed the consumer and mutation-authority gaps the WIP named, not the lifecycle itself.
+- **`docs/provenance/source-inventory.md` still names two retired paths.** They are historical descriptions and resolve through the architecture's
+  immutable links; the IA has not rewritten MCA-owned provenance.
+
+
+
+
