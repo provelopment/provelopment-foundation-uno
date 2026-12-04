@@ -10,9 +10,9 @@ import { README_TRUTH_ISSUES } from '../../scripts/verify-bootstrap.mjs';
  * Foundation Uno — U01 architecture boundary tests (Node-native, dependency-free).
  *
  * These tests scan only the authored U01 surfaces: `src/core/**`, `src/application/**`,
- * `src/app/**` and `package.json`. Historical documentation elsewhere in `.documents/**` is
- * deliberately NOT treated as active source, so upstream references recorded there cannot create a
- * false violation.
+ * `src/app/**` and `package.json`. Documentation elsewhere — the operating tree `.documents/**` and
+ * the product contracts under `docs/**` — is deliberately NOT treated as active source, so the
+ * upstream references recorded there cannot create a false violation.
  *
  * The scanners are pure functions over a `{ path: content }` map so that a synthetic
  * negative fixture can prove the scanner actually refuses a violation instead of always

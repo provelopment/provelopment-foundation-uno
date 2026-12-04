@@ -7,8 +7,9 @@
  * must carry.
  *
  * WHAT IT DELIBERATELY EXCLUDES. The development workspace: `node_modules`, `.next`, `.git`, `.temp`, the test suites, the CI
- * configuration and the WIP documents. An installation therefore cannot borrow anything from the environment the release was built in,
- * and an adopter receives a product rather than a checkout.
+ * configuration and the `.documents/` operating tree (the MCA procedure, the current assignment, the plans and the execution
+ * report direct this project; they are not the product). An installation therefore cannot borrow anything from the environment
+ * the release was built in, and an adopter receives a product rather than a checkout.
  *
  * DETERMINISM. File order is sorted and the archive is written with the timestamp and ownership pinned, so the same inputs produce the
  * same digests on the same platform. The digests, not the archive bytes, are the identity an operator verifies.
@@ -34,12 +35,13 @@ const INCLUDE = Object.freeze([
   "src",
   "deployment",
   "public",
-  ".documents/Architecture",
-  // `MCA-IA`: the adopter's copy of the release must carry the architecture contract and the method it was produced
-  // under. The retired `SOP` path is replaced by the canonical entry points, so nothing in a distribution points at a
-  // document that no longer exists.
-  ".documents/architecture.md",
-  ".documents/mca-sop.md",
+  // `MCA-IA`: an adopter receives the *product* documentation and nothing else. `docs/` carries the specialist architecture
+  // contracts, the tested operator runbook and the provenance ledgers that substantiate the notice's no-copied-source claim;
+  // every one of them is linked from the `README.md` and `OPERATIONS.md` this release already ships, so omitting them would
+  // document a file the adopter does not have. The operating tree (`.documents/`) stays out: the MCA procedure, the current
+  // assignment, the plans and the execution report direct *this* project, and a distribution that carried them would ship a
+  // moving authority rather than a product.
+  "docs",
   // `CR4`: the installer travels **inside** the release. `OPERATIONS.md` tells an adopter to run it, so a handoff that omitted it would
   // document a command nobody could execute; nothing else from the development `scripts/` directory is shipped.
   "scripts/install-release.mjs",
@@ -161,7 +163,7 @@ function writeNotice(target) {
     "The manifest and the recorded digest make this release self-consistent; they do not authenticate it. Compare `SHA256SUMS` with the",
     "value the publisher gave you by another channel before installing.",
     "",
-    "The complete private-delivery runbook is `.documents/Architecture/connect-mail.md`: selection, protection eligibility,",
+    "The complete private-delivery runbook is `docs/operations/connect-mail.md`: selection, protection eligibility,",
     "form enablement, the private policy, provider setup, the versioned inquiry contract, response classification, privacy,",
     "quotas and incident response. `deployment/uno.env.example` carries every configuration name with placeholder values only.",
     "Delivery is **OFF** in this distribution: no transport is selected, no credential is present and no address is real.",

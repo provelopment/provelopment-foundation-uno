@@ -47,9 +47,15 @@ const VALID_FILES = {
   '.gitignore': '/.temp/\n',
   '.documents/architecture.md': '# Architecture\n\nFixture contract.\n',
   '.documents/mca-sop.md': '# MCA procedure\n\nNever self-accept.\n',
+  '.documents/execution-report.md': '# Execution report\n\nFixture evidence.\n',
+  '.documents/plan/master-plan.md': '# Master plan\n\nFixture outcomes.\n',
   '.documents/plan/wip-plan.md': '# Current run\n\nFixture assignment.\n',
   '.documents/plan/delivery-plan.md': '# Delivery plan\n\nFixture.\n',
-  '.documents/Architecture/source-inventory.md': '# Source inventory\n\nU00 fixture.\n',
+  '.documents/plan/future-plan.md': '# Future plan\n\nFixture ideas.\n',
+  '.documents/plan/history/accepted.md': '# Accepted history\n\nFixture ledger.\n',
+  'docs/operations/connect-mail.md': '# Private delivery\n\nFixture runbook.\n',
+  'docs/provenance/source-inventory.md': '# Source inventory\n\nU00 fixture.\n',
+  'docs/provenance/u04-family-parity.md': '# Family parity\n\nFixture ledger.\n',
   '.github/workflows/verify-bootstrap.yml':
     'name: Uno Bootstrap Verify\non:\n  push:\n    branches: [main]\npermissions:\n  contents: read\n',
   'tests/bootstrap.test.mjs': '// fixture placeholder for the bootstrap test file\n',
@@ -216,7 +222,7 @@ test('a missing AGENTS.md is refused', () => {
 
 test('an empty required file is refused', () => {
   const root = makeFixture('empty-inventory', {
-    override: { '.documents/Architecture/source-inventory.md': '' },
+    override: { 'docs/provenance/source-inventory.md': '' },
   });
   const issues = validateBootstrap(root);
   assert.ok(issues.some((i) => i.includes('source-inventory.md')), JSON.stringify(issues));
@@ -280,12 +286,44 @@ test('an over-broad .gitignore that screens the whole documentation tree is refu
   );
 });
 
-test('plans can be reorganized without an order or fixed slots', () => {
-  const root = makeFixture('flexible-plans', {
-    omit: ['.documents/plan/delivery-plan.md'],
-    extra: { '.documents/plan/design/execution.md': '# Plan' },
+test('a legacy subtree or an extra file under .documents is refused by name', () => {
+  const root = makeFixture('stray-documents', {
+    extra: {
+      '.documents/Reports/evidence/run.json': '{}\n',
+      '.documents/Architecture/source-inventory.md': '# moved to docs/provenance\n',
+    },
   });
-  assert.deepEqual(validateBootstrap(root), []);
-  write(join(root, '.documents/plan/design/execution.md'), 'C:/Users/someone/private');
-  assert.ok(validateBootstrap(root).some((issue) => issue.includes('private path')));
+  const issues = validateBootstrap(root);
+  for (const rel of ['.documents/Reports/evidence/run.json', '.documents/Architecture/source-inventory.md']) {
+    assert.ok(
+      issues.some((issue) => issue.includes('exactly the 8 canonical files') && issue.includes(rel)),
+      `${rel}: ${JSON.stringify(issues)}`,
+    );
+  }
+});
+
+test('a missing canonical plan is refused', () => {
+  const root = makeFixture('no-future-plan', { omit: ['.documents/plan/future-plan.md'] });
+  const issues = validateBootstrap(root);
+  assert.ok(issues.some((i) => i.includes('future-plan.md')), JSON.stringify(issues));
+});
+
+test('a credential or a private path in product documentation is refused', () => {
+  // Assembled at runtime: a token-shaped literal must never appear in this repository.
+  const sampleToken = ['ghp', '0123456789abcdefghijABCDEFGHIJ012345'].join('_');
+  const root = makeFixture('product-doc-secret', {
+    override: { 'docs/provenance/u04-family-parity.md': `# Family parity\n\nExample token: ${sampleToken}\n` },
+  });
+  assert.ok(
+    validateBootstrap(root).some((issue) => issue.includes('credential')),
+    'a token in a provenance ledger must be refused',
+  );
+
+  const separator = String.fromCharCode(92);
+  const privatePath = 'C:' + separator + 'Users' + separator + 'someone' + separator + 'repo';
+  write(join(root, 'docs/architecture/connect-actions.md'), `# Actions\n\nLocal path: ${privatePath}\n`);
+  assert.ok(
+    validateBootstrap(root).some((issue) => issue.includes('private path')),
+    'a machine-specific path in a product contract must be refused',
+  );
 });

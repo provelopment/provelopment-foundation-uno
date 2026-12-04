@@ -15,10 +15,14 @@
  * externally established. First-paint and largest-paint entries are recorded only when the browser produced them; an unavailable measurement is
  * `null` with a reason, never zero.
  *
- * USAGE. `node scripts/capture-production-evidence.mjs --sha <candidate> [--base https://uno.provelopment.com]`
+ * USAGE. `node scripts/capture-production-evidence.mjs --sha <candidate> --base <origin> [--out <dir>]`
+ *
+ * The origin is an argument, never a default: the engine and the tooling stay neutral about where a deployment is served, so no tracked
+ * source file names the hosting repository's domain. An operator (or a CI job) states the alias it is actually observing.
  */
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
 
@@ -28,9 +32,13 @@ const option = (name, fallback) => {
   return index >= 0 && args[index + 1] !== undefined ? args[index + 1] : fallback;
 };
 
-const BASE = option("base", "https://uno.provelopment.com").replace(/\/+$/u, "");
+const BASE = option("base", "").replace(/\/+$/u, "");
 const SHA = option("sha", "");
-const OUT = ".documents/Reports/evidence/rr5-production";
+// `MCA-IA`: the capture writes outside the repository. A run record is disposable evidence for one candidate, not a document the
+// project accumulates; the earlier output lived in `.documents/Reports/`, which the MCA retired to immutable Git history. The default
+// is an OS-temporary directory scoped by candidate, so two captures cannot overwrite each other and nothing is left in the checkout.
+// `--out` names an explicit directory — a CI artifact path, for instance — and is the only way a record is retained deliberately.
+const OUT = option("out", join(tmpdir(), "uno-production-evidence", SHA || "unscoped-candidate"));
 const VIEWPORTS = [320, 390, 768, 1280];
 const PAGES = ["/en-001", "/en-001/about", "/en-001/components"];
 
@@ -836,6 +844,11 @@ function summarise() {
 async function main() {
   if (!/^[0-9a-f]{40}$/u.test(SHA)) {
     console.error("capture-production-evidence: --sha <40-character candidate commit> is required");
+    process.exitCode = 2;
+    return;
+  }
+  if (!/^https?:\/\/[^/\s]+$/u.test(BASE)) {
+    console.error("capture-production-evidence: --base <http(s) origin> is required (for example https://<alias>)");
     process.exitCode = 2;
     return;
   }

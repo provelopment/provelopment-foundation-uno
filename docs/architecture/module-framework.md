@@ -2,7 +2,7 @@
 
 The architecture a capability author, a reviewer or a future maintainer needs. It describes the framework as it stands
 after the registry inversion, not its history; the increment-by-increment record stays in
-[`source-inventory.md`](source-inventory.md).
+[`source-inventory.md`](../provenance/source-inventory.md).
 
 ## One vocabulary, one catalog, one registry, one host
 

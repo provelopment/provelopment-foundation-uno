@@ -3146,7 +3146,7 @@ async function main() {
     // markup, the byte-equal delivery and the three-width Chromium readings from the two transactions above; `refusal` is the
     // native transaction's closed refusal list, preserved.
     // `UNO-WO-125 / R01`: source, reader and rights are derived from what exists, never declared `true`.
-    const cardsLedger = readFileSync(resolve(ROOT, ".documents/Architecture/u04-family-parity.md"), "utf8");
+    const cardsLedger = readFileSync(resolve(ROOT, "docs/provenance/u04-family-parity.md"), "utf8");
     const cardsSourceRow = /`cards`[^\n]*page-document\.ts/u.test(cardsLedger);
     const cardsRightsRow = /`cards`[^\n]*(?:licen[cs]e|rights|MIT|attribution)/iu.test(cardsLedger);
     cardsClosureEvidence = Object.freeze({
@@ -7845,7 +7845,7 @@ async function consentPhase(base) {
       // `UNO-WO-126 / R01`: the C2 row. Source and rights are read from the pinned ledger row, the other five dimensions are the
       // verdicts of assertions this run executed, and the unchanged oracle must return exactly 15/17 and 57/59 with the C2
       // checkpoint selector. If any dimension is unproven the oracle refuses and this check fails rather than printing a claim.
-      const featuresLedgerRow = readFileSync(resolve(ROOT, ".documents/Architecture/u04-family-parity.md"), "utf8");
+      const featuresLedgerRow = readFileSync(resolve(ROOT, "docs/provenance/u04-family-parity.md"), "utf8");
       // The ledger row is read as plain text, so no pattern can quietly match a different family.
       const featuresRow = featuresLedgerRow.split("\n").find((line) => line.startsWith("| `features`")) ?? "";
       const featuresClosure = Object.freeze({

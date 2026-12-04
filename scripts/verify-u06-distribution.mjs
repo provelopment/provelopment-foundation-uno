@@ -1141,7 +1141,7 @@ function assertReleaseContents(report, releaseDir) {
   report.check("U06_DOCS the operator guide says why an installation must not be a link", /not symlinks or junctions/u.test(guide));
 
   // `R2`: the distribution carries the private-delivery runbook and a configuration example that cannot send anything.
-  const deliveryGuide = join(releaseDir, ".documents/Architecture/connect-mail.md");
+  const deliveryGuide = join(releaseDir, "docs/operations/connect-mail.md");
   report.check("U06_RELEASE carries the private-delivery runbook", existsSync(deliveryGuide), "connect-mail.md");
   const deliveryHeadings = existsSync(deliveryGuide)
     ? readFileSync(deliveryGuide, "utf8").split(String.fromCharCode(10)).filter((line) => line.startsWith("## "))
@@ -1164,6 +1164,22 @@ function assertReleaseContents(report, releaseDir) {
   ]) {
     report.check(`U06_DOCS the delivery runbook covers ${topic}`, deliveryHeadings.some((h) => h.includes(topic)), topic);
   }
+
+  // `MCA-IA`: the payload carries the product documentation and never the operating tree. The inventory is asserted in the built
+  // release rather than read back from the packager's own source list, so a future `INCLUDE` edit cannot pass by asserting itself.
+  for (const carried of [
+    "docs/architecture/module-framework.md",
+    "docs/operations/connect-mail.md",
+    "docs/provenance/source-inventory.md",
+    "docs/provenance/u04-family-parity.md",
+  ]) {
+    report.check(`U06_RELEASE carries the product document ${carried}`, existsSync(join(releaseDir, carried)), carried);
+  }
+  report.check(
+    "U06_RELEASE excludes the operating documentation tree",
+    !existsSync(join(releaseDir, ".documents")),
+    "no .documents/ in a distribution",
+  );
 
   // `F1`: the Site's action and place declaration is a runtime input, so it must ship beside the other declarations.
   const actionConfig = join(releaseDir, "deployment/actions.config.json");

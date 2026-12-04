@@ -17,7 +17,7 @@ pnpm build
 pnpm test:http
 ```
 
-See [OPERATIONS.md](OPERATIONS.md) and the [private delivery runbook](.documents/Architecture/connect-mail.md) for operator requirements. Provider configuration is OFF by default; never infer actual delivery from an acknowledgement.
+See [OPERATIONS.md](OPERATIONS.md) and the [private delivery runbook](docs/operations/connect-mail.md) for operator requirements. Specialist [architecture contracts](docs/architecture), [operator material](docs/operations) and [provenance ledgers](docs/provenance) are product documentation, not planning authorities. Provider configuration is OFF by default; never infer actual delivery from an acknowledgement.
 
 ## Project direction and evidence
 

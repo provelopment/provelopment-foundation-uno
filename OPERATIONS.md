@@ -365,7 +365,7 @@ gate refuses a reader that names an unclassified variable in either direction.
 The Resend adapter and the complete private-delivery runbook (selection, protection eligibility, form enablement, the private
 policy, account security, subdomain, SPF/DKIM/DMARC, key creation and storage, environment separation, the versioned webhook
 contract, response classification, privacy and retention, quotas, rotation, revocation, rollback and incident response) is
-`.documents/Architecture/connect-mail.md`;
+`docs/operations/connect-mail.md`;
 placeholder configuration is in `deployment/uno.env.example`. No key is shipped and delivery stays off until an operator sets one.
 
 The destination is resolved before it is dialled, every resolved address is classified, and any private, loopback, link-local,
@@ -390,3 +390,9 @@ off otherwise.
 `LICENSE` states the terms this distribution is offered under. `NOTICE.md` names every runtime dependency with its version and
 licence, and records that this distribution contains no copied Foundation source, no donor component, no provider SDK and no
 third-party copy, photograph, icon set, font file or trademark. Every image an installation serves must be owned by the operator.
+
+## 10. Existing Vercel deployment — operator and verification boundary
+
+Use the existing Uno Git integration, repository root, committed package/lockfile and current Node/pnpm configuration; do not import a sibling repository, a local `.next` directory or a static export. Verify effective build and dependency versions from the actual deployment logs; do not change lockfiles or suppress verification to fit the platform. Current production is the published main revision; technical and documentation branches are not production publication sources. Repository-side branch/build suppression must be independently checked against actual platform history. The Owner controls the account, visibility, access protection, domain and provider activation; the MCA may independently inspect deployment identity and read-only HTTP evidence. No credentials in Git, client artifacts, authored content or diagnostics. Git import uses tracked bytes; CLI exclusion is an additional boundary, not proof of Git exclusion. Keep project planning/provenance and private environment material out of client outputs; inspect traces and function inputs using the established gates.
+
+For an authorized substantive publication, bind HTTPS observations to the actual deployment ID and source SHA, verify health and the published Site's declared full-locale Home/About/Components, aliases, canonical, robots, sitemap and negative publication routes. Root demonstration stays nonindexed; noindex is not access control. Verify authored locale, browser interaction, accessibility, performance and OFF/refusal states under the current architecture; do not use obsolete demonstration-only 404 expectations or infer actual collection/delivery from script presence. Report the exact evidence, not assumed deployment success. The historical manual handoff is preserved in the architecture's Git history links.

@@ -69,7 +69,7 @@
  * `media-sections.tsx` (blob `e3f3a12e5e26cb6af9133bef79f5fa2dc0680bb2`). The binding reuses only the local Uno-owned
  * asset policy in `src/core/assets/uno-owned-media.ts` (blob `f988a0e5200a29188f5ee9c91ab1ca04755b8e72`). No donor
  * runtime code,
- * package, image or trademark is imported. See `.documents/Architecture/u04-family-parity.md`.
+ * package, image or trademark is imported. See `docs/provenance/u04-family-parity.md`.
  */
 import {
   isWellFormedUnicodeText,

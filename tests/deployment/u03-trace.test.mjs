@@ -256,9 +256,11 @@ test('refuses a root-wide trace of project documentation and the test harness', 
   assert.equal(result.reasons.includes("trace:private-path"), true);
 });
 
-test('refuses the private ACTIVE work order inside the payload', () => {
+test('refuses operating documentation inside the payload', () => {
   const root = makeRoot();
-  writeTrace(root, "page", [...boundedEntries(), "../../../.documents/WIP/workorder-active.md"]);
+  // `MCA-IA`: the retired `.documents/WIP` authority no longer exists; the operating tree itself is still never client material, so
+  // the sentinel is a document that exists under the current model.
+  writeTrace(root, "page", [...boundedEntries(), "../../../.documents/plan/wip-plan.md"]);
   assertRefused(inspect(root), "trace:private-path");
 });
 

@@ -36,10 +36,37 @@ export const REQUIRED_FILES = Object.freeze([
   '.documents/architecture.md',
   '.documents/mca-sop.md',
   '.documents/plan/wip-plan.md',
-  '.documents/Architecture/source-inventory.md',
+  // `MCA-IA`: the product documents a *gate* reads. The operator runbook is asserted by the R2 test, the two provenance ledgers by
+  // the family-consent gate and its unit test, so a release or a checkout that dropped them would fail verification rather than
+  // quietly lose the record of what was adopted and on what terms.
+  'docs/operations/connect-mail.md',
+  'docs/provenance/source-inventory.md',
+  'docs/provenance/u04-family-parity.md',
   '.github/workflows/verify-bootstrap.yml',
   'tests/bootstrap.test.mjs',
 ]);
+
+/**
+ * The operating documentation, exactly.
+ *
+ * `AGENTS.md` states the model: `.documents/` holds these eight files and nothing else, while product design, operator and
+ * provenance documents live under `docs/`. The rule is checked in both directions — a missing entry is refused, and so is any
+ * additional file, because a legacy subtree (a retired plan slot, an SOP stub, a report/evidence folder) is exactly how the
+ * structure decays back into an archive nobody reads.
+ */
+export const CANONICAL_DOCUMENTS = Object.freeze([
+  '.documents/architecture.md',
+  '.documents/mca-sop.md',
+  '.documents/execution-report.md',
+  '.documents/plan/master-plan.md',
+  '.documents/plan/delivery-plan.md',
+  '.documents/plan/wip-plan.md',
+  '.documents/plan/future-plan.md',
+  '.documents/plan/history/accepted.md',
+]);
+
+/** Product documentation trees: published, and therefore credential-screened like the operating documents. */
+export const PRODUCT_DOCUMENTATION_DIRS = Object.freeze(['docs']);
 
 /**
  * Public prose that must never carry secrets or a machine-specific private path.
@@ -48,10 +75,11 @@ export const REQUIRED_FILES = Object.freeze([
 export const PUBLIC_DOCUMENTS = Object.freeze([
   'README.md',
   'AGENTS.md',
+  'OPERATIONS.md',
   '.documents/architecture.md',
   '.documents/mca-sop.md',
   '.documents/execution-report.md',
-  '.documents/Architecture/source-inventory.md',
+  'docs/provenance/source-inventory.md',
 ]);
 
 /** Paths that must not exist at all: Hub/Spoke data and copied upstream runtime. */
@@ -272,6 +300,34 @@ export function validateBootstrap(root) {
     }
   }
 
+  // --- 5b. The operating documentation is exactly the canonical eight files ---
+  for (const rel of CANONICAL_DOCUMENTS) {
+    if (!isNonEmptyFile(at(rel))) {
+      issues.push(`missing, not a regular file, or empty: ${rel}`);
+    }
+  }
+  // The converse rule: nothing else may live under `.documents/`. A retired subtree is refused by name so the diagnostic says what
+  // to remove instead of leaving a reader to guess which of several historical folders is the offending one.
+  const documented = new Set(CANONICAL_DOCUMENTS);
+  const strayDocuments = [];
+  const walkDocuments = (dir) => {
+    for (const entry of readdirSync(at(dir), { withFileTypes: true })) {
+      const rel = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) walkDocuments(rel);
+      else if (!documented.has(rel)) strayDocuments.push(rel);
+    }
+  };
+  try {
+    if (existsSync(at('.documents'))) walkDocuments('.documents');
+  } catch {
+    issues.push('.documents is not readable');
+  }
+  for (const rel of strayDocuments) {
+    issues.push(
+      `.documents must hold exactly the ${CANONICAL_DOCUMENTS.length} canonical files; product documentation belongs under docs/: ${rel}`,
+    );
+  }
+
   // --- 6. No Hub/Spoke data and no copied upstream source ---------------------
   for (const { path: rel, issue } of FORBIDDEN_PATHS) {
     if (existsSync(at(rel))) {
@@ -280,20 +336,30 @@ export function validateBootstrap(root) {
   }
 
   // --- 7. Published documents carry no secrets or private machine paths -------
-  const plans = [];
-  const walkPlans = (dir) => {
+  const published = [];
+  const walkMarkdown = (dir) => {
     for (const entry of readdirSync(at(dir), { withFileTypes: true })) {
       const rel = `${dir}/${entry.name}`;
-      if (entry.isDirectory()) walkPlans(rel);
-      else if (entry.isFile() && /\.md$/i.test(entry.name)) plans.push(rel);
+      if (entry.isDirectory()) walkMarkdown(rel);
+      else if (entry.isFile() && /\.md$/i.test(entry.name)) published.push(rel);
     }
   };
   try {
-    if (existsSync(at('.documents/plan'))) walkPlans('.documents/plan');
+    if (existsSync(at('.documents/plan'))) walkMarkdown('.documents/plan');
   } catch {
     issues.push('.documents/plan is not readable');
   }
-  for (const rel of [...PUBLIC_DOCUMENTS, ...plans]) {
+  // `MCA-IA`: product documentation is published with the repository exactly as the operating documents are, so it is screened by the
+  // same rules. A provenance ledger is prose too, and prose is where a copied token or a local path survives review.
+  for (const dir of PRODUCT_DOCUMENTATION_DIRS) {
+    try {
+      if (existsSync(at(dir))) walkMarkdown(dir);
+      else issues.push(`product documentation is missing: ${dir}`);
+    } catch {
+      issues.push(`product documentation is not readable: ${dir}`);
+    }
+  }
+  for (const rel of [...PUBLIC_DOCUMENTS, ...published]) {
     if (!existsSync(at(rel))) continue; // optional documents are skipped when absent
     const body = text(rel);
     for (const { label, re } of CREDENTIAL_PATTERNS) {
@@ -319,8 +385,8 @@ export function main(root = process.cwd()) {
   if (issues.length === 0) {
     process.stdout.write(
       'verify-bootstrap: OK - ' +
-        `${REQUIRED_FILES.length} required files present, licence verified, ` +
-        'private files screened, no Hub/Spoke data, ' +
+        `${REQUIRED_FILES.length} required files present, ${CANONICAL_DOCUMENTS.length} canonical operating documents, ` +
+        'licence verified, private files screened, no Hub/Spoke data, ' +
         'no credential or private-path leaks.\n',
     );
     return 0;
