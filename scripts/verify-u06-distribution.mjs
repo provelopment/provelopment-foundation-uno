@@ -2739,6 +2739,12 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
     join(activeA2, plateRelative),
   );
 
+  // The removal is now proved three ways — served before retirement, refused on B1, still refused on A2. Before the rollback is verified the asset the
+  // Page declares is restored into the generation the rollback will restore: a Page that declares media it does not have cannot be served at all, so
+  // leaving the removal in the rollback target would make the restored installation unservable and the rollback assertion would be measuring the
+  // fixture rather than the rollback.
+  if (continuousPlateBytes !== null) writeFileSync(join(activeB1, plateRelative), continuousPlateBytes);
+
   const servedA2 = await startInstalled(cleanA);
   try {
     const served = await request(servedA2.port, "/en-001/about", servedA2.base.host);
