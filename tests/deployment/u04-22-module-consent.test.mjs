@@ -1929,7 +1929,10 @@ describe("the U04 shell obligations are connected to real predicates", () => {
 
   const SHELL_SURFACE_REQUIRED = Object.freeze([
     'id="main"',
-    '<main className={layout === "wide" ? "uno-shell uno-wide" : "uno-shell uno-narrow"} id="main">',
+    // `IC6.14`: the landmark is a focus target, so the skip affordance moves the reader *into* it instead of only moving the scroll position. The
+    // attribute is part of the surface the audit reads, so removing it fails here as well as in the browser gate.
+    'tabIndex={-1}',
+    '<main className={layout === "wide" ? "uno-shell uno-wide" : "uno-shell uno-narrow"} id="main" tabIndex={-1}>',
   ]);
 
   const shellAudit = (text) => SHELL_REQUIRED.filter((token) => !text.includes(token));
