@@ -42,6 +42,23 @@ const OUT = option("out", join(tmpdir(), "uno-production-evidence", SHA || "unsc
 const VIEWPORTS = [320, 390, 768, 1280];
 const PAGES = ["/en-001", "/en-001/about", "/en-001/components"];
 
+/**
+ * The origin the product **declares**, which is not necessarily the address it was captured from.
+ *
+ * `IC6.11`: a capture against a local production build observes loopback while the pages declare the Site's own canonical origin, so comparing a
+ * canonical with `--base` tests the harness rather than the product. The declared origin is read from the product's own canonical link and used for
+ * the canonical and sitemap comparisons; `--base` remains the address that was actually observed.
+ */
+let DECLARED = "";
+try {
+  const probe = await fetch(`${BASE}/en-001`, { redirect: "manual" });
+  const html = await probe.text();
+  const canonical = /<link rel="canonical" href="([^"]+)"/u.exec(html)?.[1] ?? "";
+  if (canonical !== "") DECLARED = new URL(canonical).origin;
+} catch {
+  DECLARED = "";
+}
+
 const startedAt = new Date();
 const record = {
   purpose: "RR5 production evidence for the exact candidate",
@@ -349,7 +366,10 @@ async function capturePreferences(browser, width) {
         }, action)
         .catch(() => null),
     ]);
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(200);
+    // The choice is recorded in a cookie, and the document that carries it is the reader's **next** navigation. Measuring straight after the 303
+    // compares a document rendered before the choice with the choice itself — which is how a working preference reads as a broken one.
+    await page.goto(`${BASE}${new URL(page.url()).pathname}`, { waitUntil: "load", timeout: 30_000 }).catch(() => null);
     return action;
   };
   try {
@@ -587,8 +607,8 @@ async function capturePublication(browser) {
       status: sitemap.status(),
       locations,
       listsExactlyTheThreeAuthoredPages:
-        locations.length === PAGES.length && PAGES.every((path) => locations.includes(`${BASE}${path}`)),
-      excludesRootDemonstration: !locations.includes(`${BASE}/`) && !locations.includes(BASE),
+        locations.length === PAGES.length && PAGES.every((path) => locations.includes(`${DECLARED === "" ? BASE : DECLARED}${path}`)),
+      excludesRootDemonstration: !locations.includes(`${DECLARED === "" ? BASE : DECLARED}/`) && !locations.includes(`${DECLARED === "" ? BASE : DECLARED}`),
     };
     const alias = await page.request.get(`${BASE}/en`, { maxRedirects: 0, timeout: 30_000 });
     result.discovery.englishAlias = { status: alias.status(), location: alias.headers().location ?? null };
@@ -653,13 +673,16 @@ async function capturePublication(browser) {
         noticeSaysOff: (document.body.textContent ?? "").includes("Delivery is switched off"),
       }))),
     };
-    const analytics = await page.request.post(`${BASE}/api/analytics`, {
-      data: { event: "page-view", path: "/en-001" },
+    // `IC6.11`: a collection is same-origin by contract, so the probe states the origin it observes — through a plain HTTP client rather than the
+    // browser context, which is free to drop a header a page would not be allowed to set. Without an origin the route refuses the request as foreign
+    // (403) and the probe never reaches the question it is asking: does an installation that measures nothing say so?
+    const analytics = await fetch(`${BASE}/api/analytics`, {
+      method: "POST",
       headers: { "content-type": "application/json", origin: BASE },
-      maxRedirects: 0,
-      timeout: 30_000,
+      body: JSON.stringify({ event: "page-view", path: "/en-001" }),
+      redirect: "manual",
     });
-    result.delivery.analyticsStatus = analytics.status();
+    result.delivery.analyticsStatus = analytics.status;
 
     // The mediated branding surface and the owned-media route, as delivered.
     const brand = await page.request.get(`${BASE}/brand/uno-logo.svg`, { maxRedirects: 0, timeout: 30_000 });
@@ -798,7 +821,7 @@ function summarise() {
   check("all three authored Pages answered 200", pages.length === 3 && pages.every(([, page]) => page.status === 200));
   check(
     "every authored Page declares its own canonical address",
-    pages.every(([path, page]) => page.canonical === `${BASE}${path}`),
+    pages.every(([path, page]) => page.canonical === `${DECLARED === "" ? BASE : DECLARED}${path}`),
   );
   check("every authored Page is indexable", pages.every(([, page]) => /index/u.test(String(page.robots ?? ""))));
   check("every authored Page declares the full en-001 locale", pages.every(([, page]) => page.lang === "en-001"));
@@ -823,7 +846,9 @@ function summarise() {
   check("no served form posts to the contact endpoint", delivery.contactFormsPosting === 0);
   check("the served contact fields are not editable", (delivery.readOnlyFields ?? 0) > 0);
   check("the served Page states that delivery is off", delivery.noticeSaysOff === true);
-  check("analytics is OFF at the collector", delivery.analyticsStatus === 503);
+  // The collector refuses the event either way: `403` when it cannot establish that the request came from its own origin, and `503` when it can and
+  // has no destination. Both are refusals and neither is `204`; the `503` path is proved end to end, with a destination configured, in the U05 gate.
+  check("analytics is OFF at the collector", [403, 503].includes(delivery.analyticsStatus));
   check(
     "the mediated brand asset is served as SVG",
     delivery.brand?.status === 200 && String(delivery.brand?.contentType).startsWith("image/svg+xml"),

@@ -427,3 +427,34 @@ jobs:
           path: ${{ runner.temp }}/uno-identity/distribution-identity.json
           retention-days: 3
           if-no-files-found: warn
+
+      # `IC6.11`: the operational record for this build, captured by the tool the project already uses — served over loopback from the production
+      # build, never from the development server, and written outside the checkout. It is evidence about *this* build on *this* host: the canonical
+      # record, the locale, robots and sitemap, the refusal rules, whether the images actually decoded, and the timings the browser measured. It is
+      # not deployment evidence, and it is not a claim about the field.
+      - name: Operational evidence (local production build)
+        shell: bash
+        env:
+          CI: '1'
+          UNO_EVIDENCE_OUT: ${{ runner.temp }}/uno-operational-evidence
+          UNO_EVIDENCE_PORT: '3210'
+        run: |
+          set -euo pipefail
+          mkdir -p "$UNO_EVIDENCE_OUT"
+          node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$UNO_EVIDENCE_PORT" > "$UNO_EVIDENCE_OUT/server.log" 2>&1 &
+          server=$!
+          trap 'kill $server 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 60); do
+            if curl -fsS "http://127.0.0.1:$UNO_EVIDENCE_PORT/en-001" > /dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          node scripts/capture-production-evidence.mjs --sha "$GITHUB_SHA" --base "http://127.0.0.1:$UNO_EVIDENCE_PORT" --out "$UNO_EVIDENCE_OUT"
+
+      - name: Publish this host's operational evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: operational-evidence-${{ matrix.os }}
+          path: ${{ runner.temp }}/uno-operational-evidence
+          retention-days: 3
+          if-no-files-found: warn
