@@ -5,7 +5,7 @@ production publication, release, tag, provider activation or unrelated change.
 
 ## Candidate
 
-Technical branch `work/uno-assurance`, final candidate **`7ef2829012c40a9d0a97dc8708c4c2457898688f`**. Canonical WIP is `94302f5`.
+Technical branch `work/uno-assurance`, final candidate **`dba3175`**. Canonical WIP is `94302f5`.
 
 | Revision | What it is |
 | --- | --- |
@@ -123,18 +123,54 @@ and a panel over it, and — ten lines later — an orphaned paragraph still ass
 gone, the band is stated once, the preference table lists all five addresses, the module that reads the cookie is named where the shell is composed, and the
 evidence section names the current counts. There is one active contract.
 
+## The two hosted failures, and what they were
+
+Both are quoted from the runs, not inferred. Run `47518673797` at `7ef2829` failed twice, and each failure hid the other: the Ubuntu job died in the
+responsive matrix, so its contact gate never ran; the Windows job passed the matrix and died in the contact gate.
+
+**Four Ubuntu target-size failures.** The smallest standalone target measured **23px**, where this host measured 25px. The cause is a real mistake in the
+first correction: `padding-block: 0.125rem` was added to an *inline* box, and an inline box's height is the font's own ascent and descent — so the floor was
+never a floor, it was a property of whichever fallback font the host happened to resolve. The standalone links are now inline-blocks with their own padding,
+and every aimable control carries `min-block-size: 24px`, a floor in CSS pixels that no font can move. The assertion is unchanged — no target under 24px —
+and the matrix now proves the floor across five font families, monospace included, because that is the family whose tight metrics reproduced the failure.
+
+**Three Windows contact-gate failures.** `CONTACT <path> exposes only authorised preferences and channel destinations` failed on three published Pages. The
+gate holds a closed set of controls and accepts three preference families — language, scheme, width. The navigation migration added two more, and the gate
+refused them as unexpected. It now recognises the composition submissions (`form.uno-mode__form`, submitted to `/uno-nav/<bar|sidebar><served>`) and the rail
+disclosure (`nav.uno-rail form.uno-rail__toggle`, submitted to `/uno-rail/<compact|expanded><served>`), each by class, region, submitted address, single-button
+shape, and the marking it must carry — `aria-current="true"` on the active option, `aria-expanded` plus `aria-controls` on the rail. Everything else is still
+refused, and the refusal of unauthorised contact and transmitting controls is untouched: the gate's remaining assertions on inert fields, refused POSTs and
+absent beacons did not change.
+
+## Qualification at this candidate
+
+| Host | Job | Result |
+| --- | --- | --- |
+| Ubuntu 24.04 | `145686706037` | **success** — matrix, contact gate, distribution, evidence upload |
+| Windows 2025 | `145686705704` | **success** — the same set |
+
+Run `47524128142` is that pair. The two failing jobs this report replaces were `145669858736` and `145669858951`.
+
+**The comparative record is retained as an artifact.** `evidence/foundation-comparison/` holds the two machine-readable records and 46 screenshots from one
+run of `scripts/verify-reference-comparison.mjs`, and the qualification uploads them as `foundation-comparison-<os>` with thirty-day retention. Inside:
+benchmark `fa599973a88ff77f6a8e012f3266c3c139b52c17`, candidate `595c7fb…` with `sourcesDigest 6fd228af…` computed over the sources that were measured, 31
+paired states, and the wide reading-mode geometry — this product's Page at **1248px** of a 1280px window in the `bar` composition and **1020px** in `sidebar`,
+against 640px and 640px in the narrow mode it opens in, with zero overflow at either. The benchmark resolves its reading width from the Site's declaration at
+build time and exposes no visitor control for it, which the record states rather than imitating.
+
+A commit id cannot be written into the artefact the commit carries, so the digest is the identity that does not move: changing `src`, `deployment` or the
+lockfile moves it, and the documentation and evidence commits that followed do not.
+
 ## Disclosed residual limitations
 
 - **The comparison measures one Page per product** — this product's home Page and the benchmark's home Page. It is a shell comparison, not a page-by-page one.
-- **The transient panel's landing** is asserted on one destination per composition, not on every destination; the presentation gate follows every destination in
-  24 configurations for arrival.
-- **Multi-locale geometry** is exercised by the presentation gate, which installs the German fixture for its run; the matrix measures the surfaces this checkout
-  serves.
-- **The benchmark's Page width is not reproduced by design**: 640px reading column here against 1244px there. It is measured and reported, not levelled.
-- **The hosted qualification on Ubuntu and Windows** runs on this candidate and retains `ux-evidence-ubuntu-latest` / `ux-evidence-windows-latest`. This
-  operation cannot read the run results back through its own tooling, so their state is the runs', not this document's; every number above is a local result.
+- **The benchmark's reading width is a build-time declaration** in its own configuration, so its wide geometry is not measured; this product's is, and both
+  numbers are in the record.
+- **The transient panel's landing** is asserted on one destination per composition, not on every destination; the presentation gate follows every destination
+  in 24 configurations.
+- **The local distribution gate** was re-run after the evidence directory moved out of `docs/`; the hosted job is the authority for that gate at this revision.
 
 ## State
 
-`work/uno-assurance` at `7ef2829012c40a9d0a97dc8708c4c2457898688f`, pushed. `main`, production deployment, release tagging, provider activation, DNS,
-credentials and integration transmission are untouched; integrations remain OFF.
+`work/uno-assurance` at `dba3175`, pushed. `main`, production deployment, release tagging, provider activation, DNS, credentials and integration transmission are
+untouched; integrations remain OFF.
