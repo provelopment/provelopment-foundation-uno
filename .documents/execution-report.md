@@ -1,137 +1,243 @@
-# Execution report — six independent-audit corrections
+# Execution report — five residual corrections
 
-**Status:** R1–R6 implemented and verified at the exact technical candidate; the replacement candidate is ready for the separate targeted independent re-review. No production merge, deployment, release, tagging, live provider activation or transmission occurred.
+**Status:** the five corrections the targeted review left open are implemented and verified at one exact technical candidate. **R3, R1, R4, R5 and R6 are resolved;
+R2 was accepted and is unchanged.** Nothing merged main, deployed, released, tagged, activated a provider or transmitted anything.
 
-**Independence.** This report is the implementer's account of what was changed and what actually ran. It is not a self-acceptance and not a substitute for the re-review.
+**Independence.** This is the implementer's account of what changed and what actually ran. It is not a self-acceptance, and it is not a substitute for the
+targeted independent re-review that follows. Where a measurement or an artifact is the evidence, the link is given rather than a summary of it.
 
-## Exact revisions
+## 1. Exact revisions
 
 | Role | Revision |
 | --- | --- |
-| Audit input (REVISE) | [`45ccba8`](https://github.com/provelopment/provelopment-foundation-uno/commit/45ccba8757e9346e11979e272bbaf8ce8648ab73) |
-| Canonical documents used by the audit | [`c14662b`](https://github.com/provelopment/provelopment-foundation-uno/tree/c14662b76e5a18111ebe5b66be3f6c6ba5530355/.documents) |
-| Report the audit assessed | [`fa7a2b6`](https://github.com/provelopment/provelopment-foundation-uno/blob/fa7a2b6d1cc598f96d78a742f6ccf593a0ddc8ef/.documents/execution-report.md) |
-| Canonical documents for this remediation | [`efae4c5`](https://github.com/provelopment/provelopment-foundation-uno/tree/efae4c533303f61468dfa82eca53672844abcb51/.documents) |
-| Technical history preserved from | [`3f6142b`](https://github.com/provelopment/provelopment-foundation-uno/commit/3f6142bc2205e56d9117c385599bef120790cfac) |
-| **Substantive technical candidate** | **`ce2a2ab7eb6535eccfc44c37047d79d414f7d9f9`** |
-| Hosted verification of that candidate | [Verify U01 #340](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47344598013) (both hosts), [Bootstrap #353](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47344597910) |
-| Governance head carrying this report | The documentation-only commit that adds this file; it contains no technical change |
+| Review disposition (REVISE) | [`ce2a2ab`](https://github.com/provelopment/provelopment-foundation-uno/commit/ce2a2ab7eb6535eccfc44c37047d79d414f7d9f9) |
+| Canonical branch this work started from | [`ecc1a43`](https://github.com/provelopment/provelopment-foundation-uno/commit/ecc1a43e97a49d3d79bc1e762e8d9db954a56974) (`docs/mca-ia`) |
+| Technical history preserved from | [`ecd4ae4`](https://github.com/provelopment/provelopment-foundation-uno/commit/ecd4ae46b7c084ef67c7bc6d6f2e1aed2cb869f5) |
+| R3 — interruption authority | `ddf8485` |
+| R1 and R5 — named-host browser proof, skip continuation | `a1af80c` |
+| R4 — exact consumer refusals | `04a7391` |
+| R6 — authored-wide adopter, exact destination | `45e454c` |
+| R6 and R3 — measured generation authored wide, empty-id layer pinned | `643b5f8` |
+| **Final technical candidate** | **`643b5f8115be52f8581dff7735f057ddd7c3d1bb`** |
+| Hosted verification of that candidate | [Verify U01 #341](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47471628108), [Uno Bootstrap Verify #355](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47471628104) |
 
-Corrections: `910d685` (R1), `2902768` (R2), `f969727` (R3), `40acb6f` (R4), `c9c8515` (R5), `bbb0d3c` (R6), `f3def0e` (blocking R2 step), `fe43af3` (R3/R6 exactness), `ce2a2ab` (the pinned browser the distribution step now uses). The technical branch history was not reset, rebased away or force-pushed.
+The technical branch history was not reset, rebased away or force-pushed: `ecd4ae4` is an ancestor of `643b5f8`, and the four corrections were committed
+between adjacent focused checks.
 
-## Candidate identity and hosted evidence
+Two commits were needed for R3 and R6 because the first full run of the distribution gate **failed on two of this work's own new assertions**, and both were
+real:
 
-| Fact | Ubuntu 24.04 | Windows 2025 |
-| --- | --- | --- |
-| Job | `145080880794` — success, 62 steps | `145080880162` — success, 62 steps |
-| Payload digest | `b7e62d0a3d0cf83b22ed3e778522ab1363a738cddc3f7579e2256e61d94bd698` | identical |
-| Metadata digest | `67ae7de17d5bdfba0ce2e54cfd920eeabab203e612b3126efa8348f5c52af5af` | identical |
-| Commit / files / identity | `ce2a2ab…` / 211 / `candidate` | identical |
-| Host divergence | 0 divergent paths | 0 divergent paths |
-| Distribution gate | 562 passed, 0 failed, 0 skipped | 562 passed, 0 failed, 0 skipped |
-| F5 presentation gate | 730 passed, 0 failed | 730 passed, 0 failed |
-| Operational capture | 66/66 checks, 18 surfaces, 23 artifacts, 22 distinct image hashes | same counts |
-| Identity artifact | `distribution-identity-ubuntu-24.04` (`15848425498`) | `distribution-identity-windows-2025` (`15849480229`) |
-| Operational artifact | `operational-evidence-ubuntu-24.04` (`15847114500`) | `operational-evidence-windows-2025` (`15849185523`) |
+- `an empty generation id is refused` expected the gate's own layer (`checkpoint` / `generation-unknown`), but the shared abandonment predicate refuses the
+  empty identifier one layer earlier (`physical` / `checkpoint:invalid` on `generationId`). The refusal was correct and already stricter than the assertion
+  claimed, so the assertion was pinned to the layer that actually decides.
+- `the installed adopter is independently known to declare wide` found the measured generation authored **narrow** (`foundation/main narrow`). That is what
+  made the earlier weakness concrete: the fixture was not an adopter known to declare wide. The generation under measurement is now authored `wide` before
+  its snapshot is taken, so the round trip is genuinely `wide → narrow → wide`.
 
-The operational record is loopback only (`http://127.0.0.1:3210`), names the same candidate commit, reports `deploymentId: null` and states its own limitations. The 23 screenshots carry the same 23 file names on both hosts and 22 distinct hashes on each; no image byte is identical across hosts, which is expected for different font rasterisation. A file name is not treated as a unique hash.
+Neither correction weakened a claim; both made a written assertion agree with what the product actually does.
 
-## Per-finding results
+## 2. Candidate identity
+
+| Fact | Value |
+| --- | --- |
+| Payload digest | `b7e62d0a3d0cf83b22ed3e778522ab1363a738cddc3f7579e2256e61d94bd698` |
+| Metadata digest | `fa9a17e84cb588cb5dd4547c24f5ae89e9abfb3ea9c7c84723fae39b5df7bd1b` |
+| Manifest digest | `91116183b02ba3798d421df81117a75bb101df9768fbbe84f22ca188b9b6bb2c` |
+| Files in payload | 211 |
+| Host working-tree divergence | 0 on both hosts |
+| Package | `provelopment-foundation-uno@0.1.0` |
+| Commit named in the payload | `643b5f8115be52f8581dff7735f057ddd7c3d1bb` |
+
+Payload, metadata, manifest and file count are **identical on `linux-x64` and `win32-x64`**, read from the two downloaded identity artifacts rather than from a
+summary; the 211-entry manifest text is byte-identical between them.
+
+The payload digest is **unchanged from `ce2a2ab`'s `b7e62d0a…`**, and that is the expected result rather than a coincidence: every change in this round is in
+verification tooling (`scripts/verify-u06-distribution.mjs`, `scripts/verify-f5-presentation.mjs`,
+`tests/deployment/uno-installation-eligibility.test.mjs`), and no product file differs. The distribution the adopter receives is byte-identical; what changed
+is what the gates prove about it. The metadata digest necessarily differs from the previous candidate's `67ae7de1…` because it records this candidate's
+commit.
+
+## 3. Per-finding results
+
+### R3 — interruption acknowledgement and retry authority (High)
+
+**Before.** `descendsFrom(pid, ancestor)` returned `ok: true` when the two numbers were equal, so the positive fixture — which nominated the gate's own pid
+as both installer and acknowledging child, with a null grandchild — proved nothing about the process table. A checkpoint naming the right payload was
+accepted as "this attempt" without any independent attempt identity, and the refusal controls called the predicate and then read a counter that the refusal
+branch could not have incremented, so they never exercised the boundary they claimed to protect.
+
+**After.**
+
+- `descendsFrom` records an **observed edge** at every step and returns success only when a real parent link reaches the ancestor. Equality is refused as
+  `self-ancestry`.
+- `validateAcknowledgedPreparation` requires three **distinct, live** identities — the installer the harness spawned, the child that acknowledged, and a
+  grandchild — and refuses a missing grandchild (`grandchild-unknown`), a reused pid (`not-distinct`) or a non-live one (`not-live`).
+- The acknowledgement is bound to the attempt by facts the harness established before spawning: a **nonce** carried in `UNO_ACK_NONCE` and echoed by the
+  acknowledging process, the **mode** the gate asked for, and a **time window** it observed. None of the three is read back out of the acknowledgement.
+- One `guardedRetry` function is the only place `perform` is reachable. The real retry and all fifteen refusal-shaped probes call it, each probe with an
+  action that records whether it was reached, so "the boundary was not entered" is observed at the boundary.
+- The controls run against a **real three-generation process tree** this gate starts (`installer → child → grandchild`), whose ancestry is asserted from the
+  process table before any control uses its pids.
+
+**Evidence (local, full gate).**
+
+- `the control tree is three distinct live identities`, `the control child and grandchild really descend from the control installer`,
+  `a self-ancestry comparison is refused rather than satisfied` — pass.
+- Eleven refusals each pass twice: the refusal itself, and `— denied at the guarded boundary with nothing performed`. They cover another commit, another
+  payload, an empty generation id, a suffixed directory name, the serving generation, **another attempt's nonce**, **a checkpoint outside the observed
+  window**, **self-ancestry**, an unowned live process, **an omitted grandchild** and **a reused grandchild**.
+- `a linked proposed directory is refused as a link` and its boundary probe — pass, exercised here because this workstation can create the junction.
+- `a proved-false termination denies retry`, `an ambiguous termination denies retry`, `an absent termination denies retry` — pass.
+- `no refusal reached the retry or reclamation action` (`{invocations: 0, reclamations: 0, refusals: 15}`) and
+  `the guarded boundary was entered exactly once, by the one proved acknowledgement` — pass.
+- `the refusal controls signal nothing`, `left the installation record unchanged`, `left B1 byte-identical` — pass.
+
+**Residual.** Ownership still depends on the host's process table, and an unanswered question remains a refusal. No unrelated process termination or
+installer corruption was observed, and exclusive maintenance is unchanged.
 
 ### R1 — language preference redirect authority (High)
 
-**Before.** `POST /uno-language/...` planned against the request `Host` but answered `NextResponse.redirect(new URL(path, request.nextUrl.origin))`. The origin was the address the process listened on, not the authority the visitor used, so an authorized visitor on another Site name could be redirected off the Site — and the cookie just set was lost. The F5 helper stripped authority from `Location`, hiding it.
+**Before.** The handler already answered `303` with the planner's relative path, and two-authority `POST` assertions held. The remaining gap was the browser
+proof: it ran on `127.0.0.1`, so a control rendered with the wrong form authority on the Site's own name could escape both the direct `POST` and the
+loopback browser scenario.
 
-**After.** The planner returns only a local single-slash canonical pathname (protocol-relative paths, backslashes and control characters are refused), and the handler returns that path verbatim as a relative `Location`, exactly as the layout handler already did. Locale and publication policy are unchanged.
+**After.** The browser is launched with `--host-resolver-rules=MAP uno-starter.example 127.0.0.1:<port>`, so the authorized Site name is a **real origin**:
+the URL carries no port, the server receives `Host: uno-starter.example` exactly, and the browser follows the `303` itself. This replaced an earlier
+route-fulfilment attempt, which could not work: a fulfilled redirect is not followed back through the route handler, and the run failed with
+`net::ERR_NAME_NOT_RESOLVED` on the very navigation under test. The control is still the one the Page rendered, and no `goto` substitutes for the
+submission.
 
-**Evidence.** Unit control: a `//other.example/about` canonical is refused with `choice:input-invalid`; the planned path is `/de-ch/about`. Hosted F5 (`730/0` on both hosts) now proves: the same deliberate submission under `uno-starter.example` and under the loopback authority returns the **identical** relative `Location` `/de-ch/about` with the same cookie; a real browser activates the rendered control, receives a `303` whose own header is `/de-ch/about`, lands on `/de-ch/about` on the origin it started from with `lang="de-CH"` and its own canonical, keeps the recorded cookie, continues to that language at the locale-less address, and records nothing for a script submission. An absolute redirect fails both the equality and the raw-header assertion.
+**Evidence.** `the visitor's origin is the authorized Site name`, `the browser landed on the origin it started from, not the listening socket`,
+`the recorded choice belongs to the authorized Site name` (cookie domain `uno-starter.example`), `the continued navigation stayed on the authorized Site
+name`, plus locale (`de-CH`), canonical (`https://uno-starter.example/de-ch/about`), heading, exact `303` `Location` `/de-ch/about`, the two-authority raw
+`POST` comparison, and the script-submission refusal — all pass. The handler was not rewritten and no locale or publication policy changed.
 
-**Residual.** The browser proof runs over loopback with the real product path; the two-authority proof is HTTP-level. Both are synthetic; no live provider or production host was contacted.
+**Residual.** The named-host proof is HTTP plus loopback-socket browser evidence, not production.
 
-### R2 — trusted runtime NOTICE attribution (High)
 
-**Before.** The packager trusted the installed `license` string once the installed version matched the lockfile: a missing field became `UNSPECIFIED`, a changed string was published as verified. The notice was written after the release directory had been removed and partially written, so a refusal could leave a half-built or removed release behind.
+### R4 — actual consumer refusal matrix (Medium)
 
-**After.** A committed reviewed attribution map (`scripts/uno-runtime-attribution.mjs`) records, for each declared runtime dependency, the exact locked version, the lockfile's own content digest and the licence that exact release states, with provenance. Packaging requires the committed manifest, the lockfile version and digest, the reviewed row and the installed copy (name, version, licence) to agree; a missing or stale reviewed row, a version or digest disagreement, an absent or misnamed installed copy, or a missing, blank or changed licence refuses by name. The decision is made **before** the output directory is touched, the notice is rendered from reviewed facts, and the release name comes from the committed manifest.
+**Before.** Nine rows × five consumers already ran, with the launcher sentinel, zero package-manager work and byte-unchanged state. What was loose was the
+vocabulary: rollback accepted **any** `rollback:` prefix, so a malformed record reported as `rollback:record-absent-but-installed` would have passed, and the
+missing-zone row did not assert its `zones` detail.
 
-**Evidence.** `tests/deployment/u06-runtime-attribution.test.mjs`, now a blocking step on both hosts: positive rows for all four packages; pure refusals for a missing row, a stale row, version and integrity disagreement, absent/misnamed/wrong-version install, and missing/blank/altered licence; real packaging refusal with a substituted installed copy restored in `finally`, compared against a pre-seeded release, archive, `SHA256SUMS` and `EXPECTED.sha256` that must remain byte-identical. The distribution gate also asserts the reviewed row for every declared dependency and the absence of any placeholder. 0 failures on both hosts; both packaged the same notice into the same payload digest.
+**After.** Each row carries the exact outward `rollback` reason, asserted with `equal`; the missing-zone row asserts `detail: "zones"`; and a comment records
+why the inspector-only expected-commit and expected-payload controls stay at the inspector/activation boundary instead of becoming cells that could only
+read N/A.
 
-**Residual.** The map is a reviewed statement about four direct runtime dependencies, not a general licence scanner; a future dependency or version change requires an explicit reviewed edit, which is the intended fail-closed behaviour.
+**Evidence (local `node --test tests/deployment/uno-installation-eligibility.test.mjs`).** 79 tests, **77 pass, 0 fail, 2 skipped** in 12.5 s. The printed
+matrix:
 
-### R3 — fail-closed interruption acknowledgement (High)
+- directory name of another generation → `completion:identity-mismatch/generationId`, `status:active-incomplete`, launcher `completion:identity-mismatch`,
+  upgrade `installation:active-ineligible`, rollback `completion:identity-mismatch`
+- duplicated ownership entry → `completion:zone-duplicate`, rollback `completion:zone-duplicate`
+- omitted ownership entry → `completion:zone-missing/zones`, rollback `completion:zone-missing`
+- impossible timestamp → `completion:timestamp-invalid/completedAt`, rollback `completion:timestamp-invalid`
+- blank `BUILD_ID` → `completion:runtime-invalid/.next/BUILD_ID`, rollback `completion:runtime-invalid`
+- Next package not Next → `completion:runtime-invalid/node_modules/next/package.json`, rollback `completion:runtime-invalid`
+- runtime file linked outside the generation → **capability skip on this workstation** (`this platform refused to create the escaping runtime link`), so its
+  cells read N/A and it is not counted as exercised
+- record gone → `installation:record-absent/installation.json`, upgrade `installation:record-absent-but-completed`,
+  rollback `rollback:record-absent-but-installed`
+- record malformed → `installation:record-malformed/installation.json`, upgrade `installation:record-malformed`,
+  rollback **`installation:record-malformed`** — no longer able to pass as absent-but-installed
 
-**Before.** The verifier accumulated `report.check` failures and then granted retry from `terminationProved` alone. A wrong checkpoint digest, an empty generation id or an invalid physical path could be reported as a failure while the retry still ran, and generation identity was matched by suffix.
+**Residual.** The two skips are the honest link-capability skips; the hosted hosts exercise the link row inside the integrated gate. No broader matrix
+campaign was started.
 
-**After.** One decision (`validateAcknowledgedPreparation`) now answers: the shared abandonment predicate accepts the directory (non-linked, direct child of *this* installation's `releases/`, confined checkpoint of exactly that generation, no completion), the checkpoint names **this** attempt's payload, the generation is not the one serving, the invocation is a dependency install, and the acknowledged pids descend — by the operating system's own process table — from the installer this harness spawned, including the grandchild through the shim. Retry is authorised only by `acknowledgement.ok === true && termination.proved === true`. Diagnostics remain but cannot grant permission.
+### R5 — skip continuation (Medium)
 
-**Evidence.** Hosted distribution (`562/0/0` on both hosts) runs the real interruption, termination and retry, and adds disposable fixtures built from the real checkpoint: unaltered (accepted), another commit (`not-this-attempt`), another digest (`checkpoint:identity-mismatch`), empty generation id (`checkpoint:invalid`), a name that merely ends with the id, the serving generation (`active-generation`), and an acknowledgement outside the owned tree (`ownership`). Every refusal denies retry even with a proved termination; a proved termination without an acknowledgement denies retry; the unowned process is still alive (nothing was signalled); the retry boundary is counted and stays at zero for all refusals; the installation record and the serving generation are byte-identical across the block. Only the one proved acknowledgement reaches the single retry call.
+**Before.** The skip affordance was proved to put focus inside `main`, and the page was then **reloaded** before the next assertion, so a regression that
+reached `main` and sent the very next `Tab` back into the header would have passed.
 
-**Residual.** Ownership is established from the process table (`/proc`, `Get-CimInstance`, `ps`); a platform that cannot answer is a refusal, not a pass. Exclusive maintenance remains the contract; no concurrent-operator path is claimed.
+**After.** Immediately after the skip is activated — before any reload — one `Tab` is pressed and the resulting stop is compared with the stop the Page
+**authors** next: its first content control, or the first control after the main region when the Page authors none. The expectation comes from the fixture's
+declarations (`PAGE_CONTENT[…].closed[0] ?? shellAfter(…)[0]`), never from the DOM the traversal walks. The same stop must also be in view and unobscured.
 
-### R4 — actual installation consumer matrix (Medium)
+**Evidence.** `the stop after the skip affordance is the Page's authored next control` and `that continued stop is in view and unobscured` pass on **all 24
+configurations** (3 authored Pages × 4 widths × 2 schemes); the 24-case forward/reverse traversal, the duplicate/order sensitivity comparator and the native
+disclosure controls are unchanged and still pass.
 
-**Before.** The damaged-generation table called `inspectCompletedGeneration` only, so a consumer could mishandle a row the inspector refused while the table stayed green.
+**Residual.** Keyboard assurance covers the starter's three Pages at four widths in two schemes — not universal conformance.
 
-**After.** Nine damaged cases are each built as an otherwise valid, serving installation with the real writers, exactly one property is damaged, and five consumers are driven: the shared active resolver, `status`, the installed launcher, upgrade preparation and rollback.
 
-**Evidence (hosted, both hosts).** Every row reached every consumer; the file prints the matrix rather than a count:
+### R6 — installed adopter layout and continued navigation (Medium)
 
-- directory name belonging to another generation → `completion:identity-mismatch/generationId`, `status:active-incomplete`, launcher `completion:identity-mismatch`, upgrade `installation:active-ineligible`, rollback `completion:identity-mismatch`
-- duplicated ownership entry → `completion:zone-duplicate`, `status:active-incomplete`, same upgrade, rollback `completion:zone-duplicate`
-- omitted ownership entry → `completion:zone-missing/zones`, `status:active-incomplete`, rollback `completion:zone-missing`
-- impossible timestamp → `completion:timestamp-invalid/completedAt`, `status:active-incomplete`, rollback `completion:timestamp-invalid`
-- blank `BUILD_ID` → `completion:runtime-invalid/.next/BUILD_ID`, `status:active-incomplete`, rollback `completion:runtime-invalid`
-- Next package not Next → `completion:runtime-invalid/node_modules/next/package.json`, `status:active-incomplete`, rollback `completion:runtime-invalid`
-- runtime file linked outside the generation → `completion:runtime-unconfined/node_modules/next/package.json`, `status:active-incomplete`, rollback `completion:runtime-unconfined`
-- record gone → `installation:record-absent/installation.json`, `status:record-missing`, upgrade `installation:record-absent-but-completed`, rollback `rollback:record-absent-but-installed`
-- record malformed → `installation:record-malformed/installation.json`, `status:record-missing`, upgrade `installation:record-malformed`, rollback `installation:record-malformed`
+**Before.** `declared = wide.frame` took the expected initial layout from the rendering under test, so an adopter declaring `wide` while rendering `narrow`
+would pass a `narrow → wide → narrow` cycle; and continued use accepted `page.url().startsWith(base)`, which an unchanged URL satisfies.
 
-Each row also proves a nonzero launcher exit with a parsed refusal and no child sentinel, no package-manager invocation, and a byte-identical installation after upgrade and after rollback. The link row is genuinely exercised on both hosted hosts (562/0/0); `EPERM` when creating links is reported as a capability skip only where the platform refuses it.
+**After.**
 
-**Residual.** A consumer that cannot observe a condition is recorded as N/A with its reason rather than as a pass; no row was N/A on either hosted host.
+- The generation under measurement is authored **`wide`** before its snapshot is taken, and the expectation is read for the selected Site from that
+  generation's `deployment/site.config.json` — on disk, not from the frame.
+- The first render must equal the authored declaration; the round trip is then **`wide → narrow → wide`** through the rendered forms, with a meaningful
+  column change, restoration within two CSS pixels, and unchanged origin, path, locale, canonical and heading.
+- Continued use activates a real nav control whose destination is a **different** Page and asserts that exact origin and path — `/en-001` — and that the
+  destination document's canonical is the adopter's own canonical for that path.
 
-### R5 — independent keyboard expectations and 24-case coverage (Medium)
+**Evidence.** All `U06_INSTALLED` checks pass, including `the installed adopter is independently known to declare wide`,
+`the first render is the authored declaration`, `the installed reading column really changes`, `the installed column is restored within two CSS pixels`,
+`the activated control reached exactly /en-001 on the authorized origin` and `the destination document is the Page the control named`. The live launcher,
+the active six-field generation identity, the nested authored marker/canonical and the earlier preservation fixture are unchanged.
 
-**Before.** The builder produced 16 configurations, not 24; the expectation was produced by querying the rendered DOM, so a markup reorder moved both sides; two controls with the same role, text and destination collided; the disclosure was focused directly rather than reached by traversal.
+**Residual.** One installed adopter at one 1280 CSS px viewport per host; other viewports and other adopters are not claimed.
 
-**After.** The gate runs the explicit three Pages × four widths (320/390/768/1280) × two schemes product and records each unique configuration. Expectations are authored data: the skip affordance, the header brand and action, the three colour-scheme submissions, the language landmark, the primary navigation, each Page's authored content controls and the footer's navigation, facts, reading width and links. A control's identity is `landmark | role | accessible name | target`, so placement and duplicates are distinguished. The disclosure is reached by traversal, opened from the keyboard, traversed forward and back while open and closed again from the keyboard.
+## 4. Gates executed
 
-**Evidence.** Hosted F5 `730 passed, 0 failed` on both hosts, including: exactly 24 unique configurations executed and every Page/width/scheme combination present; forward and reverse sequences equal to the authored arrays; every stop inside the viewport and unobscured; no trap; the disclosure reached and operated by keyboard only; the German control met by traversal activated with a natural landing on `/de-ch/about` (same origin, `lang="de-CH"`, own canonical); and the comparator rejecting both a reordered pair and a substituted identity.
+**Local, at `643b5f8`, on this Windows workstation:**
 
-**Residual.** This is keyboard assurance for the three authored starter Pages at four widths in two schemes; it is not a claim of general WCAG conformance. The Components table region is focusable and its accessible name is the concatenation of its cells; that is recorded as authored, not asserted as desirable.
+| Gate | Result |
+| --- | --- |
+| `node scripts/verify-f5-presentation.mjs` | **782 passed, 0 failed** |
+| `node scripts/verify-u06-distribution.mjs` | **587 passed, 0 failed, 1 skipped** |
+| `node --test tests/deployment/uno-installation-eligibility.test.mjs` | **79 tests, 77 passed, 0 failed, 2 skipped** |
 
-### R6 — actual installed-adopter rendered geometry (Medium)
+The single distribution skip and the two installation skip(s) are the same genuine capability limit — this workstation refuses to create the link fixtures —
+and each is reported as a skip by name rather than counted as a pass. Two earlier attempts to run the distribution gate were refused before any check ran,
+once for an uncommitted tree and once because files were edited while it was running; both are recorded here rather than quietly retried, and the final run
+was made on a clean, settled tree.
 
-**Before.** F5 measured its own restarted presentation fixture, and distribution compared only the adopter's on-disk `wide` declaration; an installed installation could serve a different composition while both passed.
+**Hosted, at `643b5f8`, on both supported hosts:** [Verify U01 #341](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47471628108)
+and [Uno Bootstrap Verify #355](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47471628104).
 
-**After.** The distribution gate measures inside the session the shipped launcher started: the active record and its six identity fields, the live launcher process, the nested authored Page, its adopter edit and canonical, and then the rendered geometry. The cycle is read from what the generation actually declares — this one declares `narrow` — submits the alternate layout and then the declared one from the **rendered** forms, reads the exact `303` `Location` and the natural final URL, and requires a meaningful column change, restoration within the established 2 CSS-px tolerance, unchanged origin/locale/Page/heading, and a working control afterwards. No forced style and no forced navigation.
+### 4a. Actual hosted results
 
-**Evidence.** Hosted distribution `562/0/0` on both hosts includes the R6 checks; the measured generation was verified as the active record's generation, with all six identity fields present and the launcher process alive. F5's own fixture evidence is retained separately.
+| Fact | `ubuntu-24.04` | `windows-2025` |
+| --- | --- | --- |
+| Verify U01 #341 job | `145521311545` — **success, 62 steps** | `145521311178` — **success, 62 steps** |
+| Bootstrap #355 job | `145521310742` — **success, 9 steps** | `145521310784` — **success, 9 steps** |
+| Distribution gate | **588 passed, 0 failed, 0 skipped** | **588 passed, 0 failed, 0 skipped** |
+| F5 presentation gate | **782 passed, 0 failed** | **782 passed, 0 failed** |
+| Operational capture | 66/66 observations, 18 surfaces, 23 screenshots | same counts |
+| Payload / metadata / manifest | `b7e62d0a…` / `fa9a17e8…` / `91116183…` | identical |
+| Files / host divergence | 211 / 0 | 211 / 0 |
+| Identity artifact | [`distribution-identity-ubuntu-24.04`](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47471628108/artifacts/15912851365) | [`distribution-identity-windows-2025`](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47471628108/artifacts/15912387181) |
+| Operational artifact | [`operational-evidence-ubuntu-24.04`](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47471628108/artifacts/15912951149) | [`operational-evidence-windows-2025`](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47471628108/artifacts/15911878849) |
 
-**Residual.** One installed adopter at one wide viewport per host; other viewports and other adopters are not claimed.
+Both hosted hosts reach **588/0/0**, one more than the local 587/0/1: the hosted hosts can create the link fixtures this workstation refuses, so the link
+row and the link-refusal checks are genuinely exercised there instead of being skipped. The hosted F5 count matches the local 782 exactly. Every figure above
+was read from the job logs and the downloaded identity artifacts of the runs named, not inferred from the local run.
 
-## Gates executed
+## 5. Preserved and not reopened
 
-Hosted, at `ce2a2ab` (both operating systems, 62 steps each): Node 26 assertion, frozen install, pinned Chromium, security floors, installation eligibility (including the R4 matrix), the new runtime-attribution step, brand/copy, declaration baseline, advisory guards and audits, bootstrap, architecture boundaries and graph, boundaries and extension, lint, typecheck, unit tests, U04 hermetic contract, production build, bounded trace, bundle privacy, function inputs, contact integrity and lifecycle, providers, actions, media, SEO, localization, F5 presentation, operator docs, provider wiring and lifecycle contracts, diagnostics, production HTTP (demonstration, U03 refusals, fixture injection), U03 published and three-Site browser proofs, U04 JSON slice and 22-module consent, deployment readiness, independent distribution (with R3, R6 and identity publication), and the operational capture.
+R2's reviewed runtime attribution and its blocking refusal controls are untouched, and R2 is not reopened. The accepted analytics, module, privacy, security,
+brand, rights, transport and publication campaigns were not reopened. Installation lifecycle, media fetch and retirement, the configured action, the six-field
+rollback, the inactive B1 fixture distinction and both clean rooms are unchanged and still asserted. No product file changed. Transmitting integrations
+remain OFF: no enquiry, analytics payload, credential, DNS change or provider activation occurred, and no production claim is made from loopback.
 
-Locally, before publication: `pnpm lint`, `pnpm typecheck`, `pnpm test` (1,925 unit tests), the installation suite (79 tests; the R4 matrix exercised eight rows with the link row capability-skipped on this Windows workstation), the attribution suite (11 tests), F5 (`730/0`) and distribution (`561/0/1` capability skip). The same commands ran on both hosted hosts without a skip.
+## 6. Remaining limitations
 
-## Preserved and not reopened
-
-The accepted analytics, module, privacy, security, brand, rights, transport and publication campaigns were not reopened; their gates ran unchanged in the same hosted jobs. Installation lifecycle, media fetch and retirement, the configured action, the six-field rollback, the inactive B1 fixture distinction and both clean rooms are unchanged and still asserted. Transmitting integrations remain OFF: no enquiry, analytics transmission, credential, DNS change or provider activation occurred.
-
-## Remaining limitations
-
-1. Every server interaction is synthetic loopback; the operational record is not deployment evidence and carries `deploymentId: null` by design.
-2. The attribution map covers the four direct runtime dependencies at these exact versions and digests; it is not a transitive or general licence inventory.
+1. Every server interaction is synthetic loopback; the operational record carries `deploymentId: null` by design and is not deployment evidence.
+2. The attribution map covers the four direct runtime dependencies at these exact versions and digests; it is not a transitive licence inventory.
 3. Ownership proof in R3 depends on the host's process table; an unanswered question is a refusal.
 4. R5 states keyboard assurance for the starter's three Pages at four widths in two schemes, not universal conformance.
 5. R6 measures one installed adopter at 1280 CSS px per host.
-6. Hosted Ubuntu and Windows package the same identity; a platform that refuses a link reports a named capability skip rather than a pass.
+6. Link-capability skips are real skips on a host that refuses the fixture, not passes.
 
-## Handoff
+## 7. Handoff
 
-The replacement candidate is `ce2a2ab7eb6535eccfc44c37047d79d414f7d9f9`, verified on both supported hosts, with payload `b7e62d0a3d0cf83b22ed3e778522ab1363a738cddc3f7579e2256e61d94bd698` and metadata `67ae7de17d5bdfba0ce2e54cfd920eeabab203e612b3126efa8348f5c52af5af` identical across them. A separate, targeted independent Cline Plan-mode re-review should examine R1's redirect authority, R2's trusted attribution, R3's fail-closed interruption proof, R4's consumer rows, R5's independent expectations and R6's installed measurement. Production main, deployment, release tagging and live provider activation remain untouched pending that review and separate authority.
-
-
+The five corrections are complete at `643b5f8115be52f8581dff7735f057ddd7c3d1bb`, with the payload digest unchanged from the reviewed candidate because no
+product file changed. The targeted independent re-review needs to examine only R3's guarded boundary and attempt binding, R1's named-host traversal, R4's
+pinned vocabulary, R5's immediate continuation and R6's authored-wide measurement and exact destination. A separate administrative step publishes this
+report to the canonical documentation branch. Production main, deployment, release tagging and live provider activation remain untouched.
 
