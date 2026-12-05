@@ -433,13 +433,20 @@ function processParentOf(pid) {
  */
 function descendsFrom(pid, ancestor, limit = 10) {
   const chain = [];
+  if (!Number.isInteger(pid) || pid <= 0) return { ok: false, chain, reason: "unknown-ancestry" };
+  if (!Number.isInteger(ancestor) || ancestor <= 0) return { ok: false, chain, reason: "unknown-ancestry" };
+  // `R3`: a process is not its own ancestor. Comparing the two numbers proves nothing about the process table, so a self-comparison is a refusal
+  // rather than a trivially satisfied question — otherwise any acknowledgement could nominate the gate's own pid as "the installer that spawned it".
+  if (pid === ancestor) return { ok: false, chain, reason: "self-ancestry" };
+
   let current = pid;
   for (let step = 0; step <= limit; step += 1) {
-    if (!Number.isInteger(current) || current <= 0) return { ok: false, chain, reason: "unknown-ancestry" };
-    if (current === ancestor) return { ok: true, chain };
-    chain.push(current);
+    if (!Number.isInteger(current) || current <= 0 || current === ancestor) return { ok: false, chain, reason: "unknown-ancestry" };
+    // Every step is an observed edge. Success therefore means at least one real parent link reached the ancestor, never an assumption.
     const parent = processParentOf(current);
     if (parent === null) return { ok: false, chain, reason: "unknown-ancestry" };
+    chain.push([current, parent]);
+    if (parent === ancestor) return { ok: true, chain };
     current = parent;
   }
   return { ok: false, chain, reason: "ancestry-too-deep" };
@@ -457,7 +464,7 @@ function descendsFrom(pid, ancestor, limit = 10) {
  * The gate then adds the three facts the shared predicate deliberately does not know: the checkpoint must name **this** attempt's payload, the generation
  * must not be the one that is serving, and the processes that acknowledged must descend from the installer this harness started.
  */
-function validateAcknowledgedPreparation({ installationRoot, activeGenerationPath, acknowledged, expected, installerPid }) {
+function validateAcknowledgedPreparation({ installationRoot, activeGenerationPath, acknowledged, expected, attempt, installerPid }) {
   const refused = (layer, reason, detail = null) => ({ ok: false, layer, reason, detail, mayRetry: false });
   const entries = Array.isArray(acknowledged) ? acknowledged.filter((entry) => entry !== null && typeof entry === "object") : [];
   if (entries.length === 0) return refused("acknowledgement", "absent");
@@ -466,6 +473,14 @@ function validateAcknowledgedPreparation({ installationRoot, activeGenerationPat
   if (typeof entry.cwd !== "string" || entry.cwd === "") return refused("acknowledgement", "generation-unknown");
   if (!Number.isInteger(Number(entry.pid)) || !Number.isInteger(Number(entry.parentPid))) {
     return refused("ownership", "pid-unknown", JSON.stringify([entry.pid, entry.parentPid]));
+  }
+
+  // `R3`: the acknowledgement must be the one **this** attempt wrote. The nonce is chosen by the harness before the installer is spawned and is
+  // echoed by the process doing the work, so it cannot be supplied by rewriting the checkpoint, and it is never copied from the acknowledgement.
+  if (attempt === null || typeof attempt !== "object") return refused("acknowledgement", "attempt-unknown");
+  const nonce = typeof entry.nonce === "string" ? entry.nonce : "";
+  if (nonce === "" || typeof attempt.nonce !== "string" || nonce !== attempt.nonce) {
+    return refused("acknowledgement", "not-this-attempt-nonce", nonce.slice(0, 64));
   }
 
   // Physical confinement, exact generation identity, checkpoint shape and completion absence — one shared predicate, not a local re-implementation.
@@ -487,18 +502,49 @@ function validateAcknowledgedPreparation({ installationRoot, activeGenerationPat
   ) {
     return refused("checkpoint", "not-this-attempt", JSON.stringify([checkpoint.name, checkpoint.version, checkpoint.commit, checkpoint.digest]).slice(0, 240));
   }
+  // `R3`: a payload match is not an attempt match. Two attempts at the same payload are the ordinary case, so the mode and the harness-observed
+  // time window are what distinguish *this* preparation from an older interruption of the same release.
+  if (checkpoint.mode !== attempt.mode) return refused("checkpoint", "mode-mismatch", `${String(checkpoint.mode)} is not ${String(attempt.mode)}`);
+  const startedAt = Date.parse(String(checkpoint.startedAt));
+  const notBefore = Date.parse(String(attempt.notBefore));
+  const notAfter = Date.parse(String(attempt.notAfter));
+  if (!Number.isFinite(startedAt) || !Number.isFinite(notBefore) || !Number.isFinite(notAfter)) {
+    return refused("checkpoint", "time-unknown", `${String(checkpoint.startedAt)} in [${String(attempt.notBefore)}, ${String(attempt.notAfter)}]`);
+  }
+  if (startedAt < notBefore || startedAt > notAfter) {
+    return refused("checkpoint", "outside-this-attempt", `${String(checkpoint.startedAt)} not in [${String(attempt.notBefore)}, ${String(attempt.notAfter)}]`);
+  }
+  if (typeof checkpoint.generationId !== "string" || checkpoint.generationId.trim() === "") {
+    return refused("checkpoint", "generation-unknown", String(checkpoint.generationId));
+  }
   if (basename(abandoned.path) !== generationDirectoryName(checkpoint)) return refused("checkpoint", "generation-mismatch", basename(abandoned.path));
   if (activeGenerationPath !== "" && resolve(abandoned.path) === resolve(activeGenerationPath)) return refused("physical", "active-generation");
 
   if (!Array.isArray(entry.argv) || !entry.argv.includes("install")) return refused("invocation", "not-a-dependency-install");
 
-  // The acknowledgement's pids are the process tree's, not merely live pids: each must descend from the installer this harness spawned.
-  const chain = descendsFrom(Number(entry.pid), Number(installerPid));
-  if (!chain.ok) return refused("ownership", chain.reason, JSON.stringify(chain.chain).slice(0, 200));
-  if (entry.grandchildPid !== null && entry.grandchildPid !== undefined) {
-    const grandchild = descendsFrom(Number(entry.grandchildPid), Number(entry.pid));
-    if (!grandchild.ok) return refused("ownership", `grandchild-${grandchild.reason}`, JSON.stringify(grandchild.chain).slice(0, 200));
+  // `R3`: three **distinct, live** identities joined by observed edges. The installer is the process this harness spawned, the child is the one
+  // that acknowledged, and the grandchild is the survivor the termination has to reach. An acknowledgement naming the gate's own pid, naming the
+  // installer as its own child, reusing one pid twice or omitting the grandchild is refused rather than read narrowly.
+  const installerPidNumber = Number(installerPid);
+  const childPid = Number(entry.pid);
+  const grandchildPidNumber = Number(entry.grandchildPid);
+  if (!Number.isInteger(installerPidNumber) || installerPidNumber <= 0) return refused("ownership", "installer-unknown", String(installerPid));
+  if (childPid === installerPidNumber) return refused("ownership", "self-ancestry", String(childPid));
+  if (!Number.isInteger(grandchildPidNumber) || grandchildPidNumber <= 0) {
+    return refused("ownership", "grandchild-unknown", JSON.stringify(entry.grandchildPid ?? null));
   }
+  if (grandchildPidNumber === childPid || grandchildPidNumber === installerPidNumber) {
+    return refused("ownership", "not-distinct", JSON.stringify([installerPidNumber, childPid, grandchildPidNumber]));
+  }
+  if (!processAlive(installerPidNumber) || !processAlive(childPid) || !processAlive(grandchildPidNumber)) {
+    return refused("ownership", "not-live", JSON.stringify([installerPidNumber, childPid, grandchildPidNumber]));
+  }
+
+  // The acknowledgement's pids are the process tree's, not merely live pids: each must descend from the installer this harness spawned.
+  const chain = descendsFrom(childPid, installerPidNumber);
+  if (!chain.ok) return refused("ownership", chain.reason, JSON.stringify(chain.chain).slice(0, 200));
+  const grandchild = descendsFrom(grandchildPidNumber, childPid);
+  if (!grandchild.ok) return refused("ownership", `grandchild-${grandchild.reason}`, JSON.stringify(grandchild.chain).slice(0, 200));
 
   return { ok: true, layer: "acknowledgement", path: abandoned.path, generationId: checkpoint.generationId, checkpoint, chain: chain.chain, mayRetry: true };
 }
@@ -506,6 +552,84 @@ function validateAcknowledgedPreparation({ installationRoot, activeGenerationPat
 /** The one place retry authority is decided: an acknowledged preparation **and** a proved termination. */
 function mayRetryAfter(acknowledgement, termination) {
   return acknowledgement !== null && acknowledgement.ok === true && termination !== null && termination.proved === true;
+}
+
+/**
+ * The **one** guarded retry/reclamation entry point (`R3`).
+ *
+ * WHY A SHARED FUNCTION RATHER THAN A PREDICATE PLUS A COUNTER. The earlier controls called `mayRetryAfter` and then read an invocation counter that the
+ * refusal branch could not have incremented, so a green result only said the counter had not moved yet. Here `perform` is reached from exactly one
+ * condition and nowhere else: an invalid acknowledgement, an unproved or ambiguous termination, or any caller that forgets to pass both leaves it
+ * untouched and is recorded as a refusal. The positive real retry and every refusal control call this same function, so the control is the boundary.
+ */
+function guardedRetry({ acknowledgement, termination, perform, boundary }) {
+  const authorised = mayRetryAfter(acknowledgement, termination);
+  if (!authorised) {
+    boundary.refusals += 1;
+    return {
+      invoked: false,
+      authorised: false,
+      layer: acknowledgement === null || acknowledgement.ok !== true ? "acknowledgement" : "termination",
+      reason: acknowledgement === null ? "absent" : String(acknowledgement.reason ?? (termination === null ? "termination-absent" : "termination-unproved")),
+      result: null,
+    };
+  }
+  boundary.invocations += 1;
+  const result = perform();
+  boundary.reclamations += 1;
+  return { invoked: true, authorised: true, layer: "retry", reason: "authorised", result };
+}
+
+/**
+ * A real, harness-owned three-generation process tree: installer → child → grandchild, each a live node process joined by a genuine parent edge.
+ *
+ * WHY THE CONTROLS NEED ONE. A refusal control that nominates the gate's own pid as both installer and acknowledging child never exercises an
+ * ancestry question — it only compares two numbers. This tree makes the ownership question real: the child and grandchild genuinely descend from
+ * the installer, so `descendsFrom` has to read the process table and succeed, and the negative identity controls have real pids to reject.
+ */
+function spawnOwnedTree(directory, label) {
+  mkdirSync(directory, { recursive: true });
+  const script = join(directory, `tree-${label}.mjs`);
+  const pidFile = join(directory, `tree-${label}.json`);
+  writeFileSync(
+    script,
+    [
+      'import { spawn } from "node:child_process";',
+      'import { writeFileSync } from "node:fs";',
+      "const [pidFile, role] = process.argv.slice(2);",
+      'if (role === "child") {',
+      '  const grandchild = spawn(process.execPath, [process.argv[1], pidFile, "grandchild"], { stdio: "ignore" });',
+      "  writeFileSync(pidFile, JSON.stringify({ childPid: process.pid, grandchildPid: grandchild.pid ?? null }));",
+      '} else if (role !== "grandchild") {',
+      '  spawn(process.execPath, [process.argv[1], pidFile, "child"], { stdio: "ignore" });',
+      "}",
+      "setInterval(() => {}, 1000);",
+      "",
+    ].join("\n"),
+    "utf8",
+  );
+  const installer = spawn(process.execPath, [script, pidFile], {
+    stdio: "ignore",
+    windowsHide: true,
+    detached: process.platform !== "win32",
+  });
+  return { installer, pidFile };
+}
+
+/** Terminate a tree this function started, and say whether all three identities are gone. */
+async function stopOwnedTree(tree) {
+  const installerPid = Number(tree.installer.pid);
+  try {
+    if (process.platform === "win32") spawnSync("taskkill", ["/PID", String(installerPid), "/T", "/F"], { encoding: "utf8", windowsHide: true });
+    else process.kill(-installerPid, "SIGKILL");
+  } catch {
+    try {
+      tree.installer.kill("SIGKILL");
+    } catch {
+      // Already gone.
+    }
+  }
+  return waitUntil(() => processGone(installerPid), 15_000);
 }
 
 /**
@@ -2836,6 +2960,11 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
   const ackFile = join(sandbox, "interrupt-ack.jsonl");
   const shimDir = join(sandbox, "ack-shim");
   writeAckShim(shimDir, ackFile);
+  // `R3`: the harness chooses the attempt identity **before** spawning and observes the window itself. The nonce travels in the environment and is
+  // echoed by the acknowledging process; the mode is the one this gate asked for; the window brackets this spawn. None of the three can be produced by
+  // rewriting the checkpoint on disk, and none is read back out of the acknowledgement to compare against itself.
+  const attemptNonce = `${Date.now().toString(36)}-${Math.random().toString(16).slice(2, 12)}`;
+  const attemptNotBefore = new Date(Date.now() - 5_000).toISOString();
   const interruptedInstaller = spawn(process.execPath, [derivedInstaller, "install", packaged.releaseDir, cleanA, "upgrade"], {
     cwd: sandbox,
     stdio: ["ignore", "ignore", "ignore"],
@@ -2846,6 +2975,7 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
       CI: "1",
       PATH: `${shimDir}${delimiter}${process.env.PATH ?? ""}`,
       UNO_ACK_FILE: ackFile,
+      UNO_ACK_NONCE: attemptNonce,
     },
   });
   // The acknowledgement is the observation. The child that is doing the work reports its own pid, working directory and arguments from inside
@@ -2864,15 +2994,20 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
 
     const acknowledgedGeneration = String(acknowledged[0]?.cwd ?? "");
     const releasesA = join(cleanA, "releases");
+    // The upper bound of the harness-observed window: read now, while the acknowledgement is in hand and its processes are still alive.
+    const attemptNotAfter = new Date(Date.now() + 5_000).toISOString();
+    const attempt = { nonce: attemptNonce, mode: "upgrade", notBefore: attemptNotBefore, notAfter: attemptNotAfter };
 
     // `R3`: **one** decision, computed while the acknowledged processes are still alive, answering every question the retry depends on — physical
     // confinement through the shared abandonment predicate, the exact generation identity, that the checkpoint names this attempt, that the generation is
-    // not the one serving, that the invocation is a dependency install, and that the pids descend from the installer this block spawned.
+    // not the one serving, that the invocation is a dependency install, that this is the attempt the harness spawned, and that three distinct live
+    // processes descend from the installer this block started.
     acknowledgement = validateAcknowledgedPreparation({
       installationRoot: cleanA,
       activeGenerationPath: activeB1,
       acknowledged,
       expected: { name: packaged.facts.name, version: packaged.facts.version, commit: packaged.facts.commit, digest: packaged.digest },
+      attempt,
       installerPid: interruptedInstaller.pid,
     });
 
@@ -3032,11 +3167,12 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
 
   // 7.4 Retry with the real toolchain: the acknowledged generation is reclaimed and A2 is a new physical installation.
   //
-  // `R3`/`IC6.5`: retry authority is **one** decision — an acknowledged preparation *and* a proved termination — and never a count of assertions. Before
-  // the boundary is reachable, the decision is exercised against disposable fixtures built from the real checkpoint, each changing exactly one fact.
-  // `retryInvocations` is incremented at the boundary and nowhere else, so "the boundary was never invoked" is an observation.
-  let retryInvocations = 0;
+  // `R3`: retry authority is **one guarded boundary** — an acknowledged preparation *and* a proved termination — and every refusal below reaches that
+  // same boundary with its refusal-shaped inputs and a probe action. "The boundary was never invoked" is therefore an observation about the boundary
+  // itself, not a counter read before the only branch that could have incremented it.
+  const retryBoundary = { invocations: 0, reclamations: 0, refusals: 0 };
   const retryAuthorised = mayRetryAfter(acknowledgement, termination);
+  let retryOutcome = null;
   {
     let realCheckpoint = null;
     try {
@@ -3048,11 +3184,54 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
     if (realCheckpoint !== null) {
       const recordBefore = JSON.stringify(installedRecord(cleanA));
       const treeBefore = protectedTreeSnapshot(activeB1);
-      const expectedAttempt = {
+      const expectedPayload = {
         name: packaged.facts.name,
         version: packaged.facts.version,
         commit: packaged.facts.commit,
         digest: packaged.digest,
+      };
+      // A real three-generation tree this gate owns: the installer, a child that acknowledges, and a grandchild that outlives a direct-child kill.
+      // Its edges are read from the process table below, so the ownership controls ask a real question instead of comparing two numbers.
+      const controlTree = spawnOwnedTree(join(sandbox, "r3-tree"), "controls");
+      await waitUntil(() => existsSync(controlTree.pidFile), 30_000);
+      let controlPids = null;
+      try {
+        controlPids = JSON.parse(readFileSync(controlTree.pidFile, "utf8"));
+      } catch {
+        controlPids = null;
+      }
+      const controlInstaller = Number(controlTree.installer.pid);
+      const controlChild = Number(controlPids?.childPid);
+      const controlGrandchild = Number(controlPids?.grandchildPid);
+      report.check(
+        "U06_CONTINUOUS the control tree is three distinct live identities",
+        [controlInstaller, controlChild, controlGrandchild].every((pid) => Number.isInteger(pid) && pid > 0 && processAlive(pid))
+          && new Set([controlInstaller, controlChild, controlGrandchild]).size === 3,
+        JSON.stringify([controlInstaller, controlChild, controlGrandchild]),
+      );
+      report.check(
+        "U06_CONTINUOUS the control child and grandchild really descend from the control installer",
+        descendsFrom(controlChild, controlInstaller).ok === true && descendsFrom(controlGrandchild, controlChild).ok === true,
+        JSON.stringify({
+          child: descendsFrom(controlChild, controlInstaller),
+          grandchild: descendsFrom(controlGrandchild, controlChild),
+        }).slice(0, 240),
+      );
+      // A process is not its own ancestor: the comparison the old fixture relied on is itself a refusal.
+      report.check(
+        "U06_CONTINUOUS a self-ancestry comparison is refused rather than satisfied",
+        descendsFrom(controlInstaller, controlInstaller).ok === false
+          && descendsFrom(controlInstaller, controlInstaller).reason === "self-ancestry",
+        JSON.stringify(descendsFrom(controlInstaller, controlInstaller)),
+      );
+      // The fixture attempt is the harness's own, never a copy of the acknowledgement: a fixed control nonce and a window that contains the real
+      // checkpoint's recorded start time, so the fixtures exercise exactly the attempt-binding rules the real decision used.
+      const checkpointStart = Date.parse(String(realCheckpoint.startedAt));
+      const fixtureAttempt = {
+        nonce: "r3-control-nonce",
+        mode: String(realCheckpoint.mode ?? "upgrade"),
+        notBefore: new Date((Number.isFinite(checkpointStart) ? checkpointStart : Date.now()) - 60_000).toISOString(),
+        notAfter: new Date((Number.isFinite(checkpointStart) ? checkpointStart : Date.now()) + 60_000).toISOString(),
       };
       const decisionFor = (label, options = {}) => {
         const root = join(sandbox, `r3-${label}`);
@@ -3062,19 +3241,22 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
         const entry = {
           ...acknowledged[0],
           cwd: generationPath,
-          pid: process.pid,
-          parentPid: process.ppid,
-          grandchildPid: null,
+          pid: controlChild,
+          parentPid: controlInstaller,
+          grandchildPid: controlGrandchild,
+          nonce: fixtureAttempt.nonce,
           ...(options.entry ?? {}),
         };
-        const decision = validateAcknowledgedPreparation({
+        const decide = (value, activePath) => validateAcknowledgedPreparation({
           installationRoot: root,
-          activeGenerationPath: options.activeGenerationPath ?? activeB1,
-          acknowledged: [entry],
-          expected: expectedAttempt,
-          installerPid: options.installerPid ?? process.pid,
+          activeGenerationPath: activePath,
+          acknowledged: [value],
+          expected: expectedPayload,
+          attempt: options.attempt ?? fixtureAttempt,
+          installerPid: options.installerPid ?? controlInstaller,
         });
-        return { decision, generationPath, root };
+        const decision = decide(entry, options.activeGenerationPath ?? activeB1);
+        return { decision, generationPath, root, entry, decide };
       };
       const positive = decisionFor("positive");
       // A commit that is not this attempt's: the directory name is unchanged (it is derived from name, version, digest and id), so the shared predicate
@@ -3087,57 +3269,169 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
       const suffixed = decisionFor("suffixed", { directoryName: `x-${basename(interruptedGeneration)}` });
       // The fixture's own directory is named as the one serving: the physical exclusion must be about identity, not about where it happens to live.
       const serving = decisionFor("serving");
-      serving.decision = validateAcknowledgedPreparation({
-        installationRoot: serving.root,
-        activeGenerationPath: serving.generationPath,
-        acknowledged: [{ ...acknowledged[0], cwd: serving.generationPath, pid: process.pid, parentPid: process.ppid, grandchildPid: null }],
-        expected: { name: packaged.facts.name, version: packaged.facts.version, commit: packaged.facts.commit, digest: packaged.digest },
-        installerPid: process.pid,
+      serving.decision = serving.decide(serving.entry, serving.generationPath);
+      // An acknowledgement written by some other attempt: its checkpoint is valid, but the nonce is not the one this harness chose.
+      const wrongNonce = decisionFor("nonce", { entry: { nonce: "some-other-attempt" } });
+      // A checkpoint recorded a day outside the window this gate observed for the attempt.
+      const stale = decisionFor("stale", {
+        checkpoint: { startedAt: new Date(checkpointStart - 86_400_000).toISOString() },
       });
-      // Ownership: the gate's own ancestor chain cannot reach a *child* the gate started, so this acknowledgement is unowned however live it is.
-      const stranger = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore", windowsHide: true });
-      let unowned = null;
+      // The acknowledging child nominated as the installer that "spawned" it: a self-comparison proves nothing about the process table.
+      const selfAncestry = decisionFor("self-ancestry", { installerPid: controlChild });
+      // A real, live process that does not descend from the installer at all.
+      const outsider = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore", windowsHide: true });
+      const unowned = decisionFor("unowned", { installerPid: Number(outsider.pid) });
+      // The grandchild omitted, or the child reused as its own survivor: three distinct identities are required.
+      const noGrandchild = decisionFor("no-grandchild", { entry: { grandchildPid: null } });
+      const reusedPid = decisionFor("reused-pid", { entry: { grandchildPid: controlChild } });
+      // A proposed directory that is a link rather than a real directory of this releases root.
+      const linked = decisionFor("linked");
+      const linkedTarget = join(linked.root, "elsewhere");
+      mkdirSync(linkedTarget, { recursive: true });
+      writeFileSync(join(linkedTarget, PREPARING_FILE), `${JSON.stringify(realCheckpoint, null, 2)}\n`, "utf8");
+      rmSync(linked.generationPath, { recursive: true, force: true });
+      let linkedCreated = false;
       try {
-        unowned = decisionFor("unowned", { installerPid: Number(stranger.pid) });
-        const controls = [
-          ["the unaltered fixture is acknowledged", positive.decision.ok === true, positive.decision],
-          ["a checkpoint naming another commit is refused", wrongCommit.decision.ok === false && wrongCommit.decision.reason === "not-this-attempt", wrongCommit.decision],
-          ["a checkpoint naming another payload is refused by its physical identity", wrongDigest.decision.ok === false && wrongDigest.decision.reason === "checkpoint:identity-mismatch", wrongDigest.decision],
-          ["an empty generation id is refused", emptyId.decision.ok === false && /invalid/u.test(String(emptyId.decision.reason)), emptyId.decision],
-          ["a directory name that merely ends with the generation id is refused", suffixed.decision.ok === false, suffixed.decision],
-          ["an acknowledgement of the serving generation is refused", serving.decision.ok === false && serving.decision.reason === "active-generation", serving.decision],
-          ["an acknowledgement outside the owned process tree is refused", unowned.decision.ok === false && unowned.decision.layer === "ownership", unowned.decision],
+        symlinkSync(linkedTarget, linked.generationPath, process.platform === "win32" ? "junction" : "dir");
+        linkedCreated = true;
+      } catch {
+        linkedCreated = false;
+      }
+      if (linkedCreated) linked.decision = linked.decide(linked.entry, activeB1);
+
+      // `R3`: every refusal below is driven through the **same** guarded boundary the real retry uses, with a probe action that records whether the
+      // boundary reached it. A refusal that somehow passed the boundary would set `performed` and be visible here rather than in a later count.
+      const probeThroughBoundary = (decision, terminationValue) => {
+        let performed = false;
+        const outcome = guardedRetry({
+          acknowledgement: decision,
+          termination: terminationValue,
+          boundary: retryBoundary,
+          perform: () => {
+            performed = true;
+            return "probe";
+          },
+        });
+        return { outcome, performed };
+      };
+      const provedTermination = { proved: true };
+      const probes = {};
+      for (const [key, decision] of Object.entries({
+        wrongCommit: wrongCommit.decision,
+        wrongDigest: wrongDigest.decision,
+        emptyId: emptyId.decision,
+        suffixed: suffixed.decision,
+        serving: serving.decision,
+        wrongNonce: wrongNonce.decision,
+        stale: stale.decision,
+        selfAncestry: selfAncestry.decision,
+        unowned: unowned.decision,
+        noGrandchild: noGrandchild.decision,
+        reusedPid: reusedPid.decision,
+        linked: linkedCreated ? linked.decision : { ok: false, layer: "physical", reason: "capability-skip" },
+      })) {
+        probes[key] = probeThroughBoundary(decision, provedTermination);
+      }
+      // The termination half of the same boundary: a proved-false, an ambiguous and an absent termination each deny retry even for a valid preparation.
+      probes.unprovedTermination = probeThroughBoundary(positive.decision, { proved: false });
+      probes.ambiguousTermination = probeThroughBoundary(positive.decision, { proved: undefined });
+      probes.absentTermination = probeThroughBoundary(positive.decision, null);
+      {
+        const decisions = {
+          wrongCommit: wrongCommit.decision,
+          wrongDigest: wrongDigest.decision,
+          emptyId: emptyId.decision,
+          suffixed: suffixed.decision,
+          serving: serving.decision,
+          wrongNonce: wrongNonce.decision,
+          stale: stale.decision,
+          selfAncestry: selfAncestry.decision,
+          unowned: unowned.decision,
+          noGrandchild: noGrandchild.decision,
+          reusedPid: reusedPid.decision,
+        };
+        const refusalCases = [
+          ["a checkpoint naming another commit is refused", "wrongCommit", "not-this-attempt", "checkpoint"],
+          ["a checkpoint naming another payload is refused by its physical identity", "wrongDigest", "checkpoint:identity-mismatch", "physical"],
+          ["an empty generation id is refused", "emptyId", "generation-unknown", "checkpoint"],
+          ["a directory name that merely ends with the generation id is refused", "suffixed", null, "physical"],
+          ["an acknowledgement of the serving generation is refused", "serving", "active-generation", "physical"],
+          ["an acknowledgement written by another attempt is refused", "wrongNonce", "not-this-attempt-nonce", "acknowledgement"],
+          ["a checkpoint started outside this attempt's window is refused", "stale", "outside-this-attempt", "checkpoint"],
+          ["an acknowledgement nominating its own child as the installer is refused", "selfAncestry", "self-ancestry", "ownership"],
+          ["an acknowledgement outside the owned process tree is refused", "unowned", "unknown-ancestry", "ownership"],
+          ["an acknowledgement that omits the grandchild is refused", "noGrandchild", "grandchild-unknown", "ownership"],
+          ["an acknowledgement that reuses the child as its grandchild is refused", "reusedPid", "not-distinct", "ownership"],
         ];
-        for (const [label, refused, decision] of controls) {
+        for (const [label, key, reason, layer] of refusalCases) {
+          const decision = decisions[key];
           report.check(
             `U06_CONTINUOUS ${label}`,
-            refused,
+            decision.ok === false && decision.layer === layer && (reason === null || decision.reason === reason),
             JSON.stringify({ layer: decision.layer, reason: decision.reason, detail: decision.detail }).slice(0, 240),
           );
+          // The same refusal, observed at the boundary rather than inferred from the returned object.
+          report.check(
+            `U06_CONTINUOUS ${label} — denied at the guarded boundary with nothing performed`,
+            probes[key].outcome.invoked === false && probes[key].performed === false,
+            JSON.stringify({ invoked: probes[key].outcome.invoked, performed: probes[key].performed }),
+          );
         }
+
+        if (linkedCreated) {
+          report.check(
+            "U06_CONTINUOUS a linked proposed directory is refused as a link",
+            linked.decision.ok === false && linked.decision.reason === "generation:link" && linked.decision.layer === "physical",
+            JSON.stringify({ layer: linked.decision.layer, reason: linked.decision.reason }).slice(0, 240),
+          );
+          report.check(
+            "U06_CONTINUOUS a linked proposed directory is denied at the guarded boundary with nothing performed",
+            probes.linked.outcome.invoked === false && probes.linked.performed === false,
+          );
+        } else {
+          report.skip("U06_CONTINUOUS a linked proposed directory is refused as a link", "this platform refused to create the link fixture");
+        }
+        report.check("U06_CONTINUOUS the unaltered fixture is acknowledged", positive.decision.ok === true, JSON.stringify(positive.decision).slice(0, 240));
         report.check(
-          "U06_CONTINUOUS every refused acknowledgement denies retry even with a proved termination",
-          controls.slice(1).every(([, , decision]) => mayRetryAfter(decision, { proved: true }) === false),
+          "U06_CONTINUOUS the unaltered fixture is authorised by the same boundary once the termination is proved",
+          mayRetryAfter(positive.decision, provedTermination) === true,
         );
+        for (const [key, label] of [
+          ["unprovedTermination", "a proved-false termination denies retry"],
+          ["ambiguousTermination", "an ambiguous termination denies retry"],
+          ["absentTermination", "an absent termination denies retry"],
+        ]) {
+          report.check(
+            `U06_CONTINUOUS ${label}`,
+            probes[key].outcome.invoked === false && probes[key].performed === false,
+            JSON.stringify({ invoked: probes[key].outcome.invoked, performed: probes[key].performed }),
+          );
+        }
+
         report.check(
-          "U06_CONTINUOUS a proved termination without an acknowledged preparation denies retry",
-          mayRetryAfter(positive.decision, { proved: false }) === false
-            && mayRetryAfter({ ok: false, layer: "acknowledgement", reason: "absent" }, { proved: true }) === false,
+          "U06_CONTINUOUS no refusal reached the retry or reclamation action",
+          retryBoundary.invocations === 0 && retryBoundary.reclamations === 0 && retryBoundary.refusals === Object.keys(probes).length,
+          JSON.stringify(retryBoundary),
         );
-        // Nothing may be signalled on behalf of an unowned acknowledgement: the process it named is alive, and so is the gate.
-        report.check("U06_CONTINUOUS an unowned acknowledgement signals nothing", processAlive(Number(stranger.pid)) && processAlive(process.pid));
-        report.check("U06_CONTINUOUS the refusal controls never reached the retry boundary", retryInvocations === 0, String(retryInvocations));
+        // Nothing may be signalled on behalf of a refusal: every identity the controls named is still alive.
+        report.check(
+          "U06_CONTINUOUS the refusal controls signal nothing",
+          processAlive(Number(outsider.pid)) && processAlive(controlChild) && processAlive(controlGrandchild),
+          JSON.stringify([Number(outsider.pid), controlChild, controlGrandchild]),
+        );
         report.check("U06_CONTINUOUS the refusal controls left the installation record unchanged", JSON.stringify(installedRecord(cleanA)) === recordBefore);
         report.check("U06_CONTINUOUS the refusal controls left B1 byte-identical", sameSnapshot(treeBefore, protectedTreeSnapshot(activeB1)));
-      } finally {
-        try {
-          stranger.kill("SIGKILL");
-        } catch {
-          // Already gone.
-        }
-        for (const entry of [positive, wrongCommit, wrongDigest, emptyId, suffixed, serving, unowned]) {
-          if (entry !== null) rmSync(entry.root, { recursive: true, force: true });
-        }
+      }
+
+      // Bounded, owned cleanup: the outside process and the three-generation tree this block started, then the disposable fixture roots.
+      try {
+        outsider.kill("SIGKILL");
+      } catch {
+        // Already gone.
+      }
+      await stopOwnedTree(controlTree);
+      for (const entry of [positive, wrongCommit, wrongDigest, emptyId, suffixed, serving, wrongNonce, stale, selfAncestry, unowned, noGrandchild, reusedPid, linked]) {
+        if (entry !== null && entry !== undefined) rmSync(entry.root, { recursive: true, force: true });
       }
     }
   }
@@ -3155,14 +3449,25 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
       }),
     );
   } else {
-  retryInvocations += 1;
-  const retry = runCli(derivedInstaller, ["install", packaged.releaseDir, cleanA, "upgrade"], sandbox);
+  // The one real retry, taken through the same guarded boundary every refusal above was exercised against: the boundary that refused fifteen
+  // refusal-shaped requests is the boundary that reclaims and reinstalls here, exactly once.
+  retryOutcome = guardedRetry({
+    acknowledgement,
+    termination,
+    boundary: retryBoundary,
+    perform: () => runCli(derivedInstaller, ["install", packaged.releaseDir, cleanA, "upgrade"], sandbox),
+  });
+  const retry = retryOutcome.result;
   report.check(
     "U06_CONTINUOUS the retried installation succeeds",
     retry.code === 0 && retry.parsed?.ok === true,
     `${retry.parsed?.reason ?? ""} ${retry.output}`.slice(0, 300),
   );
-  report.check("U06_CONTINUOUS exactly one retry was invoked for the one proved acknowledgement", retryInvocations === 1, String(retryInvocations));
+  report.check(
+    "U06_CONTINUOUS the guarded boundary was entered exactly once, by the one proved acknowledgement",
+    retryBoundary.invocations === 1 && retryBoundary.reclamations === 1,
+    JSON.stringify(retryBoundary),
+  );
 
   const recordA2 = installedRecord(cleanA);
   const activeA2 = String(recordA2.active ?? "");
