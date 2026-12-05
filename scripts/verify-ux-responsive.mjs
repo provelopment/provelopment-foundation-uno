@@ -530,15 +530,39 @@ async function main() {
     );
     await noStore.close();
 
-    // 8. Three different enlargements, kept apart because they are three different claims.
+    // 8. FOUR different enlargements, kept apart because they are four different claims. Naming one as another is the easiest lie available here.
     //
-    //    (a) VIEWPORT REFLOW: a 320px window at 100% text. This is the WCAG 1.4.10 case and it must not scroll sideways at all.
-    //    (b) BROWSER ZOOM: Chromium's own `zoom`, which multiplies the CSS pixel and re-lays the page out inside the same window — the closest measurable
-    //        equivalent of a reader pressing Ctrl-+. It must not scroll sideways either.
-    //    (c) ENLARGED ROOT: a 64px root font at 320px. This is NOT the same claim: it is the page's own text scaling with the window unchanged, which no
-    //        WCAG success criterion requires to be overflow-free, and which the browser's zoom does not produce. It is measured, bounded and disclosed.
+    //    (a) VIEWPORT REFLOW: a narrow window at 100% text - 320px. This is the WCAG 1.4.10 case and it must not scroll sideways at all.
+    //    (b) EQUIVALENT VIEWPORT REFLOW AT ZOOM: desktop browser page zoom changes how many CSS pixels fill the window, so 200% in a 1280px window is a
+    //        640px layout viewport and 400% is 320px. That equivalence is what a reader pressing Ctrl-+ experiences, so it is measured directly at each
+    //        factor instead of being inferred from a different mechanism.
+    //    (c) CSS ELEMENT ZOOM: the page property zoom, which multiplies the layout box and re-lays the document out inside the same window. It is NOT
+    //        browser zoom, and the two were reported as one here until this correction.
+    //    (d) VISUAL VIEWPORT SCALING: CDP setPageScaleFactor, the pinch scale. It must not re-lay out anything at all.
     //
-    //    Reporting one of these as another would be the easiest lie in this file, so each carries its own name and its own assertion.
+    //    Plus (e) an enlarged root: a 64px root at 320px, the page own text scaling with the window unchanged. No criterion requires that to be
+    //    overflow-free, and after the flex-basis and inset corrections it is overflow-free anyway, so it is asserted rather than disclosed.
+
+    // (b) Equivalent viewport reflow, at the three factors a desktop reader can ask for.
+    for (const mode of ["sidebar", "bar"]) {
+      for (const zoom of [1, 2, 4]) {
+        const layoutWidth = Math.round(1280 / zoom);
+        const reflowed = await browser.newContext({ viewport: { width: layoutWidth, height: 900 }, deviceScaleFactor: zoom });
+        await reflowed.addCookies([{ name: "uno-nav", value: mode, url: base(port) }]);
+        const page = await reflowed.newPage();
+        await page.goto(`${base(port)}/en-001`, { waitUntil: "load" });
+        const seen = await page.evaluate(OBSERVE);
+        check(
+          `equivalent reflow ${zoom * 100}% ${mode}: no sideways scrolling`,
+          seen.overflow <= 1,
+          `${seen.overflow}px at a ${layoutWidth}px layout viewport`,
+        );
+        report.cells.push({ tag: `equivalent reflow ${zoom * 100}% ${mode}`, zoom, ...seen });
+        await page.screenshot({ path: resolve(OUT, `reflow-${zoom * 100}-${mode}.png`) });
+        await reflowed.close();
+      }
+    }
+
     for (const mode of ["sidebar", "bar"]) {
       const reflow = await browser.newContext({ viewport: { width: 320, height: 900 } });
       await reflow.addCookies([{ name: "uno-nav", value: mode, url: base(port) }]);
@@ -593,16 +617,17 @@ async function main() {
       await page.waitForTimeout(150);
       const seen = await page.evaluate(OBSERVE);
       const scale = await page.evaluate(() => window.visualViewport?.scale ?? null);
-      check(`browser zoom 200% ${mode}: the visual viewport is scaled`, scale === 2, String(scale));
+      check(`visual viewport scale 200% ${mode}: the visual viewport is scaled`, scale === 2, String(scale));
       check(
-        `browser zoom 200% ${mode}: the layout is unchanged, as a visual scale must leave it`,
+        `visual viewport scale 200% ${mode}: the layout is unchanged, as a visual scale must leave it`,
         seen.layoutWidth === before.layoutWidth,
         `${before.layoutWidth} -> ${seen.layoutWidth}`,
       );
-      check(`browser zoom 200% ${mode}: no sideways scrolling`, seen.overflow <= 1, `${seen.overflow}px`);
-      report.cells.push({ tag: `browser zoom 200% ${mode}`, ...seen, visualScale: scale });
+      check(`visual viewport scale 200% ${mode}: no sideways scrolling`, seen.overflow <= 1, `${seen.overflow}px`);
+      report.cells.push({ tag: `visual viewport scale 200% ${mode}`, ...seen, visualScale: scale });
+      // The screenshot is taken while the scale is applied: a picture of the reset state would evidence nothing.
+      await page.screenshot({ path: resolve(OUT, `visual-scale-200-${mode}.png`) });
       await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
-      await page.screenshot({ path: resolve(OUT, `browser-zoom-200-${mode}.png`) });
       await zoomed.close();
     }
 
@@ -616,11 +641,103 @@ async function main() {
       const seen = await page.evaluate(OBSERVE);
       // A ceiling, enforced: the shell is bounded, and the bound is where it is, not where it started (432px before this operation, 365px after the
       // statistic grid, 381px/333px when the panel and the grid were fixed). A regression beyond it fails the run.
-      check(`enlarged root ${mode}: overflow stays within the enforced ceiling`, seen.overflow <= 200, `${seen.overflow}px`);
-      report.lines.push(`  note enlarged root 64px ${mode}: ${seen.overflow}px (bounded, disclosed)`);
+      check(`enlarged root ${mode}: no sideways scrolling`, seen.overflow <= 1, `${seen.overflow}px`);
+      report.lines.push(`  note enlarged root 64px ${mode}: ${seen.overflow}px`);
       report.cells.push({ tag: `enlarged root 64px ${mode}`, ...seen, residual: `${seen.overflow}px` });
       await page.screenshot({ path: resolve(OUT, `enlarged-root-64px-${mode}.png`) });
       await enlarged.close();
+    }
+
+    // 9. Stress a real Site produces: a label longer than the column, two destinations that read the same, the panel open while the window changes, and
+    //    the panel's own focus behaviour. These are the cases a shell meets with content it did not author.
+    for (const mode of ["sidebar", "bar"]) {
+      const stress = await browser.newContext({ viewport: { width: 320, height: 900 } });
+      await stress.addCookies([{ name: "uno-nav", value: mode, url: base(port) }]);
+      const page = await stress.newPage();
+      await page.goto(`${base(port)}/en-001`, { waitUntil: "load" });
+
+      // A long label: one unbreakable token. A navigation that trusts its content pushes the whole document sideways here.
+      await page.evaluate(() => {
+        const link = document.querySelector(".uno-nav a, .uno-rail a");
+        if (link !== null) link.textContent = "Dokumentationsverwaltungsangelegenheiten";
+      });
+      await page.waitForTimeout(120);
+      const longLabel = await page.evaluate(OBSERVE);
+      check(`long label ${mode}: no sideways scrolling`, longLabel.overflow <= 1, `${longLabel.overflow}px`);
+      check(
+        `long label ${mode}: the target is still at least 24px`,
+        longLabel.underTwentyFour === 0,
+        `smallest ${longLabel.smallestTarget}px`,
+      );
+      await page.screenshot({ path: resolve(OUT, `stress-long-label-${mode}.png`) });
+
+      // Duplicate labels: two destinations reading the same. The shell cannot rename them, but it must still say which one is the Page in view, and both
+      // must remain reachable. Only *visible* links count: a composition renders its navigation on more than one surface, and counting a closed surface's
+      // aria-current would report a duplicate that no reader can encounter.
+      const duplicatePage = await stress.newPage();
+      await duplicatePage.setViewportSize({ width: 390, height: 900 });
+      await duplicatePage.goto(`${base(port)}/en-001`, { waitUntil: "load" });
+      await duplicatePage.evaluate(() => {
+        const summary = document.querySelector(".uno-nav details summary, details.uno-nav__disclosure summary");
+        if (summary !== null && summary.parentElement !== null && !summary.parentElement.open) summary.click();
+      });
+      await duplicatePage.waitForTimeout(150);
+      const duplicate = await duplicatePage.evaluate(() => {
+        const visible = [...document.querySelectorAll("nav a[href]")].filter((el) => el.getClientRects().length > 0);
+        if (visible.length < 2) return { enough: false, visible: visible.length };
+        visible[1].textContent = visible[0].textContent;
+        const seen = (el) => (el.getAttribute("aria-label") ?? el.textContent ?? "").trim();
+        const focusOne = (el) => {
+          el.focus();
+          return document.activeElement === el;
+        };
+        return {
+          enough: true,
+          visible: visible.length,
+          first: focusOne(visible[0]),
+          second: focusOne(visible[1]),
+          sameLabel: seen(visible[0]) === seen(visible[1]),
+          current: visible.filter((el) => el.getAttribute("aria-current") === "page").length,
+        };
+      });
+      check(`duplicate labels ${mode}: the case was reachable at all`, duplicate.enough === true, JSON.stringify(duplicate));
+      check(
+        `duplicate labels ${mode}: both destinations stay reachable`,
+        duplicate.first === true && duplicate.second === true,
+        JSON.stringify(duplicate),
+      );
+      check(`duplicate labels ${mode}: exactly one visible destination is the Page in view`, duplicate.current === 1, String(duplicate.current));
+      await duplicatePage.close();
+
+      // The panel open while the window changes size in both directions.
+      await page.evaluate(() => {
+        const summary = document.querySelector(".uno-nav details summary, details.uno-nav__disclosure summary");
+        if (summary !== null) summary.click();
+      });
+      await page.waitForTimeout(120);
+      for (const width of [320, 767, 1024, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.waitForTimeout(120);
+        const swept = await page.evaluate(OBSERVE);
+        check(`panel open at ${width}px ${mode}: no sideways scrolling`, swept.overflow <= 1, `${swept.overflow}px`);
+      }
+
+      // A disclosure, not a dialog: it must not claim modality and it must not take the document's scrolling away. Asserting this is what distinguishes the
+      // pattern from an overlay that traps a reader who then cannot reach the rest of the Page.
+      const disclosure = await page.evaluate(() => {
+        const panel = document.querySelector(".uno-nav details, details.uno-nav__disclosure");
+        const root = getComputedStyle(document.body);
+        return {
+          present: panel !== null,
+          modal: panel === null ? null : panel.getAttribute("aria-modal"),
+          role: panel === null ? null : panel.getAttribute("role"),
+          bodyOverflow: root.overflow,
+        };
+      });
+      check(`panel ${mode}: declared as a disclosure, not a modal dialog`, disclosure.modal === null && disclosure.role !== "dialog", JSON.stringify(disclosure));
+      check(`panel ${mode}: does not take the document's scrolling away`, disclosure.bodyOverflow === "visible", disclosure.bodyOverflow);
+      await page.screenshot({ path: resolve(OUT, `stress-panel-open-${mode}.png`) });
+      await stress.close();
     }
 
     writeFileSync(resolve(OUT, "matrix.json"), JSON.stringify({ width: report.cells }, null, 2), "utf8");

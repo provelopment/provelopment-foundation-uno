@@ -48,13 +48,7 @@ Two properties are worth stating because they are the ones a reader of the old t
 - **Composition is an architecture, rail state is a comfort.** Choosing `bar` or `sidebar` moves where the landmark sits; it never changes what it contains,
   because both compositions render the same planned list. Which composition is in force can be the visitor's only where the Site offered the choice.
 
-The measured behaviour of both is held by `scripts/verify-ux-responsive.mjs` (84 cells) and by `tests/unit/uno-rail-contract.test.tsx`.
-
-
-(`.uno-frame__body[data-nav="sidebar"]`), before `<main>` in reading order, vertical at every width;
-below 56rem the same landmark sits above the content and stays vertical. A `bar` keeps its
-navigation inside the header. Neither becomes the other at a breakpoint, and `data-layout` never
-changes `data-nav`.
+The measured behaviour of both is held by `scripts/verify-ux-responsive.mjs` (92 cells, including the two compositions at eighteen widths, four enlargements kept apart by mechanism, and the long-label, duplicate-label and panel-open stress cases) and by `tests/unit/uno-rail-contract.test.tsx`.
 
 The primary action is placed independently: a Site whose navigation already contains that Page
 still gets the action, because the operator asked for it, and the two controls are distinguishable
@@ -178,8 +172,15 @@ hides the panel. Locations are unaffected either way: their grant lives in the p
 ## Evidence
 
 `pnpm test:presentation` (`scripts/verify-f5-presentation.mjs`) drives a real production build over
-real HTTP and real Chromium: **229 assertions** covering the committed starter, the three preference
+real HTTP and real Chromium: **782 assertions** covering the committed starter, the five preference
 submissions and their refusals, a two-locale fixture with a sidebar, wide column, independent action,
 business information and a refused brand asset, recovery, the unlisted variant, four CSS widths in
 both colour schemes with keyboard, reduced motion and overflow, and byte-for-byte restoration of
 every fixture.
+
+`scripts/verify-reference-comparison.mjs` measures this product against the approved Foundation
+benchmark `fa59997` in the same browser: both compositions driven through each product's own control,
+expanded and collapsed, at 1280px and 390px, plus scrolling, reload persistence, resize continuity,
+the four enlargements and the undersized-target exceptions. It writes
+`reference-comparison.json`, `reference-comparison.txt` and 44 screenshots into
+`.temp/ux-evidence/reference/`, and it records both source identities in the artefact.
