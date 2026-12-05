@@ -1,0 +1,65 @@
+/**
+ * Foundation Uno — the one address that records a navigation composition choice (`UX-05`).
+ *
+ * WHAT THIS IS. `POST /uno-nav/<bar|sidebar>/<route-path>`: the destination of the composition control the shell offers **only** where the Site enabled visitor
+ * choice (`modeChooser: true`). It records the choice in one first-party cookie and answers `303` back to the Page it was given.
+ *
+ * WHAT IT CANNOT DO. It cannot publish, unpublish, reorder, add or retarget a destination: both compositions render the *same* authoritative resolved list from
+ * the same planner, so choosing one changes where that landmark sits and nothing about what it contains. A value this product does not implement, or a return
+ * path this authority does not serve, is refused rather than stored.
+ *
+ * A `POST`, for the same reason as every other preference: a `GET` that wrote state could be triggered by a prefetch or a crawl, and the composition would move
+ * because something followed a link the visitor never touched. `GET` answers `405`.
+ */
+import { NextResponse, type NextRequest } from 'next/server';
+
+import { UNO_APPROVED_404_HEADERS, UNO_APPROVED_404_HTML } from '../../../config/uno-not-found-response';
+import { resolveUnoServingRequest } from '../../../config/uno-serving';
+import { UNO_NAVIGATION_MODES, UNO_NAVIGATION_COOKIE } from '../../../core/efs/uno-presentation-shell';
+import { readUnoPreferenceIntent } from '../../../core/i18n/uno-preference-intent';
+
+/** One year, path-wide: a preference, not a session. */
+const MAX_AGE_SECONDS = 31_536_000;
+
+/** The approved refusal: the same neutral document every other refusal uses. */
+function refusal(): NextResponse {
+  return new NextResponse(UNO_APPROVED_404_HTML, { status: 404, headers: { ...UNO_APPROVED_404_HEADERS } });
+}
+
+/** A `GET` changes nothing: the address exists only to receive a submission. */
+export function GET(): NextResponse {
+  return new NextResponse(null, {
+    status: 405,
+    headers: {
+      allow: 'POST',
+      'cache-control': 'no-store',
+      'referrer-policy': 'same-origin',
+      'x-robots-tag': 'noindex, nofollow',
+    },
+  });
+}
+
+export async function POST(
+  request: NextRequest,
+  context: { params: Promise<{ target?: readonly string[] }> },
+): Promise<NextResponse> {
+  const { target } = await context.params;
+  const segments = target ?? [];
+  const [value, ...route] = segments;
+  if (value === undefined || !(UNO_NAVIGATION_MODES as readonly string[]).includes(value)) return refusal();
+
+  // The return path must be an address this authority already serves: a composition choice may never become a redirect to somewhere else.
+  const pathname = route.length === 0 ? '/' : `/${route.join('/')}`;
+  const decision = await resolveUnoServingRequest({ host: request.headers.get('host') ?? '', pathname });
+  if (decision.kind !== 'page') return refusal();
+
+  const response = new NextResponse(null, { status: 303, headers: { location: decision.page.identity.pathname } });
+
+  if (readUnoPreferenceIntent(request.headers) === 'deliberate') {
+    response.cookies.set({ name: UNO_NAVIGATION_COOKIE, value, path: '/', maxAge: MAX_AGE_SECONDS, sameSite: 'lax' });
+  }
+  response.headers.set('Cache-Control', 'no-store');
+  response.headers.set('Referrer-Policy', 'same-origin');
+  response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  return response;
+}

@@ -24,6 +24,7 @@ import {
   readUnoFooter,
   readUnoLayout,
   readUnoNavigationMode,
+  readUnoNavigationChooser,
   readUnoPageReference,
   readUnoTheme,
   UNO_SHELL_REFUSALS,
@@ -276,6 +277,7 @@ function readSite(value: unknown): UnoPresentationSite | UnoPresentationRefusal 
         "analytics",
         "seo",
         "mode",
+        "modeChooser",
         "primaryAction",
         "layout",
         "theme",
@@ -337,6 +339,9 @@ function readSite(value: unknown): UnoPresentationSite | UnoPresentationRefusal 
   if (isUnoShellRefusal(layout)) return "presentation:shell-invalid";
   const theme = readUnoTheme(value.theme);
   if (isUnoShellRefusal(theme)) return "presentation:shell-invalid";
+  // `UX-05`: the optional visitor composition choice. Absent keeps the authored composition fixed, so no existing declaration changes meaning.
+  const navigationChooser = readUnoNavigationChooser(value.modeChooser);
+  if (isUnoShellRefusal(navigationChooser)) return "presentation:shell-invalid";
   const branding = readUnoBranding(value.branding);
   if (isUnoShellRefusal(branding)) return "presentation:asset-invalid";
   const footer = readUnoFooter(value.footer);
@@ -352,6 +357,7 @@ function readSite(value: unknown): UnoPresentationSite | UnoPresentationRefusal 
     branding,
     footer,
     business,
+    navigationChooser,
   });
 
   return Object.freeze({ site, brand, navigation, analytics, seo, shell });

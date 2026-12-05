@@ -12,6 +12,10 @@
 export const GERMAN_DICTIONARY = {
   "a11y.skipToContent": "Zum Hauptinhalt springen",
   "nav.primary": "Hauptnavigation",
+  "nav.rail.label": "Navigation",
+  "nav.composition.label": "Navigationsstil",
+  "nav.composition.sidebar": "Seitenleiste",
+  "nav.composition.bar": "Menüleiste",
   "language.label": "Sprache",
   "language.name": "Deutsch",
   "language.current": "Aktuelle Sprache",

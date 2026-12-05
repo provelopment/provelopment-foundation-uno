@@ -90,6 +90,8 @@ export interface UnoSiteNavigationPlan {
   readonly mode: UnoNavigationMode | null;
   readonly layout: UnoLayout | null;
   readonly theme: UnoTheme | null;
+  /** Whether the Site lets the visitor choose between the two compositions (`UX-05`). `false` keeps the authored one fixed. */
+  readonly navigationChooser: boolean;
   /** The independent primary action, or `null` when undeclared, ineligible, or already one of the navigation entries. */
   readonly action: UnoSiteNavigationEntry | null;
   readonly footer: UnoSiteFooterPlan | null;
@@ -230,6 +232,7 @@ export function planUnoSiteNavigation(input: UnoSiteNavigationInput): UnoSiteNav
       mode: declared.shell.navigationMode,
       layout: declared.shell.layout,
       theme: declared.shell.theme,
+      navigationChooser: declared.shell.navigationChooser,
       action,
       footer: footerIsEmpty ? null : footer,
       business: declared.shell.business,

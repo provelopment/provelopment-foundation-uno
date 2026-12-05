@@ -71,6 +71,10 @@ export interface UnoSiteHeaderProps {
   readonly entries: readonly UnoSiteNavigationEntry[];
   readonly languages: readonly UnoSiteLanguageEntry[];
   readonly mode: "bar" | "sidebar" | null;
+  /** Whether this Site lets the visitor choose the other composition (`UX-05`). */
+  readonly modeChooser: boolean;
+  /** The one address that records a composition choice, or `null` when this Site offers no choice. */
+  readonly modeHrefOf: ((mode: "bar" | "sidebar") => string) | null;
   readonly preferredLocaleTag: string | null;
   readonly theme: UnoTheme | null;
   /** The one address that records a colour-scheme choice, or `null` when this Site fixed the scheme and offers no control. */
@@ -136,7 +140,7 @@ function ThemeControl({
   );
 }
 
-/** One navigation landmark: the same entries, whichever composition the Site authored. */
+/** One navigation landmark for the `bar` composition: the header row at wide widths, the persistent bottom bar below them. */
 export function UnoSiteNavigation({
   ariaLabel,
   copy,
@@ -146,8 +150,7 @@ export function UnoSiteNavigation({
   readonly ariaLabel?: string;
   readonly copy: UnoDictionary;
   readonly entries: readonly UnoSiteNavigationEntry[];
-  /** `bar` is a wrapping row inside the header; `sidebar` is its own landmark beside the content. */
-  readonly variant: "bar" | "sidebar";
+  readonly variant: "bar";
 }) {
   return (
     <nav aria-label={ariaLabel ?? copy["nav.primary"]} className="uno-nav" data-variant={variant}>
@@ -165,27 +168,156 @@ export function UnoSiteNavigation({
 }
 
 /**
- * The shell frame: header, an optional navigation region, the content column and the footer.
+ * The compact destination mark: the first two graphemes of the label the planner qualified (`UX-02`).
  *
- * `F5`: the composition is a layout decision the Site authored, and it survives every viewport width. A `sidebar` renders its navigation as a landmark
- * **beside** the content — below the header, in its own grid column where there is room for one, above the content where there is not — rather than as a
- * vertical list tucked inside the header, which was only ever a row that happened to be tall. A `bar` keeps its navigation inside the header. Neither
- * becomes the other at a breakpoint.
+ * WHY A MARK AT ALL. A compact rail has to be scannable without its labels, and the only honest source of a mark is the label the Site actually authored for this
+ * destination in this locale. Deriving one from a Page id, a route, a page type or a domain would be the product inventing an identity nobody authored, so there
+ * is no icon set, no inferred glyph and no remote artwork: the mark is the label's own opening letters, the full label stays in the accessible name.
+ */
+function markOf(label: string): string {
+  return Array.from(label.trim()).slice(0, 2).join("").toLocaleUpperCase();
+}
+
+/**
+ * The navigation rail: one persistent landmark, compact by default, expandable, with a transient labelled panel below the small band.
  *
- * The frame also carries the content width, which is a *separate* declaration: `narrow` and `wide` are reading widths, and a Site may pair either of them
- * with either navigation mode.
+ * THE RAIL IS PERMANENT. A `sidebar` Site keeps a rail at every width — never a disclosure that replaces it — so the destinations are always somewhere a visitor
+ * can reach without first finding a control. At small widths it is a compact strip beside the Page whose labelled panel opens *over* the Page without narrowing
+ * it; at tablet and desktop widths it is in flow, and collapsing it gives the reading column its space back.
+ *
+ * TWO CONTROLS, NEVER BOTH. Below the small band the panel is a native `<details>`: it needs no script, it exposes its own name and expanded state, and because it
+ * is document state and nothing is written, following a destination out of it closes it with no route-derived reopening. At and above the band the persistent
+ * preference governs, submitted by the one form at the foot of the rail, so a destination the visitor picks leaves the rail as they left it.
+ *
+ * WHAT IT NEVER DOES. It resolves nothing: every link came from the planner, over accepted public Pages of this Site in this locale.
+ */
+export function UnoSiteRail({
+  ariaLabel,
+  copy,
+  entries,
+  railHrefOf,
+  state,
+}: {
+  readonly ariaLabel?: string;
+  readonly copy: UnoDictionary;
+  readonly entries: readonly UnoSiteNavigationEntry[];
+  /** The one address that records the next rail presentation, or `null` when this Site offers no rail at all. */
+  readonly railHrefOf: ((state: "compact" | "expanded") => string) | null;
+  readonly state: "compact" | "expanded";
+}) {
+  const current = entries.find((entry) => entry.current) ?? entries[0];
+  return (
+    <nav aria-label={ariaLabel ?? copy["nav.primary"]} className="uno-rail" data-state={state}>
+      {/* Below the small band: a transient labelled panel. Native disclosure, so it is operable by keyboard, announces its own expanded state, and closes
+          when the document it belongs to is replaced — no storage, no script, no reopening from a route. */}
+      <details className="uno-rail__disclosure">
+        <summary className="uno-rail__summary">
+          <span aria-hidden="true" className="uno-rail__summary-mark">
+            {current === undefined ? "" : markOf(current.label)}
+          </span>
+          <span className="uno-rail__summary-text">{copy["nav.rail.label"]}</span>
+        </summary>
+        <ul className="uno-rail__panel">
+          {entries.map((entry) => (
+            <li key={entry.pageId}>
+              {/* The same destinations as the rail below it: one resolved list, presented twice, and only ever one of them focusable. */}
+              <a aria-current={entry.current ? "page" : undefined} aria-label={entry.label} href={entry.href}>
+                <span aria-hidden="true" className="uno-nav__mark">
+                  {markOf(entry.label)}
+                </span>
+                <span className="uno-rail__panel-label">{entry.label}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </details>
+      {/* The rail itself. The label is always in the document: compact hides it visually, never from assistive technology. */}
+      <ul className="uno-rail__list" id="uno-rail-list">
+        {entries.map((entry) => (
+          <li key={entry.pageId}>
+            {/* The authored label is the accessible name in both states; the compact rail shows its mark, and the label span is only
+                rendered where there is room for it, so no reader is ever announced an abbreviation. */}
+            <a aria-current={entry.current ? "page" : undefined} aria-label={entry.label} href={entry.href}>
+              <span aria-hidden="true" className="uno-nav__mark">
+                {markOf(entry.label)}
+              </span>
+              <span className="uno-nav__label">{entry.label}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      {railHrefOf === null ? null : (
+        <form action={railHrefOf(state === "expanded" ? "compact" : "expanded")} className="uno-rail__toggle" method="post" rel="nofollow">
+          <button aria-controls="uno-rail-list" aria-expanded={state === "expanded"} className="uno-rail__toggle-button" type="submit">
+            <span aria-hidden="true" className="uno-rail__toggle-glyph">
+              {state === "expanded" ? "«" : "»"}
+            </span>
+            <span className="uno-rail__toggle-text">{copy["nav.rail.label"]}</span>
+          </button>
+        </form>
+      )}
+    </nav>
+  );
+}
+
+/** One composition choice: two submissions, the active one marked, offered only where the Site enabled it (`UX-05`). */
+function CompositionControl({
+  copy,
+  mode,
+  modeHrefOf,
+}: {
+  readonly copy: UnoDictionary;
+  readonly mode: "bar" | "sidebar";
+  readonly modeHrefOf: (mode: "bar" | "sidebar") => string;
+}) {
+  const options: readonly { readonly value: "bar" | "sidebar"; readonly label: string }[] = [
+    { value: "sidebar", label: copy["nav.composition.sidebar"] },
+    { value: "bar", label: copy["nav.composition.bar"] },
+  ];
+  return (
+    <nav aria-label={copy["nav.composition.label"]} className="uno-mode">
+      <ul className="uno-mode__list">
+        {options.map((option) => (
+          <li key={option.value}>
+            {/* A composition is a preference, so it is submitted: a link a prefetcher could follow must never move the navigation. */}
+            <form action={modeHrefOf(option.value)} className="uno-mode__form" method="post" rel="nofollow">
+              <button aria-current={mode === option.value ? "true" : undefined} className="uno-mode__link" type="submit">
+                {option.label}
+              </button>
+            </form>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+/**
+ * The frame: the shell column that carries the Site's declarations and hands them to the stylesheet.
+ *
+ * `data-nav` is the composition the **Site** authored; `data-nav-switch` says whether this Site lets a visitor choose another one. The visitor's own choice
+ * arrives on `<html>` (`data-nav-choice`), so a Page's markup is identical for every visitor and the stylesheet alone decides which composition is on screen —
+ * exactly as it already decides between a narrow and a wide reading column. The content width stays a separate declaration: `narrow` and `wide` are reading
+ * widths, and a Site may pair either of them with either composition.
  */
 export function UnoSiteFrame({
   children,
   layout,
   mode,
+  modeChooser,
 }: {
   readonly children: ReactNode;
   readonly layout: UnoLayout | null;
   readonly mode: "bar" | "sidebar" | null;
+  readonly modeChooser: boolean;
 }) {
   return (
-    <div className="uno-frame" data-layout={layout ?? "narrow"} data-nav={mode ?? "bar"}>
+    <div
+      className="uno-frame"
+      data-layout={layout ?? "narrow"}
+      data-nav={mode ?? "bar"}
+      data-nav-switch={modeChooser ? "on" : undefined}
+    >
       {children}
     </div>
   );
@@ -204,6 +336,8 @@ export function UnoSiteHeader({
   entries,
   languages,
   mode,
+  modeChooser,
+  modeHrefOf,
   preferredLocaleTag,
   theme,
   themeHrefOf,
@@ -212,7 +346,8 @@ export function UnoSiteHeader({
     <header className="uno-header" data-nav={mode ?? "bar"} data-theme={theme ?? undefined}>
       <div className="uno-shell uno-header__row">
         {brand === null ? null : <Brand brand={brand} mark={brandMark} />}
-        {/* In `bar` mode the navigation belongs to the header row; in `sidebar` mode the frame renders it as its own region. */}
+        {/* The `bar` composition is one landmark at every width: a row here at wide widths, and — by the stylesheet alone — a persistent bottom bar
+            below them. It is absent entirely while the `rail` composition is the active one, so the document never carries two navigation landmarks. */}
         {mode === "sidebar" ? null : <UnoSiteNavigation ariaLabel={ariaLabel} copy={copy} entries={entries} variant="bar" />}
         <div className="uno-header__controls">
           {action === null ? null : (
@@ -220,6 +355,9 @@ export function UnoSiteHeader({
               {action.label}
             </a>
           )}
+          {modeChooser && modeHrefOf !== null ? (
+            <CompositionControl copy={copy} mode={mode ?? "bar"} modeHrefOf={modeHrefOf} />
+          ) : null}
           {themeHrefOf === null ? null : <ThemeControl copy={copy} currentTheme={currentTheme} themeHrefOf={themeHrefOf} />}
           <UnoLanguageSelector
             choiceHrefOf={choiceHrefOf}

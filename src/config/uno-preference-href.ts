@@ -10,7 +10,7 @@
  * be refused *there*, by the same code that refuses every other unprovable address.
  */
 export function unoPreferenceHref(
-  prefix: "uno-theme" | "uno-layout",
+  prefix: "uno-theme" | "uno-layout" | "uno-rail" | "uno-nav",
   value: string,
   servedPathname: string,
 ): string {

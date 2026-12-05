@@ -5,6 +5,7 @@
       "site": { "facetId": "foundation", "siteId": "main" },
       "brand": { "name": "Foundation Uno", "homePage": "home" },
       "mode": "bar",
+      "modeChooser": true,
       "layout": "narrow",
       "theme": "auto",
       "branding": {

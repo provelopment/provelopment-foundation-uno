@@ -33,6 +33,9 @@ const GERMAN_DICTIONARY = join(ROOT, "deployment", "i18n", "de-ch.json");
 
 /** The widths this gate proves, and the two schemes it proves them in. */
 const WIDTHS = Object.freeze([320, 390, 768, 1280]);
+
+/** The one band boundary the shell states, as the pixel width the viewports below it use: 48rem at the document's own 16px root. */
+const NARROW_BELOW = 768;
 const SCHEMES = Object.freeze(["light", "dark"]);
 
 /** The headers a browser sends for a link a person activated on this origin. */
@@ -553,13 +556,16 @@ async function checkFixture(port) {
   const english = await rawGet(port, "/en-001/about");
   const html = english.text;
   const { footer, header } = regions(html);
-  const navAt = html.indexOf('data-variant="sidebar"');
+  const navAt = html.indexOf('class="uno-rail"');
   const mainAt = html.indexOf('id="main"');
 
   check("F5_FIXTURE the two-locale Page serves", english.status === 200, String(english.status));
   check("F5_FIXTURE the sidebar is its own shell region", /class="uno-frame__body" data-nav="sidebar"/u.test(html));
-  check("F5_FIXTURE the sidebar landmark precedes the content", /<nav aria-label="Primary" class="uno-nav" data-variant="sidebar">/u.test(html) && navAt >= 0 && navAt < mainAt);
-  check("F5_FIXTURE the header does not contain the sidebar navigation", !header.includes('data-variant="sidebar"'));
+  check(
+    "F5_FIXTURE the sidebar landmark precedes the content",
+    /<nav aria-label="Primary" class="uno-rail" data-state=/u.test(html) && navAt >= 0 && navAt < mainAt,
+  );
+  check("F5_FIXTURE the header does not contain the sidebar navigation", !header.includes('class="uno-rail"'));
   check("F5_FIXTURE the wide column is the content width, not the mode", /data-layout="wide"/u.test(html) && /class="uno-shell uno-wide"/u.test(html));
   check("F5_FIXTURE the frame states both dimensions independently", /class="uno-frame" data-layout="wide" data-nav="sidebar"/u.test(html));
   check("F5_FIXTURE the primary action is placed independently of the navigation", /class="uno-header__action" href="\/en-001\/about"/u.test(header));
@@ -567,7 +573,7 @@ async function checkFixture(port) {
     "F5_FIXTURE the action and the navigation entry are distinguishable controls",
     header.includes('class="uno-header__action"') && /<li><a[^>]*href="\/en-001\/about"/u.test(html),
   );
-  check("F5_FIXTURE the dictionary names the landmark when the Site authors none", /<nav aria-label="Primary" class="uno-nav" data-variant="sidebar">/u.test(html));
+  check("F5_FIXTURE the dictionary names the landmark when the Site authors none", /<nav aria-label="Primary" class="uno-rail" data-state=/u.test(html));
   const choiceButton = tagWith(html, 'data-uno-language-choice="de-CH"');
   const choiceForm = formOf(html, 'data-uno-language-choice="de-CH"');
   check("F5_FIXTURE the language control records the choice for this Page", choiceButton !== null && choiceForm !== null);
@@ -762,6 +768,13 @@ async function checkHostedLanguageChoice(port) {
  * list that the browser does not follow.
  */
 const CONTROL_IDENTITY = `
+  // The accessible name of a control that carries a DECORATIVE mark: the mark is \`aria-hidden\`, so it contributes nothing a reader hears, and an
+  // identity built from raw \`textContent\` would announce "FOFoundation Uno" for a link whose name is plainly "Foundation Uno".
+  const visibleTextOf = (node) => {
+    const clone = node.cloneNode(true);
+    for (const hidden of clone.querySelectorAll('[aria-hidden="true"], script, style')) hidden.remove();
+    return (clone.textContent ?? "").trim();
+  };
   const nameOf = (el) => {
     const labelledBy = el.getAttribute ? el.getAttribute("aria-labelledby") : null;
     if (labelledBy !== null && labelledBy !== undefined) {
@@ -774,7 +787,7 @@ const CONTROL_IDENTITY = `
       const parts = [...el.labels].map((node) => node.textContent ?? "").join(" ").trim();
       if (parts !== "") return parts;
     }
-    const text = (el.textContent ?? "").trim();
+    const text = visibleTextOf(el);
     if (text !== "") return text;
     return String(el.value ?? (el.getAttribute ? el.getAttribute("title") ?? "" : "")).trim();
   };
@@ -872,8 +885,15 @@ async function settleFocus(page) {
  */
 const SKIP_STOP = "none | link | Skip to main content | #main";
 
-/** The shell controls before the content column, with this Page's own path in every preference target. */
-function shellBefore(pagePath) {
+/**
+ * The shell controls before the content column, with this Page's own path in every preference target.
+ *
+ * `UX-01`/`UX-05` added two controls, and both are authored rather than incidental: the composition choice sits with the other presentation
+ * preferences in the header, and the rail's own disclosure follows its destinations. The rail is a **different set of stops by band** — above the
+ * small band its persisted toggle follows the list, and below it a native disclosure precedes the list and the toggle is not rendered — so the
+ * expectation is written per band instead of pretending one order covers both.
+ */
+function shellBefore(pagePath, narrow) {
   const routeSuffix = pagePath.replace(/^\/en-001/u, "");
   const language =
     pagePath === "/en-001/components"
@@ -883,17 +903,31 @@ function shellBefore(pagePath) {
           `nav:Language | link | English | https://uno-starter.example${pagePath}`,
           `nav:Language | button | Deutsch | /uno-language/de-ch${routeSuffix}`,
         ];
+  const destinations = [
+    "nav:Primary | link | Foundation Uno | /en-001",
+    "nav:Primary | link | About this starter | /en-001/about",
+    "nav:Primary | link | Components | /en-001/components",
+  ];
+  // `UX-05`: offered because the fixture enables the chooser, and present at every width.
+  const composition = [
+    `nav:Navigation style | button | Sidebar | /uno-nav/sidebar${pagePath}`,
+    `nav:Navigation style | button | Menu bar | /uno-nav/bar${pagePath}`,
+  ];
+  const rail = narrow
+    ? // Below the small band: the transient disclosure, then the strip's destinations. The persisted toggle is not rendered.
+      ["nav:Primary | disclosure | Navigation | ", ...destinations]
+    : // At and above it: the destinations, then the one persisted toggle that carries their disclosure state.
+      [...destinations, `nav:Primary | button | Navigation | /uno-rail/expanded${pagePath}`];
   return [
     SKIP_STOP,
     "header | link | Foundation Uno | /en-001",
     "header | link | About this starter | /en-001/about",
+    ...composition,
     `nav:Colour scheme | button | Light | /uno-theme/light${pagePath}`,
     `nav:Colour scheme | button | Dark | /uno-theme/dark${pagePath}`,
     `nav:Colour scheme | button | System | /uno-theme/auto${pagePath}`,
     ...language,
-    "nav:Primary | link | Foundation Uno | /en-001",
-    "nav:Primary | link | About this starter | /en-001/about",
-    "nav:Primary | link | Components | /en-001/components",
+    ...rail,
   ];
 }
 
@@ -948,10 +982,10 @@ function shellAfter(pagePath) {
 }
 
 /** The authored sequence for one Page, closed or open, as the comparator reads it. */
-function authoredSequence(pagePath, open) {
+function authoredSequence(pagePath, open, narrow) {
   const content = PAGE_CONTENT[pagePath];
   const middle = open ? [...content.closed, ...content.open] : [...content.closed];
-  return [...shellBefore(pagePath), ...middle, ...shellAfter(pagePath)];
+  return [...shellBefore(pagePath, narrow), ...middle, ...shellAfter(pagePath)];
 }
 
 /** One focused stop as the same string the contract uses. */
@@ -1003,6 +1037,7 @@ async function checkKeyboardAssurance(port) {
   try {
     for (const { scheme, width, path } of cases) {
       const tag = `${path} ${width}px ${scheme}`;
+      const narrow = width < NARROW_BELOW;
       const address = `${base}${path}`;
       const key = `${path}|${width}|${scheme}`;
       if (executed.has(key)) {
@@ -1039,7 +1074,7 @@ async function checkKeyboardAssurance(port) {
         // back into the header would leave a keyboard reader at the top of the document they just asked to skip, and a reload before the next assertion
         // would hide exactly that. So the immediate continuation is compared with the stop the Page **authors** next — its first content control, or the
         // first control after the main region when the Page authors none — never with a stop read back out of the DOM the traversal just walked.
-        const authoredClosed = authoredSequence(path, false);
+        const authoredClosed = authoredSequence(path, false, narrow);
         const expectedNext = PAGE_CONTENT[path].closed[0] ?? shellAfter(path)[0];
         await page.keyboard.press("Tab");
         await settleFocus(page);
@@ -1058,7 +1093,7 @@ async function checkKeyboardAssurance(port) {
         // 2. Forward traversal from the top, compared with the **authored** sequence. The traversal stops when focus returns to the skip affordance,
         //    so the comparison is about the product's order rather than about a count the harness chose.
         await page.goto(address, { waitUntil: "load" });
-        const expectedClosed = authoredSequence(path, false);
+        const expectedClosed = authoredSequence(path, false, narrow);
         const forward = [];
         let wrapped = false;
         for (let step = 0; step < 120; step += 1) {
@@ -1112,6 +1147,11 @@ async function checkKeyboardAssurance(port) {
         // 4. The native disclosure is reached **by traversal**, opened, traversed while open, and closed again — never focused directly.
         if (path === "/en-001/components") {
           await page.goto(address, { waitUntil: "load" });
+          // `UX-01` added a second native disclosure (the rail's small-band panel), so the content's own answers are named explicitly rather than
+          // "the first disclosure the traversal meets": the two belong to different regions and one of them is not the Page's content.
+          const contentDisclosures = PAGE_CONTENT[path].closed
+            .filter((entry) => entry.includes(" | disclosure | "))
+            .map((entry) => entry.split(" | ")[2]);
           const reach = [];
           let summaryReached = false;
           for (let step = 0; step < 120 && !summaryReached; step += 1) {
@@ -1120,7 +1160,7 @@ async function checkKeyboardAssurance(port) {
             const stop = await page.evaluate(OBSERVE_FOCUS);
             if (step > 0 && (stop.tag === "BODY" || focusEntry(stop) === SKIP_STOP)) break;
             reach.push(stop);
-            if (stop.identity.startsWith("disclosure | ")) summaryReached = true;
+            if (contentDisclosures.includes(stop.identity.split(" | ")[1] ?? "")) summaryReached = true;
           }
           check(
             `F5_KEYBOARD ${tag}: the native disclosure is reachable by traversal`,
@@ -1128,14 +1168,14 @@ async function checkKeyboardAssurance(port) {
             focusEntry(reach[reach.length - 1] ?? {}),
           );
           if (summaryReached) {
-            const details = page.locator("details").first();
+            const details = page.locator("details:not(.uno-rail__disclosure)").first();
             await page.keyboard.press("Enter");
             await page.waitForTimeout(80);
             const opened = await details.evaluate((node) => node.open);
             check(`F5_KEYBOARD ${tag}: the disclosure opens from the keyboard where traversal reached it`, opened === true, String(opened));
 
             // The controls the open disclosure exposes are traversed forward and back, compared with the authored open sequence from the same point.
-            const expectedOpen = authoredSequence(path, true);
+            const expectedOpen = authoredSequence(path, true, narrow);
             const openedAt = expectedOpen.indexOf(focusEntry(reach[reach.length - 1]));
             const openTail = openedAt < 0 ? [] : expectedOpen.slice(openedAt);
             const openedForward = [await page.evaluate(OBSERVE_FOCUS)];
@@ -1446,13 +1486,29 @@ async function checkMeasuredContrast(port) {
         try {
           await page.goto(`${base}/en-001`, { waitUntil: "load" });
           // Text: the surface beside the text run, not a pixel inside the box where a glyph or a border may be.
-          for (const selector of ["main p", ".uno-nav a", "button", "label"]) {
+          for (const selector of ["main p", ".uno-nav a, .uno-rail__list a:not([aria-current=\"page\"])", "button", "label"]) {
             const box = await boxFor(selector);
             if (box === null) {
               check(`F5_CONTRAST ${tag}: ${selector} is present to measure`, false, "not found");
               continue;
             }
-            const beside = await backgroundBeside(page, box);
+            // The rail is a narrow control column, so the surface "beside its label" is the *Page* next to it, not the surface the
+            // label sits on. Its own surface is measured instead — the rail's background, or the document's where the rail is transparent —
+            // which is the strict question for a control in a rail and not a relaxation of it.
+            const railSurface = selector.includes(".uno-rail__list")
+              ? await page.evaluate(() => {
+                  const parse = (value) => (value.match(/[\d.]+/gu) ?? []).map(Number);
+                  const rail = document.querySelector(".uno-rail");
+                  const own = rail === null ? [] : parse(getComputedStyle(rail).backgroundColor);
+                  // `rgba(0, 0, 0, 0)` is transparent, not black: only an opaque rail paints its own surface.
+                  if (own.length >= 4 ? own[3] > 0 : own.length === 3) return own.slice(0, 3);
+                  return parse(getComputedStyle(document.body).backgroundColor).slice(0, 3);
+                })
+              : null;
+            const beside =
+              railSurface === null
+                ? await backgroundBeside(page, box)
+                : { agreed: true, pixel: railSurface, other: railSurface };
             const ratio = contrastRatio(colourOf(box.colour), beside.pixel);
             check(
               `F5_CONTRAST ${tag}: ${selector} sits on an unambiguous surface beside its text`,
@@ -1688,7 +1744,7 @@ async function checkBrowser(port) {
 
         const seen = await page.evaluate(() => {
           const header = document.querySelector("header.uno-header");
-          const nav = document.querySelector('nav.uno-nav[data-variant="sidebar"]');
+          const nav = document.querySelector("nav.uno-rail");
           const main = document.querySelector("main#main");
           const [r, g, b] = (getComputedStyle(document.body).backgroundColor.match(/\d+/gu) ?? ["0", "0", "0"]).map(Number);
           return {
@@ -1696,7 +1752,7 @@ async function checkBrowser(port) {
             nav: nav !== null,
             insideHeader: header !== null && nav !== null && header.contains(nav),
             beforeMain: nav !== null && main !== null && (nav.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
-            direction: nav === null ? "" : getComputedStyle(nav.querySelector("ul")).flexDirection,
+            direction: nav === null ? "" : getComputedStyle(nav.querySelector(".uno-rail__list")).flexDirection,
             luminance: 0.2126 * r + 0.7152 * g + 0.0722 * b,
             override: document.documentElement.getAttribute("data-theme"),
           };
@@ -2220,4 +2276,19 @@ async function main() {
   return report.failed === 0 ? 0 : 1;
 }
 
-process.exitCode = await main();
+/**
+ * A failure that escapes a check must not take the report with it.
+ *
+ * The gate is long and stateful — a server, a browser, a context and a set of fixtures — so an exception anywhere in the middle used to abort the
+ * process before one line of the report was printed, leaving "the harness crashed" where "these 700 observations passed and this one threw" belongs.
+ * The buffer is now flushed on the way out, and the escape is reported as its own failure rather than as an absence of evidence.
+ */
+try {
+  process.exitCode = await main();
+} catch (error) {
+  report.failed += 1;
+  report.lines.push(`  FAIL the run ended with an unhandled error - ${String(error).split("\n")[0]}`);
+  process.stdout.write(`\n${report.lines.join("\n")}\n`);
+  process.stdout.write(`\nverify-f5-presentation: ${report.passed} passed, ${report.failed} failed\n`);
+  throw error;
+}

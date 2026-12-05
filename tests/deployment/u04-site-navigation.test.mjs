@@ -35,16 +35,38 @@ const REQUIRED = Object.freeze([
   ["src/config/uno-serving.ts", 'return { status: "absent", reason: "navigation:configuration-invalid" };'],
   ["src/config/uno-serving.ts", "const presentation = readPresentation(authority.root);"],
   ["src/app/(site)/[...segments]/page.tsx", "planUnoServingNavigation({"],
-  // `F5`: the landmarks moved into the shell component, which is still a server component — the skip affordance, the one `<main>` and the two
-  // navigation landmarks are document markup, not a script.
+  // `F5`/`UX-01`: the landmarks are document markup, not a script — the `bar` composition's row, and the rail's own landmark.
   [
     "src/components/uno-site-shell.tsx",
     '<nav aria-label={ariaLabel ?? copy["nav.primary"]} className="uno-nav" data-variant={variant}>',
   ],
-  // `F5`: the sidebar is a real shell region, so the frame is the thing that decides where the landmark lives.
+  ["src/components/uno-site-shell.tsx", 'className="uno-rail" data-state={state}'],
+  // `UX-01`/`UX-03`: below the small band the labelled panel is a native disclosure — no script, no stored state, so a destination
+  // the visitor follows out of it closes it, and no route can reopen it.
+  ["src/components/uno-site-shell.tsx", '<details className="uno-rail__disclosure">'],
+  ["src/components/uno-site-shell.tsx", '<summary className="uno-rail__summary">'],
+  // `UX-02`: the compact mark is decorative and the authored label stays the accessible name.
+  ["src/components/uno-site-shell.tsx", 'aria-hidden="true" className="uno-nav__mark"'],
+  // `UX-01`: the persisted disclosure is a submission, and it names the list it controls.
+  ["src/components/uno-site-shell.tsx", 'aria-controls="uno-rail-list"'],
+  ["src/components/uno-site-shell.tsx", 'aria-expanded={state === "expanded"}'],
+  // The composition the document is rendered in, and the choice the Site allowed, are stated on the frame.
   ["src/components/uno-site-shell.tsx", 'data-nav={mode ?? "bar"}'],
+  ["src/components/uno-site-shell.tsx", 'data-nav-switch={modeChooser ? "on" : undefined}'],
   ["src/app/(site)/[...segments]/page.tsx", '<div className="uno-frame__body" data-nav="sidebar">'],
   ["src/components/uno-site-shell.tsx", 'aria-current={entry.current ? "page" : undefined}'],
+  // `UX-05`: the composition control is two submissions, present only where the Site enabled the choice.
+  ["src/components/uno-site-shell.tsx", 'aria-label={copy["nav.composition.label"]} className="uno-mode"'],
+  ["src/app/(site)/[...segments]/page.tsx", 'modeHrefOf={modeChooser ? modeHrefOf : null}'],
+  // `UX-03`/`UX-05`: one authority per preference, read at the document edge, written only by its own POST route.
+  ["src/app/(site)/[...segments]/page.tsx", "(await cookies()).get(UNO_RAIL_COOKIE)?.value"],
+  ["src/app/(site)/[...segments]/page.tsx", "(await cookies()).get(UNO_NAVIGATION_COOKIE)?.value"],
+  ["src/app/uno-rail/[...target]/route.ts", "export function GET(): NextResponse {"],
+  ["src/app/uno-rail/[...target]/route.ts", "allow: 'POST',"],
+  ["src/app/uno-rail/[...target]/route.ts", "readUnoPreferenceIntent(request.headers) === 'deliberate'"],
+  ["src/app/uno-nav/[...target]/route.ts", "export function GET(): NextResponse {"],
+  ["src/app/uno-nav/[...target]/route.ts", "(UNO_NAVIGATION_MODES as readonly string[]).includes(value)"],
+  ["src/app/uno-nav/[...target]/route.ts", "readUnoPreferenceIntent(request.headers) === 'deliberate'"],
   // `F4`: an authored label wins; with none, the served locale's dictionary names the landmark, so the shell never hardcodes English.
   ["src/app/(site)/[...segments]/page.tsx", "ariaLabel={navigation.plan.ariaLabel}"],
   // `F5`: the page hands the planner's own entries to the shell rather than re-deriving a destination.
@@ -121,6 +143,7 @@ describe("the committed navigation configuration is the one the manifest describ
       "footer",
       "layout",
       "mode",
+      "modeChooser",
       "navigation",
       "seo",
       "site",

@@ -25,6 +25,49 @@ export type UnoNavigationMode = (typeof UNO_NAVIGATION_MODES)[number];
 export const UNO_LAYOUTS = Object.freeze(["narrow", "wide"] as const);
 export type UnoLayout = (typeof UNO_LAYOUTS)[number];
 
+/**
+ * The two presentations of the navigation rail (`UX-01`).
+ *
+ * `compact` is the canonical state: the rail is present at every width but shows only the destination mark, so the reading column keeps the space. `expanded`
+ * shows the authored label beside the mark. This is a **presentation preference the visitor owns** — it is never a second navigation mode, never changes which
+ * destinations exist, and never reaches a Page: the shell reads it, and the document's own markup is identical either way.
+ */
+export const UNO_RAIL_STATES = Object.freeze(["compact", "expanded"] as const);
+export type UnoRailState = (typeof UNO_RAIL_STATES)[number];
+
+/** Whether a value is one of the two rail presentations (never a free-form name). */
+export function isUnoRailState(value: unknown): value is UnoRailState {
+  return typeof value === "string" && (UNO_RAIL_STATES as readonly string[]).includes(value);
+}
+
+/** Whether a value is a navigation composition this product implements. */
+export function isUnoNavigationMode(value: unknown): value is UnoNavigationMode {
+  return typeof value === "string" && (UNO_NAVIGATION_MODES as readonly string[]).includes(value);
+}
+
+/**
+ * The two first-party cookies the shell reads for presentation (`UX-01`, `UX-03`, `UX-05`).
+ *
+ * ONE NAME, ONE READER PER PREFERENCE. These are declared here — beside the vocabulary they hold — so the address that writes a cookie and the shell that reads
+ * it cannot drift into two spellings. Neither is ever read by a Page's own content: the composition and the rail state are shell presentation, so a Page's
+ * title, body, canonical, metadata and structured data are the same document for every visitor.
+ */
+export const UNO_RAIL_COOKIE = "uno-rail";
+export const UNO_NAVIGATION_COOKIE = "uno-nav";
+
+/**
+ * The optional visitor navigation-composition choice (`UX-05`).
+ *
+ * Absent means **disabled**, which is the compatibility case: an existing declaration keeps exactly the composition it authored, and nothing offers the visitor a
+ * way to change it. `true` lets the visitor pick between the same `bar` and `sidebar` compositions the platform already renders; the authored `mode` stays the
+ * default for a visitor who has expressed no choice. There is deliberately no third value and no "auto" mode: a composition is a decision, not a hint.
+ */
+export function readUnoNavigationChooser(value: unknown): boolean | UnoShellRefusal {
+  if (value === undefined) return false;
+  if (typeof value !== "boolean") return "presentation:shell-invalid";
+  return value;
+}
+
 /** The colour schemes. `auto` follows the visitor's own preference and offers a control; a fixed scheme offers none. */
 export const UNO_THEMES = Object.freeze(["light", "dark", "auto"] as const);
 export type UnoTheme = (typeof UNO_THEMES)[number];
@@ -134,6 +177,11 @@ export interface UnoShellDeclaration {
   readonly branding: UnoBranding | null;
   readonly footer: UnoFooter | null;
   readonly business: UnoBusiness | null;
+  /**
+   * Whether the visitor may choose between the two compositions (`UX-05`). `false` — the compatibility default — keeps the authored composition fixed, which is
+   * what every declaration written before this field existed asked for.
+   */
+  readonly navigationChooser: boolean;
 }
 
 

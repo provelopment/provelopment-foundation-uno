@@ -30,6 +30,11 @@
 export const UNO_DICTIONARY_CATALOGUE = Object.freeze({
   "a11y.skipToContent": Object.freeze([]),
   "nav.primary": Object.freeze([]),
+  /** The rail's own disclosure and the composition choice (`UX-01`, `UX-05`): interface words, never authored labels. */
+  "nav.rail.label": Object.freeze([]),
+  "nav.composition.label": Object.freeze([]),
+  "nav.composition.sidebar": Object.freeze([]),
+  "nav.composition.bar": Object.freeze([]),
   "language.label": Object.freeze([]),
   "language.name": Object.freeze([]),
   "language.current": Object.freeze([]),
@@ -294,6 +299,10 @@ export const UNO_DICTIONARY_REFERENCE_LOCALE = "en-001";
 export const UNO_DICTIONARY_REFERENCE: UnoDictionary = Object.freeze({
   "a11y.skipToContent": "Skip to main content",
   "nav.primary": "Primary",
+  "nav.rail.label": "Navigation",
+  "nav.composition.label": "Navigation style",
+  "nav.composition.sidebar": "Sidebar",
+  "nav.composition.bar": "Menu bar",
   "language.label": "Language",
   "language.name": "English",
   "language.current": "Current language",

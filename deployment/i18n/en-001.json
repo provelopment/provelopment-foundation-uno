@@ -1,6 +1,10 @@
 {
   "a11y.skipToContent": "Skip to main content",
   "nav.primary": "Primary",
+  "nav.rail.label": "Navigation",
+  "nav.composition.label": "Navigation style",
+  "nav.composition.sidebar": "Sidebar",
+  "nav.composition.bar": "Menu bar",
   "language.label": "Language",
   "language.name": "English",
   "language.current": "Current language",

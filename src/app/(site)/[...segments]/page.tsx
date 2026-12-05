@@ -32,10 +32,11 @@ import { unoPreferenceHref } from "../../../config/uno-preference-href";
 import { readUnoServingDictionary } from "../../../config/uno-dictionaries";
 import { planUnoLanguageOptions } from "../../../application/plan-uno-language-options";
 import { resolveUnoLanguagePreference } from "../../../core/i18n/uno-language-preference";
-import { UnoSiteFooter, UnoSiteFrame, UnoSiteHeader, UnoSiteMain, UnoSiteNavigation } from "../../../components/uno-site-shell";
+import { UnoSiteFooter, UnoSiteFrame, UnoSiteHeader, UnoSiteMain, UnoSiteRail } from "../../../components/uno-site-shell";
+import { UNO_NAVIGATION_COOKIE, UNO_RAIL_COOKIE } from "../../../core/efs/uno-presentation-shell";
 import { readUnoServingBrandMark, readUnoServingContactLinks } from "../../../config/uno-shell-facts";
 import { readUnoServingPublicLocations } from "../../../config/uno-public-locations";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import {
   planUnoServingDiscovery,
   planUnoServingNavigation,
@@ -333,6 +334,21 @@ async function renderPage(
       {body}
     </UnoSiteMain>
   );
+  // `UX-01`/`UX-03`/`UX-05`: the shell's own presentation, read at the document edge beside the scheme and the width. The Site's authored composition is the
+  // default; a visitor's recorded choice replaces it only where the Site enabled the chooser, and the rail's state is likewise the visitor's own. Nothing here
+  // reaches the Page's content, canonical, metadata or structured data: those are already built, from the accepted Page alone.
+  const modeChooser = navigation.status === 'planned' && navigation.plan.navigationChooser;
+  const storedMode = (await cookies()).get(UNO_NAVIGATION_COOKIE)?.value;
+  const mode: 'bar' | 'sidebar' =
+    modeChooser && (storedMode === 'bar' || storedMode === 'sidebar')
+      ? storedMode
+      : navigation.status === 'planned' && navigation.plan.mode !== null
+        ? navigation.plan.mode
+        : 'bar';
+  const storedRail = (await cookies()).get(UNO_RAIL_COOKIE)?.value;
+  const railState = storedRail === 'expanded' ? 'expanded' : 'compact';
+  const railHrefOf = (state: 'compact' | 'expanded') => unoPreferenceHref('uno-rail', state, page.identity.pathname);
+  const modeHrefOf = (choice: 'bar' | 'sidebar') => unoPreferenceHref('uno-nav', choice, page.identity.pathname);
 
   return (
     <>
@@ -342,11 +358,12 @@ async function renderPage(
       <a className="uno-skip-link" href="#main">
         {copy["a11y.skipToContent"]}
       </a>
-      {/* `F5`: the composed shell. The frame carries the authored composition, so a `sidebar` renders its navigation as a landmark beside the content
-          and a `bar` keeps it in the header — the same document structure at every viewport, with only its placement adapting. */}
+      {/* `F5`/`UX-04`: the composed shell. The frame carries the active composition — the Site's own, unless a visitor recorded another where the Site
+          allowed it — and the content column is the same at every width. */}
       <UnoSiteFrame
         layout={navigation.status === 'planned' ? navigation.plan.layout : null}
-        mode={navigation.status === 'planned' ? navigation.plan.mode : null}
+        mode={mode}
+        modeChooser={modeChooser}
       >
         {navigation.status === 'planned' ? (
           <UnoSiteHeader
@@ -360,19 +377,22 @@ async function renderPage(
             currentTheme={null}
             entries={navigation.plan.entries}
             languages={languages}
-            mode={navigation.plan.mode}
+            mode={mode}
+            modeChooser={modeChooser}
+            modeHrefOf={modeChooser ? modeHrefOf : null}
             preferredLocaleTag={preferredLocaleTag}
             theme={navigation.plan.theme}
             themeHrefOf={themeHrefOf}
           />
         ) : null}
-        {navigation.status === 'planned' && navigation.plan.mode === 'sidebar' ? (
+        {navigation.status === 'planned' && mode === 'sidebar' ? (
           <div className="uno-frame__body" data-nav="sidebar">
-            <UnoSiteNavigation
+            <UnoSiteRail
               ariaLabel={navigation.plan.ariaLabel}
               copy={copy}
               entries={navigation.plan.entries}
-              variant="sidebar"
+              railHrefOf={railHrefOf}
+              state={railState}
             />
             {content}
           </div>
