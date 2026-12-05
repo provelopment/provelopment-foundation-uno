@@ -3140,11 +3140,23 @@ main {
    The matrix measured every rendered navigation, footer and list link at a 21px box: the line box of a 16px label with no vertical padding. An inline link
    inside a sentence is exempt from the criterion, but a navigation entry, a footer entry and a list action are standalone targets, so they carry the
    minimum here. The padding is what a reader gains, and it is 4px rather than a visible change of rhythm.
+
+   The floor may not depend on the font's metrics. Padding alone left these boxes at 25px on one host and 23px on another — and a monospace fallback still
+   measured 23px after that first correction — because an inline box's height is the font's own ascent and descent, and hosts choose different fallback fonts.
+   So the standalone links become inline-blocks with their own padding, and every aimable control carries a floor in CSS pixels, which no font can move.
    ========================================================================== */
 .uno-nav a,
 .uno-rail a,
 .uno-footer a,
 .uno-json-list-link,
 .uno-business a {
+  display: inline-block;
   padding-block: 0.125rem;
+}
+
+/* `a[href]` inside a sentence stays inline, so this floor does not touch prose; it lands on the inline-blocks above and on every button and summary. */
+a[href],
+button,
+summary {
+  min-block-size: 24px;
 }

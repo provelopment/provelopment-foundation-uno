@@ -602,21 +602,38 @@ async function checkContactEndpoints(base, pages) {
         const servedSuffix = pathname;
         const controls = new Set(document.querySelectorAll("form,input,select,textarea,button,[form]"));
         const errors = [];
-        for (const [kind, region, choices] of [
-          ["language", "header", locales.filter((locale) => locale !== current)],
-          ["theme", "header", ["light", "dark", "auto"]],
-          ["layout", "footer", ["narrow", "wide"]],
+        // Each preference family, by its own submitted address. The class names the control; the route is what it may submit to.
+        for (const [formClass, region, route, choices, marksActive] of [
+          ["uno-language__form", "header", "uno-language", locales.filter((locale) => locale !== current), false],
+          ["uno-theme__form", "header", "uno-theme", ["light", "dark", "auto"], false],
+          ["uno-layout__form", "footer", "uno-layout", ["narrow", "wide"], false],
+          // `UX-05`: a composition is a preference like the three above, submitted to its own address. Its active option is marked, which is the only
+          // difference in shape, so the marking is checked rather than tolerated.
+          ["uno-mode__form", "header", "uno-nav", ["bar", "sidebar"], true],
         ]) {
-          for (const form of document.querySelectorAll(`${region} form.uno-${kind}__form`)) {
+          for (const form of document.querySelectorAll(`${region} form.${formClass}`)) {
             const button = form.firstElementChild;
-            const expected = (value) =>
-              kind === "language" ? `/uno-language/${value}${routeSuffix}` : `/uno-${kind}/${value}${servedSuffix}`;
-            if (form.getAttribute("method") !== "post" || !choices.some((v) => form.getAttribute("action") === expected(v))
+            const expected = (value) => `/${route}/${value}${route === "uno-language" ? routeSuffix : servedSuffix}`;
+            const marked = button?.getAttribute("aria-current") ?? null;
+            if (form.getAttribute("method") !== "post" || !choices.some((value) => form.getAttribute("action") === expected(value))
               || form.elements.length !== 1 || form.children.length !== 1 || !button?.matches('button[type="submit"]')
-              || button.form !== form || !button.textContent.trim() || button.matches('[name],[form],[formaction],[formmethod],[formtarget]')) continue;
+              || button.form !== form || !button.textContent.trim() || button.matches('[name],[form],[formaction],[formmethod],[formtarget]')
+              || (marksActive ? marked !== null && marked !== "true" : marked !== null)) continue;
             controls.delete(form);
             controls.delete(button);
           }
+        }
+        // `UX-05`: the rail's own disclosure is a preference too — one submission inside the rail landmark, naming the state it moves to.
+        for (const form of document.querySelectorAll("nav.uno-rail form.uno-rail__toggle")) {
+          const button = form.firstElementChild;
+          if (form.getAttribute("method") !== "post"
+            || ![`/uno-rail/compact${servedSuffix}`, `/uno-rail/expanded${servedSuffix}`].includes(form.getAttribute("action"))
+            || form.elements.length !== 1 || form.children.length !== 1 || !button?.matches('button[type="submit"]')
+            || button.form !== form || !button.textContent.trim() || button.matches('[name],[form],[formaction],[formmethod],[formtarget]')
+            || !["true", "false"].includes(button.getAttribute("aria-expanded"))
+            || !button.hasAttribute("aria-controls")) continue;
+          controls.delete(form);
+          controls.delete(button);
         }
         if (committed && pathname === "/en-001") {
           const enquiry = document.querySelector("main #home-enquiry");

@@ -656,6 +656,22 @@ async function main() {
       const page = await stress.newPage();
       await page.goto(`${base(port)}/en-001`, { waitUntil: "load" });
 
+      // The floor has to be the same on every host, and hosts choose different fallback fonts. A monospace fallback has the tightest line metrics of the
+      // families a machine is likely to pick, which is why the first version of this rule passed on one host at 25px and failed on another at 23px. The
+      // assertion is made against that hostile case, so a regression fails here rather than in a hosted job nobody runs locally.
+      await page.addStyleTag({ content: "html { font-family: monospace !important; }" });
+      await page.waitForTimeout(150);
+      const tightFont = await page.evaluate(OBSERVE);
+      check(
+        `target floor ${mode}: holds under a monospace fallback`,
+        tightFont.underTwentyFour === 0,
+        `smallest ${tightFont.smallestTarget}px`,
+      );
+      await page.evaluate(() => {
+        for (const sheet of document.querySelectorAll("style")) if (/monospace/u.test(sheet.textContent ?? "")) sheet.remove();
+      });
+      await page.waitForTimeout(120);
+
       // A long label: one unbreakable token. A navigation that trusts its content pushes the whole document sideways here.
       await page.evaluate(() => {
         const link = document.querySelector(".uno-nav a, .uno-rail a");

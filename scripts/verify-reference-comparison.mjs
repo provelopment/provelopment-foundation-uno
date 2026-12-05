@@ -17,7 +17,7 @@
  * foundation-template.provelopment.com --reference-path /ww/en/home --uno http://127.0.0.1:3211/ --uno-path /en-001
  */
 import { execSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { chromium } from "playwright";
@@ -215,6 +215,17 @@ async function measureProduct(browser, name, composition, width) {
   const skip = await page.evaluate(FOCUSED_SKIP);
   cells.push({ product: name, requested: composition, width, state: "skip-link-focused", skip });
 
+  // Reading mode. This product offers a visitor a width preference, so its wide geometry is measured as a visitor reaches it. The benchmark resolves content
+  // width from the Site's own declaration at build time (`raw.content.width`) and exposes no such control, so its geometry is recorded as declared rather than
+  // imitated: inventing a control for it would be measuring this script, not the product.
+  const widen = name === "uno" ? await firstVisible(page, 'footer form.uno-layout__form[action^="/uno-layout/wide"] button') : null;
+  if (widen !== null) {
+    await widen.click();
+    await page.waitForLoadState("load");
+    await record("reading-wide");
+    await page.screenshot({ path: resolve(OUT, `${name}-${composition}-${width}-wide.png`) });
+  }
+
   await context.close();
   return { cells, composed };
 }
@@ -294,7 +305,13 @@ writeFileSync(
   resolve(OUT, "reference-comparison.json"),
   JSON.stringify(
     {
-      benchmark: { identity: BENCHMARK, source: input.reference, host: input["reference-host"], path: input["reference-path"] },
+      benchmark: {
+        identity: BENCHMARK,
+        source: input.reference,
+        host: input["reference-host"],
+        path: input["reference-path"],
+        readingWidth: "declared per Site at build time (raw.content.width); the benchmark exposes no visitor control for it",
+      },
       candidate: { identity: unoIdentity, source: input.uno, path: input["uno-path"] },
       measuredAt: new Date().toISOString(),
       cells,
@@ -314,3 +331,16 @@ console.log("reference comparison");
 console.log("benchmark " + BENCHMARK);
 console.log("candidate " + unoIdentity);
 console.log(lines.join("\n"));
+
+// Retention. The measurements and screenshots are copied into a versioned directory that the workflow uploads as an artifact, so the comparison stays
+// inspectable after this workspace scratch is removed rather than only until it is.
+if (typeof input.retain === "string" && input.retain.length > 0) {
+  const target = resolve(import.meta.dirname, "..", input.retain);
+  mkdirSync(target, { recursive: true });
+  let retained = 0;
+  for (const entry of readdirSync(OUT)) {
+    copyFileSync(resolve(OUT, entry), resolve(target, entry));
+    retained += 1;
+  }
+  console.log("retained " + retained + " files to " + input.retain);
+}
