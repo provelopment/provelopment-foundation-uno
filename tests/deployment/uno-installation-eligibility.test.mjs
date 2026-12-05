@@ -2233,6 +2233,7 @@ test("R4 every damaged completion is refused by every consumer that acts on it",
       resolver: { reason: "completion:identity-mismatch", detail: "generationId" },
       status: "status:active-incomplete",
       install: "installation:active-ineligible",
+      rollback: "completion:identity-mismatch",
     },
     {
       name: "a completion with a duplicated ownership entry",
@@ -2243,6 +2244,7 @@ test("R4 every damaged completion is refused by every consumer that acts on it",
       resolver: { reason: "completion:zone-duplicate" },
       status: "status:active-incomplete",
       install: "installation:active-ineligible",
+      rollback: "completion:zone-duplicate",
     },
     {
       name: "a completion that omits an ownership entry",
@@ -2250,9 +2252,10 @@ test("R4 every damaged completion is refused by every consumer that acts on it",
         mutateCompletion(fixture.currentB, (record) => {
           record.zones = record.zones.slice(0, -1);
         }),
-      resolver: { reason: "completion:zone-missing" },
+      resolver: { reason: "completion:zone-missing", detail: "zones" },
       status: "status:active-incomplete",
       install: "installation:active-ineligible",
+      rollback: "completion:zone-missing",
     },
     {
       name: "a completion with an impossible timestamp",
@@ -2263,6 +2266,7 @@ test("R4 every damaged completion is refused by every consumer that acts on it",
       resolver: { reason: "completion:timestamp-invalid", detail: "completedAt" },
       status: "status:active-incomplete",
       install: "installation:active-ineligible",
+      rollback: "completion:timestamp-invalid",
     },
   ];
   rows.push(
@@ -2272,6 +2276,7 @@ test("R4 every damaged completion is refused by every consumer that acts on it",
       resolver: { reason: "completion:runtime-invalid", detail: ".next/BUILD_ID" },
       status: "status:active-incomplete",
       install: "installation:active-ineligible",
+      rollback: "completion:runtime-invalid",
     },
     {
       name: "a generation whose Next package is not Next",
@@ -2279,6 +2284,7 @@ test("R4 every damaged completion is refused by every consumer that acts on it",
       resolver: { reason: "completion:runtime-invalid", detail: "node_modules/next/package.json" },
       status: "status:active-incomplete",
       install: "installation:active-ineligible",
+      rollback: "completion:runtime-invalid",
     },
     {
       name: "a generation whose runtime file is a link outside the generation",
@@ -2294,6 +2300,7 @@ test("R4 every damaged completion is refused by every consumer that acts on it",
       resolver: { reason: "completion:runtime-unconfined", detail: "node_modules/next/package.json" },
       status: "status:active-incomplete",
       install: "installation:active-ineligible",
+      rollback: "completion:runtime-unconfined",
     },
     {
       name: "an installation record that is gone",
@@ -2301,7 +2308,7 @@ test("R4 every damaged completion is refused by every consumer that acts on it",
       resolver: { reason: "installation:record-absent" },
       status: "status:record-missing",
       install: "installation:record-absent-but-completed",
-      rollback: /^rollback:/u,
+      rollback: "rollback:record-absent-but-installed",
     },
     {
       name: "an installation record that is malformed",
@@ -2309,9 +2316,12 @@ test("R4 every damaged completion is refused by every consumer that acts on it",
       resolver: { reason: "installation:record-malformed" },
       status: "status:record-missing",
       install: "installation:record-malformed",
-      rollback: /^rollback:/u,
+      rollback: "installation:record-malformed",
     },
   );
+  // Two inspector-level controls are deliberately **not** matrix rows: an expected commit and an expected payload digest are inputs a consumer is
+  // *given*, and none of these five consumers is handed one here, so such a cell would be N/A by construction. They stay where they genuinely apply —
+  // the inspector's own expected-identity table and the activation refusal — rather than being manufactured into rows that could only say "not applicable".
   const matrix = [];
   for (const row of rows) {
     const fixture = predecessorFixture(t);
@@ -2357,15 +2367,13 @@ test("R4 every damaged completion is refused by every consumer that acts on it",
     assert.deepEqual(inventoryOf(fixture.root), before, `${row.name}: upgrade changed the installation`);
     cells.upgrade = String(upgrade.reason);
 
-    // 5. Rollback — refused rather than "restoring" over damage, and nothing repointed. Its outward vocabulary is either the underlying diagnosis
-    //    (a refusal propagated by name) or a `rollback:` reason; both are recorded in the matrix rather than assumed.
+    // 5. Rollback — refused rather than "restoring" over damage, and nothing repointed. The outward reason is **pinned per row** rather than accepted
+    //    as any `rollback:` prefix: a malformed record reported as `rollback:record-absent-but-installed` is a different statement about the
+    //    installation, and must not pass as this one.
     const beforeRollback = inventoryOf(fixture.root);
     const rollback = rollbackRelease({ target: fixture.root });
     assert.equal(rollback.ok, false, `${row.name}: rollback accepted a damaged installation`);
-    assert.ok(
-      String(rollback.reason) === row.resolver.reason || /^rollback:/u.test(String(rollback.reason)),
-      `${row.name}: rollback refusal vocabulary (${String(rollback.reason)})`,
-    );
+    assert.equal(rollback.reason, row.rollback, `${row.name}: rollback refusal reason`);
     assert.deepEqual(inventoryOf(fixture.root), beforeRollback, `${row.name}: rollback changed the installation`);
     cells.rollback = String(rollback.reason);
 
