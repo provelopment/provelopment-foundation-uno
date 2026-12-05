@@ -62,13 +62,15 @@ by landmark and by name.
 
 ## Preferences are submitted, never crawled
 
-Three first-party addresses record the three preferences, and all three answer **`POST` only**:
+Five first-party addresses record the five preferences, and all five answer **`POST` only**:
 
 | Address | Records | Cookie |
 |---|---|---|
 | `POST /uno-language/<locale-key>/<route-path>` | An explicit language choice | `uno-language` |
 | `POST /uno-theme/<light\|dark\|auto>/<route-path>` | A colour scheme | `uno-theme` |
 | `POST /uno-layout/<narrow\|wide>/<route-path>` | A reading width | `uno-layout` |
+| `POST /uno-rail/<compact\|expanded>/<route-path>` | How much of the rail is shown | `uno-rail` |
+| `POST /uno-nav/<bar\|sidebar>/<route-path>` | Which composition is in force, where the Site offers the choice | `uno-nav` |
 
 A preference is **state**: it outlives the navigation that set it. A `GET` that wrote one could be
 triggered by a prefetch, a prerender, a crawler or a link checker, so `GET` answers `405` and writes
@@ -81,10 +83,10 @@ Each answer is `303` to the representation's **canonical path**, derived from th
 so a hand-written locale key, an unpublished route, a foreign Site or an unlisted Page is refused
 with the approved 404 rather than redirected. No answer is cached and none is indexed.
 
-The published **Page reads no cookie**: the resolver is given the serialized cookie header by the one
-thin edge (`src/app/(site)/[...segments]/layout.tsx`), which also states the two attribute
-preferences on `<html>`; `tests/architecture/u01-boundaries.test.mjs` proves no Page, application or
-adapter module reads a header or a cookie.
+The published **Page reads no cookie**: the resolver is given the serialized cookie header by the one thin edge, which composes the document in
+`src/app/(site)/[...segments]/site-shell.tsx` — the only module that reads the composition and the rail state. The layout states the two attribute
+preferences (scheme, width) on `<html>`; the two preferences that change *what is rendered* are resolved where the shell is composed, not as attributes.
+`tests/architecture/u01-boundaries.test.mjs` proves no Page, application or adapter module reads a header or a cookie.
 
 
 ## Entry precedence

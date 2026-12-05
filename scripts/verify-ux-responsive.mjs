@@ -118,6 +118,22 @@ const OBSERVE = `(() => {
     lang: document.documentElement.lang,
     layout: document.documentElement.getAttribute("data-layout"),
     overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    // The layout width: what CSS zoom changes (while the viewport is unchanged) and what browser zoom must leave alone.
+    layoutWidth: document.documentElement.clientWidth,
+    // Reflow evidence: a re-laid-out document changes height, a visually scaled one cannot.
+    documentHeight: document.documentElement.scrollHeight,
+    visualScale: window.visualViewport === null ? null : window.visualViewport.scale,
+    // WCAG 2.5.8: a standalone target a thumb cannot hit is a deficiency whatever the layout says. Inline links inside a sentence are exempt by the
+    // criterion itself, so only the controls this product renders as standalone targets are counted.
+    underTwentyFour: [...document.querySelectorAll(".uno-nav a, .uno-rail a, .uno-footer a, .uno-json-list-link, button, summary")]
+      .filter((el) => el.getClientRects().length > 0)
+      .map((el) => Math.round(el.getBoundingClientRect().height))
+      .filter((h) => h > 0 && h < 24).length,
+    smallestTarget: [...document.querySelectorAll(".uno-nav a, .uno-rail a, .uno-footer a, .uno-json-list-link, button, summary")]
+      .filter((el) => el.getClientRects().length > 0)
+      .map((el) => Math.round(el.getBoundingClientRect().height))
+      .filter((h) => h > 0)
+      .reduce((min, h) => Math.min(min, h), 96),
     viewport: { width: window.innerWidth, height: window.innerHeight },
     main: rect(main),
     rail: rect(rail),
@@ -138,16 +154,19 @@ const OBSERVE = `(() => {
   };
 })()`;
 
-/** Whether one control is painted under a sticky or fixed surface at its own centre. */
-const OBSCURED = `(selector) => {
-  const el = document.querySelector(selector);
+/**
+ * Whether a control is painted under a sticky or fixed surface at its own centre. `null` asks about whatever currently holds focus, which is the case that
+ * matters for a reader: a focus ring they cannot see is a reader following a destination they cannot read.
+ */
+const OBSCURED = `(() => {
+  const el = document.activeElement;
   if (el === null) return null;
   const r = el.getBoundingClientRect();
   const x = Math.min(Math.max(r.x + r.width / 2, 0), window.innerWidth - 1);
   const y = Math.min(Math.max(r.y + r.height / 2, 0), window.innerHeight - 1);
   const at = document.elementFromPoint(x, y);
   return at === null ? null : at === el || el.contains(at) || at.contains(el);
-}`;
+})()`;
 
 /**
  * One settled observation.
@@ -328,16 +347,8 @@ async function main() {
         };
       });
       check("390px: the first stop after the panel control is inside the panel", focused.insidePanel === true, JSON.stringify(focused));
-      // A control painted over would be a control a reader can reach but not see.
-      const unobscured = await smallPage.evaluate(() => {
-        const active = document.activeElement;
-        if (active === null) return null;
-        const r = active.getBoundingClientRect();
-        const x = Math.min(Math.max(r.x + r.width / 2, 0), window.innerWidth - 1);
-        const y = Math.min(Math.max(r.y + r.height / 2, 0), window.innerHeight - 1);
-        const at = document.elementFromPoint(x, y);
-        return at === null ? false : at === active || active.contains(at) || at.contains(active);
-      });
+      // A control painted over would be a control a reader can reach but not see, which is what `OBSCURED` answers for whatever holds focus.
+      const unobscured = await smallPage.evaluate(OBSCURED);
       check("390px: the focused destination is not painted over", unobscured === true, String(unobscured));
 
       // FOLLOW IT, AND PROVE THE LANDING. The walk is deterministic because it starts on a nested Page: the panel's first destination is the Home Page,
@@ -456,8 +467,17 @@ async function main() {
     await desktopPage.waitForLoadState("load");
     const expandedForResize = await observe(desktopPage);
     check("1280px: the rail expands again", expandedForResize.toggleExpanded === "true", String(expandedForResize.toggleExpanded));
-    await desktopPage.setViewportSize({ width: 390, height: 800 });
+    // Cross the band in both directions: the small band shows the strip and must not rewrite the choice, and coming back must restore it unchanged.
+    await desktopPage.setViewportSize({ width: 390, height: 900 });
     await desktopPage.waitForTimeout(150);
+    const atSmall = await observe(desktopPage);
+    check("resizing to the small band keeps the Page usable", (atSmall.main?.width ?? 0) > atSmall.viewport.width * 0.5);
+    check("resizing to the small band closes the transient panel", atSmall.disclosureOpen === false, String(atSmall.disclosureOpen));
+    await desktopPage.setViewportSize({ width: 1280, height: 900 });
+    await desktopPage.waitForTimeout(150);
+    const backFromSmall = await observe(desktopPage);
+    check("resizing back restores the visitor's disclosure", backFromSmall.toggleExpanded === "true", String(backFromSmall.toggleExpanded));
+    await desktop.close();
 
     // 6. Composition switching, both ways, preserving everything it must not change.
     const switcher = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: "dark" });
@@ -526,6 +546,11 @@ async function main() {
       await page.goto(`${base(port)}/en-001`, { waitUntil: "load" });
       const seen = await page.evaluate(OBSERVE);
       check(`viewport reflow 320px ${mode}: no sideways scrolling`, seen.overflow <= 1, `${seen.overflow}px`);
+      check(
+        `viewport reflow 320px ${mode}: every standalone target is at least 24px`,
+        seen.underTwentyFour === 0,
+        `${seen.underTwentyFour} under 24px, smallest ${seen.smallestTarget}px`,
+      );
       report.cells.push({ tag: `viewport reflow 320px ${mode}`, ...seen });
       await page.screenshot({ path: resolve(OUT, `reflow-320-${mode}.png`) });
       await reflow.close();
@@ -536,17 +561,48 @@ async function main() {
       await zoomed.addCookies([{ name: "uno-nav", value: mode, url: base(port) }]);
       const page = await zoomed.newPage();
       await page.goto(`${base(port)}/en-001`, { waitUntil: "load" });
-      // 200% browser zoom inside a 640px window: the layout sees roughly a 320px viewport, and it is Chromium's own zoom doing it.
+      const before = await page.evaluate(OBSERVE);
+      // CSS `zoom` multiplies the element's layout box, so the page re-lays out against a narrower layout width. It is NOT browser zoom, and naming it
+      // browser zoom is how a report ends up claiming a reflow result it never measured.
       await page.evaluate(() => {
         document.documentElement.style.zoom = "2";
       });
       await page.waitForTimeout(150);
       const seen = await page.evaluate(OBSERVE);
-      const scaled = Math.round(seen.viewport.width / 2);
-      check(`browser zoom 200% ${mode}: no sideways scrolling`, seen.overflow <= 1, `${seen.overflow}px at ${seen.viewport.width}`);
-      check(`browser zoom 200% ${mode}: the layout width is halved, as zoom does`, scaled === 320, String(scaled));
-      report.cells.push({ tag: `browser zoom 200% ${mode}`, ...seen });
-      await page.screenshot({ path: resolve(OUT, `zoom-200-${mode}.png`) });
+      check(`css zoom 200% ${mode}: no sideways scrolling`, seen.overflow <= 1, `${seen.overflow}px at ${seen.viewport.width}`);
+      // The mechanism, named: an element zoom re-lays the document out and does not scale the visual viewport.
+      check(`css zoom 200% ${mode}: the visual viewport is not scaled, so this is not browser zoom`, seen.visualScale === 1, String(seen.visualScale));
+      report.lines.push(
+        `  note css zoom 200% ${mode}: document ${before.documentHeight}px -> ${seen.documentHeight}px, visual scale ${seen.visualScale}`,
+      );
+      report.cells.push({ tag: `css zoom 200% ${mode}`, ...seen });
+      await page.screenshot({ path: resolve(OUT, `css-zoom-200-${mode}.png`) });
+      await zoomed.close();
+    }
+
+    // Browser zoom is a different mechanism with a different obligation: it scales the visual viewport and must not re-lay out anything, so the layout width
+    // has to be *identical* afterwards and the visual scale has to be the factor asked for.
+    for (const mode of ["sidebar", "bar"]) {
+      const zoomed = await browser.newContext({ viewport: { width: 320, height: 900 } });
+      await zoomed.addCookies([{ name: "uno-nav", value: mode, url: base(port) }]);
+      const page = await zoomed.newPage();
+      await page.goto(`${base(port)}/en-001`, { waitUntil: "load" });
+      const before = await page.evaluate(OBSERVE);
+      const cdp = await zoomed.newCDPSession(page);
+      await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
+      await page.waitForTimeout(150);
+      const seen = await page.evaluate(OBSERVE);
+      const scale = await page.evaluate(() => window.visualViewport?.scale ?? null);
+      check(`browser zoom 200% ${mode}: the visual viewport is scaled`, scale === 2, String(scale));
+      check(
+        `browser zoom 200% ${mode}: the layout is unchanged, as a visual scale must leave it`,
+        seen.layoutWidth === before.layoutWidth,
+        `${before.layoutWidth} -> ${seen.layoutWidth}`,
+      );
+      check(`browser zoom 200% ${mode}: no sideways scrolling`, seen.overflow <= 1, `${seen.overflow}px`);
+      report.cells.push({ tag: `browser zoom 200% ${mode}`, ...seen, visualScale: scale });
+      await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
+      await page.screenshot({ path: resolve(OUT, `browser-zoom-200-${mode}.png`) });
       await zoomed.close();
     }
 
@@ -579,12 +635,3 @@ async function main() {
 }
 
 process.exitCode = await main();
-
-    const atSmall = await observe(desktopPage);
-    check("resizing to the small band keeps the Page usable", (atSmall.main?.width ?? 0) > atSmall.viewport.width * 0.5);
-    check("resizing to the small band closes the transient panel", atSmall.disclosureOpen === false, String(atSmall.disclosureOpen));
-    await desktopPage.setViewportSize({ width: 1280, height: 900 });
-    await desktopPage.waitForTimeout(150);
-    const backFromSmall = await observe(desktopPage);
-    check("resizing back restores the visitor's disclosure", backFromSmall.toggleExpanded === "true", String(backFromSmall.toggleExpanded));
-    await desktop.close();

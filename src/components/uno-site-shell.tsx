@@ -155,7 +155,7 @@ export function UnoSiteNavigation({
   return (
     <nav aria-label={ariaLabel ?? copy["nav.primary"]} className="uno-nav" data-variant={variant}>
       <ul className="uno-nav__list">
-        {entries.map((entry, index) => (
+        {entries.map((entry) => (
           <li key={entry.pageId}>
             <a aria-current={entry.current ? "page" : undefined} href={entry.href}>
               {entry.label}
