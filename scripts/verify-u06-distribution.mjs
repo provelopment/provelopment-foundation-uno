@@ -236,13 +236,24 @@ async function checkInstalledAdopterGeometry(report, served, target, activeGener
 
     await page.goto(address, { waitUntil: "load" });
     const wide = await measure();
-    // The declared shell is whatever the adopter authored — this generation declares narrow — so the cycle is read from the declaration, not assumed.
-    const declared = wide.frame;
+    // `R6`: the expected initial layout is the adopter's **authored configuration on disk**, read for the selected Site — never `wide.frame`, which is
+    // the rendering under test. If it were the frame, an installation that renders narrow while declaring wide would pass a narrow→wide→narrow cycle,
+    // because the wrong first render would simply become the expectation.
+    const presentation = JSON.parse(readFileSync(join(activeGeneration, "deployment/site.config.json"), "utf8"));
+    const selection = JSON.parse(readFileSync(join(activeGeneration, "deployment/uno.config.json"), "utf8"));
+    const selectedFacet = String(selection.selectedSite?.facetId ?? "");
+    const selectedSite = String(selection.selectedSite?.siteId ?? "");
+    const authoredEntry =
+      (presentation.sites ?? []).find(
+        (entry) => String(entry.site?.facetId ?? "") === selectedFacet && String(entry.site?.siteId ?? "") === selectedSite,
+      ) ?? null;
+    const declared = String(authoredEntry?.layout ?? "");
     const alternate = declared === "wide" ? "narrow" : "wide";
+    note("R6 the installed adopter is independently known to declare wide", declared === "wide", `${selectedFacet}/${selectedSite} ${declared}`);
+    note("R6 the first render is the authored declaration", wide.frame === declared, `rendered ${String(wide.frame)} of declared ${declared}`);
     note("R6 the installed adopter serves the nested Page from its own host", wide.origin === base, wide.origin);
     note("R6 the served document carries the adopter's own edit", wide.text.includes(marker), marker);
     note("R6 the served canonical is the adopter's declared canonical", wide.canonical === `${served.base.canonical}${path}`, wide.canonical);
-    note("R6 the installed Site declares an authored shell", declared === "wide" || declared === "narrow", String(declared));
     note("R6 the visitor has stated no layout override yet", wide.layout === null, String(wide.layout));
     note("R6 the declared shell paints a reading column", wide.column > 0 && wide.main > 0, `${wide.main}/${wide.column}`);
     const prefer = async (value) => {
@@ -290,16 +301,44 @@ async function checkInstalledAdopterGeometry(report, served, target, activeGener
     );
     note("R6 the restored document keeps origin, Page, locale, canonical and heading", identityStable(restored), JSON.stringify(restored).slice(0, 200));
 
-    // Continued use on the installed installation: a control the document renders still works, from the keyboard.
-    const link = page.locator("nav a[href]").first();
-    const href = (await link.count()) > 0 ? await link.getAttribute("href") : null;
-    note("R6 the installed Page offers a control after the cycles", href !== null, String(href));
-    if (href !== null) {
-      await link.focus();
+    // Continued use on the installed installation: activate a real control whose destination is a **different** Page and assert that exact
+    // destination — its origin, its path and the Page identity the destination document declares. An unchanged URL, or a bare prefix test, could pass
+    // while the control did nothing or landed somewhere else on the same host.
+    const links = page.locator("nav a[href]");
+    const linkCount = await links.count();
+    let chosen = null;
+    for (let index = 0; index < linkCount; index += 1) {
+      const candidate = links.nth(index);
+      const href = await candidate.getAttribute("href");
+      if (typeof href === "string" && href.startsWith("/") && !href.includes("?") && !href.includes("#") && href !== path) {
+        chosen = { link: candidate, href };
+        break;
+      }
+    }
+    note("R6 the installed Page offers a control with a distinct authorized destination", chosen !== null, String(chosen?.href ?? null));
+    if (chosen !== null) {
+      await chosen.link.focus();
+      const navigation = page
+        .waitForURL((url) => url.pathname === chosen.href, { waitUntil: "load", timeout: 20_000 })
+        .catch(() => null);
       await page.keyboard.press("Enter");
+      await navigation;
       await page.waitForLoadState("load").catch(() => undefined);
-      await page.waitForTimeout(150);
-      note("R6 that control works on the installed installation", page.url().startsWith(base), page.url());
+      const at = new URL(page.url());
+      note(
+        `R6 the activated control reached exactly ${chosen.href} on the authorized origin`,
+        at.origin === base && at.pathname === chosen.href,
+        page.url(),
+      );
+      const destination = await page.evaluate(() => ({
+        canonical: document.querySelector('link[rel="canonical"]')?.getAttribute("href") ?? "",
+        h1: [...document.querySelectorAll("h1")].map((node) => (node.textContent ?? "").trim()),
+      }));
+      note(
+        "R6 the destination document is the Page the control named",
+        destination.canonical === `${served.base.canonical}${chosen.href}` && destination.h1.length > 0 && destination.h1.every((line) => line.length > 0),
+        JSON.stringify(destination).slice(0, 220),
+      );
     }
     await context.close();
   } finally {
