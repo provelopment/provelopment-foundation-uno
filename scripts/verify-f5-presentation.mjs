@@ -17,6 +17,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { request as httpRequest } from "node:http";
 import { createServer } from "node:net";
 import { join, resolve } from "node:path";
+import zlib from "node:zlib";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const HOST = "127.0.0.1";
@@ -151,6 +152,12 @@ function cookieOf(response) {
   if (header === undefined) return null;
   const first = Array.isArray(header) ? header[0] : header;
   return String(first).split(";")[0] ?? null;
+}
+
+/** The `Location` of one response verbatim, so an absolute redirect cannot pass for a relative one. */
+function rawLocation(response) {
+  const header = response.headers.location;
+  return header === undefined ? null : String(header);
 }
 
 /** The `Location` of one response, with the local origin removed so a comparison names a path. */
@@ -623,6 +630,1050 @@ async function checkGerman(port) {
   check("F5_PRECEDENCE a Page published in one locale refuses the other", (await rawPost(port, "/uno-language/de-ch/components", DELIBERATE)).status === 404);
 }
 
+/**
+ * The Chromium arguments that make the authorized Site name a real origin.
+ *
+ * `R1` needs a genuine navigation: the visitor's origin, the cookie's own scope and the redirect the browser follows must all be the name the Site
+ * declares. Chromium can map that name to the loopback listener itself, so the URL carries no port, the server receives `Host: uno-starter.example`
+ * exactly, and the `303` is followed by the browser rather than by this harness. An intercepted fulfilment cannot stand in for that: a fulfilled
+ * redirect is not followed back through the route handler, so the very redirect under test fails to resolve.
+ */
+function authorityBrowserArgs(port) {
+  return [`--host-resolver-rules=MAP ${AUTHORITY} ${HOST}:${port}`];
+}
+
+/**
+ * `R1` — the language choice, activated in a real browser on an **authorized, non-default** host.
+ *
+ * WHY THIS EXISTS SEPARATELY FROM `checkGerman`. That check posts to the address with `node:http` and compares a `Location` with the origin stripped, so an
+ * absolute redirect through `request.nextUrl.origin` — the address the server listens on, not the name the visitor used — looked identical to a relative
+ * one. Here the visitor's name is a real browser origin, the control is the one the Page rendered, and the `Location` is read **raw**: an absolute value
+ * fails even when its path is right.
+ *
+ * Chromium cannot be given an arbitrary `Host` per navigation, so the transport is intercepted the way the multi-Site gate already does it: the
+ * navigation address is the fixture authority, which never resolves over DNS, and every request is forwarded to loopback carrying that authority. The
+ * DOM, focus, layout and navigation are real; only the socket is loopback.
+ */
+async function checkHostedLanguageChoice(port) {
+  const { chromium } = await import("playwright");
+  const choicePath = "/uno-language/de-ch/about";
+
+  // 1. The authority the choice answers on must not appear in its answer. The same deliberate submission is made under the Site's own name and under
+  //    the loopback address the process listens on; a correct handler returns one relative path for both, and any answer built from
+  //    `request.nextUrl.origin` returns two different absolute ones.
+  const named = await rawPost(port, choicePath, { ...DELIBERATE, host: AUTHORITY });
+  const loopback = await rawPost(port, choicePath, { ...DELIBERATE, host: `${HOST}:${port}` });
+  check("R1_HOST the named authority answers the choice", named.status === 303, String(named.status));
+  check("R1_HOST the loopback authority answers the choice", loopback.status === 303, String(loopback.status));
+  check("R1_HOST the Location is the planner's path, never an absolute URL", rawLocation(named) === "/de-ch/about", String(rawLocation(named)));
+  check(
+    "R1_HOST the answer is identical under both authorities",
+    rawLocation(named) === rawLocation(loopback),
+    JSON.stringify({ named: rawLocation(named), loopback: rawLocation(loopback) }),
+  );
+  for (const [label, response] of [["named", named], ["loopback", loopback]]) {
+    const location = rawLocation(response) ?? "";
+    check(
+      `R1_HOST the ${label} Location carries no scheme, authority, backslash or double slash`,
+      !/^(?:[a-z][a-z0-9+.-]*:|\/\/)/iu.test(location) && !location.includes("\\"),
+      location,
+    );
+    check(`R1_HOST the ${label} submission records the choice`, cookieOf(response) === "uno-language=de-CH", String(cookieOf(response)));
+  }
+
+  // 2. A real browser activates the rendered control **on the authorized Site name**, follows the real `303` for itself and keeps the choice. No `goto`
+  //    substitutes for the submission, and the origin the browser reports is the name the visitor arrived on rather than the socket the process listens on.
+  const browser = await chromium.launch({ headless: true, args: authorityBrowserArgs(port) });
+  const namedBase = `http://${AUTHORITY}`;
+  try {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const page = await context.newPage();
+    const navigation = page.waitForResponse(
+      (response) => response.request().method() === "POST" && response.request().url().endsWith(choicePath),
+      { timeout: 20000 },
+    );
+    const opened = await page.goto(`${namedBase}/en-001/about`, { waitUntil: "load" });
+    check("R1_HOST the named-host document is served", opened !== null && opened.status() === 200, String(opened === null ? null : opened.status()));
+    check("R1_HOST the visitor's origin is the authorized Site name", new URL(page.url()).origin === namedBase, page.url());
+    const control = page.locator('form[action="/uno-language/de-ch/about"] button');
+    check("R1_HOST the rendered language control is present", (await control.count()) === 1, String(await control.count()));
+    await Promise.all([page.waitForURL("**/de-ch/about", { waitUntil: "load" }), control.first().click()]);
+    const posted = await navigation;
+    check("R1_HOST the browser submitted the choice and received 303", posted.status() === 303, String(posted.status()));
+    check(
+      "R1_HOST the browser's own 303 Location is the local path",
+      posted.headers().location === "/de-ch/about",
+      String(posted.headers().location),
+    );
+
+    const landed = new URL(page.url());
+    check(
+      "R1_HOST the browser landed on the origin it started from, not the listening socket",
+      landed.origin === namedBase,
+      landed.origin,
+    );
+    check("R1_HOST the browser landed on the German representation", landed.pathname === "/de-ch/about", landed.pathname);
+    const document = await page.evaluate(() => ({
+      lang: document.documentElement.getAttribute("lang"),
+      canonical: document.querySelector('link[rel="canonical"]')?.getAttribute("href") ?? null,
+      heading: document.querySelector("main h1")?.textContent?.trim() ?? null,
+    }));
+    check("R1_HOST the served document is the selected locale", document.lang === "de-CH", String(document.lang));
+    check("R1_HOST the served document carries its own canonical", document.canonical === `https://${AUTHORITY}/de-ch/about`, String(document.canonical));
+    check("R1_HOST the landed document still carries a Page heading", (document.heading ?? "").length > 0, String(document.heading));
+
+    const cookie = (await context.cookies()).find((entry) => entry.name === "uno-language") ?? null;
+    check("R1_HOST the choice was recorded", cookie?.value === "de-CH", JSON.stringify(cookie));
+    check(
+      "R1_HOST the recorded choice belongs to the authorized Site name",
+      String(cookie?.domain ?? "").replace(/^\./u, "") === AUTHORITY,
+      JSON.stringify(cookie),
+    );
+
+    // Continued use without any preference header: the locale-less address follows the saved choice, on the same authorized name.
+    await page.goto(`${namedBase}/about`, { waitUntil: "load" });
+    check("R1_HOST the saved choice keeps working on the next natural navigation", new URL(page.url()).pathname === "/de-ch/about", new URL(page.url()).pathname);
+    check("R1_HOST the continued navigation stayed on the authorized Site name", new URL(page.url()).origin === namedBase, page.url());
+
+    // A script submission reaches the destination it named but records nothing, so the deliberate choice stands.
+    await page.goto(`${namedBase}/en-001/about`, { waitUntil: "load" });
+    await page.evaluate(() => {
+      const form = document.querySelector('form[action="/uno-language/de-ch/about"]');
+      if (form !== null) form.submit();
+    });
+    await page.waitForLoadState("load");
+    const afterScript = (await context.cookies()).find((entry) => entry.name === "uno-language") ?? null;
+    check("R1_HOST a script submission is not recorded as a deliberate choice", afterScript?.value === "de-CH", JSON.stringify(afterScript));
+    await context.close();
+  } finally {
+    await browser.close();
+  }
+}
+
+/**
+ * `IC6.14` — the identity a keyboard user actually experiences, as one shared fragment.
+ *
+ * The name follows the accessible-name precedence rather than `textContent`: `aria-labelledby`, then `aria-label`, then an **associated** `<label>`, then
+ * the element's own text, then its value or title. A field announced by its label is therefore not mistaken for one announced by its placeholder, and a
+ * duplicate is distinguished by something a reader could also tell apart. The target is the link's `href` or — for a control inside a form — the form's
+ * `action`, which is what separates two buttons that share a label.
+ *
+ * The role includes the **native disclosure** (`<summary>`), because it is focusable in Chromium and a traversal that omitted it would be comparing a
+ * list that the browser does not follow.
+ */
+const CONTROL_IDENTITY = `
+  const nameOf = (el) => {
+    const labelledBy = el.getAttribute ? el.getAttribute("aria-labelledby") : null;
+    if (labelledBy !== null && labelledBy !== undefined) {
+      const parts = labelledBy.split(/\\s+/u).map((id) => document.getElementById(id)?.textContent ?? "").join(" ").trim();
+      if (parts !== "") return parts;
+    }
+    const aria = el.getAttribute ? el.getAttribute("aria-label") : null;
+    if (aria !== null && aria !== undefined && aria.trim() !== "") return aria.trim();
+    if (el.labels !== undefined && el.labels !== null && el.labels.length > 0) {
+      const parts = [...el.labels].map((node) => node.textContent ?? "").join(" ").trim();
+      if (parts !== "") return parts;
+    }
+    const text = (el.textContent ?? "").trim();
+    if (text !== "") return text;
+    return String(el.value ?? (el.getAttribute ? el.getAttribute("title") ?? "" : "")).trim();
+  };
+  const roleOf = (el) => el.getAttribute("role") ?? (el.tagName === "A" ? "link"
+    : el.tagName === "BUTTON" ? "button"
+    : el.tagName === "SUMMARY" ? "disclosure"
+    : el.tagName === "INPUT" ? "input:" + (el.type || "text")
+    : el.tagName === "SELECT" ? "select"
+    : el.tagName === "TEXTAREA" ? "textarea" : el.tagName.toLowerCase());
+  const targetOf = (el) => {
+    const href = el.getAttribute("href");
+    if (href !== null) return href;
+    const form = el.form ?? el.closest("form");
+    if (form !== null) return form.getAttribute("action") ?? "";
+    return el.id !== "" ? el.id : (el.getAttribute("name") ?? "");
+  };
+  const identityOf = (el) => roleOf(el) + " | " + nameOf(el) + " | " + targetOf(el);
+`;
+
+/**
+ * What the control under focus is, where it is, and whether a reader can see it.
+ *
+ * `landmark` is part of the identity because two controls with the same role, name and target in **different regions** are different controls: a brand
+ * link in the header and the same link in the footer are not interchangeable, and a traversal that moved one into the other would otherwise compare equal.
+ */
+const OBSERVE_FOCUS = `(() => { ${CONTROL_IDENTITY}
+  const landmarkOf = (el) => {
+    const landmark = el.closest("header, footer, main, nav, section[aria-label]");
+    if (landmark === null) return "none";
+    const label = landmark.getAttribute("aria-label");
+    return landmark.tagName.toLowerCase() + (label === null ? "" : ":" + label);
+  };
+  const active = document.activeElement;
+  if (active === null) return { identity: "", landmark: "none", className: "", tag: "", inViewport: false, unobscured: null, box: null };
+  const rect = active.getBoundingClientRect();
+  // "Visible" is the part of the control a reader can actually see, not strict containment: a field that is on screen but crosses the fold is visible,
+  // while one that is entirely off screen is not. The hit test is taken at the centre of the visible part, so an obscured control is judged where it is.
+  const visibleTop = Math.max(rect.top, 0);
+  const visibleBottom = Math.min(rect.bottom, window.innerHeight);
+  const visibleLeft = Math.max(rect.left, 0);
+  const visibleRight = Math.min(rect.right, window.innerWidth);
+  const visibleHeight = Math.max(0, visibleBottom - visibleTop);
+  const visibleFraction = rect.height <= 0 ? 0 : Math.min(1, visibleHeight / rect.height);
+  const visible = visibleRight - visibleLeft > 0 && visibleHeight >= Math.min(rect.height, 8);
+  const x = Math.min(Math.max((visibleLeft + visibleRight) / 2, 0), window.innerWidth - 1);
+  const y = Math.min(Math.max((visibleTop + visibleBottom) / 2, 0), window.innerHeight - 1);
+  const at = document.elementFromPoint(x, y);
+  return {
+    identity: identityOf(active),
+    landmark: landmarkOf(active),
+    className: String(active.className ?? ""),
+    tag: active.tagName,
+    inViewport: visible,
+    visibleFraction: Number(visibleFraction.toFixed(2)),
+    // A hit test at a clamped point says nothing about a control that is not on screen, so it is reported as unmeasured rather than as covered.
+    unobscured: visible ? at !== null && (at === active || active.contains(at) || at.contains(active)) : null,
+    box: { x: rect.x, y: rect.y, width: rect.width, height: rect.height, right: rect.right, bottom: rect.bottom },
+  };
+})()`;
+
+/**
+ * Wait until the focus ring has stopped moving.
+ *
+ * A browser scrolls a newly focused control into view, and a stylesheet is free to animate that scroll. Measuring during the animation reports a
+ * control "outside the viewport" that a reader would see arrive — a harness artefact dressed up as a product defect. Two consecutive identical rects
+ * is the settle condition; the budget keeps a genuinely stuck control from passing for an animated one.
+ */
+async function settleFocus(page) {
+  let previous = null;
+  for (let attempt = 0; attempt < 24; attempt += 1) {
+    const current = await page.evaluate(() => {
+      const el = document.activeElement;
+      if (el === null) return null;
+      const rect = el.getBoundingClientRect();
+      return `${Math.round(rect.top)}:${Math.round(rect.bottom)}`;
+    });
+    if (current !== null && current === previous) return;
+    previous = current;
+    await page.waitForTimeout(50);
+  }
+}
+
+/**
+ * `R5` — the authored keyboard contract, and the comparison it is read with.
+ *
+ * WHY THIS IS DATA AND NOT A DOM QUERY. The previous expectation was produced by querying the rendered Page, so moving one control in the markup moved the
+ * expectation with it and the traversal still "matched"; two controls with the same role, text and destination were also indistinguishable. These arrays
+ * are written from the fixture and the shell contract — the three authored Page titles, the dictionary's own words for the preference controls, the
+ * fixture's `sidebar`, `wide` and `primaryAction = about` declarations, and the controls its authored content declares. A reorder in the product now
+ * changes the observation and fails the comparison, and a control's **region** is part of its identity, so the same link in the header and in the footer
+ * can never be confused for one another.
+ *
+ * Each entry is `landmark | role | name | target`: the region it sits in (placement), what it is (role, accessible name) and where it goes (`href`, or the
+ * enclosing form's action). The skip affordance is authored as the first stop, where it really is.
+ */
+const SKIP_STOP = "none | link | Skip to main content | #main";
+
+/** The shell controls before the content column, with this Page's own path in every preference target. */
+function shellBefore(pagePath) {
+  const routeSuffix = pagePath.replace(/^\/en-001/u, "");
+  const language =
+    pagePath === "/en-001/components"
+      ? []
+      : [
+          // The representation being read is a link to its own canonical address and marks itself; every other representation is one POST away.
+          `nav:Language | link | English | https://uno-starter.example${pagePath}`,
+          `nav:Language | button | Deutsch | /uno-language/de-ch${routeSuffix}`,
+        ];
+  return [
+    SKIP_STOP,
+    "header | link | Foundation Uno | /en-001",
+    "header | link | About this starter | /en-001/about",
+    `nav:Colour scheme | button | Light | /uno-theme/light${pagePath}`,
+    `nav:Colour scheme | button | Dark | /uno-theme/dark${pagePath}`,
+    `nav:Colour scheme | button | System | /uno-theme/auto${pagePath}`,
+    ...language,
+    "nav:Primary | link | Foundation Uno | /en-001",
+    "nav:Primary | link | About this starter | /en-001/about",
+    "nav:Primary | link | Components | /en-001/components",
+  ];
+}
+
+/**
+ * The controls each authored Page places in the content column, in the order the content declares them, and the controls the same Page exposes once its
+ * native disclosure is open. Written from the fixture's own content declarations: the Home enquiry form and its contact and place actions, the About
+ * prose, and the Components disclosure group with its two review links and its bounded table region.
+ */
+const PAGE_CONTENT = Object.freeze({
+  "/en-001": Object.freeze({
+    closed: Object.freeze([
+      "main | link | Email the team | mailto:hello@example.com",
+      "main | link | Call the team | tel:+41441234567",
+      "main | input:text | Name | home-enquiry-name",
+      "main | input:email | Email | home-enquiry-email",
+      "main | input:text | Subject | home-enquiry-subject",
+      "main | textarea | Message | home-enquiry-message",
+      "main | link | Get directions | https://www.google.com/maps?q=47.3742,8.5387",
+      "main | link | Book a time | https://booking.example.com/foundation-uno",
+    ]),
+    open: Object.freeze([]),
+  }),
+  "/en-001/about": Object.freeze({ closed: Object.freeze([]), open: Object.freeze([]) }),
+  "/en-001/components": Object.freeze({
+    closed: Object.freeze([
+      "main | disclosure | Does this Page contact a server? | ",
+      "main | disclosure | Is any provider involved? | ",
+      "main | disclosure | Does a disclosure need a script? | ",
+      "main | disclosure | Can an answer carry markup? | ",
+      "main | link | Review the ordered list | #family-2-list",
+      "main | link | Review the sample table | #family-13-table",
+      "main | div | Each family keeps one bounded formFamilyBounded formprosePlain paragraphtableHeader and body cellsdividerNative rule | family-13-table",
+    ]),
+    // The disclosure group's answers are authored plain text: opening it exposes no new control, and the traversal that continues through the Page must
+    // still follow the same order.
+    open: Object.freeze([]),
+  }),
+});
+
+/** The shell controls after the content column: the footer's navigation, its facts, its reading width and its own two links. */
+function shellAfter(pagePath) {
+  return [
+    "nav:Footer | link | Foundation Uno | /en-001",
+    "nav:Footer | link | Components | /en-001/components",
+    "section:Contact | link | Reception: +41441234567 | tel:+41441234567",
+    "section:Contact | link | Email the team: hello@example.com | mailto:hello@example.com",
+    `nav:Reading width | button | Narrow | /uno-layout/narrow${pagePath}`,
+    `nav:Reading width | button | Wide | /uno-layout/wide${pagePath}`,
+    "footer | link | Directions | https://www.google.com/maps?q=47.3742,8.5387",
+    "footer | link | github | https://github.com/provelopment",
+  ];
+}
+
+/** The authored sequence for one Page, closed or open, as the comparator reads it. */
+function authoredSequence(pagePath, open) {
+  const content = PAGE_CONTENT[pagePath];
+  const middle = open ? [...content.closed, ...content.open] : [...content.closed];
+  return [...shellBefore(pagePath), ...middle, ...shellAfter(pagePath)];
+}
+
+/** One focused stop as the same string the contract uses. */
+function focusEntry(stop) {
+  if (stop === null || stop === undefined || stop.identity === undefined) return "";
+  return `${stop.landmark} | ${stop.identity}`;
+}
+
+/** The one comparison. Order, count, region, role, name and target all matter. */
+function sequenceAgrees(observed, expected) {
+  return observed.length === expected.length && observed.every((entry, index) => entry === expected[index]);
+}
+
+/** What actually differed, at the first divergent index, with both full sequences for the record. */
+function describeDivergence(observed, expected) {
+  let index = 0;
+  while (index < observed.length && index < expected.length && observed[index] === expected[index]) index += 1;
+  return JSON.stringify({
+    at: index,
+    observedLength: observed.length,
+    expectedLength: expected.length,
+    observed: observed.slice(0, 60),
+    expected: expected.slice(0, 60),
+  });
+}
+
+/**
+ * `IC6.14` — keyboard assurance across the widths and surfaces the product actually has.
+ *
+ * Four CSS widths in both schemes on the Home Page, and the nested About and Components Pages at the widest and narrowest: the traversal, the focus
+ * indicator and the refusal recovery are the same properties everywhere, but the shell composes differently, so "the Home Page is fine at 1280" is not
+ * a statement about the product. The Components surface is where the **native disclosure** lives, and a discovery control that only works with a mouse
+ * is not a control.
+ */
+async function checkKeyboardAssurance(port) {
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ headless: true });
+  const base = `http://${HOST}:${port}`;
+  // `R5`: the explicit Cartesian product — three authored Pages × four widths × two schemes = 24 unique configurations, each one recorded.
+  const PAGES = Object.freeze(["/en-001", "/en-001/about", "/en-001/components"]);
+  const cases = [];
+  for (const scheme of SCHEMES) {
+    for (const width of WIDTHS) {
+      for (const pagePath of PAGES) cases.push({ scheme, width, path: pagePath });
+    }
+  }
+  const executed = new Set();
+  let languageActivated = false;
+  try {
+    for (const { scheme, width, path } of cases) {
+      const tag = `${path} ${width}px ${scheme}`;
+      const address = `${base}${path}`;
+      const key = `${path}|${width}|${scheme}`;
+      if (executed.has(key)) {
+        check(`F5_KEYBOARD ${tag}: this configuration is executed once`, false, key);
+        continue;
+      }
+      executed.add(key);
+      const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme });
+      const page = await context.newPage();
+      try {
+        // 1. The skip affordance is the first stop, and it is an action rather than a string: Enter must put the reader inside the main landmark.
+        await page.goto(address, { waitUntil: "load" });
+        await page.keyboard.press("Tab");
+        const first = await page.evaluate(OBSERVE_FOCUS);
+        check(`F5_KEYBOARD ${tag}: the first stop is the skip affordance`, first.className.includes("uno-skip-link"), first.className);
+        await page.keyboard.press("Enter");
+        await settleFocus(page);
+        const skipped = await page.evaluate(() => {
+          const active = document.activeElement;
+          const main = document.querySelector("main#main");
+          return {
+            hash: location.hash,
+            insideMain: active !== null && main !== null && main.contains(active),
+            tag: active === null ? "" : active.tagName.toLowerCase(),
+          };
+        });
+        check(
+          `F5_KEYBOARD ${tag}: activating the skip affordance puts focus inside the main landmark`,
+          skipped.insideMain || (skipped.hash === "#main" && skipped.tag === "main"),
+          JSON.stringify(skipped),
+        );
+
+        // `R5`: the skip affordance has to put the reader **into** the content and keep them there. Reaching `main` and then sending the very next Tab
+        // back into the header would leave a keyboard reader at the top of the document they just asked to skip, and a reload before the next assertion
+        // would hide exactly that. So the immediate continuation is compared with the stop the Page **authors** next — its first content control, or the
+        // first control after the main region when the Page authors none — never with a stop read back out of the DOM the traversal just walked.
+        const authoredClosed = authoredSequence(path, false);
+        const expectedNext = PAGE_CONTENT[path].closed[0] ?? shellAfter(path)[0];
+        await page.keyboard.press("Tab");
+        await settleFocus(page);
+        const continued = await page.evaluate(OBSERVE_FOCUS);
+        check(
+          `F5_KEYBOARD ${tag}: the stop after the skip affordance is the Page's authored next control`,
+          focusEntry(continued) === expectedNext,
+          JSON.stringify({ observed: focusEntry(continued), expected: expectedNext, authoredStart: authoredClosed.slice(0, 3) }),
+        );
+        check(
+          `F5_KEYBOARD ${tag}: that continued stop is in view and unobscured`,
+          continued.inViewport !== false && continued.unobscured !== false,
+          JSON.stringify({ inViewport: continued.inViewport, unobscured: continued.unobscured }),
+        );
+
+        // 2. Forward traversal from the top, compared with the **authored** sequence. The traversal stops when focus returns to the skip affordance,
+        //    so the comparison is about the product's order rather than about a count the harness chose.
+        await page.goto(address, { waitUntil: "load" });
+        const expectedClosed = authoredSequence(path, false);
+        const forward = [];
+        let wrapped = false;
+        for (let step = 0; step < 120; step += 1) {
+          await page.keyboard.press("Tab");
+          await settleFocus(page);
+          const stop = await page.evaluate(OBSERVE_FOCUS);
+          if (step > 0 && (stop.tag === "BODY" || focusEntry(stop) === SKIP_STOP)) {
+            wrapped = true;
+            break;
+          }
+          forward.push(stop);
+        }
+        const entered = forward.map(focusEntry);
+        // The traversal ended on the document itself; one Shift+Tab returns to the last real control, which is where the reverse walk starts.
+        if (wrapped) {
+          await page.keyboard.press("Shift+Tab");
+          await settleFocus(page);
+        }
+        check(
+          `F5_KEYBOARD ${tag}: forward traversal follows the authored control sequence`,
+          sequenceAgrees(entered, expectedClosed),
+          describeDivergence(entered, expectedClosed),
+        );
+        const offscreen = forward.filter((stop) => !stop.inViewport);
+        check(`F5_KEYBOARD ${tag}: every forward stop is inside the viewport`, offscreen.length === 0, JSON.stringify(offscreen.slice(0, 2)));
+        const covered = forward.filter((stop) => stop.unobscured === false);
+        check(`F5_KEYBOARD ${tag}: no forward stop is painted over`, covered.length === 0, JSON.stringify(covered.slice(0, 2)));
+
+        // 3. Reverse traversal: Shift+Tab from the last stop returns through the same authored order, with the same visible focus.
+        const reverse = [];
+        for (let step = 0; step < entered.length - 1; step += 1) {
+          await page.keyboard.press("Shift+Tab");
+          await settleFocus(page);
+          reverse.push(await page.evaluate(OBSERVE_FOCUS));
+        }
+        const mirrored = expectedClosed.slice(0, entered.length - 1).reverse();
+        check(
+          `F5_KEYBOARD ${tag}: reverse traversal mirrors the authored sequence`,
+          sequenceAgrees(reverse.map(focusEntry), mirrored),
+          describeDivergence(reverse.map(focusEntry), mirrored),
+        );
+        const reverseOffscreen = reverse.filter((stop) => !stop.inViewport);
+        check(`F5_KEYBOARD ${tag}: every reverse stop is inside the viewport`, reverseOffscreen.length === 0, JSON.stringify(reverseOffscreen.slice(0, 2)));
+        const reverseCovered = reverse.filter((stop) => stop.unobscured === false);
+        check(`F5_KEYBOARD ${tag}: no reverse stop is painted over`, reverseCovered.length === 0, JSON.stringify(reverseCovered.slice(0, 2)));
+        check(
+          `F5_KEYBOARD ${tag}: focus is never trapped on one control`,
+          reverse.every((stop, index) => index === 0 || focusEntry(stop) !== focusEntry(reverse[index - 1])),
+          JSON.stringify(reverse.map(focusEntry).slice(0, 3)),
+        );
+        // 4. The native disclosure is reached **by traversal**, opened, traversed while open, and closed again — never focused directly.
+        if (path === "/en-001/components") {
+          await page.goto(address, { waitUntil: "load" });
+          const reach = [];
+          let summaryReached = false;
+          for (let step = 0; step < 120 && !summaryReached; step += 1) {
+            await page.keyboard.press("Tab");
+            await settleFocus(page);
+            const stop = await page.evaluate(OBSERVE_FOCUS);
+            if (step > 0 && (stop.tag === "BODY" || focusEntry(stop) === SKIP_STOP)) break;
+            reach.push(stop);
+            if (stop.identity.startsWith("disclosure | ")) summaryReached = true;
+          }
+          check(
+            `F5_KEYBOARD ${tag}: the native disclosure is reachable by traversal`,
+            summaryReached,
+            focusEntry(reach[reach.length - 1] ?? {}),
+          );
+          if (summaryReached) {
+            const details = page.locator("details").first();
+            await page.keyboard.press("Enter");
+            await page.waitForTimeout(80);
+            const opened = await details.evaluate((node) => node.open);
+            check(`F5_KEYBOARD ${tag}: the disclosure opens from the keyboard where traversal reached it`, opened === true, String(opened));
+
+            // The controls the open disclosure exposes are traversed forward and back, compared with the authored open sequence from the same point.
+            const expectedOpen = authoredSequence(path, true);
+            const openedAt = expectedOpen.indexOf(focusEntry(reach[reach.length - 1]));
+            const openTail = openedAt < 0 ? [] : expectedOpen.slice(openedAt);
+            const openedForward = [await page.evaluate(OBSERVE_FOCUS)];
+            let openWrapped = false;
+            for (let step = 0; step < 120; step += 1) {
+              await page.keyboard.press("Tab");
+              await settleFocus(page);
+              const stop = await page.evaluate(OBSERVE_FOCUS);
+              if (stop.tag === "BODY" || focusEntry(stop) === SKIP_STOP) {
+                openWrapped = true;
+                break;
+              }
+              openedForward.push(stop);
+            }
+            if (openWrapped) {
+              await page.keyboard.press("Shift+Tab");
+              await settleFocus(page);
+            }
+            check(
+              `F5_KEYBOARD ${tag}: the open disclosure exposes the authored controls in order`,
+              openTail.length > 0 && sequenceAgrees(openedForward.map(focusEntry), openTail),
+              describeDivergence(openedForward.map(focusEntry), openTail),
+            );
+            const openReverse = [];
+            for (let step = 0; step < openedForward.length - 1; step += 1) {
+              await page.keyboard.press("Shift+Tab");
+              await settleFocus(page);
+              openReverse.push(await page.evaluate(OBSERVE_FOCUS));
+            }
+            check(
+              `F5_KEYBOARD ${tag}: the open disclosure is traversed in reverse too`,
+              openTail.length > 1 && sequenceAgrees(openReverse.map(focusEntry), openTail.slice(0, -1).reverse()),
+              describeDivergence(openReverse.map(focusEntry), openTail.slice(0, -1).reverse()),
+            );
+            check(
+              `F5_KEYBOARD ${tag}: reverse traversal returns to the disclosure`,
+              (openReverse[openReverse.length - 1]?.identity ?? "").startsWith("disclosure | "),
+              focusEntry(openReverse[openReverse.length - 1] ?? {}),
+            );
+            await page.keyboard.press("Enter");
+            await page.waitForTimeout(80);
+            check(`F5_KEYBOARD ${tag}: the disclosure closes again from the keyboard`, (await details.evaluate((node) => node.open)) === false);
+          }
+        }
+
+        // 5. The language control the traversal meets is activated on the multi-locale fixture, and the browser lands naturally.
+        if (path === "/en-001/about" && width === 1280 && scheme === "light" && !languageActivated) {
+          languageActivated = true;
+          await page.goto(address, { waitUntil: "load" });
+          let met = null;
+          for (let step = 0; step < 40 && met === null; step += 1) {
+            await page.keyboard.press("Tab");
+            await settleFocus(page);
+            const stop = await page.evaluate(OBSERVE_FOCUS);
+            if (stop.identity === "button | Deutsch | /uno-language/de-ch/about") met = stop;
+            else if (step > 0 && (stop.tag === "BODY" || focusEntry(stop) === SKIP_STOP)) break;
+          }
+          check("F5_KEYBOARD language: the German choice is reachable by traversal", met !== null, JSON.stringify(met));
+          if (met !== null) {
+            const navigation = page
+              .waitForResponse(
+                (response) =>
+                  response.request().method() === "GET" &&
+                  response.request().isNavigationRequest() &&
+                  new URL(response.url()).pathname === "/de-ch/about",
+                { timeout: 15000 },
+              )
+              .catch(() => null);
+            // The `303` is followed by a real document load; waiting for that load is what makes the document readable afterwards.
+            await Promise.all([page.waitForURL("**/de-ch/about", { waitUntil: "load" }), page.keyboard.press("Enter")]);
+            const landed = await navigation;
+            const at = new URL(page.url());
+            check("F5_KEYBOARD language: the traversal activation landed on the German Page", at.pathname === "/de-ch/about", at.pathname);
+            check("F5_KEYBOARD language: the landing stayed on the origin it started from", at.origin === base, at.origin);
+            check("F5_KEYBOARD language: the landed document answers 200", landed !== null && landed.status() === 200, String(landed?.status()));
+            const document = await page.evaluate(() => ({
+              lang: document.documentElement.getAttribute("lang"),
+              canonical: document.querySelector('link[rel="canonical"]')?.getAttribute("href") ?? null,
+            }));
+            check("F5_KEYBOARD language: the served document is the selected locale", document.lang === "de-CH", String(document.lang));
+            check(
+              "F5_KEYBOARD language: the served document carries its own canonical",
+              document.canonical === `https://${AUTHORITY}/de-ch/about`,
+              String(document.canonical),
+            );
+          }
+        }
+      } finally {
+        await context.close();
+      }
+    }
+
+    // 6. The comparator is sensitive to order and to a substituted control: an expectation that matched anything would prove nothing.
+    {
+      const sample = authoredSequence("/en-001/about", false);
+      const swapped = [...sample];
+      [swapped[1], swapped[2]] = [swapped[2], swapped[1]];
+      const substituted = [...sample];
+      substituted[1] = substituted[1].replace("Foundation Uno", "Components");
+      check("F5_KEYBOARD R5: the authored sequence matches itself", sequenceAgrees(sample, sample));
+      check("F5_KEYBOARD R5: a reordered pair of controls is rejected by the comparator", !sequenceAgrees(swapped, sample));
+      check("F5_KEYBOARD R5: a substituted control identity is rejected by the comparator", !sequenceAgrees(substituted, sample));
+      check(
+        "F5_KEYBOARD R5: every authored sequence is non-empty and duplicate-free",
+        PAGES.every((pagePath) => {
+          const sequence = authoredSequence(pagePath, false);
+          return sequence.length > 4 && new Set(sequence).size === sequence.length;
+        }),
+      );
+      check("F5_KEYBOARD R5: exactly 24 unique configurations were executed", executed.size === 24, String(executed.size));
+      check(
+        "F5_KEYBOARD R5: every Page was executed at every width in both schemes",
+        PAGES.every((pagePath) => WIDTHS.every((width) => SCHEMES.every((scheme) => executed.has(`${pagePath}|${width}|${scheme}`)))),
+      );
+      check("F5_KEYBOARD R5: the language control was activated through traversal", languageActivated);
+    }
+
+    // 5. Recovery: a refused address is a real 404 that is never stored, and the way home works from the keyboard and leaves the reader able to work.
+    {
+      const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+      const page = await context.newPage();
+      try {
+        const refused = await page.goto(`${base}/nowhere`, { waitUntil: "load" });
+        check("F5_KEYBOARD recovery: the refused address answers 404", refused?.status() === 404, String(refused?.status()));
+        check(
+          "F5_KEYBOARD recovery: the refusal is never stored",
+          String(refused?.headers()["cache-control"] ?? "").includes("no-store"),
+          String(refused?.headers()["cache-control"] ?? ""),
+        );
+        let reachable = false;
+        await page.keyboard.press("Tab");
+        for (let step = 0; step < 10 && !reachable; step += 1) {
+          const stop = await page.evaluate(OBSERVE_FOCUS);
+          if (stop.identity.startsWith("link | ") && stop.identity.endsWith("| /")) reachable = true;
+          else await page.keyboard.press("Tab");
+        }
+        check("F5_KEYBOARD recovery: the way home is reachable from the keyboard", reachable);
+        if (reachable) {
+          const navigation = page
+            .waitForResponse((response) => response.request().isNavigationRequest() && !response.url().includes("nowhere"), { timeout: 15000 })
+            .catch(() => null);
+          await page.keyboard.press("Enter");
+          const landed = await navigation;
+          // The response arrives before the document is finished replacing the old one, so the context is only readable after the load settles.
+          await page.waitForLoadState("load").catch(() => undefined);
+          const address = new URL(page.url());
+          check(
+            "F5_KEYBOARD recovery: activating it is an authorised landing from the same origin",
+            landed !== null && landed.status() === 200 && address.origin === base,
+            `${landed === null ? "no response" : String(landed.status())} ${address.origin}`,
+          );
+          // Continued use, read through locators so that a client-side navigation during the read cannot destroy the document under the assertion.
+          await page.waitForTimeout(300);
+          const mainCount = await page.locator("main#main").count();
+          const link = page.locator("main#main a[href]").first();
+          const linkCount = await link.count();
+          const href = linkCount > 0 ? await link.getAttribute("href").catch(() => null) : null;
+          check(
+            "F5_KEYBOARD recovery: the landing offers a control the reader can keep using",
+            mainCount > 0 && linkCount > 0 && href !== null,
+            JSON.stringify({ main: mainCount, links: linkCount, href }),
+          );
+          if (href !== null) {
+            await link.focus();
+            await page.keyboard.press("Enter");
+            await page.waitForLoadState("load").catch(() => undefined);
+            await page.waitForTimeout(200);
+            check("F5_KEYBOARD recovery: that control works", !page.url().includes("nowhere"), page.url());
+          }
+        }
+      } finally {
+        await context.close();
+      }
+    }
+  } finally {
+    await browser.close().catch(() => undefined);
+  }
+}
+
+/**
+ * `IC6.9` — measured contrast helpers, reading the pixel that was actually painted.
+ *
+ * A stylesheet can paint a surface with a gradient, an image or the browser's own canvas, in which case every `background-color` in the ancestor chain
+ * is transparent and a CSS-only sampler reports contrast against white that nobody is looking at. A one-pixel screenshot is the one case where a PNG
+ * filter cannot hide the value: there is no previous pixel, so filter, Sub and Up all leave the sample intact.
+ */
+function firstPixel(png) {
+  let offset = 8;
+  const idat = [];
+  let colourType = 6;
+  while (offset + 8 <= png.length) {
+    const length = png.readUInt32BE(offset);
+    const type = png.toString("ascii", offset + 4, offset + 8);
+    const data = png.subarray(offset + 8, offset + 8 + length);
+    if (type === "IHDR") colourType = data[9];
+    if (type === "IDAT") idat.push(data);
+    offset += 12 + length;
+  }
+  const raw = zlib.inflateSync(Buffer.concat(idat));
+  // The first scanline is a filter byte followed by the pixel: red, green, blue (and alpha when the image carries it). Only the first pixel is read, so
+  // the channel count never changes the offsets — reading it as a stride is what made a sampler report a colour shifted by one channel.
+  void colourType;
+  return [raw[1], raw[2], raw[3]];
+}
+
+/** One painted pixel, read from the real page at a point in viewport coordinates. */
+async function paintedPixelAt(page, x, y) {
+  const bounds = await page.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }));
+  const clipX = Math.min(Math.max(0, Math.round(x)), bounds.width - 1);
+  const clipY = Math.min(Math.max(0, Math.round(y)), bounds.height - 1);
+  const shot = await page.screenshot({ clip: { x: clipX, y: clipY, width: 1, height: 1 } });
+  return firstPixel(shot);
+}
+
+/**
+ * `IC6.15` — the background **beside** the text, and only when the answer is unambiguous.
+ *
+ * Sampling inside an element's own box can land on a glyph or a border, which is a measurement of the wrong thing. The surface a reader sees text
+ * against is the one immediately outside the text run, so it is read a few pixels to the right of the box at the text's own height — and again on the
+ * left. If the two disagree the surface has changed inside the element's own span and no single background describes it, so the sample is reported as
+ * ambiguous instead of being averaged into a number.
+ */
+async function backgroundBeside(page, box) {
+  const midX = box.x + Math.min(Math.max(box.width / 2, 2), Math.max(box.width - 2, 2));
+  // Above and below the text run rather than beside it: a link fills its own box, so the surface to its left or right may belong to a different panel,
+  // while the surface immediately above and below the line of text is the one the text is set on.
+  const above = await paintedPixelAt(page, midX, box.y - 3);
+  const below = await paintedPixelAt(page, midX, box.y + box.height + 3);
+  const delta = Math.max(...above.map((value, index) => Math.abs(value - below[index])));
+  return { pixel: above, other: below, agreed: delta <= 2 };
+}
+
+/** The WCAG relative-luminance ratio between two colours. */
+function contrastRatio(a, b) {
+  const luminance = (rgb) => {
+    const channel = (value) => {
+      const c = value / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * channel(rgb[0]) + 0.7152 * channel(rgb[1]) + 0.0722 * channel(rgb[2]);
+  };
+  const [light, dark] = [luminance(a), luminance(b)].sort((left, right) => right - left);
+  return Number(((light + 0.05) / (dark + 0.05)).toFixed(2));
+}
+
+/** Parse `rgb(...)`/`rgba(...)` into components. */
+function colourOf(value) {
+  return (String(value).match(/[\d.]+/gu) ?? []).map(Number);
+}
+
+async function checkMeasuredContrast(port) {
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ headless: true });
+  const base = `http://${HOST}:${port}`;
+  const known = [10, 43, 78];
+  try {
+    // The sampler, against a colour this test chose, read through a scroll offset: a sampler that confuses page coordinates with viewport ones, or
+    // that decodes a PNG filter wrongly, fails here rather than reporting a plausible ratio about the product.
+    {
+      const context = await browser.newContext({ viewport: { width: 480, height: 400 } });
+      const page = await context.newPage();
+      try {
+        await page.setContent(
+          "<!doctype html><html><head><style>html,body{margin:0;background:#ffffff}div{position:relative;margin-top:600px;margin-left:40px;width:200px;height:80px;background:rgb(10,43,78)}</style></head><body><div></div></body></html>",
+        );
+        await page.evaluate(() => window.scrollTo(0, 400));
+        await page.waitForTimeout(80);
+        // The fixture's own rect is read after the scroll, so the probe is the block itself rather than a number this test guessed.
+        const probePoint = await page.evaluate(() => {
+          const block = document.querySelector("div");
+          const rect = block.getBoundingClientRect();
+          return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2, scrollY: window.scrollY };
+        });
+        const sampled = await paintedPixelAt(page, probePoint.x, probePoint.y);
+        check(
+          "F5_CONTRAST the sampler reads a known colour through a scroll offset",
+          probePoint.scrollY > 0 && sampled.every((value, index) => Math.abs(value - known[index]) <= 2),
+          `read rgb(${sampled.join(",")}) at y=${Math.round(probePoint.y)} with scroll ${probePoint.scrollY}, fixture rgb(${known.join(",")})`,
+        );
+        const expected = contrastRatio(known, [255, 255, 255]);
+        const measured = contrastRatio(sampled, [255, 255, 255]);
+        check(
+          "F5_CONTRAST the contrast calculation matches the WCAG definition",
+          Math.abs(measured - expected) <= 0.2,
+          `${String(measured)} vs ${String(expected)}`,
+        );
+      } finally {
+        await context.close();
+      }
+    }
+
+    for (const scheme of SCHEMES) {
+      for (const width of WIDTHS) {
+        const tag = `${width}px ${scheme}`;
+        const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme });
+        const page = await context.newPage();
+        const boxFor = async (selector) => {
+          const locator = page.locator(selector).first();
+          if ((await locator.count()) === 0) return null;
+          await locator.scrollIntoViewIfNeeded().catch(() => undefined);
+          return page.evaluate((wanted) => {
+            const el = document.querySelector(wanted);
+            if (el === null) return null;
+            const rect = el.getBoundingClientRect();
+            return { colour: getComputedStyle(el).color, x: rect.x, y: rect.y, width: rect.width, height: rect.height, right: rect.right };
+          }, selector);
+        };
+        try {
+          await page.goto(`${base}/en-001`, { waitUntil: "load" });
+          // Text: the surface beside the text run, not a pixel inside the box where a glyph or a border may be.
+          for (const selector of ["main p", ".uno-nav a", "button", "label"]) {
+            const box = await boxFor(selector);
+            if (box === null) {
+              check(`F5_CONTRAST ${tag}: ${selector} is present to measure`, false, "not found");
+              continue;
+            }
+            const beside = await backgroundBeside(page, box);
+            const ratio = contrastRatio(colourOf(box.colour), beside.pixel);
+            check(
+              `F5_CONTRAST ${tag}: ${selector} sits on an unambiguous surface beside its text`,
+              beside.agreed,
+              `right rgb(${beside.pixel.join(",")}) left rgb(${beside.other.join(",")})`,
+            );
+            check(
+              `F5_CONTRAST ${tag}: ${selector} meets 4.5:1 against the painted surface beside it`,
+              beside.agreed && ratio >= 4.5,
+              `${ratio}:1 (${box.colour} on rgb(${beside.pixel.join(",")}))`,
+            );
+          }
+          // The indicator, measured on the skip affordance: it is the first stop, its focused position is fixed at the top-left corner whatever the width,
+          // and its ring is the one the stylesheet defines for every control. The probe is the ring's own centre line and the surface just outside it, so
+          // the question asked is whether the declared ring was painted.
+          await page.keyboard.press("Tab");
+          await settleFocus(page);
+          const ring = await page.evaluate(() => {
+            const el = document.activeElement;
+            if (el === null) return null;
+            const rect = el.getBoundingClientRect();
+            const style = getComputedStyle(el);
+            return {
+              x: rect.x,
+              top: rect.top,
+              width: rect.width,
+              height: rect.height,
+              ringWidth: Number.parseFloat(style.outlineWidth) || 0,
+              ringOffset: Number.parseFloat(style.outlineOffset) || 0,
+              ringColour: style.outlineColor,
+              className: String(el.className ?? ""),
+            };
+          });
+          check(`F5_CONTRAST ${tag}: the focus affordance takes focus to measure`, ring !== null && ring.className.includes("uno-skip-link"), ring === null ? "none" : ring.className);
+          if (ring !== null) {
+            const band = ring.ringWidth + ring.ringOffset;
+            const centreX = ring.x + ring.width / 2;
+            const painted = await paintedPixelAt(page, centreX, ring.top - ring.ringOffset - ring.ringWidth / 2);
+            const surface = await paintedPixelAt(page, centreX, ring.top - band - 3);
+            const declared = colourOf(ring.ringColour);
+            const paintedAsDeclared = painted.every((value, index) => Math.abs(value - (declared[index] ?? value)) <= 12);
+            check(
+              `F5_CONTRAST ${tag}: the focus indicator is painted, not merely declared`,
+              ring.ringWidth > 0 && paintedAsDeclared,
+              `declared ${ring.ringColour} ${ring.ringWidth}px+${ring.ringOffset}px, painted rgb(${painted.join(",")})`,
+            );
+            const ratio = contrastRatio(painted, surface);
+            check(
+              `F5_CONTRAST ${tag}: the painted indicator meets 3:1 against the surface it is drawn on`,
+              ratio >= 3,
+              `${ratio}:1 (rgb(${painted.join(",")}) on rgb(${surface.join(",")}))`,
+            );
+          }
+        } finally {
+          await context.close();
+        }
+      }
+    }
+  } finally {
+    await browser.close().catch(() => undefined);
+  }
+}
+
+/**
+ * `IC6.10` — preference geometry, measured in the browser the visitor is using.
+ *
+ * The fixture Site declares a **wide** layout, so this is the one place where the two layouts draw differently: the reading column really is a
+ * different width, and a reader who chooses narrow must see it change and then change back. The choice is submitted through the form the Page
+ * actually renders — a real POST, a real 303 and a real cookie — and what is measured afterwards is `getBoundingClientRect` in the same context, not
+ * a class name, a configuration string or a forced style.
+ *
+ * The colour scheme is restored in the same context and on the same Page, so "the theme changed" cannot be confused with "the Page changed".
+ */
+async function checkPreferenceGeometry(port) {
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ headless: true });
+  const path = "/en-001/about";
+  const base = `http://${HOST}:${port}`;
+  const address = `${base}${path}`;
+  try {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: "light" });
+    const page = await context.newPage();
+    const measure = () =>
+      page.evaluate(() => {
+        const main = document.querySelector("main#main");
+        const column = document.querySelector("main#main > *");
+        return {
+          origin: location.origin,
+          path: location.pathname,
+          lang: document.documentElement.lang,
+          layout: document.documentElement.getAttribute("data-layout"),
+          frame: document.querySelector(".uno-frame")?.getAttribute("data-layout") ?? null,
+          theme: document.documentElement.getAttribute("data-theme"),
+          main: main === null ? 0 : Math.round(main.getBoundingClientRect().width),
+          column: column === null ? 0 : Math.round(column.getBoundingClientRect().width),
+          canonical: document.querySelector('link[rel="canonical"]')?.getAttribute("href") ?? "",
+          h1: [...document.querySelectorAll("h1")].map((node) => (node.textContent ?? "").trim()),
+        };
+      });
+    // The control the Page renders is submitted for real, and the exchange is read from the response the browser actually made. There is no
+    // navigation afterwards that could mask a refusal: what is measured is the document the 303 landed on.
+    const prefer = async (kind, value) => {
+      const action = `/uno-${kind}/${value}${path}`;
+      const button = page.locator(`form[action="${action}"] button`).first();
+      const present = (await button.count()) > 0;
+      check(`F5_GEOMETRY the Page renders its own ${kind} control for ${value}`, present, action);
+      if (!present) return null;
+      const response = page.waitForResponse(
+        (candidate) => candidate.request().method() === "POST" && new URL(candidate.url()).pathname === action,
+        { timeout: 20000 },
+      );
+      await button.click();
+      const posted = await response.catch(() => null);
+      await page.waitForLoadState("load").catch(() => undefined);
+      return { action, status: posted === null ? null : posted.status(), location: posted === null ? null : posted.headers().location ?? null };
+    };
+    const identityStable = (state, baseline) =>
+      state.origin === base &&
+      state.path === path &&
+      state.lang === "en-001" &&
+      state.canonical === baseline.canonical &&
+      JSON.stringify(state.h1) === JSON.stringify(baseline.h1);
+    try {
+      await page.goto(address, { waitUntil: "load" });
+      const wide = await measure();
+      // The composed layout is the frame's, and an explicit visitor choice is the document's: with no choice made, `data-layout` on `<html>` is
+      // absent and the Site's own declaration is what draws. This is also the installed-adopter observation — the fixture Site declares wide, which
+      // is what an adopter who kept the wide default sees — and it is measured rather than assumed.
+      check("F5_GEOMETRY the installed-adopter declaration composes the wide layout", wide.frame === "wide", String(wide.frame));
+      check("F5_GEOMETRY the visitor has stated no layout override yet", wide.layout === null, String(wide.layout));
+      check("F5_GEOMETRY the wide layout composes a reading column", wide.column > 0, String(wide.column));
+
+      // 1. Narrow, from the Page's own control, with the exchange read from the response.
+      const narrowAction = await prefer("layout", "narrow");
+      if (narrowAction !== null) {
+        check("F5_GEOMETRY the narrow submission answers 303", narrowAction.status === 303, String(narrowAction.status));
+        check("F5_GEOMETRY the narrow submission redirects to this Page", narrowAction.location === path, String(narrowAction.location));
+        const narrow = await measure();
+        const cookie = (await context.cookies()).find((entry) => entry.name === "uno-layout")?.value ?? "";
+        check("F5_GEOMETRY the submitted choice records the layout", cookie === "narrow", cookie);
+        check("F5_GEOMETRY the narrow layout is applied to the document", narrow.layout === "narrow", String(narrow.layout));
+        check(
+          "F5_GEOMETRY the choice keeps the same origin, Page, locale and heading",
+          identityStable(narrow, wide),
+          JSON.stringify({ origin: narrow.origin, path: narrow.path, lang: narrow.lang, h1: narrow.h1 }),
+        );
+        check("F5_GEOMETRY the reading column really narrows", narrow.column < wide.column - 20, `wide ${wide.column}px, narrow ${narrow.column}px`);
+        check("F5_GEOMETRY the main column narrows with the reading column", narrow.main < wide.main, `main wide ${wide.main}px, narrow ${narrow.main}px`);
+
+        // 2. Wide again, then narrow again: the cycle a reader performs, not one step of it.
+        const wideAction = await prefer("layout", "wide");
+        if (wideAction !== null) {
+          check("F5_GEOMETRY the wide submission answers 303", wideAction.status === 303, String(wideAction.status));
+          check("F5_GEOMETRY the wide submission redirects to this Page", wideAction.location === path, String(wideAction.location));
+          const restored = await measure();
+          check("F5_GEOMETRY the wide layout is applied again", restored.layout === "wide", String(restored.layout));
+          check("F5_GEOMETRY the reading column is restored within two CSS pixels", Math.abs(restored.column - wide.column) <= 2, `was ${wide.column}px, now ${restored.column}px`);
+          check("F5_GEOMETRY restoration keeps the same origin, Page, locale and heading", identityStable(restored, wide), JSON.stringify({ path: restored.path, h1: restored.h1 }));
+
+          const narrowAgain = await prefer("layout", "narrow");
+          if (narrowAgain !== null) {
+            check("F5_GEOMETRY the second narrow submission answers 303", narrowAgain.status === 303, String(narrowAgain.status));
+            check("F5_GEOMETRY the second narrow submission redirects to this Page", narrowAgain.location === path, String(narrowAgain.location));
+            const final = await measure();
+            check(
+              "F5_GEOMETRY the narrow layout applies again after restoration",
+              final.layout === "narrow" && Math.abs(final.column - narrow.column) <= 2,
+              `${String(final.layout)} ${final.column}px`,
+            );
+            check("F5_GEOMETRY the second cycle keeps the same origin, Page and locale", identityStable(final, wide), JSON.stringify({ path: final.path, lang: final.lang }));
+          }
+        }
+      }
+
+      // 3. Continued use: a keyboard reader can still act on the Page after the cycles.
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Enter");
+      await settleFocus(page);
+      check(
+        "F5_GEOMETRY the Page still responds to the keyboard after the preference cycles",
+        await page.evaluate(() => {
+          const active = document.activeElement;
+          const main = document.querySelector("main#main");
+          return (active !== null && main !== null && main.contains(active)) || location.hash === "#main";
+        }),
+      );
+
+      // 4. The colour scheme, in the same context and on the same Page, with the response read rather than assumed.
+      let previousPaint = await paintedPixelAt(page, 24, 24);
+      for (const [choice, expected] of [["dark", "dark"], ["light", "light"], ["auto", null]]) {
+        const result = await prefer("theme", choice);
+        if (result === null) continue;
+        check(`F5_GEOMETRY the ${choice} scheme submission answers 303`, result.status === 303, String(result.status));
+        check(`F5_GEOMETRY the ${choice} scheme submission redirects to this Page`, result.location === path, String(result.location));
+        const themed = await measure();
+        const cookie = (await context.cookies()).find((entry) => entry.name === "uno-theme")?.value ?? "";
+        check(`F5_GEOMETRY the ${choice} scheme is recorded`, cookie === choice, cookie);
+        check(
+          `F5_GEOMETRY the ${choice} scheme is applied to the document`,
+          expected === null ? themed.theme === null : themed.theme === expected,
+          String(themed.theme),
+        );
+        check(`F5_GEOMETRY the ${choice} scheme leaves the Page where it was`, identityStable(themed, wide), `${themed.path} ${themed.canonical}`);
+        // The scheme a reader sees is painted, so the change is read from a pixel rather than from the attribute alone.
+        const painted = await paintedPixelAt(page, 24, 24);
+        if (choice === "dark") {
+          check("F5_GEOMETRY the dark scheme is painted, not merely recorded", painted.join(",") !== previousPaint.join(","), `rgb(${previousPaint.join(",")}) → rgb(${painted.join(",")})`);
+        }
+        if (choice === "light") {
+          check("F5_GEOMETRY the light scheme is painted back", painted.join(",") !== previousPaint.join(","), `rgb(${previousPaint.join(",")}) → rgb(${painted.join(",")})`);
+        }
+        previousPaint = painted;
+      }
+    } finally {
+      await context.close();
+    }
+  } finally {
+    await browser.close().catch(() => undefined);
+  }
+}
+
 /** Phase 4: Chromium at four CSS widths in both colour schemes, with keyboard, reduced motion and overflow. */
 async function checkBrowser(port) {
   const { chromium } = await import("playwright");
@@ -996,49 +2047,97 @@ async function checkF6Business(port) {
 }
 
 /**
- * `RR3-BR1`: the whole `/brand` namespace, proved through the production serving pipeline.
+ * `RR3-BR1` / `IC3.2`: genuine out-of-policy branding files, installed **before the build and the server start**.
  *
- * The proxy rewrites a *qualifying* flat name to the route that proves its bytes and refuses everything else in the namespace. A file
- * that exists in `public/brand/` but is never admitted — a nested file, a flat name with a type the reader does not serve — is exactly
- * the case the static pipeline used to hand over, so it is the case that proves mediation has no unmediated remainder.
+ * WHAT THIS PROVES, AND WHY THE FIXTURES LOOK LIKE THIS. A refusal is only attributable if the bytes would otherwise be
+ * admissible. Two of the three fixtures therefore carry **valid artwork**: the nested file and the upper-case name differ from an
+ * admitted mark in nothing but their name, so a refusal is the namespace's decision about the name and not the reader's decision
+ * about the content. The third is a flat name with a type this product does not serve, which the static pipeline used to hand over
+ * verbatim with a guessed content type.
+ *
+ * They are installed before `next start` so the check measures a process that discovered them at startup, and removed afterwards so
+ * the committed tree is byte-identical.
+ */
+const OUT_OF_POLICY_ARTWORK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4"><path d="M0 0h4v4z"/></svg>';
+
+function installBrandOutOfPolicy() {
+  const nestedDirectory = join(ROOT, "public", "brand", "mediation");
+  const installDirectory = () => {
+    const existed = existsSync(nestedDirectory);
+    mkdirSync(nestedDirectory, { recursive: true });
+    return () => {
+      if (!existed) rmSync(nestedDirectory, { recursive: true, force: true });
+    };
+  };
+  const undoDirectory = installDirectory();
+  return [
+    undoDirectory,
+    install(join(nestedDirectory, "mark.svg"), OUT_OF_POLICY_ARTWORK),
+    install(join(ROOT, "public", "brand", "wo-f6-notes.txt"), "not artwork\n"),
+    // An upper-case name is not a name the public policy admits, whatever its bytes are.
+    install(join(ROOT, "public", "brand", "WO-F6-UPPER.svg"), OUT_OF_POLICY_ARTWORK),
+  ];
+}
+
+/**
+ * `RR3-BR1` / `IC3.2`: the whole `/brand` namespace, proved through the production serving pipeline.
+ *
+ * The proxy rewrites a *qualifying* flat name to the route that proves its bytes and refuses everything else in the namespace. A
+ * file that exists in `public/brand/` but is never admitted — a nested file, a flat name with a type the reader does not serve, an
+ * upper-case name carrying valid artwork — is exactly the case the static pipeline used to hand over, so it is the case that proves
+ * mediation has no unmediated remainder.
+ *
+ * BOTH ADDRESSES ARE MEASURED. The mediated `/brand/**` namespace is what a Page's `src` reaches; the direct `/api/brand/<file>`
+ * address is what a caller who knows the route can type. A refusal that held at only one of them would be a routing artefact rather
+ * than an admission decision, so every fixture is requested at both, any redirect is followed to the final response, and that final
+ * response is searched for the fixture's bytes.
  */
 async function checkBrandNamespace(port) {
-  const nested = join(ROOT, "public", "brand", "mediation");
-  const flat = join(ROOT, "public", "brand", "wo-f6-notes.txt");
-  rmSync(nested, { recursive: true, force: true });
-  mkdirSync(nested, { recursive: true });
-  writeFileSync(join(nested, "notes.txt"), "not artwork\n");
-  writeFileSync(flat, "not artwork\n");
-  try {
-    const accepted = await rawGet(port, "/brand/uno-logo.svg");
-    check(
-      "BRAND_NAMESPACE the admitted mark is served as the type the reader proved",
-      accepted.status === 200 && String(accepted.headers["content-type"] ?? "").startsWith("image/svg+xml"),
-      `${accepted.status} ${String(accepted.headers["content-type"] ?? "")}`,
-    );
-    const cases = [
-      ["a nested file that exists on disk", "/brand/mediation/notes.txt"],
-      ["a flat file whose type is not artwork", "/brand/wo-f6-notes.txt"],
-      ["a name that is not there", "/brand/wo-f6-absent.svg"],
-      ["the namespace itself", "/brand"],
-    ];
-    for (const [label, path] of cases) {
-      const refused = await rawGet(port, path);
-      // The property is what matters, and it is the one the static pipeline broke: the fixture's bytes are never delivered.
+  const fixtures = [
+    ["a nested file that exists on disk and carries valid artwork", "mediation/mark.svg"],
+    ["a flat file whose type is not artwork", "wo-f6-notes.txt"],
+    ["an upper-case name carrying valid artwork", "WO-F6-UPPER.svg"],
+    ["a name that is not there", "wo-f6-absent.svg"],
+  ];
+  const accepted = await rawGet(port, "/brand/uno-logo.svg");
+  check(
+    "BRAND_NAMESPACE the admitted mark is served as the type the reader proved",
+    accepted.status === 200 && String(accepted.headers["content-type"] ?? "").startsWith("image/svg+xml"),
+    `${accepted.status} ${String(accepted.headers["content-type"] ?? "")}`,
+  );
+
+  for (const [label, name] of fixtures) {
+    for (const prefix of ["/brand/", "/api/brand/"]) {
+      const first = await rawGet(port, `${prefix}${name}`);
+      // Where the namespace or the platform redirects, the *final* response is what a caller receives.
+      const location = first.headers.location;
+      const final =
+        first.status >= 300 && first.status < 400 && typeof location === "string" ? await rawGet(port, location) : first;
       check(
-        `BRAND_NAMESPACE ${label} is never served from the public directory`,
-        !refused.text.includes("not artwork"),
-        `${refused.status} / ${String(refused.text).length} bytes`,
+        `BRAND_NAMESPACE ${label} at ${prefix} never delivers the fixture bytes`,
+        !String(final.text).includes("not artwork") && !String(final.text).includes('viewBox="0 0 4 4"'),
+        `${first.status}->${final.status} / ${String(final.text).length} bytes`,
       );
       check(
-        `BRAND_NAMESPACE ${label} answers a refusal rather than a document`,
-        refused.status === 404 || refused.status === 308,
-        String(refused.status),
+        `BRAND_NAMESPACE ${label} at ${prefix} answers a refusal rather than a document`,
+        final.status === 404,
+        String(final.status),
       );
     }
-  } finally {
-    rmSync(nested, { recursive: true, force: true });
-    rmSync(flat, { force: true });
+  }
+
+  // The namespace root itself, in both spellings, and the direct API prefix: never a listing, never a file. The platform
+  // normalises a trailing slash with a 308 first, so the *final* response is what is measured — the same rule as a fixture.
+  for (const path of ["/brand", "/brand/", "/api/brand/"]) {
+    const first = await rawGet(port, path);
+    const location = first.headers.location;
+    const final =
+      first.status >= 300 && first.status < 400 && typeof location === "string" ? await rawGet(port, location) : first;
+    check(
+      `BRAND_NAMESPACE ${path} answers a refusal rather than a listing`,
+      final.status === 404 && !String(final.text).includes('viewBox="0 0 4 4"'),
+      `${first.status}->${final.status}`,
+    );
   }
 }
 
@@ -1054,6 +2153,9 @@ async function main() {
 
   let server = null;
   try {
+    // `IC3.2`: the out-of-policy branding fixtures exist **before** the process starts, so the refusal is measured on a tree the
+    // build and the server actually discovered rather than on files dropped in afterwards.
+    restores.push(...installBrandOutOfPolicy());
     server = await startServer(port);
 
     // 1. The committed starter, exactly as it ships.
@@ -1083,9 +2185,16 @@ async function main() {
 
     await checkDiagnostic(port);
     await checkFixture(port);
+    // `IC6.10`: the fixture Site declares the wide layout, so this is where the two geometries really differ.
+    await checkPreferenceGeometry(port);
     await checkGerman(port);
+    // `R1`: the same choice, activated by a real browser on an authorized non-default host, with the raw `Location` measured.
+    await checkHostedLanguageChoice(port);
     await checkRecovery(port);
     await checkBrowser(port);
+    // `IC6.9`: after the sampled checks, the full traversal and the measured contrast — the two things the sample could not claim.
+    await checkKeyboardAssurance(port);
+    await checkMeasuredContrast(port);
     await checkUnlisted(port);
     // `F6`: the footer mark, the Site icon, the authorized business graph, and the place a locale cannot resolve — all on the same fixture, with
     // both declarations restored to the bytes this phase found.

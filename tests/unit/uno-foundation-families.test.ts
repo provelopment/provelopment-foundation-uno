@@ -3092,7 +3092,7 @@ describe("composeUnoFoundationSubset — canonical donor inventory", () => {
 
   it("keeps the committed ledger identical to the canonical inventory", () => {
     const ledger = readFileSync(
-      fileURLToPath(new URL("../../.documents/Architecture/u04-family-parity.md", import.meta.url)),
+      fileURLToPath(new URL("../../docs/provenance/u04-family-parity.md", import.meta.url)),
       "utf8",
     );
     const unimplemented = "**UNIMPLEMENTED (0):** none.";
@@ -5058,7 +5058,7 @@ describe("composeUnoFoundationSubset — cards and features authored lede", () =
   });
 
   it("keeps the lede subset recorded in the ledger without claiming a second parity family", () => {
-    const ledger = readFileSync(".documents/Architecture/u04-family-parity.md", "utf8");
+    const ledger = readFileSync("docs/provenance/u04-family-parity.md", "utf8");
     expect(ledger.split("plain-text `lede`").length - 1).toBeGreaterThanOrEqual(2);
     expect(ledger).toContain("heading+lede");
     expect(ledger).toContain("lede-only");
@@ -5435,7 +5435,7 @@ describe("composeUnoFoundationSubset — stats and steps authored heading and le
   });
 
   it("keeps the stats and steps subset recorded in the ledger without claiming further parity", () => {
-    const ledger = readFileSync(".documents/Architecture/u04-family-parity.md", "utf8");
+    const ledger = readFileSync("docs/provenance/u04-family-parity.md", "utf8");
     expect(ledger.split("ADAPT (bounded authored plain-text heading/lede)").length - 1).toBe(0);
     expect(ledger).toContain("**UNIMPLEMENTED (0):** none.");
     expect(ledger).toContain("thirteen of seventeen fully parity-evidenced candidates");
@@ -5845,7 +5845,7 @@ describe("composeUnoFoundationSubset — prose, callout, list, faq and table aut
   });
 
   it("keeps the five-family subset recorded in the ledger without claiming further parity", () => {
-    const ledger = readFileSync(".documents/Architecture/u04-family-parity.md", "utf8");
+    const ledger = readFileSync("docs/provenance/u04-family-parity.md", "utf8");
     // `UNO-WO-084 / R01` (A1) credited prose and callout; `UNO-WO-110 / R01` credited table and `UNO-WO-111 / R01` credited
     // list, so only `faq` keeps the earlier bounded authored-text treatment while the two new rows carry their own parity
     // disposition and evidence.

@@ -9,9 +9,11 @@
  * HOW IT IS PROVED. One injected connector per case, against a synthetic allowlisted destination and a fixed `.invalid` host. No
  * socket is opened, no name is resolved and no real collector exists.
  */
+import { EventEmitter } from "node:events";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
+  createUnoAnalyticsTransport,
   forwardUnoAnalyticsEvent,
   type UnoAnalyticsTransport,
 } from "../../src/adapters/analytics/uno-analytics-forward";
@@ -147,5 +149,99 @@ describe("the analytics outcome contract", () => {
     const outcome = await forwardUnoAnalyticsEvent(EVENT, transport);
     expect(outcome.status).toBe("failed");
     expect(calls()).toBe(0);
+  });
+});
+
+/**
+ * `IC3.2`/`RR3-AN1`: the **connector's** own settlement, observed through the forwarder.
+ *
+ * The cases above inject a `UnoPinnedOutcome` directly, so they prove the forwarder's reading of an outcome but not the outcome
+ * the connector produces. These drive the real pinned connector with a synthetic peer that sends headers and then stops, which is
+ * the exchange that used to be reported as a plain transport error — discarding a known status and the bytes that had arrived.
+ */
+describe("an interrupted answer reaches the forwarder as an uncertain exchange", () => {
+  /** A request function whose answer arrives and then breaks, after passing the connector's socket checks. */
+  function interruptedAnswer(status: number, body: string) {
+    return ((_options: Record<string, unknown>, callback: (response: unknown) => void) => {
+      const call = new EventEmitter() as EventEmitter & { end: (payload: string) => void; destroy: () => void };
+      call.end = () => {
+        setImmediate(() => {
+          const socket = new EventEmitter() as EventEmitter & { remoteAddress: string; destroy: () => void };
+          socket.remoteAddress = "93.184.216.34";
+          socket.destroy = () => undefined;
+          call.emit("socket", socket);
+          setImmediate(() => {
+            socket.emit("connect");
+            const response = new EventEmitter() as EventEmitter & { statusCode: number; destroy: () => void };
+            response.statusCode = status;
+            response.destroy = () => undefined;
+            callback(response);
+            setImmediate(() => {
+              if (body.length > 0) response.emit("data", Buffer.from(body));
+              // The peer stops mid-exchange: an incomplete answer, not a decision.
+              response.emit("error", new Error("connection reset"));
+            });
+          });
+        });
+      };
+      call.destroy = () => undefined;
+      return call;
+    }) as never;
+  }
+
+  it("reports a 2xx that never finished as uncertain, not as a delivery", async () => {
+    enable();
+    const outcome = await forwardUnoAnalyticsEvent(
+      JSON.stringify({ name: "page-view", path: "/" }),
+      createUnoAnalyticsTransport({
+        resolve: async () => [{ address: "93.184.216.34", family: 4 }],
+        request: interruptedAnswer(200, '{"accepted":tr'),
+      }),
+    );
+    expect(outcome).toEqual({ status: "uncertain", reason: "analytics:incomplete-response" });
+  });
+
+  it("still reports a complete 2xx as forwarded", async () => {
+    enable();
+    const request = ((_options: Record<string, unknown>, callback: (response: unknown) => void) => {
+      const call = new EventEmitter() as EventEmitter & { end: (payload: string) => void; destroy: () => void };
+      call.end = () =>
+        setImmediate(() => {
+          const socket = new EventEmitter() as EventEmitter & { remoteAddress: string; destroy: () => void };
+          socket.remoteAddress = "93.184.216.34";
+          socket.destroy = () => undefined;
+          call.emit("socket", socket);
+          setImmediate(() => {
+            socket.emit("connect");
+            const response = new EventEmitter() as EventEmitter & { statusCode: number; destroy: () => void };
+            response.statusCode = 204;
+            response.destroy = () => undefined;
+            callback(response);
+            setImmediate(() => {
+              response.emit("data", Buffer.from(""));
+              response.emit("end");
+            });
+          });
+        });
+      call.destroy = () => undefined;
+      return call;
+    }) as never;
+    const outcome = await forwardUnoAnalyticsEvent(
+      JSON.stringify({ name: "page-view", path: "/" }),
+      createUnoAnalyticsTransport({ resolve: async () => [{ address: "93.184.216.34", family: 4 }], request }),
+    );
+    expect(outcome).toEqual({ status: "forwarded" });
+  });
+
+  it("keeps the collector's own non-2xx decision even when the body is truncated", async () => {
+    enable();
+    const outcome = await forwardUnoAnalyticsEvent(
+      JSON.stringify({ name: "page-view", path: "/" }),
+      createUnoAnalyticsTransport({
+        resolve: async () => [{ address: "93.184.216.34", family: 4 }],
+        request: interruptedAnswer(403, "denied"),
+      }),
+    );
+    expect(outcome).toEqual({ status: "refused", reason: "analytics:collector-rejected" });
   });
 });

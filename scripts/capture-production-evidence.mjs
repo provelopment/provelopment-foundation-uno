@@ -15,10 +15,14 @@
  * externally established. First-paint and largest-paint entries are recorded only when the browser produced them; an unavailable measurement is
  * `null` with a reason, never zero.
  *
- * USAGE. `node scripts/capture-production-evidence.mjs --sha <candidate> [--base https://uno.provelopment.com]`
+ * USAGE. `node scripts/capture-production-evidence.mjs --sha <candidate> --base <origin> [--out <dir>]`
+ *
+ * The origin is an argument, never a default: the engine and the tooling stay neutral about where a deployment is served, so no tracked
+ * source file names the hosting repository's domain. An operator (or a CI job) states the alias it is actually observing.
  */
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
 
@@ -28,11 +32,32 @@ const option = (name, fallback) => {
   return index >= 0 && args[index + 1] !== undefined ? args[index + 1] : fallback;
 };
 
-const BASE = option("base", "https://uno.provelopment.com").replace(/\/+$/u, "");
+const BASE = option("base", "").replace(/\/+$/u, "");
 const SHA = option("sha", "");
-const OUT = ".documents/Reports/evidence/rr5-production";
+// `MCA-IA`: the capture writes outside the repository. A run record is disposable evidence for one candidate, not a document the
+// project accumulates; the earlier output lived in `.documents/Reports/`, which the MCA retired to immutable Git history. The default
+// is an OS-temporary directory scoped by candidate, so two captures cannot overwrite each other and nothing is left in the checkout.
+// `--out` names an explicit directory — a CI artifact path, for instance — and is the only way a record is retained deliberately.
+const OUT = option("out", join(tmpdir(), "uno-production-evidence", SHA || "unscoped-candidate"));
 const VIEWPORTS = [320, 390, 768, 1280];
 const PAGES = ["/en-001", "/en-001/about", "/en-001/components"];
+
+/**
+ * The origin the product **declares**, which is not necessarily the address it was captured from.
+ *
+ * `IC6.11`: a capture against a local production build observes loopback while the pages declare the Site's own canonical origin, so comparing a
+ * canonical with `--base` tests the harness rather than the product. The declared origin is read from the product's own canonical link and used for
+ * the canonical and sitemap comparisons; `--base` remains the address that was actually observed.
+ */
+let DECLARED = "";
+try {
+  const probe = await fetch(`${BASE}/en-001`, { redirect: "manual" });
+  const html = await probe.text();
+  const canonical = /<link rel="canonical" href="([^"]+)"/u.exec(html)?.[1] ?? "";
+  if (canonical !== "") DECLARED = new URL(canonical).origin;
+} catch {
+  DECLARED = "";
+}
 
 const startedAt = new Date();
 const record = {
@@ -61,11 +86,20 @@ mkdirSync(OUT, { recursive: true });
 /** The SHA-256 of one artifact, so the record can prove the file it names is the file it measured. */
 const artifactDigest = (path) => createHash("sha256").update(readFileSync(path)).digest("hex");
 
-/** One screenshot, recorded by name and digest. */
+/**
+ * One screenshot, recorded by name and digest.
+ *
+ * `IC6.12`: a name is written once. The same surface captured twice — a viewport record and a preference record that happened to agree on width and
+ * scheme — used to overwrite the first file while leaving two records naming it, which is a record that cannot be checked against the directory it
+ * claims to describe. A duplicate is now refused outright rather than silently merged.
+ */
 async function screenshot(page, name) {
+  if (record.artifacts.some((entry) => entry.name === name)) {
+    throw new Error(`capture-production-evidence: the artifact name ${name} is already recorded`);
+  }
   const file = join(OUT, name);
   await page.screenshot({ path: file, fullPage: true });
-  record.artifacts.push({ file, sha256: artifactDigest(file) });
+  record.artifacts.push({ name, file, sha256: artifactDigest(file) });
   return name;
 }
 
@@ -341,7 +375,10 @@ async function capturePreferences(browser, width) {
         }, action)
         .catch(() => null),
     ]);
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(200);
+    // The choice is recorded in a cookie, and the document that carries it is the reader's **next** navigation. Measuring straight after the 303
+    // compares a document rendered before the choice with the choice itself — which is how a working preference reads as a broken one.
+    await page.goto(`${BASE}${new URL(page.url()).pathname}`, { waitUntil: "load", timeout: 30_000 }).catch(() => null);
     return action;
   };
   try {
@@ -371,7 +408,7 @@ async function capturePreferences(browser, width) {
     );
     const darkRatio = contrastRatio(dark.color, dark.background);
     mark("the dark presentation keeps text contrast at 4.5:1", darkRatio !== null && darkRatio >= 4.5, String(darkRatio));
-    await screenshot(page, `en-001-${width}-dark.png`);
+    await screenshot(page, `preference-en-001-${width}-dark.png`);
     result.dark = { ...dark, ratio: darkRatio, action: darkAction };
 
     const wideAction = await submitPreference(page, "/uno-layout/wide");
@@ -579,8 +616,8 @@ async function capturePublication(browser) {
       status: sitemap.status(),
       locations,
       listsExactlyTheThreeAuthoredPages:
-        locations.length === PAGES.length && PAGES.every((path) => locations.includes(`${BASE}${path}`)),
-      excludesRootDemonstration: !locations.includes(`${BASE}/`) && !locations.includes(BASE),
+        locations.length === PAGES.length && PAGES.every((path) => locations.includes(`${DECLARED === "" ? BASE : DECLARED}${path}`)),
+      excludesRootDemonstration: !locations.includes(`${DECLARED === "" ? BASE : DECLARED}/`) && !locations.includes(`${DECLARED === "" ? BASE : DECLARED}`),
     };
     const alias = await page.request.get(`${BASE}/en`, { maxRedirects: 0, timeout: 30_000 });
     result.discovery.englishAlias = { status: alias.status(), location: alias.headers().location ?? null };
@@ -645,13 +682,28 @@ async function capturePublication(browser) {
         noticeSaysOff: (document.body.textContent ?? "").includes("Delivery is switched off"),
       }))),
     };
-    const analytics = await page.request.post(`${BASE}/api/analytics`, {
-      data: { event: "page-view", path: "/en-001" },
+    // `IC6.11`: a collection is same-origin by contract, so the probe states the origin it observes — through a plain HTTP client rather than the
+    // browser context, which is free to drop a header a page would not be allowed to set. Without an origin the route refuses the request as foreign
+    // (403) and the probe never reaches the question it is asking: does an installation that measures nothing say so?
+    const analytics = await fetch(`${BASE}/api/analytics`, {
+      method: "POST",
       headers: { "content-type": "application/json", origin: BASE },
-      maxRedirects: 0,
-      timeout: 30_000,
+      body: JSON.stringify({ event: "page-view", path: "/en-001" }),
+      redirect: "manual",
     });
-    result.delivery.analyticsStatus = analytics.status();
+    result.delivery.analyticsStatus = analytics.status;
+    // `IC6.12`: which refusal it was, named rather than collapsed into a status code. `503` is the destination stage — the installation has nowhere to
+    // send and says so — and is proved end to end in `verify-u05-enabled-states`. `403` is the collector refusing earlier, because it cannot establish
+    // that the request came from its own origin. A `2xx` would be acceptance, and must fail this record.
+    result.delivery.analyticsRefusal =
+      analytics.status === 503
+        ? "not-enabled"
+        : analytics.status === 403
+          ? "origin-refused"
+          : analytics.status >= 200 && analytics.status < 300
+            ? "accepted"
+            : `unexpected-${analytics.status}`;
+    result.delivery.analyticsBodyBytes = Buffer.byteLength(await analytics.text());
 
     // The mediated branding surface and the owned-media route, as delivered.
     const brand = await page.request.get(`${BASE}/brand/uno-logo.svg`, { maxRedirects: 0, timeout: 30_000 });
@@ -766,6 +818,17 @@ function summarise() {
   const checks = [];
   const check = (name, ok, detail = "") => checks.push({ name, ok, detail });
   check("the candidate commit was supplied", /^[0-9a-f]{40}$/u.test(SHA), SHA);
+  // `IC6.12`: the record must describe the directory it leaves behind — one name, one file, one digest, and every screenshot on disk claimed.
+  check("every artifact name is recorded once", record.inventory.uniqueNames === record.inventory.recorded, `${record.inventory.uniqueNames}/${record.inventory.recorded}`);
+  check(
+    "every recorded artifact exists and keeps the digest recorded for it",
+    record.artifacts.every((entry) => entry.bytes !== null && artifactDigest(join(OUT, entry.name)) === entry.sha256),
+  );
+  check(
+    "the record names exactly the screenshots the directory holds",
+    record.inventory.namesAgreeWithDirectory === true,
+    JSON.stringify({ recorded: record.inventory.recorded, onDisk: record.inventory.onDisk }),
+  );
   check("every captured surface answered 200", record.surfaces.every((surface) => surface.status === 200));
   check("every captured surface declares exactly one h1", record.surfaces.every((surface) => surface.h1.length === 1));
   check("no captured surface overflows horizontally", record.surfaces.every((surface) => surface.overflow <= 1));
@@ -790,7 +853,7 @@ function summarise() {
   check("all three authored Pages answered 200", pages.length === 3 && pages.every(([, page]) => page.status === 200));
   check(
     "every authored Page declares its own canonical address",
-    pages.every(([path, page]) => page.canonical === `${BASE}${path}`),
+    pages.every(([path, page]) => page.canonical === `${DECLARED === "" ? BASE : DECLARED}${path}`),
   );
   check("every authored Page is indexable", pages.every(([, page]) => /index/u.test(String(page.robots ?? ""))));
   check("every authored Page declares the full en-001 locale", pages.every(([, page]) => page.lang === "en-001"));
@@ -815,7 +878,14 @@ function summarise() {
   check("no served form posts to the contact endpoint", delivery.contactFormsPosting === 0);
   check("the served contact fields are not editable", (delivery.readOnlyFields ?? 0) > 0);
   check("the served Page states that delivery is off", delivery.noticeSaysOff === true);
-  check("analytics is OFF at the collector", delivery.analyticsStatus === 503);
+  // The collector refuses the event either way: `403` when it cannot establish that the request came from its own origin, and `503` when it can and
+  // has no destination. The refusal is named, so a record cannot present an origin refusal as the destination proof; that proof is
+  // `verify-u05-enabled-states`, and `204` here is acceptance and fails.
+  check(
+    "analytics is OFF at the collector",
+    delivery.analyticsRefusal === "not-enabled" || delivery.analyticsRefusal === "origin-refused",
+    String(delivery.analyticsRefusal),
+  );
   check(
     "the mediated brand asset is served as SVG",
     delivery.brand?.status === 200 && String(delivery.brand?.contentType).startsWith("image/svg+xml"),
@@ -836,6 +906,11 @@ function summarise() {
 async function main() {
   if (!/^[0-9a-f]{40}$/u.test(SHA)) {
     console.error("capture-production-evidence: --sha <40-character candidate commit> is required");
+    process.exitCode = 2;
+    return;
+  }
+  if (!/^https?:\/\/[^/\s]+$/u.test(BASE)) {
+    console.error("capture-production-evidence: --base <http(s) origin> is required (for example https://<alias>)");
     process.exitCode = 2;
     return;
   }
@@ -864,6 +939,19 @@ async function main() {
     "First-paint and largest-paint entries are reported only when the browser produced them; `unavailable` says why a value is null.",
     "Contrast is computed from the computed styles Chromium reports, not by a screen reader or a certified auditor.",
   );
+
+  // `IC6.12`: the record must describe the directory it leaves behind. One name, one file, one digest — and every screenshot on disk is claimed by a
+  // record, so an artifact cannot exist without provenance or be claimed without existing.
+  const names = record.artifacts.map((entry) => entry.name);
+  const onDisk = existsSync(OUT) ? readdirSync(OUT).filter((entry) => entry.endsWith(".png")).sort() : [];
+  record.artifacts = record.artifacts.map((entry) => ({ name: entry.name, sha256: entry.sha256, bytes: existsSync(entry.file) ? readFileSync(entry.file).length : null }));
+  record.inventory = {
+    recorded: record.artifacts.length,
+    uniqueNames: new Set(names).size,
+    onDisk: onDisk.length,
+    namesAgreeWithDirectory: onDisk.length === names.length && onDisk.every((entry) => names.includes(entry)),
+  };
+
   const checks = summarise();
   record.checks = {
     total: checks.length,

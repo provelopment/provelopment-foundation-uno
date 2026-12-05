@@ -228,4 +228,94 @@ describe("the module registry", () => {
     expect(unoPageModulesAdmitted([{ id: "c", module: "content.not-a-module" }])).toBe(false);
     expect(unoPageModulesAdmitted([{ id: "d", module: 42 }])).toBe(true);
   });
+
+  /**
+   * `RR2-M1`: registration transfers ownership of the prerequisite declaration.
+   *
+   * The defect this replaces was a shallow freeze: the registry copied the descriptor, so the descriptor could not be
+   * rewritten, but the `requires` array inside it was still the caller's. `push`, `splice` or an index assignment on that
+   * array silently changed the registered dependency graph — which decides availability, Page admission and the host's
+   * lookup — through a reference the registry never handed out. Each case below mutates one retained reference and then
+   * asks the *registry* what it now believes.
+   */
+  it("cannot have its registered prerequisite graph altered through the caller's retained array", () => {
+    const registry = createUnoModuleRegistry();
+    const lookup = lookupForRegistry(registry);
+    const contractFor = (id: "layout.stack" | "content.pricing"): UnoModuleContract => ({
+      id,
+      contract: UNO_MODULE_CONTRACT_VERSION,
+      children: { kind: "none" },
+      readProps: () => ({ ok: true, props: {} }),
+    });
+    expect(
+      registry.register({ id: "layout.stack", version: 1, pageContract: contractFor("layout.stack") }).ok,
+    ).toBe(true);
+    const requires: string[] = ["layout.stack"];
+    const declaration = { id: "content.pricing" as const, version: 1 as const, requires };
+    expect(
+      registry.register({ ...declaration, requires: requires as never, pageContract: contractFor("content.pricing") }).ok,
+    ).toBe(true);
+    expect(registry.isEnabled("content.pricing")).toBe(true);
+    expect(unoPageModulesAdmitted([{ id: "a", module: "content.pricing" }], lookup)).toBe(true);
+
+    // The caller still holds its own array. Every way of mutating it must leave the registered graph alone.
+    expect(Object.isFrozen(requires)).toBe(false);
+    requires.push("content.unknown" as never);
+    expect(registry.get("content.pricing")?.requires).toEqual(["layout.stack"]);
+    expect(registry.isEnabled("content.pricing")).toBe(true);
+
+    requires.splice(0, 1, "layout.stack", "layout.grid");
+    expect(registry.get("content.pricing")?.requires).toEqual(["layout.stack"]);
+
+    requires.length = 0;
+    expect(registry.get("content.pricing")?.requires).toEqual(["layout.stack"]);
+    expect(registry.enabled().map((descriptor) => descriptor.id)).toEqual(["layout.stack", "content.pricing"]);
+    expect(unoPageModulesAdmitted([{ id: "a", module: "content.pricing" }], lookup)).toBe(true);
+
+    // Replacing the array behind the original declaration object is the same attempt by another route.
+    (declaration as unknown as { requires: string[] }).requires = [];
+    expect(registry.get("content.pricing")?.requires).toEqual(["layout.stack"]);
+    expect(registry.disable("layout.stack")).toEqual({ ok: false, reason: "module:still-required" });
+  });
+
+  it("cannot have its registered prerequisite graph altered through a returned descriptor", () => {
+    const registry = createUnoModuleRegistry();
+    expect(registry.register({ id: "layout.stack", version: 1 }).ok).toBe(true);
+    const returned = registry.register({ id: "content.pricing", version: 1, requires: ["layout.stack"] });
+    expect(returned.ok).toBe(true);
+    const descriptor = registry.get("content.pricing");
+    expect(descriptor).toBeDefined();
+
+    // The returned value, the stored value and the array inside it are all frozen: a strict-mode write throws rather than
+    // silently succeeding, and the graph is unchanged either way.
+    expect(Object.isFrozen(descriptor)).toBe(true);
+    expect(Object.isFrozen(descriptor?.requires)).toBe(true);
+    expect(Object.isFrozen((returned as { value: unknown }).value)).toBe(true);
+    expect(() => {
+      (descriptor as unknown as { requires: string[] }).requires.push("layout.grid");
+    }).toThrow(TypeError);
+    expect(() => {
+      (descriptor as unknown as { requires: string[] }).requires = [];
+    }).toThrow(TypeError);
+
+    expect(registry.get("content.pricing")?.requires).toEqual(["layout.stack"]);
+    expect(registry.isEnabled("content.pricing")).toBe(true);
+    expect(registry.disable("layout.stack")).toEqual({ ok: false, reason: "module:still-required" });
+
+    // `enabled()` hands out frozen descriptors too, so a caller cannot rewrite the graph it was shown.
+    const shown = registry.enabled().find((entry) => entry.id === "content.pricing");
+    expect(Object.isFrozen(shown)).toBe(true);
+    expect(() => {
+      (shown as unknown as { requires: string[] }).requires.push("content.unknown");
+    }).toThrow(TypeError);
+    expect(registry.get("content.pricing")?.requires).toEqual(["layout.stack"]);
+  });
+
+  it("keeps a registration that declared no prerequisites free of them", () => {
+    const registry = createUnoModuleRegistry();
+    expect(registry.register({ id: "layout.stack", version: 1 }).ok).toBe(true);
+    const stored = registry.get("layout.stack");
+    expect(stored?.requires).toBeUndefined();
+    expect(Object.isFrozen(stored)).toBe(true);
+  });
 });

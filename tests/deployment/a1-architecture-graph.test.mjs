@@ -227,6 +227,40 @@ test("a bare builtin is the same module as its prefixed spelling", () => {
   assert.deepEqual(specifiersOf('import { readFileSync } from "node:fs/promises";'), ["node:fs/promises"]);
 });
 
+// `A-01`. The scanner previously carried its own list of bare builtin names, so the runtime's actual vocabulary — a
+// deprecated builtin, the prefixed-only entries and every valid subpath — could be reached from a pure layer and be
+// reported clean. These cases name the four kinds of omission, one assertion each.
+test("the runtime's authoritative builtin classification is what the scanner uses", () => {
+  assert.deepEqual(rulesFor({ "src/core/thing.ts": 'import { create } from "domain";' }), ["pure-layer-node-builtin"]);
+  assert.deepEqual(rulesFor({ "src/core/thing.ts": 'import { test } from "node:test";' }), ["pure-layer-node-builtin"]);
+  assert.deepEqual(rulesFor({ "src/core/thing.ts": 'import { strict } from "assert/strict";' }), [
+    "pure-layer-node-builtin",
+  ]);
+  assert.deepEqual(rulesFor({ "src/core/thing.ts": 'import { pathToFileURL } from "node:url";' }), [
+    "pure-layer-node-builtin",
+  ]);
+});
+
+test("a builtin-shaped package name is not a builtin", () => {
+  // `test` and `test/reporters` are packages, not builtins: only the prefixed `node:test` is one. A dependency named
+  // like a builtin must not be refused, and `next/image` stays browser-safe.
+  assert.deepEqual(rulesFor({ "src/core/thing.ts": 'import x from "test/reporters";' }), []);
+  assert.deepEqual(rulesFor({ "src/core/thing.ts": 'import x from "test";' }), []);
+  assert.deepEqual(rulesFor({ "src/core/thing.ts": 'import Image from "next/image";' }), [
+    "framework-outside-its-layers",
+  ]);
+});
+
+test("a prefixed-only builtin is found through a permitted intermediate", () => {
+  assert.deepEqual(
+    rulesFor({
+      "src/components/hop-reporter.ts": 'import { spec } from "node:test/reporters";\nexport const rep = spec;\n',
+      "src/app/client.tsx": '"use client";\nimport { rep } from "../components/hop-reporter";\nexport const c = rep;\n',
+    }),
+    ["client-reaches-server"],
+  );
+});
+
 test("a client module reaching an adapter through one intermediate module is still a leak", () => {
   // The intermediate is a legal one: `app` may import an adapter, `app` may import `app`, so no direction rule fires. The
   // only finding possible is the transitive client/server leak, which is exactly what this case isolates.

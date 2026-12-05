@@ -77,6 +77,8 @@ async function run(options: {
   readonly throws?: boolean;
   readonly attemptIds?: readonly string[];
   readonly attemptThrows?: boolean;
+  /** Replace the whole port, for the control that proves the assertion is sensitive to a visitor-derived identifier. */
+  readonly attemptIdentity?: UnoEnquiryAttemptIdentityPort;
 } = {}): Promise<Harness> {
   const sent: UnoMailMessage[] = [];
   const adapters: UnoMailAdapter[] = [];
@@ -102,7 +104,7 @@ async function run(options: {
   // The attempt identities are supplied, never derived: a fixture list makes each minted value assertable.
   const attemptIds = [...(options.attemptIds ?? ["11111111-2222-4333-8444-555555555555"])];
   let minted = 0;
-  const attemptIdentity: UnoEnquiryAttemptIdentityPort = {
+  const attemptIdentity: UnoEnquiryAttemptIdentityPort = options.attemptIdentity ?? {
     next() {
       if (options.attemptThrows === true) throw new Error("no entropy");
       const value = attemptIds[minted] ?? `99999999-0000-4000-8000-${String(minted).padStart(12, "0")}`;
@@ -151,7 +153,11 @@ describe("the authorised enquiry transaction", () => {
     expect(message?.text).toContain("Locale: en-001");
     // `C3`: the identifier is the opaque one the port minted, carried verbatim onto the one attempt.
     expect(message?.idempotencyKey).toBe("11111111-2222-4333-8444-555555555555");
-    expect(message?.idempotencyKey).not.toContain("ada");
+    // `IC6.1`: the property is independence from input, not the absence of a substring — `ada` is three hexadecimal characters, so a legitimate
+    // identifier may spell it. What must hold is that none of the visitor's own values is carried in it.
+    for (const value of [FIELDS.name, FIELDS.email, FIELDS.subject, FIELDS.message]) {
+      expect(message?.idempotencyKey).not.toContain(value);
+    }
   });
 
   it("reports the offline demonstration honestly, and still sends nothing itself", async () => {
@@ -490,6 +496,77 @@ describe("one opaque attempt identity per authorised attempt (`C3`)", () => {
     const refused = await run({ payload: { ...FIELDS, siteId: "other" }, attemptThrows: true });
     expect(refused.result).toEqual({ kind: "unauthorized", reason: "contact:publication-unproven" });
     expect(refused.sent).toHaveLength(0);
+  });
+});
+
+/**
+ * `IC6.1` — the attempt identifier is minted by the server and never derived from the visitor.
+ *
+ * This replaces a control that asserted `!id.includes("ada")`. An identifier is hexadecimal by construction, so `ada` is three characters it can
+ * legitimately spell: the old assertion failed a correct product when a UUID happened to contain `adab`, which is a coincidence and not the defect.
+ * The property that matters is independence from input, and it is proved here at the boundary where the identifier is actually minted.
+ */
+const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
+
+/** Whether an identifier carries any submitted value verbatim — the property the served-page gate also asserts. */
+function carriesSubmittedValue(id: string, payload: Record<string, unknown>): boolean {
+  return Object.values(payload).some((value) => typeof value === "string" && value.length > 0 && id.includes(value));
+}
+
+describe("the attempt identifier is minted, never derived", () => {
+  // A controlled identifier that spells `ada`: exactly the coincidence that made the previous assertion fail, and a value the port may return.
+  const COINCIDENT = "0f9c1d2e-3a4b-4c5d-8e6f-0a1b2ada3c4d";
+
+  it("carries the identifier the server minted, even when it spells the visitor's name", async () => {
+    expect(UUID_V4.test(COINCIDENT)).toBe(true);
+    expect(COINCIDENT).toContain("ada");
+
+    const harness = await run({ attemptIds: [COINCIDENT] });
+
+    expect(harness.sent).toHaveLength(1);
+    expect(harness.sent[0]?.idempotencyKey).toBe(COINCIDENT);
+    expect(carriesSubmittedValue(COINCIDENT, { ...FIELDS })).toBe(false);
+  });
+
+  it("is unchanged by every visitor field, for complete and varied submissions", async () => {
+    const payloads: Record<string, unknown>[] = [
+      { ...FIELDS },
+      {
+        ...FIELDS,
+        name: "Grace Hopper",
+        email: "grace@example.test",
+        subject: "Another subject entirely",
+        message: "A different message body, with punctuation.",
+      },
+      {
+        ...FIELDS,
+        name: "Ädá Lovelace",
+        email: "unicode@example.test",
+        subject: "Unicode subject",
+        message: "Unicode body — ünïcode, emoji-free.",
+      },
+    ];
+
+    for (const payload of payloads) {
+      const harness = await run({ payload, attemptIds: [COINCIDENT] });
+      expect(harness.result).toEqual({ kind: "accepted" });
+      expect(harness.sent[0]?.idempotencyKey).toBe(COINCIDENT);
+      expect(carriesSubmittedValue(COINCIDENT, payload)).toBe(false);
+    }
+  });
+
+  it("is sensitive: an identifier that was the visitor's address would fail both assertions", async () => {
+    // The port cannot see the visitor — that is the architectural answer — and the message composer refuses a non-UUID identifier, so a
+    // visitor-derived identifier cannot be produced by this build at all. Both assertions are nevertheless proved non-vacuous against the exact
+    // value such a defect would hand them.
+    const derived = String(FIELDS.email);
+    expect(UUID_V4.test(derived)).toBe(false);
+    expect(carriesSubmittedValue(derived, { ...FIELDS })).toBe(true);
+
+    // The second line of defence: a port that returned it produces no delivery at all, rather than one carrying the visitor's address.
+    const harness = await run({ attemptIdentity: { next: () => derived } });
+    expect(harness.result).toEqual({ kind: "unavailable", reason: "contact:attempt-invalid" });
+    expect(harness.sent).toHaveLength(0);
   });
 });
 

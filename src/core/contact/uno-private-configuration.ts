@@ -40,6 +40,12 @@ export type UnoPrivateConfigurationKind =
   | "provider-key"
   /** A hosting marker (`VERCEL`, `UNO_HOSTED`). Public platform fact, never a needle. */
   | "platform-marker"
+  /**
+   * A public input an operator states about the installation — its canonical origin, the platform's own environment. It is
+   * public by design (it appears in canonicals, sitemaps and JSON-LD), so it is classified rather than guessed at, and it is
+   * never a needle.
+   */
+  | "public-input"
   /** Enablement, timeout, format, Site/Page identity — closed control values, never needles. */
   | "control";
 
@@ -49,6 +55,15 @@ export interface UnoPrivateConfigurationEntry {
   readonly kind: UnoPrivateConfigurationKind;
   /** Why the kind is the right one, in one sentence a reviewer can check against the reader. */
   readonly note: string;
+  /**
+   * The activation conditions under which this entry stops being optional (`IC2.1`).
+   *
+   * Empty or absent means the entry is optional everywhere — the shipped OFF state configures nothing at all, and that is
+   * legitimate. A non-empty list means the entry is required whenever one of these `name=value` pairs holds, and its absence
+   * is then a missing authority rather than an unconfigured option. The conditions are data so the distinction is stated
+   * once, beside the meaning, instead of being re-derived by each consumer.
+   */
+  readonly requiredWhen?: readonly { readonly name: string; readonly value: string }[];
 }
 
 
@@ -81,6 +96,26 @@ export const UNO_PRIVATE_CONFIGURATION: readonly UnoPrivateConfigurationEntry[] 
       note: "A closed selector (`visitor` | `none`); it carries no visitor or operator address of its own.",
     },
     {
+      name: "UNO_CONTACT_TRANSPORT",
+      kind: "control",
+      note: "The one closed transport selector (`offline` | `resend` | `webhook`); it names an adapter, never a destination.",
+    },
+    {
+      name: "UNO_CONTACT_ABUSE_PROTECTION",
+      kind: "control",
+      note: "A closed declaration (`single-instance` | `platform`) that transmitting delivery requires; not a secret.",
+    },
+    {
+      name: "UNO_CONTACT_MAX_IN_FLIGHT",
+      kind: "control",
+      note: "A bounded integer concurrency budget; the limiter reads it as a number, never as a private fact.",
+    },
+    {
+      name: "UNO_TRUST_FORWARDED_HEADERS",
+      kind: "control",
+      note: "The `1` platform seam that trusts forwarding headers; a control value, and never a needle.",
+    },
+    {
       name: "UNO_CONTACT_FORM_ENABLED",
       kind: "control",
       note: "Enablement flag read as `1`/`true`; a control value, not a private fact.",
@@ -99,6 +134,7 @@ export const UNO_PRIVATE_CONFIGURATION: readonly UnoPrivateConfigurationEntry[] 
       name: "UNO_CONTACT_WEBHOOK_URL",
       kind: "destination-url",
       note: "One whole receiver URL; the adapter parses it as a URL and never splits it.",
+      requiredWhen: [{ name: "UNO_CONTACT_TRANSPORT", value: "webhook" }],
     },
     {
       name: "UNO_CONTACT_WEBHOOK_HOSTS",
@@ -129,6 +165,7 @@ export const UNO_PRIVATE_CONFIGURATION: readonly UnoPrivateConfigurationEntry[] 
       name: "RESEND_API_KEY",
       kind: "provider-key",
       note: "The admitted server-only provider credential; private at any length or shape.",
+      requiredWhen: [{ name: "UNO_CONTACT_TRANSPORT", value: "resend" }],
     },
     {
       name: "UNO_ANALYTICS_FORWARD_URL",
@@ -149,6 +186,26 @@ export const UNO_PRIVATE_CONFIGURATION: readonly UnoPrivateConfigurationEntry[] 
       name: "UNO_HOSTED",
       kind: "platform-marker",
       note: "A hosting marker read only as evidence that a deployment is hosted.",
+    },
+    {
+      name: "UNO_CANONICAL_ORIGIN",
+      kind: "public-input",
+      note: "The operator's explicit public canonical origin; it appears in canonicals, sitemaps and JSON-LD by design.",
+    },
+    {
+      name: "UNO_DEMO_ANALYTICS",
+      kind: "control",
+      note: "The `1` demonstration seam that mounts the collector on the root demonstration; a control value.",
+    },
+    {
+      name: "UNO_BUILD_VERIFICATION_EXTENSIONS",
+      kind: "control",
+      note: "A build-time verification composition input, inlined by `next.config.ts`; it names a reserved verification id.",
+    },
+    {
+      name: "UNO_BUILD_VERIFICATION_DISABLED",
+      kind: "control",
+      note: "A build-time verification disablement input, inlined beside the composition; a reserved verification id.",
     },
   ],
 );

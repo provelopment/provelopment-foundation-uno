@@ -21,20 +21,52 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-/** Files that must exist, be ordinary files, and be non-empty. */
+/**
+ * Files that must exist, be ordinary files, and be non-empty.
+ *
+ * `MCA-IA`: the required set is the canonical documentation entry points — the agent entry point, the durable architecture, the
+ * current assignment and the MCA procedure — not the retired U00 SOP and plan slots. A validator that insisted on a retired path
+ * would have to be satisfied by a compatibility stub, which turns a check into an obstacle.
+ */
 export const REQUIRED_FILES = Object.freeze([
   'README.md',
   'AGENTS.md',
   'LICENSE',
   '.gitignore',
-  '.documents/SOP/sop-implementation.md',
-  '.documents/Architecture/source-inventory.md',
+  '.documents/architecture.md',
+  '.documents/mca-sop.md',
+  '.documents/plan/wip-plan.md',
+  // `MCA-IA`: the product documents a *gate* reads. The operator runbook is asserted by the R2 test, the two provenance ledgers by
+  // the family-consent gate and its unit test, so a release or a checkout that dropped them would fail verification rather than
+  // quietly lose the record of what was adopted and on what terms.
+  'docs/operations/connect-mail.md',
+  'docs/provenance/source-inventory.md',
+  'docs/provenance/u04-family-parity.md',
   '.github/workflows/verify-bootstrap.yml',
   'tests/bootstrap.test.mjs',
 ]);
 
-/** Legacy private file: exclude it from publication and never read it. */
-export const WORK_ORDER_IGNORE_PATH = '.documents/WIP/workorder-active.md';
+/**
+ * The operating documentation, exactly.
+ *
+ * `AGENTS.md` states the model: `.documents/` holds these eight files and nothing else, while product design, operator and
+ * provenance documents live under `docs/`. The rule is checked in both directions — a missing entry is refused, and so is any
+ * additional file, because a legacy subtree (a retired plan slot, an SOP stub, a report/evidence folder) is exactly how the
+ * structure decays back into an archive nobody reads.
+ */
+export const CANONICAL_DOCUMENTS = Object.freeze([
+  '.documents/architecture.md',
+  '.documents/mca-sop.md',
+  '.documents/execution-report.md',
+  '.documents/plan/master-plan.md',
+  '.documents/plan/delivery-plan.md',
+  '.documents/plan/wip-plan.md',
+  '.documents/plan/future-plan.md',
+  '.documents/plan/history/accepted.md',
+]);
+
+/** Product documentation trees: published, and therefore credential-screened like the operating documents. */
+export const PRODUCT_DOCUMENTATION_DIRS = Object.freeze(['docs']);
 
 /**
  * Public prose that must never carry secrets or a machine-specific private path.
@@ -43,9 +75,11 @@ export const WORK_ORDER_IGNORE_PATH = '.documents/WIP/workorder-active.md';
 export const PUBLIC_DOCUMENTS = Object.freeze([
   'README.md',
   'AGENTS.md',
-  '.documents/SOP/sop-implementation.md',
-  '.documents/Architecture/source-inventory.md',
-  '.documents/Reports/execution-report.md',
+  'OPERATIONS.md',
+  '.documents/architecture.md',
+  '.documents/mca-sop.md',
+  '.documents/execution-report.md',
+  'docs/provenance/source-inventory.md',
 ]);
 
 /** Paths that must not exist at all: Hub/Spoke data and copied upstream runtime. */
@@ -249,24 +283,49 @@ export function validateBootstrap(root) {
     }
   }
 
-  // --- 5. Private authority and task scratch are screened from publication ----
+  // --- 5. Documentation stays trackable, and task scratch stays screened ---------
   if (isNonEmptyFile(at('.gitignore'))) {
     const rules = gitignoreRules(text('.gitignore'));
 
-    if (!rules.includes(WORK_ORDER_IGNORE_PATH)) {
+    // `MCA-IA`: the documentation *is* the repository's published authority, so a rule that screened the
+    // whole tree would hide exactly what the entry point tells a reader to fetch. Scratch keeps its own
+    // bounded exclusion instead, and it is the only permanent local exclusion the model needs.
+    if (rules.includes('.documents')) {
       issues.push(
-        `.gitignore must exclude the exact Owner work order path (${WORK_ORDER_IGNORE_PATH})`,
-      );
-    }
-    if (rules.includes('.documents/WIP')) {
-      issues.push(
-        'the entire .documents/WIP directory must not be ignored: ' +
-          'only the private work order is screened, public planning notes must stay trackable',
+        'the .documents tree must stay trackable: nothing may screen the published documentation wholesale',
       );
     }
     if (!rules.includes('.temp')) {
       issues.push('.gitignore must exclude .temp (agent task scratch)');
     }
+  }
+
+  // --- 5b. The operating documentation is exactly the canonical eight files ---
+  for (const rel of CANONICAL_DOCUMENTS) {
+    if (!isNonEmptyFile(at(rel))) {
+      issues.push(`missing, not a regular file, or empty: ${rel}`);
+    }
+  }
+  // The converse rule: nothing else may live under `.documents/`. A retired subtree is refused by name so the diagnostic says what
+  // to remove instead of leaving a reader to guess which of several historical folders is the offending one.
+  const documented = new Set(CANONICAL_DOCUMENTS);
+  const strayDocuments = [];
+  const walkDocuments = (dir) => {
+    for (const entry of readdirSync(at(dir), { withFileTypes: true })) {
+      const rel = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) walkDocuments(rel);
+      else if (!documented.has(rel)) strayDocuments.push(rel);
+    }
+  };
+  try {
+    if (existsSync(at('.documents'))) walkDocuments('.documents');
+  } catch {
+    issues.push('.documents is not readable');
+  }
+  for (const rel of strayDocuments) {
+    issues.push(
+      `.documents must hold exactly the ${CANONICAL_DOCUMENTS.length} canonical files; product documentation belongs under docs/: ${rel}`,
+    );
   }
 
   // --- 6. No Hub/Spoke data and no copied upstream source ---------------------
@@ -277,21 +336,30 @@ export function validateBootstrap(root) {
   }
 
   // --- 7. Published documents carry no secrets or private machine paths -------
-  const plans = [];
-  const walkPlans = (dir) => {
+  const published = [];
+  const walkMarkdown = (dir) => {
     for (const entry of readdirSync(at(dir), { withFileTypes: true })) {
       const rel = `${dir}/${entry.name}`;
-      if (rel === WORK_ORDER_IGNORE_PATH) continue;
-      if (entry.isDirectory()) walkPlans(rel);
-      else if (entry.isFile() && /\.md$/i.test(entry.name)) plans.push(rel);
+      if (entry.isDirectory()) walkMarkdown(rel);
+      else if (entry.isFile() && /\.md$/i.test(entry.name)) published.push(rel);
     }
   };
   try {
-    if (existsSync(at('.documents/WIP'))) walkPlans('.documents/WIP');
+    if (existsSync(at('.documents/plan'))) walkMarkdown('.documents/plan');
   } catch {
-    issues.push('.documents/WIP is not readable');
+    issues.push('.documents/plan is not readable');
   }
-  for (const rel of [...PUBLIC_DOCUMENTS, ...plans]) {
+  // `MCA-IA`: product documentation is published with the repository exactly as the operating documents are, so it is screened by the
+  // same rules. A provenance ledger is prose too, and prose is where a copied token or a local path survives review.
+  for (const dir of PRODUCT_DOCUMENTATION_DIRS) {
+    try {
+      if (existsSync(at(dir))) walkMarkdown(dir);
+      else issues.push(`product documentation is missing: ${dir}`);
+    } catch {
+      issues.push(`product documentation is not readable: ${dir}`);
+    }
+  }
+  for (const rel of [...PUBLIC_DOCUMENTS, ...published]) {
     if (!existsSync(at(rel))) continue; // optional documents are skipped when absent
     const body = text(rel);
     for (const { label, re } of CREDENTIAL_PATTERNS) {
@@ -317,8 +385,8 @@ export function main(root = process.cwd()) {
   if (issues.length === 0) {
     process.stdout.write(
       'verify-bootstrap: OK - ' +
-        `${REQUIRED_FILES.length} required files present, licence verified, ` +
-        'private files screened, no Hub/Spoke data, ' +
+        `${REQUIRED_FILES.length} required files present, ${CANONICAL_DOCUMENTS.length} canonical operating documents, ` +
+        'licence verified, private files screened, no Hub/Spoke data, ' +
         'no credential or private-path leaks.\n',
     );
     return 0;

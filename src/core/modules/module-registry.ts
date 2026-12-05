@@ -82,6 +82,24 @@ function descriptorIssue(descriptor: UnoModuleDescriptor): UnoModuleIssue | null
 }
 
 /**
+ * The registry's own copy of a descriptor (`RR2-M1`).
+ *
+ * WHY THE COPY IS DEEP ENOUGH TO MATTER. A shallow `{ ...descriptor }` freeze retains the caller's `requires` array. The
+ * registry would then hold a frozen object whose prerequisite list the caller could still `push`, `splice` or overwrite —
+ * changing the registered dependency graph, and therefore availability, admission and `enabled()`, through a reference
+ * the registry never handed out. The one contract here is that **registration transfers ownership**: the array is copied,
+ * frozen, and every descriptor the registry returns is frozen too, so neither the caller's original declaration nor a
+ * returned descriptor can widen or narrow the graph after registration.
+ *
+ * The `pageContract` is a code value rather than authored data: it is shared, frozen by its own module and never mutated
+ * by this registry, so it is carried by reference exactly as before.
+ */
+function ownedDescriptor(descriptor: UnoModuleDescriptor): UnoModuleDescriptor {
+  const requires = descriptor.requires === undefined ? undefined : Object.freeze([...descriptor.requires]);
+  return Object.freeze(requires === undefined ? { ...descriptor } : { ...descriptor, requires });
+}
+
+/**
  * Create an empty registry.
  *
  * Each registry is independent, so a test can build one with a synthetic module without touching the production
@@ -134,7 +152,7 @@ export function createUnoModuleRegistry(): UnoModuleRegistry {
       if (registered.has(descriptor.id)) return fail("module:duplicate");
       const prerequisite = prerequisiteIssue(descriptor);
       if (prerequisite !== null) return fail(prerequisite);
-      registered.set(descriptor.id, Object.freeze({ ...descriptor }));
+      registered.set(descriptor.id, ownedDescriptor(descriptor));
       order.push(descriptor.id);
       return { ok: true, value: registered.get(descriptor.id) as UnoModuleDescriptor };
     },

@@ -2,7 +2,7 @@
  * Foundation Uno — the operator documentation and configuration example (`R2`).
  *
  * WHAT THIS IS. A hermetic test of the three artefacts an operator actually reads: the private-delivery runbook
- * (`.documents/Architecture/connect-mail.md`), the configuration example (`deployment/uno.env.example`) and the hosted pipeline
+ * (`docs/operations/connect-mail.md`), the configuration example (`deployment/uno.env.example`) and the hosted pipeline
  * that proves the provider contracts. It reads files as text and asserts that the documentation still covers what the
  * implementation does, that every distributed value is a placeholder, and that the obsolete names stay gone.
  *
@@ -15,7 +15,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
-const GUIDE = read(".documents/Architecture/connect-mail.md");
+const GUIDE = read("docs/operations/connect-mail.md");
 const EXAMPLE = read("deployment/uno.env.example");
 const OPERATIONS = read("OPERATIONS.md");
 const WORKFLOW = read(".github/workflows/verify-u01.yml");
@@ -111,7 +111,7 @@ test("the distributed configuration example is placeholders only and selects not
 });
 
 test("the operator entry points point at the runbook, and the pipeline proves it", () => {
-  assert.ok(OPERATIONS.includes(".documents/Architecture/connect-mail.md"));
+  assert.ok(OPERATIONS.includes("docs/operations/connect-mail.md"));
   assert.ok(OPERATIONS.includes("UNO_CONTACT_ABUSE_PROTECTION"));
   assert.ok(WORKFLOW.includes("pnpm test:providers"), "the provider gate must run in the hosted pipeline");
   assert.ok(PACKAGE.includes("tests/deployment/r2-operator-docs.test.mjs"), "this test must be part of the verification chain");

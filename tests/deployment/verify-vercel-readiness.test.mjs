@@ -6,6 +6,7 @@ import {
   PASS_MARKER,
   REASONS,
   SNAPSHOT_KEYS,
+  analyzeBrandingRewrite,
   analyzeReadiness,
   formatResult,
 } from '../../scripts/verify-vercel-readiness.mjs';
@@ -68,6 +69,12 @@ function validSnapshot() {
     "    '/sitemap.xml': UNO_DEPLOYMENT_INPUTS,",
     "    '/robots.txt': UNO_DEPLOYMENT_INPUTS,",
     '  },',
+    // `RR3-BR1` / `IC3.2`: the approved branding mediation, which the analyser now requires rather than merely permits.
+    '  async rewrites() {',
+    '    return {',
+    "      beforeFiles: [{ source: '/brand/:path*', destination: '/api/brand/:path*' }],",
+    '    };',
+    '  },',
     '};',
     '',
     'export default nextConfig;',
@@ -112,8 +119,7 @@ function validSnapshot() {
   ].join('\n');
 
   const gitignore = [
-    '# private authority',
-    '/.documents/WIP/workorder-active.md',
+    '# documentation is published; scratch is not',
     '/.temp/',
     '/.vercel/',
     '/.next/',
@@ -443,9 +449,9 @@ test('refuses an invented canonical or hreflang alternate', () => {
   assertRefused(analyzeReadiness(snapshot), 'layout:canonical-or-hreflang');
 });
 
-test('refuses a gitignore that would publish the private ACTIVE order', () => {
-  const snapshot = withChange('gitignore', (text) => text.split('/.documents/WIP/workorder-active.md\n').join(''));
-  assertRefused(analyzeReadiness(snapshot), 'gitignore:active-order');
+test('refuses a gitignore that would screen the whole published documentation tree', () => {
+  const snapshot = withChange('gitignore', (text) => `${text}/.documents/\n`);
+  assertRefused(analyzeReadiness(snapshot), 'gitignore:documents');
 });
 
 test('refuses an upload exclusion that drops the documents tree', () => {
@@ -468,6 +474,47 @@ test('refuses redirect or rewrite rules in the deployment configuration', () => 
     text.replace('devIndicators: false,', 'devIndicators: false,\n  redirects: [],'),
   );
   assertRefused(analyzeReadiness(snapshot), 'next-config:redirects-or-rewrites');
+});
+
+/**
+ * `IC3.2`: the branding rewrite is **required**, and each mutated configuration must fail for the reason it was mutated.
+ * These run the real analyser over real mutations of the approved configuration — not a token count over a modified string.
+ */
+test('requires the approved branding rewrite, not merely a permitted one', () => {
+  const cases = [
+    ['next-config:branding-rewrite-missing', (text) => text.replace(/async rewrites\(\)[\s\S]*?\n  \},/u, '')],
+    ['next-config:branding-rewrite-misplaced', (text) => text.replace('beforeFiles:', 'afterFiles:')],
+    ['next-config:branding-rewrite-destination', (text) => text.replace("'/api/brand/:path*'", "'/api/other/:path*'")],
+    [
+      'next-config:branding-rewrite-extra-rule',
+      (text) =>
+        text.replace(
+          "beforeFiles: [{ source: '/brand/:path*'",
+          "beforeFiles: [{ source: '/x/:path*', destination: '/y/:path*' }, { source: '/brand/:path*'",
+        ),
+    ],
+    [
+      'next-config:branding-rewrite-redirect',
+      (text) => text.replace("destination: '/api/brand/:path*' }", "destination: '/api/brand/:path*', permanent: true }"),
+    ],
+    [
+      'next-config:branding-rewrite-later-stage',
+      (text) =>
+        text.replace(
+          'beforeFiles: [',
+          "fallback: [{ source: '/x', destination: '/y' }],\n      beforeFiles: [",
+        ),
+    ],
+  ];
+  for (const [reason, mutate] of cases) {
+    const snapshot = withChange('nextConfig', mutate);
+    const verdict = analyzeReadiness(snapshot);
+    assert.equal(verdict.accepted, false, `${reason}: a mutated configuration must be refused`);
+    assert.deepEqual(analyzeBrandingRewrite(snapshot.nextConfig), [reason]);
+    assertRefused(verdict, reason);
+  }
+  // The approved configuration itself is the positive control: no branding reason at all.
+  assert.deepEqual(analyzeBrandingRewrite(validSnapshot().nextConfig), []);
 });
 
 test('refuses a provider deployment command inside CI', () => {

@@ -26,13 +26,18 @@ product's back. The installer creates real directories; a link in the path is a 
 
 1. Obtain the release: `foundation-uno-<version>.tar.gz`, or its unpacked directory, together with `SHA256SUMS`.
 2. Verify it before installing (section 6).
-3. Install into an empty target directory. **Run this from the directory that holds the release, not from a source checkout**: the
-   installer ships inside the release as `scripts/install-release.mjs`, so the directory you were handed is enough.
+3. Install into an empty target directory. **Run every command from the directory that holds the release, not from a source
+   checkout.** That directory is the one working directory for the whole procedure: the installer ships *inside* the release as
+   `<release>/scripts/install-release.mjs`, so it is named by its path within the release and never as a bare `scripts/…`.
 
    ```bash
-   node scripts/install-release.mjs verify  ./provelopment-foundation-uno-<version>
-   node scripts/install-release.mjs install ./provelopment-foundation-uno-<version> ./site
+   node ./provelopment-foundation-uno-<version>/scripts/install-release.mjs verify  ./provelopment-foundation-uno-<version>
+   node ./provelopment-foundation-uno-<version>/scripts/install-release.mjs install ./provelopment-foundation-uno-<version> ./site
+   node ./site/start.mjs
    ```
+
+   The same three forms work on Windows PowerShell: the paths are relative and forward slashes are accepted, so nothing depends on
+   a POSIX shell. The installation records both commands for itself in `installation.json`, where they are relative to `./site`.
 
 4. Configure the origin the installation answers on, by editing `deployment/uno.config.json` inside the **active release**:
 
@@ -92,8 +97,16 @@ nothing, and every request is served from the files on disk.
   `unlisted` Pages render but are excluded from discovery; `draft` Pages are refused.
 - **Locale identity.** A locale is the authored full tag (`en-001`, `de-DE`). It is never inferred from `Accept-Language`, a cookie
   or an environment value, and a locale that is not authored is refused.
-- **Media.** Every image must be owned by the operator, placed under `deployment/efs/assets/` and recorded in the manifest. A media
-  address that is not owned and declared is refused; there is no fallback image, no remote fetch and no proxy.
+- **Media.** Every image must be owned by the operator and placed in the zone that actually serves it — there are four, and the reader
+  declares them, so there is nothing to infer. **Authored Page media** goes under
+  `deployment/efs/capsule/<entity>/<facet>/<site>/`, where the three trailing segments are the accepted Page's own identity: an asset can
+  never be borrowed from another Entity, facet or Site. **Theme assets** go under `deployment/content/assets/`, **platform** assets under
+  `public/platform/`, and generated output under `public/_uno-generated/` — the last is written by the product and is not operator source.
+  A media address that is not owned and declared is refused; there is no fallback image, no remote fetch and no proxy.
+  **Correction, `IC5.2`.** Earlier revisions of this guide said to place media under `deployment/efs/assets/`. That directory is not a media
+  zone: no reader opens it, and it does not exist in a distribution. Following that instruction put artwork where nothing looks for it, and
+  the request was then refused as unowned. The zone list above is the contract; `deployment/efs/assets/` is retained only as a
+  **preserved** location so that an operator who has already placed files there keeps them across an upgrade. It is not served.
 - **Properties.** `deployment/efs/manifest.json` also holds authored properties. `public` is authorship metadata: marking a property
   public does **not** project it into any Page. A fact you want visitors to see must be authored **as content** — for example a
   `mailto:` action in a `content.actions` section for a contact address.
@@ -185,22 +198,84 @@ one of them is off unless you set it.
 
 
 ```bash
-node scripts/install-release.mjs upgrade ./provelopment-foundation-uno-<next-version> ./site
+node ./provelopment-foundation-uno-<next-version>/scripts/install-release.mjs upgrade ./provelopment-foundation-uno-<next-version> ./site
 ```
 
-An upgrade materialises the new release at its own path, installs dependencies, builds it, copies the adopter-owned authorities forward
+The upgrade command runs from the same working directory as the install, and names the installer of the **new** release — the one
+that is being prepared. An upgrade materialises the new release at its own path, installs dependencies, builds it, copies the adopter-owned authorities forward
 (authored Pages and their media under `deployment/efs/content` and `deployment/efs/capsule`, adopter brand content under
 `deployment/content/assets` and `public/brand`, the dictionaries under `deployment/i18n`, the EFS manifest, the address map, the
 presentation and the action/place declarations), and only then replaces `installation.json` to name it — in one atomic rename, so the
 launcher sees either the old active release or the new one. The previous release stays on disk, so rollback is a record change:
 
 ```bash
-node scripts/install-release.mjs rollback ./site
+node ./provelopment-foundation-uno-<any-version>/scripts/install-release.mjs rollback ./site
 ```
+
+Rollback needs *an* installer, because the installer travels inside each release rather than inside the installation; any extracted
+release of this product on the machine will do, and the command above names the one already unpacked.
 
 Rollback points `installation.json` back at the most recent other **complete** release — one that carries its own completion record with
 its digest, version and commit — and leaves the replaced release in place for inspection. A directory left behind by an interrupted
 preparation is never a rollback candidate.
+
+It restores the release the record **promised**, not simply the newest one. `installation.json` carries `previous` (the absolute path of the
+generation the active one replaced) and `previousIdentity` (that generation's six identity fields: name, version, commit, payload digest,
+metadata digest and generation id). The two are validated together, so a rollback that finds a different generation at the promised path — or one
+that can no longer start — is refused (`rollback:predecessor-mismatch`) instead of restoring something else and calling it the predecessor. The
+generation being replaced is retained by path and identity in the new record, so the rollback can itself be undone the same way.
+
+A record written before `previousIdentity` existed is still readable. It promises a path only; that path is honoured when it is independently
+eligible, and when it is not the documented fallback applies — the newest independently eligible generation, generation id as the tie-break — and
+the command reports which generation it actually restored. A record that names an identity with no predecessor is refused
+(`installation:record-invalid`), and a rollback on an installation whose record is gone is refused (`rollback:record-absent-but-installed`) rather
+than read as an empty target: a lost pointer is a state to report, not to repair. A promise that names the generation already serving is refused
+(`rollback:predecessor-is-active`) rather than repointing the record at itself.
+
+Running `install` again with the same release when nothing under the adopter-owned zones has changed is an exact **no-op**: the active record
+is read for the answer and left in place, and no directory, dependency or build is touched. Change one authored Page and the same command
+prepares a new generation instead, because *the same payload* and *nothing to do* are different questions. The answer is only "unchanged" while
+the launcher and support that start that generation are still the established ones: a missing, linked or rewritten `start.mjs` or
+`runtime-support/eligibility-v1.mjs` is refused with the `install:launcher-*` / `install:support-*` vocabulary below, because reporting success
+would hand the operator an installation that cannot start.
+
+Prepare a generation only on a target you know is yours. An installation whose record is malformed, whose active generation cannot start, or
+whose record has been lost while a completed generation remains is **refused** rather than prepared over
+(`installation:record-malformed`, `installation:active-ineligible`, `installation:record-absent-but-completed`), and so is a target holding
+anything this installer did not write (`installation:record-absent-but-occupied`); see section 7. The installation root, its ancestors and its
+`releases/` entry must be real directories: a root or a `releases/` junction is refused (`installation:root-ancestor-link`,
+`generation:releases-linked`) rather than resolved, because every path below it would then describe another tree.
+
+### The launcher and the support it runs (`IC5.4`)
+
+An installation is three things: `installation.json` (what is serving), `start.mjs` (how it starts) and
+`runtime-support/eligibility-v1.mjs` (the shared eligibility implementation the launcher loads). The launcher embeds the SHA-256 of that support
+file and checks it before the module is imported, refusing `startup:support-identity-mismatch` if it differs. A digest read from the file being
+checked would not be a check, so the anchor lives in the launcher text.
+
+Install and upgrade **reuse or refuse** the installed support. A byte-identical module is left exactly as it is, because the active generation
+may be executing it; a *different* module is refused (`install:support-identity-mismatch`) rather than replaced, because swapping code under a
+running installation is not a repair. The digest compared against is the one the verified manifest carries — never one recomputed from the file
+being installed, which would make the check agree with whatever was substituted.
+
+Rollback keeps the established launcher and support. Before it republishes the record it proves the retained launcher is exactly what this
+release's template renders, that it embeds one well-formed digest, and that the retained support hashes to it. A rollback onto missing, linked
+or disagreeing support is refused (`install:launcher-missing`, `install:launcher-unconfined`, `install:launcher-identity-mismatch`,
+`install:support-*`): repointing an installation at infrastructure that will refuse to start is not a rollback.
+
+**One installation, one maintenance window.** Install, upgrade, rollback and reclamation are not safe concurrently against one installation,
+and they do not take a lock — the supported precondition is an operator who runs one at a time. Before retrying an interrupted install, confirm
+the previous installer and any process it started (a `pnpm install`, a `next build`) have actually stopped; a preparation marker is not proof
+either way.
+
+Reclamation is deliberately narrow. A generation is removed only when it is a real directory inside `releases/`, is not the active one, carries a
+valid preparation checkpoint that describes exactly that directory, and carries **no** completion entry of any kind. A completion that is present
+but unreadable, a completion that is a link, a completion beside its checkpoint, and a directory with no checkpoint are all left where they are:
+they are states that need an operator, not tidying. A file you put in `releases/` yourself is never touched.
+
+**What the support boundary claims, and what it does not.** It proves the module bytes are the ones the launcher was built to trust, and that
+the module physically lives inside `runtime-support/` rather than behind a link. It does not defend against a process that can rewrite both the
+launcher and the support while the installation runs, and it is no substitute for filesystem permissions on the installation directory.
 
 ## 6. Integrity verification
 
@@ -208,7 +283,7 @@ Every release carries `MANIFEST.sha256` (one line per file) and `RELEASE.json` (
 Node and pnpm floors the release expects, file count and tree digest). Verify before installing and after transferring:
 
 ```bash
-node scripts/install-release.mjs verify ./provelopment-foundation-uno-<version>
+node ./provelopment-foundation-uno-<version>/scripts/install-release.mjs verify ./provelopment-foundation-uno-<version>
 ```
 
 The command prints the verified identity and exits non-zero on any refusal. The equivalent by hand:
@@ -227,6 +302,18 @@ The installer performs the same verification and refuses a modified file (`insta
 name (`install:unexpected-file:<path>`), an unsafe manifest path (`install:manifest-path-unsafe:<path>`), a malformed or missing
 identity field (`install:facts-*`) or a digest that disagrees with `RELEASE.json` (`install:digest-mismatch`) **before it writes
 anything**.
+
+**Two identities, two questions.** The **payload** identity is what `verify` answers: `MANIFEST.sha256` over the distributed files, with
+`RELEASE.json` naming the source commit, version, toolchain floors and tree digest. The **installed** identity is what `status` answers: the
+completion record inside the active generation, reached through `installation.json`, naming that generation's own id, digest, commit and
+metadata digest together with the adopter zones it was prepared with. They describe different objects — an installed generation deliberately
+carries no `MANIFEST.sha256`, and after a build it contains `node_modules` and `.next`, which no payload manifest names — so asking `verify`
+about an installed release can only ever answer `install:manifest-missing`.
+
+Each generation is named `<name>-<version>-<digest-prefix>-<generationId>`, and is eligible only when it carries a completion record whose six
+identity fields are internally valid and agree with the record that points at it, and when the runtime the launcher executes
+(`node_modules/next/package.json`, `node_modules/next/dist/bin/next` and a non-empty `.next/BUILD_ID`) is present and physically confined to the
+generation. `status` reports that installed identity and the zones; a refusal names the layer that failed instead of saying "not installed".
 
 ### Hosting platform packaging
 
@@ -252,8 +339,16 @@ indexed.
 
 ## 7. Failure recovery
 
-- **A refused or interrupted install.** `installation.json` is not rewritten until the release has built successfully, so the running
-  installation keeps running. A partial release directory is discarded or rebuilt by the next install; a complete release is reused.
+- **A refused or interrupted install.** `installation.json` is not rewritten until the release has built and proved itself, so the running
+  installation keeps running. Every transaction prepares a **new** physical generation; the next install reclaims a generation left behind by an
+  interrupted preparation only when its checkpoint names that very directory, it carries no completion record, and it is not the active one.
+  Everything else — a completed release, the active release, a directory whose checkpoint disagrees with its own name, an unreadable checkpoint —
+  is left exactly where it is.
+- **An install into a damaged or unrecorded installation.** It is refused rather than repaired: `installation:record-malformed`,
+  `installation:record-invalid`, `installation:active-ineligible` and `installation:record-absent-but-completed` all mean *restore the record or
+  choose another directory*. Preparing a generation over state nobody has proved would repoint the installation and leave your authored Pages
+  behind in a generation nothing will adopt from again. A target that merely holds the remains of an interrupted first attempt is still a fresh
+  target and is accepted.
 - **A failed upgrade.** Re-run the install, or roll back (section 5).
 - **Every Site address answers `404` while `/` answers `200`.** Ask `/api/uno-health` first. `serving:authority-unavailable` means the
   declarations were not readable (check that `deployment/` shipped and that the path holds no symlink); `serving:deploy-origin-invalid`
@@ -282,11 +377,19 @@ leaves the server. To enable it, set server-only environment variables:
 | `UNO_CONTACT_WEBHOOK_HOSTS` | comma-separated allowlist; the destination host must match an entry or a subdomain of one |
 | `UNO_CONTACT_WEBHOOK_TOKEN` | optional bearer token sent to that endpoint |
 | `UNO_CONTACT_RECIPIENT`, `UNO_CONTACT_SENDER`, `UNO_CONTACT_SENDER_DOMAINS`, `UNO_CONTACT_REPLY_TO` | the private delivery policy: the only authority for the envelope, re-confirmed by both transmitting adapters immediately before transmission |
+| `UNO_CONTACT_MAX_IN_FLIGHT` | bounded integer: the ceiling on concurrent work for the two POST endpoints in **one process**. Absent means the declared default. It bounds buffered bodies and held sockets; it is not a substitute for platform rate limiting |
+| `UNO_TRUST_FORWARDED_HEADERS` | `1` trusts the platform's forwarded headers so the caller identity is the real client instead of the platform's proxy. Set it only behind a platform that overwrites that header itself; absent everywhere else, because a forwarded header a client can choose is a caller identity a client can choose |
+
+Every name above is classified in `src/core/contact/uno-private-configuration.ts` — the one machine-readable statement of what each
+name *means*, which decides whether its value can ever become a client-bundle needle. A control value (a selector, a flag, a
+timeout, a concurrency ceiling) is never a needle; a recipient, a sender, a whole destination, a host allowlist entry, an opaque
+token or the provider key always is. `node scripts/verify-bundle-privacy.mjs --self-test` proves that classification, and the
+gate refuses a reader that names an unclassified variable in either direction.
 
 The Resend adapter and the complete private-delivery runbook (selection, protection eligibility, form enablement, the private
 policy, account security, subdomain, SPF/DKIM/DMARC, key creation and storage, environment separation, the versioned webhook
 contract, response classification, privacy and retention, quotas, rotation, revocation, rollback and incident response) is
-`.documents/Architecture/connect-mail.md`;
+`docs/operations/connect-mail.md`;
 placeholder configuration is in `deployment/uno.env.example`. No key is shipped and delivery stays off until an operator sets one.
 
 The destination is resolved before it is dialled, every resolved address is classified, and any private, loopback, link-local,
@@ -311,3 +414,9 @@ off otherwise.
 `LICENSE` states the terms this distribution is offered under. `NOTICE.md` names every runtime dependency with its version and
 licence, and records that this distribution contains no copied Foundation source, no donor component, no provider SDK and no
 third-party copy, photograph, icon set, font file or trademark. Every image an installation serves must be owned by the operator.
+
+## 10. Existing Vercel deployment — operator and verification boundary
+
+Use the existing Uno Git integration, repository root, committed package/lockfile and current Node/pnpm configuration; do not import a sibling repository, a local `.next` directory or a static export. Verify effective build and dependency versions from the actual deployment logs; do not change lockfiles or suppress verification to fit the platform. Current production is the published main revision; technical and documentation branches are not production publication sources. Repository-side branch/build suppression must be independently checked against actual platform history. The Owner controls the account, visibility, access protection, domain and provider activation; the MCA may independently inspect deployment identity and read-only HTTP evidence. No credentials in Git, client artifacts, authored content or diagnostics. Git import uses tracked bytes; CLI exclusion is an additional boundary, not proof of Git exclusion. Keep project planning/provenance and private environment material out of client outputs; inspect traces and function inputs using the established gates.
+
+For an authorized substantive publication, bind HTTPS observations to the actual deployment ID and source SHA, verify health and the published Site's declared full-locale Home/About/Components, aliases, canonical, robots, sitemap and negative publication routes. Root demonstration stays nonindexed; noindex is not access control. Verify authored locale, browser interaction, accessibility, performance and OFF/refusal states under the current architecture; do not use obsolete demonstration-only 404 expectations or infer actual collection/delivery from script presence. Report the exact evidence, not assumed deployment success. The historical manual handoff is preserved in the architecture's Git history links.

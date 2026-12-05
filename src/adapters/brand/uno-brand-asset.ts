@@ -61,6 +61,28 @@ export function unoBrandAssetContentType(path: string): string | null {
   return UNO_BRAND_MEDIA_TYPES[extension] ?? null;
 }
 
+/**
+ * The one filename shape the branding policy admits (`IC3.1`).
+ *
+ * WHAT WAS WRONG. Two boundaries answered "is this a branding filename?" separately: the responder's rewrite matched any flat
+ * lower-case name, and the delivery route accepted whatever the path parameter carried and relied on `proveUnoBrandAsset` to
+ * refuse the rest. The reader's checks were sound, but the *admission* decision lived in two places, so the direct address
+ * (`/api/brand/<file>`) could be handed a name the public policy declares invalid and only be refused by a deeper layer.
+ *
+ * THE POLICY IS NOW ONE PREDICATE, in one module, and both boundaries ask it: a single path segment, lower-case, starting with
+ * a letter or digit, at most 64 characters, no traversal, and an extension this product actually serves. A name that fails it
+ * is refused at the boundary rather than argued about further inside.
+ */
+const UNO_BRAND_FILE_NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/u;
+
+/** Whether one name is a branding filename this product admits. */
+export function isUnoBrandFileName(path: unknown): path is string {
+  if (typeof path !== "string" || path.length === 0 || path.length > 64) return false;
+  if (!UNO_BRAND_FILE_NAME.test(path)) return false;
+  if (path.includes("/") || path.includes("\\") || path.includes("..") || path.includes("\u0000")) return false;
+  return unoBrandAssetContentType(path) !== null;
+}
+
 
 /** True when the leading bytes are the raster or vector form the extension claims. */
 function signatureMatches(extension: string, head: Buffer): boolean {
@@ -84,36 +106,16 @@ function signatureMatches(extension: string, head: Buffer): boolean {
         head.subarray(8, 32).toString("latin1").includes("avif")
       );
     case "svg": {
-      // An SVG document may open with a byte-order mark, a comment, an XML declaration or an SVG doctype before its root element. Any other
-      // doctype is a document that is not artwork, and a script element — anywhere in the file — is code this zone has no business carrying:
-      // served as an image a script would not run, but a visitor who navigates to the file would run it.
+      // The signature check is only "this is markup, not a raster": whether the document is *inert artwork* is decided once, by
+      // `validateUnoSvgArtwork` over the parsed tree. Two opinions about the same bytes would be one too many.
       const text = head.toString("utf8").replace(/^\uFEFF/u, "").trimStart();
-      const opensAsMarkup =
-        text.startsWith("<svg") ||
-        text.startsWith("<?xml") ||
-        text.startsWith("<!--") ||
-        /^<!doctype\s+svg[\s>]/iu.test(text);
-      return opensAsMarkup && !/<script/iu.test(head.toString("utf8"));
+      return text.startsWith("<");
     }
     default:
       return false;
   }
 }
 
-/**
- * Whether an SVG document is **inert**: markup, and nothing that could run, fetch or escape.
- *
- * WHAT IS REFUSED, AND WHY EACH ONE MATTERS.
- *
- *  - `<script>`, `javascript:` and every `on…=` handler: an SVG served as an image does not run them, but a visitor who *navigates* to the file
- *    does. The product cannot stop a visitor opening the file, so it refuses to publish one that would run.
- *  - `<foreignObject>`, `<iframe>`, `<object>`, `<embed>`, `<audio>`, `<video>`: each nests a document the file's author does not own.
- *  - `<!ENTITY>`: an internal entity declaration is how an SVG is made to expand without bound, or to read a local file.
- *  - any `href`/`src`/`xlink:href` that is absolute or protocol-relative: a mark that fetches from elsewhere tells a third party every time the
- *    Page is rendered. A `#fragment` (an internal reference) and a `data:image/…` payload (inert bytes) stay usable.
- *
- * The judgement is deliberately conservative: brand artwork is a picture of a logo, and a picture does not need any of the above.
- */
 /**
  * The SVG elements this product will publish as artwork: a closed, positively defined vocabulary.
  *
@@ -145,93 +147,391 @@ const UNO_SVG_INERT_ELEMENTS = new Set([
   "style",
 ]);
 
+/**
+ * The SVG attributes this product will publish as artwork: a closed, positively defined vocabulary (`IC3.3`).
+ *
+ * WHY THE ELEMENT LIST ALONE WAS NOT ENOUGH. Refusing unknown *elements* excludes `<script>`, but every executable or fetching
+ * instruction an SVG can carry in an **attribute** was previously caught by pattern — `on…=` by a prefix, a reference by its
+ * value. A pattern is a list of the shapes someone thought of. A closed attribute vocabulary is the positive form of the same
+ * rule: a name is admitted because it is on this list, so `onbegin`, `onrepeat`, `externalResourcesRequired` or anything
+ * invented later is refused because it is *not* here.
+ *
+ * The two prefixes are admitted deliberately. `aria-…` carries an accessibility string and `data-…` carries an author string;
+ * neither can fetch, execute or nest anything. Every other name — including `xlink:href`, which is listed literally — must
+ * appear below.
+ */
+const UNO_SVG_INERT_ATTRIBUTES = new Set([
+  // Namespace binding and document identity.
+  "xmlns",
+  "xmlns:xlink",
+  "version",
+  "id",
+  "class",
+  "style",
+  "role",
+  // Geometry.
+  "viewBox",
+  "preserveAspectRatio",
+  "width",
+  "height",
+  "x",
+  "y",
+  "x1",
+  "y1",
+  "x2",
+  "y2",
+  "cx",
+  "cy",
+  "r",
+  "rx",
+  "ry",
+  "points",
+  "d",
+  "pathLength",
+  "transform",
+  "gradientTransform",
+  "gradientUnits",
+  "spreadMethod",
+  "offset",
+  // Paint.
+  "fill",
+  "fill-opacity",
+  "fill-rule",
+  "stroke",
+  "stroke-width",
+  "stroke-opacity",
+  "stroke-linecap",
+  "stroke-linejoin",
+  "stroke-miterlimit",
+  "stroke-dasharray",
+  "stroke-dashoffset",
+  "opacity",
+  "color",
+  "display",
+  "visibility",
+  "stop-color",
+  "stop-opacity",
+  "patternUnits",
+  "patternContentUnits",
+  "patternTransform",
+  // Clipping, masking and markers.
+  "clip-path",
+  "clip-rule",
+  "clipPathUnits",
+  "mask",
+  "maskUnits",
+  "filter",
+  "filterUnits",
+  "marker-start",
+  "marker-mid",
+  "marker-end",
+  "markerWidth",
+  "markerHeight",
+  "markerUnits",
+  "orient",
+  "refX",
+  "refY",
+  // Text, for a mark that draws its own word.
+  "font-family",
+  "font-size",
+  "font-weight",
+  "font-style",
+  "text-anchor",
+  "letter-spacing",
+  // References, validated by value below.
+  "href",
+  "xlink:href",
+  "src",
+  "aria-label",
+  "aria-labelledby",
+  "aria-hidden",
+  "aria-describedby",
+  "focusable",
+]);
+
+/** True when an attribute name is in the closed vocabulary, or an inert authoring/accessibility prefix. */
+function isInertAttributeName(name: string): boolean {
+  return UNO_SVG_INERT_ATTRIBUTES.has(name) || name.startsWith("aria-") || name.startsWith("data-");
+}
+
 /** The one namespace an SVG root must declare. A document in any other namespace is not artwork. */
 const UNO_SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 
 /** An inert embedded raster: a data URI of a type that cannot carry script. `data:image/svg+xml` is deliberately absent. */
 const INERT_DATA_IMAGE = /^data:image\/(?:png|jpe?g|webp|avif|gif)[;,]/u;
 
+/** The attributes whose value is a reference the renderer will interpret. */
+const UNO_SVG_REFERENCE_ATTRIBUTES = new Set(["href", "xlink:href", "src"]);
+
+/** Why one document is not inert artwork. Each name is a distinct parser boundary. */
+export type UnoSvgRefusal =
+  | "svg:unterminated-document"
+  | "svg:declaration"
+  | "svg:processing-instruction"
+  | "svg:doctype"
+  | "svg:cdata"
+  | "svg:malformed-tag"
+  | "svg:malformed-attribute"
+  | "svg:duplicate-attribute"
+  | "svg:unbalanced"
+  | "svg:multiple-roots"
+  | "svg:no-root"
+  | "svg:root-not-svg"
+  | "svg:namespace"
+  | "svg:element-not-inert"
+  | "svg:attribute-not-inert"
+  | "svg:reference"
+  | "svg:executable-value"
+  | "svg:stylesheet";
+
 /**
- * Whether an SVG document is **inert artwork**, decided positively rather than by a list of things to fear.
- *
- * THE POLICY, IN ORDER. Each step refuses on its own, and the first step is the one the earlier version lacked: a document must
- * **be** an SVG before any other rule about it is meaningful.
- *
- *  1. **A real SVG document root.** After an optional byte-order mark, an optional leading XML declaration, optional comments and
- *     whitespace, the root element must be `<svg …>` and must declare `xmlns="http://www.w3.org/2000/svg"`. Arbitrary XML, HTML, a
- *     fragment without a root and a different namespace are all refused — the blacklist this replaces accepted any of them.
- *  2. **No document-level declarations.** A `<!DOCTYPE` or `<!ENTITY` is refused outright: artwork needs neither, and both are how an
- *     SVG is made to expand without bound or reach a local file. A processing instruction anywhere but the leading XML declaration is
- *     refused too.
- *  3. **Only inert elements.** Every element name must be in `UNO_SVG_INERT_ELEMENTS`. That single rule excludes `<script>`,
- *     `<foreignObject>`, `<iframe>`, `<object>`, `<embed>`, `<audio>`, `<video>`, `<handler>`, `<image>`, every animation element and
- *     anything invented later — without a list that has to be extended for each new threat.
- *  4. **No executable attribute.** Every `on…=` handler is refused, and so is a `javascript:` value anywhere.
- *  5. **No fetching reference.** A `href`/`xlink:href`/`src` value, or a CSS `url(...)`, must be an internal `#fragment` or an inert
- *     `data:image/…` payload; `@import` is refused. Stylesheet text is otherwise allowed, because a `<style>` element is not a fetch
- *     on its own — only the references inside it are.
- *
- * The trusted immutable deployment-tree assumption is stated where it belongs: a release's `public/brand/` is fixed bytes copied from
- * an audited tree, so this policy is about *what* may be published, not about surviving an author who rewrites the file mid-read (the
- * one-read proof above already answers that).
+ * The restricted-document validator's entry point (`IC3.3`): true exactly when `validateUnoSvgArtwork` accepts the document.
  */
-function svgIsInert(text: string): boolean {
-  const source = text.replace(/^\uFEFF/u, "");
-  const lowered = source.toLowerCase();
+/** One parsed element of the restricted document. */
+interface UnoSvgElement {
+  readonly name: string;
+  readonly attributes: ReadonlyMap<string, string>;
+  readonly children: readonly UnoSvgElement[];
+  readonly text: string;
+}
 
-  // (2) Document-level declarations are refused wherever they appear.
-  if (lowered.includes("<!doctype") || lowered.includes("<!entity")) return false;
+/** The outcome of parsing one document. */
+type UnoSvgParse = { readonly ok: true; readonly root: UnoSvgElement } | { readonly ok: false; readonly reason: UnoSvgRefusal };
 
-  // (1) The prolog: whitespace, comments and at most one leading XML declaration, then the SVG root.
+/** A name this restricted grammar admits for an element or an attribute. */
+const RESTRICTED_NAME = /^[A-Za-z_][\w.:-]*/u;
+
+/** True when a reference value — in an attribute or in a stylesheet — is inert. */
+function isInertReference(value: string): boolean {
+  const target = value.trim();
+  if (target.startsWith("#")) return true;
+  return INERT_DATA_IMAGE.test(target);
+}
+
+/**
+ * The inert styling subset (`IC3.3`).
+ *
+ * A `<style>` element and a `style` attribute are admitted, because a mark that draws its own word needs paint. What a stylesheet
+ * may contain is a **closed subset**: every at-rule is refused (`@import` fetches, `@font-face` fetches, `@namespace` rebinds), as
+ * are the historical executable forms (`expression(`, `behavior:`, `-moz-binding`) and the `javascript:` scheme. Every `url(...)`
+ * must be an internal fragment or an inert raster payload, so a stylesheet cannot make the product's own Page fetch from a third
+ * party.
+ */
+function stylingIsInert(text: string): boolean {
+  const lowered = text.toLowerCase();
+  for (const refused of ["@import", "@font-face", "@namespace", "expression(", "behavior:", "-moz-binding", "javascript:"]) {
+    if (lowered.includes(refused)) return false;
+  }
+  for (const match of lowered.matchAll(/url\(\s*["']?([^"')]*)/gu)) {
+    if (!isInertReference(match[1] ?? "")) return false;
+  }
+  return true;
+}
+
+/**
+ * Parse one bounded SVG document with a restricted, non-resolving grammar (`IC3.3`).
+ *
+ * WHY A PARSER RATHER THAN PATTERNS. The previous judgement was a set of regular expressions over the raw text, and a pattern
+ * cannot see structure: it cannot tell `<g><path/></g>` from a document ending in a stray `</svg>`, it cannot tell an attribute
+ * of an element from text inside a comment, and every rule it states is one someone thought of. This reads the document once,
+ * builds its element tree, and judges the tree.
+ *
+ * NOTHING IS RESOLVED OR EXECUTED. There is no DTD reader, no parameter-entity expansion, no external resolution and no network.
+ * The constructs that would need any of them — `<!DOCTYPE`, an entity declaration, a CDATA section, any `<!…>` at all — are
+ * refused outright rather than half-supported.
+ *
+ * THE GRAMMAR. A byte-order mark, then at most one `<?xml … ?>` declaration as the very first construct, then comments and
+ * whitespace. Every tag well-formed, every attribute named by the restricted name grammar, every value quoted, no duplicate
+ * attribute on one element. One document element, balanced nesting, no stray end tag.
+ */
+function parseRestrictedSvg(source: string): UnoSvgParse {
+  const text = source.replace(/^\uFEFF/u, "");
   let index = 0;
-  let sawXmlDeclaration = false;
-  for (;;) {
-    while (index < source.length && /\s/u.test(source[index] as string)) index += 1;
-    if (source.startsWith("<!--", index)) {
-      const end = source.indexOf("-->", index + 4);
-      if (end < 0) return false;
+  let sawDeclaration = false;
+  let rootsSeen = 0;
+  let completedRoot: UnoSvgElement | null = null;
+
+  /** One element while its children are still being read. */
+  interface Open {
+    readonly name: string;
+    readonly attributes: Map<string, string>;
+    readonly children: UnoSvgElement[];
+    text: string;
+  }
+  const stack: Open[] = [];
+
+  /** Finish one open element: its children are complete. */
+  const close = (open: Open): UnoSvgElement => ({
+    name: open.name,
+    attributes: open.attributes,
+    children: open.children,
+    text: open.text,
+  });
+
+  /** The innermost open element, if any. */
+  const top = (): Open | undefined => stack[stack.length - 1];
+
+  /** Attach a finished element to its parent, or record it as the document element. */
+  const attach = (element: UnoSvgElement) => {
+    const parent = top();
+    if (parent === undefined) completedRoot = element;
+    else parent.children.push(element);
+  };
+
+  while (index < text.length) {
+    const open = text.indexOf("<", index);
+    if (open < 0) {
+      const parent = top();
+      if (parent !== undefined) parent.text += text.slice(index);
+      index = text.length;
+      break;
+    }
+    const parent = top();
+    if (open > index && parent !== undefined) parent.text += text.slice(index, open);
+    index = open;
+
+    if (text.startsWith("<!--", index)) {
+      const end = text.indexOf("-->", index + 4);
+      if (end < 0) return { ok: false, reason: "svg:unterminated-document" };
       index = end + 3;
       continue;
     }
-    if (!sawXmlDeclaration && source.startsWith("<?xml", index)) {
-      const end = source.indexOf("?>", index + 5);
-      if (end < 0) return false;
+    if (text.startsWith("<![CDATA[", index)) return { ok: false, reason: "svg:cdata" };
+    if (text.startsWith("<!", index)) return { ok: false, reason: "svg:doctype" };
+    if (text.startsWith("<?", index)) {
+      const end = text.indexOf("?>", index + 2);
+      if (end < 0) return { ok: false, reason: "svg:unterminated-document" };
+      if (!/^xml(?:\s|$)/iu.test(text.slice(index + 2, end).trim())) {
+        return { ok: false, reason: "svg:processing-instruction" };
+      }
+      if (sawDeclaration || rootsSeen > 0) return { ok: false, reason: "svg:declaration" };
+      sawDeclaration = true;
       index = end + 2;
-      sawXmlDeclaration = true;
       continue;
     }
-    break;
-  }
-  // Any other processing instruction, anywhere in the document, is refused.
-  if (source.indexOf("<?", index) >= 0) return false;
-  const root = /^<svg\b[^>]*>/u.exec(source.slice(index));
-  if (root === null) return false;
-  const declaresNamespace =
-    root[0].includes(`xmlns="${UNO_SVG_NAMESPACE}"`) || root[0].includes(`xmlns='${UNO_SVG_NAMESPACE}'`);
-  if (!declaresNamespace) return false;
+    index += 1; // the '<'
+    const closing = text[index] === "/";
+    if (closing) index += 1;
+    const nameMatch = RESTRICTED_NAME.exec(text.slice(index));
+    if (nameMatch === null) return { ok: false, reason: "svg:malformed-tag" };
+    const name = nameMatch[0];
+    index += name.length;
 
-  // (3) Every element name is in the inert vocabulary. `svg:`-free names only; a foreign prefix is not a picture primitive.
-  for (const [, name] of source.matchAll(/<\s*\/?\s*([A-Za-z][\w:.-]*)/gu)) {
-    if (!UNO_SVG_INERT_ELEMENTS.has(name as string)) return false;
+    if (closing) {
+      while (index < text.length && /\s/u.test(text[index] as string)) index += 1;
+      if (text[index] !== ">") return { ok: false, reason: "svg:malformed-tag" };
+      index += 1;
+      const current = stack.pop();
+      if (current === undefined || current.name !== name) return { ok: false, reason: "svg:unbalanced" };
+      attach(close(current));
+      continue;
+    }
+
+    const attributes = new Map<string, string>();
+    let selfClose = false;
+    for (;;) {
+      let sawSpace = false;
+      while (index < text.length && /\s/u.test(text[index] as string)) {
+        index += 1;
+        sawSpace = true;
+      }
+      if (index >= text.length) return { ok: false, reason: "svg:unterminated-document" };
+      if (text[index] === ">") {
+        index += 1;
+        break;
+      }
+      if (text.startsWith("/>", index)) {
+        index += 2;
+        selfClose = true;
+        break;
+      }
+      if (!sawSpace) return { ok: false, reason: "svg:malformed-attribute" };
+      const attributeMatch = RESTRICTED_NAME.exec(text.slice(index));
+      if (attributeMatch === null) return { ok: false, reason: "svg:malformed-attribute" };
+      const attribute = attributeMatch[0];
+      index += attribute.length;
+      while (index < text.length && /\s/u.test(text[index] as string)) index += 1;
+      if (text[index] !== "=") return { ok: false, reason: "svg:malformed-attribute" };
+      index += 1;
+      while (index < text.length && /\s/u.test(text[index] as string)) index += 1;
+      const quote = text[index];
+      if (quote !== '"' && quote !== "'") return { ok: false, reason: "svg:malformed-attribute" };
+      index += 1;
+      const end = text.indexOf(quote, index);
+      if (end < 0) return { ok: false, reason: "svg:unterminated-document" };
+      if (attributes.has(attribute)) return { ok: false, reason: "svg:duplicate-attribute" };
+      attributes.set(attribute, text.slice(index, end));
+      index = end + 1;
+    }
+
+    if (stack.length === 0) {
+      rootsSeen += 1;
+      if (rootsSeen > 1) return { ok: false, reason: "svg:multiple-roots" };
+    }
+    if (selfClose) {
+      attach({ name, attributes, children: [], text: "" });
+      continue;
+    }
+    stack.push({ name, attributes, children: [], text: "" });
   }
 
-  // (4) No executable attribute or scheme.
-  if (/[\s"'/]on[a-z]+\s*=/u.test(lowered)) return false;
-  if (lowered.includes("javascript:")) return false;
+  if (stack.length > 0) return { ok: false, reason: "svg:unbalanced" };
+  if (completedRoot === null) return { ok: false, reason: "svg:no-root" };
+  return { ok: true, root: completedRoot };
+}
 
-  // (5) No fetching reference: an internal fragment or an inert raster payload only.
-  for (const [, value] of lowered.matchAll(/(?:href|xlink:href|src)\s*=\s*["']([^"']*)["']/gu)) {
-    const target = (value ?? "").trim();
-    if (target.startsWith("#") || INERT_DATA_IMAGE.test(target)) continue;
-    return false;
+/**
+ * Whether an SVG document is **inert artwork**, decided positively over its parsed structure (`IC3.3`).
+ *
+ *  1. **A real, single, balanced document.** `parseRestrictedSvg` must accept it: one root, complete nesting, no stray end tag,
+ *     no declaration but the leading one, no DOCTYPE, no entity, no CDATA, no other processing instruction.
+ *  2. **The root is `svg` in the SVG namespace.** A different element, or the same element in another namespace, is not artwork.
+ *  3. **Every element and every attribute is on the closed vocabularies.** `on…` handlers, `externalResourcesRequired` and anything
+ *     invented later are refused because they are not listed; `<script>`, `<foreignObject>`, `<image>` and every animation element
+ *     are refused for the same reason.
+ *  4. **Every interpreted reference is inert**, in an attribute or in stylesheet text, and stylesheet text is a closed subset.
+ *
+ * The trusted immutable deployment-tree assumption is stated where it belongs: a release's `public/brand/` is fixed bytes copied
+ * from an audited tree, so this policy is about *what* may be published, not about surviving an author who rewrites the file
+ * mid-read (the one-read proof above already answers that).
+ */
+export function validateUnoSvgArtwork(text: string): { readonly ok: boolean; readonly reason: UnoSvgRefusal | null } {
+  const parsed = parseRestrictedSvg(text);
+  if (!parsed.ok) return { ok: false, reason: parsed.reason };
+  if (parsed.root.name !== "svg") return { ok: false, reason: "svg:root-not-svg" };
+  if ((parsed.root.attributes.get("xmlns") ?? "") !== UNO_SVG_NAMESPACE) {
+    return { ok: false, reason: "svg:namespace" };
   }
-  if (lowered.includes("@import")) return false;
-  for (const [, value] of lowered.matchAll(/url\(\s*["']?([^"')]*)/gu)) {
-    const target = (value ?? "").trim();
-    if (target.startsWith("#") || INERT_DATA_IMAGE.test(target)) continue;
-    return false;
-  }
-  return true;
+
+  /** Judge one element's own names, attributes and references, then its children. */
+  const judge = (element: UnoSvgElement): UnoSvgRefusal | null => {
+    if (!UNO_SVG_INERT_ELEMENTS.has(element.name)) return "svg:element-not-inert";
+    for (const [name, value] of element.attributes) {
+      if (!isInertAttributeName(name)) return "svg:attribute-not-inert";
+      if (/javascript:/iu.test(value) || /expression\(/iu.test(value)) return "svg:executable-value";
+      if (UNO_SVG_REFERENCE_ATTRIBUTES.has(name)) {
+        if (!isInertReference(value)) return "svg:reference";
+        continue;
+      }
+      // A presentation attribute may carry a `url(...)` reference — `fill="url(#gradient)"`, `clip-path="url(#clip)"`.
+      if (/url\(/iu.test(value) && !stylingIsInert(value)) return "svg:stylesheet";
+      if (name === "style" && !stylingIsInert(value)) return "svg:stylesheet";
+    }
+    if (element.name === "style" && !stylingIsInert(element.text)) return "svg:stylesheet";
+    for (const child of element.children) {
+      const reason = judge(child);
+      if (reason !== null) return reason;
+    }
+    return null;
+  };
+
+  const verdict = judge(parsed.root);
+  return verdict === null ? { ok: true, reason: null } : { ok: false, reason: verdict };
+}
+
+/** The restricted-document validator's entry point: true exactly when the document is inert artwork. */
+function svgIsInert(text: string): boolean {
+  return validateUnoSvgArtwork(text).ok;
 }
 /**
  * Read one candidate file **once**, bounded, and answer exactly those bytes.
@@ -265,8 +565,9 @@ function readBounded(path: string): Buffer | null {
  * read for a hostile file to exploit.
  */
 function proveUnoBrandAsset(root: string, path: string): { readonly bytes: Buffer; readonly type: string } | null {
-  if (path.length === 0 || path.length > 64) return null;
-  if (path.includes("/") || path.includes("\\") || path.includes("..") || path.includes("\u0000")) return null;
+  // `IC3.1`: admission is the shared policy, asked once, here and at the route. A name the policy declares invalid never
+  // reaches the filesystem.
+  if (!isUnoBrandFileName(path)) return null;
   const type = unoBrandAssetContentType(path);
   if (type === null) return null;
 

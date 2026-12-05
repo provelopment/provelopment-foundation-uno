@@ -175,6 +175,13 @@ export const REASONS = Object.freeze([
   'next-config:static-export',
   'next-config:ignored-build-errors',
   'next-config:redirects-or-rewrites',
+  'next-config:branding-rewrite-missing',
+  'next-config:branding-rewrite-misplaced',
+  'next-config:branding-rewrite-source',
+  'next-config:branding-rewrite-destination',
+  'next-config:branding-rewrite-redirect',
+  'next-config:branding-rewrite-extra-rule',
+  'next-config:branding-rewrite-later-stage',
   'next-config:remote-loader',
   'next-config:secret-reference',
   'next-config:unapproved-experimental-flag',
@@ -345,6 +352,69 @@ function patternsHideProtectedInput(patterns) {
   });
 }
 
+/** The one approved routing rule: the branding namespace, mediated before the filesystem (`RR3-BR1`). */
+export const BRANDING_REWRITE = Object.freeze({
+  source: "/brand/:path*",
+  destination: "/api/brand/:path*",
+});
+
+/** The bracket-delimited body of one `key: [ … ]` entry, or `''` when the key is absent. */
+function stageBody(text, key) {
+  const start = new RegExp(`${key}\\s*:\\s*\\[`, "u").exec(text);
+  if (start === null) return "";
+  const from = start.index + start[0].length - 1;
+  let depth = 0;
+  for (let index = from; index < text.length; index += 1) {
+    if (text[index] === "[") depth += 1;
+    else if (text[index] === "]") {
+      depth -= 1;
+      if (depth === 0) return text.slice(from + 1, index);
+    }
+  }
+  return "";
+}
+
+/**
+ * The branding mediation the deployment **must** carry (`IC3.2`).
+ *
+ * WHAT WAS WRONG. The readiness analyser validated the branding rewrite *if it was present*, and refused nothing when it was
+ * absent. That is a gate that cannot fail for the one omission that matters: delete `rewrites()`, and every remaining check —
+ * `public/brand/` is a public directory, the delivery route exists, the reader proves bytes — still passes while the namespace
+ * has fallen back in front of the filesystem, where Next answers an existing file itself.
+ *
+ * THE CONTRACT. The rewrite is **required**, it must live in `beforeFiles` (the only stage that runs before the filesystem), it
+ * must be exactly one rule with the approved source and destination, it must not be a redirect, and no other stage may carry a
+ * rule. Each refusal has its own code, so a mutated configuration fails for the reason it was mutated.
+ */
+export function analyzeBrandingRewrite(nextConfigText) {
+  const config = typeof nextConfigText === "string" ? nextConfigText : "";
+  const block = /async\s+rewrites\s*\(\s*\)\s*\{[\s\S]*?\n\s{2}\},/u.exec(config)?.[0] ?? "";
+  if (block === "") return ["next-config:branding-rewrite-missing"];
+  const before = stageBody(block, "beforeFiles");
+  if (before.trim() === "") return ["next-config:branding-rewrite-misplaced"];
+
+  const reasons = [];
+  const sources = before.match(/source\s*:/gu) ?? [];
+  const destinations = before.match(/destination\s*:/gu) ?? [];
+  if (sources.length !== 1 || destinations.length !== 1) reasons.push("next-config:branding-rewrite-extra-rule");
+  if (!before.includes(`source: '${BRANDING_REWRITE.source}'`) && !before.includes(`source: "${BRANDING_REWRITE.source}"`)) {
+    reasons.push("next-config:branding-rewrite-source");
+  }
+  if (
+    !before.includes(`destination: '${BRANDING_REWRITE.destination}'`) &&
+    !before.includes(`destination: "${BRANDING_REWRITE.destination}"`)
+  ) {
+    reasons.push("next-config:branding-rewrite-destination");
+  }
+  if (/permanent|statusCode|redirect\s*\(/u.test(block)) reasons.push("next-config:branding-rewrite-redirect");
+  for (const later of ["afterFiles", "fallback"]) {
+    if (stageBody(block, later).replace(/[\s,]/gu, "") !== "") {
+      reasons.push("next-config:branding-rewrite-later-stage");
+    }
+  }
+  return [...new Set(reasons)];
+}
+
 /**
  * Analyse one snapshot of committed text and return a bounded verdict.
  *
@@ -436,20 +506,11 @@ export function analyzeReadiness(snapshot) {
    */
   expect(!/redirects\s*:/u.test(nextConfigText), 'next-config:redirects-or-rewrites');
   const rewritesBlock = /async rewrites\(\)[\s\S]*?\n  \},/u.exec(nextConfigText)?.[0] ?? '';
-  if (/rewrites/u.test(nextConfigText)) {
-    const sources = rewritesBlock.match(/source\s*:/gu) ?? [];
-    const destinations = rewritesBlock.match(/destination\s*:/gu) ?? [];
-    expect(sources.length === 1 && destinations.length === 1, 'next-config:redirects-or-rewrites');
-    expect(rewritesBlock.includes("source: '/brand/:path*'"), 'next-config:redirects-or-rewrites');
-    expect(rewritesBlock.includes("destination: '/api/brand/:path*'"), 'next-config:redirects-or-rewrites');
-    expect(!/permanent|statusCode/u.test(rewritesBlock), 'next-config:redirects-or-rewrites');
-    expect(!/afterFiles\s*:\s*\[[^\]]/u.test(rewritesBlock), 'next-config:redirects-or-rewrites');
-    // Mutation sensitivity: the same block with one more rule is not covered by the allowance.
-    expect(
-      (rewritesBlock.replace('{ source:', '{ source: \'/x\', destination: \'/y\' }, { source:').match(/source\s*:/gu) ?? []).length === 2,
-      'next-config:redirects-or-rewrites',
-    );
-  }
+  // `IC3.2`: the branding rewrite is REQUIRED, not validated only when present. `analyzeBrandingRewrite` answers with the
+  // exact reason a mutated configuration fails, and every reason is a refusal here — so deleting the rule, moving it out of
+  // `beforeFiles`, retargeting it, adding a second rule or leaving a later stage non-empty each fails by name.
+  void rewritesBlock;
+  for (const reason of analyzeBrandingRewrite(nextConfigText)) expect(false, reason);
   expect(!/remotePatterns|loader\s*:/.test(nextConfigText), 'next-config:remote-loader');
   /**
    * The config may reference an environment value only through the two named verification-composition inputs.
@@ -567,10 +628,12 @@ export function analyzeReadiness(snapshot) {
     'layout:unapproved-provider',
   );
 
-  // --- 6. Git must keep the private ACTIVE out of the public tree ----------------------
+  // --- 6. Git must expose the published documentation and never publish credentials -------------
   const gitignoreText = gitignore;
   expect(gitignoreText.trim() !== '', 'gitignore:missing');
-  expect(gitignoreText.includes('/.documents/WIP/workorder-active.md'), 'gitignore:active-order');
+  // `MCA-IA`: the documentation tree is the published authority, so screening it wholesale is the defect now.
+  // The retired private work-order path is gone, and scratch keeps its own bounded exclusion.
+  expect(!/^\/?\.documents\/?$/mu.test(gitignoreText), 'gitignore:documents');
   expect(gitignoreText.includes('/.temp/'), 'gitignore:temp');
   expect(gitignoreText.includes('/.vercel/'), 'gitignore:vercel-dir');
   expect(gitignoreText.includes('.env') && gitignoreText.includes('.env.*'), 'gitignore:env');

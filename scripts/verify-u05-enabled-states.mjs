@@ -68,8 +68,8 @@ function freePort() {
 }
 
 /** The deterministic analytics receiver: one recorded forward per Page view, and nothing else. */
-function startReceiver() {
-  const state = { analytics: [] };
+function startReceiver(mode = "complete") {
+  const state = { analytics: [], interrupted: 0 };
   const server = createServer((request, response) => {
     const chunks = [];
     request.on("data", (chunk) => chunks.push(chunk));
@@ -83,6 +83,18 @@ function startReceiver() {
       }
       if (url.pathname === "/analytics") {
         state.analytics.push({ method: request.method, body });
+        if (mode === "interrupt") {
+          // `IC6.8`: a 2xx the caller *did* observe, followed by a body that never completes. The status line and headers are flushed before any
+          // body byte, so the connector has genuinely seen acceptance; the declared length is larger than what is emitted and the socket is
+          // destroyed, which is the "uncertain" shape the forwarder must report rather than call a success or a refusal. A failure *before*
+          // headers would be a different classification (the route answers 502), so a 504 downstream is itself evidence the headers arrived.
+          state.interrupted += 1;
+          response.writeHead(200, { "content-type": "application/json", "content-length": "64" });
+          response.flushHeaders();
+          response.write('{"ok":');
+          setTimeout(() => response.destroy(), 25);
+          return;
+        }
         response.writeHead(204);
         response.end();
         return;
@@ -915,9 +927,20 @@ async function runTransportOutcomes(browser, report) {
           ids[0] !== ids[1],
         JSON.stringify(ids),
       );
+      // `IC6.1`: the substantive independence proof is `tests/unit/uno-contact-enquiry.test.ts`, which drives the real use case with a controlled
+      // identifier that spells `ada` and shows the identifier is the port's value and nothing else. A served page can observe only the delivered
+      // identifier, and `!id.includes("ada")` was the wrong instrument: `ada` is three hexadecimal characters, so a legitimate UUID (`…-4dde-adab-…`)
+      // failed a correct product. This asserts what is actually observable — that no submitted value appears in it — which a hexadecimal identifier
+      // cannot satisfy by coincidence.
+      const submittedValues = [
+        "Ada Lovelace",
+        "ada@example.com",
+        "A transport outcome",
+        "A synthetic message used to prove one transport outcome.",
+      ];
       report.check(
-        "U05_TRANSPORT the attempt identifier carries nothing the visitor wrote",
-        ids.every((id) => !String(id).includes("ada") && !String(id).includes("example.com")),
+        "U05_TRANSPORT the attempt identifier carries no submitted visitor value",
+        ids.every((id) => submittedValues.every((value) => !String(id).includes(value))),
         JSON.stringify(ids),
       );
 
@@ -1084,6 +1107,134 @@ async function runAnalytics(browser, report, env, receiver) {
   }
 }
 
+/** The operator configuration that points the collector at one loopback peer through the non-hosted test seam. */
+function analyticsEnv(port) {
+  return {
+    UNO_ANALYTICS_FORWARD_URL: `http://${HOST}:${port}/analytics`,
+    UNO_ANALYTICS_FORWARD_HOSTS: HOST,
+    UNO_ANALYTICS_TEST_LOOPBACK: "1",
+  };
+}
+
+/** One authorised, same-origin collection attempt against the real route. */
+function postAnalyticsEvent(base, path) {
+  return fetch(`${base}/api/analytics`, {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: base },
+    body: JSON.stringify({ event: "page-view", path }),
+  });
+}
+
+/**
+ * `IC6.8` — the POST boundary: what the *route* answers for each forwarder outcome.
+ *
+ * The outcome mapping lives in the handler (`uncertain` → 504, `forwarded` → 204, `not-enabled` → 503), and the forwarder's own tests stop before the
+ * route: they prove the connector classifies an interrupted exchange, not that the collector tells the caller so. This drives the real production
+ * build against two synthetic allowlisted peers and an installation that measures nothing, with the transport left as the pinned connector — nothing
+ * is stubbed, so the status the beacon receives is the status this product really sends.
+ *
+ * The counts matter as much as the codes: exactly one exchange for a forwarded or interrupted event (a second would be a duplicate the operator
+ * never asked for) and **zero** for an installation with no destination or a hosted deployment pointed at a seam it may not use.
+ */
+async function runAnalyticsBoundary(report, interruptedPeer, completePeer) {
+  // 1. Interrupted after the 2xx headers: accepted-or-not is unknowable, so the answer is 504 and the event is never retried.
+  const interruptedRun = await startServer(enabledEnv(analyticsEnv(interruptedPeer.port)));
+  try {
+    const before = interruptedPeer.state.analytics.length;
+    const response = await postAnalyticsEvent(interruptedRun.base, PAGE_PATH);
+    const body = await response.text();
+    report.check(
+      "U05_ANALYTICS_BOUNDARY an interrupted 2xx is answered as uncertain, never as accepted",
+      response.status === 504,
+      String(response.status),
+    );
+    report.check(
+      "U05_ANALYTICS_BOUNDARY the uncertain answer is empty and uncached",
+      body === "" && response.headers.get("cache-control") === "no-store",
+      `${JSON.stringify(body)} ${String(response.headers.get("cache-control"))}`,
+    );
+    const exchanges = interruptedPeer.state.analytics.length - before;
+    report.check("U05_ANALYTICS_BOUNDARY the interrupted exchange reached the peer exactly once", exchanges === 1, String(exchanges));
+    report.check(
+      "U05_ANALYTICS_BOUNDARY the exchange carried the validated event and nothing else",
+      interruptedPeer.state.analytics[before]?.body === JSON.stringify({ event: "page-view", path: PAGE_PATH }),
+      String(interruptedPeer.state.analytics[before]?.body ?? "none"),
+    );
+    // An uncertain outcome is deliberately not retried: a second exchange would be a second event at the operator's endpoint.
+    await delay(600);
+    report.check(
+      "U05_ANALYTICS_BOUNDARY the uncertain exchange is not retried",
+      interruptedPeer.state.analytics.length - before === 1,
+      String(interruptedPeer.state.analytics.length - before),
+    );
+  } finally {
+    interruptedRun.stop();
+  }
+
+  // 2. A complete 2xx: accepted, and answered as accepted.
+  const completeRun = await startServer(enabledEnv(analyticsEnv(completePeer.port)));
+  try {
+    const before = completePeer.state.analytics.length;
+    const response = await postAnalyticsEvent(completeRun.base, PAGE_PATH);
+    const body = await response.text();
+    report.check(
+      "U05_ANALYTICS_BOUNDARY a complete acceptance is answered as accepted",
+      response.status === 204,
+      String(response.status),
+    );
+    report.check(
+      "U05_ANALYTICS_BOUNDARY the accepted answer is empty and uncached",
+      body === "" && response.headers.get("cache-control") === "no-store",
+      `${JSON.stringify(body)} ${String(response.headers.get("cache-control"))}`,
+    );
+    report.check(
+      "U05_ANALYTICS_BOUNDARY the accepted exchange reached the peer exactly once",
+      completePeer.state.analytics.length - before === 1,
+      String(completePeer.state.analytics.length - before),
+    );
+  } finally {
+    completeRun.stop();
+  }
+
+  // 3. A hosted deployment pointed at the seam: refused as configuration, and nothing is exchanged with the peer.
+  const hostedRun = await startServer(enabledEnv({ ...analyticsEnv(interruptedPeer.port), UNO_HOSTED: "1" }));
+  try {
+    const before = interruptedPeer.state.analytics.length + completePeer.state.analytics.length;
+    const response = await postAnalyticsEvent(hostedRun.base, PAGE_PATH);
+    report.check(
+      "U05_ANALYTICS_BOUNDARY a hosted deployment refuses the loopback seam as invalid configuration",
+      response.status === 502,
+      String(response.status),
+    );
+    report.check(
+      "U05_ANALYTICS_BOUNDARY the refused hosted seam exchanges nothing",
+      interruptedPeer.state.analytics.length + completePeer.state.analytics.length === before,
+      String(interruptedPeer.state.analytics.length + completePeer.state.analytics.length),
+    );
+  } finally {
+    hostedRun.stop();
+  }
+
+  // 4. An installation that measures nothing: not enabled, so nothing is judged about the event and nothing leaves.
+  const offRun = await startServer(enabledEnv());
+  try {
+    const before = interruptedPeer.state.analytics.length + completePeer.state.analytics.length;
+    const response = await postAnalyticsEvent(offRun.base, PAGE_PATH);
+    report.check(
+      "U05_ANALYTICS_BOUNDARY an installation with no destination answers 503",
+      response.status === 503,
+      String(response.status),
+    );
+    report.check(
+      "U05_ANALYTICS_BOUNDARY the installation that measures nothing exchanges nothing",
+      interruptedPeer.state.analytics.length + completePeer.state.analytics.length === before,
+      String(interruptedPeer.state.analytics.length + completePeer.state.analytics.length),
+    );
+  } finally {
+    offRun.stop();
+  }
+}
+
 /** Print the report and set the exit code. */
 function finish(report, label) {
   for (const name of report.passes) console.log(`  PASS  ${name}`);
@@ -1152,6 +1303,7 @@ async function checkRestored(browser, report, digests) {
 async function main() {
   const report = createReport();
   const receiver = await startReceiver();
+  const interruptedPeer = await startReceiver("interrupt");
   const digests = { content: digest(CONTENT), presentation: digest(PRESENTATION) };
   const presentationBefore = readFileSync(PRESENTATION);
   let browser;
@@ -1159,7 +1311,6 @@ async function main() {
     installAnalyticsOptIn();
     const { chromium } = await import("playwright");
     browser = await chromium.launch({ args: ["--no-sandbox"] });
-
     await runOffState(browser, report);
     await runEnabledState(browser, report, enabledEnv());
     await runUnavailablePolicy(browser, report, enabledEnv({ UNO_CONTACT_RECIPIENT: "", UNO_CONTACT_SENDER: "" }));
@@ -1171,13 +1322,11 @@ async function main() {
     await runAnalytics(
       browser,
       report,
-      enabledEnv({
-        UNO_ANALYTICS_FORWARD_URL: `http://${HOST}:${receiver.port}/analytics`,
-        UNO_ANALYTICS_FORWARD_HOSTS: HOST,
-        UNO_ANALYTICS_TEST_LOOPBACK: "1",
-      }),
+      enabledEnv(analyticsEnv(receiver.port)),
       receiver,
     );
+    // `IC6.8`: the same route, the same transport, three different endpoint behaviours — including an acceptance whose body never completes.
+    await runAnalyticsBoundary(report, interruptedPeer, receiver);
 
     // Restoration is part of the proof: the run's synthetic opt-in goes back before the shipped state is re-checked.
     writeFileSync(PRESENTATION, presentationBefore);
@@ -1186,6 +1335,7 @@ async function main() {
     writeFileSync(PRESENTATION, presentationBefore);
     await browser?.close();
     receiver.server.close();
+    interruptedPeer.server.close();
   }
 
   finish(report, "verify-u05-enabled-states");

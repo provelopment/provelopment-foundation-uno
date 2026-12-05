@@ -7,7 +7,20 @@ name: Verify U01 baseline
 
 on:
   push:
-    branches: [main]
+    branches: [main, work/uno-assurance]
+    # `MCA-IA`: a documentation-only push must not spend a thirty-minute two-host technical suite. These paths are the pure-prose
+    # surface — the assignment, the plans, the procedure, the report and the two entry points. Everything else still runs, and
+    # `docs/**` is deliberately NOT ignored: the family-consent gate reads the two provenance ledgers, the operator-docs test reads
+    # the delivery runbook, and the packager ships all of it, so a change there is a change to a verified input. Mixed pushes (docs
+    # plus anything else) are not ignored either, since `paths-ignore` only skips a commit that touches nothing else. Workflow files
+    # are never ignored.
+    paths-ignore:
+      - '.documents/architecture.md'
+      - '.documents/mca-sop.md'
+      - '.documents/execution-report.md'
+      - '.documents/plan/**'
+      - 'AGENTS.md'
+      - 'README.md'
   pull_request:
 
 permissions:
@@ -79,6 +92,21 @@ jobs:
       # provider, or any bypass marker in the workflow files themselves.
       - name: Node 26 and dependency security floors
         run: node --test tests/deployment/node26-security-floor.test.mjs
+        shell: bash
+
+      # `IC5.6`: the focused installation suite is a blocking gate on both hosts. `pnpm test` selects `tests/unit` only, and this workflow lists
+      # its deployment suites explicitly, so without this step the 68 installation controls — preparation authority, reclamation, predecessor
+      # identity and precondition ordering — would never run in CI at all. `R4` lives here too: every damaged completion is driven through the active
+      # resolver, `status`, the real launcher, upgrade preparation and rollback, and the file prints the row-by-consumer matrix it executed.
+      - name: Installation eligibility and mutation authority
+        run: node --test tests/deployment/uno-installation-eligibility.test.mjs
+        shell: bash
+
+      # `R2`: the reviewed runtime attribution. A blocking step of its own, because it drives the real packager: the positive NOTICE rows, the refusal
+      # of a same-version missing/blank/altered licence with a substituted installed copy restored in `finally`, and the proof that a refusal leaves a
+      # pre-existing release, archive, sums and expected identity byte-identical.
+      - name: Runtime attribution (reviewed facts and packaging refusal)
+        run: node --test tests/deployment/u06-runtime-attribution.test.mjs
         shell: bash
 
       # Blocking brand and copy gate (UNO-WO-015 / R01): exact visitor copy, retired-claim
@@ -395,3 +423,51 @@ jobs:
         shell: bash
         env:
           CI: '1'
+          # `IC6.4`: each host publishes what it actually packaged, so two hosts running one commit are compared path by path rather than by
+          # assertion. The file is written outside the repository and uploaded as a short-retention artifact.
+          UNO_IDENTITY_OUT: ${{ runner.temp }}/uno-identity/distribution-identity.json
+          # `R6`: the installed adopter's geometry is measured in a real browser, so this step needs the same repository-local pinned Chromium every
+          # other browser-driven gate uses. The P6 contract requires it on any step whose gate launches one.
+          PLAYWRIGHT_BROWSERS_PATH: .temp/uno-u03-browsers
+
+      - name: Publish this host's distribution identity
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: distribution-identity-${{ matrix.os }}
+          path: ${{ runner.temp }}/uno-identity/distribution-identity.json
+          retention-days: 3
+          if-no-files-found: warn
+
+      # `IC6.11`: the operational record for this build, captured by the tool the project already uses — served over loopback from the production
+      # build, never from the development server, and written outside the checkout. It is evidence about *this* build on *this* host: the canonical
+      # record, the locale, robots and sitemap, the refusal rules, whether the images actually decoded, and the timings the browser measured. It is
+      # not deployment evidence, and it is not a claim about the field.
+      - name: Operational evidence (local production build)
+        shell: bash
+        env:
+          CI: '1'
+          UNO_EVIDENCE_OUT: ${{ runner.temp }}/uno-operational-evidence
+          UNO_EVIDENCE_PORT: '3210'
+          # The capture launches Chromium, so it uses the pinned repo-local browser the baseline installs — not a shared cache.
+          PLAYWRIGHT_BROWSERS_PATH: .temp/uno-u03-browsers
+        run: |
+          set -euo pipefail
+          mkdir -p "$UNO_EVIDENCE_OUT"
+          node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$UNO_EVIDENCE_PORT" > "$UNO_EVIDENCE_OUT/server.log" 2>&1 &
+          server=$!
+          trap 'kill $server 2>/dev/null || :' EXIT
+          for attempt in $(seq 1 60); do
+            if curl -fsS "http://127.0.0.1:$UNO_EVIDENCE_PORT/en-001" > /dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          node scripts/capture-production-evidence.mjs --sha "$GITHUB_SHA" --base "http://127.0.0.1:$UNO_EVIDENCE_PORT" --out "$UNO_EVIDENCE_OUT"
+
+      - name: Publish this host's operational evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: operational-evidence-${{ matrix.os }}
+          path: ${{ runner.temp }}/uno-operational-evidence
+          retention-days: 3
+          if-no-files-found: warn

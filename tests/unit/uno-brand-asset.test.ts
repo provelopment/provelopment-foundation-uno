@@ -19,8 +19,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   UNO_BRAND_DIRECTORY,
   UNO_BRAND_PUBLIC_PREFIX,
+  isUnoBrandFileName,
   readUnoBrandAsset,
   resolveUnoBrandAsset,
+  validateUnoSvgArtwork,
 } from "../../src/adapters/brand/uno-brand-asset";
 
 /** The adapter's own source, so the structural property — one read — is asserted rather than assumed. */
@@ -162,6 +164,91 @@ describe("the branding reader's filesystem confinement", () => {
       expect(resolveUnoBrandAsset(zone, name)).toBeNull();
       // The delivery reader is the same proof, so it refuses the same files.
       expect(readUnoBrandAsset(zone, name)).toBeNull();
+    }
+  });
+
+  it("accepts the shipped artwork and every inert construct a mark actually needs", () => {
+    // `IC3.3`: the positively defined subset, proved on the bytes this product ships and on a realistic mark.
+    const shipped = readFileSync(join(process.cwd(), "public", "brand", "uno-logo.svg"));
+    writeFileSync(join(zone, UNO_BRAND_DIRECTORY, "shipped.svg"), shipped);
+    expect(resolveUnoBrandAsset(zone, "shipped.svg")).toBe("/brand/shipped.svg");
+    expect(readUnoBrandAsset(zone, "shipped.svg")?.bytes.equals(shipped)).toBe(true);
+
+    const accepted = {
+      "declared.svg":
+        '<?xml version="1.0" encoding="UTF-8"?>\n<!-- a mark -->\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" role="img"><title>Mark</title><path d="M0 0h8v8z" fill="#000"/></svg>',
+      "gradient.svg":
+        '<svg xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g"><stop offset="0" stop-color="#fff"/></linearGradient><circle id="dot" r="2"/></defs><use href="#dot" fill="url(#g)"/></svg>',
+      "styled.svg":
+        '<svg xmlns="http://www.w3.org/2000/svg"><style>.a{fill:#1f6f6b}</style><rect class="a" width="4" height="4"/></svg>',
+      "empty-root.svg": '<svg xmlns="http://www.w3.org/2000/svg"/>',
+    };
+    for (const [name, markup] of Object.entries(accepted)) {
+      writeFileSync(join(zone, UNO_BRAND_DIRECTORY, name), markup);
+      expect(resolveUnoBrandAsset(zone, name), name).toBe(`/brand/${name}`);
+      expect(readUnoBrandAsset(zone, name)?.bytes.toString("utf8"), name).toBe(markup);
+    }
+  });
+
+  it("refuses each restricted-document boundary for its own named reason", () => {
+    // `IC3.3`: a parser boundary is only proven when the refusal names the boundary. Each case below is one construct, and the
+    // reason asserted is the one that construct violates — not "some refusal happened".
+    const NS = 'xmlns="http://www.w3.org/2000/svg"';
+    const boundaries: readonly [string, string][] = [
+      ["svg:no-root", "   "],
+      ["svg:root-not-svg", `<html ${NS}/>`],
+      ["svg:namespace", '<svg xmlns="http://example.test/not-svg"/>'],
+      ["svg:unbalanced", `<svg ${NS}><g><path d="M0 0"/></g></svg></svg>`],
+      ["svg:multiple-roots", `<svg ${NS}/><svg ${NS}/>`],
+      ["svg:doctype", `<!DOCTYPE svg [<!ENTITY x "y">]><svg ${NS}/>`],
+      ["svg:cdata", `<svg ${NS}><![CDATA[alert(1)]]></svg>`],
+      ["svg:processing-instruction", `<svg ${NS}><?php echo 1; ?></svg>`],
+      ["svg:declaration", `<svg ${NS}/><?xml version="1.0"?>`],
+      ["svg:malformed-attribute", `<svg ${NS} viewBox=0/>`],
+      ["svg:duplicate-attribute", `<svg ${NS} fill="#000" fill="#111"/>`],
+      ["svg:element-not-inert", `<svg ${NS}><script>alert(1)</script></svg>`],
+      ["svg:element-not-inert", `<svg ${NS}><g><animate attributeName="x"/></g></svg>`],
+      ["svg:attribute-not-inert", `<svg ${NS} onload="alert(1)"/>`],
+      ["svg:attribute-not-inert", `<svg ${NS} externalResourcesRequired="true"/>`],
+      ["svg:reference", `<svg ${NS}><use xlink:href="https://elsewhere.test/a.svg#x"/></svg>`],
+      ["svg:reference", `<svg ${NS}><use xlink:href="//elsewhere.test/a.svg#x"/></svg>`],
+      ["svg:executable-value", `<svg ${NS}><rect style="width:expression(alert(1))"/></svg>`],
+      ["svg:stylesheet", `<svg ${NS}><style>@import url(https://elsewhere.test/a.css);</style></svg>`],
+      ["svg:stylesheet", `<svg ${NS}><style>.a{fill:url(https://elsewhere.test/a.svg#g)}</style></svg>`],
+      ["svg:stylesheet", `<svg ${NS}><rect fill="url(https://elsewhere.test/a.svg#g)"/></svg>`],
+      ["svg:stylesheet", `<svg ${NS}><style>@font-face{src:url(https://elsewhere.test/a.woff2)}</style></svg>`],
+    ];
+    for (const [reason, markup] of boundaries) {
+      expect(validateUnoSvgArtwork(markup).reason, markup).toBe(reason);
+      writeFileSync(join(zone, UNO_BRAND_DIRECTORY, "boundary.svg"), markup);
+      // The actual serving path refuses the same bytes for the same reason: reference and delivery are one proof.
+      expect(resolveUnoBrandAsset(zone, "boundary.svg"), markup).toBeNull();
+      expect(readUnoBrandAsset(zone, "boundary.svg"), markup).toBeNull();
+    }
+  });
+
+  it("delivers only the names the public admission policy admits, at the direct address too", async () => {
+    // `IC3.1`/`IC3.3`: the route asks the same predicate the public policy does, so a caller cannot reach a name the rewritten
+    // namespace would refuse by addressing the API route directly. It reads the *project* root, so the file used here is the
+    // one the product actually ships.
+    const { GET } = await import("../../src/app/api/brand/[file]/route");
+    const request = (file: string) =>
+      GET(new Request("https://uno.example/api/brand/x"), { params: Promise.resolve({ file }) });
+
+    const shipped = readFileSync(join(process.cwd(), "public", "brand", "uno-logo.svg"));
+    const delivered = await request("uno-logo.svg");
+    expect(delivered.status).toBe(200);
+    expect(delivered.headers.get("content-type")).toBe("image/svg+xml");
+    expect(Buffer.from(await delivered.arrayBuffer()).equals(shipped)).toBe(true);
+
+    for (const refused of ["../uno-logo.svg", "nested/uno-logo.svg", "UNO-LOGO.svg", "uno-logo.txt", "absent.svg"]) {
+      const response = await request(refused);
+      expect(response.status, refused).toBe(404);
+      expect(await response.text(), refused).toBe("");
+    }
+    // The two boundaries now agree: every name the route accepts is a name the public policy admits, and the converse.
+    for (const name of ["uno-logo.svg", "../uno-logo.svg", "UNO-LOGO.svg", "uno-logo.txt"]) {
+      expect(isUnoBrandFileName(name), name).toBe(name === "uno-logo.svg");
     }
   });
 

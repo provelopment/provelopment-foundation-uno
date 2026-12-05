@@ -248,6 +248,24 @@ async function freeLoopbackPort() {
   });
 }
 
+/**
+ * The verification-composition settings a phase may set, and the rule that a phase gets **only** its own (`IC1.3`).
+ *
+ * WHAT WAS WRONG. Each phase was spawned with `{ ...process.env, NODE_ENV, ...environment }`, so a parent process that
+ * happened to carry `UNO_VERIFICATION_EXTENSIONS` would silently compose the extension into the phase that is supposed to
+ * prove an *uncomposed* build refuses it. The refusal check would then have been observing a composed artifact and
+ * calling it a capability refusal. Phase isolation is therefore part of the proof: these two names are removed from the
+ * inherited environment before a phase's own values are applied, so "not composed" means not composed by anything.
+ */
+const VERIFICATION_COMPOSITION_NAMES = Object.freeze(["UNO_VERIFICATION_EXTENSIONS", "UNO_VERIFICATION_DISABLED"]);
+
+/** The environment one build or server phase receives: the parent's, minus every composition setting, plus its own. */
+function phaseEnvironment(environment = {}, parent = process.env) {
+  const inherited = { ...parent };
+  for (const name of VERIFICATION_COMPOSITION_NAMES) delete inherited[name];
+  return { ...inherited, NODE_ENV: "production", ...environment };
+}
+
 /** Run one child to completion, capturing its output. */
 function runChild(args, timeout, environment = {}) {
   return new Promise((resolveChild) => {
@@ -255,7 +273,7 @@ function runChild(args, timeout, environment = {}) {
       cwd: ROOT,
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
-      env: { ...process.env, NODE_ENV: "production", ...environment },
+      env: phaseEnvironment(environment),
     });
     let output = "";
     child.stdout.on("data", (chunk) => (output += String(chunk)));
@@ -278,7 +296,7 @@ async function startServer(nextBin, environment) {
   const child = spawn(process.execPath, [nextBin, "start", "-H", HOST, "-p", String(port)], {
     cwd: ROOT,
     stdio: ["ignore", "pipe", "pipe"],
-    env: { ...process.env, NODE_ENV: "production", ...environment },
+    env: phaseEnvironment(environment),
     windowsHide: true,
   });
   let output = "";
@@ -309,14 +327,20 @@ async function stopServer(server) {
   }
 }
 
-/** One loopback request, with the body. */
+/** One loopback request, with the body and the two headers a refusal must not carry. */
 async function request(url) {
   const response = await fetch(url, {
     redirect: "manual",
     signal: AbortSignal.timeout(15_000),
     headers: { "user-agent": "uno-module-extension-gate/1.0" },
   });
-  return { status: response.status, body: await response.text() };
+  return {
+    status: response.status,
+    body: await response.text(),
+    location: response.headers.get("location"),
+    contentType: response.headers.get("content-type"),
+    cacheControl: response.headers.get("cache-control"),
+  };
 }
 
 /** The committed `deployment` tree must be untouched before and after this gate. */
@@ -330,26 +354,60 @@ function deploymentStatus() {
 }
 
 /**
- * The two verification artifacts this gate builds, in order.
+ * The one authored Page and one control Page every phase requests.
+ *
+ * Held as data, and carried *by* each phase, so "the same authored Page at the same route across phases" (`IC1.3`) is a
+ * property of the plan rather than a coincidence of three hand-written call sites that could drift apart.
+ */
+const PHASE_ROUTES = Object.freeze({
+  page: "/en-001/extension",
+  control: "/en-001/extension-control",
+});
+
+/**
+ * The three verification artifacts this gate builds, in order.
  *
  * The composition is decided **at build time** — `next.config.ts` inlines it — so a running server has no switch that could
- * widen its vocabulary. Each phase therefore starts from a clean build of the same production entry point.
+ * widen its vocabulary. Each phase therefore starts from a clean build of the same production entry point, and every phase
+ * names the same authored Page and the same control Page.
  */
 const COMPOSED_PHASES = Object.freeze([
   Object.freeze({
     label: "composed",
+    routes: Object.freeze({ page: PHASE_ROUTES.page, control: PHASE_ROUTES.control }),
     build: Object.freeze({ UNO_VERIFICATION_EXTENSIONS: EXTENSION_ID }),
     served: true,
   }),
   Object.freeze({
     label: "composed and disabled",
+    routes: Object.freeze({ page: PHASE_ROUTES.page, control: PHASE_ROUTES.control }),
     build: Object.freeze({
       UNO_VERIFICATION_EXTENSIONS: EXTENSION_ID,
       UNO_VERIFICATION_DISABLED: EXTENSION_ID,
     }),
     served: false,
   }),
+  // `IC1.3`: the uncomposed phase is declared with the other two, so its refusal is measured against the same Page and the
+  // same route as the composed state that served it.
+  Object.freeze({
+    label: "not composed",
+    routes: Object.freeze({ page: PHASE_ROUTES.page, control: PHASE_ROUTES.control }),
+    build: Object.freeze({}),
+    served: false,
+  }),
 ]);
+
+/** True when every phase names the same authored Page and control Page, and exactly one phase serves it. */
+function phasesShareOneRoute(phases) {
+  return (
+    phases.length >= 3 &&
+    phases.every(
+      (phase) => phase.routes.page === PHASE_ROUTES.page && phase.routes.control === PHASE_ROUTES.control,
+    ) &&
+    phases.filter((phase) => phase.served === true).length === 1 &&
+    phases.filter((phase) => phase.served !== true).length >= 2
+  );
+}
 
 /** Build one artifact of the verification composition, and refuse a dirty build. */
 async function buildArtifact(nextBin, environment) {
@@ -370,14 +428,14 @@ async function buildArtifact(nextBin, environment) {
 async function assertState(server, state) {
   // The control Page first. Same manifest, same Site, same `/en-001/` prefix, same build: if it answers 200 the fixture's
   // routing and EFS are live, so whatever happens to the capability Page is the capability's own decision.
-  const control = await request(`${server.base}/en-001/extension-control`);
+  const control = await request(`${server.base}${state.routes.control}`);
   check(
     `HTTP (${state.label}) the approved-module control Page is served`,
     control.status === 200 && control.body.includes(CONTROL_TEXT),
     `status ${control.status}`,
   );
 
-  const page = await request(`${server.base}/en-001/extension`);
+  const page = await request(`${server.base}${state.routes.page}`);
   if (state.served) {
     check(`HTTP (${state.label}) the Page is served`, page.status === 200, `status ${page.status}`);
     check(
@@ -391,16 +449,43 @@ async function assertState(server, state) {
     await assertInBrowser(server.base);
     return;
   }
+  // `IC1.3`: the refusal must be the **intended governed refusal**, not merely "something other than 200". A 500 from a
+  // broken composition, a 307 from a redirect, a page-shaped 404 from a missing route and the approved 404 document are four
+  // different outcomes, and only the last one is the capability's own decision. The expected document comes from product
+  // source, so this gate cannot drift from the copy the responder actually answers with.
+  const { UNO_APPROVED_404_HTML, UNO_APPROVED_404_HEADERS } = await import("../src/config/uno-not-found-response.ts");
   check(
-    `HTTP (${state.label}) the Page is refused rather than served without its capability`,
-    page.status !== 200,
+    `HTTP (${state.label}) the Page is refused with the approved 404 status`,
+    page.status === 404,
     `status ${page.status}`,
+  );
+  check(
+    `HTTP (${state.label}) the refusal is not an unrelated internal error`,
+    page.status < 500,
+    `status ${page.status}`,
+  );
+  check(
+    `HTTP (${state.label}) the refusal is not an unrelated redirect`,
+    !(page.status >= 300 && page.status < 400) && page.location === null,
+    `status ${page.status} location ${page.location}`,
+  );
+  check(
+    `HTTP (${state.label}) the refusal body is exactly the approved document`,
+    page.body === UNO_APPROVED_404_HTML,
+    `${page.body.length} chars vs ${UNO_APPROVED_404_HTML.length}`,
+  );
+  check(
+    `HTTP (${state.label}) the refusal carries the approved headers`,
+    page.contentType === UNO_APPROVED_404_HEADERS["content-type"] &&
+      page.cacheControl === UNO_APPROVED_404_HEADERS["cache-control"],
+    `content-type ${page.contentType} cache-control ${page.cacheControl}`,
   );
   check(
     `HTTP (${state.label}) no partial Page reaches the visitor`,
     !page.body.includes(EXTENSION_TEXT) &&
       !page.body.includes("uno-extension-notice") &&
-      !page.body.includes("Module extension proof"),
+      !page.body.includes("Module extension proof") &&
+      !page.body.includes(CONTROL_TEXT),
   );
 }
 
@@ -556,6 +641,21 @@ async function gateBody(nextBin, before) {
     pageCapabilityFor(EXTENSION_ID) !== undefined && unoPageModulesAdmitted(FIXTURE_DOCUMENT.sections) === true,
   );
 
+  // `IC1.3`: the phases are one experiment repeated under three compositions. Every phase must name the same authored Page
+  // and the same control Page, and exactly one of them may serve it — otherwise a "refusal" could be a different request.
+  check(
+    "every phase requests the same authored Page at the same route",
+    phasesShareOneRoute(COMPOSED_PHASES) &&
+      COMPOSED_PHASES.every((phase) => phase.routes.page === "/en-001/extension") &&
+      COMPOSED_PHASES.every((phase) => phase.routes.control === "/en-001/extension-control"),
+    JSON.stringify(COMPOSED_PHASES.map((phase) => [phase.label, phase.routes.page, phase.served])),
+  );
+  check(
+    "the uncomposed phase composes nothing at all",
+    Object.keys(COMPOSED_PHASES[COMPOSED_PHASES.length - 1].build).length === 0,
+    JSON.stringify(COMPOSED_PHASES[COMPOSED_PHASES.length - 1].build),
+  );
+
   let transaction = null;
   let server = null;
   try {
@@ -578,15 +678,6 @@ async function gateBody(nextBin, before) {
       await stopServer(server);
       server = null;
     }
-
-    // The uncomposed refusal, with the authored Page and its route **held constant**: the fixture is still installed and a
-    // build is made that composes no extension at all. The control Page proves the manifest and the route prefix are live,
-    // so this is a capability refusal rather than a missing Page.
-    if (!(await buildArtifact(nextBin, {}))) return 1;
-    server = await startServer(nextBin, {});
-    await assertState(server, { label: "not composed", served: false });
-    await stopServer(server);
-    server = null;
     return 0;
   } finally {
     await stopServer(server);
@@ -669,10 +760,35 @@ async function selfTest() {
     async () => check("deliberate sound final check after a failed body", true),
   );
   reset();
-  process.stdout.write(
-    `verify-u04-module-extension self-test: failing-final=${failingFinal} sound-final=${soundFinal} failing-body=${failingBody}\n`,
+  // A parent that already carries the composed vocabulary is the exact hazard: the uncomposed phase must be clean, and the
+  // composed phase must still get what it asks for.
+  const pollutedParent = {
+    PATH: process.env.PATH,
+    UNO_VERIFICATION_EXTENSIONS: EXTENSION_ID,
+    UNO_VERIFICATION_DISABLED: EXTENSION_ID,
+  };
+  const uncomposed = phaseEnvironment({}, pollutedParent);
+  const composed = phaseEnvironment({ UNO_VERIFICATION_EXTENSIONS: EXTENSION_ID }, pollutedParent);
+  const isolation =
+    uncomposed.UNO_VERIFICATION_EXTENSIONS === undefined &&
+    uncomposed.UNO_VERIFICATION_DISABLED === undefined &&
+    uncomposed.PATH === process.env.PATH &&
+    composed.UNO_VERIFICATION_EXTENSIONS === EXTENSION_ID &&
+    composed.UNO_VERIFICATION_DISABLED === undefined &&
+    composed.PATH === process.env.PATH;
+  check(
+    "a phase receives only its own verification-composition settings",
+    isolation,
+    JSON.stringify({
+      uncomposed: [uncomposed.UNO_VERIFICATION_EXTENSIONS, uncomposed.UNO_VERIFICATION_DISABLED],
+      composed: [composed.UNO_VERIFICATION_EXTENSIONS, composed.UNO_VERIFICATION_DISABLED],
+    }),
   );
-  return failingFinal === 1 && soundFinal === 0 && failingBody === 1 ? 0 : 1;
+  reset();
+  process.stdout.write(
+    `verify-u04-module-extension self-test: failing-final=${failingFinal} sound-final=${soundFinal} failing-body=${failingBody} phase-isolation=${isolation}\n`,
+  );
+  return failingFinal === 1 && soundFinal === 0 && failingBody === 1 && isolation ? 0 : 1;
 }
 
 /** The declaration digests the transaction pins, captured from reality rather than a constant. */

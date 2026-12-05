@@ -6,7 +6,7 @@ name: Uno Bootstrap Verify
 # Least privilege: the token can read the repository and nothing else.
 on:
   push:
-    branches: [main]
+    branches: [main, work/uno-assurance]
   pull_request:
 
 permissions:

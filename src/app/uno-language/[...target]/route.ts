@@ -71,8 +71,12 @@ export async function POST(
   const choice = await planUnoServingLanguageChoice(host, localeKey, route.join('/'));
   if (choice.status !== 'planned') return refusal();
 
-  const destination = new URL(choice.choice.path, request.nextUrl.origin);
-  const response = NextResponse.redirect(destination, 303);
+  // The destination is the planner's own same-origin path, not an absolute URL built from the runtime's idea of its origin.
+  // `request.nextUrl.origin` is the address the process listens on (`http://localhost:<port>` behind a direct server), not the authority the visitor
+  // used, so an absolute redirect could move a reader who arrived on another authorized Site name to a host that does not hold the cookie this response
+  // has just set — the preference was recorded and then lost. The planner has already confined the value to a local single-slash pathname, and a
+  // relative `Location` is resolved by the browser against the origin it is already on, which is the only origin whose cookie can matter here.
+  const response = new NextResponse(null, { status: 303, headers: { location: choice.choice.path } });
 
   // Only a deliberate same-origin navigation records a choice. A prefetcher, a prerenderer, a crawler following the link, a foreign site or a
   // navigation without user activation still gets the destination it named — the link must never look broken — but nothing is written on its behalf,

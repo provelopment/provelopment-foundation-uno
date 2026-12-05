@@ -197,4 +197,102 @@ describe("the connector dials only the address it validated", () => {
     expect(outcome).toEqual({ kind: "timeout" });
     expect(Date.now() - started).toBeLessThan(2000);
   });
+describe("an answer that stops after its headers is an incomplete response, not an unknown error", () => {
+  /**
+   * A request function whose answer arrives in pieces chosen by the test.
+   *
+   * The connector's socket checks must still pass, so the fake socket reports the address the resolver returned; everything else
+   * is the scenario under test.
+   */
+  function answerThen(action: (response: EventEmitter & { statusCode: number; destroy: () => void }) => void) {
+    const request = vi.fn((_options: Record<string, unknown>, callback: (response: unknown) => void) => {
+      const call = new EventEmitter() as EventEmitter & { end: (body: string) => void; destroy: () => void };
+      call.end = () => {
+        setImmediate(() => {
+          const socket = new EventEmitter() as EventEmitter & { remoteAddress: string; destroy: () => void };
+          socket.remoteAddress = "93.184.216.34";
+          socket.destroy = () => undefined;
+          call.emit("socket", socket);
+          setImmediate(() => {
+            socket.emit("connect");
+            const response = new EventEmitter() as EventEmitter & { statusCode: number; destroy: () => void };
+            response.statusCode = 403;
+            response.destroy = () => undefined;
+            callback(response);
+            setImmediate(() => action(response));
+          });
+        });
+      };
+      call.destroy = () => undefined;
+      return call;
+    });
+    return request as unknown as UnoRequestFunction;
+  }
+
+  it("keeps the known status and the bytes that did arrive when the body breaks", async () => {
+    const send = createUnoPinnedTransport({
+      resolve: resolving([{ address: "93.184.216.34", family: 4 }]),
+      request: answerThen((response) => {
+        response.emit("data", Buffer.from("denie"));
+        response.emit("error", new Error("connection reset"));
+      }),
+    });
+    await expect(send("https://hooks.example.invalid/receiver", { method: "POST", headers: HEADERS, body: "{}" })).resolves.toEqual({
+      kind: "response",
+      status: 403,
+      bodyBytes: 5,
+      complete: false,
+    });
+  });
+
+  it("keeps the known status when the body never starts", async () => {
+    const send = createUnoPinnedTransport({
+      resolve: resolving([{ address: "93.184.216.34", family: 4 }]),
+      request: answerThen((response) => {
+        response.emit("aborted");
+      }),
+    });
+    await expect(send("https://hooks.example.invalid/receiver", { method: "POST", headers: HEADERS, body: "{}" })).resolves.toEqual({
+      kind: "response",
+      status: 403,
+      bodyBytes: 0,
+      complete: false,
+    });
+  });
+
+  it("still reports a genuine pre-response failure as an error", async () => {
+    const request = vi.fn(() => {
+      const call = new EventEmitter() as EventEmitter & { end: (body: string) => void; destroy: () => void };
+      call.end = () => setImmediate(() => call.emit("error", new Error("connect ECONNREFUSED")));
+      call.destroy = () => undefined;
+      return call;
+    });
+    const send = createUnoPinnedTransport({
+      resolve: resolving([{ address: "93.184.216.34", family: 4 }]),
+      request: request as unknown as UnoRequestFunction,
+    });
+    await expect(send("https://hooks.example.invalid/receiver", { method: "POST", headers: HEADERS, body: "{}" })).resolves.toEqual({
+      kind: "error",
+    });
+  });
+
+  it("never answers twice, even when two settlements compete", async () => {
+    const send = createUnoPinnedTransport({
+      resolve: resolving([{ address: "93.184.216.34", family: 4 }]),
+      request: answerThen((response) => {
+        response.emit("data", Buffer.from("x"));
+        // Three attempts to settle the same exchange: the first one wins, and it carries the status.
+        response.emit("error", new Error("reset"));
+        response.emit("close");
+        response.emit("aborted");
+      }),
+    });
+    const outcome = await send("https://hooks.example.invalid/receiver", {
+      method: "POST",
+      headers: HEADERS,
+      body: "{}",
+    });
+    expect(outcome).toEqual({ kind: "response", status: 403, bodyBytes: 1, complete: false });
+  });
+});
 });

@@ -56,7 +56,9 @@ export async function POST(
   const decision = await resolveUnoServingRequest({ host: request.headers.get('host') ?? '', pathname });
   if (decision.kind !== 'page') return refusal();
 
-  const response = NextResponse.redirect(new URL(decision.page.identity.pathname, request.nextUrl.origin), 303);
+  // The destination is the Page's own path rather than an absolute URL from the runtime's origin: `request.nextUrl.origin` is `http://localhost:<port>`
+  // behind a direct server whatever host the visitor used, so an absolute redirect crossed to a host that does not hold the cookie this response sets.
+  const response = new NextResponse(null, { status: 303, headers: { location: decision.page.identity.pathname } });
   // The same rule as the language address: a colour scheme is recorded only when a person submitted this form on this origin. A prefetch or a foreign
   // origin still reaches the Page, and the document simply keeps following the visitor's own operating-system preference.
   if (readUnoPreferenceIntent(request.headers) === 'deliberate') {
