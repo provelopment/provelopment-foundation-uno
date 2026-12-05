@@ -251,6 +251,22 @@ ol {
   padding-block: clamp(3rem, 8vw, 6rem);
 }
 
+/* A word longer than the column must break rather than push the whole document sideways: at 400% text size one long word is wider than a
+   phone, and horizontal scrolling is the failure WCAG 1.4.10 names. The same rule keeps every flex item able to shrink to the column. */
+main,
+.uno-footer,
+.uno-header,
+.uno-skip-link {
+  overflow-wrap: break-word;
+  max-inline-size: 100%;
+}
+
+.uno-footer__row > *,
+.uno-header__row > * {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
 /* --- Header ------------------------------------------------------------------- */
 
 .uno-header {
@@ -265,6 +281,22 @@ ol {
   justify-content: space-between;
   gap: 0.75rem 1.5rem;
   padding-block: 0.9rem;
+}
+
+/* Every item of the header may shrink below its own longest word, and every control group wraps: at 400% text size the row is narrower than one
+   label, and without this the whole document scrolled sideways while the reader was only asking for larger words. */
+.uno-header__row > *,
+.uno-brand,
+.uno-brand__name,
+.uno-header__controls {
+  min-inline-size: 0;
+}
+
+.uno-mode__list,
+.uno-theme__list,
+.uno-language__list,
+.uno-layout__list {
+  flex-wrap: wrap;
 }
 
 .uno-brand {
@@ -373,9 +405,10 @@ ol {
   display: flex;
   flex-direction: column;
   min-block-size: 100vh;
-  /* A compact rail is a 44px target plus its rhythm; expanded is the reference's 220px, which holds the longest label this
-     product allows without truncation. Both were measured rather than guessed. */
-  --uno-rail-compact: 3rem;
+  /* A compact rail is a 44px target plus its rhythm, and never more than a sixth of the window: `min()` keeps that true when the reader has
+     enlarged the root font, where `3rem` alone would let the strip eat the Page. Expanded is the reference's 220px, which holds the longest
+     label this product allows without truncation. Both were measured rather than guessed. */
+  --uno-rail-compact: min(3rem, 15vw);
   --uno-rail-expanded: 13.75rem;
 }
 
@@ -563,6 +596,43 @@ ol {
    Page, so it becomes the persistent bottom bar the reference uses. */
 
 @media (max-width: 47.999rem) {
+  /* Below the band the header is a column: a brand, a control group and a bar do not share a phone's width, and forcing them into one row is what
+     pushes the document sideways once the reader enlarges their text. */
+  .uno-header__row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+  }
+
+  .uno-header__controls {
+    inline-size: 100%;
+  }
+
+  /* Footer link sets wrap, and their labels may break: a footer is a list of destinations, not a scrollable bar, so a wrapped label is better than a
+     document that scrolls sideways at 400% text size. */
+  .uno-footer__row ul {
+    flex-wrap: wrap;
+  }
+
+  .uno-footer a {
+    white-space: normal;
+  }
+
+  /* Header control labels break too: the language, width and scheme lists are lists of words, and "Deutsch (Schweiz)" at 400% text size is wider than
+     a phone. Wrapping costs a line; not wrapping costs the document. */
+  .uno-header__controls a,
+  .uno-header__controls button {
+    white-space: normal;
+  }
+
+  /* The footer is a column too: its link sets and contact facts are each a readable block, and side by side they are wider than the window once the
+     reader has enlarged their text. */
+  .uno-footer__row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1rem;
+  }
+
   .uno-frame__body {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
@@ -671,6 +741,12 @@ ol {
 
   .uno-rail__panel-label {
     display: inline;
+  }
+
+  /* A closed disclosure renders nothing of its panel. `position: fixed` would otherwise escape the element's own hidden state and leave a second,
+     focusable copy of the same navigation on top of the strip — which is what the matrix found. */
+  .uno-rail__disclosure:not([open]) .uno-rail__panel {
+    display: none;
   }
 
   /* While the panel is open the strip's destinations are not a second focusable copy of the same navigation. */
@@ -1825,7 +1901,9 @@ main {
 
 .uno-json-stats-list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  /* The floor is a readable statistic, not a fixed width: `min(9rem, 100%)` keeps that floor from being wider than the column once a reader has
+     enlarged their text, which is the difference between a grid that reflows and a document that scrolls sideways. */
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
   gap: 1rem 1.5rem;
   margin: 0;
 }
