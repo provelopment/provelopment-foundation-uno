@@ -631,6 +631,18 @@ async function checkGerman(port) {
 }
 
 /**
+ * The Chromium arguments that make the authorized Site name a real origin.
+ *
+ * `R1` needs a genuine navigation: the visitor's origin, the cookie's own scope and the redirect the browser follows must all be the name the Site
+ * declares. Chromium can map that name to the loopback listener itself, so the URL carries no port, the server receives `Host: uno-starter.example`
+ * exactly, and the `303` is followed by the browser rather than by this harness. An intercepted fulfilment cannot stand in for that: a fulfilled
+ * redirect is not followed back through the route handler, so the very redirect under test fails to resolve.
+ */
+function authorityBrowserArgs(port) {
+  return [`--host-resolver-rules=MAP ${AUTHORITY} ${HOST}:${port}`];
+}
+
+/**
  * `R1` — the language choice, activated in a real browser on an **authorized, non-default** host.
  *
  * WHY THIS EXISTS SEPARATELY FROM `checkGerman`. That check posts to the address with `node:http` and compares a `Location` with the origin stripped, so an
@@ -644,7 +656,6 @@ async function checkGerman(port) {
  */
 async function checkHostedLanguageChoice(port) {
   const { chromium } = await import("playwright");
-  const base = `http://${HOST}:${port}`;
   const choicePath = "/uno-language/de-ch/about";
 
   // 1. The authority the choice answers on must not appear in its answer. The same deliberate submission is made under the Site's own name and under
@@ -670,16 +681,20 @@ async function checkHostedLanguageChoice(port) {
     check(`R1_HOST the ${label} submission records the choice`, cookieOf(response) === "uno-language=de-CH", String(cookieOf(response)));
   }
 
-  // 2. A real browser activates the rendered control, follows the real `303` naturally and keeps the choice. No `goto` substitutes for the submission.
-  const browser = await chromium.launch({ headless: true });
+  // 2. A real browser activates the rendered control **on the authorized Site name**, follows the real `303` for itself and keeps the choice. No `goto`
+  //    substitutes for the submission, and the origin the browser reports is the name the visitor arrived on rather than the socket the process listens on.
+  const browser = await chromium.launch({ headless: true, args: authorityBrowserArgs(port) });
+  const namedBase = `http://${AUTHORITY}`;
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const page = await context.newPage();
     const navigation = page.waitForResponse(
       (response) => response.request().method() === "POST" && response.request().url().endsWith(choicePath),
-      { timeout: 15000 },
+      { timeout: 20000 },
     );
-    await page.goto(`${base}/en-001/about`, { waitUntil: "load" });
+    const opened = await page.goto(`${namedBase}/en-001/about`, { waitUntil: "load" });
+    check("R1_HOST the named-host document is served", opened !== null && opened.status() === 200, String(opened === null ? null : opened.status()));
+    check("R1_HOST the visitor's origin is the authorized Site name", new URL(page.url()).origin === namedBase, page.url());
     const control = page.locator('form[action="/uno-language/de-ch/about"] button');
     check("R1_HOST the rendered language control is present", (await control.count()) === 1, String(await control.count()));
     await Promise.all([page.waitForURL("**/de-ch/about", { waitUntil: "load" }), control.first().click()]);
@@ -692,7 +707,11 @@ async function checkHostedLanguageChoice(port) {
     );
 
     const landed = new URL(page.url());
-    check("R1_HOST the browser landed on the origin it started from", landed.origin === base, landed.origin);
+    check(
+      "R1_HOST the browser landed on the origin it started from, not the listening socket",
+      landed.origin === namedBase,
+      landed.origin,
+    );
     check("R1_HOST the browser landed on the German representation", landed.pathname === "/de-ch/about", landed.pathname);
     const document = await page.evaluate(() => ({
       lang: document.documentElement.getAttribute("lang"),
@@ -705,13 +724,19 @@ async function checkHostedLanguageChoice(port) {
 
     const cookie = (await context.cookies()).find((entry) => entry.name === "uno-language") ?? null;
     check("R1_HOST the choice was recorded", cookie?.value === "de-CH", JSON.stringify(cookie));
+    check(
+      "R1_HOST the recorded choice belongs to the authorized Site name",
+      String(cookie?.domain ?? "").replace(/^\./u, "") === AUTHORITY,
+      JSON.stringify(cookie),
+    );
 
-    // Continued use without any preference header: the locale-less address follows the saved choice.
-    await page.goto(`${base}/about`, { waitUntil: "load" });
+    // Continued use without any preference header: the locale-less address follows the saved choice, on the same authorized name.
+    await page.goto(`${namedBase}/about`, { waitUntil: "load" });
     check("R1_HOST the saved choice keeps working on the next natural navigation", new URL(page.url()).pathname === "/de-ch/about", new URL(page.url()).pathname);
+    check("R1_HOST the continued navigation stayed on the authorized Site name", new URL(page.url()).origin === namedBase, page.url());
 
     // A script submission reaches the destination it named but records nothing, so the deliberate choice stands.
-    await page.goto(`${base}/en-001/about`, { waitUntil: "load" });
+    await page.goto(`${namedBase}/en-001/about`, { waitUntil: "load" });
     await page.evaluate(() => {
       const form = document.querySelector('form[action="/uno-language/de-ch/about"]');
       if (form !== null) form.submit();
@@ -1008,6 +1033,26 @@ async function checkKeyboardAssurance(port) {
           `F5_KEYBOARD ${tag}: activating the skip affordance puts focus inside the main landmark`,
           skipped.insideMain || (skipped.hash === "#main" && skipped.tag === "main"),
           JSON.stringify(skipped),
+        );
+
+        // `R5`: the skip affordance has to put the reader **into** the content and keep them there. Reaching `main` and then sending the very next Tab
+        // back into the header would leave a keyboard reader at the top of the document they just asked to skip, and a reload before the next assertion
+        // would hide exactly that. So the immediate continuation is compared with the stop the Page **authors** next — its first content control, or the
+        // first control after the main region when the Page authors none — never with a stop read back out of the DOM the traversal just walked.
+        const authoredClosed = authoredSequence(path, false);
+        const expectedNext = PAGE_CONTENT[path].closed[0] ?? shellAfter(path)[0];
+        await page.keyboard.press("Tab");
+        await settleFocus(page);
+        const continued = await page.evaluate(OBSERVE_FOCUS);
+        check(
+          `F5_KEYBOARD ${tag}: the stop after the skip affordance is the Page's authored next control`,
+          focusEntry(continued) === expectedNext,
+          JSON.stringify({ observed: focusEntry(continued), expected: expectedNext, authoredStart: authoredClosed.slice(0, 3) }),
+        );
+        check(
+          `F5_KEYBOARD ${tag}: that continued stop is in view and unobscured`,
+          continued.inViewport !== false && continued.unobscured !== false,
+          JSON.stringify({ inViewport: continued.inViewport, unobscured: continued.unobscured }),
         );
 
         // 2. Forward traversal from the top, compared with the **authored** sequence. The traversal stops when focus returns to the skip affordance,
