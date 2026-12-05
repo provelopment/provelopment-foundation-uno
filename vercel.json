@@ -1,12 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ':(exclude).documents' ':(exclude)AGENTS.md' ':(exclude)README.md'",
-  "git": {
-    "deploymentEnabled": {
-      "docs/mca-ia": false,
-      "work/uno-assurance": false
-    }
-  },
   "functions": {
     "src/app/(site)/[...segments]/page.tsx": {
       "includeFiles": "deployment/**"
