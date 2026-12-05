@@ -1007,8 +1007,18 @@ html[data-layout="wide"] main.uno-narrow {
 }
 
 .uno-business {
-  flex: 1 1 22rem;
+  /* A basis in em is a *reading* width, not a floor: at 400% text size 22rem is wider than the window, so the item refuses to shrink and the
+     document scrolls. min() keeps the reading width while letting the column win when the window is narrower than the text. */
+  flex: 1 1 min(22rem, 100%);
+  min-inline-size: 0;
   max-inline-size: 32rem;
+}
+
+.uno-business a,
+.uno-business dd,
+.uno-business dt {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .uno-business__heading {
@@ -2096,7 +2106,7 @@ main {
 
 @media (min-width: 80rem) {
   .uno-json-price-list {
-    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
   }
 }
 
@@ -2688,6 +2698,41 @@ main {
   border-bottom: 1px solid var(--uno-border);
 }
 
+/* ============================================================================
+   `UX-E` — the enlarged-root pass.
+
+   These rules are LAST in this file on purpose. They override `white-space: nowrap` and fixed flex bases declared by the modules above, and a media query
+   adds no specificity — so only source order lets them win. Each one exists because the responsive matrix measured the overflow it removes: at a 320px
+   window with a 64px root, the footer and business link lists, the contact submit and the header controls each held a label wider than the window.
+   ========================================================================== */
+@media (max-width: 47.999rem) {
+  .uno-footer a,
+  .uno-footer button,
+  .uno-business a,
+  .uno-header__controls a,
+  .uno-header__controls button,
+  .uno-json-contact-submit {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .uno-footer ul,
+  .uno-business ul {
+    flex-wrap: wrap;
+  }
+
+  /* An address is prose, not a token: it breaks like one. Without this the location list is as wide as its longest line at any text size. */
+  .uno-business address,
+  .uno-business span,
+  .uno-business p,
+  .uno-business li {
+    min-inline-size: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+
 .uno-json-tab {
   padding: 0.6rem 1rem;
   border: 1px solid transparent;
@@ -2996,6 +3041,8 @@ main {
 
 .uno-json-contact-submit {
   align-self: flex-start;
+  max-inline-size: 100%;
+  white-space: normal;
   padding: 0.55rem 1rem;
   border: 1px solid var(--uno-border);
   border-radius: var(--uno-radius);

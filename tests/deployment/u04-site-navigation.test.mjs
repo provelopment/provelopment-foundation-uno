@@ -34,7 +34,7 @@ const REQUIRED = Object.freeze([
   ["src/config/uno-serving.ts", "export async function planUnoServingNavigation"],
   ["src/config/uno-serving.ts", 'return { status: "absent", reason: "navigation:configuration-invalid" };'],
   ["src/config/uno-serving.ts", "const presentation = readPresentation(authority.root);"],
-  ["src/app/(site)/[...segments]/page.tsx", "planUnoServingNavigation({"],
+  ["src/app/(site)/[...segments]/site-shell.tsx", "planUnoServingNavigation({"],
   // `F5`/`UX-01`: the landmarks are document markup, not a script — the `bar` composition's row, and the rail's own landmark.
   [
     "src/components/uno-site-shell.tsx",
@@ -53,14 +53,14 @@ const REQUIRED = Object.freeze([
   // The composition the document is rendered in, and the choice the Site allowed, are stated on the frame.
   ["src/components/uno-site-shell.tsx", 'data-nav={mode ?? "bar"}'],
   ["src/components/uno-site-shell.tsx", 'data-nav-switch={modeChooser ? "on" : undefined}'],
-  ["src/app/(site)/[...segments]/page.tsx", '<div className="uno-frame__body" data-nav="sidebar">'],
+  ["src/app/(site)/[...segments]/site-shell.tsx", '<div className="uno-frame__body" data-nav="sidebar">'],
   ["src/components/uno-site-shell.tsx", 'aria-current={entry.current ? "page" : undefined}'],
   // `UX-05`: the composition control is two submissions, present only where the Site enabled the choice.
   ["src/components/uno-site-shell.tsx", 'aria-label={copy["nav.composition.label"]} className="uno-mode"'],
-  ["src/app/(site)/[...segments]/page.tsx", 'modeHrefOf={modeChooser ? modeHrefOf : null}'],
+  ["src/app/(site)/[...segments]/site-shell.tsx", 'modeHrefOf={modeChooser ? modeHrefOf : null}'],
   // `UX-03`/`UX-05`: one authority per preference, read at the document edge, written only by its own POST route.
-  ["src/app/(site)/[...segments]/page.tsx", "(await cookies()).get(UNO_RAIL_COOKIE)?.value"],
-  ["src/app/(site)/[...segments]/page.tsx", "(await cookies()).get(UNO_NAVIGATION_COOKIE)?.value"],
+  ["src/app/(site)/[...segments]/site-shell.tsx", "(await cookies()).get(UNO_RAIL_COOKIE)?.value"],
+  ["src/app/(site)/[...segments]/site-shell.tsx", "(await cookies()).get(UNO_NAVIGATION_COOKIE)?.value"],
   ["src/app/uno-rail/[...target]/route.ts", "export function GET(): NextResponse {"],
   ["src/app/uno-rail/[...target]/route.ts", "allow: 'POST',"],
   ["src/app/uno-rail/[...target]/route.ts", "readUnoPreferenceIntent(request.headers) === 'deliberate'"],
@@ -68,9 +68,9 @@ const REQUIRED = Object.freeze([
   ["src/app/uno-nav/[...target]/route.ts", "(UNO_NAVIGATION_MODES as readonly string[]).includes(value)"],
   ["src/app/uno-nav/[...target]/route.ts", "readUnoPreferenceIntent(request.headers) === 'deliberate'"],
   // `F4`: an authored label wins; with none, the served locale's dictionary names the landmark, so the shell never hardcodes English.
-  ["src/app/(site)/[...segments]/page.tsx", "ariaLabel={navigation.plan.ariaLabel}"],
+  ["src/app/(site)/[...segments]/site-shell.tsx", "ariaLabel={navigation.plan.ariaLabel}"],
   // `F5`: the page hands the planner's own entries to the shell rather than re-deriving a destination.
-  ["src/app/(site)/[...segments]/page.tsx", "entries={navigation.plan.entries}"],
+  ["src/app/(site)/[...segments]/site-shell.tsx", "entries={navigation.plan.entries}"],
   ["scripts/verify-u03-browser.mjs", "async function assertShellNavigation("],
   ["scripts/verify-u03-browser.mjs", "excludedPaths"],
   ["scripts/verify-u03-browser.mjs", "offers only destinations this run serves publicly"],

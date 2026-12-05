@@ -27,6 +27,30 @@ per-item override count — a Site with sixty links declares sixty labels and no
 ## Navigation is an architecture, width is a measure
 
 A `sidebar` renders its navigation as **its own landmark beside the content**
+## Implemented contract, reconciled (`UX-A` … `UX-E`)
+
+The sections below were written before the navigation-shell migration and are still the statement of intent; where they disagree with the implementation, **this
+section wins** and the disagreement is named.
+
+| The earlier text said | What is implemented, and why |
+|---|---|
+| The band is 56rem; below it a sidebar's landmark "sits above the content". | The band is **48rem**. Below it the rail is a **compact fixed strip beside the Page** whose labelled panel opens **over** the Page, so the reading column is never narrowed by navigation it did not ask for. Above it the rail is an in-flow, sticky column that collapses to the same strip. `bar` gains a persistent bottom bar below the band and a sticky header row above it. |
+| Three preference addresses. | **Five**: the three below, plus `POST /uno-rail/<compact\|expanded>/<path>` and `POST /uno-nav/<bar\|sidebar>/<path>`. Each is `POST`-only (`GET` → `405`, `Allow: POST`), deliberate-intent gated, answered `303` with a **relative** `Location` and `no-store`. |
+| The layout "states the two attribute preferences on `<html>`". | The scheme and the width are still attributes on `<html>`. The **composition and the rail state are not attributes**: they change *what is rendered*, so they are resolved by the shell (`src/app/(site)/[...segments]/site-shell.tsx`) as it composes the document. The Page still reads no cookie — `tests/architecture/u01-boundaries.test.mjs` holds unchanged. |
+| Nothing about enablement. | Both new addresses are **gated on the Site's own declaration**: a composition is recorded only where the Site enabled the chooser (`unoCompositionChoiceOffered`), and a rail state only where a rail can appear at all (`unoRailChoiceOffered`). A Site that offered neither is refused, so no dormant preference is left to apply later on a visitor's behalf. |
+| Nothing about the compact mark. | The strip's marks are the **opening graphemes of the authored labels, computed across the whole list** and lengthened until every destination differs (`marksOf`). No icon set is introduced; the full authored label stays the accessible name. |
+
+Two properties are worth stating because they are the ones a reader of the old text would get wrong:
+
+- **The rail is permanent, the panel is transient.** At every width a `sidebar` Site shows a rail landmark. Below the band it is a strip whose *labelled panel*
+  is a native `<details>` — document state, nothing stored, nothing reopened from a route. Above the band the rail's own disclosure is a submitted preference
+  that survives navigation and reload in both directions.
+- **Composition is an architecture, rail state is a comfort.** Choosing `bar` or `sidebar` moves where the landmark sits; it never changes what it contains,
+  because both compositions render the same planned list. Which composition is in force can be the visitor's only where the Site offered the choice.
+
+The measured behaviour of both is held by `scripts/verify-ux-responsive.mjs` (84 cells) and by `tests/unit/uno-rail-contract.test.tsx`.
+
+
 (`.uno-frame__body[data-nav="sidebar"]`), before `<main>` in reading order, vertical at every width;
 below 56rem the same landmark sits above the content and stays vertical. A `bar` keeps its
 navigation inside the header. Neither becomes the other at a breakpoint, and `data-layout` never

@@ -14,8 +14,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
 import { UNO_APPROVED_404_HEADERS, UNO_APPROVED_404_HTML } from '../../../config/uno-not-found-response';
-import { resolveUnoServingRequest } from '../../../config/uno-serving';
-import { UNO_NAVIGATION_MODES, UNO_NAVIGATION_COOKIE } from '../../../core/efs/uno-presentation-shell';
+import { planUnoServingNavigation, resolveUnoServingRequest } from '../../../config/uno-serving';
+import { UNO_NAVIGATION_MODES, UNO_NAVIGATION_COOKIE, unoCompositionChoiceOffered } from '../../../core/efs/uno-presentation-shell';
 import { readUnoPreferenceIntent } from '../../../core/i18n/uno-preference-intent';
 
 /** One year, path-wide: a preference, not a session. */
@@ -52,6 +52,18 @@ export async function POST(
   const pathname = route.length === 0 ? '/' : `/${route.join('/')}`;
   const decision = await resolveUnoServingRequest({ host: request.headers.get('host') ?? '', pathname });
   if (decision.kind !== 'page') return refusal();
+
+  // THE SITE MUST HAVE OFFERED IT. A composition choice is a preference the Site published a control for; recording one where no chooser exists would store a
+  // value the shell ignores today and would honour tomorrow, on behalf of a visitor who never made it. The planner is re-read for this address exactly as the
+  // shell reads it, so the control's existence and the route's acceptance are one statement.
+  const navigation = await planUnoServingNavigation({
+    host: request.headers.get('host') ?? '',
+    site: { facetId: decision.page.identity.facetId, siteId: decision.page.identity.siteId },
+    localeTag: decision.page.identity.localeTag,
+    pageId: decision.page.identity.pageId,
+    pathname: decision.page.identity.pathname,
+  });
+  if (navigation.status !== 'planned' || !unoCompositionChoiceOffered(navigation.plan)) return refusal();
 
   const response = new NextResponse(null, { status: 303, headers: { location: decision.page.identity.pathname } });
 

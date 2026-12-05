@@ -17,8 +17,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
 import { UNO_APPROVED_404_HEADERS, UNO_APPROVED_404_HTML } from '../../../config/uno-not-found-response';
-import { resolveUnoServingRequest } from '../../../config/uno-serving';
-import { UNO_RAIL_STATES, UNO_RAIL_COOKIE } from '../../../core/efs/uno-presentation-shell';
+import { planUnoServingNavigation, resolveUnoServingRequest } from '../../../config/uno-serving';
+import { UNO_RAIL_STATES, UNO_RAIL_COOKIE, unoRailChoiceOffered } from '../../../core/efs/uno-presentation-shell';
 import { readUnoPreferenceIntent } from '../../../core/i18n/uno-preference-intent';
 
 /** One year, path-wide: a preference, not a session. */
@@ -55,6 +55,17 @@ export async function POST(
   const pathname = route.length === 0 ? '/' : `/${route.join('/')}`;
   const decision = await resolveUnoServingRequest({ host: request.headers.get('host') ?? '', pathname });
   if (decision.kind !== 'page') return refusal();
+
+  // A RAIL MUST BE ABLE TO APPEAR. Where the Site publishes the bar and offers no chooser, no width shows a rail, so a recorded state would be a preference
+  // with nothing to apply to — dormant until the Site changed its mind, and then applied without the visitor ever having chosen it.
+  const navigation = await planUnoServingNavigation({
+    host: request.headers.get('host') ?? '',
+    site: { facetId: decision.page.identity.facetId, siteId: decision.page.identity.siteId },
+    localeTag: decision.page.identity.localeTag,
+    pageId: decision.page.identity.pageId,
+    pathname: decision.page.identity.pathname,
+  });
+  if (navigation.status !== 'planned' || !unoRailChoiceOffered(navigation.plan)) return refusal();
 
   // A relative `Location`, for the same measured reason as every other preference: an absolute URL built from the runtime's own origin moves a visitor who
   // arrived on another name to a host that does not hold the cookie this response has just set.

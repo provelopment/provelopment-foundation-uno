@@ -295,6 +295,27 @@ jobs:
         env:
           PLAYWRIGHT_BROWSERS_PATH: .temp/uno-u03-browsers
 
+      # `UX-E`: the responsive matrix, over a real production build and a real headless Chromium — sixteen widths across both bands, both compositions,
+      # both rail states, short and landscape windows, keyboard traversal of the small-band panel, the landing and focus on the destination it chooses,
+      # disclosure continuity in both directions, composition switching, no-script and no-preference contexts, and the three enlargements kept apart
+      # (viewport reflow, browser zoom, enlarged root). Its geometry and screenshots are uploaded below so the comparison can be inspected rather than
+      # believed.
+      - name: Verify the responsive navigation matrix (real production build and Chromium)
+        run: pnpm test:responsive
+        shell: bash
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: .temp/uno-u03-browsers
+
+      # Retained even when the matrix fails: the failing cell's screenshot and geometry are exactly what a reviewer needs.
+      - name: Retain the responsive comparative evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ux-evidence-${{ matrix.os }}
+          path: .temp/ux-evidence
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Operator documentation and configuration example
         run: pnpm test:docs
         shell: bash

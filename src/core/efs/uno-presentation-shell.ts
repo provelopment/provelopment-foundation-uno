@@ -53,7 +53,34 @@ export function isUnoNavigationMode(value: unknown): value is UnoNavigationMode 
  * title, body, canonical, metadata and structured data are the same document for every visitor.
  */
 export const UNO_RAIL_COOKIE = "uno-rail";
+
+/** The composition preference's own name, beside the rail's for the same reason. */
 export const UNO_NAVIGATION_COOKIE = "uno-nav";
+
+/**
+ * Whether this Site offers its visitor a composition at all (`UX-05`).
+ *
+ * THE ROUTE ASKS, the route does not assume. `POST /uno-nav/<mode>/<path>` exists to record a choice the Site offered; a Site that authored one composition
+ * and no chooser offered nothing, so an address that recorded a choice there would be storing a preference the product will never honour — and, worse, one
+ * that would silently take effect if the Site ever enabled the chooser later, on behalf of a visitor who never made it.
+ */
+export function unoCompositionChoiceOffered(plan: { readonly navigationChooser: boolean }): boolean {
+  return plan.navigationChooser;
+}
+
+/**
+ * Whether a rail can appear at all on this Site (`UX-01`).
+ *
+ * The rail's disclosure is the visitor's own, but it is only *meaningful* where a rail can exist: a Site that publishes the bar and no chooser shows no rail
+ * at any width, so `POST /uno-rail/<state>/<path>` has nothing to record there and refuses instead of leaving a dormant cookie behind.
+ */
+export function unoRailChoiceOffered(plan: {
+  readonly mode: 'bar' | 'sidebar' | null;
+  readonly navigationChooser: boolean;
+}): boolean {
+  return plan.navigationChooser || plan.mode === 'sidebar';
+}
+
 
 /**
  * The optional visitor navigation-composition choice (`UX-05`).
