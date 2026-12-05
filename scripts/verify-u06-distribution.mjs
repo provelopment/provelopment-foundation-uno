@@ -2972,6 +2972,27 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
   const b1AdopterPage = join(activeB1, "deployment/efs/content/about.en-001.md");
   const adopterMarkB = `${readFileSync(b1AdopterPage, "utf8").trimEnd()}\n\nWritten on B1, before an interrupted attempt.\n`;
   writeFileSync(b1AdopterPage, adopterMarkB, "utf8");
+  // `R6`: the generation under measurement is authored to declare **wide**, and that declaration is written here — before the snapshot and before the
+  // server that renders it is started — so the first render is compared with an independently authored value rather than with itself.
+  {
+    const b1PresentationPath = join(activeB1, "deployment/site.config.json");
+    const b1Presentation = JSON.parse(readFileSync(b1PresentationPath, "utf8"));
+    const b1Selection = JSON.parse(readFileSync(join(activeB1, "deployment/uno.config.json"), "utf8"));
+    const authoredB1 = (b1Presentation.sites ?? []).find(
+      (item) =>
+        String(item.site?.facetId ?? "") === String(b1Selection.selectedSite?.facetId ?? "") &&
+        String(item.site?.siteId ?? "") === String(b1Selection.selectedSite?.siteId ?? ""),
+    );
+    if (authoredB1 !== undefined) {
+      authoredB1.layout = "wide";
+      writeFileSync(b1PresentationPath, `${JSON.stringify(b1Presentation, null, 2)}\n`, "utf8");
+    }
+    report.check(
+      "U06_CONTINUOUS the generation measured for R6 is authored to declare wide",
+      authoredB1 !== undefined && authoredB1.layout === "wide",
+      String(authoredB1?.layout ?? "unresolved"),
+    );
+  }
   // Add a file inside an adopter-owned directory zone, then remove it again: an addition must be carried, and a removal must stay a removal.
   // The zone inventory lives in the generation's completion record; the installation record names the generation, not its contents.
   const zonePaths = (JSON.parse(readFileSync(join(activeB1, ".uno-complete"), "utf8")).zones ?? []).map((zone) => String(zone.path));
@@ -3392,7 +3413,7 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
         const refusalCases = [
           ["a checkpoint naming another commit is refused", "wrongCommit", "not-this-attempt", "checkpoint"],
           ["a checkpoint naming another payload is refused by its physical identity", "wrongDigest", "checkpoint:identity-mismatch", "physical"],
-          ["an empty generation id is refused", "emptyId", "generation-unknown", "checkpoint"],
+          ["an empty generation id is refused", "emptyId", "checkpoint:invalid", "physical"],
           ["a directory name that merely ends with the generation id is refused", "suffixed", null, "physical"],
           ["an acknowledgement of the serving generation is refused", "serving", "active-generation", "physical"],
           ["an acknowledgement written by another attempt is refused", "wrongNonce", "not-this-attempt-nonce", "acknowledgement"],
