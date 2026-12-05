@@ -182,5 +182,6 @@ every fixture.
 benchmark `fa59997` in the same browser: both compositions driven through each product's own control,
 expanded and collapsed, at 1280px and 390px, plus scrolling, reload persistence, resize continuity,
 the four enlargements and the undersized-target exceptions. It writes
-`reference-comparison.json`, `reference-comparison.txt` and 44 screenshots into
-`.temp/ux-evidence/reference/`, and it records both source identities in the artefact.
+`reference-comparison.json`, `reference-comparison.txt` and 46 screenshots into `.temp/ux-evidence/reference/`, and retains a copy under
+`evidence/foundation-comparison/` that the qualification uploads as an artifact. It records both source identities, a digest of the sources it measured, the
+wide reading-mode geometry and the undersized-target exceptions.

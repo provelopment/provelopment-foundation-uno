@@ -317,14 +317,14 @@ jobs:
           retention-days: 14
 
       # The Foundation comparison cannot run here: it needs the benchmark's own server, which this repository does not hold. Its measurements and screenshots
-      # are therefore produced where the benchmark runs and committed under `docs/evidence/foundation-comparison/`, and this step republishes them as an
+      # are therefore produced where the benchmark runs and committed under `evidence/foundation-comparison/`, and this step republishes them as an
       # artifact on every qualification — with both source identities, the wide reading-mode geometry and the exception measurements inside.
       - name: Retain the Foundation comparative record
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: foundation-comparison-${{ matrix.os }}
-          path: docs/evidence/foundation-comparison
+          path: evidence/foundation-comparison
           if-no-files-found: error
           retention-days: 30
 
