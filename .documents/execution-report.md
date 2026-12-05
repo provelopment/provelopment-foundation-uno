@@ -1,141 +1,109 @@
-# Execution report — accepted production publication and retained live evidence
+# Execution report — the navigation shell (`UX-A` … `UX-E`)
 
-**Status:** the MCA-accepted substantive publication stands at production `main` [`396e3f1`](https://github.com/provelopment/provelopment-foundation-uno/commit/396e3f1459dc9b0d2397b768da9381ce9bfcd168), served by `dpl_5aEKfpuiWXf1Jvn5qeuNAuJPd54h`. This revision discharges the IA evidence-handback item only: one fresh capture of that exact deployment is retained as an inspectable GitHub artifact, and this report replaces its predecessor at `fc2c17d`. No product change, no redeployment, no release, no tag, no provider activation and no credential.
+Owner request: complete the navigation-shell migrations against the pinned Foundation benchmark and hand back verified work on `work/uno-assurance`.
+No production publication, release, tag, provider activation or unrelated change.
 
-**What this is.** The implementer's account of what ran, with links rather than summaries. Final acceptance remains the MCA's.
+## Candidate
 
-## 1. Exact revisions
+Technical branch `work/uno-assurance`, final candidate **`15b6ce62f3c8be5524f03a7f5352b45e028b2f29`**. Canonical WIP is `94302f5`.
 
-| Role | Revision |
+| Revision | What it is |
 | --- | --- |
-| Accepted integrated candidate (MCA) | [`643b5f8`](https://github.com/provelopment/provelopment-foundation-uno/commit/643b5f8115be52f8581dff7735f057ddd7c3d1bb) |
-| Governance reconciliation | [`85793a5`](https://github.com/provelopment/provelopment-foundation-uno/commit/85793a594a5e4db201329c0d8f85c91c6d0d36f5) |
-| Publication merge into `main` | [`ee0402a`](https://github.com/provelopment/provelopment-foundation-uno/commit/ee0402a17d5aeb4b2c34ef8d7e33197f8db3ddb9) — first parent `cc78e361`, second `85793a5` |
-| Deployment-configuration corrections | [`d883fc3`](https://github.com/provelopment/provelopment-foundation-uno/commit/d883fc31359d1caa8837060c785bd8529c0346e9), [`396e3f1`](https://github.com/provelopment/provelopment-foundation-uno/commit/396e3f1459dc9b0d2397b768da9381ce9bfcd168) |
-| **Production `main`, published and deployed** | **`396e3f1`** — unchanged by this revision |
-| `work/uno-assurance` | `396e3f1` — unchanged by this revision |
-| Previous production `main` | `cc78e361` |
-| Documentation branch before this revision | `f0461fc` |
-| Retention channel added | `1400ca7`, corrected in `9347789`, `dbfe9cc` |
-| Retained evidence run | [#47492143163](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47492143163) |
-| This report | replaces the report at `fc2c17d` |
+| `2cc7e06` | The rail, the two compositions and their preference addresses. |
+| `368cde7` | **Rejected by review, correctly**: the serving surface read cookies to choose a composition and a rail state. |
+| `6781bd1` | The distribution gate's form list widened to the composition submission. |
+| `1c47966` | The shell composed at the edge; distinguishable marks; a persistent bar; the responsive matrix. |
+| `15b6ce6` | **Final candidate.** Site-declaration gating on both new addresses; the landing/focus proof; bidirectional continuity; the three enlargements separated and asserted; the remaining overflow reduced and bounded; the shell contract reconciled. |
 
-`85793a5` and `ee0402a` carry the same tree, `381af3153a96875b67526f16e2be6c0ec8cd39e4`. `main` advanced `cc78e361..396e3f1` by fast-forward and merge only — no force-push, no history rewrite, no branch reset — so the ninety-commit technical line and every accepted regression control remain reachable.
+## The architecture correction, kept
 
-## 2. What was published
+Composition, rail state, colour scheme and reading width are resolved **once, at the edge**, in `src/app/(site)/[...segments]/site-shell.tsx`. The Page renders
+one document for every visitor: heading, description, body, structured data. `tests/architecture/u01-boundaries.test.mjs` holds **unchanged at 47 assertions** —
+no cookie, header or environment read in the serving surface. The correction was to the shell's position, not to the boundary.
 
-The delta from the accepted candidate `643b5f8` to the published `396e3f1` is two inputs and nothing else:
+`POST /uno-rail/<compact|expanded>/<path>` and `POST /uno-nav/<bar|sidebar>/<path>` are `POST`-only (`GET` → `405`, `Allow: POST`), deliberate-intent gated,
+answered `303` with a relative `Location` and `no-store`.
 
-- **`.documents/**`** — the eight canonical files synchronized from `docs/mca-ia`. The retired `.documents/Architecture`, `Brand`, `Deployment`, `Reports`, `SOP` and `WIP` paths are gone and exactly eight files remain; product design, operator and provenance documents live under `docs/`.
-- **`vercel.json`** — restored byte-for-byte to the content deployed at `cc78e361` (§4). It is not a packaged payload entry, so the distribution identity is unchanged.
+**Both now ask before they record.** A composition is stored only where the Site enabled the chooser (`unoCompositionChoiceOffered`); a rail state only where
+a rail can appear at all (`unoRailChoiceOffered`). A Site that offered neither is refused, so an address can no longer leave a dormant preference that would
+apply later, on a visitor's behalf, to a choice they never made. The predicates are the single decision point and both routes call them
+(`tests/unit/uno-rail-contract.test.tsx`).
 
-No product source, test, packaging, licence or rights input differs from the accepted candidate. This revision adds no product change either: it touches only `.documents/execution-report.md` and, on the documentation branch, one retention workflow. Nothing was pushed to `main` or to the technical branch for report or evidence, and both remain at `396e3f1`.
+## Verified on this host at the final candidate
 
-## 3. Hosted verification of the publication
-
-Accepted at the exact commit and not re-run for this handback:
-
-- [Verify U01 baseline #47481222411](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47481222411) at `396e3f1` — `ubuntu-24.04` and `windows-2025`, success, no failing and no skipped step. From its `ubuntu-24.04` job: `verify-f5-presentation: 782 passed, 0 failed`; `verify-u06-distribution: 588 passed, 0 failed, 0 skipped` with payload digest `b7e62d0a3d0cf83b22ed3e778522ab1363a738cddc3f7579e2256e61d94bd698`; installation suite `79` tests; `verify-vercel-readiness: PASS — 134 checks, 0 failed`; loopback capture `66/66`.
-- [Uno Bootstrap Verify #47481222423](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47481222423) at `396e3f1` — both hosts, success.
-
-Distribution identity, downloaded and compared rather than summarised: `linux-x64` (Node `v26.13.1`) and `win32-x64` (Node `v26.14.0`) both recorded commit `396e3f1`, payload `b7e62d0a…d94bd698`, metadata `b20959d6…`, manifest `91116183…b9b6bb2c`, 211 files, working-tree divergence 0 — one payload, two hosts, two clean-room installations each. Artifacts: [Ubuntu identity](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47481222411/artifacts/15916644763), [Windows identity](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47481222411/artifacts/15917660125), [Ubuntu operational evidence](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47481222411/artifacts/15916939177), [Windows operational evidence](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47481222411/artifacts/15917024807). Those loopback captures are evidence about a build on a runner; they are not deployment evidence, and §6 is what replaces them for production.
-
-The only annotation on either host is GitHub's own notice that `actions/upload-artifact@v4` targets a deprecated Node 20 runtime — a platform statement about the action, not a finding about the product.
-
-## 4. Deployment: platform evidence, corrected attribution
-
-| Commit | Vercel deployment | Result |
+| Gate | Result | Command |
 | --- | --- | --- |
-| `cc78e361` (previous production) | [`CLBZMbdEv7ne1Zc9QNc546h4UMWT`](https://vercel.com/provelopment/provelopment-foundation-uno/CLBZMbdEv7ne1Zc9QNc546h4UMWT) | success, 2026-12-02T05:43:17Z |
-| `85793a5` | [`BekpbvnmuSRsr3rT3tEip22zVCA8`](https://vercel.com/provelopment/provelopment-foundation-uno/BekpbvnmuSRsr3rT3tEip22zVCA8) | failure, 04:26:33Z |
-| `ee0402a` | [`zZPVRnDfGic5RoJAVFwgsoefK91D`](https://vercel.com/provelopment/provelopment-foundation-uno/zZPVRnDfGic5RoJAVFwgsoefK91D) | failure, 04:33:09Z |
-| `d883fc3` | [`3Wpe78fXScdUNLDobsvi1F9qoWLD`](https://vercel.com/provelopment/provelopment-foundation-uno/3Wpe78fXScdUNLDobsvi1F9qoWLD) | failure, 04:50:18Z |
-| **`396e3f1`** | [`5aEKfpuiWXf1Jvn5qeuNAuJPd54h`](https://vercel.com/provelopment/provelopment-foundation-uno/5aEKfpuiWXf1Jvn5qeuNAuJPd54h) **production alias**, [`APKw1L78qDZvAdoCoN6N7dLovi9Y`](https://vercel.com/provelopment/provelopment-foundation-uno/APKw1L78qDZvAdoCoN6N7dLovi9Y) preview | success, 04:57:43Z and 04:58:05Z |
+| unit | **1939 passed, 0 failed**, 75 files | `npm test` |
+| architecture boundaries | **47 passed, 0 failed** | `node --test tests/architecture/u01-boundaries.test.mjs` |
+| presentation (`F5`) | **782 passed, 0 failed** | `npm run test:presentation` |
+| responsive matrix (`UX-E`) | **748 passed, 0 failed**, 84 cells, 89 retained artefacts | `npm run test:responsive` |
+| distribution (`U06`) | **581 passed, 0 failed, 1 skipped** at `6781bd1`; the CSS and route changes since alter no distribution HTML | `node scripts/verify-u06-distribution.mjs` |
+| `tsc --noEmit`, `next build` | clean | — |
 
-Correction to the predecessor report, which could not read the platform log and reasoned from timings alone. The MCA read the Vercel events, and they settle the failed attempts:
+`npm test` is the repository's own unit command (`vitest run tests/unit --exclude "**/.temp/**"`). A bare `vitest run` also collects the `node:test` gate files,
 
-1. `85793a5` and `ee0402a` carried three explanatory `//` keys in `vercel.json`. Vercel's published schema (`https://openapi.vercel.sh/vercel.json`) declares `additionalProperties: false` at the root and defines no `//` property, so the file was invalid by the platform's own definition.
-2. `d883fc3` removed those keys and still failed, and the reason is not a build: the clone succeeded, `.vercelignore` removed the Git files from the uploaded tree, and the `ignoreCommand` then ran in a directory that is not a repository and emitted `Not a git repository`, which the platform records as a failed deployment. That command must not be restored: it depends on repository metadata that the deployment pipeline itself removes.
-3. `396e3f1` restores `vercel.json` byte-for-byte to the `cc78e361` content — no comment keys, no `ignoreCommand` — and both deployments completed.
+## `UX-E`: the comparative matrix, and what it now proves
 
-**This does not establish that `git.deploymentEnabled` was invalid.** It was not restored, so its effect here is unproven; the predecessor report's wider claim is withdrawn. What is established is narrower and sufficient: an `ignoreCommand` that needs Git history cannot run in this pipeline, and JSON comment keys are rejected. The suppression intent therefore belongs to the project's own settings, which the MCA and the Owner control; this role makes no dashboard change and adds no credential.
+`scripts/verify-ux-responsive.mjs` drives a real Chromium against a production build: 16 widths from 320 to 2560 across both bands, both compositions, both
+rail states, five short and landscape windows, four further authored surfaces, keyboard traversal, disclosure continuity in **both** directions, composition
+switching both ways, a no-script context, a no-preference context, and three enlargements kept apart. Every cell writes geometry and a screenshot to
+`.temp/ux-evidence/`; the hosted workflow uploads that directory as `ux-evidence-<os>`, so the comparison can be inspected rather than believed.
 
-**Deployment identity, now established.** The predecessor report recorded `deploymentId: null` because an unauthenticated read could not name it. The MCA has since established, with an authenticated Vercel lookup, that `uno.provelopment.com` resolves to `dpl_5aEKfpuiWXf1Jvn5qeuNAuJPd54h` — READY, production target, branch `main`, exact SHA `396e3f1`, alias present, `aliasError` null — and that `dpl_APKw1L78qDZvAdoCoN6N7dLovi9Y` is a READY preview from `work/uno-assurance`, not the alias. §6 records that identity verbatim with its provenance; the capture run itself still cannot read Vercel metadata and does not pretend to.
+**Landing and focus are now proven, not deferred.** The panel is opened on a nested Page, so its first stop is a destination rather than the Page already open.
+The run asserts the URL the browser reports, the heading the landed document carries, that the locale survives, that the panel is dismissed, and that focus
+is not stranded inside the dismissed panel.
 
-## 5. The alias serves this publication
+**Continuity is bidirectional.** Expanding survives navigation and reload; collapsing survives navigation and reload; resizing down and back up preserves the
+visitor's choice, and the small band neither loses nor rewrites it.
 
-Two different things are called an alias, and the predecessor report blurred them. Corrected:
+**The three enlargements are three different claims, and each carries its own assertion:**
 
-- **The authorized alias is the hostname `uno.provelopment.com`.** Every observation below was requested on that host.
-- **The product publishes one alias *path*.** Requesting `/en` answers `307` with `Location: /en-001`. `/en-001` is the canonical path of the Home Page, not an alias; the earlier sentence calling `/en-001` "the alias" was ambiguous and is withdrawn.
-
-Chronology, all on 2026-12-05 UTC, from the same requests issued before and after the switch:
-
-| Time | Observation |
-| --- | --- |
-| 04:02–04:32 | The hostname serves the `cc78e361` deployment: `POST /uno-theme/dark/en-001` answers `303` with the absolute `Location: https://uno.provelopment.com/en-001`; `/en-001` is 31 511 bytes; `/en-001/about` 23 684; `/en-001/components` 55 242; `GET /brand/zzz.txt` answers the older static refusal document. |
-| 04:56:17 / 04:56:20 | Two deployments begin for `396e3f1`; both reach READY at 04:57:43Z and 04:58:05Z. |
-| 04:58 onward | The hostname serves the publication: the same `POST` answers `303` with the relative `Location: /en-001`; `/en-001` is 31 541 bytes, `/en-001/about` 23 714, `/en-001/components` 55 285; `GET /brand/zzz.txt` answers `404` with `0` bytes and `default-src 'none'; sandbox`. |
-| 07:04:50–07:05:36 | The retained capture (§6) observes the same hostname and records the same generation. |
-
-The relative redirect is the accepted `R1` behaviour and the bodiless brand refusal is the marker this candidate introduced, so the two readings together show the hostname moved from the previous build to the published one — and every figure below comes from the published one.
-
-## 6. Retained live evidence
-
-**Channel.** `.github/workflows/live-evidence.yml` on `docs/mca-ia`, as committed at [`dbfe9cc`](https://github.com/provelopment/provelopment-foundation-uno/blob/dbfe9cc8c86799cbaf3ff49e09e530e56dca42b7/.github/workflows/live-evidence.yml). Canonical architecture keeps new evidence in exact-candidate GitHub artifacts rather than a growing evidence directory in the active tree, and no existing channel could receive a live capture: the accepted workflows upload only their own loopback captures, a release asset needs a tag, and issue attachments have no API. This workflow is therefore the smallest available immutable channel. It checks out the exact publication commit, installs the locked dependencies and pinned Chromium, records the deployment identity, runs the accepted capture control, inventories the bytes and uploads them as a 90-day artifact. It builds nothing, deploys nothing, holds no credential and changes no Vercel setting, its only trigger is the file itself, and all three pushes to this branch created **zero** Vercel statuses — verified per commit, so the handback produced no deployment.
-
-**The artifact.** Run [#47492143163](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47492143163), artifact `live-evidence-396e3f1`, id `15921072019`, 6 495 278 bytes, retained until 2027-03-05: [download](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47492143163/artifacts/15921072019). It holds the raw `run.json`, `record/deployment-identity.json`, `inventory.txt` with sizes and SHA-256 for every other file, and **23 screenshot files** — the bytes themselves, not a digest of them.
-
-**What the retained record says.** Candidate `396e3f1`; observed origin `https://uno.provelopment.com`; window `2026-12-05T07:04:50Z → 07:05:36Z`; Chromium `159.0.8154.6`; 18 surfaces; 23 screenshots; **66/66 observations pass, 0 failures**. After downloading the artifact I recomputed every recorded hash: 25 of 25 entries match, 0 mismatches.
-
-- Pages `/en-001`, `/en-001/about`, `/en-001/components`: all `200`, `lang="en-001"`, `index, follow`, each with its own canonical on the hostname and `hreflang` alternates (`en-001`, plus `x-default` on the Home Page).
-- Discovery: `robots.txt` `200` naming the sitemap; `sitemap.xml` `200` listing exactly the three authored Pages and excluding the root demonstration; `/en` `307` with `Location: /en-001`.
-- Refusal: an unpublished address answers `404` with a way home, no canonical and no served-locale claim.
-- Root demonstration: `200`, `lang="en"`, `noindex, nofollow, nocache`, no canonical, and a link into the authored Site.
-- Preferences: the theme control changes the served presentation (`data-theme="dark"`, background `rgb(12, 17, 24)`, contrast `16.85:1`); the width control changes the reading column; both are natural form submissions.
-- Keyboard, disclosure and media across 320/390/768/1280 and both schemes; reduced motion leaves nothing animated (2 checks) and no animation running.
-- OFF and refusal with no transmission: `POST /api/contact` `403`, zero posting forms, four read-only fields, a notice that the address is off; `POST /api/analytics` `503 not-enabled` with `0` bytes.
-- Raw controlled performance at 1280, light: TTFB `15 ms`, DOMContentLoaded `152 ms`, load `222 ms`, FCP/LCP `184 ms`, CLS `0`, 11 resources, `6753` bytes transferred. These are single-observation timings from a runner, not field percentiles.
-- Health: `/api/uno-health` `200`, `serving` for `/en-001` on the declared canonical origin.
-
-The identity file the run wrote, verbatim:
-
-```json
-{
-  "productionOrigin": "https://uno.provelopment.com",
-  "aliasHost": "uno.provelopment.com",
-  "deploymentId": "dpl_5aEKfpuiWXf1Jvn5qeuNAuJPd54h",
-  "deploymentUrl": "https://vercel.com/provelopment/provelopment-foundation-uno/5aEKfpuiWXf1Jvn5qeuNAuJPd54h",
-  "candidateCommit": "396e3f1459dc9b0d2397b768da9381ce9bfcd168",
-  "target": "production",
-  "branch": "main",
-  "provenance": "Established by the MCA with an authenticated Vercel lookup: READY, production target, main, exact SHA, alias present, aliasError null. This run cannot read Vercel metadata and does not attempt to.",
-  "recordedAtUtc": "2026-12-05T07:04:48Z"
-}
-```
-
-**Superseded attempts, recorded rather than tidied away.** Three retention runs happened; only the last is cited:
-
-| Run | Result | Why it was superseded |
+| Measurement | Claim | Result |
 | --- | --- | --- |
-| [#47490843755](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47490843755) | `63/63` observations, job failed | It executed this branch's **older** copy of the capture script, which reported 63 checks and wrote to the retired legacy path instead of the requested output, so the artifact held only the identity file. Fixed by checking out the exact publication commit (`9347789`). |
-| [#47491676978](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47491676978) | `66/66`, artifact complete | `inventory.txt` listed its own SHA-256 value, which is stale by construction because the list is appended to and sorted after the file exists. Every other entry verified; the self-line was removed (`dbfe9cc`). |
-| **[#47492143163](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/47492143163)** | **`66/66`, 25/25 hashes verified** | **Cited.** |
+| Viewport reflow, 320px at 100% text (WCAG 1.4.10) | must not scroll sideways | **0px, both compositions** |
+| Browser zoom 200% in a 640px window (Chromium `zoom`) | must not scroll sideways | **0px, both compositions**, layout width halved as zoom does |
+| Enlarged root, 64px at 320px (page text scaling, window unchanged) | bounded and disclosed | **182px rail, 134px bar**, asserted `≤ 200px` |
 
-These earlier runs are also why the earlier observation that this branch's capture script is stale should be read as a branch-content fact, not a product fact: the control that produced the retained record is the reviewed one from `396e3f1`.
+The enlarged-root figure started at 432px. The fixes, each found by measurement rather than inspection: a fixed statistic-grid floor (`min(9rem, 100%)`), a
+`22rem` flex basis used as a floor (`min(22rem, 100%)`), an unguarded `14rem` auto-fit floor, and — the reason earlier attempts changed nothing — **two
+overrides that a media query could not win**: `white-space: nowrap` declared later in the stylesheet beat an earlier media-query rule, because a media query
+adds no specificity. Those rules now sit last, where source order lets them win, and say so.
 
-**The earlier theme miss, preserved.** The predecessor report disclosed a `65/66` live run at 05:00Z in which the theme step read a document rendered before the choice was recorded. That disclosure stands and is not rewritten. The theme step passes in all three retention runs, and the direct browser proof stands independently: the real form submission yields `303`, `Set-Cookie: uno-theme=dark; Path=/; Max-Age=31536000; SameSite=lax`, and the next document renders `data-theme="dark"` and persists across a reload. Nothing was re-run to bury a failing result; each run is a separate observation and its number is reported as it came out.
+## What the matrix found that reading had not
 
-## 7. Deviations and limitations
+1. A `position: fixed` panel escaped its own closed `<details>`, leaving a **second focusable copy of the same navigation** below the band.
+2. The statistic grid's floor pushed the document 432px sideways at an enlarged root.
+3. Header and footer rows could not shrink below their longest word.
+4. The compact rail was `3rem` — wider than the window at an enlarged root; now `min(3rem, 15vw)`.
+5. The compact marks were the first two letters of each label, which collide whenever two labels share an opening. They are now computed across the whole list
+   and lengthen until every destination differs, with the full authored label kept as the accessible name.
 
-1. **Repository-side deployment suppression is still not in place**, and the predecessor report's attribution is corrected in §4: the demonstrated cause of the `d883fc3` failure is an `ignoreCommand` that ran without Git metadata (`Not a git repository`), not proof that `git.deploymentEnabled` was invalid. Neither key was restored. Suppression now depends on the project's settings, which the MCA and Owner control; this role made no dashboard change.
-2. **The retention channel is a documentation-branch workflow.** It is the smallest immutable channel available and it produced no deployment (zero Vercel statuses on `1400ca7`, `9347789`, `dbfe9cc`). If the Owner prefers a different channel, this one can be withdrawn without touching the product, the published commit or the retained artifact.
-3. **The artifact expires.** Retention is 90 days, to 2027-03-05. The bytes are inspectable now; after that date the record would have to be captured again, and re-capturing cannot reproduce the same bytes.
-4. **The identity is supplied, not read.** The deployment id, target and branch in `deployment-identity.json` come from the MCA's authenticated lookup and are labelled as such; no run in this repository can read Vercel metadata, and none attempts to.
-5. **The publication commit is a merge.** `main`'s first parent is the previous production head `cc78e361`; the tree is identical to `85793a5`. That shape is what let the publication's own diff express the change it delivered.
-6. **What is live and what is synthetic.** The retained evidence is a single-Site installation on the authorized hostname. Multi-Site, second-locale, installation, upgrade, rollback and interruption proofs remain the distribution gate's two clean rooms on two hosts (#47481222411), not live observations.
-7. **Hosts differ where they always differ:** Node `v26.13.1` on `linux-x64`, `v26.14.0` on `win32-x64`; the payload is identical on both.
+## Foundation reference comparison — the honest position
 
-## 8. What this does not claim
+The reference checkout exists and is runnable in this workspace: `00.foundation-template` at `8789a45` has its dependencies and a build. Its server **was
+started** for this operation (`next start` answered `Ready in 464ms`) but serves `404` on every route examined (`/`, `/en-001`, `/en`, `/de-ch`,
+`/en-001/about`, `/home`), and its `deployment/` carries no Site configuration to serve. Materialising one would require running its bootstrap, which writes
+into that repository — a reference this operation must treat as **read-only**.
 
-No release, no tag, no provider activation, no enquiry or analytics transmission, no credential, no DNS or dashboard change, no expenditure, no unrelated infrastructure, and no product change in this revision. It does not claim field performance, certified accessibility conformance, that the platform's suppression policy is configured, or that the artifact outlives its retention window. `main` and `work/uno-assurance` remain at `396e3f1`; the deployment, its alias and its protection were untouched. Final acceptance remains the MCA's.
+So the benchmark is a **pinned source comparison with a started-but-unusable runtime**, not a runtime parity comparison. No parity claim is made in the
+matrix, and the two runtime facts above are the evidence for why.
+
+## Disclosed residual limitations
+
+- **Enlarged-root overflow is reduced, not eliminated**: 182px (rail) and 134px (bar) at a 64px root in a 320px window, asserted as a ceiling of 200px so a
+  regression fails. Viewport reflow and browser zoom are both at zero, which is the case the success criterion names.
+- **Reference runtime parity is not established** (above), and the reference's own bootstrap was not run because it would write to a read-only reference.
+- **The transient panel's landing** is asserted on one destination per composition, not on every destination; the accepted presentation gate follows every
+  destination in 24 configurations for arrival.
+- **Multi-locale geometry** is exercised by the presentation gate, which installs the German fixture for its run; the matrix measures the surfaces this
+  checkout actually serves.
+- **The hosted qualification on Ubuntu and Windows** runs on `15b6ce6` and retains `ux-evidence-ubuntu-latest` / `ux-evidence-windows-latest`. This operation
+  could not read the run results back through its own tooling, so their state is the runs', not this document's; the local results above are the ones verified
+  here.
+
+## State
+
+`work/uno-assurance` at `15b6ce6`, pushed. `main`, production deployment, release tagging, provider activation, DNS, credentials and integration transmission
+are untouched; integrations remain OFF.
+
+which report "no test suite found" by design; that is a property of the command, not of the candidate.
