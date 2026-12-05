@@ -101,7 +101,7 @@ jobs:
           test -f record/deployment-identity.json || { echo "the deployment identity is missing"; exit 1; }
           test "$(find . -maxdepth 1 -name '*.png' | wc -l)" -eq 23 || { echo "expected 23 screenshots"; exit 1; }
           { find . -type f -printf '%s %p\n' | sort -k2; } > inventory.txt
-          find . -type f -print0 | sort -z | xargs -0 sha256sum >> inventory.txt
+          find . -type f ! -name inventory.txt -print0 | sort -z | xargs -0 sha256sum >> inventory.txt
           sort -k2 -o inventory.txt inventory.txt
           cat inventory.txt
 
