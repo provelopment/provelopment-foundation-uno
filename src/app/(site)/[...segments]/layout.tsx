@@ -28,6 +28,7 @@ import { cache } from 'react';
 import { planUnoServingLanguageEntry } from '../../../config/uno-language-entry';
 import { resolveUnoServingRequest, type UnoServingDecision } from '../../../config/uno-serving';
 import { resolveUnoLanguagePreference } from '../../../core/i18n/uno-language-preference';
+import { renderSiteShell } from './site-shell';
 
 /** The cookie the shell reads for the colour scheme. Written only by `src/app/uno-theme/[...target]/route.ts`. */
 const UNO_THEME_COOKIE = 'uno-theme';
@@ -132,9 +133,14 @@ export default async function SiteLayout({
   const storedLayout = (await cookies()).get(UNO_LAYOUT_COOKIE)?.value;
   const layout = storedLayout === 'narrow' || storedLayout === 'wide' ? storedLayout : null;
 
+  // The shell — header, navigation rail or bar, content column and footer — is composed here, at the edge, because it is the thing that reads a saved
+  // preference (`UX-01`/`UX-05`). The Page below it renders the same document for every visitor; a composition or a rail state can never reach it.
+  const shell =
+    decision.kind === 'page' ? await renderSiteShell({ children, host: request.host, page: decision.page }) : null;
+
   return (
     <html data-layout={layout ?? undefined} data-theme={theme ?? undefined} lang={logicalLang(lang)}>
-      <body>{children}</body>
+      <body>{shell ?? children}</body>
     </html>
   );
 }

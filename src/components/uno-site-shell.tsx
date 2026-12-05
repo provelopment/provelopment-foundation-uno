@@ -155,7 +155,7 @@ export function UnoSiteNavigation({
   return (
     <nav aria-label={ariaLabel ?? copy["nav.primary"]} className="uno-nav" data-variant={variant}>
       <ul className="uno-nav__list">
-        {entries.map((entry) => (
+        {entries.map((entry, index) => (
           <li key={entry.pageId}>
             <a aria-current={entry.current ? "page" : undefined} href={entry.href}>
               {entry.label}
@@ -168,14 +168,24 @@ export function UnoSiteNavigation({
 }
 
 /**
- * The compact destination mark: the first two graphemes of the label the planner qualified (`UX-02`).
+ * The compact destination marks: the opening graphemes of the labels the planner qualified (`UX-02`).
  *
- * WHY A MARK AT ALL. A compact rail has to be scannable without its labels, and the only honest source of a mark is the label the Site actually authored for this
- * destination in this locale. Deriving one from a Page id, a route, a page type or a domain would be the product inventing an identity nobody authored, so there
- * is no icon set, no inferred glyph and no remote artwork: the mark is the label's own opening letters, the full label stays in the accessible name.
+ * WHY A MARK AT ALL. A compact rail has to be scannable without its labels, and the only honest source of a mark is the label the Site actually authored for
+ * this destination in this locale. Deriving one from a Page id, a route, a page type or a domain would be the product inventing an identity nobody authored,
+ * so there is no icon set, no inferred glyph and no remote artwork.
+ *
+ * WHY THEY ARE COMPUTED TOGETHER. Two destinations may open with the same letters — "Home" and "How we work" — and two identical marks would make the compact
+ * rail indistinguishable exactly where it is the only navigation a reader has. The width therefore grows until every mark in this list differs or the labels
+ * themselves do, so distinctness is a property of the set rather than a hope about the labels.
  */
-function markOf(label: string): string {
-  return Array.from(label.trim()).slice(0, 2).join("").toLocaleUpperCase();
+export function marksOf(labels: readonly string[]): readonly string[] {
+  const graphemes = labels.map((label) => Array.from(label.trim()));
+  for (let width = 2; width <= 6; width += 1) {
+    const marks = graphemes.map((chars) => chars.slice(0, width).join("").toLocaleUpperCase());
+    if (new Set(marks).size === marks.length) return marks;
+  }
+  // Six graphemes did not separate them, which means two labels share that prefix; the whole label is then the only honest mark.
+  return labels.map((label) => label.trim().toLocaleUpperCase());
 }
 
 /**
@@ -206,6 +216,8 @@ export function UnoSiteRail({
   readonly state: "compact" | "expanded";
 }) {
   const current = entries.find((entry) => entry.current) ?? entries[0];
+  const marks = marksOf(entries.map((entry) => entry.label));
+  const currentMark = current === undefined ? "" : (marks[entries.indexOf(current)] ?? "");
   return (
     <nav aria-label={ariaLabel ?? copy["nav.primary"]} className="uno-rail" data-state={state}>
       {/* Below the small band: a transient labelled panel. Native disclosure, so it is operable by keyboard, announces its own expanded state, and closes
@@ -213,17 +225,17 @@ export function UnoSiteRail({
       <details className="uno-rail__disclosure">
         <summary className="uno-rail__summary">
           <span aria-hidden="true" className="uno-rail__summary-mark">
-            {current === undefined ? "" : markOf(current.label)}
+            {currentMark}
           </span>
           <span className="uno-rail__summary-text">{copy["nav.rail.label"]}</span>
         </summary>
         <ul className="uno-rail__panel">
-          {entries.map((entry) => (
+          {entries.map((entry, index) => (
             <li key={entry.pageId}>
               {/* The same destinations as the rail below it: one resolved list, presented twice, and only ever one of them focusable. */}
               <a aria-current={entry.current ? "page" : undefined} aria-label={entry.label} href={entry.href}>
                 <span aria-hidden="true" className="uno-nav__mark">
-                  {markOf(entry.label)}
+                  {marks[index] ?? ""}
                 </span>
                 <span className="uno-rail__panel-label">{entry.label}</span>
               </a>
@@ -233,13 +245,13 @@ export function UnoSiteRail({
       </details>
       {/* The rail itself. The label is always in the document: compact hides it visually, never from assistive technology. */}
       <ul className="uno-rail__list" id="uno-rail-list">
-        {entries.map((entry) => (
+        {entries.map((entry, index) => (
           <li key={entry.pageId}>
             {/* The authored label is the accessible name in both states; the compact rail shows its mark, and the label span is only
                 rendered where there is room for it, so no reader is ever announced an abbreviation. */}
             <a aria-current={entry.current ? "page" : undefined} aria-label={entry.label} href={entry.href}>
               <span aria-hidden="true" className="uno-nav__mark">
-                {markOf(entry.label)}
+                {marks[index] ?? ""}
               </span>
               <span className="uno-nav__label">{entry.label}</span>
             </a>

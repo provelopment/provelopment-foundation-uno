@@ -1,0 +1,201 @@
+/**
+ * Foundation Uno — the served document's shell, composed at the edge (`F5`, `UX-01`, `UX-05`).
+ *
+ * WHY THE SHELL IS NOT IN THE PAGE. A composition or a rail disclosure is a *saved preference*, and a saved preference is read from a cookie. The serving
+ * surface is proved to read no cookie (`tests/architecture/u01-boundaries.test.mjs`), so what a Page renders can never depend on one — and that is not a
+ * formality: it is what makes two visitors' documents the same document. The shell therefore lives one level up, beside the layout that already resolves the
+ * colour scheme and the reading width from the same request, and it hands the Page nothing but its children.
+ *
+ * WHAT IT DOES NOT DECIDE. Every destination here came from the planner over accepted public Pages of this Site in this locale; every word came from the
+ * served locale's own dictionary; every address came from the publication. The shell chooses where a landmark sits, never what it contains.
+ */
+import { cookies, headers } from 'next/headers';
+import type { ReactNode } from 'react';
+
+import { planUnoLanguageOptions } from '../../../application/plan-uno-language-options';
+import type { UnoPublishedPageAccepted } from '../../../application/plan-uno-published-page';
+import {
+  UnoSiteFooter,
+  UnoSiteFrame,
+  UnoSiteHeader,
+  UnoSiteMain,
+  UnoSiteRail,
+} from '../../../components/uno-site-shell';
+import { readUnoServingDictionary } from '../../../config/uno-dictionaries';
+import { unoPreferenceHref } from '../../../config/uno-preference-href';
+import { readUnoServingPublicLocations } from '../../../config/uno-public-locations';
+import { planUnoServingDiscovery, planUnoServingNavigation } from '../../../config/uno-serving';
+import { readUnoServingBrandMark, readUnoServingContactLinks } from '../../../config/uno-shell-facts';
+import { resolveUnoLanguagePreference } from '../../../core/i18n/uno-language-preference';
+import { UNO_NAVIGATION_COOKIE, UNO_RAIL_COOKIE } from '../../../core/efs/uno-presentation-shell';
+
+/** What the edge resolved for this request, before any of it reaches the Page. */
+export interface UnoSiteShellInput {
+  readonly children: ReactNode;
+  readonly host: string;
+  readonly page: UnoPublishedPageAccepted;
+}
+
+
+/**
+ * Compose the shell around one accepted Page.
+ *
+ * `null` means the shell cannot be composed truthfully — no dictionary for this Page's locale, or no navigation plan — and the caller refuses the address
+ * exactly as it would refuse a document it cannot prepare. There is no partial shell: a header in one language over a Page in another is indistinguishable
+ * from a mistranslation.
+ */
+export async function renderSiteShell(input: UnoSiteShellInput): Promise<ReactNode | null> {
+  const { children, host, page } = input;
+
+  // The navigation is derived, never declared: this Site's accepted public Pages in this Page's own locale, ordered by the validated presentation.
+  const navigation = await planUnoServingNavigation({
+    host,
+    site: { facetId: page.identity.facetId, siteId: page.identity.siteId },
+    localeTag: page.identity.localeTag,
+    pageId: page.identity.pageId,
+    pathname: page.identity.pathname,
+  });
+  if (navigation.status !== 'planned') return null;
+
+  // `UX-01`/`UX-05`: the two saved preferences, read here — at the shell, beside the scheme and the width, and never by the Page. The Site's authored
+  // composition is the default; a recorded choice replaces it only where the Site enabled the chooser; the rail's state is the visitor's own, and an absent
+  // or unrecognised value is the compact rail that leaves the reading column its space.
+  const modeChooser = navigation.plan.navigationChooser;
+  const storedMode = (await cookies()).get(UNO_NAVIGATION_COOKIE)?.value;
+  const mode: 'bar' | 'sidebar' =
+    modeChooser && (storedMode === 'bar' || storedMode === 'sidebar')
+      ? storedMode
+      : (navigation.plan.mode ?? 'bar');
+  const storedRail = (await cookies()).get(UNO_RAIL_COOKIE)?.value;
+  const railState: 'compact' | 'expanded' = storedRail === 'expanded' ? 'expanded' : 'compact';
+
+  // `F4`: the interface copy of this Page's own locale, with the Site's declared default as the fallback it may name.
+  const dictionary = readUnoServingDictionary({
+    facetId: page.identity.facetId,
+    siteId: page.identity.siteId,
+    localeTag: page.identity.localeTag,
+    defaultLocale: page.delivery.defaultLocale,
+  });
+  if (!dictionary.ok) return null;
+  const copy = dictionary.dictionary;
+
+  // `F4`: the published locales of *this* Page. An unlisted Page advertises no alternates and therefore offers no language control.
+  const discovery = await planUnoServingDiscovery(host);
+  const entry =
+    discovery.status === 'planned'
+      ? discovery.plan.entries.find((candidate) => candidate.canonicalUrl === page.delivery.canonicalUrl)
+      : undefined;
+  const languages = planUnoLanguageOptions({
+    currentLocaleTag: page.identity.localeTag,
+    currentHref: page.delivery.canonicalUrl,
+    alternates: entry?.alternates ?? [],
+    endonymOf: (localeTag) => {
+      const own = readUnoServingDictionary({
+        facetId: page.identity.facetId,
+        siteId: page.identity.siteId,
+        localeTag,
+        defaultLocale: page.delivery.defaultLocale,
+      });
+      return own.ok && own.source === 'exact' ? own.dictionary['language.name'] : null;
+    },
+  });
+
+  // A preference is a *mark*, never a destination: it reorders nothing and redirects nothing. Only the request's own language header is read — never a
+  // saved cookie — so the document every visitor receives is identical and a saved choice is applied in the browser where it was made.
+  const requestHeaders = await headers();
+  const preference = resolveUnoLanguagePreference({
+    offered: languages,
+    declared: page.delivery.languagePreferences,
+    defaultLocale: page.delivery.defaultLocale,
+    cookie: null,
+    acceptLanguage: requestHeaders.get('accept-language') ?? null,
+  });
+  const preferredLocaleTag = preference.status === 'none' ? null : preference.localeTag;
+
+  // `F5`: the addresses the shell's own controls submit to. Each names this Page's served path, so the route that records a choice resolves the same Page.
+  const routeSuffix = page.identity.routePath === '' ? '' : `/${page.identity.routePath}`;
+  const languageChoiceHref = (localeTag: string) => `/uno-language/${localeTag.toLowerCase()}${routeSuffix}`;
+  const themeHrefOf =
+    navigation.plan.theme === 'auto'
+      ? (value: 'light' | 'dark' | 'auto') => unoPreferenceHref('uno-theme', value, page.identity.pathname)
+      : null;
+  const layoutHrefOf =
+    navigation.plan.layout === null
+      ? null
+      : (value: 'narrow' | 'wide') => unoPreferenceHref('uno-layout', value, page.identity.pathname);
+  const railHrefOf = (value: 'compact' | 'expanded') => unoPreferenceHref('uno-rail', value, page.identity.pathname);
+  const modeHrefOf = (value: 'bar' | 'sidebar') => unoPreferenceHref('uno-nav', value, page.identity.pathname);
+
+  // `F5`/`F6`: the brand slots are confined files the reader proved exist; an absent one renders the wordmark instead of a broken image, and a footer the
+  // Site never declared grows no second copy of the name.
+  const branding = navigation.plan.branding ?? null;
+  const brandMark = readUnoServingBrandMark(branding?.header ?? null);
+  const footerMark = readUnoServingBrandMark(branding?.footer ?? null);
+  const footerBrand =
+    branding?.footer === null || branding?.footer === undefined
+      ? null
+      : {
+          declared: true,
+          mark: footerMark === null ? null : { src: footerMark.src },
+          name: navigation.plan.brand?.name ?? null,
+        };
+  const contactLinks = readUnoServingContactLinks(page, copy);
+  const locations = readUnoServingPublicLocations(page);
+
+  const content = <UnoSiteMain layout={navigation.plan.layout}>{children}</UnoSiteMain>;
+  return (
+    <>
+      {/* `UNO-WO-129 / R01`: the skip affordance precedes every landmark, so a keyboard visitor can bypass the navigation without meeting an authored
+          control first. `#main` is the one `<main>` this document renders; the visible-on-focus treatment is the one stylesheet's. */}
+      <a className="uno-skip-link" href="#main">
+        {copy['a11y.skipToContent']}
+      </a>
+      <UnoSiteFrame layout={navigation.plan.layout} mode={mode} modeChooser={modeChooser}>
+      <UnoSiteHeader
+        action={navigation.plan.action}
+        ariaLabel={navigation.plan.ariaLabel}
+        brand={navigation.plan.brand}
+        brandMark={brandMark}
+        choiceHrefOf={languageChoiceHref}
+        copy={copy}
+        currentLocaleTag={page.identity.localeTag}
+        currentTheme={null}
+        entries={navigation.plan.entries}
+        languages={languages}
+        mode={mode}
+        modeChooser={modeChooser}
+        modeHrefOf={modeChooser ? modeHrefOf : null}
+        preferredLocaleTag={preferredLocaleTag}
+        theme={navigation.plan.theme}
+        themeHrefOf={themeHrefOf}
+      />
+      {mode === 'sidebar' ? (
+        <div className="uno-frame__body" data-nav="sidebar">
+          <UnoSiteRail
+            ariaLabel={navigation.plan.ariaLabel}
+            copy={copy}
+            entries={navigation.plan.entries}
+            railHrefOf={railHrefOf}
+            state={railState}
+          />
+          {content}
+        </div>
+      ) : (
+        content
+      )}
+      <UnoSiteFooter
+        brand={footerBrand}
+        business={navigation.plan.business}
+        contact={contactLinks}
+        copy={copy}
+        footer={navigation.plan.footer}
+        layout={navigation.plan.layout}
+        layoutHrefOf={layoutHrefOf}
+        localeTag={page.identity.localeTag}
+        locations={locations}
+      />
+    </UnoSiteFrame>
+    </>
+  );
+}
+

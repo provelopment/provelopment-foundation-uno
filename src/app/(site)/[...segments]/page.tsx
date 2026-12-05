@@ -17,7 +17,6 @@
  */
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
-import { cache } from 'react';
 import type { ReactNode } from 'react';
 
 import type { UnoPublishedPageAccepted } from '../../../application/plan-uno-published-page';
@@ -28,33 +27,12 @@ import { UnoSafeMarkdownPage, parseUnoSafeMarkdown } from '../../../components/u
 import { buildUnoPageMetadataView } from "../../../core/seo/uno-metadata";
 import { buildUnoStructuredData, serializeUnoJsonLd } from "../../../core/seo/uno-structured-data";
 import { readUnoServingSeoFacts } from "../../../config/uno-seo-facts";
-import { unoPreferenceHref } from "../../../config/uno-preference-href";
 import { readUnoServingDictionary } from "../../../config/uno-dictionaries";
-import { planUnoLanguageOptions } from "../../../application/plan-uno-language-options";
-import { resolveUnoLanguagePreference } from "../../../core/i18n/uno-language-preference";
-import { UnoSiteFooter, UnoSiteFrame, UnoSiteHeader, UnoSiteMain, UnoSiteRail } from "../../../components/uno-site-shell";
-import { UNO_NAVIGATION_COOKIE, UNO_RAIL_COOKIE } from "../../../core/efs/uno-presentation-shell";
-import { readUnoServingBrandMark, readUnoServingContactLinks } from "../../../config/uno-shell-facts";
-import { readUnoServingPublicLocations } from "../../../config/uno-public-locations";
-import { cookies, headers } from "next/headers";
-import {
-  planUnoServingDiscovery,
-  planUnoServingNavigation,
-  readUnoServingContactFacts,
-  readUnoServingPresentationFacts,
-} from '../../../config/uno-serving';
+import { planUnoServingDiscovery, readUnoServingContactFacts, readUnoServingPresentationFacts } from '../../../config/uno-serving';
 import { readSiteRequest, resolveSiteRequest } from './layout';
 
 /** Every request is decided from the committed authority on its own terms. */
 export const dynamic = 'force-dynamic';
-
-/**
- * `F4`: the discovery plan of this request, memoised for one request.
- *
- * The metadata and the language selector read the *same* plan, so the `hreflang` alternates a crawler sees and the links a visitor can follow are one
- * statement rather than two derivations that agree by luck. `cache` is request-scoped, so a second request never reuses this answer.
- */
-const discoveryFor = cache(async (host: string) => planUnoServingDiscovery(host));
 
 /** The one route parameter this segment reads: the whole path below the root. */
 interface CatchAllRouteParams {
@@ -158,16 +136,6 @@ async function renderPage(
   media: UnoPageMedia | undefined,
   routeHrefs?: ReadonlyMap<string, string>,
 ): Promise<ReactNode> {
-  // The shell navigation is derived, never declared: the Site's accepted public Pages in this Page's own locale, ordered by
-  // the validated presentation configuration. An absent or malformed configuration simply renders no navigation.
-  const navigation = await planUnoServingNavigation({
-    host,
-    site: { facetId: page.identity.facetId, siteId: page.identity.siteId },
-    localeTag: page.identity.localeTag,
-    pageId: page.identity.pageId,
-    pathname: page.identity.pathname,
-  });
-
   // `U05`: both facts are resolved once, from the committed presentation plus the server-only transport state. Analytics stay
   // off unless an operator authors the declaration; the contact form exists only when a validated webhook is configured.
   const facts = readUnoServingPresentationFacts(
@@ -188,59 +156,6 @@ async function renderPage(
   // that cannot be prepared — loudly, with the reason recorded, rather than served as a mistranslation.
   if (!dictionary.ok) notFound();
   const copy = dictionary.dictionary;
-
-  // `F4`: the published locales of *this* Page, from the same plan the metadata alternates come from. An unlisted Page advertises no alternates and
-  // so offers no language control; a locale with no dictionary of its own names itself by its tag rather than borrowing another language's name.
-  const discovery = await discoveryFor(host);
-  const entry =
-    discovery.status === "planned"
-      ? discovery.plan.entries.find((candidate) => candidate.canonicalUrl === page.delivery.canonicalUrl)
-      : undefined;
-  const languages = planUnoLanguageOptions({
-    currentLocaleTag: page.identity.localeTag,
-    currentHref: page.delivery.canonicalUrl,
-    alternates: entry?.alternates ?? [],
-    endonymOf: (localeTag) => {
-      const own = readUnoServingDictionary({
-        facetId: page.identity.facetId,
-        siteId: page.identity.siteId,
-        localeTag,
-        defaultLocale: page.delivery.defaultLocale,
-      });
-      return own.ok && own.source === "exact" ? own.dictionary["language.name"] : null;
-    },
-  });
-
-  // The visitor's preference is a *mark*, never a destination: it reorders nothing and redirects nothing.
-  //
-  // Only the request's own language header is read here, and deliberately not a cookie: the serving surface is proved to read no cookie
-  // (`tests/architecture/u01-boundaries.test.mjs`), so what a Page serves can never depend on one. A choice the visitor saved in this browser is
-  // applied by `uno-language-memory.tsx` after hydration, where it was made — the document itself is identical for every visitor.
-  const requestHeaders = await headers();
-  const preference = resolveUnoLanguagePreference({
-    offered: languages,
-    declared: page.delivery.languagePreferences,
-    defaultLocale: page.delivery.defaultLocale,
-    cookie: null,
-    acceptLanguage: requestHeaders.get("accept-language") ?? null,
-  });
-  const preferredLocaleTag = preference.status === "none" ? null : preference.localeTag;
-
-  // `F5`: the address a language link points at. It names this Page's route path and the target locale key, both of which the shell already holds;
-  // the route resolves the pair against the publication again, so a hand-written address is refused exactly like an unpublished one.
-  const routeSuffix = page.identity.routePath === "" ? "" : `/${page.identity.routePath}`;
-  const languageChoiceHref = (localeTag: string) => `/uno-language/${localeTag.toLowerCase()}${routeSuffix}`;
-
-  // `F5`: the address a width link points at. A Site that declares no width offers no width control, because there would be nothing to override.
-  //
-  // `RR5-04`: the return path must be an address the preference **route** can resolve back to this Page. Each of those routes re-resolves the
-  // publication decision for the path it is given, and `/` is the demonstration rather than this Site's Home, so an empty route suffix made the
-  // Home Page's controls submit to `/uno-theme/<value>` and be refused. `unoPreferenceHref` carries the served pathname instead, and its own
-  // unit test holds the shape.
-  const layoutHrefOf =
-    navigation.status === 'planned' && navigation.plan.layout !== null
-      ? (layout: 'narrow' | 'wide') => unoPreferenceHref('uno-layout', layout, page.identity.pathname)
-      : null;
 
   let body: ReactNode;
   if (page.document.kind === 'json') {
@@ -287,31 +202,6 @@ async function renderPage(
     body = <UnoSafeMarkdownPage blocks={parsed.blocks} />;
   }
 
-  // `F5`: the shell's own two reads. The brand mark is a confined file the reader proved exists — an absent one renders the wordmark instead of a broken
-  // image; the contact links are only the facts an owner granted to `publicContact`, never the ones granted to structured data.
-  const branding = navigation.status === 'planned' ? (navigation.plan.branding ?? null) : null;
-  const brandMark = readUnoServingBrandMark(branding?.header ?? null);
-  // `F6`: the footer's own slot. `declared` is the Site's statement, so an installation that authored only a header mark never grows a second
-  // wordmark in the footer, while a declared-but-absent footer mark falls back to the name exactly as the header does.
-  const footerMark = readUnoServingBrandMark(branding?.footer ?? null);
-  const footerBrand =
-    branding?.footer === null || branding?.footer === undefined
-      ? null
-      : {
-          declared: true,
-          mark: footerMark === null ? null : { src: footerMark.src },
-          name: navigation.status === 'planned' ? (navigation.plan.brand?.name ?? null) : null,
-        };
-  const contactLinks = readUnoServingContactLinks(page, copy);
-  // `F5`: and the authorized public locations. No address is declared here — it comes from the place contract with its own exposure and surface grants,
-  // and its destination from the configured directions provider.
-  const locations = readUnoServingPublicLocations(page);
-  // A colour-scheme control exists only where the Site left the scheme to the visitor. A fixed scheme is stated by the document and needs no control.
-  const themeHrefOf =
-    navigation.status === 'planned' && navigation.plan.theme === 'auto'
-      ? (value: 'light' | 'dark' | 'auto') => unoPreferenceHref('uno-theme', value, page.identity.pathname)
-      : null;
-
   // `F3`: the SEO facts of this Page — Site title and per-locale description, the social image, and the publisher facts an owner granted to
   // the structured-data surface. Read once, from the same accepted Page the body renders.
   const seo = readUnoServingSeoFacts(page, media);
@@ -327,100 +217,29 @@ async function renderPage(
   const structured = structuredData.accepted ? serializeUnoJsonLd(structuredData.nodes) : null;
 
   // The content column, built once: the navigation mode changes where it sits, never what it is.
+  // `F5`: the shell owns everything a saved preference can change — the composition, the rail, the scheme, the width, the language list and the footer's
+  // facts — because it is composed at the edge, where a cookie may be read. This Page renders the same document for every visitor: its own heading,
+  // description and body, and nothing that a preference could move.
   const content = (
-    <UnoSiteMain layout={navigation.status === 'planned' ? navigation.plan.layout : null}>
+    <>
       <h1>{page.document.title}</h1>
       {page.document.description !== undefined ? <p>{page.document.description}</p> : null}
       {body}
-    </UnoSiteMain>
+    </>
   );
-  // `UX-01`/`UX-03`/`UX-05`: the shell's own presentation, read at the document edge beside the scheme and the width. The Site's authored composition is the
-  // default; a visitor's recorded choice replaces it only where the Site enabled the chooser, and the rail's state is likewise the visitor's own. Nothing here
-  // reaches the Page's content, canonical, metadata or structured data: those are already built, from the accepted Page alone.
-  const modeChooser = navigation.status === 'planned' && navigation.plan.navigationChooser;
-  const storedMode = (await cookies()).get(UNO_NAVIGATION_COOKIE)?.value;
-  const mode: 'bar' | 'sidebar' =
-    modeChooser && (storedMode === 'bar' || storedMode === 'sidebar')
-      ? storedMode
-      : navigation.status === 'planned' && navigation.plan.mode !== null
-        ? navigation.plan.mode
-        : 'bar';
-  const storedRail = (await cookies()).get(UNO_RAIL_COOKIE)?.value;
-  const railState = storedRail === 'expanded' ? 'expanded' : 'compact';
-  const railHrefOf = (state: 'compact' | 'expanded') => unoPreferenceHref('uno-rail', state, page.identity.pathname);
-  const modeHrefOf = (choice: 'bar' | 'sidebar') => unoPreferenceHref('uno-nav', choice, page.identity.pathname);
-
+  // `F3`: the structured-data graph of this Page, when the accepted Page can describe itself truthfully. The serializer escapes `<`, `>` and `&`, so the
+  // payload cannot terminate the element it lives in; the graph names only facts an owner granted to this surface.
   return (
     <>
-      {/* `UNO-WO-129 / R01`: the published shell carries the same skip affordance as the demonstration page, so a keyboard
-          visitor can bypass the navigation and the page body without meeting an authored control first. The `#main` target is
-          the one `<main>` this document renders, and the visible-on-focus treatment comes from the one stylesheet. */}
-      <a className="uno-skip-link" href="#main">
-        {copy["a11y.skipToContent"]}
-      </a>
-      {/* `F5`/`UX-04`: the composed shell. The frame carries the active composition — the Site's own, unless a visitor recorded another where the Site
-          allowed it — and the content column is the same at every width. */}
-      <UnoSiteFrame
-        layout={navigation.status === 'planned' ? navigation.plan.layout : null}
-        mode={mode}
-        modeChooser={modeChooser}
-      >
-        {navigation.status === 'planned' ? (
-          <UnoSiteHeader
-            action={navigation.plan.action}
-            ariaLabel={navigation.plan.ariaLabel}
-            brand={navigation.plan.brand}
-            brandMark={brandMark}
-            choiceHrefOf={languageChoiceHref}
-            copy={copy}
-            currentLocaleTag={page.identity.localeTag}
-            currentTheme={null}
-            entries={navigation.plan.entries}
-            languages={languages}
-            mode={mode}
-            modeChooser={modeChooser}
-            modeHrefOf={modeChooser ? modeHrefOf : null}
-            preferredLocaleTag={preferredLocaleTag}
-            theme={navigation.plan.theme}
-            themeHrefOf={themeHrefOf}
-          />
-        ) : null}
-        {navigation.status === 'planned' && mode === 'sidebar' ? (
-          <div className="uno-frame__body" data-nav="sidebar">
-            <UnoSiteRail
-              ariaLabel={navigation.plan.ariaLabel}
-              copy={copy}
-              entries={navigation.plan.entries}
-              railHrefOf={railHrefOf}
-              state={railState}
-            />
-            {content}
-          </div>
-        ) : (
-          content
-        )}
-        <UnoSiteFooter
-          brand={footerBrand}
-          business={navigation.status === 'planned' ? navigation.plan.business : null}
-          contact={contactLinks}
-          copy={copy}
-          footer={navigation.status === 'planned' ? navigation.plan.footer : null}
-          localeTag={page.identity.localeTag}
-          layoutHrefOf={layoutHrefOf}
-          layout={navigation.status === 'planned' ? navigation.plan.layout : null}
-          locations={locations}
-        />
-      </UnoSiteFrame>
-      {/* `F3`: the structured-data graph of this Page, when the accepted Page can describe itself truthfully. The serializer escapes `<`,
-          `>` and `&`, so the payload cannot terminate the element it lives in; the graph names only facts an owner granted to this surface. */}
+      {content}
       {structured === null ? null : (
         <script
           dangerouslySetInnerHTML={{ __html: structured }}
           type="application/ld+json"
         />
       )}
-      {/* `U05`: rendered only when an operator authored an enabled analytics declaration, so a default installation emits no
-          beacon, no request and no storage at all. It carries no identifier and no cookie. */}
+      {/* `U05`: rendered only when an operator authored an enabled analytics declaration, so a default installation emits no beacon, no request and no
+          storage at all. It carries no identifier and no cookie. */}
       {facts.analyticsPath === null ? null : <UnoAnalyticsBeacon path={facts.analyticsPath} />}
     </>
   );

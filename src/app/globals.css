@@ -717,6 +717,19 @@ ol {
     inset-block-start: 1rem;
   }
 
+  /* `UX-06`: the `bar` composition is persistent at every width — the row here, the bottom bar below the small band — so a reader halfway down a Page keeps
+     its navigation instead of losing it. The scroll margin is what keeps that persistence from becoming an obstruction: the browser leaves room for the row
+     when it brings a focused control into view, so no control is ever painted under it. */
+  .uno-frame[data-nav="bar"] > .uno-header {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 12;
+  }
+
+  .uno-frame[data-nav="bar"] :is(a, button, input, textarea, select, summary) {
+    scroll-margin-block-start: 5rem;
+  }
+
   /* At and above the band the disclosure is the persisted state, and the transient panel does not exist. */
   .uno-rail__disclosure {
     display: none;
