@@ -1107,11 +1107,13 @@ async function assertInstallation(report, target, label, expectedDigest) {
 
     const contactPage = served[0]?.body ?? "";
     const renderedForms = [...contactPage.matchAll(/<form[^>]*>/gu)].map((match) => match[0]);
-  report.check(
-    `${label} contact is OFF by default: no contact form is rendered`,
-    renderedForms.every((tag) => /action="\/uno-(language|theme|layout)\//u.test(tag)),
-    JSON.stringify(renderedForms),
-  );
+    // Every form a Page may render is a PREFERENCE submission — the language, the colour scheme, the reading width, and (`UX-05`) the composition. A
+    // contact form is the one thing this list must never contain: with delivery switched off nothing here may post to a message address.
+    report.check(
+      `${label} contact is OFF by default: no contact form is rendered`,
+      renderedForms.every((tag) => /action="\/uno-(language|theme|layout|nav|rail)\//u.test(tag)),
+      JSON.stringify(renderedForms),
+    );
     report.check(
   `${label} contact is OFF by default: no form is rendered and no destination is inferred`,
   !/mailto:|tel:/iu.test(contactPage) || /href="mailto:hello@example\.com"/u.test(contactPage),
