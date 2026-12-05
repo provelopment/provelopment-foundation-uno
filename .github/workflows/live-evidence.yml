@@ -27,9 +27,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - name: Checkout
+      - name: Check out the exact publication commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # actions/checkout v7.0.1
         with:
+          # The accepted capture control lives in the published tree. This branch is documentation and still carries an older
+          # script (63 checks, legacy default output path), so checking out the publication commit is what makes the control
+          # that runs here the reviewed one, at the exact revision the report names.
+          ref: 396e3f1459dc9b0d2397b768da9381ce9bfcd168
           persist-credentials: false
 
       - name: Set up pnpm 11.6.0
@@ -85,7 +89,7 @@ jobs:
             --base https://uno.provelopment.com \
             --out "$UNO_EVIDENCE_OUT"
 
-      - name: Inventory the retained bytes
+      - name: Inventory and verify the retained bytes
         if: always()
         shell: bash
         env:
@@ -93,8 +97,12 @@ jobs:
         run: |
           set -euo pipefail
           cd "$UNO_EVIDENCE_OUT"
-          find . -type f -printf '%s %p\n' | sort -k2 > inventory.txt
-          sha256sum ./*.png | sort -k2 >> inventory.txt
+          test -f run.json || { echo "the capture record is missing"; exit 1; }
+          test -f record/deployment-identity.json || { echo "the deployment identity is missing"; exit 1; }
+          test "$(find . -maxdepth 1 -name '*.png' | wc -l)" -eq 23 || { echo "expected 23 screenshots"; exit 1; }
+          { find . -type f -printf '%s %p\n' | sort -k2; } > inventory.txt
+          find . -type f -print0 | sort -z | xargs -0 sha256sum >> inventory.txt
+          sort -k2 -o inventory.txt inventory.txt
           cat inventory.txt
 
       - name: Retain the capture as an artifact
