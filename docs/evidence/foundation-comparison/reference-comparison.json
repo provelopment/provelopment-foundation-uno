@@ -7,11 +7,12 @@
     "readingWidth": "declared per Site at build time (raw.content.width); the benchmark exposes no visitor control for it"
   },
   "candidate": {
-    "identity": "7bcb77eceb1b0c3cee7fa3030a5841be0e078ed6",
+    "identity": "595c7fbed810eace573ca6d4aae9de7857fa1f81",
+    "sourcesDigest": "6fd228af3b2571ab04d45a08950b270813a02f38195bddd2aa5b44c32b872818",
     "source": "http://127.0.0.1:3213/",
     "path": "/en-001"
   },
-  "measuredAt": "2026-12-05T13:15:41.230Z",
+  "measuredAt": "2026-12-05T13:16:34.653Z",
   "cells": [
     {
       "product": "reference",

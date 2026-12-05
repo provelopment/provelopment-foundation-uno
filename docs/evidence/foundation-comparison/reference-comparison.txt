@@ -1,6 +1,6 @@
 reference comparison
 benchmark fa599973a88ff77f6a8e012f3266c3c139b52c17
-candidate 7bcb77eceb1b0c3cee7fa3030a5841be0e078ed6
+candidate 595c7fbed810eace573ca6d4aae9de7857fa1f81
 
 composed            bar       1280  overflow     0/0  page    1280/640  targets   18/29  under24   2/0  anchored true/true  kept -/-  undersized 18x131 inline,21x333 inline/  gap 449/-
 scrolled            bar       1280  overflow     0/0  page    1280/640  targets   18/29  under24   2/0  anchored true/true  kept -/-  undersized 18x131 inline,21x333 inline/  gap 449/-

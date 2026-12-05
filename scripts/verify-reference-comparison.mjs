@@ -17,6 +17,7 @@
  * foundation-template.provelopment.com --reference-path /ww/en/home --uno http://127.0.0.1:3211/ --uno-path /en-001
  */
 import { execSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -40,6 +41,11 @@ for (const required of ["reference", "reference-host", "reference-path", "uno", 
   if (typeof input[required] !== "string") throw new Error("missing --" + required);
 }
 const unoIdentity = input["uno-identity"] ?? execSync("git rev-parse HEAD", { encoding: "utf8" }).trim();
+// A commit id cannot be known before the commit that carries this artefact exists, so the evidence records the identity that does not move: a digest of the
+// sources whose behaviour it measured. Any later change to those files changes the digest, and a documentation-only commit does not.
+const sourcesDigest = createHash("sha256")
+  .update(execSync("git ls-tree -r HEAD -- src deployment package.json pnpm-lock.yaml", { encoding: "utf8" }))
+  .digest("hex");
 /**
  * One measurement, as source text so it can be handed to `evaluate` with no closure over this module.
  *
@@ -312,7 +318,7 @@ writeFileSync(
         path: input["reference-path"],
         readingWidth: "declared per Site at build time (raw.content.width); the benchmark exposes no visitor control for it",
       },
-      candidate: { identity: unoIdentity, source: input.uno, path: input["uno-path"] },
+      candidate: { identity: unoIdentity, sourcesDigest, source: input.uno, path: input["uno-path"] },
       measuredAt: new Date().toISOString(),
       cells,
       pairs,
