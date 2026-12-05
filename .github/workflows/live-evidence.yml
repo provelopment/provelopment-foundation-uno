@@ -1,0 +1,107 @@
+name: Retain live evidence
+
+# Foundation Uno — retention channel for one fresh HTTPS capture of the exact production deployment.
+#
+# WHAT THIS IS. A read-only observation of the authorized production origin, kept as a GitHub artifact so the bytes stay
+# inspectable: the raw run record, every screenshot, an inventory of sizes and SHA-256 values, and the deployment identity the
+# MCA established. It does not build, test, deploy, release, tag or activate anything; it holds no credential, changes no product
+# source and touches no Vercel setting. Its only network action is fetching public pages of the production origin, and its only
+# write is the artifact.
+#
+# WHY IT LIVES HERE. Canonical architecture keeps new evidence in exact-candidate GitHub artifacts rather than a growing evidence
+# directory in the active tree. This is the documentation branch and it creates no deployment, so the retention channel cannot
+# affect the product branches. The trigger is this file, so an ordinary documentation commit never re-runs the capture.
+
+on:
+  push:
+    branches: [docs/mca-ia]
+    paths:
+      - '.github/workflows/live-evidence.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    name: capture the exact production deployment
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # actions/checkout v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm 11.6.0
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # pnpm/action-setup v6.1.0
+        with:
+          version: 11.6.0
+          run_install: false
+
+      - name: Set up Node 26
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # actions/setup-node v7.0.0
+        with:
+          node-version: '26'
+
+      - name: Install (frozen lockfile)
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Install pinned headless Chromium (capture only, repo-local)
+        run: pnpm exec playwright install --only-shell chromium
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: .temp/uno-u03-browsers
+
+      - name: Record the deployment identity supplied by the MCA
+        shell: bash
+        env:
+          UNO_EVIDENCE_OUT: ${{ runner.temp }}/uno-live-evidence
+        run: |
+          set -euo pipefail
+          mkdir -p "$UNO_EVIDENCE_OUT/record"
+          cat > "$UNO_EVIDENCE_OUT/record/deployment-identity.json" <<JSON
+          {
+            "productionOrigin": "https://uno.provelopment.com",
+            "aliasHost": "uno.provelopment.com",
+            "deploymentId": "dpl_5aEKfpuiWXf1Jvn5qeuNAuJPd54h",
+            "deploymentUrl": "https://vercel.com/provelopment/provelopment-foundation-uno/5aEKfpuiWXf1Jvn5qeuNAuJPd54h",
+            "candidateCommit": "396e3f1459dc9b0d2397b768da9381ce9bfcd168",
+            "target": "production",
+            "branch": "main",
+            "provenance": "Established by the MCA with an authenticated Vercel lookup: READY, production target, main, exact SHA, alias present, aliasError null. This run cannot read Vercel metadata and does not attempt to.",
+            "recordedAtUtc": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          }
+          JSON
+          cat "$UNO_EVIDENCE_OUT/record/deployment-identity.json"
+
+      - name: Capture the authorized production origin
+        shell: bash
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: .temp/uno-u03-browsers
+          UNO_EVIDENCE_OUT: ${{ runner.temp }}/uno-live-evidence
+        run: |
+          set -euo pipefail
+          node scripts/capture-production-evidence.mjs \
+            --sha 396e3f1459dc9b0d2397b768da9381ce9bfcd168 \
+            --base https://uno.provelopment.com \
+            --out "$UNO_EVIDENCE_OUT"
+
+      - name: Inventory the retained bytes
+        if: always()
+        shell: bash
+        env:
+          UNO_EVIDENCE_OUT: ${{ runner.temp }}/uno-live-evidence
+        run: |
+          set -euo pipefail
+          cd "$UNO_EVIDENCE_OUT"
+          find . -type f -printf '%s %p\n' | sort -k2 > inventory.txt
+          sha256sum ./*.png | sort -k2 >> inventory.txt
+          cat inventory.txt
+
+      - name: Retain the capture as an artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-evidence-396e3f1
+          path: ${{ runner.temp }}/uno-live-evidence
+          retention-days: 90
+          if-no-files-found: error
