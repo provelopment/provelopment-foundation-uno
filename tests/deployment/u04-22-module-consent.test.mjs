@@ -1897,8 +1897,11 @@ describe("the checkpoint-D labels are connected to real predicates", () => {
  */
 describe("the U04 shell obligations are connected to real predicates", () => {
   const gateSource = readFileSync(resolve(ROOT, "scripts/verify-u04-22-module-consent.mjs"), "utf8");
-  const routeSource = readFileSync(resolve(ROOT, "src/app/(site)/[...segments]/page.tsx"), "utf8");
-  // `F5`: the shell landmarks live in one server component the Page renders. It is read and audited as its own surface, so the single `<main>` is
+  // `UX-05`: the skip affordance is not in the Page. The shell is composed at the edge — the route's own server component — because it is the thing that
+  // reads a saved preference, and the Page below it renders content only. The audit follows the affordance to the file that carries it, so a deleted skip
+  // link still fails here instead of being excused by a moved path.
+  const routeSource = readFileSync(resolve(ROOT, "src/app/(site)/[...segments]/site-shell.tsx"), "utf8");
+  // `F5`: the shell landmarks live in one server component the shell renders. It is read and audited as its own surface, so the single `<main>` is
   // still proved to exist somewhere in the document rather than in a place the audit stopped looking at.
   const shellSource = readFileSync(resolve(ROOT, "src/components/uno-site-shell.tsx"), "utf8");
 
