@@ -169,6 +169,224 @@ const OBSCURED = `(() => {
 })()`;
 
 /**
+ * THE SEQUENCE THE DOCUMENT DECLARES (`F1`, Stage 1).
+ *
+ * The expected keyboard order is planned from the **served markup**, before a single key is pressed, so it cannot be whatever the walk happened to produce. One
+ * rule is applied, and it is the rule a browser applies: positive `tabindex` values first in ascending order, then every tabbable element in document order,
+ * each filtered by the conditions that make a control untabbable — disabled, `aria-hidden`, inside `inert`, `display: none`, `visibility: hidden`, no box at
+ * all, or a negative `tabindex`.
+ *
+ * Every planned control is stamped with `data-ux-stop="<position>"`, so a typed walk is identified by its **position in the authored sequence** rather than by
+ * its label: two destinations may read the same, and a skipped or repeated stop has to remain visible as exactly that. The stamp is this verifier's own
+ * annotation — it changes no focus behaviour, no layout and no geometry.
+ *
+ * The destinations are also read from the markup, so "every intended destination is in the sequence" is a comparison against what the Site authored rather
+ * than a count chosen here.
+ */
+const PLAN_STOPS = `(() => {
+  const FOCUSABLE = 'a[href], button, input:not([type="hidden"]), select, textarea, summary, [tabindex]';
+  const tabbable = (element) => {
+    if (element.disabled === true) return false;
+    if (element.getAttribute('aria-hidden') === 'true') return false;
+    if (element.closest('[inert]') !== null) return false;
+    const style = getComputedStyle(element);
+    if (style.display === 'none' || style.visibility === 'hidden') return false;
+    if (element.getClientRects().length === 0) return false;
+    return element.tabIndex >= 0;
+  };
+  const candidates = [...document.querySelectorAll(FOCUSABLE)].filter(tabbable);
+  const ordered = [
+    ...candidates.filter((element) => element.tabIndex > 0).sort((left, right) => left.tabIndex - right.tabIndex),
+    ...candidates.filter((element) => element.tabIndex === 0),
+  ];
+  const disclosure = document.querySelector('details.uno-rail__disclosure');
+  const panel = document.querySelector('.uno-rail__panel');
+  const classNameOf = (element) => (typeof element.className === 'string' ? element.className : '');
+  const label = (element) =>
+    element.tagName + ':' + (element.getAttribute('href') ?? element.getAttribute('aria-label') ?? (element.textContent ?? '').trim().slice(0, 28));
+  const stops = ordered.map((element, index) => {
+    element.setAttribute('data-ux-stop', String(index));
+    return {
+      index,
+      key: label(element),
+      control: classNameOf(element),
+      href: element.getAttribute('href'),
+      inDisclosure: disclosure !== null && disclosure.contains(element),
+      inPanel: panel !== null && panel.contains(element),
+    };
+  });
+  const panelStops = stops.filter((stop) => stop.inPanel);
+  return {
+    stops,
+    summaryIndex: stops.findIndex((stop) => stop.control.split(' ').includes('uno-rail__summary')),
+    panelFirst: panelStops.length === 0 ? -1 : panelStops[0].index,
+    panelLast: panelStops.length === 0 ? -1 : panelStops[panelStops.length - 1].index,
+    panelStops,
+    panelHrefs: [...document.querySelectorAll('.uno-rail__panel a[href]')].map((anchor) => anchor.getAttribute('href')),
+    listHrefs: [...document.querySelectorAll('.uno-rail__list a[href]')].map((anchor) => anchor.getAttribute('href')),
+    disclosureOpen: disclosure === null ? null : disclosure.open,
+  };
+})()`;
+
+/**
+ * One typed stop: what holds focus, where it is, what is painted at its own centre, and whether the transient panel is still open.
+ *
+ * The visibility test is the operational capture's — height against the window, width against the **layout** width, because a classic scrollbar is not space a
+ * reader can use — and the obstruction test is the one that answered the original finding: whatever `elementFromPoint` returns at the control's centre must be
+ * that control or something inside it.
+ */
+const READ_STOP = `(() => {
+  const active = document.activeElement;
+  const disclosure = document.querySelector('details.uno-rail__disclosure');
+  const panelOpen = disclosure === null ? null : disclosure.open;
+  if (active === null || active === document.body || active === document.documentElement) {
+    return { outside: true, panelOpen };
+  }
+  const box = active.getBoundingClientRect();
+  const x = Math.min(Math.max(box.left + box.width / 2, 1), Math.max(window.innerWidth - 2, 1));
+  const y = Math.min(Math.max(box.top + box.height / 2, 1), Math.max(window.innerHeight - 2, 1));
+  const hit = document.elementFromPoint(x, y);
+  const stamp = active.getAttribute('data-ux-stop');
+  return {
+    outside: false,
+    index: stamp === null ? null : Number(stamp),
+    key: active.tagName + ':' + (active.getAttribute('href') ?? active.getAttribute('aria-label') ?? (active.textContent ?? '').trim().slice(0, 28)),
+    inside:
+      box.top >= 0 &&
+      box.bottom <= window.innerHeight &&
+      box.left >= 0 &&
+      box.right <= document.documentElement.clientWidth,
+    unobscured: hit !== null && (hit === active || active.contains(hit)),
+    coveredBy: hit === null ? null : hit.tagName + '.' + (typeof hit.className === 'string' ? hit.className : ''),
+    panelOpen,
+  };
+})()`;
+
+/**
+ * Type one traversal, recording every stop until focus leaves the document.
+ *
+ * The allowance is the length of the declared sequence plus two presses: exactly enough to reach every stop and leave the document once. A walk that needs more
+ * has reached something the document did not declare, and the extra stops are judged rather than absorbed.
+ */
+async function walkPanel(page, expected, direction) {
+  const stops = [];
+  for (let step = 0; step < expected.length + 2; step += 1) {
+    await page.keyboard.press(direction === "reverse" ? "Shift+Tab" : "Tab");
+    await page.waitForTimeout(120);
+    const stop = await page.evaluate(READ_STOP);
+    stops.push(stop);
+    if (stop.outside === true) break;
+  }
+  return stops;
+}
+
+/**
+ * Judge a typed walk against the sequence the document declares.
+ *
+ * Every reason names itself and the stop that produced it. A walk that merely looks plausible — nothing visibly covered, a believable length — is not accepted
+ * in place of the authored order, and the comparison is positional because a total is a guess about the page.
+ *
+ * `PREMATURE` is the dismissal arriving while the panel still holds destinations the walk has not visited; `NOT_DISMISSED` is a panel still painted over the
+ * first control the reader reached after it; `REOPENED` is a panel that comes back later.
+ */
+function judgeWalk(expected, stops) {
+  const authored = stops.filter((stop) => stop.outside !== true);
+  const terminals = stops.filter((stop) => stop.outside === true);
+  const reasons = [];
+  const add = (code, detail) => reasons.push({ code, detail });
+  const lastDisclosure = expected.reduce((last, stop, index) => (stop.inDisclosure ? index : last), -1);
+
+  const seen = new Set();
+  for (let position = 0; position < Math.max(authored.length, expected.length); position += 1) {
+    const got = authored[position];
+    const want = expected[position];
+    if (got === undefined) {
+      add("TRUNCATED", { position, missing: expected.slice(position).map((stop) => stop.key) });
+      break;
+    }
+    if (want === undefined) {
+      add("EXTRA", { position, surplus: authored.slice(position).map((stop) => stop.key) });
+      break;
+    }
+    if (got.index === null) {
+      add("UNPLANNED", { position, key: got.key });
+      break;
+    }
+    if (seen.has(got.index)) {
+      add("REPEATED", { position, key: got.key });
+      break;
+    }
+    seen.add(got.index);
+    if (got.index !== want.index) {
+      const planned = expected.findIndex((stop) => stop.index === got.index);
+      add(planned > position ? "SKIPPED" : "ORDER", {
+        position,
+        expected: want.key,
+        reached: got.key,
+        skipped: planned > position ? expected.slice(position, planned).map((stop) => stop.key) : [],
+      });
+      break;
+    }
+  }
+
+  if (authored.length === expected.length && terminals.length === 0) {
+    add("INCOMPLETE", { endpoint: expected.at(-1)?.key ?? null, allowance: expected.length + 2 });
+  }
+
+  const hidden = authored.filter((stop) => stop.inside !== true || stop.unobscured !== true);
+  if (hidden.length > 0) {
+    add(
+      "HIDDEN",
+      hidden.slice(0, 4).map((stop) => ({ key: stop.key, inside: stop.inside, unobscured: stop.unobscured, coveredBy: stop.coveredBy })),
+    );
+  }
+
+  const premature = [];
+  const late = [];
+  for (let position = 0; position < Math.min(authored.length, expected.length); position += 1) {
+    if (authored[position].index !== expected[position].index) continue;
+    if (expected[position].inDisclosure) {
+      if (authored[position].panelOpen !== true) premature.push({ position, key: expected[position].key });
+    } else if (position > lastDisclosure && authored[position].panelOpen !== false) {
+      late.push({ position, key: expected[position].key, first: position === lastDisclosure + 1 });
+    }
+  }
+  if (premature.length > 0) add("PREMATURE", premature.slice(0, 4));
+  // The same defect seen from the other side: the disclosure shut with destinations of its own still unvisited, which ends a walk early by force.
+  if (
+    authored.length < expected.length &&
+    terminals.some((stop) => stop.panelOpen === false) &&
+    expected.slice(authored.length).some((stop) => stop.inDisclosure)
+  ) {
+    add("PREMATURE", {
+      detail: "the disclosure closed while its own destinations were still unvisited",
+      unvisited: expected
+        .slice(authored.length)
+        .filter((stop) => stop.inDisclosure)
+        .map((stop) => stop.key),
+    });
+  }
+  if (late.some((entry) => entry.first)) {
+    add(
+      "NOT_DISMISSED",
+      late.filter((entry) => entry.first),
+    );
+  }
+  if (late.some((entry) => !entry.first)) {
+    add(
+      "REOPENED",
+      late.filter((entry) => !entry.first),
+    );
+  }
+
+  return {
+    ok: reasons.length === 0,
+    reasons,
+    counts: { expected: expected.length, reached: authored.length, terminal: terminals.length },
+  };
+}
+
+/**
  * One settled observation.
  *
  * A navigation may still be committing when a keyboard activation returns, and evaluating into a replaced document throws instead of answering. The retry is
@@ -351,63 +569,177 @@ async function main() {
       const unobscured = await smallPage.evaluate(OBSCURED);
       check("390px: the focused destination is not painted over", unobscured === true, String(unobscured));
 
-      // `F1`: a COMPLETE traversal with the panel open, in both directions, at three small-band geometries. The panel is a left-anchored overlay, so the only
-      // honest question is whether a reader who keeps tabbing reaches controls that are visible — judged here against the layout width (a classic scrollbar
-      // is not usable space) and against whatever is actually painted at the control's own centre.
-      for (const [walkWidth, walkHeight, reverse] of [
-        [390, 900, false],
-        [390, 520, false],
-        [390, 900, true],
+      // `F1`, Stages 1-3: the typed traversal is compared with the sequence the document DECLARES, at three small-band geometries and in both directions. The
+      // expected order was planned from the served markup before any key was pressed (`PLAN_STOPS`), so it cannot be whatever the walk produced: a skipped
+      // destination, a repeated stop, a premature dismissal, a truncated walk or a control nobody authored is a named failure, not a smaller count.
+      for (const [walkWidth, walkHeight] of [
+        [320, 900],
+        [390, 900],
+        [390, 520],
       ]) {
-        const label = `${walkWidth}x${walkHeight} ${reverse ? "reverse" : "forward"} with the panel open`;
-        await smallPage.setViewportSize({ width: walkWidth, height: walkHeight });
+        for (const direction of ["forward", "reverse"]) {
+          const label = `${walkWidth}x${walkHeight} ${direction} from the panel`;
+          await smallPage.setViewportSize({ width: walkWidth, height: walkHeight });
+          await smallPage.goto(`${base(port)}/en-001`, { waitUntil: "load" });
+          await smallPage.evaluate(() => {
+            const disclosure = document.querySelector("details.uno-rail__disclosure");
+            if (disclosure instanceof HTMLDetailsElement) disclosure.open = true;
+          });
+          await smallPage.waitForTimeout(80);
+          const plan = await smallPage.evaluate(PLAN_STOPS);
+
+          // Stage 1: the plan holds the disclosure control, every destination the panel authors, and the controls adjacent to it on both sides.
+          check(
+            `${label}: the plan holds the open disclosure control`,
+            plan.summaryIndex > 0 && plan.disclosureOpen === true,
+            JSON.stringify({ summaryIndex: plan.summaryIndex, open: plan.disclosureOpen }),
+          );
+          check(
+            `${label}: every authored panel destination is in the sequence`,
+            plan.panelHrefs.length > 0 && plan.panelStops.length === plan.panelHrefs.length,
+            JSON.stringify({ authored: plan.panelHrefs.length, planned: plan.panelStops.length }),
+          );
+          check(
+            `${label}: the panel offers exactly the list the rail authors`,
+            JSON.stringify(plan.panelHrefs) === JSON.stringify(plan.listHrefs),
+            JSON.stringify({ panel: plan.panelHrefs, rail: plan.listHrefs }),
+          );
+          check(
+            `${label}: the plan holds the controls adjacent to the disclosure`,
+            plan.summaryIndex - 1 >= 0 && plan.panelLast + 1 < plan.stops.length,
+            JSON.stringify({
+              before: plan.stops[plan.summaryIndex - 1]?.key ?? null,
+              after: plan.stops[plan.panelLast + 1]?.key ?? null,
+            }),
+          );
+
+          // The reader's actual state. Forward starts on the control immediately before the disclosure; reverse starts on the panel's FINAL destination, so
+          // the panel's own destinations are crossed in reverse instead of being stepped over.
+          const anchor = direction === "forward" ? plan.summaryIndex - 1 : plan.panelLast;
+          const expected = direction === "forward" ? plan.stops.slice(plan.summaryIndex) : plan.stops.slice(0, plan.panelLast).reverse();
+          await smallPage.evaluate((index) => {
+            const target = document.querySelector(`[data-ux-stop="${index}"]`);
+            if (target instanceof HTMLElement) target.focus();
+          }, anchor);
+          const anchored = await smallPage.evaluate(
+            (index) => document.activeElement?.getAttribute?.("data-ux-stop") === String(index),
+            anchor,
+          );
+          check(`${label}: the walk starts from the control the reader is on`, anchored === true, String(anchor));
+          const stops = await walkPanel(smallPage, expected, direction);
+          const verdict = judgeWalk(expected, stops);
+          const reasons = (code) => verdict.reasons.filter((reason) => reason.code === code);
+          check(
+            `${label}: the walk is exactly the authored sequence`,
+            ["SKIPPED", "REPEATED", "ORDER", "UNPLANNED", "EXTRA"].every((code) => reasons(code).length === 0),
+            JSON.stringify(verdict.reasons.slice(0, 2)),
+          );
+          check(
+            `${label}: the walk completes at the document's own endpoint`,
+            reasons("TRUNCATED").length === 0 && reasons("INCOMPLETE").length === 0,
+            JSON.stringify([...reasons("TRUNCATED"), ...reasons("INCOMPLETE")].slice(0, 1)),
+          );
+          check(
+            `${label}: every declared control is inside the usable window and unobscured`,
+            reasons("HIDDEN").length === 0,
+            JSON.stringify(reasons("HIDDEN").slice(0, 3)),
+          );
+          check(
+            `${label}: the panel stays open across its own destinations`,
+            reasons("PREMATURE").length === 0,
+            JSON.stringify(reasons("PREMATURE").slice(0, 2)),
+          );
+          check(
+            `${label}: the panel is dismissed at the first outside stop and stays dismissed`,
+            reasons("NOT_DISMISSED").length === 0 && reasons("REOPENED").length === 0,
+            JSON.stringify([...reasons("NOT_DISMISSED"), ...reasons("REOPENED")].slice(0, 2)),
+          );
+          report.lines.push(
+            `  note ${label}: ${verdict.counts.reached}/${verdict.counts.expected} declared stops reached in order, terminal ${verdict.counts.terminal === 1 ? "observed" : "missing"}`,
+          );
+          report.cells.push({
+            tag: `keyboard walk ${label}`,
+            expected: expected.map((stop) => stop.key),
+            reached: stops,
+            verdict: verdict.reasons,
+          });
+        }
+      }
+
+      // Stage 3, negative controls: the same judgement has to FAIL for each fault a reader would experience. Each fault is injected into a live document and the
+      // walk is judged exactly as the passing walks are, so what is demonstrated is discrimination rather than an assertion written to agree with itself.
+      for (const control of [
+        {
+          name: "a skipped destination",
+          expected: "SKIPPED",
+          fault: () =>
+            `(() => {
+              const links = [...document.querySelectorAll('.uno-rail__panel a')];
+              if (links.length < 2) return false;
+              links[1].removeAttribute('href');
+              return links[1].getAttribute('data-ux-stop') !== null;
+            })()`,
+        },
+        {
+          name: "a repeated stop",
+          expected: "REPEATED",
+          fault: () =>
+            `(() => {
+              const links = [...document.querySelectorAll('.uno-rail__panel a')];
+              if (links.length < 2) return false;
+              links[1].addEventListener('focusin', () => links[0].focus());
+              return true;
+            })()`,
+        },
+        {
+          name: "a premature dismissal",
+          expected: "PREMATURE",
+          fault: () =>
+            `(() => {
+              const links = [...document.querySelectorAll('.uno-rail__panel a')];
+              const disclosure = document.querySelector('details.uno-rail__disclosure');
+              if (links.length < 1 || !(disclosure instanceof HTMLDetailsElement)) return false;
+              links[0].addEventListener('focusin', () => { disclosure.open = false; });
+              return true;
+            })()`,
+        },
+        {
+          name: "a truncated traversal",
+          expected: "TRUNCATED",
+          fault: (planned) => {
+            const victim = planned[Math.max(1, Math.floor(planned.length * 0.6))];
+            return `(() => {
+              const target = document.querySelector('[data-ux-stop="${victim.index}"]');
+              if (!(target instanceof HTMLElement)) return false;
+              target.addEventListener('focusin', () => target.blur());
+              return true;
+            })()`;
+          },
+        },
+      ]) {
+        await smallPage.setViewportSize({ width: 390, height: 900 });
         await smallPage.goto(`${base(port)}/en-001`, { waitUntil: "load" });
         await smallPage.evaluate(() => {
           const disclosure = document.querySelector("details.uno-rail__disclosure");
-          if (disclosure instanceof HTMLDetailsElement) {
-            disclosure.open = true;
-            const summary = disclosure.querySelector("summary");
-            if (summary instanceof HTMLElement) summary.focus();
-          }
+          if (disclosure instanceof HTMLDetailsElement) disclosure.open = true;
         });
-        const walk = [];
-        for (let step = 0; step < 40; step += 1) {
-          await smallPage.keyboard.press(reverse ? "Shift+Tab" : "Tab");
-          await smallPage.waitForTimeout(120);
-          const stop = await smallPage.evaluate(`(() => {
-            const active = document.activeElement;
-            const disclosure = document.querySelector("details.uno-rail__disclosure");
-            if (active === null || active === document.body) {
-              return { key: "BODY", panelOpen: disclosure === null ? null : disclosure.open };
-            }
-            const box = active.getBoundingClientRect();
-            const x = Math.min(Math.max(box.left + box.width / 2, 1), window.innerWidth - 2);
-            const y = Math.min(Math.max(box.top + box.height / 2, 1), window.innerHeight - 2);
-            const hit = document.elementFromPoint(x, y);
-            return {
-              key: active.tagName + ":" + (active.getAttribute("href") ?? (active.textContent ?? "").trim().slice(0, 24)),
-              inside:
-                box.top >= 0 &&
-                box.bottom <= window.innerHeight &&
-                box.left >= 0 &&
-                box.right <= document.documentElement.clientWidth,
-              unobscured: hit !== null && (hit === active || active.contains(hit)),
-              coveredBy: hit === null ? null : hit.tagName + "." + (typeof hit.className === "string" ? hit.className : ""),
-              panelOpen: disclosure === null ? null : disclosure.open,
-            };
-          })()`);
-          if (stop.key === "BODY" && step > 0) break;
-          walk.push(stop);
-        }
-        const reached = walk.filter((stop) => stop.key !== "BODY");
-        const bad = reached.filter((stop) => stop.inside !== true || stop.unobscured !== true);
-        check(`${label}: every reached control is visible and unobscured`, bad.length === 0, JSON.stringify(bad.slice(0, 3)));
-        // The floor only guards against a vacuous walk, so it is set per direction: a forward walk crosses the panel and the whole document, while a reverse
-        // walk starts on the panel control and leaves the document at its head — it can never reach the body, and requiring otherwise would be a demand the
-        // document cannot satisfy.
-        check(`${label}: the walk is not vacuous`, reached.length >= (reverse ? 5 : 13), String(reached.length));
-        // Leaving the panel dismisses it: the reader's next control is never behind an overlay they have finished with.
-        check(`${label}: the panel is dismissed once focus leaves it`, reached.at(-1)?.panelOpen === false, String(reached.at(-1)?.panelOpen));
+        await smallPage.waitForTimeout(80);
+        const plan = await smallPage.evaluate(PLAN_STOPS);
+        const expected = plan.stops.slice(plan.summaryIndex);
+        await smallPage.evaluate((index) => {
+          const target = document.querySelector(`[data-ux-stop="${index}"]`);
+          if (target instanceof HTMLElement) target.focus();
+        }, plan.summaryIndex - 1);
+        // Injected AFTER the plan, so the expected sequence still describes the document the reader was promised rather than the fault.
+        const injected = await smallPage.evaluate(control.fault(expected));
+        const stops = await walkPanel(smallPage, expected, "forward");
+        const verdict = judgeWalk(expected, stops);
+        check(
+          `negative control: ${control.name} fails the same walk as ${control.expected}`,
+          injected === true && verdict.ok === false && verdict.reasons.some((reason) => reason.code === control.expected),
+          JSON.stringify({ injected, reasons: verdict.reasons.slice(0, 3) }),
+        );
+        report.cells.push({ tag: `negative control ${control.name}`, expected: control.expected, reasons: verdict.reasons });
       }
 
       // `Escape` dismisses the transient panel and returns focus to the control that opened it — dismissal, not a focus trap.
