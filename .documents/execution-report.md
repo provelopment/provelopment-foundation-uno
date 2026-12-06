@@ -155,3 +155,8 @@ reconciled record was therefore executed as an input on both hosts, not merely c
 `work/uno-assurance` at `1ca4246`, pushed, tree clean, both workflows green on both supported hosts, and this
 canonical report replaced for targeted re-review. `main`, production deployment, release tagging, provider
 activation, DNS, credentials and integration transmission are untouched; integrations remain OFF.
+
+This report itself is carried by `8e4a4c8`, a documentation-only child of the candidate. The Baseline workflow's
+declared `paths-ignore` deliberately skips such a commit, so the green Baseline above belongs to `1ca4246`; the
+Bootstrap run of the report commit (`47662786328`) is green on both hosts, so the packaging gate did re-examine
+the tree that carries this text.
