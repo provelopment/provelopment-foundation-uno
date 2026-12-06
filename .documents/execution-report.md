@@ -15,7 +15,9 @@ Technical branch `work/uno-assurance`, final candidate **`f414bc7`**. Canonical 
 | `7ef2829` | Lint corrected; the measured benchmark comparison introduced. |
 | `dba3175` | Target floor made font-independent; the contact gate taught the two navigation preference families. |
 | `65e7a33` | **Three-Site P6 corrected**: the German fixture catalogue completed. In-tree evidence copy retired; reference checkout deleted. |
-| `f414bc7` | **Final candidate.** The U04 shell guard follows the skip affordance to the file that now carries it. |
+| `f414bc7` | The U04 shell guard follows the skip affordance to the file that now carries it. |
+| `73a6981` | **The Page's metadata moved out of `<main>`**: the structured-data graph and the beacon render as the shell's trailer. |
+| `80a326a` | **Final candidate.** The U05 wiring guard follows the beacon's OFF default into the trailer that owns it. |
 
 ## The two gates that failed after the responsive corrections were accepted
 
@@ -48,13 +50,44 @@ removed — and the audit now reads the edge shell. `60 passed, 0 failed`.
 
 | Workflow | Revision | Hosts | Result |
 | --- | --- | --- | --- |
-| Uno Bootstrap Verify (`47529580287`) | `f414bc7` | Ubuntu 24.04, Windows 2025 | **success, both** |
-| Verify U01 baseline (`47529580257`) | `f414bc7` | Ubuntu 24.04 (`145703541643`), Windows 2025 (`145703541381`) | **failure, both** at `Verify U04 22-module and four-provider consent (real production HTTP and Chromium)` |
+| Uno Bootstrap Verify (`47596709177`) | `80a326a` | Ubuntu 24.04, Windows 2025 | **success, both** |
+| Verify U01 baseline (`47596709163`) | `80a326a` | Ubuntu 24.04 (`145915285238`), Windows 2025 (`145915285041`) | **failure, both — at the final operational-evidence capture only** |
 
-Baseline advanced past the responsive matrix, past the three-Site P6 gate that previously stopped it and past the U04 source audit, then stopped at the U04
-**browser** consent gate on both hosts. That gate was not run locally, so its failure is un-diagnosed at handback: **this candidate is not fully qualified**.
-The pattern of the last three failures is one thing worth naming — each was a consumer of a surface the shell migration moved (a catalogue, a source path, now
-a browser observation), so the remaining one is most likely the third instance of the same class rather than a new defect.
+Every substantive gate now passes on both hosts at `80a326a`: the responsive matrix, F5 presentation, localization, SEO, media, actions, providers, contact
+integrity and enabled states, bundle privacy, function inputs, the three-Site P6 gate, the published-Page gate, the U04 vertical slice, the U04 consent gate
+that had failed at `f414bc7`, and independent distribution. The single failing step is `Operational evidence (local production build)`, which captures
+`64/66` observations and then refuses; the artifact was still published (`operational-evidence-ubuntu-24.04`, id `15965786730`).
+
+The two failing observations are the same measurement at two widths: `keyboard@320` and `keyboard@1280`, "forward traversal reaches twelve stops inside the
+viewport, six or more distinct, none obscured". The captured traversal contains **six** stops, not twelve — skip link, header brand, footer brand, `About`,
+`Components`, the `Sidebar` composition control — and two of them are disqualified in the data: at 320 the `Components` entry is `inViewport:false`, and at
+1280 the **skip link** is `unobscured:false`. That is not reported as a flake or a stale threshold: the starter's own declarations render six focusable stops,
+and the two geometry findings are unexplained at handback. **This candidate is not fully qualified.**
+
+## Corrected at `80a326a`: the Page's metadata was inside the landmark
+
+The three U04 production assertions failed on raw served HTML, not on serialisation. Between the last authored section and `</main>` sat the Page's
+`application/ld+json` graph:
+
+```
+…</ul></div></div><script type="application/ld+json">{…}</script><!--$--><!--/$--></main><footer …
+```
+
+The graph and the analytics beacon had always been rendered outside the landmark, as siblings of the page's content. When the shell moved to the edge it became
+the document's composer and took the Page's trailing nodes as its children, so metadata ended up inside `<main>` — and the module region, which correctly runs
+to `</main>`, swallowed a `script`. The defect was in the document, not in the reader that noticed it.
+
+The graph and the beacon now render from a route-colocated trailer (`page-trailer.tsx`) that the shell places after `</main>` and before the footer, from the
+same accepted Page it composed the navigation for. **No assertion was narrowed**: the regions still run to `</main>`, scripts are still refused inside them,
+and every heading, lede, unique-id, module-confinement and mutation-sensitivity requirement is unchanged — `998 passed, 0 failed`, up from `995/3`.
+
+Two guards that pin clauses by file path followed their clauses: the U04 shell guard to the edge shell (accepted), and the U05 wiring guard to the trailer that
+now owns the beacon's OFF default. Both keep the same tokens and the same mutation half of each test.
+
+One more local finding, recorded because it will recur: `pnpm test:distribution` failed `U06_CONTINUOUS an acknowledgement outside the owned process tree is
+refused` with `{"layer":"ownership","reason":"ancestry-too-deep"}`, an eleven-level parent chain from the agent shell. Invoked directly it passes
+`587 passed, 0 failed, 1 skipped` at digest `b1ae99c67a381d0983d02dcc86c2bf72e61803359d0a7f1deab67eef195819e1`; the refusal was real and correct, and its
+reason names the depth rather than the ownership the test expected.
 
 ## The comparative record, and where it lives
 
@@ -85,6 +118,7 @@ refused the tree for carrying sixty of them, correctly — and a second copy wou
 
 ## State
 
-`work/uno-assurance` at `f414bc7`, pushed. `main`, production deployment, release tagging, provider activation, DNS, credentials and integration transmission
-are untouched; integrations remain OFF.
+`work/uno-assurance` at `80a326a`, pushed and clean. Bootstrap is green on both hosts; Baseline passes every substantive gate on both hosts and stops at the final
+operational-evidence capture, on two named observations that are recorded above with their data. `main`, production deployment, release tagging, provider
+activation, DNS, credentials and integration transmission are untouched; integrations remain OFF.
 
