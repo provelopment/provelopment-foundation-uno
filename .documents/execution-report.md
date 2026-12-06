@@ -16,7 +16,12 @@ the gate that names the authored core kernel exactly. The accepted, published ba
 | --- | --- |
 | `8ba5182` | Accepted baseline: the published responsive UX campaign, production READY. |
 | `cd3c74f` | **`S1`–`S3`**: drawn destinations, the continuous rail surface, and the Owner's emblem installed byte for byte. |
-| `bafd68c` | **This candidate.** The new pure contract is declared in the architecture gate's core file set. |
+| `bafd68c` | **This qualified candidate.** The new pure contract is declared in the architecture gate's core file set. |
+
+The first push (`cd3c74f`) is **not** the qualified candidate: its hosted `Verify U01 baseline` run `47652879818` failed in 1m16s at the architecture gate,
+which asserts that the authored core kernel is exactly its declared list — `S1` added one pure contract module and the list had not named it. `bafd68c`
+declares it, and both hosts then passed the whole suite (run `47653128419`). `Uno Bootstrap Verify` passed for both revisions (`47652879847`, `47653128310`).
+Nothing else changed between the two revisions.
 
 The local checkout was reconciled before work began: `work/uno-assurance` fast-forwarded from `692f35c` to the accepted baseline `8ba5182` (documentation
 only), and local `docs/mca-ia` set to the canonical `a6d7028`. No local technical work was reset or merged away.
