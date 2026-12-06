@@ -285,6 +285,8 @@ export const CORE_AUTHORED_FILES = Object.freeze([
   'src/core/efs/uno-config.ts',
   'src/core/efs/uno-discovery-policy.ts',
   'src/core/efs/uno-locales.ts',
+  // `S1`: the closed navigation-icon vocabulary is a pure contract too — a frozen token list and one predicate.
+  'src/core/efs/uno-navigation-icon.ts',
   'src/core/efs/uno-page-header.ts',
   'src/core/efs/uno-presentation.ts',
   // `F5`: the shell, branding, footer and business-information declarations are pure contracts, validated without a file or a request.
