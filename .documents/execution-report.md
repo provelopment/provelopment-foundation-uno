@@ -5,7 +5,7 @@ production publication, release, tag, provider activation or unrelated change.
 
 ## Candidate
 
-Technical branch `work/uno-assurance`, **fully qualified candidate `6d4bb71`** (`6d4bb7144dabda2cdf6c0131da59b9e4c0d73d59`). Canonical WIP is `94302f5`.
+Technical branch `work/uno-assurance`, **fully qualified candidate `ebe3afd`** (`ebe3afd4d5a75631cdf9872c24a59cccb6f818ce`). Canonical WIP is `94302f5`.
 
 | Revision | What it is |
 | --- | --- |
@@ -20,7 +20,7 @@ Technical branch `work/uno-assurance`, **fully qualified candidate `6d4bb71`** (
 | `80a326a` | The U05 wiring guard follows the beacon's OFF default into the trailer that owns it. |
 | `84bfdce` | The band's height related to the content viewport through declared insets; the traversal measured at rest. |
 | `c623977` | **Focus visibility from measured geometry**: a control clipped or covered by the band is revealed. |
-| `6d4bb71` | **Final candidate.** The sticky header counts as a band, and the reverse observation retains its evidence. |
+| `6d4bb71` | The sticky header counts as a band, and the reverse observation retains its evidence. |
 
 ## The failures, and what each correction closed
 
@@ -52,7 +52,7 @@ the stylesheet has taken out of flow — fixed or sticky — that is anchored an
 | architecture boundaries | **47 passed, 0 failed** |
 | client-bundle privacy | passed |
 | presentation (`F5`) | **782 passed, 0 failed** |
-| responsive matrix (`UX-E`) | **789 passed, 0 failed**, 92 cells |
+| responsive matrix (`UX-E`) | **801 passed, 0 failed**, 92 cells |
 | operational capture | **66/66 observations**, 18 surfaces, 23 screenshots |
 
 The keyboard traversal was additionally exercised as real key presses, forward and reverse, at 320×900 (25/25 stops, order exact, no problems), 320×480,
@@ -65,12 +65,12 @@ hosted Baseline at this revision and passed on both hosts; its artifacts are the
 
 | Workflow | Run | Hosts | Result |
 | --- | --- | --- | --- |
-| Uno Bootstrap Verify | `47611338935` | Ubuntu 24.04 (`145961475151`), Windows 2025 (`145961475433`) | **success, both** |
-| Verify U01 baseline | `47611338974` | Ubuntu 24.04 (`145961475550`), Windows 2025 (`145961475690`) | **success, both** |
+| Uno Bootstrap Verify | `47615542889` | Ubuntu 24.04, Windows 2025 | **success, both** |
+| Verify U01 baseline | `47615542551` | Ubuntu 24.04 (`145974726473`), Windows 2025 (`145974726278`) | **success, both** |
 
-Retained artifacts of `47611338974`, by id: `operational-evidence-ubuntu-24.04` `15972295625`, `operational-evidence-windows-2025` `15972465808`,
-`ux-evidence-ubuntu-24.04` `15971538132`, `ux-evidence-windows-2025` `15971458289`, `distribution-identity-ubuntu-24.04` `15972235567`,
-`distribution-identity-windows-2025` `15971434781`. The two distribution identities agree, as they must for one source tree.
+Retained artifacts of `47615542551`, by id: `operational-evidence-ubuntu-24.04` `15973707613`, `operational-evidence-windows-2025` `15973718683`,
+`ux-evidence-ubuntu-24.04` `15972944735`, `ux-evidence-windows-2025` `15973651796`, `distribution-identity-ubuntu-24.04` `15974075409`,
+`distribution-identity-windows-2025` `15973588448`. The two distribution identities agree, as they must for one source tree.
 
 ## The focus-visibility correction, stated plainly
 
@@ -95,9 +95,20 @@ evidence directory is gone (`docs/` holds twelve product documents) and the work
   with no visitor control, so only this product's wide geometry is compared. Both numbers are in the retained record.
 - **Adopter catalogues must be complete.** The refusal that produced the P6 failure is deliberate: adding a shell label is a breaking change for a Site whose
   catalogue is not updated.
-- **The reveal corrects vertical geometry only**, on the evidence available; the horizontal axis is untouched.
+- **The reveal corrects vertical geometry and the panel's own horizontal inset**, both from measured geometry; it does not model any other overlay, and none is rendered.
+
+## Audit closure (F1, F2, F5)
+
+The independent audit's three required closures are done at `ebe3afd`. **F1:** with the disclosure open at 390x900 in the `sidebar` composition every control reached
+after the panel was covered by `UL.uno-rail__panel` — measured, not assumed — so the panel is dismissed when focus leaves it and on `Escape` (which returns focus to
+its own summary), with no modality, no state and no change to the persisted desktop rail. The matrix walks the whole document forward and in reverse with the panel open at
+390x900, 390x520 and 320x900, judging each stop against the layout width and against what is painted at its centre: `801 passed, 0 failed`. **F2:** the operational
+capture judges the usable width rather than the window''s, so a classic scrollbar is not counted as space a control occupies. **F5:** `OPERATIONS.md` names the four
+navigation catalogue keys this release adds and records why the starter ships `modeChooser` enabled and why omitting it keeps the authored composition. F3 and F4 remain
+deferred by the MCA; F6 is accepted as recorded.
 
 ## State
 
 `work/uno-assurance` at `6d4bb71`, pushed, tree clean, both workflows green on both hosts. `main`, production deployment, release tagging, provider activation,
 DNS, credentials and integration transmission are untouched; integrations remain OFF.
+
