@@ -217,7 +217,9 @@ ol {
   position: absolute;
   top: 0.5rem;
   left: 0.5rem;
-  z-index: 10;
+  /* Above every persistent band, not merely above the flow: the sticky header is 12 and the fixed bottom bar 15, so a skip link at 10 was painted under the
+     header and `elementFromPoint` on its own centre returned the header row. A skip affordance that a reader cannot see, or cannot point at, is not one. */
+  z-index: 20;
   padding: 0.7rem 1rem;
   border-radius: var(--uno-radius);
   background-color: var(--uno-accent);
@@ -781,17 +783,28 @@ main,
   }
 
   .uno-nav[data-variant="bar"] ul {
-    flex-wrap: nowrap;
-    justify-content: safe center;
+    /* A fixed box's own scroll area is never scrolled by the browser when a descendant takes focus, so a clipped destination stayed invisible to the keyboard
+       even though the bar reported 387px of content in a 320px slot. The destinations wrap instead of scrolling: nothing can be clipped, at any root size,
+       because a label that would not fit wraps inside its own item. */
+    flex-wrap: wrap;
+    justify-content: center;
+    align-content: center;
   }
 
   .uno-nav[data-variant="bar"] a {
-    white-space: nowrap;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
-  /* The bar sits over the last of the Page unless the document keeps room for it. */
+  /* The bar is fixed over the last of the Page, so the browser must leave room for it when it brings a focused control into view — the mirror of the
+     sticky row's own reservation. Without this, a footer control scrolls "into the viewport" and stops behind the bar, visible to no one. */
+  .uno-frame[data-nav="bar"] :is(a, button, input, textarea, select, summary) {
+    scroll-margin-block-end: 7rem;
+  }
+
+  /* The bar sits over the last of the Page unless the document keeps room for it — room for the second row the wrap may take. */
   .uno-frame[data-nav="bar"] {
-    padding-block-end: 4.25rem;
+    padding-block-end: 7rem;
   }
 }
 

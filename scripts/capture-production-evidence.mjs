@@ -258,43 +258,72 @@ async function captureKeyboard(browser, width) {
       JSON.stringify({ skipped, afterSkip }),
     );
 
-    // 2. Forward traversal: every stop is a real control with a visible, unobscured ring inside the viewport.
+    // 2. Forward traversal: the authored keyboard sequence, in document order, every stop a real control with a visible, unobscured ring inside the viewport.
+    // The sequence is enumerated from the served document rather than assumed at a fixed length: a count is a guess about the page, and this Page authored
+    // twenty-five stops. What is asserted is that nothing authored is skipped, nothing un-authored is reached, and the order is the document's own.
     await page.goto(`${BASE}/en-001`, { waitUntil: "load", timeout: 60_000 });
-    const stops = [];
-    for (let index = 0; index < 12; index += 1) {
-      await page.keyboard.press("Tab");
+    const expectedStops = await page.evaluate(() =>
+      [...document.querySelectorAll('a[href], button, input:not([type="hidden"]), select, textarea, summary, [tabindex]:not([tabindex="-1"])')]
+        .filter((element) => {
+          if (element.disabled === true || element.getAttribute("aria-hidden") === "true") return false;
+          if (element.closest("[inert]") !== null) return false;
+          const style = getComputedStyle(element);
+          if (style.display === "none" || style.visibility === "hidden") return false;
+          if (element.getClientRects().length === 0) return false;
+          return element.tabIndex >= 0;
+        })
+        .map((element) => ({
+          tag: element.tagName,
+          text: (element.textContent ?? "").trim().slice(0, 40),
+          href: element.getAttribute("href"),
+        })),
+    );
+    const stopKey = (stop) => `${stop.tag}:${stop.href ?? stop.text}`;
+    const readStop = async () => {
       // The document scrolls a focused control into view with `scroll-behavior: smooth`, so the observation waits for that to finish; measuring
       // immediately would report an off-screen control that the visitor can see.
       await page.waitForTimeout(450);
-      stops.push(
-        await page.evaluate(() => {
-          const active = document.activeElement;
-          if (active === null || active === document.body) return { empty: true };
-          const style = getComputedStyle(active);
-          const box = active.getBoundingClientRect();
-          const centre = document.elementFromPoint(
-            Math.min(Math.max(box.left + box.width / 2, 1), window.innerWidth - 2),
-            Math.min(Math.max(box.top + box.height / 2, 1), window.innerHeight - 2),
-          );
-          return {
-            tag: active.tagName,
-            text: (active.textContent ?? "").trim().slice(0, 40),
-            href: active.getAttribute("href"),
-            outlineWidth: Number.parseFloat(style.outlineWidth),
-            outlineStyle: style.outlineStyle,
-            inViewport: box.top >= 0 && box.bottom <= window.innerHeight && box.left >= 0 && box.right <= window.innerWidth,
-            unobscured: centre !== null && (centre === active || active.contains(centre)),
-          };
-        }),
-      );
+      return page.evaluate(() => {
+        const active = document.activeElement;
+        if (active === null || active === document.body) return { empty: true };
+        const style = getComputedStyle(active);
+        const box = active.getBoundingClientRect();
+        const centre = document.elementFromPoint(
+          Math.min(Math.max(box.left + box.width / 2, 1), window.innerWidth - 2),
+          Math.min(Math.max(box.top + box.height / 2, 1), window.innerHeight - 2),
+        );
+        return {
+          tag: active.tagName,
+          text: (active.textContent ?? "").trim().slice(0, 40),
+          href: active.getAttribute("href"),
+          outlineWidth: Number.parseFloat(style.outlineWidth),
+          outlineStyle: style.outlineStyle,
+          inViewport: box.top >= 0 && box.bottom <= window.innerHeight && box.left >= 0 && box.right <= window.innerWidth,
+          unobscured: centre !== null && (centre === active || active.contains(centre)),
+          rect: { top: Math.round(box.top), left: Math.round(box.left), right: Math.round(box.right), bottom: Math.round(box.bottom) },
+          viewport: { width: window.innerWidth, height: window.innerHeight },
+        };
+      });
+    };
+    const stops = [];
+    for (let index = 0; index < expectedStops.length; index += 1) {
+      await page.keyboard.press("Tab");
+      stops.push(await readStop());
     }
     const reached = stops.filter((stop) => !stop.empty);
     mark(
-      "forward traversal reaches twelve stops inside the viewport, six or more distinct, none obscured",
-      reached.length === 12 &&
-        new Set(reached.map((stop) => `${stop.tag}:${stop.href ?? stop.text}`)).size >= 6 &&
+      "forward traversal reaches every authored keyboard stop in document order, each inside the viewport and unobscured",
+      reached.length === expectedStops.length &&
+        reached.map(stopKey).join(" | ") === expectedStops.map(stopKey).join(" | ") &&
         reached.every((stop) => stop.inViewport && stop.unobscured),
-      JSON.stringify(stops.slice(0, 6)),
+      JSON.stringify({
+        expected: expectedStops.length,
+        reached: reached.length,
+        firstMismatch: reached.findIndex((stop, index) => stopKey(stop) !== stopKey(expectedStops[index])),
+        problems: reached
+          .map((stop, index) => ({ index, key: stopKey(stop), inViewport: stop.inViewport, unobscured: stop.unobscured, rect: stop.rect, viewport: stop.viewport }))
+          .filter((entry) => entry.inViewport !== true || entry.unobscured !== true),
+      }),
     );
     mark(
       "every keyboard stop shows a visible focus ring",
@@ -302,13 +331,21 @@ async function captureKeyboard(browser, width) {
       JSON.stringify(reached.map((stop) => [stop.tag, stop.outlineWidth, stop.outlineStyle])),
     );
 
-    // 3. Reverse traversal returns through real controls.
-    const back = [];
-    for (let index = 0; index < 4; index += 1) {
+    // 3. Reverse traversal returns through the same controls in the same order, so the path is walkable in both directions rather than one-way. The stop the
+    // forward traversal finished on is read first: `Shift+Tab` from it moves to the one before, so the reverse sequence begins where the forward one ended.
+    const back = [await readStop()];
+    for (let index = 0; index < expectedStops.length - 1; index += 1) {
       await page.keyboard.press("Shift+Tab");
-      back.push(await page.evaluate(() => document.activeElement?.tagName ?? ""));
+      back.push(await readStop());
     }
-    mark("reverse traversal moves focus back through real controls", back.every((tag) => tag !== "BODY"), JSON.stringify(back));
+    const returned = back.filter((stop) => !stop.empty);
+    mark(
+      "reverse traversal returns through the same authored stops in reverse order, each inside the viewport and unobscured",
+      returned.length === expectedStops.length &&
+        returned.map(stopKey).join(" | ") === [...expectedStops].reverse().map(stopKey).join(" | ") &&
+        returned.every((stop) => stop.inViewport && stop.unobscured && stop.outlineStyle !== "none" && stop.outlineWidth >= 2),
+      JSON.stringify({ expected: expectedStops.length, reached: returned.length, firstMismatch: returned.findIndex((stop, index) => stopKey(stop) !== stopKey([...expectedStops].reverse()[index])) }),
+    );
 
     // 4. Contrast against what is actually behind each sample.
     const samples = await page.evaluate(() => {
