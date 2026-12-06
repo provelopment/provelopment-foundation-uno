@@ -1,3 +1,5 @@
-# Delivery plan — publication and closure
+# Delivery plan — sidebar and emblem refinement
 
-MCA controls history-preserving substantive publication of accepted `692f35c` with canonical documents reconciled. Confirm exact main hosted gates, actual production deployment identity and fresh HTTPS operational/responsive evidence. Archive final disposition and close remaining plans only after verification. No additional implementation or independent audit assigned.
+IA executes [WIP](wip-plan.md) stages S1–S4 sequentially: graphical icons and disclosure appearance, continuous rail, exact Owner emblem, integrated qualification and handback. Preserve accepted contracts; no intermediate approvals.
+
+MCA inspects exact source and hosted evidence, commissions narrow local-only staged review, corrects only material findings and qualifies substantive main publication. Verify actual production alias and fresh responsive/branding HTTPS evidence before closure. No release/tag/provider activation.

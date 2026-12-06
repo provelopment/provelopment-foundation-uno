@@ -1,3 +1,7 @@
-# Master plan — publication and closure
+# Master plan — sidebar and emblem refinement
 
-Responsive UX implementation and independent review accepted at `692f35c`. Remaining: reconcile and substantively publish the accepted candidate through the normal main pipeline, verify exact main gates, READY production alias and fresh inspectable HTTPS evidence, then close the campaign. No release/tag or provider activation.
+Owner-approved 2026-12-06. Accepted production `8ba5182` remains baseline; previous responsive UX campaign closed in accepted history.
+
+1. Deliver icon-only compact and icon-plus-label expanded sidebar, continuous full-document-height rail, and exact supplied Uno emblem for logo/favicon under architecture.
+2. Qualify exact candidate with discriminating browser, brand, responsive and distribution evidence on both hosts; staged local-only independent review and MCA remote qualification.
+3. MCA-controlled substantive publication, exact main gates and fresh live evidence; final closure. Owner retains release/tag and provider activation.
