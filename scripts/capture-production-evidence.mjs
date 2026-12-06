@@ -324,10 +324,17 @@ async function captureKeyboard(browser, width) {
           href: active.getAttribute("href"),
           outlineWidth: Number.parseFloat(style.outlineWidth),
           outlineStyle: style.outlineStyle,
-          inViewport: box.top >= 0 && box.bottom <= window.innerHeight && box.left >= 0 && box.right <= window.innerWidth,
+          // The usable width is the layout width, not the window's: a classic scrollbar occupies window space the reader cannot use, so a control flush against
+          // it is not fully visible even though it lies inside `innerWidth`. The height stays the window's, because a band is caught by `unobscured` at the
+          // control's own centre rather than by shortening the viewport by a guessed amount.
+          inViewport:
+            box.top >= 0 &&
+            box.bottom <= window.innerHeight &&
+            box.left >= 0 &&
+            box.right <= document.documentElement.clientWidth,
           unobscured: centre !== null && (centre === active || active.contains(centre)),
           rect: { top: Math.round(box.top), left: Math.round(box.left), right: Math.round(box.right), bottom: Math.round(box.bottom) },
-          viewport: { width: window.innerWidth, height: window.innerHeight },
+          viewport: { width: window.innerWidth, usableWidth: document.documentElement.clientWidth, height: window.innerHeight },
           // Retained so a failed observation names the control and its geometry rather than only counting: the covering element is what distinguishes
           // "past the fold" from "under a band", and the scroll position is what shows whether the document still had room to give.
           scrollY: Math.round(window.scrollY),

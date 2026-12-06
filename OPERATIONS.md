@@ -190,6 +190,20 @@ serve the Page (the audit above names yours by exact key):
 | --- | --- | --- |
 | `carousel.role` | `A1.1` / `F6.13` | the role description a screen reader announces for a carousel — a noun, translated like any other word |
 | `carousel.position` | `F4`, completed `F6.13` | the slide announcement, carrying `{index}` and `{count}` — either may repeat, and every occurrence is formatted |
+| `nav.rail.label` | `UX-02` | the rail's own name: the small band's disclosure control, and the navigation landmark's label when the Site authors none |
+| `nav.composition.label` | `UX-05` | the name of the group that offers the visitor a choice of navigation composition |
+| `nav.composition.sidebar` | `UX-05` | the name of the `sidebar` composition inside that group |
+| `nav.composition.bar` | `UX-05` | the name of the `bar` composition inside that group |
+
+The four navigation keys are the ones this release adds, and they behave like every other key: a dictionary that predates them is incomplete, and the
+product **refuses** to render a Page in that locale rather than showing it with English labels. That refusal is deliberate and was proved end to end — a
+three-Site fixture whose default locale was `de-DE` answered `404` for every one of its own Pages until its catalogue carried the four keys. If your Site
+authors a composition control or a rail, run the audit above after upgrading.
+
+**The starter's composition default.** The shipped `deployment/site.config.json` sets `"modeChooser": true`, so a fresh installation demonstrates the
+visitor choice rather than hiding it behind an unset flag — the capability is visible, reachable and covered by the responsive matrix on every installation.
+It is a default, not a requirement: a Site that omits `modeChooser` (or sets it to `false`) keeps the composition it authored, renders no composition
+control, and its preference address refuses a choice, because the route re-reads the same declaration the shell did before it records anything.
 
 Nothing else in the authored contract changed in these releases. The three configuration names `A1.1` completed — `UNO_CONTACT_WEBHOOK_FORMAT`,
 `UNO_ANALYTICS_TEST_LOOPBACK` and the hosted refusal it now shares with the webhook — are operator configuration, not authored content, and every

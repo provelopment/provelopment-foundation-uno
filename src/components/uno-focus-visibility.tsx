@@ -27,14 +27,23 @@ import { useEffect } from 'react';
 const BAND_SELECTORS = ['.uno-header', '.uno-nav[data-variant="bar"]'] as const;
 
 /**
- * The region of the viewport a reader can actually see: the viewport minus every band that is anchored to an edge and overlapping right now.
+ * The small band's transient rail panel. It is a left-anchored overlay, so it restricts the region horizontally rather than vertically — and it is dismissed
+ * when the reader leaves it (`dismissOnLeave`), which is the primary correction: a panel left open over the content column covers the very controls the
+ * keyboard reaches next.
+ */
+const RAIL_DISCLOSURE_SELECTOR = 'details.uno-rail__disclosure';
+const RAIL_PANEL_SELECTOR = '.uno-rail__panel';
+
+/**
+ * The region of the viewport a reader can actually see: the viewport minus every surface that is anchored to an edge and overlapping right now.
  *
- * A band is only counted where the stylesheet has actually taken it out of the flow — `fixed` or `sticky` — and where its box overlaps the viewport, so the
+ * A surface is only counted where the stylesheet has actually taken it out of the flow — `fixed` or `sticky` — and where its box overlaps the viewport, so the
  * same header that sits above the content at the top of the document restricts nothing while it is still in flow.
  */
-function visibleRegion(target: Element): { top: number; bottom: number } {
+function visibleRegion(target: Element): { top: number; bottom: number; left: number } {
   let top = 0;
   let bottom = window.innerHeight;
+  let left = 0;
   for (const selector of BAND_SELECTORS) {
     const band = document.querySelector(selector);
     if (!(band instanceof HTMLElement)) continue;
@@ -47,12 +56,49 @@ function visibleRegion(target: Element): { top: number; bottom: number } {
     if (rect.top <= 0 && rect.bottom > 0) top = Math.max(top, rect.bottom);
     else if (rect.bottom >= window.innerHeight && rect.top < window.innerHeight) bottom = Math.min(bottom, rect.top);
   }
-  return { top, bottom };
+  const disclosure = document.querySelector(RAIL_DISCLOSURE_SELECTOR);
+  const panel = document.querySelector(RAIL_PANEL_SELECTOR);
+  if (panel instanceof HTMLElement && disclosure instanceof HTMLElement && disclosure.contains(panel) && disclosure.hasAttribute('open')) {
+    if (!panel.contains(target) && getComputedStyle(panel).position === 'fixed' && getComputedStyle(panel).display !== 'none') {
+      const rect = panel.getBoundingClientRect();
+      if (rect.width > 0 && rect.left <= 0) left = Math.max(left, rect.right);
+    }
+  }
+  return { top, bottom, left };
 }
 
-/** Correct only what is genuinely unreachable: outside the region, or under a band that takes part of it. */
-function needsReveal(box: DOMRect, region: { top: number; bottom: number }): boolean {
-  return box.top < region.top || box.bottom > region.bottom || box.left < 0 || box.right > window.innerWidth;
+/** Correct only what is genuinely unreachable: outside the region, or under a surface that takes part of it. */
+function needsReveal(box: DOMRect, region: { top: number; bottom: number; left: number }): boolean {
+  return box.top < region.top || box.bottom > region.bottom || box.left < region.left || box.right > window.innerWidth;
+}
+
+/**
+ * Transient dismissal, without modality and without stealing focus.
+ *
+ * The panel overlays the content column, so a reader who finishes with it and carries on tabbing reaches controls that sit behind it — measured at 390×900 in
+ * the `sidebar` composition, every control reached after the panel was covered by `UL.uno-rail__panel`. Closing it when focus leaves is the smallest correction:
+ * it holds no state, writes nothing, leaves the persisted desktop rail alone (that is a different control, a submission), and it never moves the focus the
+ * reader already moved. `Escape` dismisses it and returns focus to its own summary, the trigger the reader came from.
+ */
+function dismissOnLeave(event: FocusEvent): void {
+  const from = event.target;
+  if (!(from instanceof Element)) return;
+  const disclosure = from.closest(RAIL_DISCLOSURE_SELECTOR);
+  if (!(disclosure instanceof HTMLDetailsElement) || !disclosure.open) return;
+  const to = event.relatedTarget;
+  if (to instanceof Node && disclosure.contains(to)) return;
+  disclosure.open = false;
+}
+
+function dismissOnEscape(event: KeyboardEvent): void {
+  if (event.key !== 'Escape') return;
+  const from = event.target;
+  if (!(from instanceof Element)) return;
+  const disclosure = from.closest(RAIL_DISCLOSURE_SELECTOR);
+  if (!(disclosure instanceof HTMLDetailsElement) || !disclosure.open) return;
+  disclosure.open = false;
+  const summary = disclosure.querySelector('summary');
+  if (summary instanceof HTMLElement) summary.focus();
 }
 
 export function UnoFocusVisibility() {
@@ -73,7 +119,13 @@ export function UnoFocusVisibility() {
       else if (above > 0) window.scrollBy({ top: -above, behavior: 'instant' });
     };
     document.addEventListener('focusin', onFocusIn, true);
-    return () => document.removeEventListener('focusin', onFocusIn, true);
+    document.addEventListener('focusout', dismissOnLeave, true);
+    document.addEventListener('keydown', dismissOnEscape, true);
+    return () => {
+      document.removeEventListener('focusin', onFocusIn, true);
+      document.removeEventListener('focusout', dismissOnLeave, true);
+      document.removeEventListener('keydown', dismissOnEscape, true);
+    };
   }, []);
   return null;
 }

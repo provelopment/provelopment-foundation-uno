@@ -351,6 +351,90 @@ async function main() {
       const unobscured = await smallPage.evaluate(OBSCURED);
       check("390px: the focused destination is not painted over", unobscured === true, String(unobscured));
 
+      // `F1`: a COMPLETE traversal with the panel open, in both directions, at three small-band geometries. The panel is a left-anchored overlay, so the only
+      // honest question is whether a reader who keeps tabbing reaches controls that are visible — judged here against the layout width (a classic scrollbar
+      // is not usable space) and against whatever is actually painted at the control's own centre.
+      for (const [walkWidth, walkHeight, reverse] of [
+        [390, 900, false],
+        [390, 520, false],
+        [390, 900, true],
+      ]) {
+        const label = `${walkWidth}x${walkHeight} ${reverse ? "reverse" : "forward"} with the panel open`;
+        await smallPage.setViewportSize({ width: walkWidth, height: walkHeight });
+        await smallPage.goto(`${base(port)}/en-001`, { waitUntil: "load" });
+        await smallPage.evaluate(() => {
+          const disclosure = document.querySelector("details.uno-rail__disclosure");
+          if (disclosure instanceof HTMLDetailsElement) {
+            disclosure.open = true;
+            const summary = disclosure.querySelector("summary");
+            if (summary instanceof HTMLElement) summary.focus();
+          }
+        });
+        const walk = [];
+        for (let step = 0; step < 40; step += 1) {
+          await smallPage.keyboard.press(reverse ? "Shift+Tab" : "Tab");
+          await smallPage.waitForTimeout(120);
+          const stop = await smallPage.evaluate(`(() => {
+            const active = document.activeElement;
+            const disclosure = document.querySelector("details.uno-rail__disclosure");
+            if (active === null || active === document.body) {
+              return { key: "BODY", panelOpen: disclosure === null ? null : disclosure.open };
+            }
+            const box = active.getBoundingClientRect();
+            const x = Math.min(Math.max(box.left + box.width / 2, 1), window.innerWidth - 2);
+            const y = Math.min(Math.max(box.top + box.height / 2, 1), window.innerHeight - 2);
+            const hit = document.elementFromPoint(x, y);
+            return {
+              key: active.tagName + ":" + (active.getAttribute("href") ?? (active.textContent ?? "").trim().slice(0, 24)),
+              inside:
+                box.top >= 0 &&
+                box.bottom <= window.innerHeight &&
+                box.left >= 0 &&
+                box.right <= document.documentElement.clientWidth,
+              unobscured: hit !== null && (hit === active || active.contains(hit)),
+              coveredBy: hit === null ? null : hit.tagName + "." + (typeof hit.className === "string" ? hit.className : ""),
+              panelOpen: disclosure === null ? null : disclosure.open,
+            };
+          })()`);
+          if (stop.key === "BODY" && step > 0) break;
+          walk.push(stop);
+        }
+        const reached = walk.filter((stop) => stop.key !== "BODY");
+        const bad = reached.filter((stop) => stop.inside !== true || stop.unobscured !== true);
+        check(`${label}: every reached control is visible and unobscured`, bad.length === 0, JSON.stringify(bad.slice(0, 3)));
+        // The floor only guards against a vacuous walk, so it is set per direction: a forward walk crosses the panel and the whole document, while a reverse
+        // walk starts on the panel control and leaves the document at its head — it can never reach the body, and requiring otherwise would be a demand the
+        // document cannot satisfy.
+        check(`${label}: the walk is not vacuous`, reached.length >= (reverse ? 5 : 13), String(reached.length));
+        // Leaving the panel dismisses it: the reader's next control is never behind an overlay they have finished with.
+        check(`${label}: the panel is dismissed once focus leaves it`, reached.at(-1)?.panelOpen === false, String(reached.at(-1)?.panelOpen));
+      }
+
+      // `Escape` dismisses the transient panel and returns focus to the control that opened it — dismissal, not a focus trap.
+      await smallPage.setViewportSize({ width: 390, height: 900 });
+      await smallPage.goto(`${base(port)}/en-001`, { waitUntil: "load" });
+      await smallPage.evaluate(() => {
+        const disclosure = document.querySelector("details.uno-rail__disclosure");
+        if (disclosure instanceof HTMLDetailsElement) {
+          disclosure.open = true;
+          const first = disclosure.querySelector(".uno-rail__panel a");
+          if (first instanceof HTMLElement) first.focus();
+        }
+      });
+      await smallPage.keyboard.press("Escape");
+      await smallPage.waitForTimeout(120);
+      const dismissed = await smallPage.evaluate(() => ({
+        open: document.querySelector("details.uno-rail__disclosure")?.open ?? null,
+        onSummary: document.activeElement?.classList.contains("uno-rail__summary") === true,
+        panelVisible: (() => {
+          const panel = document.querySelector(".uno-rail__panel");
+          return panel === null ? false : getComputedStyle(panel).display !== "none";
+        })(),
+      }));
+      check("390px: Escape dismisses the panel", dismissed.open === false, String(dismissed.open));
+      check("390px: Escape leaves the panel unpainted", dismissed.panelVisible === false, String(dismissed.panelVisible));
+      check("390px: Escape returns focus to the panel control", dismissed.onSummary === true);
+
       // FOLLOW IT, AND PROVE THE LANDING. The walk is deterministic because it starts on a nested Page: the panel's first destination is the Home Page,
       // which is not the Page already open, so the first stop is a destination that will actually replace the document. The proof is threefold — the URL
       // the browser reports, the heading the new document carries, and where focus sits on arrival (not inside a panel that no longer exists).
