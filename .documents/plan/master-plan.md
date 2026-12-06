@@ -1,7 +1,5 @@
 # Master plan — sidebar and emblem refinement
 
-Owner-approved 2026-12-06. Accepted production `8ba5182` remains baseline; previous responsive UX campaign closed in accepted history.
+Owner-approved 2026-12-06. Accepted production `8ba5182` remains baseline. Technical candidate `bafd68c` implements graphical icons, compact/expanded appearance, continuous sidebar between header and footer (explicitly accepted by Owner), and supplied emblem. Hosted qualification passed on both hosts.
 
-1. Deliver icon-only compact and icon-plus-label expanded sidebar, continuous full-document-height rail, and exact supplied Uno emblem for logo/favicon under architecture.
-2. Qualify exact candidate with discriminating browser, brand, responsive and distribution evidence on both hosts; staged local-only independent review and MCA remote qualification.
-3. MCA-controlled substantive publication, exact main gates and fresh live evidence; final closure. Owner retains release/tag and provider activation.
+Remaining: staged local-only independent review of exact candidate; MCA evidence verification and acceptance; substantive main publication, exact main gates and fresh live sidebar/logo/favicon evidence; closure. No release/tag or provider activation.

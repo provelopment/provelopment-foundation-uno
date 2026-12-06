@@ -1,5 +1,3 @@
 # Delivery plan — sidebar and emblem refinement
 
-IA executes [WIP](wip-plan.md) stages S1–S4 sequentially: graphical icons and disclosure appearance, continuous rail, exact Owner emblem, integrated qualification and handback. Preserve accepted contracts; no intermediate approvals.
-
-MCA inspects exact source and hosted evidence, commissions narrow local-only staged review, corrects only material findings and qualifies substantive main publication. Verify actual production alias and fresh responsive/branding HTTPS evidence before closure. No release/tag/provider activation.
+S1–S4 implementation and hosted qualification delivered at `bafd68c`. Owner explicitly accepts current sidebar geometry; no corrective implementation assignment. Independent reviewer inspects local project only, sequentially reports icon contract, approved rail geometry, exact artwork and evidence, then disposition. MCA verifies remote evidence, accepts exact candidate and publishes substantively, verifies main gates and actual production appearance before closure.
