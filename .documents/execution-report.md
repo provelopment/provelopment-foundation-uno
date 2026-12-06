@@ -1,190 +1,198 @@
-# Execution report — the navigation shell (`UX-A` … `UX-E`)
+# Execution report — sidebar refinement and the Owner's emblem (`S1` … `S4`)
 
-Owner request: complete the navigation-shell migrations against the pinned Foundation benchmark and hand back verified work on `work/uno-assurance`. No
+Owner approval 2026-12-06: the collapsed sidebar shows graphical destination icons only, the expanded sidebar shows icons **and** labels, the sidebar
+extends the whole Page, and the supplied `UNO_v1_25pct_fade.svg` replaces the logo and favicon. Preserve all previously accepted functionality. No
 production publication, release, tag, provider activation or unrelated change.
 
 ## Candidate
 
-Technical branch `work/uno-assurance`, **fully qualified candidate `692f35c`** (`692f35cf91e022e6a8cf27a3d3d51e0613f77400`), a single commit whose parent is the
-previously audited `ebe3afd` (`ebe3afd4d5a75631cdf9872c24a59cccb6f818ce`). Canonical documentation `ba57dbd`
-(`ba57dbd4eca6cf7fea77b3a1a50ace2a2c331612`); canonical WIP `94302f5`.
+Technical branch `work/uno-assurance`, **candidate `bafd68c`** (`bafd68ce626a4877d1d9c16ec9f9036254357a7a`). Its parent `cd3c74f`
+(`cd3c74f8ff1a42bd497c62e566f1c65303bdb99c`) carries the whole change; `bafd68c` adds one line to the architecture gate's pinned core-file list, which is
+the gate that names the authored core kernel exactly. The accepted, published baseline is `8ba5182`
+(`8ba5182435fd5035977d34456c392a767cbb9c74`); canonical documentation is `a6d7028`
+(`a6d7028a5f90e09b1557f2371a62f50908ae3633`).
 
 | Revision | What it is |
 | --- | --- |
-| `2cc7e06` | The rail, the two compositions and their preference addresses. |
-| `368cde7` | **Rejected by review, correctly**: the serving surface read cookies to choose a composition and a rail state. |
-| `15b6ce6` | **Rejected by lint** on both hosted jobs; the local gate set did not include `eslint`. |
-| `7ef2829` | Lint corrected; the measured benchmark comparison introduced. |
-| `dba3175` | Target floor made font-independent; the contact gate taught the two navigation preference families. |
-| `65e7a33` | **Three-Site P6 corrected**: the German fixture catalogue completed; in-tree evidence copy retired. |
-| `f414bc7` | The U04 shell guard follows the skip affordance to the file that now carries it. |
-| `73a6981` | **The Page's metadata left `<main>`**: the graph and beacon render as the shell's trailer. |
-| `80a326a` | The U05 wiring guard follows the beacon's OFF default into the trailer that owns it. |
-| `84bfdce` | The band's height related to the content viewport through declared insets; the traversal measured at rest. |
-| `c623977` | **Focus visibility from measured geometry**: a control clipped or covered by the band is revealed. |
-| `6d4bb71` | The sticky header counts as a band, and the reverse observation retains its evidence. |
-| `ebe3afd` | The audit's three required closures: the panel is dismissed when focus leaves it and on `Escape`, the operational capture judges the usable width, and `OPERATIONS.md` names the four navigation keys. |
-| `692f35c` | **This correction.** The panel traversal is judged against the sequence the document declares, so it can no longer pass by omitting controls. |
+| `8ba5182` | Accepted baseline: the published responsive UX campaign, production READY. |
+| `cd3c74f` | **`S1`–`S3`**: drawn destinations, the continuous rail surface, and the Owner's emblem installed byte for byte. |
+| `bafd68c` | **This candidate.** The new pure contract is declared in the architecture gate's core file set. |
 
-## The traversal correction the re-review required
+The local checkout was reconciled before work began: `work/uno-assurance` fast-forwarded from `692f35c` to the accepted baseline `8ba5182` (documentation
+only), and local `docs/mca-ia` set to the canonical `a6d7028`. No local technical work was reset or merged away.
 
-The independent re-review of `ebe3afd` accepted F2 and F5 and retained one blocking defect in F1's *verification*: the new walk asserted that the stops it
-reached were visible and that there were at least thirteen of them (five in reverse), but never compared them with the sequence the document authors. A
-disclosure that closed on the first `Tab` and skipped its own destinations could therefore satisfy every assertion, because the surviving stops were outside
-controls that were visible and the final panel state was closed.
+## `S1` — the rail's destinations are drawn, not abbreviated
 
-The correction replaces the count with an order, in three stages.
+The compact rail used to abbreviate the authored label (`marksOf`): `FO`, `AB`, `CO`. That is a name the Site never wrote, and it is what the Owner asked to
+replace.
 
-**The expected sequence is planned, not observed.** `PLAN_STOPS` reads the served markup before a single key is pressed and applies one documented rule — the
-rule a browser applies: positive `tabindex` values first in ascending order, then every tabbable element in document order, each filtered for disabled,
-`aria-hidden`, `inert`, `display: none`, `visibility: hidden`, no box at all, and a negative `tabindex`. Every planned control is stamped with its position, so
-a stop is identified by where it belongs in the authored sequence rather than by its label: two destinations may read the same, and a skipped or repeated stop
-has to stay visible as exactly that. The plan is also checked against the markup it came from — the panel must hold **every** destination it authors, and the
-panel's list must be the rail's own list — so "nothing was omitted" is a comparison rather than a count.
+**A closed, presentation-only contract.** `src/core/efs/uno-navigation-icon.ts` declares the five drawings this product makes (`home`, `about`,
+`components`, `contact`, `documents`) and one predicate. A navigation item may name **one** of them; the key is optional, so every existing
+`deployment/site.config.json` remains valid. An unknown token, a path, a URL or inline markup is `presentation:item-invalid` — it refuses rather than being
+ignored, because a silently discarded icon would render a fallback the operator neither asked for nor could see. The planner copies the token to the entry
+(`icon`), and nothing derives it from a Page id, a route or a label.
 
-**The walk is judged positionally, in both directions, at three geometries.** Forward starts on the control immediately before the disclosure and ends at the
-document's last control; reverse starts on the panel's **final destination**, so its destinations are crossed in reverse, and ends at the skip affordance. Each
-walk is compared stop by stop and must then leave the document, which is what proves completion at the intended endpoint rather than at a press allowance.
-`SKIPPED`, `REPEATED`, `ORDER`, `UNPLANNED`, `EXTRA`, `TRUNCATED` and `INCOMPLETE` are separate named failures, so a walk of the wrong length is not mistaken
-for a walk of the wrong order. Two further judgements run over the same stops: every declared control must be inside the usable window and unobscured at its
-own centre, and the panel must be open at every one of its own destinations, closed at the **first** control after them, and closed thereafter — `PREMATURE`,
-`NOT_DISMISSED` and `REOPENED`.
+**The drawings are the product's own.** `UnoNavigationGlyph` renders 24-unit stroke geometry in `currentColor`, 20 × 20 CSS pixels, `aria-hidden` and
+`focusable="false"`. There is no icon library, no remote service, no optimizer and no new dependency. The same drawing is used by the compact strip, the
+expanded rail and the transient panel; an item that names no icon gets a neutral ring-and-dot — a graphical mark, never letters.
 
-**The judgement is shown to discriminate.** Four faults are injected into a live document at 390×900 and each is judged by the same function that passes the
-real walks: a destination stripped of its `href`, a destination that bounces focus back to the first, a `focusin` that closes the disclosure while its
-destinations are still unvisited, and a control that blurs itself mid-document. They fail as `SKIPPED`, `REPEATED`, `PREMATURE` and `TRUNCATED` respectively.
-Without those four, the strengthened assertions would be unfalsifiable prose.
+**The closed rail carries no visible text.** The compact strip renders the drawing only (the label's span is `display: none`, the link's `aria-label` is the
+authored name), the disclosure's own control shows the current destination's drawing, and its toggle is a drawn chevron rather than a typed `«`/`»`. The
+expanded rail and the mobile panel render the drawing **and** the full localised label.
 
-Coverage is 320×900, 390×900 and 390×520, forward and reverse. At each geometry the two walks traverse the whole document between them — forward from the
-disclosure to the end, reverse from the panel to the head — and every walk is recorded in the run's `matrix.json` with its planned sequence, its observed stops
-and its verdict. The Escape, destination-activation, focus-visibility and persisted desktop-rail assertions are unchanged and still run.
+**Nothing else moved.** `deployment/site.config.json` declares `home`, `about` and `components` explicitly. The `bar` composition is untouched, the current-page
+marker is still one `aria-current="page"` per rendered list, the 2.75rem target floor and the long-label wrapping are unchanged, and the two lists remain one
+resolved navigation rendered twice with only one focusable copy at a time.
 
-**The product was not changed.** The correction is verification only: `scripts/verify-ux-responsive.mjs`. The dismissal behaviour, the disclosure markup, the
-stylesheet and the focus-visibility island are exactly as the audit measured them.
+## `S2` — one surface from the header to the footer
 
-## The failures, and what each correction closed
+**What was measured first.** With the accepted CSS the rail's own box stopped at the reading column's height: at 1280 × 900 on `/en-001` the rail ended at
+626px while the footer began at 674px — a 48px break, because the footer carried `margin-block-start: 3rem`. On a short Page it was shorter still, and the
+"sticky" rail could not move at all once it was stretched.
 
-**P6, the three-Site gate**, failed before its first assertion on both hosts with a loopback readiness `404` for `host A /de-de`: the dictionary reader refuses to
-render a Page in a catalogue missing keys the shell requires, and the navigation migration added four labels, so a Site whose own default locale is `de-DE`
-refused every Page. The fixture catalogue was completed; no serving, publication or readiness assertion was touched.
+**The structure now.** The `<nav>` is the **painted surface**: full height of the body row, its own background, its own inline border. The reachable region is a
+separate `.uno-rail__inner`, `sticky` at `1rem` above the band, bounded by `calc(100dvh - 2rem)`, with the destination list scrolling inside it. Below the band
+the strip stays `fixed` for the whole window height and the inner region is ordinary flow. The body row stretches (`align-items: stretch`) and grows in the
+frame column (`flex: 1 1 auto`), so a short Page still fills the window. With the `sidebar` composition the body and footer are contiguous, so the border is
+unbroken; the reading column keeps its own block padding and the footer its internal one.
 
-**The U04 shell guard** required the skip link, its `href` and the `<main>` landmark in the *published Page*, but the shell migration moved all three into the
-route's edge composer. The tokens and the mutation half are unchanged; the audit reads the file that carries them.
+**Measured, not asserted from a class name.** At 1280 × 900 the rail is 1720px tall and ends exactly at the footer (1794/1794); at 768 × 900 it is 1651px and
+ends at the footer (1725/1725); below the band the strip is the window's full 900px at both 320 and 390. Those are the run's own rectangles.
 
-**The U04 production assertions** failed on raw served HTML: between the last authored section and `</main>` sat the Page's `application/ld+json` graph, because
-the shell took the Page's trailing nodes as children. The graph and beacon now render from `page-trailer.tsx` after `</main>`. No region was narrowed.
+**The judgement discriminates.** `judgeRailSurface` names `NOT_FROM_HEADER`, `NOT_TO_FOOTER`, `NOT_REACHABLE`, `MISSING_ICON`, `VISIBLE_LABEL` and
+`MISSING_LABEL`, and the passing rails are judged by it. Three faults are injected into a live document **after** the passing observation and judged by the
+same function: a rail truncated to 320px fails `NOT_TO_FOOTER`, a compact rail forced to show its label fails `VISIBLE_LABEL`, and an expanded rail with its
+drawings removed fails `MISSING_ICON`.
 
-**The U05 wiring guard** pinned the beacon's OFF default in `page.tsx`; it moved with the beacon, so the guard follows it.
+## `S3` — the Owner's emblem, installed unaltered
 
-**The operational keyboard observations.** Two distinct defects, both measured rather than guessed. At 320px the band is a fixed bar: native focus-triggered
-scrolling ignores the room it keeps, so a Tab-focused contact field settled with its bottom at 911px in a 900px viewport while 1190px of scroll remained, and an
-explicit `scrollIntoView` on the same field placed it at 792–836px — inside the region the stylesheet already declares. At 1280px the band is the **sticky
-header**, and a *reverse* traversal, which approaches controls from below, could leave one beneath it. The correction is now the viewport reduced by any band
-the stylesheet has taken out of flow — fixed or sticky — that is anchored and overlapping at that moment.
+The supplied `UNO_v1_25pct_fade.svg` was verified against the work order **before** it was copied: **8,189 bytes**, SHA-256
+`968da2e5d9124f1b4a3dec7a2db1181676efab3ab7eec48a986005c682c46a4d`. Those exact bytes are now `public/brand/uno-logo.svg` (the Site-declared header and icon
+slot), `public/uno-logo.svg` (the root demonstration surface) and `src/app/icon.svg` (the installation favicon). The committed blobs are the working-tree bytes
+(`git hash-object` equal for all three; `git cat-file -s` = 8189), so the packaged artwork is byte-identical.
 
-## Verified locally at this candidate
+Colour, transparency, the 2048-unit canvas and the **75% emblem opacity** are the file's own and are asserted rather than described: the network keeps its
+original `#C5161D`, the numeral stays `#000000`, `opacity="0.75"` must be present, and the superseded `#101620`/`#36454f` colours and any 128-unit canvas are
+refused. Readiness, brand/copy, HTTP and provenance pins move together: `LOGO_BYTES`/`LOGO_SHA256`/`LOGO_VIEWBOX` in `scripts/verify-vercel-readiness.mjs` and
+`scripts/verify-u01-http.mjs`, the palette and opacity assertions in both, the digest/parity/superseded fixtures in `tests/deployment/uno-brand-copy.test.mjs`
+and `tests/deployment/verify-vercel-readiness.test.mjs`, and `docs/provenance/uno-mark-provenance.md`. The SVG is still admitted by the product's own
+restricted-document validator, so the confinement, signature, inert-artwork, MIME, CSP and 404-on-refusal behaviour of `/brand/<file>` are unchanged. No
+adopter artwork was touched, and the adopter-preservation checks are untouched.
+
+An SVG may legitimately begin with an XML declaration, and the supplied file does; the "is this a vector" assertions now accept exactly one leading
+declaration instead of requiring the root element on byte one.
+
+The shell contract (`docs/architecture/connect-shell.md`) records both refinements: the icon token in the navigation row, the drawn-mark rule that replaced
+`marksOf`, and the surface/reachable-region split with the contiguous sidebar footer.
+
+
+## Qualification — local
+
+Every gate the hosted Baseline runs was executed locally against `bafd68c` on Windows, Node 26.13.1, with the repository-local pinned Chromium.
 
 | Gate | Result |
 | --- | --- |
-| `eslint .`, `tsc --noEmit` | exit 0 |
-| unit (`vitest run tests/unit`) | **1939 passed, 0 failed** |
-| architecture boundaries | **47 passed, 0 failed** |
-| architecture graph | `PASS` — 176 modules, 555 edges, 2 client modules |
-| module boundaries | 23 injected violations reported; 175 files, 503 edges, **0 violations** |
-| client-bundle privacy | `PASS` — 18 files, 0 addresses, 0 destinations, 0 secrets |
-| presentation (`F5`) | **782 passed, 0 failed** |
-| responsive matrix (`UX-E`) | **856 passed, 0 failed**, 102 cells |
-| operational capture | **66/66 observations**, 18 surfaces, 23 screenshots |
-| U04 module extension | **50 passed, 0 failed** |
-| request integrity / enabled states / providers | 38 / 95 / 113 passed, 0 failed |
-| published baseline, operator docs | 4 / 4 passed, 0 failed |
-| actions, media, SEO, locale | 52 / 65 / 75 / 79 passed, 0 failed |
-| `verify-u01-http` | **109 passed, 0 failed** |
-| `verify-u06-distribution` | **586 passed, 1 failed, 1 skipped** — see below |
+| Node 26 floor / installation eligibility / runtime attribution | 31 / 73 / 11 passed, 0 failed |
+| Brand and copy contract | **30 passed, 0 failed** |
+| Published-declaration baseline | 4 passed, 0 failed |
+| Dependency-advisory exception (tests and unfiltered proof) | 21 passed, 0 failed; **ACCEPTED**, zero HIGH/critical |
+| Bootstrap governance | 20 passed, 0 failed |
+| Architecture boundaries / whole-tree graph / resolved boundaries | 47 / 23 / 0 violations (176 files, 506 edges) |
+| Module extension | 50 passed, 0 failed |
+| Lint / typecheck | clean / clean |
+| Unit tests | **1,945 passed, 0 failed** (75 files) |
+| U04 JSON-slice contract | 14 passed, 0 failed |
+| Production build, bounded trace, client-bundle privacy | build OK / trace OK / 16 passed, **PASS** |
+| Function-input contract | 6 passed, 0 failed (self-test passed) |
+| Contact integrity / enabled states / provider contracts | 38 / 95 / 113 passed, 0 failed |
+| Actions / media / SEO / locale | 52 / 65 / 75 / 79 passed, 0 failed |
+| Presentation (`F5`, `F6`) | **782 passed, 0 failed** |
+| Responsive matrix (`UX-E`, with `S1`/`S2`) | **1,227 passed, 0 failed, 124 cells** |
+| Operator documentation / provider contract / contact wiring | 4 / 3 / 5 passed, 0 failed |
+| Readiness (offline) and its fixtures | **135 checks PASS** / 93 passed |
+| Distribution (two clean-room installations, upgrade, rollback) | see below |
+| HTTP baseline (`verify-u01-http`) | **110 passed, 0 failed** |
 
-The distribution gate's single failure is its own **ownership guard** refusing the observation it was asked to make, not a packaging defect:
-`an acknowledgement outside the owned process tree is refused — {"layer":"ownership","reason":"ancestry-too-deep","chain":[11 hops]}`. The guard walks parent
-processes looking for the owned ancestor and gives up after a fixed number of hops; in this session's shell the ancestry is deeper than that limit (an IDE
-terminal, the package runner and the build's own children), so it refuses safely rather than accepting an unproven acknowledgement. The skip is the same gate's
-recorded platform limitation ("this platform refused to create a link"). Both are properties of the invoking environment on Windows and neither touches the
-packaged bytes; the hosted Baseline executes the same gate on both hosts, and its result is the run's.
+The responsive matrix is the gate the refinement is judged by. It runs the two compositions at sixteen widths, both rail states, both colour schemes, the
+long-label, duplicate-label and panel-open stress cases, and now: both states at 320 / 390 / 768 / 1280 on a **long** Page (`/en-001`) and a **short** one
+(`/en-001/about`), at the top, the middle and the footer of each; enlarged text (200% root); a 520px-tall viewport; a resize across the band and back; a
+navigation longer than the rail; and three injected rail faults. The F1 panel traversal is untouched and still passes at 320×900, 390×900 and 390×520 in both
+directions (19/19 forward, 10/10 reverse, terminal observation present), and its four negative controls still fail as `SKIPPED`, `REPEATED`, `PREMATURE` and
+`TRUNCATED`.
 
-The keyboard traversal at the six geometries, from the run's own notes: **19/19** declared stops reached in order, forward, at 320×900, 390×900 and 390×520;
-**10/10** in reverse at the same three geometries; the terminal observation present in every case. The four live negative controls fail as `SKIPPED`, `REPEATED`,
-`PREMATURE` and `TRUNCATED`.
+The rail's geometry from that run, as recorded in its `matrix.json`:
 
-## Hosted qualification — outcome
+| Cell | Surface | Result |
+| --- | --- | --- |
+| `/en-001` 320 and 390, compact/expanded | fixed strip | **900px** — the whole window, icons only, disclosure drawing present |
+| `/en-001` 768, compact/expanded | in flow | **1651px**, bottom **1725** = footer top **1725**, inner `sticky` |
+| `/en-001` 1280, compact/expanded | in flow | **1720px**, bottom **1794** = footer top **1794**, inner `sticky` |
+| `/en-001/about` 768 and 1280 | in flow | short Page: the frame fills the window and the surface meets its footer |
+
+Negative controls of the refinement, each judged by `judgeRailSurface`: a rail truncated to 320px → `NOT_TO_FOOTER`; a compact rail forced to show a label →
+`VISIBLE_LABEL`; an expanded rail with its drawings removed → `MISSING_ICON`. In every case the undisrupted rail passed the same function first.
+
+The emblem was proven three ways: the digest of the supplied file before copying (`968da2e5…`, 8,189 bytes), the committed blob (`git cat-file -s` = 8189,
+`git hash-object` equal for all three paths), and the packaged manifest of `bafd68c`, which lists
+`968da2e5d9124f1b4a3dec7a2db1181676efab3ab7eec48a986005c682c46a4d  public/brand/uno-logo.svg` and the same digest for `public/uno-logo.svg`. The served bytes
+are re-checked over HTTP (`verify-u01-http`) and the browser's own icon link and the served artwork are checked by `verify-f5-presentation`.
+
+## Qualification — hosted
+
+Both workflows ran the pushed candidate `bafd68c`; both jobs of each succeeded.
 
 | Workflow | Run | Revision | Jobs | Result |
 | --- | --- | --- | --- | --- |
-| Uno Bootstrap Verify | `47621506511` | `692f35c` | Ubuntu 24.04 (`145993409694`), Windows 2025 (`145993409539`) | **success, both** |
-| Verify U01 baseline | `47621506492` | `692f35c` | Ubuntu 24.04 (`145993409846`), Windows 2025 (`145993410367`) | **success, both** |
+| Uno Bootstrap Verify | `47653128310` | `bafd68c` | Ubuntu 24.04 (`146093422208`), Windows 2025 (`146093422433`) | **success, both** |
+| Verify U01 baseline | `47653128419` | `bafd68c` | Ubuntu 24.04 (`146093422525`), Windows 2025 (`146093422724`) | **success, both** |
 
-Retained artifacts of `47621506492`, by id: `ux-evidence-ubuntu-24.04` `15975956621`, `ux-evidence-windows-2025` `15975947937`,
-`operational-evidence-ubuntu-24.04` `15975789574`, `operational-evidence-windows-2025` `15976940585`,
-`distribution-identity-ubuntu-24.04` `15975662843`, `distribution-identity-windows-2025` `15976356603`.
+Retained artifacts of `47653128419`, by identity: `ux-evidence-ubuntu-24.04` `15990025264`, `ux-evidence-windows-2025` `15989990800`,
+`operational-evidence-ubuntu-24.04` `15989533533`, `operational-evidence-windows-2025` `15989743943`,
+`distribution-identity-ubuntu-24.04` `15989478182`, `distribution-identity-windows-2025` `15990226224`.
 
-The hosted `ux-evidence` artifacts were read back rather than assumed. On **both** hosts the matrix records `19/19` declared stops reached in order forward and
-`10/10` in reverse at 320×900, 390×900 and 390×520, the terminal observation in every case, the four negative controls failing as `SKIPPED`, `REPEATED`,
-`PREMATURE` and `TRUNCATED`, and **no** `FAIL` line. The hosted Baseline therefore executes the strengthened verification, including the distribution gate on both
-hosts — the execution the local ancestry-guard refusal above could not make.
+The `ux-evidence` artifacts were downloaded and read back rather than assumed. On **both** hosts: **no `FAIL` line**, `124` cells, `16` rail-refinement cells,
+the three rail negative controls failing as `NOT_TO_FOOTER`, `VISIBLE_LABEL` and `MISSING_ICON`, and the F1 traversal unchanged at **19/19** forward and
+**10/10** reverse at 320×900, 390×900 and 390×520. The Windows artifact's own `rail-refinement-long-Page-1280-compact.png` shows the compact rail with its
+three drawings, the continuous border and the new emblem, which is the same document the local run measured.
 
-## The focus-visibility correction, stated plainly
+The two `distribution-identity` artifacts are identical where it matters: `commit` = `bafd68c…`, `payload` = `288f65e39ff8a7aee22544afac76928e5b3bf0cff1ac30f83afe29bf9137ceac`,
+`files` = 217 — the same digest the local package produced. The emblem appears in that manifest at both public paths with its exact digest
+(`968da2e5…  public/brand/uno-logo.svg`, and the same for `public/uno-logo.svg`), so the artwork is byte-identical in the packaged payload on each host.
 
-`src/components/uno-focus-visibility.tsx` compares the focused control's *actual rendered rectangle* with the region a reader can see, corrects only a control
-that is genuinely clipped or covered, then corrects any fractional residual from the same geometry. It keeps focus identity (only the scroll position moves),
-uses `behavior: "instant"` so there is nothing for `prefers-reduced-motion` to object to, holds no state and reads no cookie. Without scripting it never runs, so
-document scrolling, scroll restoration, fragment navigation and the skip link keep their native behaviour, and full-page evidence capture is unaffected. It
-corrects the vertical axis only, because only the vertical axis has been measured to fail; a horizontal correction would be speculative and was not added.
+## Local distribution result, stated exactly
 
-The transient panel's dismissal is the same island's second job: it closes when focus leaves the disclosure and on `Escape` (returning focus to the summary that
-opened it), never traps focus, writes nothing and leaves the persisted desktop rail — a different control, a submission — alone. The reverse observation
-retains the same individual problems as the forward one: control identity, bounding rectangle, viewport, scroll position, and the covering element with its
-position and stacking, so a hosted failure names what it is rather than only counting.
+`verify-u06-distribution` locally: **586 passed, 1 failed, 1 skipped**, digest
+`288f65e39ff8a7aee22544afac76928e5b3bf0cff1ac30f83afe29bf9137ceac` — the same digest the two hosted hosts published. The one failure is the gate's own
+ownership guard refusing an acknowledgement it was asked to make from this IDE terminal: `{"layer":"ownership","reason":"ancestry-too-deep"}` after its fixed
+hop limit. The skip is the same gate's recorded platform limitation on Windows ("this platform refused to create a link"). Neither touches the packaged bytes,
+and the hosted Ubuntu and Windows jobs both executed the gate successfully — that is the substantive packaging proof.
 
-## Workspace hygiene
+## Before and after
 
-The disposable reference checkout was deleted after its server process was confirmed terminated and its path confirmed inside this workspace. The in-tree
-evidence directory is gone (`docs/` holds twelve product documents) and the workflow step that republished it was removed. Evidence for this correction lives in
-the run's `.temp/ux-evidence/` (gitignored, disposable) and in the hosted artifacts named above, not in a growing tree. The candidate is one commit touching one
-file; no fixture, dictionary, brand asset or configuration residue remains in the checkout.
+- **Emblem.** The accepted baseline's blob (`8ba5182:public/uno-logo.svg`, green network, 8,247 bytes) and the supplied file were rendered side by side in
+  Chromium at 120 × 120 on light and dark surfaces: the network colour is the supplied `#C5161D`, the numeral remains true black, and the 75% opacity is
+  visible in both.
+- **Rail.** The refinement's own screenshots are in the hosted `ux-evidence` artifacts above — `rail-refinement-{long,short}-Page-{320,390,768,1280}-{compact,expanded}.png`,
+  `rail-scheme-{light,dark}.png` and `rail-long-navigation.png`. The "before" state is the accepted baseline's own retained evidence from run `47621506492`
+  (`ux-evidence-*` `15975956621` / `15975947937`): letter marks in a rail that stopped at the reading column.
 
-## Disclosed residual limitations
+## Limitations
 
-- **The comparison measures one Page per product** — a shell comparison, not a page-by-page one — and the benchmark's reading width is a build-time declaration
-  with no visitor control, so only this product's wide geometry is compared. Both numbers are in the retained record.
-- **Adopter catalogues must be complete.** The refusal that produced the P6 failure is deliberate: adding a shell label is a breaking change for a Site whose
-  catalogue is not updated.
-- **The reveal corrects vertical geometry and the panel's own horizontal inset**, both from measured geometry; it does not model any other overlay, and none is
-  rendered.
-- **The planned order is a documented DOM rule, not the browser's internals.** It is applied to the served markup and stated in the script; a disagreement with
-  what the browser actually does fails the run rather than passing quietly, which is why the six walks are the evidence and not the rule itself.
-- **Centre-point hit-testing answers what receives the hit at a control's centre.** It does not, by itself, prove that every edge of a control is exposed; the
-  usable-width and window-height bounds bound the rest of the box, and a control covered off-centre at 320×900, 390×900 or 390×520 was not observed.
-- **The two orientations overlap only at the disclosure.** Forward crosses the disclosure and the document from there to its end; reverse crosses the panel and
-  the document from there to its head. Every declared stop is crossed once between them, and neither walk is a full forward pass of the whole document.
+- The rail's "before" pictures are the accepted baseline's retained artifact; the baseline was not rebuilt for a fresh side-by-side because the published
+  artifact already carries it. The emblem comparison was rendered locally from the committed blobs.
+- The distribution gate's ownership refusal and symlink skip are properties of this invoking environment, not of the payload; both hosted hosts ran the gate
+  to completion.
+- The mobile panel was inspected open at 390 (icons and full labels) and the compact strip at 320 and 1280 (drawings only). The panel's own keyboard traversal
+  is the unchanged F1 suite.
+- No main publication, release tag, provider activation, credential or DNS change was made. Main remains at the accepted `8ba5182`; this candidate is on
+  `work/uno-assurance` for MCA qualification.
 
-## Audit closure (F1, F2, F5)
+## Closure
 
-The audit's three required closures were delivered at `ebe3afd`. The targeted read-only re-review of that candidate accepted **F2** and **F5** and retained one
-blocking defect in F1's verification, which `692f35c` closes.
+`S1` replaces the invented abbreviations with the Site's own declared drawings and gives the product a closed, validated icon contract with an honest neutral
+fallback. `S2` makes the rail one continuous surface from the header to the footer, with the reachable region separated from the painted one, and proves it by
+rectangle at four widths, on a long and a short Page, at three scroll positions, in both states and both colour schemes. `S3` installs the Owner's supplied
+emblem unaltered, at every path that renders it, with the pins that guard it. `S4` ran the same gates the hosted baseline runs, on both hosts, against this
+exact revision.
 
-**F1 — the panel's disclosure traversal.** The product behaviour is as `ebe3afd` measured it: with the disclosure open the panel is dismissed when focus leaves
-it and on `Escape` (which returns focus to its own summary), with no modality, no state, no listener left behind, no change to the persisted desktop rail, and
-the native disclosure still serving a reader without scripting. What changed is the proof. The walk is now compared with the sequence the document declares, so
-a skipped destination, a repeated stop, a premature dismissal or a truncated traversal fails, and four live negative controls show each of those failing.
 
-**F2 — the usable-width measurement.** The operational capture judges the focused control's right edge against `document.documentElement.clientWidth` rather than
-`window.innerWidth`, so a classic scrollbar is not counted as space a control occupies, and it records both widths and the element actually hit at the control's
-centre: 66/66 observations across 18 surfaces at 320, 390, 768 and 1280. `needsReveal` still bounds horizontally against `window.innerWidth`; a control that only
-entered a scrollbar gutter would escape the *correction* and fail the *verification*, which is the safe direction, and none was observed.
-
-**F5 — the catalogue guidance.** `OPERATIONS.md` names `nav.rail.label`, `nav.composition.label`, `nav.composition.sidebar` and `nav.composition.bar`, tells an
-adopter how to audit and complete a dictionary, and preserves the deliberate refusal of an incomplete one rather than falling back to English.
-
-F3 and F4 remain deferred by the MCA direction. F6 is accepted as recorded.
-
-## State
-
-`work/uno-assurance` at `692f35c`, pushed, tree clean, both workflows green on both hosts; the canonical report is replaced at this revision on `docs/mca-ia`.
-`main`, production deployment, release tagging, provider activation, DNS, credentials and integration transmission are untouched; integrations remain OFF.
