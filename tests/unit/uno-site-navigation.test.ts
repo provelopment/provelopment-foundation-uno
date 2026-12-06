@@ -182,6 +182,33 @@ describe("the navigation planner derives entries and never declares them", () =>
     expect(outcome.plan.brand).toEqual({ name: "Foundation Uno", href: "/en-001" });
   });
 
+  it("carries each declared icon to the entry, and plans no icon where the Site named none", () => {
+    const outcome = plan(starter, {
+      presentation: (() => {
+        const validated = validateUnoPresentationConfig({
+          version: 1,
+          sites: [{
+            site,
+            primaryAction: "home",
+            navigation: { items: [{ page: "home", icon: "home" }, { page: "about" }, { page: "components", icon: "components" }] },
+          }],
+        });
+        if (!validated.accepted) throw new Error(validated.reason);
+        return validated.config;
+      })(),
+    });
+    expect(outcome.status).toBe("planned");
+    if (outcome.status !== "planned") return;
+    expect(outcome.plan.entries.map((entry) => [entry.pageId, entry.icon])).toEqual([
+      ["home", "home"],
+      ["about", null],
+      ["components", "components"],
+    ]);
+    // The header's primary action is a destination without a rail glyph, so it carries none rather than inheriting the header's.
+    expect(outcome.plan.action?.pageId).toBe("home");
+    expect(outcome.plan.action?.icon).toBeNull();
+  });
+
   it("indicates exactly one current entry, and only in the Page actually being served", () => {
     const home = plan(starter, { currentPageId: "home", currentPathname: "/en-001" });
     expect(home.status).toBe("planned");

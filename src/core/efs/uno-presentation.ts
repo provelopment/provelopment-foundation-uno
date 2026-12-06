@@ -18,6 +18,7 @@ import {
   type UnoAnalyticsVerdict,
 } from "../analytics/uno-analytics";
 import { readUnoSiteSeo, type UnoSiteSeo } from "../seo/uno-site-seo";
+import { isUnoNavigationIcon, type UnoNavigationIcon } from "./uno-navigation-icon";
 import {
   readUnoBranding,
   readUnoBusiness,
@@ -104,6 +105,11 @@ export interface UnoPresentationSiteKey {
 export interface UnoPresentationNavigationItem {
   readonly pageId: string;
   readonly labels: Readonly<Record<string, string>>;
+  /**
+   * `UX-02`: the graphical destination this item names, or `null` when the Site named none. It is presentation only — it
+   * changes no destination — and it is drawn from the closed vocabulary in `uno-navigation-icon`, never from the label.
+   */
+  readonly icon: UnoNavigationIcon | null;
 }
 
 /** The navigation presentation of one Site. */
@@ -204,9 +210,16 @@ function readItem(
   budget: { labels: number },
 ): UnoPresentationNavigationItem | UnoPresentationRefusal {
   if (!isRecord(value)) return "presentation:item-invalid";
-  if (!hasExactly(value, ["page", "labels"], ["page"])) return "presentation:item-invalid";
-  const { page, labels } = value;
+  if (!hasExactly(value, ["page", "labels", "icon"], ["page"])) return "presentation:item-invalid";
+  const { page, labels, icon } = value;
   if (typeof page !== "string" || !ID.test(page)) return "presentation:item-invalid";
+  // `UX-02`: the icon is a token from a closed vocabulary, never a path, a URL or a drawing supplied by the file. An unknown
+  // token is a malformed item — silently ignoring it would render a fallback the operator did not ask for and could not see.
+  let declaredIcon: UnoNavigationIcon | null = null;
+  if (icon !== undefined) {
+    if (!isUnoNavigationIcon(icon)) return "presentation:item-invalid";
+    declaredIcon = icon;
+  }
   const overrides: Record<string, string> = {};
   if (labels !== undefined) {
     if (!isRecord(labels)) return "presentation:label-invalid";
@@ -220,7 +233,7 @@ function readItem(
     budget.labels += Object.keys(overrides).length;
     if (budget.labels > UNO_PRESENTATION_LIMITS.labelEntries) return "presentation:label-invalid";
   }
-  return Object.freeze({ pageId: page, labels: Object.freeze(overrides) });
+  return Object.freeze({ pageId: page, labels: Object.freeze(overrides), icon: declaredIcon });
 }
 
 /** Validate the navigation envelope of one Site. `null` (omitted) means: no navigation for this Site. */

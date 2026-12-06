@@ -27,6 +27,7 @@ import type {
   UnoSiteNavigationEntry,
 } from "../application/plan-uno-site-navigation";
 import type { UnoSiteLanguageEntry } from "../application/plan-uno-language-options";
+import type { UnoNavigationIcon } from "../core/efs/uno-navigation-icon";
 import type {
   UnoBusiness,
   UnoLayout,
@@ -168,24 +169,75 @@ export function UnoSiteNavigation({
 }
 
 /**
- * The compact destination marks: the opening graphemes of the labels the planner qualified (`UX-02`).
+ * The compact destination glyphs: one deliberate drawing per declared icon, plus a neutral one (`UX-02`).
  *
- * WHY A MARK AT ALL. A compact rail has to be scannable without its labels, and the only honest source of a mark is the label the Site actually authored for
- * this destination in this locale. Deriving one from a Page id, a route, a page type or a domain would be the product inventing an identity nobody authored,
- * so there is no icon set, no inferred glyph and no remote artwork.
+ * WHY A DRAWING AT ALL. The rail is the only navigation a reader has below the small band, so a compact destination has to be
+ * recognisable without its label. The product therefore draws the glyphs itself — a closed set of static, stroke-only paths —
+ * and a Site names one of them per destination. There is no icon library, no remote icon service, no name guessed from a Page
+ * id, a route or a label, and no abbreviation: an abbreviation is a name the Site did not author.
  *
- * WHY THEY ARE COMPUTED TOGETHER. Two destinations may open with the same letters — "Home" and "How we work" — and two identical marks would make the compact
- * rail indistinguishable exactly where it is the only navigation a reader has. The width therefore grows until every mark in this list differs or the labels
- * themselves do, so distinctness is a property of the set rather than a hope about the labels.
+ * WHY THEY ARE ALL THE SAME KIND OF THING. Every glyph is 24-unit geometry drawn in `currentColor`, so it inherits the link's
+ * own colour in both colour schemes and in both rail states, and it is decorative — the link's `aria-label` is the authored
+ * name, so nothing here is ever announced as an acronym.
+ *
+ * THE NEUTRAL FALLBACK. A Site that names no icon still gets a destination a reader can see: a ring with a centred dot. It is
+ * a graphical mark on purpose — falling back to letters would put the invented abbreviation back into the compact rail.
  */
-export function marksOf(labels: readonly string[]): readonly string[] {
-  const graphemes = labels.map((label) => Array.from(label.trim()));
-  for (let width = 2; width <= 6; width += 1) {
-    const marks = graphemes.map((chars) => chars.slice(0, width).join("").toLocaleUpperCase());
-    if (new Set(marks).size === marks.length) return marks;
-  }
-  // Six graphemes did not separate them, which means two labels share that prefix; the whole label is then the only honest mark.
-  return labels.map((label) => label.trim().toLocaleUpperCase());
+const NEUTRAL_GLYPH = (
+  <>
+    <circle cx="12" cy="12" r="4.6" />
+    <circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none" />
+  </>
+);
+
+const NAVIGATION_GLYPHS: Readonly<Record<UnoNavigationIcon, ReactNode>> = Object.freeze({
+  home: <path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z" />,
+  about: (
+    <>
+      <circle cx="12" cy="8" r="3.2" />
+      <path d="M5.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" />
+    </>
+  ),
+  components: (
+    <>
+      <rect height="6.5" rx="1.2" width="6.5" x="4" y="4" />
+      <rect height="6.5" rx="1.2" width="6.5" x="13.5" y="4" />
+      <rect height="6.5" rx="1.2" width="6.5" x="4" y="13.5" />
+      <rect height="6.5" rx="1.2" width="6.5" x="13.5" y="13.5" />
+    </>
+  ),
+  contact: (
+    <>
+      <rect height="13" rx="1.6" width="17" x="3.5" y="5.5" />
+      <path d="m4.8 7.2 7.2 5.6 7.2-5.6" />
+    </>
+  ),
+  documents: (
+    <>
+      <path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-11A.5.5 0 0 1 6 20V4a.5.5 0 0 1 .5-.5z" />
+      <path d="M14 3.5V8h4" />
+      <path d="M9 12.5h6M9 16h6" />
+    </>
+  ),
+});
+
+/** One destination glyph, or the neutral fallback when the Site named none. Decorative by construction. */
+export function UnoNavigationGlyph({ name }: { readonly name: UnoNavigationIcon | null }) {
+  return (
+    <svg
+      aria-hidden="true"
+      className="uno-nav__icon"
+      fill="none"
+      focusable="false"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={1.7}
+      viewBox="0 0 24 24"
+    >
+      {name === null ? NEUTRAL_GLYPH : NAVIGATION_GLYPHS[name]}
+    </svg>
+  );
 }
 
 /**
@@ -216,58 +268,70 @@ export function UnoSiteRail({
   readonly state: "compact" | "expanded";
 }) {
   const current = entries.find((entry) => entry.current) ?? entries[0];
-  const marks = marksOf(entries.map((entry) => entry.label));
-  const currentMark = current === undefined ? "" : (marks[entries.indexOf(current)] ?? "");
+  const currentIcon = current === undefined ? null : current.icon;
   return (
     <nav aria-label={ariaLabel ?? copy["nav.primary"]} className="uno-rail" data-state={state}>
-      {/* Below the small band: a transient labelled panel. Native disclosure, so it is operable by keyboard, announces its own expanded state, and closes
-          when the document it belongs to is replaced — no storage, no script, no reopening from a route. */}
-      <details className="uno-rail__disclosure">
-        <summary className="uno-rail__summary">
-          <span aria-hidden="true" className="uno-rail__summary-mark">
-            {currentMark}
-          </span>
-          <span className="uno-rail__summary-text">{copy["nav.rail.label"]}</span>
-        </summary>
-        <ul className="uno-rail__panel">
-          {entries.map((entry, index) => (
+      {/* `S2`: the rail is one continuous surface for the whole Page — header to footer — and this inner region is the part that stays in
+          reach while it is scrolled. The surface and the reachable region are separate elements because a full-height surface cannot also
+          be sticky; the stylesheet owns both facts. */}
+      <div className="uno-rail__inner">
+        {/* Below the small band: a transient labelled panel. Native disclosure, so it is operable by keyboard, announces its own expanded state, and closes
+            when the document it belongs to is replaced — no storage, no script, no reopening from a route. */}
+        <details className="uno-rail__disclosure">
+          <summary className="uno-rail__summary">
+            <span aria-hidden="true" className="uno-rail__summary-mark">
+              <UnoNavigationGlyph name={currentIcon} />
+            </span>
+            <span className="uno-rail__summary-text">{copy["nav.rail.label"]}</span>
+          </summary>
+          <ul className="uno-rail__panel">
+            {entries.map((entry) => (
+              <li key={entry.pageId}>
+                {/* The same destinations as the rail below it: one resolved list, presented twice, and only ever one of them focusable.
+                    `S1`: the panel is an *expanded* presentation, so it shows the icon AND the full authored label. */}
+                <a aria-current={entry.current ? "page" : undefined} aria-label={entry.label} href={entry.href}>
+                  <span aria-hidden="true" className="uno-nav__mark">
+                    <UnoNavigationGlyph name={entry.icon} />
+                  </span>
+                  <span className="uno-rail__panel-label">{entry.label}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </details>
+        {/* The rail itself. The label is always in the document: compact hides it visually, never from assistive technology. */}
+        <ul className="uno-rail__list" id="uno-rail-list">
+          {entries.map((entry) => (
             <li key={entry.pageId}>
-              {/* The same destinations as the rail below it: one resolved list, presented twice, and only ever one of them focusable. */}
+              {/* `S1`: compact shows the declared glyph only, expanded shows the same glyph beside the full authored label. The authored
+                  label is the accessible name in both states, so nothing is ever announced as an abbreviation. */}
               <a aria-current={entry.current ? "page" : undefined} aria-label={entry.label} href={entry.href}>
                 <span aria-hidden="true" className="uno-nav__mark">
-                  {marks[index] ?? ""}
+                  <UnoNavigationGlyph name={entry.icon} />
                 </span>
-                <span className="uno-rail__panel-label">{entry.label}</span>
+                <span className="uno-nav__label">{entry.label}</span>
               </a>
             </li>
           ))}
         </ul>
-      </details>
-      {/* The rail itself. The label is always in the document: compact hides it visually, never from assistive technology. */}
-      <ul className="uno-rail__list" id="uno-rail-list">
-        {entries.map((entry, index) => (
-          <li key={entry.pageId}>
-            {/* The authored label is the accessible name in both states; the compact rail shows its mark, and the label span is only
-                rendered where there is room for it, so no reader is ever announced an abbreviation. */}
-            <a aria-current={entry.current ? "page" : undefined} aria-label={entry.label} href={entry.href}>
-              <span aria-hidden="true" className="uno-nav__mark">
-                {marks[index] ?? ""}
-              </span>
-              <span className="uno-nav__label">{entry.label}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
-      {railHrefOf === null ? null : (
-        <form action={railHrefOf(state === "expanded" ? "compact" : "expanded")} className="uno-rail__toggle" method="post" rel="nofollow">
-          <button aria-controls="uno-rail-list" aria-expanded={state === "expanded"} className="uno-rail__toggle-button" type="submit">
-            <span aria-hidden="true" className="uno-rail__toggle-glyph">
-              {state === "expanded" ? "«" : "»"}
-            </span>
-            <span className="uno-rail__toggle-text">{copy["nav.rail.label"]}</span>
-          </button>
-        </form>
-      )}
+        {railHrefOf === null ? null : (
+          <form action={railHrefOf(state === "expanded" ? "compact" : "expanded")} className="uno-rail__toggle" method="post" rel="nofollow">
+            <button aria-controls="uno-rail-list" aria-expanded={state === "expanded"} className="uno-rail__toggle-button" type="submit">
+              {/* `S1`: a drawn chevron rather than a text guillemet, so the closed rail carries no visible text at all. */}
+              <svg aria-hidden="true" className="uno-rail__toggle-glyph" fill="none" focusable="false" viewBox="0 0 24 24">
+                <path
+                  d={state === "expanded" ? "M15 5.5 8.5 12l6.5 6.5" : "M9 5.5 15.5 12 9 18.5"}
+                  stroke="currentColor"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={1.8}
+                />
+              </svg>
+              <span className="uno-rail__toggle-text">{copy["nav.rail.label"]}</span>
+            </button>
+          </form>
+        )}
+      </div>
     </nav>
   );
 }

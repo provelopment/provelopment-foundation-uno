@@ -422,12 +422,15 @@ main,
   --uno-rail-expanded: 13.75rem;
 }
 
+/* `S2`: the body row owns the rail's height. Stretching it is what lets the rail's painted surface run from the header all the way to the
+   footer on a long Page, and what gives it the window's own height on a short one (`flex: 1` in the frame column). */
 .uno-frame__body {
   display: grid;
   /* The rail's column is `auto`, so a rail that is not displayed contributes nothing and the Page keeps the full width. */
   grid-template-columns: auto minmax(0, 1fr);
   gap: 0 2.5rem;
-  align-items: start;
+  align-items: stretch;
+  flex: 1 1 auto;
   inline-size: 100%;
 }
 
@@ -436,13 +439,21 @@ main,
   inline-size: var(--uno-rail-expanded);
 }
 
-/* The mark is the compact label. It is decorative — the authored name is in the same link — so it is hidden from assistive
-   technology and shown only where the label itself is not displayed. */
+/* `S1`: the mark is a drawn destination, and it is shown in BOTH rail states — the compact rail shows it alone, the expanded rail shows it
+   beside the authored label. It is decorative — the link's own `aria-label` is the name — so it is never announced and never abbreviated. */
 .uno-nav__mark {
-  display: none;
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  display: inline-flex;
+  flex: none;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  color: inherit;
+}
+
+.uno-nav__mark > .uno-nav__icon,
+.uno-rail__summary-mark > .uno-nav__icon {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
 }
 
 .uno-nav__label {
@@ -451,24 +462,41 @@ main,
 
 /* --- The rail (`UX-01`, `UX-02`, `UX-04`) ------------------------------------- */
 
+/* `S2`: the rail is one continuous surface. The `<nav>` paints the full column height and carries the border from the header's edge to
+   the footer's; the inner region is the part that stays in reach, so a reader halfway down a long Page still has the destinations. */
 .uno-rail {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  inline-size: var(--uno-rail-compact);
+  min-block-size: 100%;
+  padding: 0;
+  border-inline-end: 1px solid var(--uno-border);
+  background-color: var(--uno-background);
+}
+
+.uno-rail__inner {
+  /* The inset that keeps a destination's own box off the border lives here, on the reachable region, rather than on the painted surface. */
+  position: sticky;
+  inset-block-start: 1rem;
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
-  inline-size: var(--uno-rail-compact);
-  /* An inset so a destination's own box never touches the rail's border: it keeps the visual rhythm and it keeps the
-     border out of the surface a reader's eye — or a contrast measurement — finds beside the label. */
+  min-block-size: 0;
+  max-block-size: calc(100dvh - 2rem);
   padding: 1rem 0.125rem;
-  border-inline-end: 1px solid var(--uno-border);
 }
 
 .uno-rail__list {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   flex-wrap: nowrap;
   align-items: stretch;
   gap: 0.15rem;
   min-inline-size: 0;
+  min-block-size: 0;
   padding: 0;
   list-style: none;
   /* A long list in a short window scrolls the rail, never the Page's own reading flow. */
@@ -535,6 +563,13 @@ main,
 .uno-rail__toggle-button:focus-visible {
   outline: var(--uno-focus-ring-width, 3px) solid var(--uno-focus);
   outline-offset: 2px;
+}
+
+/* `S1`: the disclosure's own direction is a drawn chevron, so the closed rail carries no visible text — only its drawings. */
+.uno-rail__toggle-glyph {
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
 }
 
 /* The persisted disclosure's own name stays available to assistive technology in both states. */
@@ -654,10 +689,18 @@ main,
     inset-inline-start: 0;
     z-index: 15;
     inline-size: var(--uno-rail-compact);
-    padding-block: 0.5rem;
+    min-block-size: 0;
+    padding: 0;
     background-color: var(--uno-background);
     overflow-block: auto;
     overscroll-behavior: contain;
+  }
+
+  /* The strip is fixed for the whole window height, so its inner region is ordinary flow: nothing inside it needs to stick. */
+  .uno-rail__inner {
+    position: static;
+    max-block-size: none;
+    padding-block: 0.5rem;
   }
 
   /* The strip is beside the Page: the whole document keeps its space, so no header, control or footer link hides underneath it. */
@@ -676,15 +719,17 @@ main,
     padding-inline: 0;
   }
 
-  /* A compact destination still announces the label the Site authored: the mark is decorative, the label is the name. */
-  .uno-rail .uno-nav__mark {
-    display: inline;
-  }
-
-  /* Compact: the mark carries the destination and the label is not rendered at all — the link's own `aria-label` is the authored
-     name, so nothing is announced as an abbreviation and no clipped text is left to be measured. */
+  /* `S1`: the compact strip shows the drawn destination and no label at all — the link's own `aria-label` is the authored name, so
+     nothing is announced as an abbreviation and no clipped text is left to be measured. */
   .uno-rail .uno-nav__label {
     display: none;
+  }
+
+  .uno-rail__summary-mark {
+    display: inline-flex;
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    color: inherit;
   }
 
   .uno-rail__summary {
@@ -821,9 +866,18 @@ main,
 }
 
 @media (min-width: 48rem) {
+  /* `S2`: at and above the band the rail's **surface** is in flow — it is the full height of the Page between the header and the footer —
+     and the **inner region** is what stays in reach while that surface scrolls past. A sticky full-height surface could not move at all, so
+     the two roles are separate elements, and the reader still keeps the destinations at any scroll position. */
   .uno-rail {
+    position: relative;
+    inset-block-start: auto;
+  }
+
+  .uno-rail__inner {
     position: sticky;
     inset-block-start: 1rem;
+    max-block-size: calc(100dvh - 2rem);
   }
 
   /* `UX-06`: the `bar` composition is persistent at every width — the row here, the bottom bar below the small band — so a reader halfway down a Page keeps
@@ -845,12 +899,9 @@ main,
   }
 }
 
-/* Compact at and above the band: the mark carries the destination and the label moves into the accessible name. */
+/* Compact at and above the band: the drawn mark carries the destination and the label moves into the accessible name. The mark itself is
+   shown by its own base rule, in both states — `S1` requires the same icon compact and expanded. */
 @media (min-width: 48rem) {
-  .uno-rail[data-state="compact"] .uno-nav__mark {
-    display: inline;
-  }
-
   .uno-rail[data-state="compact"] .uno-nav__label {
     display: none;
   }
@@ -1014,6 +1065,12 @@ html[data-layout="wide"] main.uno-narrow {
   margin-block-start: 3rem;
   border-top: 1px solid var(--uno-border);
   background-color: var(--uno-surface);
+}
+
+/* `S2`: with the rail composition the body row and the footer are contiguous, so the rail's surface and its border run from the header to the
+   footer without a break. Nothing crowds: the reading column keeps its own block padding, and the footer keeps its internal one. */
+.uno-frame[data-nav="sidebar"] > .uno-footer {
+  margin-block-start: 0;
 }
 
 .uno-footer__row {

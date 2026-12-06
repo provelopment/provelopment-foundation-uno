@@ -83,13 +83,14 @@ const REQUIRED_TOKENS = Object.freeze([
   '--uno-border: #27313f;',
 ]);
 
-/** The approved official-source derivative. */
+/** The Owner-supplied emblem, exactly as delivered (`UNO_v1_25pct_fade.svg`). */
 const LOGO = Object.freeze({
-  bytes: 8247,
-  sha256: 'bd804ce683824ad85852615b0e0a700badb80cf2cdff38dd642d9f1947d57d9c',
-  viewBox: '0 0 2048 2048',
-  network: '#1f6f6b',
+  bytes: 8189,
+  sha256: '968da2e5d9124f1b4a3dec7a2db1181676efab3ab7eec48a986005c682c46a4d',
+  viewBox: '0 0 2048.000 2048.000',
+  network: '#C5161D',
   numeral: '#000000',
+  opacity: 'opacity="0.75"',
   supersededColours: Object.freeze(['#101620', '#36454f']),
 });
 
@@ -136,10 +137,11 @@ export function auditBrandCopy(fixture) {
   if (!fixture.page.includes('unoptimized')) problems.push('brand:optimizer');
 
   const logo = fixture.logo;
-  if (!/^<svg[\s>]/.test(logo) || !logo.trimEnd().endsWith('</svg>')) problems.push('brand:svg-invalid');
+  if (!/^(?:<\?xml[^>]*\?>\s*)?<svg[\s>]/u.test(logo) || !logo.trimEnd().endsWith('</svg>')) problems.push('brand:svg-invalid');
   if (!logo.includes(`viewBox="${LOGO.viewBox}"`)) problems.push('brand:svg-viewbox');
   if (!logo.includes(LOGO.network)) problems.push('brand:svg-network');
   if (!logo.includes(LOGO.numeral)) problems.push('brand:svg-numeral');
+  if (!logo.includes(LOGO.opacity)) problems.push('brand:svg-opacity');
   for (const colour of LOGO.supersededColours) {
     if (logo.includes(colour)) problems.push('brand:svg-superseded');
   }
@@ -245,13 +247,14 @@ test('no retired internal claim survives in the visible page copy', () => {
   for (const phrase of RETIRED) assert.equal(page.includes(phrase), false, phrase);
 });
 
-test('the vector is the official network with the enlarged black numeral', () => {
+test('the vector is the Owner-supplied emblem with the enlarged black numeral', () => {
   const logo = read('public/uno-logo.svg');
-  assert.equal(logo.startsWith('<svg'), true);
+  assert.equal(/^(?:<\?xml[^>]*\?>\s*)?<svg[\s>]/u.test(logo), true);
   assert.equal(logo.trimEnd().endsWith('</svg>'), true);
   assert.equal(logo.includes(`viewBox="${LOGO.viewBox}"`), true);
-  assert.equal(logo.includes(LOGO.network), true, 'green network');
+  assert.equal(logo.includes(LOGO.network), true, 'original emblem network');
   assert.equal(logo.includes('fill="#000000"'), true, 'true black numeral');
+  assert.equal(logo.includes(LOGO.opacity), true, 'the supplied 75% emblem opacity');
   for (const colour of LOGO.supersededColours) {
     assert.equal(logo.includes(colour), false, `no superseded colour ${colour}`);
   }
@@ -318,7 +321,7 @@ test('negative fixture: an official-vector digest drift is refused', () => {
 });
 
 test('negative fixture: the superseded concept canvas is refused', () => {
-  const fixture = withAssets((text) => text.replaceAll('0 0 2048 2048', '0 0 128 128'));
+  const fixture = withAssets((text) => text.replaceAll('0 0 2048.000 2048.000', '0 0 128 128'));
   const problems = auditBrandCopy(fixture);
   assert.equal(problems.includes('brand:svg-viewbox'), true);
 });
@@ -379,18 +382,22 @@ test('the approved numeral is true black, not the withdrawn charcoal', () => {
   const logo = read('public/uno-logo.svg');
   assert.equal(logo.includes('fill="#000000"'), true);
   assert.equal(logo.includes('#36454f'), false);
-  assert.equal(logo.includes('Enlarged black 1'), true);
+  assert.equal(logo.includes('Provelopment UNO emblem'), true);
   assert.equal(logo.includes('charcoal'), false);
 });
 
+test('negative fixture: an emblem that lost its supplied opacity is refused', () => {
+  const fixture = withAssets((text) => text.replace('opacity="0.75"', 'opacity="1"'));
+  assert.equal(auditBrandCopy(fixture).includes('brand:svg-opacity'), true);
+});
+
 test('negative fixture: the withdrawn charcoal asset is refused by digest and colour', () => {
-  const fixture = withAssets((text) =>
-    text.replaceAll('#000000', '#36454f').replace('Enlarged black 1', 'Enlarged charcoal 1'),
-  );
+  const fixture = withAssets((text) => text.replaceAll('#000000', '#36454f'));
   const problems = auditBrandCopy(fixture);
   assert.equal(problems.includes('brand:svg-superseded'), true);
   assert.equal(problems.includes('brand:svg-digest'), true);
-  assert.equal(problems.includes('brand:svg-bytes'), true, 'the withdrawn asset was three bytes longer');
+  // The two colours are the same length, so this fault is caught by the digest and the palette rather than by the byte count.
+  assert.equal(problems.includes('brand:svg-bytes'), false, 'a same-length recolour keeps the byte count');
 });
 
 test('negative fixture: a near-black numeral is refused', () => {

@@ -85,8 +85,8 @@ const OBSOLETE_PHRASES = Object.freeze([
 const RETIRED_DISCLOSURE = "English demonstration — full authored Site publication is not yet enabled.";
 const LOGO_SRC = "/uno-logo.svg";
 const ICON_SRC = "/icon.svg";
-const LOGO_BYTES = 8247;
-const LOGO_SHA256 = "bd804ce683824ad85852615b0e0a700badb80cf2cdff38dd642d9f1947d57d9c";
+const LOGO_BYTES = 8189;
+const LOGO_SHA256 = "968da2e5d9124f1b4a3dec7a2db1181676efab3ab7eec48a986005c682c46a4d";
 
 /**
  * Canonical LF form. The committed vector is stored with LF and the pinned digest covers those
@@ -455,13 +455,17 @@ async function main() {
       (logo.body.match(/fill="#000000"/g) ?? []).length + " black fills",
     );
     check(
-      "the served network keeps exactly one approved green fill",
-      (logo.body.match(/fill="#1f6f6b"/g) ?? []).length === 1,
-      (logo.body.match(/fill="#1f6f6b"/g) ?? []).length + " green fills",
+      "the served network keeps exactly one original emblem fill",
+      (logo.body.match(/fill="#C5161D"/g) ?? []).length === 1,
+      (logo.body.match(/fill="#C5161D"/g) ?? []).length + " emblem fills",
     );
     check(
       "the served mark keeps the approved palette",
-      logo.body.includes("#1f6f6b") && logo.body.includes('fill="#000000"'),
+      logo.body.includes("#C5161D") && logo.body.includes('fill="#000000"'),
+    );
+    check(
+      "the served emblem keeps its Owner-supplied 75% opacity",
+      logo.body.includes('opacity="0.75"'),
     );
     check(
       "the served mark is the approved official-source vector by digest",
@@ -474,7 +478,7 @@ async function main() {
     );
     check(
       "the served mark uses the large official canvas",
-      /viewBox="0 0 2048 2048"/.test(logo.body),
+      /viewBox="0 0 2048\.000 2048\.000"/.test(logo.body),
     );
     check(
       "the served mark keeps the official network geometry",

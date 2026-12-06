@@ -23,6 +23,7 @@ import {
   type UnoPresentationConfig,
   type UnoPresentationSiteKey,
 } from "../core/efs/uno-presentation";
+import type { UnoNavigationIcon } from "../core/efs/uno-navigation-icon";
 import type {
   UnoBranding,
   UnoBusiness,
@@ -57,6 +58,11 @@ export interface UnoSiteNavigationEntry {
   readonly href: string;
   readonly label: string;
   readonly current: boolean;
+  /**
+   * `UX-02`: the graphical destination the Site declared for this entry, or `null` when it declared none. It is copied from the
+   * validated presentation and never derived from the label, the Page id or the route.
+   */
+  readonly icon: UnoNavigationIcon | null;
 }
 
 /** The optional Site branding the header may display. `href` is present only when the home Page is itself eligible. */
@@ -160,6 +166,7 @@ export function planUnoSiteNavigation(input: UnoSiteNavigationInput): UnoSiteNav
       href: page.identity.pathname,
       label,
       current: page.identity.pageId === input.currentPageId && page.identity.pathname === input.currentPathname,
+      icon: item.icon,
     }));
   }
   if (entries.length === 0) return { status: "absent", reason: "navigation:no-eligible-entry" };
@@ -175,6 +182,8 @@ export function planUnoSiteNavigation(input: UnoSiteNavigationInput): UnoSiteNav
       href: page.identity.pathname,
       label,
       current: page.identity.pageId === input.currentPageId && page.identity.pathname === input.currentPathname,
+      // `UX-02`: a footer link and the header's primary action are not rail destinations, so neither carries a declared icon.
+      icon: null,
     });
   };
 

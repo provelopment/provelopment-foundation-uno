@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2048 2048" role="img" aria-labelledby="uno-mark-title">
-  <title id="uno-mark-title">Foundation Uno emblem</title>
-  <!-- Exact original Provelopment node-network paths from Owner-supplied emblem.svg; only original red fill was changed to Uno green. -->
-  <g transform="translate(0.000 0.000) scale(1.000000000)"><g transform="translate(0.000000,2048.000000) scale(0.100000,-0.100000)"
-fill="#1f6f6b" stroke="none">
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2048.000 2048.000" width="2048.000" height="2048.000" role="img" aria-labelledby="title">
+<title id="title">Provelopment UNO emblem — v1 25pct fade</title>
+<g id="provelopment-original-emblem" opacity="0.75" transform="translate(0.000 0.000) scale(1.000000000)"><g transform="translate(0.000000,2048.000000) scale(0.100000,-0.100000)"
+fill="#C5161D" stroke="none">
 <path d="M9792 18850 c-291 -24 -533 -115 -587 -221 -35 -66 -7 -137 73 -187
 54 -35 112 -56 232 -84 110 -25 434 -36 577 -19 325 40 533 141 533 261 0 121
 -211 221 -525 250 -121 11 -164 11 -303 0z"/>
@@ -108,6 +108,5 @@ l-167 250 27 23 c15 13 53 46 84 73 80 70 181 200 228 294 54 110 80 210 87
 722 -59 97 25 265 103 349 163 223 159 367 370 437 643 28 107 33 334 10 448
 -71 360 -323 672 -642 795 -170 65 -400 87 -580 54z"/>
 </g></g>
-  <!-- Enlarged black 1, vector-drawn in the silhouette style selected by the Owner. Transparent surrounding canvas. -->
-  <path d="M 1080 440 H 1236 V 1440 H 1400 V 1600 H 754 V 1440 H 972 V 792 L 718 844 V 705 Z" fill="#000000"/>
+<path id="uno-one" fill="#000000" d="M 730 265 L 654 265 L 436 395 L 436 502 L 587 435 L 587 870 L 473 872 L 473 971 L 823 970 L 823 872 L 730 871 Z" transform="scale(1.6331738437)"/>
 </svg>

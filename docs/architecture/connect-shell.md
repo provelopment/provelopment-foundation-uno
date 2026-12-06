@@ -16,7 +16,7 @@ the facts are `src/config/uno-shell-facts.ts` and `src/config/uno-public-locatio
 | `layout` | `narrow`, `wide` | The *content width*. Independent of the navigation. |
 | `theme` | `light`, `dark`, `auto` | The default colour scheme; `auto` follows the visitor's own preference. |
 | `primaryAction` | one Page id | A destination placed in the header, independent of the navigation. |
-| `navigation` | ordered Page ids, optional `ariaLabel` | What the bar or rail lists. |
+| `navigation` | ordered Page ids, an optional `icon` per item and optional `ariaLabel` | What the bar or rail lists. |
 | `footer` | `navigation`, `legal`, `contact` sets | Named footer regions, each from the dictionary unless authored. |
 | `branding` | `header`, `footer`, `icon` (zone `brand`) | Artwork inside `public/brand/` only. All three slots are composed. |
 | `business` | classification, timeZone, hours, exceptional, social | Facts the owner states. Never inferred. |
@@ -38,7 +38,8 @@ section wins** and the disagreement is named.
 | Three preference addresses. | **Five**: the three below, plus `POST /uno-rail/<compact\|expanded>/<path>` and `POST /uno-nav/<bar\|sidebar>/<path>`. Each is `POST`-only (`GET` → `405`, `Allow: POST`), deliberate-intent gated, answered `303` with a **relative** `Location` and `no-store`. |
 | The layout "states the two attribute preferences on `<html>`". | The scheme and the width are still attributes on `<html>`. The **composition and the rail state are not attributes**: they change *what is rendered*, so they are resolved by the shell (`src/app/(site)/[...segments]/site-shell.tsx`) as it composes the document. The Page still reads no cookie — `tests/architecture/u01-boundaries.test.mjs` holds unchanged. |
 | Nothing about enablement. | Both new addresses are **gated on the Site's own declaration**: a composition is recorded only where the Site enabled the chooser (`unoCompositionChoiceOffered`), and a rail state only where a rail can appear at all (`unoRailChoiceOffered`). A Site that offered neither is refused, so no dormant preference is left to apply later on a visitor's behalf. |
-| Nothing about the compact mark. | The strip's marks are the **opening graphemes of the authored labels, computed across the whole list** and lengthened until every destination differs (`marksOf`). No icon set is introduced; the full authored label stays the accessible name. |
+| Nothing about the compact mark. | **Superseded by `S1`.** The strip no longer abbreviates a label. A navigation item may name **one icon from a closed vocabulary** (`home`, `about`, `components`, `contact`, `documents` in `src/core/efs/uno-navigation-icon.ts`); the product draws that glyph itself in `currentColor`, and an item that names none gets a neutral ring-and-dot fallback rather than letters. The same drawing appears in the compact strip, the expanded rail and the transient panel; the authored label stays the accessible name in every state, and an unknown token refuses the presentation (`presentation:item-invalid`) instead of being ignored. |
+| Nothing about the surface's height. | **`S2`:** the rail is one painted surface with its own background and inline border, running from the header's lower edge to the footer's upper edge at every in-flow width, and the window's full height as the fixed strip below the band. The surface and the reachable region are separate elements: the `<nav>` paints and the inner `.uno-rail__inner` is `sticky` above the band (so the destinations stay in reach at any scroll position) and ordinary flow inside the fixed strip. With the `sidebar` composition the body row and the footer are contiguous — the footer's block start margin is removed — so the border is not interrupted. |
 
 Two properties are worth stating because they are the ones a reader of the old text would get wrong:
 
@@ -48,7 +49,7 @@ Two properties are worth stating because they are the ones a reader of the old t
 - **Composition is an architecture, rail state is a comfort.** Choosing `bar` or `sidebar` moves where the landmark sits; it never changes what it contains,
   because both compositions render the same planned list. Which composition is in force can be the visitor's only where the Site offered the choice.
 
-The measured behaviour of both is held by `scripts/verify-ux-responsive.mjs` (92 cells, including the two compositions at eighteen widths, four enlargements kept apart by mechanism, and the long-label, duplicate-label and panel-open stress cases) and by `tests/unit/uno-rail-contract.test.tsx`.
+The measured behaviour of both is held by `scripts/verify-ux-responsive.mjs` (123 cells: the two compositions at sixteen widths, four enlargements kept apart by mechanism, the long-label, duplicate-label and panel-open stress cases, and the `S1`/`S2` rail refinement — both states at 320/390/768/1280 on a long and a short Page, at the top, middle and footer of each, in both colour schemes, with three injected faults judged by the same function the passing rails pass) and by `tests/unit/uno-rail-contract.test.tsx` and `tests/unit/uno-rail-icons.test.tsx`.
 
 The primary action is placed independently: a Site whose navigation already contains that Page
 still gets the action, because the operator asked for it, and the two controls are distinguishable

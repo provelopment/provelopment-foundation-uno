@@ -692,10 +692,17 @@ test('refuses a favicon that is not byte-identical to the header mark', () => {
 });
 
 test('refuses a logo without the approved palette', () => {
-  const snapshot = withAssets((text) => text.replaceAll('#1f6f6b', '#ff0000'));
+  const snapshot = withAssets((text) => text.replaceAll('#C5161D', '#ff0000'));
   const result = analyzeReadiness(snapshot);
   assert.equal(result.accepted, false);
   assert.equal(result.reasons.includes('brand:logo-palette'), true, 'brand:logo-palette');
+});
+
+test('refuses a logo that has lost the supplied 75% emblem opacity', () => {
+  const snapshot = withAssets((text) => text.replaceAll('opacity="0.75"', 'opacity="1"'));
+  const result = analyzeReadiness(snapshot);
+  assert.equal(result.accepted, false);
+  assert.equal(result.reasons.includes('brand:logo-opacity'), true, 'brand:logo-opacity');
 });
 
 test('refuses a page claiming the EFS content runtime is live', () => {
@@ -864,7 +871,7 @@ test('refuses a logo whose digest drifts by a single path coordinate', () => {
 });
 
 test('refuses the superseded concept canvas', () => {
-  const snapshot = withAssets((text) => text.replaceAll('0 0 2048 2048', '0 0 128 128'));
+  const snapshot = withAssets((text) => text.replaceAll('0 0 2048.000 2048.000', '0 0 128 128'));
   const result = analyzeReadiness(snapshot);
   assert.equal(result.accepted, false);
   assert.equal(result.reasons.includes('brand:logo-viewbox'), true, 'brand:logo-viewbox');
@@ -885,11 +892,11 @@ test('refuses the superseded concept numeral colour', () => {
   assert.equal(result.reasons.includes('brand:logo-superseded'), true, 'brand:logo-superseded');
 });
 
-test('accepts the true-black numeral and keeps the official network', () => {
+test('accepts the true-black numeral and keeps the original emblem colour', () => {
   const result = analyzeReadiness(validSnapshot());
   assert.equal(result.accepted, true, JSON.stringify(result.reasons));
   const logo = validSnapshot().logo;
-  assert.equal(logo.includes('#1f6f6b'), true, 'green network retained');
+  assert.equal(logo.includes('#C5161D'), true, 'original emblem network retained');
   assert.equal(logo.includes('fill="#000000"'), true, 'true black numeral');
   assert.equal(logo.includes('#36454f'), false, 'charcoal withdrawn');
 });

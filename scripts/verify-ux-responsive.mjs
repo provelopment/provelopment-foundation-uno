@@ -96,7 +96,7 @@ const OBSERVE = `(() => {
   const rect = (el) => {
     if (el === null) return null;
     const r = el.getBoundingClientRect();
-    return { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height), right: Math.round(r.right), bottom: Math.round(r.bottom) };
+    return { x: Math.round(r.x), y: Math.round(r.y), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height), right: Math.round(r.right), bottom: Math.round(r.bottom) };
   };
   const style = (el) => (el === null ? null : getComputedStyle(el));
   const rail = document.querySelector("nav.uno-rail");
@@ -106,6 +106,10 @@ const OBSERVE = `(() => {
   const toggle = document.querySelector(".uno-rail__toggle-button");
   const panel = document.querySelector(".uno-rail__panel");
   const disclosure = document.querySelector("details.uno-rail__disclosure");
+  const header = document.querySelector(".uno-header");
+  const footer = document.querySelector(".uno-footer");
+  const railInner = document.querySelector(".uno-rail__inner");
+  const body = document.querySelector(".uno-frame__body");
   const primaryNavs = [...document.querySelectorAll('nav[aria-label="Primary"]')].filter((nav) => nav.getClientRects().length > 0);
   const navLinks = primaryNavs.flatMap((nav) =>
     [...nav.querySelectorAll("a[href]")].filter((a) => {
@@ -139,7 +143,14 @@ const OBSERVE = `(() => {
     rail: rect(rail),
     bar: rect(bar),
     panel: rect(panel),
+    header: rect(header),
+    footer: rect(footer),
+    railInner: rect(railInner),
+    body: rect(body),
     railPosition: style(rail) === null ? null : style(rail).position,
+    railInnerPosition: style(railInner) === null ? null : style(railInner).position,
+    railBackground: style(rail) === null ? null : style(rail).backgroundColor,
+    railBorderWidth: style(rail) === null ? null : style(rail).borderInlineEndWidth,
     barPosition: style(bar) === null ? null : style(bar).position,
     panelPosition: style(panel) === null ? null : style(panel).position,
     disclosureOpen: disclosure === null ? null : disclosure.open,
@@ -148,6 +159,28 @@ const OBSERVE = `(() => {
     currentLinks: navLinks.filter((a) => a.getAttribute("aria-current") === "page").length,
     visibleNavLinks: navLinks.length,
     navNames: navLinks.map((a) => a.getAttribute("aria-label") ?? (a.textContent || "").trim()),
+    // S1: what each *rendered* rail destination actually shows — a drawing, a label, or both. Hidden copies (the closed panel above the
+    // band, the suppressed strip while it is open) have no box and are therefore not counted.
+    railDestinations: rail === null ? [] : [...rail.querySelectorAll("a[href]")]
+      .filter((a) => a.getClientRects().length > 0 && getComputedStyle(a).visibility !== "hidden")
+      .map((a) => {
+        const icon = a.querySelector(".uno-nav__icon");
+        const label = a.querySelector(".uno-nav__label, .uno-rail__panel-label");
+        const iconStyle = icon === null ? null : getComputedStyle(icon);
+        const labelStyle = label === null ? null : getComputedStyle(label);
+        return {
+          name: a.getAttribute("aria-label"),
+          icon: icon !== null && icon.getClientRects().length > 0 && iconStyle.display !== "none" && iconStyle.visibility !== "hidden",
+          // The drawing itself, so two destinations with one drawing are visible as exactly that.
+          geometry: icon === null ? null : icon.innerHTML.replace(/\s+/gu, " ").trim(),
+          label: label !== null && label.getClientRects().length > 0 && labelStyle.display !== "none" && labelStyle.visibility !== "hidden",
+          text: (a.textContent || "").trim(),
+        };
+      }),
+    summaryGlyph: (() => {
+      const mark = summary === null ? null : summary.querySelector(".uno-rail__summary-mark .uno-nav__icon");
+      return mark === null ? false : mark.getClientRects().length > 0;
+    })(),
     railVisible: rail !== null && rail.getClientRects().length > 0,
     barVisible: bar !== null && bar.getClientRects().length > 0,
     summaryVisible: summary !== null && summary.getClientRects().length > 0,
@@ -404,6 +437,33 @@ async function observe(page) {
   throw new Error("the page never settled into a readable document");
 }
 
+/**
+ * Judge one rail observation against the two properties `S1` and `S2` state (`S1` drawn destinations, `S2` continuous surface).
+ *
+ * `NOT_FROM_HEADER` / `NOT_TO_FOOTER` name a surface that does not reach both ends of the Page: the rail begins below the header and ends at the
+ * footer, so anything shorter is a navigation that stops while the reading continues. `NOT_REACHABLE` names a region that does not stay in reach —
+ * `sticky` where the surface is in flow, `fixed` where it is the strip. `MISSING_ICON` is a destination with no drawing, `VISIBLE_LABEL` is a
+ * label in a closed compact rail, and `MISSING_LABEL` is an expanded rail that draws its destinations but never names them.
+ */
+function judgeRailSurface(seen, options) {
+  const reasons = [];
+  const narrow = seen.viewport.width < SMALL_BAND;
+  const rail = seen.rail;
+  if (!narrow) {
+    if (rail === null || seen.header === null || rail.top > seen.header.bottom + 1) reasons.push("NOT_FROM_HEADER");
+    if (rail === null || seen.footer === null || rail.bottom < seen.footer.top - 1) reasons.push("NOT_TO_FOOTER");
+    if (seen.railInnerPosition !== "sticky") reasons.push("NOT_REACHABLE");
+  } else if (seen.railPosition !== "fixed") {
+    reasons.push("NOT_REACHABLE");
+  }
+  const destinations = seen.railDestinations ?? [];
+  if (destinations.length === 0 || destinations.some((destination) => destination.icon !== true)) reasons.push("MISSING_ICON");
+  if (destinations.some((destination) => destination.label !== options.labels)) {
+    reasons.push(options.labels ? "MISSING_LABEL" : "VISIBLE_LABEL");
+  }
+  return { ok: reasons.length === 0, reasons };
+}
+
 /** One composed cell: a viewport, a composition and a rail state, measured and photographed. */
 async function measure(context, port, cell) {
   const page = await context.newPage();
@@ -434,10 +494,29 @@ async function measure(context, port, cell) {
   );
   if (cell.mode === "sidebar" && seen.railVisible) {
     const narrow = seen.viewport.width < SMALL_BAND;
+    const expectsLabels = !narrow && cell.rail === "expanded";
+    const surface = judgeRailSurface(seen, { labels: expectsLabels });
     check(
-      `${tag}: the rail is ${narrow ? "a fixed strip beside the Page" : "in flow"}`,
-      narrow ? seen.railPosition === "fixed" : seen.railPosition === "sticky",
+      `${tag}: the rail surface is ${narrow ? "a fixed strip beside the Page" : "in flow while its inner region sticks"}`,
+      narrow ? seen.railPosition === "fixed" : seen.railPosition === "relative" || seen.railPosition === "static",
       String(seen.railPosition),
+    );
+    // `S2`: the surface is continuous — it begins at the header's lower edge and reaches the footer's upper edge — and the region the reader
+    // uses stays in reach (`sticky` in flow, `fixed` as the strip). A rail that stops halfway is a navigation that disappears mid-Page.
+    check(`${tag}: the rail is continuous from the header to the footer`, surface.reasons.every((reason) => !["NOT_FROM_HEADER", "NOT_TO_FOOTER"].includes(reason)), JSON.stringify({ rail: seen.rail, header: seen.header, footer: seen.footer }));
+    check(`${tag}: the rail's inner region is reachable`, surface.reasons.includes("NOT_REACHABLE") === false, String(seen.railInnerPosition));
+    check(`${tag}: the rail is painted, not a transparent gap`, seen.railBackground !== null && seen.railBackground !== "rgba(0, 0, 0, 0)" && (seen.railBorderWidth ?? "0px") !== "0px", `${seen.railBackground} / ${seen.railBorderWidth}`);
+    // `S1`: every rendered destination shows a drawing; the closed rail shows no label, the expanded one shows the label beside it.
+    check(`${tag}: every destination shows a drawing`, surface.reasons.includes("MISSING_ICON") === false, JSON.stringify(seen.railDestinations?.slice(0, 3)));
+    check(
+      `${tag}: the rail shows ${expectsLabels ? "its label beside every drawing" : "no label at all"}`,
+      surface.reasons.every((reason) => reason !== "MISSING_LABEL" && reason !== "VISIBLE_LABEL"),
+      JSON.stringify(seen.railDestinations?.map((destination) => [destination.name, destination.icon, destination.label])),
+    );
+    check(
+      `${tag}: the destinations are distinguishable`,
+      new Set(seen.railDestinations.map((destination) => destination.geometry)).size === seen.railDestinations.length,
+      String(new Set(seen.railDestinations.map((destination) => destination.geometry)).size),
     );
     if (!narrow) {
       check(`${tag}: the persisted toggle is reachable`, seen.toggleVisible === true);
@@ -1171,6 +1250,261 @@ async function main() {
       await page.screenshot({ path: resolve(OUT, `stress-panel-open-${mode}.png`) });
       await stress.close();
     }
+
+    // 10. `S1`/`S2`: the sidebar refinement. A drawn destination in both states, one painted surface from the header to the footer, and a region
+    //     that stays in reach at the top, the middle and the footer of the Page — on either side of the band, on a long Page and a short one, and
+    //     in both colour schemes. Every observation is judged by `judgeRailSurface`, the same function the three injected faults below must fail.
+    for (const [path, kind] of [["/en-001", "long Page"], ["/en-001/about", "short Page"]]) {
+      for (const width of [320, 390, 768, 1280]) {
+        for (const state of ["compact", "expanded"]) {
+          const context = await browser.newContext({ viewport: { width, height: 900 } });
+          await context.addCookies([
+            { name: "uno-nav", value: "sidebar", url: base(port) },
+            { name: "uno-rail", value: state, url: base(port) },
+          ]);
+          const page = await context.newPage();
+          await page.goto(`${base(port)}${path}`, { waitUntil: "load" });
+          const narrow = width < SMALL_BAND;
+          const expectsLabels = !narrow && state === "expanded";
+          const tag = `rail refinement ${kind} ${width}px ${state}`;
+          const atRest = await page.evaluate(OBSERVE);
+          const verdict = judgeRailSurface(atRest, { labels: expectsLabels });
+          check(`${tag}: one surface and drawn destinations`, verdict.ok, JSON.stringify(verdict.reasons));
+          check(
+            `${tag}: the surface begins at the header and reaches the footer`,
+            verdict.reasons.every((reason) => reason !== "NOT_FROM_HEADER" && reason !== "NOT_TO_FOOTER"),
+            JSON.stringify({ rail: atRest.rail, header: atRest.header, footer: atRest.footer }),
+          );
+          check(
+            `${tag}: the destinations are distinguishable drawings`,
+            new Set(atRest.railDestinations.map((destination) => destination.geometry)).size === atRest.railDestinations.length,
+            `${new Set(atRest.railDestinations.map((destination) => destination.geometry)).size}/${atRest.railDestinations.length}`,
+          );
+          if (narrow) {
+            // The strip's own disclosure control carries the current destination's drawing, never a letter.
+            check(`${tag}: the disclosure control shows a drawing`, atRest.summaryGlyph === true);
+            report.lines.push(`  note ${tag}: fixed strip ${atRest.rail?.height}px tall for a ${atRest.viewport.height}px window`);
+          } else {
+            // The surface is in flow, so it must also survive scrolling: the reachable region follows the reader all the way to the footer.
+            for (const [where, fraction] of [["top", 0], ["middle", 0.5], ["footer", 1]]) {
+              await page.evaluate(
+                (ratio) => window.scrollTo(0, Math.round((document.documentElement.scrollHeight - window.innerHeight) * ratio)),
+                fraction,
+              );
+              await page.waitForTimeout(150);
+              const seen = await page.evaluate(OBSERVE);
+              const judged = judgeRailSurface(seen, { labels: expectsLabels });
+              check(`${tag} at the ${where}: the judgements still hold`, judged.ok, JSON.stringify(judged.reasons));
+              check(
+                `${tag} at the ${where}: the reachable region is on screen`,
+                (seen.railInner?.top ?? -1) >= -1 && (seen.railInner?.bottom ?? Number.MAX_SAFE_INTEGER) <= seen.viewport.height + 1,
+                JSON.stringify({ inner: seen.railInner, viewport: seen.viewport }),
+              );
+              // The painted surface still meets the footer: it is the Page's height, not the window's.
+              check(
+                `${tag} at the ${where}: the surface still meets the footer`,
+                (seen.rail?.bottom ?? 0) >= (seen.footer?.top ?? Number.MAX_SAFE_INTEGER) - 1,
+                JSON.stringify({ rail: seen.rail, footer: seen.footer }),
+              );
+            }
+            const shortPage = await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 2);
+            if (shortPage) {
+              await page.evaluate(() => window.scrollTo(0, 0));
+              await page.waitForTimeout(120);
+              const seen = await page.evaluate(OBSERVE);
+              // A Page shorter than the window is still a whole window: the frame keeps its minimum height, the footer closes it, and the
+              // rail's surface therefore runs to the footer rather than stopping in the middle of empty space.
+              check(
+                `${tag}: on a short Page the frame still fills the window and the surface meets its footer`,
+                (seen.footer?.bottom ?? 0) >= seen.viewport.height - 1 && (seen.rail?.bottom ?? 0) >= (seen.footer?.top ?? Number.MAX_SAFE_INTEGER) - 1,
+                JSON.stringify({ rail: seen.rail, footer: seen.footer, viewport: seen.viewport }),
+              );
+            }
+          }
+          await page.evaluate(() => window.scrollTo(0, 0));
+          await page.screenshot({
+            path: resolve(OUT, `rail-refinement-${kind.replace(/\s/gu, "-")}-${width}-${state}.png`),
+          });
+          report.cells.push({ tag, ...atRest, verdict: verdict.reasons });
+          await context.close();
+        }
+      }
+    }
+
+
+    // Both colour schemes: the surface paints its own background and the drawings inherit a real colour, so neither presentation depends on a
+    // light Page behind it.
+    for (const scheme of ["light", "dark"]) {
+      const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: scheme });
+      await context.addCookies([{ name: "uno-nav", value: "sidebar", url: base(port) }]);
+      const page = await context.newPage();
+      await page.goto(`${base(port)}/en-001`, { waitUntil: "load" });
+      const paint = await page.evaluate(() => {
+        const rail = document.querySelector("nav.uno-rail");
+        const icon = document.querySelector(".uno-rail__list .uno-nav__icon");
+        if (rail === null || icon === null) return null;
+        const railStyle = getComputedStyle(rail);
+        const iconStyle = getComputedStyle(icon);
+        const box = icon.getBoundingClientRect();
+        return {
+          background: railStyle.backgroundColor,
+          border: railStyle.borderInlineEndColor,
+          stroke: iconStyle.stroke,
+          width: Math.round(box.width),
+          height: Math.round(box.height),
+        };
+      });
+      check(
+        `rail ${scheme}: the surface paints its own background and border`,
+        paint !== null && paint.background !== "rgba(0, 0, 0, 0)" && paint.border !== "rgba(0, 0, 0, 0)",
+        JSON.stringify(paint),
+      );
+      check(
+        `rail ${scheme}: the drawings have a real colour and a real size`,
+        paint !== null && paint.stroke !== "none" && paint.stroke !== "rgba(0, 0, 0, 0)" && paint.width >= 12 && paint.height >= 12,
+        JSON.stringify(paint),
+      );
+      await page.screenshot({ path: resolve(OUT, `rail-scheme-${scheme}.png`) });
+      report.cells.push({ tag: `rail scheme ${scheme}`, paint });
+      await context.close();
+    }
+
+    // The remaining `S2` conditions, each measured rather than asserted from a class name: enlarged text, a short viewport, a resize across the
+    // band, and a navigation longer than the rail. Each is judged by the same `judgeRailSurface`.
+    {
+      const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+      await context.addCookies([
+        { name: "uno-nav", value: "sidebar", url: base(port) },
+        { name: "uno-rail", value: "expanded", url: base(port) },
+      ]);
+      const page = await context.newPage();
+      await page.goto(`${base(port)}/en-001`, { waitUntil: "load" });
+
+      // 200% root text: the drawings scale with the rail, the surface still spans the Page, and nothing scrolls sideways.
+      await page.addStyleTag({ content: "html { font-size: 32px !important; }" });
+      await page.waitForTimeout(150);
+      const enlarged = await page.evaluate(OBSERVE);
+      const enlargedVerdict = judgeRailSurface(enlarged, { labels: true });
+      check("rail enlarged text: the surface and its drawn, labelled destinations hold", enlargedVerdict.ok, JSON.stringify(enlargedVerdict.reasons));
+      check("rail enlarged text: the drawings keep their size", enlarged.railDestinations.every((destination) => destination.icon === true));
+      check("rail enlarged text: no sideways scrolling", enlarged.overflow <= 1, `${enlarged.overflow}px`);
+
+      // A short viewport: the reachable region is bounded by the window, not by the Page, and the surface still meets the footer.
+      await page.setViewportSize({ width: 1280, height: 520 });
+      await page.evaluate(() => document.documentElement.style.fontSize = "");
+      await page.waitForTimeout(150);
+      const shortViewport = await page.evaluate(OBSERVE);
+      const shortVerdict = judgeRailSurface(shortViewport, { labels: true });
+      check("rail short viewport: the surface and destinations hold at 1280x520", shortVerdict.ok, JSON.stringify(shortVerdict.reasons));
+      check(
+        "rail short viewport: the reachable region fits the window",
+        (shortViewport.railInner?.height ?? 0) <= shortViewport.viewport.height,
+        JSON.stringify({ inner: shortViewport.railInner, viewport: shortViewport.viewport }),
+      );
+
+      // A resize across the band and back: one rail, the same destinations, the surface continuous on both sides.
+      await page.setViewportSize({ width: 390, height: 900 });
+      await page.waitForTimeout(150);
+      const atStrip = await page.evaluate(OBSERVE);
+      check("rail resize: the strip is fixed and drawn at 390px", atStrip.railPosition === "fixed" && atStrip.railDestinations.every((destination) => destination.icon === true), String(atStrip.railPosition));
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.waitForTimeout(150);
+      const backInFlow = await page.evaluate(OBSERVE);
+      const backVerdict = judgeRailSurface(backInFlow, { labels: true });
+      check("rail resize: returning to 1280px restores the continuous in-flow rail", backVerdict.ok, JSON.stringify(backVerdict.reasons));
+
+      // A navigation longer than the rail: the list scrolls inside its own bounded region, the Page does not, and the surface is unbroken.
+      const longNav = await page.evaluate(() => {
+        const list = document.querySelector(".uno-rail__list");
+        if (list === null) return false;
+        for (let index = 0; index < 14; index += 1) list.append(list.children[0].cloneNode(true));
+        return true;
+      });
+      await page.waitForTimeout(120);
+      const longSeen = await page.evaluate(OBSERVE);
+      const longVerdict = judgeRailSurface(longSeen, { labels: true });
+      check("rail long navigation: the surface stays continuous and every destination is drawn", longNav === true && longVerdict.ok, JSON.stringify(longVerdict.reasons));
+      check("rail long navigation: the document does not gain a sideways scroll", longSeen.overflow <= 1, `${longSeen.overflow}px`);
+      check(
+        "rail long navigation: the list scrolls inside its own region",
+        await page.evaluate(() => {
+          const list = document.querySelector(".uno-rail__list");
+          if (list === null) return false;
+          const style = getComputedStyle(list);
+          return list.scrollHeight > list.clientHeight && style.overflowBlock === "auto";
+        }),
+      );
+      await page.screenshot({ path: resolve(OUT, "rail-long-navigation.png") });
+      report.cells.push({ tag: "rail long navigation", ...longSeen, verdict: longVerdict.reasons });
+      await context.close();
+    }
+
+
+    // `S1`/`S2` negative controls. Each fault is injected into a live document AFTER the passing observation, and the rail is judged by the same
+    // `judgeRailSurface` that passed it, so what is demonstrated is discrimination rather than an assertion written to agree with itself.
+    for (const control of [
+      {
+        name: "a rail truncated halfway down the Page",
+        expected: "NOT_TO_FOOTER",
+        state: "compact",
+        fault: () => {
+          const rail = document.querySelector("nav.uno-rail");
+          if (!(rail instanceof HTMLElement)) return false;
+          rail.style.minBlockSize = "0";
+          rail.style.blockSize = "320px";
+          rail.style.maxBlockSize = "320px";
+          return true;
+        },
+      },
+      {
+        name: "a compact rail that shows its label",
+        expected: "VISIBLE_LABEL",
+        state: "compact",
+        fault: () => {
+          const labels = [...document.querySelectorAll(".uno-nav__label")];
+          if (labels.length === 0) return false;
+          for (const label of labels) {
+            if (label instanceof HTMLElement) label.style.display = "inline";
+          }
+          return true;
+        },
+      },
+      {
+        name: "an expanded rail with no drawing",
+        expected: "MISSING_ICON",
+        state: "expanded",
+        fault: () => {
+          const icons = [...document.querySelectorAll("nav.uno-rail .uno-nav__icon")];
+          if (icons.length === 0) return false;
+          for (const icon of icons) icon.remove();
+          return true;
+        },
+      },
+    ]) {
+      const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+      await context.addCookies([
+        { name: "uno-nav", value: "sidebar", url: base(port) },
+        { name: "uno-rail", value: control.state, url: base(port) },
+      ]);
+      const page = await context.newPage();
+      await page.goto(`${base(port)}/en-001`, { waitUntil: "load" });
+      const labels = control.state === "expanded";
+      const before = await page.evaluate(OBSERVE);
+      const passing = judgeRailSurface(before, { labels });
+      check(`negative control: the undisrupted rail passes before ${control.expected}`, passing.ok, JSON.stringify(passing.reasons));
+      const injected = await page.evaluate(control.fault);
+      await page.waitForTimeout(120);
+      const after = await page.evaluate(OBSERVE);
+      const failing = judgeRailSurface(after, { labels });
+      check(
+        `negative control: ${control.name} fails the same judgement as ${control.expected}`,
+        injected === true && failing.ok === false && failing.reasons.includes(control.expected),
+        JSON.stringify({ injected, reasons: failing.reasons }),
+      );
+      report.cells.push({ tag: `negative control rail: ${control.name}`, expected: control.expected, reasons: failing.reasons });
+      await context.close();
+    }
+
 
     writeFileSync(resolve(OUT, "matrix.json"), JSON.stringify({ width: report.cells }, null, 2), "utf8");
     writeFileSync(resolve(OUT, "summary.txt"), `${report.lines.join("\n")}\n`, "utf8");

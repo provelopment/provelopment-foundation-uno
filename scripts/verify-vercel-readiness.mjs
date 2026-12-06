@@ -73,10 +73,13 @@ const HERO_NOTE = 'This is the non-indexable introduction to Foundation Uno.';
 const FOOTER_COPY = '© 2026 Provelopment. Foundation Uno is an open-source website foundation and a';
 const META_TITLE = 'Foundation Uno | One organisation. One connected digital presence.';
 
-/** The approved vector: official-source geometry, true-black numeral, enlarged canvas. */
-const LOGO_SHA256 = 'bd804ce683824ad85852615b0e0a700badb80cf2cdff38dd642d9f1947d57d9c';
-const LOGO_BYTES = 8247;
-const LOGO_VIEWBOX = '0 0 2048 2048';
+/**
+ * The Owner's supplied emblem (`UNO_v1_25pct_fade.svg`): the official network geometry in its original
+ * `#C5161D`, the true-black numeral, and the 75% emblem opacity the file itself declares.
+ */
+const LOGO_SHA256 = '968da2e5d9124f1b4a3dec7a2db1181676efab3ab7eec48a986005c682c46a4d';
+const LOGO_BYTES = 8189;
+const LOGO_VIEWBOX = '0 0 2048.000 2048.000';
 
 /**
  * Canonical LF form. The repository stores the vector with LF and the pinned digest is over those
@@ -581,9 +584,11 @@ export function analyzeReadiness(snapshot) {
   const logoText = logo.trim();
   const iconText = icon.trim();
   expect(logoText.length > 0, 'brand:logo-missing');
-  expect(/^<svg[\s>]/.test(logoText) && logoText.endsWith('</svg>'), 'brand:logo-not-svg');
+  expect(/^(?:<\?xml[^>]*\?>\s*)?<svg[\s>]/u.test(logoText) && logoText.endsWith('</svg>'), 'brand:logo-not-svg');
   expect(logoText.includes(`viewBox="${LOGO_VIEWBOX}"`), 'brand:logo-viewbox');
-  expect(logoText.includes('#1f6f6b') && logoText.includes('#000000'), 'brand:logo-palette');
+  expect(logoText.includes('#C5161D') && logoText.includes('#000000'), 'brand:logo-palette');
+  // The supplied file states the emblem at 75% opacity; it is part of the artwork the Owner authorized.
+  expect(logoText.includes('opacity="0.75"'), 'brand:logo-opacity');
   expect(!LOGO_ACTIVE_CONTENT.test(logoText), 'brand:logo-unsafe');
   expect((logoText.match(/<path/g) ?? []).length >= 10, 'brand:logo-geometry');
   expect(Buffer.byteLength(canonicalSvg(logo), 'utf8') === LOGO_BYTES, 'brand:logo-bytes');

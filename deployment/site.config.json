@@ -20,7 +20,11 @@
       },
       "navigation": {
         "ariaLabel": "Primary",
-        "items": [{ "page": "home" }, { "page": "about" }, { "page": "components" }]
+        "items": [
+          { "page": "home", "icon": "home" },
+          { "page": "about", "icon": "about" },
+          { "page": "components", "icon": "components" }
+        ]
       },
       "footer": {
         "navigation": { "items": [{ "page": "home" }, { "page": "components" }] },

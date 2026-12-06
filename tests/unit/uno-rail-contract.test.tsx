@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { UnoSiteNavigationEntry } from '../../src/application/plan-uno-site-navigation';
 import { UnoSiteRail } from '../../src/components/uno-site-shell';
+import type { UnoNavigationIcon } from '../../src/core/efs/uno-navigation-icon';
 import {
   unoCompositionChoiceOffered,
   unoRailChoiceOffered,
@@ -21,11 +22,12 @@ const copy = JSON.parse(
   readFileSync(resolve(import.meta.dirname, '../../deployment/i18n/en-001.json'), 'utf8'),
 ) as unknown as UnoDictionary;
 
-const entry = (pageId: string, label: string, current = false): UnoSiteNavigationEntry => ({
+const entry = (pageId: string, label: string, icon: UnoNavigationIcon | null, current = false): UnoSiteNavigationEntry => ({
   href: `/${pageId}`,
   label,
   pageId,
   current,
+  icon,
 });
 
 const render = (entries: readonly UnoSiteNavigationEntry[], state: 'compact' | 'expanded' = 'compact') =>
@@ -54,30 +56,27 @@ describe('a preference address is only open where a control was offered', () => 
 
 describe('the compact rail under long and duplicate labels', () => {
   const colliding = [
-    entry('home', 'Homepage of the Foundation Uno starter'),
-    entry('how', 'How the Foundation Uno starter works', true),
-    entry('houses', 'House style of the Foundation Uno starter'),
+    entry('home', 'Homepage of the Foundation Uno starter', 'home'),
+    entry('how', 'How the Foundation Uno starter works', 'about', true),
+    entry('houses', 'House style of the Foundation Uno starter', 'documents'),
   ];
 
-  it('marks every destination distinctly even when the labels share a long opening', () => {
+  it('draws a different destination for each of them, even when the labels share a long opening', () => {
     const html = render(colliding);
-    const marks = [...html.matchAll(/class="uno-nav__mark">([^<]*)</gu)].map((match) => match[1]);
-    // The strip and the transient panel are the same list twice, so each destination is marked once per list.
-    expect(marks).toHaveLength(6);
-    expect(new Set(marks).size).toBe(3);
-    // The mark is a shortening of the label, never a replacement invented for it.
-    expect(
-      marks.every((mark) => colliding.some((candidate) => candidate.label.toLocaleUpperCase().startsWith(mark))),
-    ).toBe(true);
+    const glyphs = [...html.matchAll(/class="uno-nav__mark"><svg[^>]*>(.*?)<\/svg><\/span>/gu)].map((match) => match[1]);
+    // The strip and the transient panel are the same list twice, so each destination is drawn once per list.
+    expect(glyphs).toHaveLength(6);
+    expect(new Set(glyphs).size).toBe(3);
   });
 
-  it('keeps the whole authored label as the accessible name, with the mark hidden from it', () => {
+  it('keeps the whole authored label as the accessible name, with every drawing hidden from it', () => {
     const html = render(colliding);
     for (const candidate of colliding) {
       expect(html).toContain(`aria-label="${candidate.label}"`);
     }
-    // Two `aria-hidden` marks per destination would mean the mark leaked into the name; one is the visible shortening.
-    expect((html.match(/aria-hidden="true" class="uno-nav__mark"/gu) ?? []).length).toBe(6);
+    // Two `aria-hidden` drawings per destination would mean a drawing leaked into the name; one is the visible destination.
+    // The disclosure's summary also carries the current destination's drawing, so the total is the six links plus that one.
+    expect((html.match(/aria-hidden="true" class="uno-nav__icon"/gu) ?? []).length).toBe(7);
   });
 
   it('marks exactly one destination as the current Page', () => {
@@ -86,10 +85,10 @@ describe('the compact rail under long and duplicate labels', () => {
     expect((html.match(/aria-current="page"/gu) ?? []).length).toBe(2);
   });
 
-  it('offers the disclosure as a native summary whose own mark is not part of its name', () => {
+  it('offers the disclosure as a native summary whose own drawing is not part of its name', () => {
     const html = render(colliding);
     expect(html).toContain('<summary class="uno-rail__summary"');
-    expect(html).toMatch(/aria-hidden="true" class="uno-rail__summary-mark"/u);
+    expect(html).toMatch(/aria-hidden="true" class="uno-rail__summary-mark"><svg/u);
     expect(html).toContain(`<span class="uno-rail__summary-text">${copy['nav.rail.label']}</span>`);
   });
 
