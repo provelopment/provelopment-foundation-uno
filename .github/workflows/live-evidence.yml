@@ -33,7 +33,7 @@ jobs:
           # The accepted capture control lives in the published tree. This branch is documentation and still carries an older
           # script (63 checks, legacy default output path), so checking out the publication commit is what makes the control
           # that runs here the reviewed one, at the exact revision the report names.
-          ref: 396e3f1459dc9b0d2397b768da9381ce9bfcd168
+          ref: 8ba5182435fd5035977d34456c392a767cbb9c74
           persist-credentials: false
 
       - name: Set up pnpm 11.6.0
@@ -66,9 +66,9 @@ jobs:
           {
             "productionOrigin": "https://uno.provelopment.com",
             "aliasHost": "uno.provelopment.com",
-            "deploymentId": "dpl_5aEKfpuiWXf1Jvn5qeuNAuJPd54h",
-            "deploymentUrl": "https://vercel.com/provelopment/provelopment-foundation-uno/5aEKfpuiWXf1Jvn5qeuNAuJPd54h",
-            "candidateCommit": "396e3f1459dc9b0d2397b768da9381ce9bfcd168",
+            "deploymentId": "dpl_3L8pKy4ZqmbDUnL1j1hX2KipWrRW",
+            "deploymentUrl": "https://vercel.com/provelopment/provelopment-foundation-uno/3L8pKy4ZqmbDUnL1j1hX2KipWrRW",
+            "candidateCommit": "8ba5182435fd5035977d34456c392a767cbb9c74",
             "target": "production",
             "branch": "main",
             "provenance": "Established by the MCA with an authenticated Vercel lookup: READY, production target, main, exact SHA, alias present, aliasError null. This run cannot read Vercel metadata and does not attempt to.",
@@ -85,7 +85,7 @@ jobs:
         run: |
           set -euo pipefail
           node scripts/capture-production-evidence.mjs \
-            --sha 396e3f1459dc9b0d2397b768da9381ce9bfcd168 \
+            --sha 8ba5182435fd5035977d34456c392a767cbb9c74 \
             --base https://uno.provelopment.com \
             --out "$UNO_EVIDENCE_OUT"
 
@@ -100,7 +100,7 @@ jobs:
           test -f run.json || { echo "the capture record is missing"; exit 1; }
           test -f record/deployment-identity.json || { echo "the deployment identity is missing"; exit 1; }
           test "$(find . -maxdepth 1 -name '*.png' | wc -l)" -eq 23 || { echo "expected 23 screenshots"; exit 1; }
-          { find . -type f -printf '%s %p\n' | sort -k2; } > inventory.txt
+          { find . -type f ! -name inventory.txt -printf '%s %p\n' | sort -k2; } > inventory.txt
           find . -type f ! -name inventory.txt -print0 | sort -z | xargs -0 sha256sum >> inventory.txt
           sort -k2 -o inventory.txt inventory.txt
           cat inventory.txt
@@ -109,7 +109,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: live-evidence-396e3f1
+          name: live-evidence-8ba5182
           path: ${{ runner.temp }}/uno-live-evidence
           retention-days: 90
           if-no-files-found: error
