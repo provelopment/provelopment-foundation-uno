@@ -27,6 +27,7 @@ import { unoPreferenceHref } from '../../../config/uno-preference-href';
 import { readUnoServingPublicLocations } from '../../../config/uno-public-locations';
 import { planUnoServingDiscovery, planUnoServingNavigation } from '../../../config/uno-serving';
 import { readUnoServingBrandMark, readUnoServingContactLinks } from '../../../config/uno-shell-facts';
+import { UnoFocusVisibility } from '../../../components/uno-focus-visibility';
 import { resolveUnoLanguagePreference } from '../../../core/i18n/uno-language-preference';
 import { UNO_NAVIGATION_COOKIE, UNO_RAIL_COOKIE } from '../../../core/efs/uno-presentation-shell';
 import { renderPageTrailer } from './page-trailer';
@@ -157,6 +158,9 @@ export async function renderSiteShell(input: UnoSiteShellInput): Promise<ReactNo
       <a className="uno-skip-link" href="#main">
         {copy['a11y.skipToContent']}
       </a>
+      {/* `UX-06`: the correction for a document that keeps a band across it — it acts only on a control that is genuinely clipped or covered, and leaves the
+          native behaviour of every other reveal, fragment and restored scroll untouched. */}
+      <UnoFocusVisibility />
       <UnoSiteFrame layout={navigation.plan.layout} mode={mode} modeChooser={modeChooser}>
       <UnoSiteHeader
         action={navigation.plan.action}
