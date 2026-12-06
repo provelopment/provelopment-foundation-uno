@@ -19,7 +19,7 @@ Owner-adopted MCA–IA operating model, effective 2026-12-03. GitHub alone is au
 
 ## Review standard
 
-Check actual source at exact commit, actual Ubuntu/Windows jobs and executed positive/refusal and end-to-end outcomes. An unpushed local SHA is reported only, not independently accepted. Distinguish local payload, metadata, archive, installed generation and production deployment identities. Use immutable links for historical evidence; do not append progress ledgers. Owner retains final release. Retain established Cline Plan-mode independent read-only audit and targeted re-review before final acceptance.
+Check actual source at exact commit, actual Ubuntu/Windows jobs and executed positive/refusal and end-to-end outcomes. An unpushed local SHA is reported only, not independently accepted. Distinguish local payload, metadata, archive, installed generation and production deployment identities. Use immutable links for historical evidence; do not append progress ledgers. Owner retains final release. Retain established Cline Plan-mode independent read-only audit and targeted re-review before final acceptance. The independent reviewer works exclusively in the local project using local Git objects, local canonical documents and available local evidence, without remote or network access. Review sequentially and report findings at the end of each stage before proceeding; MCA owns remote qualification.
 
 ## Permanent workspace hygiene
 

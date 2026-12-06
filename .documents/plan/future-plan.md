@@ -1,3 +1,8 @@
 # Future plan
 
-No approved inactive ideas carried forward. No implementation authorization is conferred by this file. Do not move incomplete commitments, defects, release blockers or audit findings here; they belong in the active plans. Owner approval is required before an idea becomes active.
+Unapproved optional improvements (no implementation authorization):
+
+- Consider coordinated hardening of all first-party presentation preference cookies (independent audit F3), with HTTPS and loopback compatibility verified.
+- Strengthen the distribution preference-form presence assertion alongside existing contact refusal checks (independent audit F4).
+
+Owner approval is required before either becomes active.
