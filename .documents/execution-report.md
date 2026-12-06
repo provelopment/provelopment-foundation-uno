@@ -156,7 +156,6 @@ reconciled record was therefore executed as an input on both hosts, not merely c
 canonical report replaced for targeted re-review. `main`, production deployment, release tagging, provider
 activation, DNS, credentials and integration transmission are untouched; integrations remain OFF.
 
-This report itself is carried by `8e4a4c8`, a documentation-only child of the candidate. The Baseline workflow's
-declared `paths-ignore` deliberately skips such a commit, so the green Baseline above belongs to `1ca4246`; the
-Bootstrap run of the report commit (`47662786328`) is green on both hosts, so the packaging gate did re-examine
-the tree that carries this text.
+This report is carried by documentation-only commits that follow the candidate. The Baseline workflow's declared
+`paths-ignore` deliberately skips such a commit, so the green Baseline above belongs to `1ca4246`; Bootstrap does
+run for them — `47662786328` for `8e4a4c8` — so the packaging gate re-examined the tree that carries this text.
