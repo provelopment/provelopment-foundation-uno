@@ -21,14 +21,12 @@ import type { ReactNode } from 'react';
 
 import type { UnoPublishedPageAccepted } from '../../../application/plan-uno-published-page';
 import type { UnoPageMedia } from '../../../core/assets/uno-owned-media';
-import { UnoAnalyticsBeacon } from '../../../components/uno-interaction-island';
 import { UnoPageSections } from '../../../components/uno-page-sections';
 import { UnoSafeMarkdownPage, parseUnoSafeMarkdown } from '../../../components/uno-safe-markdown-page';
 import { buildUnoPageMetadataView } from "../../../core/seo/uno-metadata";
-import { buildUnoStructuredData, serializeUnoJsonLd } from "../../../core/seo/uno-structured-data";
 import { readUnoServingSeoFacts } from "../../../config/uno-seo-facts";
 import { readUnoServingDictionary } from "../../../config/uno-dictionaries";
-import { planUnoServingDiscovery, readUnoServingContactFacts, readUnoServingPresentationFacts } from '../../../config/uno-serving';
+import { planUnoServingDiscovery, readUnoServingContactFacts } from '../../../config/uno-serving';
 import { readSiteRequest, resolveSiteRequest } from './layout';
 
 /** Every request is decided from the committed authority on its own terms. */
@@ -136,12 +134,8 @@ async function renderPage(
   media: UnoPageMedia | undefined,
   routeHrefs?: ReadonlyMap<string, string>,
 ): Promise<ReactNode> {
-  // `U05`: both facts are resolved once, from the committed presentation plus the server-only transport state. Analytics stay
-  // off unless an operator authors the declaration; the contact form exists only when a validated webhook is configured.
-  const facts = readUnoServingPresentationFacts(
-    { facetId: page.identity.facetId, siteId: page.identity.siteId },
-    page.identity.pathname,
-  );
+  // `U05`: the contact form exists only when a validated webhook is configured. The analytics beacon is not here: it is a `script`, not body copy, and the
+  // shell renders it with the structured-data graph after `</main>` (`./page-trailer`).
 
   // `F4`: the interface copy of this Page's own locale. The default locale is the *declared* one, and the result says which of the three answers
   // it gave, so a fallback is a fact this Page can be asked about rather than a silent substitution.
@@ -202,20 +196,6 @@ async function renderPage(
     body = <UnoSafeMarkdownPage blocks={parsed.blocks} />;
   }
 
-  // `F3`: the SEO facts of this Page — Site title and per-locale description, the social image, and the publisher facts an owner granted to
-  // the structured-data surface. Read once, from the same accepted Page the body renders.
-  const seo = readUnoServingSeoFacts(page, media);
-  const structuredData = buildUnoStructuredData({
-    canonicalUrl: page.delivery.canonicalUrl,
-    siteUrl: seo.siteUrl,
-    pageTitle: page.document.title,
-    pageDescription: page.document.description ?? null,
-    localeTag: page.identity.localeTag,
-    siteTitle: seo.siteTitle,
-    organization: seo.organization,
-  });
-  const structured = structuredData.accepted ? serializeUnoJsonLd(structuredData.nodes) : null;
-
   // The content column, built once: the navigation mode changes where it sits, never what it is.
   // `F5`: the shell owns everything a saved preference can change — the composition, the rail, the scheme, the width, the language list and the footer's
   // facts — because it is composed at the edge, where a cookie may be read. This Page renders the same document for every visitor: its own heading,
@@ -227,22 +207,9 @@ async function renderPage(
       {body}
     </>
   );
-  // `F3`: the structured-data graph of this Page, when the accepted Page can describe itself truthfully. The serializer escapes `<`, `>` and `&`, so the
-  // payload cannot terminate the element it lives in; the graph names only facts an owner granted to this surface.
-  return (
-    <>
-      {content}
-      {structured === null ? null : (
-        <script
-          dangerouslySetInnerHTML={{ __html: structured }}
-          type="application/ld+json"
-        />
-      )}
-      {/* `U05`: rendered only when an operator authored an enabled analytics declaration, so a default installation emits no beacon, no request and no
-          storage at all. It carries no identifier and no cookie. */}
-      {facts.analyticsPath === null ? null : <UnoAnalyticsBeacon path={facts.analyticsPath} />}
-    </>
-  );
+  // `F3`/`U05`: the structured-data graph and the analytics beacon are the shell's trailer, rendered after `</main>` — they describe this Page, they are not
+  // part of it, and a `script` inside the landmark would be content the Page never authored.
+  return content;
 }
 
 /** The first App Router 404 boundary of the site document: refuse here, never in the root layout. */

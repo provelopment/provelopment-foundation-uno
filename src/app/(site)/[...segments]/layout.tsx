@@ -136,7 +136,9 @@ export default async function SiteLayout({
   // The shell — header, navigation rail or bar, content column and footer — is composed here, at the edge, because it is the thing that reads a saved
   // preference (`UX-01`/`UX-05`). The Page below it renders the same document for every visitor; a composition or a rail state can never reach it.
   const shell =
-    decision.kind === 'page' ? await renderSiteShell({ children, host: request.host, page: decision.page }) : null;
+    decision.kind === 'page'
+      ? await renderSiteShell({ children, host: request.host, media: decision.media, page: decision.page })
+      : null;
 
   return (
     <html data-layout={layout ?? undefined} data-theme={theme ?? undefined} lang={logicalLang(lang)}>

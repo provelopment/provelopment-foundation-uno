@@ -14,6 +14,7 @@ import type { ReactNode } from 'react';
 
 import { planUnoLanguageOptions } from '../../../application/plan-uno-language-options';
 import type { UnoPublishedPageAccepted } from '../../../application/plan-uno-published-page';
+import type { UnoPageMedia } from '../../../core/assets/uno-owned-media';
 import {
   UnoSiteFooter,
   UnoSiteFrame,
@@ -28,11 +29,13 @@ import { planUnoServingDiscovery, planUnoServingNavigation } from '../../../conf
 import { readUnoServingBrandMark, readUnoServingContactLinks } from '../../../config/uno-shell-facts';
 import { resolveUnoLanguagePreference } from '../../../core/i18n/uno-language-preference';
 import { UNO_NAVIGATION_COOKIE, UNO_RAIL_COOKIE } from '../../../core/efs/uno-presentation-shell';
+import { renderPageTrailer } from './page-trailer';
 
 /** What the edge resolved for this request, before any of it reaches the Page. */
 export interface UnoSiteShellInput {
   readonly children: ReactNode;
   readonly host: string;
+  readonly media: UnoPageMedia | undefined;
   readonly page: UnoPublishedPageAccepted;
 }
 
@@ -45,7 +48,7 @@ export interface UnoSiteShellInput {
  * from a mistranslation.
  */
 export async function renderSiteShell(input: UnoSiteShellInput): Promise<ReactNode | null> {
-  const { children, host, page } = input;
+  const { children, host, media, page } = input;
 
   // The navigation is derived, never declared: this Site's accepted public Pages in this Page's own locale, ordered by the validated presentation.
   const navigation = await planUnoServingNavigation({
@@ -143,6 +146,10 @@ export async function renderSiteShell(input: UnoSiteShellInput): Promise<ReactNo
   const locations = readUnoServingPublicLocations(page);
 
   const content = <UnoSiteMain layout={navigation.plan.layout}>{children}</UnoSiteMain>;
+  // `F3`/`U05`: the structured-data graph and the analytics beacon describe this Page without being part of it, so they are the one thing that belongs after
+  // `</main>` and before the footer. The Page below cannot place them itself — it renders the children this shell wraps — and a `script` inside the landmark
+  // would be content the Page never authored.
+  const trailer = renderPageTrailer(page, media);
   return (
     <>
       {/* `UNO-WO-129 / R01`: the skip affordance precedes every landmark, so a keyboard visitor can bypass the navigation without meeting an authored
@@ -183,6 +190,7 @@ export async function renderSiteShell(input: UnoSiteShellInput): Promise<ReactNo
       ) : (
         content
       )}
+      {trailer}
       <UnoSiteFooter
         brand={footerBrand}
         business={navigation.plan.business}
