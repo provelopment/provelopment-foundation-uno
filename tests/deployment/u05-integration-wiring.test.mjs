@@ -66,8 +66,8 @@ const REQUIRED = Object.freeze([
   ["src/components/uno-interaction-island.tsx", 'fetch("/api/analytics"'],
   ["src/components/uno-interaction-island.tsx", 'credentials: "omit"'],
   ["src/components/uno-interaction-island.tsx", 'role="status"'],
-  ["src/app/(site)/[...segments]/page.tsx", "readUnoServingPresentationFacts("],
-  ["src/app/(site)/[...segments]/page.tsx", "facts.analyticsPath === null ? null : <UnoAnalyticsBeacon"],
+  ["src/app/(site)/[...segments]/page-trailer.tsx", "readUnoServingPresentationFacts("],
+  ["src/app/(site)/[...segments]/page-trailer.tsx", "facts.analyticsPath === null ? null : <UnoAnalyticsBeacon"],
   // `C2`: the renderer asks the one eligibility answer the endpoint also asks, so a form is live exactly when a submission would
   // be accepted — a capability's own flag is no longer enough to present it.
   ["src/components/uno-page-module-bindings.tsx", "contact?.formAuthorized === true;"],
