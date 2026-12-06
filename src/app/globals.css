@@ -796,15 +796,27 @@ main,
     overflow-wrap: anywhere;
   }
 
-  /* The bar is fixed over the last of the Page, so the browser must leave room for it when it brings a focused control into view — the mirror of the
-     sticky row's own reservation. Without this, a footer control scrolls "into the viewport" and stops behind the bar, visible to no one. */
-  .uno-frame[data-nav="bar"] :is(a, button, input, textarea, select, summary) {
-    scroll-margin-block-end: 7rem;
+  /* One declared relationship between the bar and the content viewport. The bar is a row of controls of a known minimum block size plus its own padding and
+     border, and that same sum is what the document reserves at its end *and* what the browser is asked to leave free when it brings a focused control into
+     view. Neither figure is a per-control margin invented to satisfy a measurement: both follow from the control height the bar is built from, so raising a
+     target raises the room the page keeps for it. */
+  /* One declared relationship between the bar and the content viewport. The bar is a row of controls of a known minimum block size plus its own padding and
+     border, and that same sum is what the document reserves at its end *and* what the scrolling box keeps clear of the bar, so the region a focused control is
+     scrolled into is the region a reader can actually see. `scroll-padding` is the property that describes that region; a per-control `scroll-margin` would
+     repeat the figure at every control and still miss anything focused without a Tab. */
+  .uno-frame[data-nav="bar"] {
+    --uno-bar-reserve: calc(2.75rem + 1.25rem);
+    padding-block-end: var(--uno-bar-reserve);
   }
 
-  /* The bar sits over the last of the Page unless the document keeps room for it — room for the second row the wrap may take. */
-  .uno-frame[data-nav="bar"] {
-    padding-block-end: 7rem;
+  html:has(.uno-frame[data-nav="bar"]) {
+    scroll-padding-block-end: var(--uno-bar-reserve);
+  }
+
+  /* The same figure as the control's own inset: a control that is already inside the viewport would otherwise be left exactly where it sits, which — with a
+     band across the bottom — is behind the band. Measured at 320 and 390 px: without this the footer's width controls settle at 817–861 behind the bar. */
+  .uno-frame[data-nav="bar"] :is(a, button, input, textarea, select, summary) {
+    scroll-margin-block-end: var(--uno-bar-reserve);
   }
 }
 

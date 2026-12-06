@@ -280,9 +280,36 @@ async function captureKeyboard(browser, width) {
     );
     const stopKey = (stop) => `${stop.tag}:${stop.href ?? stop.text}`;
     const readStop = async () => {
-      // The document scrolls a focused control into view with `scroll-behavior: smooth`, so the observation waits for that to finish; measuring
-      // immediately would report an off-screen control that the visitor can see.
-      await page.waitForTimeout(450);
+      // The document scrolls a focused control into view with `scroll-behavior: smooth`, so the observation waits for that scroll to *settle* rather than for a
+      // fixed duration: a long jump between stops takes longer than a short one, and a guessed wait reported a control as off-screen while it was still
+      // travelling — an artefact of the clock, not of the page. The reading is taken only once the scroll position has stopped changing.
+      await page.evaluate(async () => {
+        const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+        // Give the browser the frame it needs to *start* the smooth scroll; accepting stability before it begins is what reported a travelling control as
+        // stationary.
+        await frame();
+        await frame();
+        await new Promise((resolve) => {
+          let settled = false;
+          const finish = () => {
+            if (!settled) {
+              settled = true;
+              resolve();
+            }
+          };
+          window.addEventListener("scrollend", finish, { once: true });
+          setTimeout(finish, 1500);
+        });
+        let previous = Number.NaN;
+        let stable = 0;
+        for (let index = 0; index < 120 && stable < 3; index += 1) {
+          await frame();
+          const scroller = document.scrollingElement ?? document.documentElement;
+          const current = Math.round(window.scrollY + scroller.scrollLeft);
+          stable = current === previous ? stable + 1 : 0;
+          previous = current;
+        }
+      });
       return page.evaluate(() => {
         const active = document.activeElement;
         if (active === null || active === document.body) return { empty: true };
