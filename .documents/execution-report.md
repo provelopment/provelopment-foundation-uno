@@ -5,7 +5,9 @@ production publication, release, tag, provider activation or unrelated change.
 
 ## Candidate
 
-Technical branch `work/uno-assurance`, **fully qualified candidate `ebe3afd`** (`ebe3afd4d5a75631cdf9872c24a59cccb6f818ce`). Canonical WIP is `94302f5`.
+Technical branch `work/uno-assurance`, **fully qualified candidate `692f35c`** (`692f35cf91e022e6a8cf27a3d3d51e0613f77400`), a single commit whose parent is the
+previously audited `ebe3afd` (`ebe3afd4d5a75631cdf9872c24a59cccb6f818ce`). Canonical documentation `ba57dbd`
+(`ba57dbd4eca6cf7fea77b3a1a50ace2a2c331612`); canonical WIP `94302f5`.
 
 | Revision | What it is |
 | --- | --- |
@@ -21,6 +23,44 @@ Technical branch `work/uno-assurance`, **fully qualified candidate `ebe3afd`** (
 | `84bfdce` | The band's height related to the content viewport through declared insets; the traversal measured at rest. |
 | `c623977` | **Focus visibility from measured geometry**: a control clipped or covered by the band is revealed. |
 | `6d4bb71` | The sticky header counts as a band, and the reverse observation retains its evidence. |
+| `ebe3afd` | The audit's three required closures: the panel is dismissed when focus leaves it and on `Escape`, the operational capture judges the usable width, and `OPERATIONS.md` names the four navigation keys. |
+| `692f35c` | **This correction.** The panel traversal is judged against the sequence the document declares, so it can no longer pass by omitting controls. |
+
+## The traversal correction the re-review required
+
+The independent re-review of `ebe3afd` accepted F2 and F5 and retained one blocking defect in F1's *verification*: the new walk asserted that the stops it
+reached were visible and that there were at least thirteen of them (five in reverse), but never compared them with the sequence the document authors. A
+disclosure that closed on the first `Tab` and skipped its own destinations could therefore satisfy every assertion, because the surviving stops were outside
+controls that were visible and the final panel state was closed.
+
+The correction replaces the count with an order, in three stages.
+
+**The expected sequence is planned, not observed.** `PLAN_STOPS` reads the served markup before a single key is pressed and applies one documented rule — the
+rule a browser applies: positive `tabindex` values first in ascending order, then every tabbable element in document order, each filtered for disabled,
+`aria-hidden`, `inert`, `display: none`, `visibility: hidden`, no box at all, and a negative `tabindex`. Every planned control is stamped with its position, so
+a stop is identified by where it belongs in the authored sequence rather than by its label: two destinations may read the same, and a skipped or repeated stop
+has to stay visible as exactly that. The plan is also checked against the markup it came from — the panel must hold **every** destination it authors, and the
+panel's list must be the rail's own list — so "nothing was omitted" is a comparison rather than a count.
+
+**The walk is judged positionally, in both directions, at three geometries.** Forward starts on the control immediately before the disclosure and ends at the
+document's last control; reverse starts on the panel's **final destination**, so its destinations are crossed in reverse, and ends at the skip affordance. Each
+walk is compared stop by stop and must then leave the document, which is what proves completion at the intended endpoint rather than at a press allowance.
+`SKIPPED`, `REPEATED`, `ORDER`, `UNPLANNED`, `EXTRA`, `TRUNCATED` and `INCOMPLETE` are separate named failures, so a walk of the wrong length is not mistaken
+for a walk of the wrong order. Two further judgements run over the same stops: every declared control must be inside the usable window and unobscured at its
+own centre, and the panel must be open at every one of its own destinations, closed at the **first** control after them, and closed thereafter — `PREMATURE`,
+`NOT_DISMISSED` and `REOPENED`.
+
+**The judgement is shown to discriminate.** Four faults are injected into a live document at 390×900 and each is judged by the same function that passes the
+real walks: a destination stripped of its `href`, a destination that bounces focus back to the first, a `focusin` that closes the disclosure while its
+destinations are still unvisited, and a control that blurs itself mid-document. They fail as `SKIPPED`, `REPEATED`, `PREMATURE` and `TRUNCATED` respectively.
+Without those four, the strengthened assertions would be unfalsifiable prose.
+
+Coverage is 320×900, 390×900 and 390×520, forward and reverse. At each geometry the two walks traverse the whole document between them — forward from the
+disclosure to the end, reverse from the panel to the head — and every walk is recorded in the run's `matrix.json` with its planned sequence, its observed stops
+and its verdict. The Escape, destination-activation, focus-visibility and persisted desktop-rail assertions are unchanged and still run.
+
+**The product was not changed.** The correction is verification only: `scripts/verify-ux-responsive.mjs`. The dismissal behaviour, the disclosure markup, the
+stylesheet and the focus-visibility island are exactly as the audit measured them.
 
 ## The failures, and what each correction closed
 
@@ -42,35 +82,52 @@ explicit `scrollIntoView` on the same field placed it at 792–836px — inside 
 header**, and a *reverse* traversal, which approaches controls from below, could leave one beneath it. The correction is now the viewport reduced by any band
 the stylesheet has taken out of flow — fixed or sticky — that is anchored and overlapping at that moment.
 
-
 ## Verified locally at this candidate
 
 | Gate | Result |
 | --- | --- |
 | `eslint .`, `tsc --noEmit` | exit 0 |
-| unit (`npm test`) | **1939 passed, 0 failed** |
+| unit (`vitest run tests/unit`) | **1939 passed, 0 failed** |
 | architecture boundaries | **47 passed, 0 failed** |
-| client-bundle privacy | passed |
+| architecture graph | `PASS` — 176 modules, 555 edges, 2 client modules |
+| module boundaries | 23 injected violations reported; 175 files, 503 edges, **0 violations** |
+| client-bundle privacy | `PASS` — 18 files, 0 addresses, 0 destinations, 0 secrets |
 | presentation (`F5`) | **782 passed, 0 failed** |
-| responsive matrix (`UX-E`) | **801 passed, 0 failed**, 92 cells |
+| responsive matrix (`UX-E`) | **856 passed, 0 failed**, 102 cells |
 | operational capture | **66/66 observations**, 18 surfaces, 23 screenshots |
+| U04 module extension | **50 passed, 0 failed** |
+| request integrity / enabled states / providers | 38 / 95 / 113 passed, 0 failed |
+| published baseline, operator docs | 4 / 4 passed, 0 failed |
+| actions, media, SEO, locale | 52 / 65 / 75 / 79 passed, 0 failed |
+| `verify-u01-http` | **109 passed, 0 failed** |
+| `verify-u06-distribution` | **586 passed, 1 failed, 1 skipped** — see below |
 
-The keyboard traversal was additionally exercised as real key presses, forward and reverse, at 320×900 (25/25 stops, order exact, no problems), 320×480,
-390×640, 768×600 and 1280×700, and at 32px and 64px roots, where the remaining flags are controls settling flush at the band edge rather than clipped.
+The distribution gate's single failure is its own **ownership guard** refusing the observation it was asked to make, not a packaging defect:
+`an acknowledgement outside the owned process tree is refused — {"layer":"ownership","reason":"ancestry-too-deep","chain":[11 hops]}`. The guard walks parent
+processes looking for the owned ancestor and gives up after a fixed number of hops; in this session's shell the ancestry is deeper than that limit (an IDE
+terminal, the package runner and the build's own children), so it refuses safely rather than accepting an unproven acknowledgement. The skip is the same gate's
+recorded platform limitation ("this platform refused to create a link"). Both are properties of the invoking environment on Windows and neither touches the
+packaged bytes; the hosted Baseline executes the same gate on both hosts, and its result is the run's.
 
-Every other gate — three-Site P6, the published-Page gate, the U04 vertical slice and consent gate, readiness and independent distribution — was executed by the
-hosted Baseline at this revision and passed on both hosts; its artifacts are the retained evidence.
+The keyboard traversal at the six geometries, from the run's own notes: **19/19** declared stops reached in order, forward, at 320×900, 390×900 and 390×520;
+**10/10** in reverse at the same three geometries; the terminal observation present in every case. The four live negative controls fail as `SKIPPED`, `REPEATED`,
+`PREMATURE` and `TRUNCATED`.
 
 ## Hosted qualification — outcome
 
-| Workflow | Run | Hosts | Result |
-| --- | --- | --- | --- |
-| Uno Bootstrap Verify | `47615542889` | Ubuntu 24.04, Windows 2025 | **success, both** |
-| Verify U01 baseline | `47615542551` | Ubuntu 24.04 (`145974726473`), Windows 2025 (`145974726278`) | **success, both** |
+| Workflow | Run | Revision | Jobs | Result |
+| --- | --- | --- | --- | --- |
+| Uno Bootstrap Verify | `47621506511` | `692f35c` | Ubuntu 24.04 (`145993409694`), Windows 2025 (`145993409539`) | **success, both** |
+| Verify U01 baseline | `47621506492` | `692f35c` | Ubuntu 24.04 (`145993409846`), Windows 2025 (`145993410367`) | **success, both** |
 
-Retained artifacts of `47615542551`, by id: `operational-evidence-ubuntu-24.04` `15973707613`, `operational-evidence-windows-2025` `15973718683`,
-`ux-evidence-ubuntu-24.04` `15972944735`, `ux-evidence-windows-2025` `15973651796`, `distribution-identity-ubuntu-24.04` `15974075409`,
-`distribution-identity-windows-2025` `15973588448`. The two distribution identities agree, as they must for one source tree.
+Retained artifacts of `47621506492`, by id: `ux-evidence-ubuntu-24.04` `15975956621`, `ux-evidence-windows-2025` `15975947937`,
+`operational-evidence-ubuntu-24.04` `15975789574`, `operational-evidence-windows-2025` `15976940585`,
+`distribution-identity-ubuntu-24.04` `15975662843`, `distribution-identity-windows-2025` `15976356603`.
+
+The hosted `ux-evidence` artifacts were read back rather than assumed. On **both** hosts the matrix records `19/19` declared stops reached in order forward and
+`10/10` in reverse at 320×900, 390×900 and 390×520, the terminal observation in every case, the four negative controls failing as `SKIPPED`, `REPEATED`,
+`PREMATURE` and `TRUNCATED`, and **no** `FAIL` line. The hosted Baseline therefore executes the strengthened verification, including the distribution gate on both
+hosts — the execution the local ancestry-guard refusal above could not make.
 
 ## The focus-visibility correction, stated plainly
 
@@ -80,14 +137,17 @@ uses `behavior: "instant"` so there is nothing for `prefers-reduced-motion` to o
 document scrolling, scroll restoration, fragment navigation and the skip link keep their native behaviour, and full-page evidence capture is unaffected. It
 corrects the vertical axis only, because only the vertical axis has been measured to fail; a horizontal correction would be speculative and was not added.
 
-The reverse observation now retains the same individual problems as the forward one — control identity, bounding rectangle, viewport, scroll position and the
-covering element with its position and stacking — so a hosted failure names what it is rather than only counting.
+The transient panel's dismissal is the same island's second job: it closes when focus leaves the disclosure and on `Escape` (returning focus to the summary that
+opened it), never traps focus, writes nothing and leaves the persisted desktop rail — a different control, a submission — alone. The reverse observation
+retains the same individual problems as the forward one: control identity, bounding rectangle, viewport, scroll position, and the covering element with its
+position and stacking, so a hosted failure names what it is rather than only counting.
 
 ## Workspace hygiene
 
 The disposable reference checkout was deleted after its server process was confirmed terminated and its path confirmed inside this workspace. The in-tree
-evidence directory is gone (`docs/` holds twelve product documents) and the workflow step that republished it was removed. Scratch is confined to gitignored
-`.temp/`.
+evidence directory is gone (`docs/` holds twelve product documents) and the workflow step that republished it was removed. Evidence for this correction lives in
+the run's `.temp/ux-evidence/` (gitignored, disposable) and in the hosted artifacts named above, not in a growing tree. The candidate is one commit touching one
+file; no fixture, dictionary, brand asset or configuration residue remains in the checkout.
 
 ## Disclosed residual limitations
 
@@ -95,20 +155,36 @@ evidence directory is gone (`docs/` holds twelve product documents) and the work
   with no visitor control, so only this product's wide geometry is compared. Both numbers are in the retained record.
 - **Adopter catalogues must be complete.** The refusal that produced the P6 failure is deliberate: adding a shell label is a breaking change for a Site whose
   catalogue is not updated.
-- **The reveal corrects vertical geometry and the panel's own horizontal inset**, both from measured geometry; it does not model any other overlay, and none is rendered.
+- **The reveal corrects vertical geometry and the panel's own horizontal inset**, both from measured geometry; it does not model any other overlay, and none is
+  rendered.
+- **The planned order is a documented DOM rule, not the browser's internals.** It is applied to the served markup and stated in the script; a disagreement with
+  what the browser actually does fails the run rather than passing quietly, which is why the six walks are the evidence and not the rule itself.
+- **Centre-point hit-testing answers what receives the hit at a control's centre.** It does not, by itself, prove that every edge of a control is exposed; the
+  usable-width and window-height bounds bound the rest of the box, and a control covered off-centre at 320×900, 390×900 or 390×520 was not observed.
+- **The two orientations overlap only at the disclosure.** Forward crosses the disclosure and the document from there to its end; reverse crosses the panel and
+  the document from there to its head. Every declared stop is crossed once between them, and neither walk is a full forward pass of the whole document.
 
 ## Audit closure (F1, F2, F5)
 
-The independent audit's three required closures are done at `ebe3afd`. **F1:** with the disclosure open at 390x900 in the `sidebar` composition every control reached
-after the panel was covered by `UL.uno-rail__panel` — measured, not assumed — so the panel is dismissed when focus leaves it and on `Escape` (which returns focus to
-its own summary), with no modality, no state and no change to the persisted desktop rail. The matrix walks the whole document forward and in reverse with the panel open at
-390x900, 390x520 and 320x900, judging each stop against the layout width and against what is painted at its centre: `801 passed, 0 failed`. **F2:** the operational
-capture judges the usable width rather than the window''s, so a classic scrollbar is not counted as space a control occupies. **F5:** `OPERATIONS.md` names the four
-navigation catalogue keys this release adds and records why the starter ships `modeChooser` enabled and why omitting it keeps the authored composition. F3 and F4 remain
-deferred by the MCA; F6 is accepted as recorded.
+The audit's three required closures were delivered at `ebe3afd`. The targeted read-only re-review of that candidate accepted **F2** and **F5** and retained one
+blocking defect in F1's verification, which `692f35c` closes.
+
+**F1 — the panel's disclosure traversal.** The product behaviour is as `ebe3afd` measured it: with the disclosure open the panel is dismissed when focus leaves
+it and on `Escape` (which returns focus to its own summary), with no modality, no state, no listener left behind, no change to the persisted desktop rail, and
+the native disclosure still serving a reader without scripting. What changed is the proof. The walk is now compared with the sequence the document declares, so
+a skipped destination, a repeated stop, a premature dismissal or a truncated traversal fails, and four live negative controls show each of those failing.
+
+**F2 — the usable-width measurement.** The operational capture judges the focused control's right edge against `document.documentElement.clientWidth` rather than
+`window.innerWidth`, so a classic scrollbar is not counted as space a control occupies, and it records both widths and the element actually hit at the control's
+centre: 66/66 observations across 18 surfaces at 320, 390, 768 and 1280. `needsReveal` still bounds horizontally against `window.innerWidth`; a control that only
+entered a scrollbar gutter would escape the *correction* and fail the *verification*, which is the safe direction, and none was observed.
+
+**F5 — the catalogue guidance.** `OPERATIONS.md` names `nav.rail.label`, `nav.composition.label`, `nav.composition.sidebar` and `nav.composition.bar`, tells an
+adopter how to audit and complete a dictionary, and preserves the deliberate refusal of an incomplete one rather than falling back to English.
+
+F3 and F4 remain deferred by the MCA direction. F6 is accepted as recorded.
 
 ## State
 
-`work/uno-assurance` at `6d4bb71`, pushed, tree clean, both workflows green on both hosts. `main`, production deployment, release tagging, provider activation,
-DNS, credentials and integration transmission are untouched; integrations remain OFF.
-
+`work/uno-assurance` at `692f35c`, pushed, tree clean, both workflows green on both hosts; the canonical report is replaced at this revision on `docs/mca-ia`.
+`main`, production deployment, release tagging, provider activation, DNS, credentials and integration transmission are untouched; integrations remain OFF.
