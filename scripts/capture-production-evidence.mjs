@@ -315,10 +315,9 @@ async function captureKeyboard(browser, width) {
         if (active === null || active === document.body) return { empty: true };
         const style = getComputedStyle(active);
         const box = active.getBoundingClientRect();
-        const centre = document.elementFromPoint(
-          Math.min(Math.max(box.left + box.width / 2, 1), window.innerWidth - 2),
-          Math.min(Math.max(box.top + box.height / 2, 1), window.innerHeight - 2),
-        );
+        const y = Math.min(Math.max(box.top + box.height / 2, 1), window.innerHeight - 2);
+        const x = Math.min(Math.max(box.left + box.width / 2, 1), window.innerWidth - 2);
+        const centre = document.elementFromPoint(x, y);
         return {
           tag: active.tagName,
           text: (active.textContent ?? "").trim().slice(0, 40),
@@ -329,6 +328,21 @@ async function captureKeyboard(browser, width) {
           unobscured: centre !== null && (centre === active || active.contains(centre)),
           rect: { top: Math.round(box.top), left: Math.round(box.left), right: Math.round(box.right), bottom: Math.round(box.bottom) },
           viewport: { width: window.innerWidth, height: window.innerHeight },
+          // Retained so a failed observation names the control and its geometry rather than only counting: the covering element is what distinguishes
+          // "past the fold" from "under a band", and the scroll position is what shows whether the document still had room to give.
+          scrollY: Math.round(window.scrollY),
+          coveredBy:
+            centre === null
+              ? null
+              : {
+                  tag: centre.tagName,
+                  cls: typeof centre.className === "string" ? centre.className : null,
+                  position: getComputedStyle(centre).position,
+                  zIndex: getComputedStyle(centre).zIndex,
+                  rect: (({ top, left, right, bottom }) => ({ top: Math.round(top), left: Math.round(left), right: Math.round(right), bottom: Math.round(bottom) }))(
+                    centre.getBoundingClientRect(),
+                  ),
+                },
         };
       });
     };
@@ -348,7 +362,16 @@ async function captureKeyboard(browser, width) {
         reached: reached.length,
         firstMismatch: reached.findIndex((stop, index) => stopKey(stop) !== stopKey(expectedStops[index])),
         problems: reached
-          .map((stop, index) => ({ index, key: stopKey(stop), inViewport: stop.inViewport, unobscured: stop.unobscured, rect: stop.rect, viewport: stop.viewport }))
+          .map((stop, index) => ({
+            index,
+            key: stopKey(stop),
+            inViewport: stop.inViewport,
+            unobscured: stop.unobscured,
+            rect: stop.rect,
+            viewport: stop.viewport,
+            scrollY: stop.scrollY,
+            coveredBy: stop.coveredBy,
+          }))
           .filter((entry) => entry.inViewport !== true || entry.unobscured !== true),
       }),
     );
@@ -371,7 +394,25 @@ async function captureKeyboard(browser, width) {
       returned.length === expectedStops.length &&
         returned.map(stopKey).join(" | ") === [...expectedStops].reverse().map(stopKey).join(" | ") &&
         returned.every((stop) => stop.inViewport && stop.unobscured && stop.outlineStyle !== "none" && stop.outlineWidth >= 2),
-      JSON.stringify({ expected: expectedStops.length, reached: returned.length, firstMismatch: returned.findIndex((stop, index) => stopKey(stop) !== stopKey([...expectedStops].reverse()[index])) }),
+      JSON.stringify({
+        expected: expectedStops.length,
+        reached: returned.length,
+        firstMismatch: returned.findIndex((stop, index) => stopKey(stop) !== stopKey([...expectedStops].reverse()[index])),
+        // The same retained evidence as the forward observation: a reverse failure has to name the control, its rectangle, the viewport, the scroll position
+        // and whatever covered it, because "under the header" and "past the fold" are corrected differently and a count cannot tell them apart.
+        problems: returned
+          .map((stop, index) => ({
+            index,
+            key: stopKey(stop),
+            inViewport: stop.inViewport,
+            unobscured: stop.unobscured,
+            rect: stop.rect,
+            viewport: stop.viewport,
+            scrollY: stop.scrollY,
+            coveredBy: stop.coveredBy,
+          }))
+          .filter((entry) => entry.inViewport !== true || entry.unobscured !== true),
+      }),
     );
 
     // 4. Contrast against what is actually behind each sample.
