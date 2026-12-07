@@ -31,6 +31,19 @@ const DONOR = Object.freeze({
 const ENTITY_ID = "e_7a3knkx60eacyhca7a0cr1k6e1";
 
 /**
+ * The Foundation reference that owns the **actual project's** Germany edition.
+ *
+ * It is a second pin, and a different kind of source: the businesses come from Web-1, while Germany belongs to the real
+ * Foundation Uno project and is adapted from the released Foundation comparison. It is read exactly like Web-1 — by
+ * `git show <commit>:<path>` from the same local clone — and it is never a business donor.
+ */
+const FOUNDATION = Object.freeze({
+  repository: "provelopment/provelopment-foundation",
+  commit: "fa599973a88ff77f6a8e012f3266c3c139b52c17",
+  capsule: "deployment/efs/capsule/e_00000000000000000000000002/germany/main/pages",
+});
+
+/**
  * The origin every binding declares.
  *
  * It is the **reserved example** origin, not the hosting origin: the distributable must stay neutral, and the hosted
@@ -123,18 +136,18 @@ const LEGAL_LABELS = Object.freeze({
 /** The one origin every Site of this installation is bound to: the committed deployment's own declaration. */
 
 /** One read of one donor path at the pinned commit. Binary-safe, and never the donor's working tree. */
-function donorFile(donor, path) {
-  return execFileSync("git", ["-C", donor, "show", `${DONOR.commit}:${path}`], {
+function donorFile(donor, path, commit = DONOR.commit) {
+  return execFileSync("git", ["-C", donor, "show", `${commit}:${path}`], {
     maxBuffer: 64 * 1024 * 1024,
     // A missing path is an ordinary negative answer here, so `git`'s own diagnostic is discarded rather than printed.
     stdio: ["ignore", "pipe", "ignore"],
   });
 }
 
-/** Whether a donor path exists at the pinned commit. */
-function fileExistsInDonor(donor, path) {
+/** Whether a donor path exists at the given pin. */
+function fileExistsInDonor(donor, path, commit = DONOR.commit) {
   try {
-    donorFile(donor, path);
+    donorFile(donor, path, commit);
     return true;
   } catch {
     return false;
@@ -348,6 +361,40 @@ function convertSection(section, index, context) {
       if (items.length === 0) return [];
       return [{ ...base("actions"), module: "content.actions", props: { items } }];
     }
+    case "callout": {
+      // A callout is prose in a closed tone. Uno's `content.prose` owns exactly that variant, so nothing is invented.
+      const tone = section.tone === "info" || section.tone === "warning" || section.tone === "note" ? section.tone : "note";
+      const body = String(section.body ?? section.text ?? "");
+      if (body.length === 0) return [];
+      const props = { variant: "callout", tone, text: body };
+      if (typeof section.heading === "string" && section.heading.length > 0) props.heading = section.heading;
+      return [{ ...base("callout"), module: "content.prose", props }];
+    }
+    case "columns": {
+      // The Foundation `columns` family is a grouped pair of authored blocks. Uno has no columns renderer, and inventing one
+      // would add a capability; each authored column is published as its own heading and body instead, in the donor's order.
+      const nodes = [];
+      const columns = Array.isArray(section.columns) ? section.columns : [];
+      columns.forEach((column, offset) => {
+        const title = String(column.title ?? "");
+        const body = String(column.body ?? "");
+        if (title.length > 0) {
+          nodes.push({
+            id: `s${index}-column-${offset}-heading`,
+            module: "content.heading",
+            props: { text: title, level: 3 },
+          });
+        }
+        if (body.length > 0) {
+          nodes.push({
+            id: `s${index}-column-${offset}-prose`,
+            module: "content.prose",
+            props: { text: body },
+          });
+        }
+      });
+      return nodes;
+    }
     default:
       throw new Error(`unsupported donor section type: ${section.type}`);
   }
@@ -398,7 +445,101 @@ function contentName(business, site, routePath, locale) {
   return `${business.key}-${site.id}-${slug}.${locale}`;
 }
 
-/** One published Page of the foundation facet, unchanged by this migration. */
+/**
+ * The actual project's Germany Site: four English Pages read from the Foundation reference and adapted to Uno.
+ *
+ * It is **not** a business. It belongs to the `foundation` Facet beside the project's main Site, publishes the approved
+ * crimson emblem, and carries the project's own navigation — so no business fact, brand or locale can leak into it.
+ */
+function germanySite(donor) {
+  const pages = [];
+  const spec = [
+    { page: "home", route: "", file: "home/en.json", kind: "json" },
+    { page: "about", route: "about", file: "about/en.md", kind: "markdown" },
+    { page: "berlin", route: "berlin", file: "berlin/en.md", kind: "markdown" },
+    { page: "frankfurt", route: "frankfurt", file: "frankfurt/en.md", kind: "markdown" },
+  ];
+  for (const entry of spec) {
+    const path = `${FOUNDATION.capsule}/${entry.file}`;
+    if (!fileExistsInDonor(donor, path, FOUNDATION.commit)) {
+      throw new Error(`Germany reference is missing ${path} at ${FOUNDATION.commit}`);
+    }
+    const body = donorFile(donor, path, FOUNDATION.commit);
+    const site = { id: "germany", prefix: "/germany", locale: "en-001", region: null };
+    const target = `deployment/efs/content/foundation-germany-${entry.page}.en-001.${entry.kind === "json" ? "json" : "md"}`;
+    const document =
+      entry.kind === "json"
+        ? convertJsonPage(JSON.parse(body.toString("utf8")), {
+            business: { key: "foundation", name: "Foundation Uno" },
+            site,
+          })
+        : convertMarkdownPage(body.toString("utf8"));
+    pages.push({
+      pageId: entry.page,
+      routePath: entry.route,
+      kind: entry.kind,
+      target,
+      document,
+      source: {
+        business: "foundation",
+        site: "germany",
+        donorPageId: entry.page,
+        region: null,
+        routePath: entry.route,
+        kind: entry.kind,
+        sourcePath: path,
+        bytes: body.length,
+        sha256: createHash("sha256").update(body).digest("hex"),
+        shadowed: false,
+      },
+    });
+  }
+  return pages;
+}
+
+/** The Germany Site's manifest entry, from its converted Pages. */
+function germanyManifestEntry(pages) {
+  const site = { id: "germany", prefix: "/germany", locale: "en-001" };
+  return {
+    id: site.id,
+    locales: { supportedLocales: [site.locale], defaultLocale: site.locale },
+    pages: pages.map((page) => manifestPage({ site }, page)),
+  };
+}
+
+/** The Germany Site's presentation: the project's own brand and emblem, its own four-Page navigation. */
+function germanyPresentation() {
+  const locale = "en-001";
+  const labels = { home: "Home", about: "About", berlin: "Berlin", frankfurt: "Frankfurt" };
+  return {
+    site: { facetId: "foundation", siteId: "germany" },
+    brand: { name: "Foundation Uno Germany", homePage: "home" },
+    mode: "bar",
+    modeChooser: true,
+    layout: "narrow",
+    theme: "auto",
+    branding: {
+      header: { zone: "brand", path: "uno-logo.svg" },
+      icon: { zone: "brand", path: "uno-logo.svg" },
+    },
+    seo: {
+      title: "Foundation Uno Germany",
+      descriptions: { [locale]: "The Foundation Uno project's German edition: the same foundation, published in Germany." },
+    },
+    navigation: {
+      ariaLabel: "Primary",
+      items: [
+        { page: "home", icon: "home", labels: { [locale]: labels.home } },
+        { page: "about", icon: "about", labels: { [locale]: labels.about } },
+        { page: "berlin", icon: "documents", labels: { [locale]: labels.berlin } },
+        { page: "frankfurt", icon: "documents", labels: { [locale]: labels.frankfurt } },
+      ],
+    },
+    footer: { navigation: { items: [{ page: "home", labels: { [locale]: labels.home } }] }, contact: true },
+    returnLink: { href: "/", label: "Back to Foundation Uno" },
+  };
+}
+
 function foundationSite() {
   const page = (id, route, kind, path) => ({
     id,
@@ -466,8 +607,10 @@ function entityFacts() {
 }
 
 /** The complete manifest: one Entity, the three Facets and every Site this stage publishes. */
-function buildManifest(stageSites) {
-  const facets = [{ id: "foundation", sites: [foundationSite()] }];
+function buildManifest(stageSites, germany = null) {
+  const foundation = foundationSite();
+  const sites = germany === null ? [foundation] : [foundation, germany];
+  const facets = [{ id: "foundation", sites }];
   for (const business of BUSINESSES) {
     const sites = stageSites.get(business.key) ?? [];
     if (sites.length === 0) continue;
@@ -481,8 +624,11 @@ function buildManifest(stageSites) {
 }
 
 /** The version-2 address map: every active Site, one disjoint whole-segment prefix each. */
-function buildSelection(stageSites) {
+function buildSelection(stageSites, germany = null) {
   const sites = [{ facetId: "foundation", siteId: "main", origin: ORIGIN }];
+  if (germany !== null) {
+    sites.push({ facetId: "foundation", siteId: "germany", origin: ORIGIN, pathPrefix: "/germany" });
+  }
   for (const business of BUSINESSES) {
     for (const entry of stageSites.get(business.key) ?? []) {
       sites.push({ facetId: business.facet, siteId: entry.site.id, origin: ORIGIN, pathPrefix: entry.site.prefix });
@@ -749,6 +895,10 @@ function main() {
   }
 
   const authority = stage !== "inventory";
+  const germanyPages = germanySite(donor);
+  for (const page of germanyPages) {
+    ledger.push({ business: "foundation", site: "germany", target: page.target, row: page.source });
+  }
   if (!authority) {
     writeLedger({ stage, ledger, byBusiness, manifest });
     process.stdout.write(
@@ -756,9 +906,12 @@ function main() {
     );
     return;
   }
+  for (const page of germanyPages) {
+    writeText(page.target, page.kind === "json" ? `${JSON.stringify(page.document, null, 2)}\n` : page.document);
+  }
 
-  writeJson("deployment/efs/manifest.json", buildManifest(byBusiness));
-  writeJson("deployment/uno.config.json", buildSelection(byBusiness));
+  writeJson("deployment/efs/manifest.json", buildManifest(byBusiness, germanyManifestEntry(germanyPages)));
+  writeJson("deployment/uno.config.json", buildSelection(byBusiness, { id: "germany" }));
 
   const presentation = JSON.parse(readFileSync(join(ROOT, "deployment/site.config.json"), "utf8"));
   const businessEntries = [];
@@ -767,7 +920,7 @@ function main() {
   }
   writeJson("deployment/site.config.json", {
     version: presentation.version,
-    sites: [presentation.sites[0], ...businessEntries],
+    sites: [presentation.sites[0], germanyPresentation(), ...businessEntries],
   });
 
   const english = JSON.parse(readFileSync(join(ROOT, "deployment/i18n/en-001.json"), "utf8"));
