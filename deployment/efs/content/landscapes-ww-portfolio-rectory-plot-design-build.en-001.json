@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "title": "Residential garden design & build — family garden",
+  "description": "A complete design-and-build project for a large family garden, combining new terraces, durable lawn areas and generous planting designed for everyday use and manageable maintenance.",
+  "visibility": "public",
+  "sections": [
+    {
+      "id": "s0-media",
+      "module": "media.image",
+      "props": {
+        "asset": {
+          "zone": "theme",
+          "path": "landscapes/project-countryside-restoration.png"
+        },
+        "alt": "A curving gravel path beside a flowering garden bed and mown lawn, with a stone house and open countryside in the distance"
+      }
+    },
+    {
+      "id": "s1-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "**Before:** The large rear garden had plenty of space but very little structure: an open lawn, a few struggling evergreens and no clear areas for dining, relaxing or play. The family wanted to make better use of the garden without creating something overly formal or difficult to maintain.\n\n**After:** We developed a practical design that divided the space into distinct areas while keeping it open and family-friendly. Two terrace areas created room for outdoor dining and everyday use, the lawn was reshaped to work better for children and pets, and generous planting around the edges added structure, screening and seasonal interest without demanding constant attention."
+      }
+    },
+    {
+      "id": "s2-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "- Produced a measured garden design with the family and organised the work into practical phases across two growing seasons.\n- Built two terrace areas on properly prepared bases, with steps designed to connect the different garden levels naturally.\n- Re-graded and reseeded the lawn, replacing awkward corners with simpler shapes that are easier to use and maintain.\n- Added structural planting, including boundary screening, multi-stem trees and generous perennial beds selected for a realistic level of ongoing care.\n- Improved the existing evergreen boundary over two seasons so it developed into a more consistent and manageable screen.",
+        "heading": "What we did"
+      }
+    },
+    {
+      "id": "s3-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "The garden gained a clear structure without becoming overly formal. There are now separate spaces for dining, play and planting, while the lawn and borders remain practical enough for everyday family life. Phasing the work allowed the planting to establish gradually and helped the finished garden feel settled rather than newly installed all at once.",
+        "heading": "The result"
+      }
+    },
+    {
+      "id": "s4-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "> \"We'd talked about doing the garden for years but never knew where to start. The plan gave us something practical we could work towards, and the finished space feels like another part of the home rather than just the garden behind it.\"",
+        "heading": "Example customer feedback"
+      }
+    },
+    {
+      "id": "s5-heading",
+      "module": "content.heading",
+      "props": {
+        "text": "Tags",
+        "level": 2
+      }
+    },
+    {
+      "id": "s5-list-0",
+      "module": "content.prose",
+      "props": {
+        "variant": "list",
+        "items": [
+          {
+            "label": "Landscaping"
+          },
+          {
+            "label": "Planting"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s6-actions",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "Back to our work",
+            "routeTarget": "portfolio"
+          }
+        ]
+      }
+    }
+  ]
+}

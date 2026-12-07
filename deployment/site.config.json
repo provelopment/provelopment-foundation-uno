@@ -138,6 +138,98 @@
     },
     {
       "site": {
+        "facetId": "landscapes",
+        "siteId": "ww"
+      },
+      "brand": {
+        "name": "Ashcombe Landscapes & Gardens",
+        "homePage": "home"
+      },
+      "mode": "bar",
+      "modeChooser": true,
+      "layout": "narrow",
+      "theme": "auto",
+      "branding": {
+        "header": {
+          "zone": "brand",
+          "path": "ashcombe-landscapes.svg"
+        },
+        "icon": {
+          "zone": "brand",
+          "path": "ashcombe-landscapes.svg"
+        }
+      },
+      "seo": {
+        "title": "Ashcombe Landscapes & Gardens",
+        "descriptions": {
+          "en-001": "Ashcombe Landscapes & Gardens is a fictional example business. Enquiries are not delivered, and the photographs, prices and testimonials are illustrative."
+        }
+      },
+      "navigation": {
+        "ariaLabel": "Primary",
+        "items": [
+          {
+            "page": "home",
+            "icon": "home"
+          },
+          {
+            "page": "offerings",
+            "icon": "documents"
+          },
+          {
+            "page": "portfolio",
+            "icon": "documents"
+          },
+          {
+            "page": "about",
+            "icon": "about"
+          },
+          {
+            "page": "faqs",
+            "icon": "documents"
+          },
+          {
+            "page": "contact",
+            "icon": "contact"
+          }
+        ]
+      },
+      "footer": {
+        "navigation": {
+          "items": [
+            {
+              "page": "home"
+            },
+            {
+              "page": "contact"
+            }
+          ]
+        },
+        "legal": {
+          "items": [
+            {
+              "page": "legal"
+            },
+            {
+              "page": "legal-privacy"
+            },
+            {
+              "page": "legal-terms"
+            },
+            {
+              "page": "legal-cookies"
+            }
+          ]
+        },
+        "contact": true
+      },
+      "returnLink": {
+        "href": "/",
+        "label": "Back to Foundation Uno"
+      }
+    },
+    {
+      "site": {
         "facetId": "cleaning",
         "siteId": "ww"
       },

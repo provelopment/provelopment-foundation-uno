@@ -21,6 +21,12 @@
       "pathPrefix": "/germany/"
     },
     {
+      "facetId": "landscapes",
+      "siteId": "ww",
+      "origin": "https://uno-starter.example",
+      "pathPrefix": "/demo-1/"
+    },
+    {
       "facetId": "cleaning",
       "siteId": "ww",
       "origin": "https://uno-starter.example",

@@ -10,7 +10,7 @@ import {
   type UnoManifestRefusal,
 } from "../../src/core/efs/manifest-graph";
 import { resolveUnoProperties } from "../../src/core/efs/properties";
-import { readCommittedManifest, readStarterManifest } from "../support/starter-fixture";
+import { readCommittedManifest, readCommittedSelection, readStarterManifest } from "../support/starter-fixture";
 
 /**
  * U02 authored-graph tests (`UNO-WO-013 / R01`).
@@ -174,22 +174,35 @@ describe("the committed authored graph", () => {
     expect(site.pages[2]!.representations[0]!.sources).toEqual([{ kind: "json", path: COMPONENTS_PATH }]);
 
     // The deployed graph is a **superset of that same starter**, not a replacement for it: one Entity still, the starter's
-    // Facet and Site are still exactly as above, and every further Facet is a distinct owner of its own Sites.
+    // Facet and Site are still exactly as above, and the manifest and the address declaration name exactly the same Sites —
+    // no Site can be published without an address, and no address can be declared without a Site.
     const deployed = validateUnoManifestGraph(readCommittedManifest());
     expect(deployed.accepted).toBe(true);
     if (!deployed.accepted) return;
     expect(deployed.graph.entities).toHaveLength(1);
     const facets = deployed.graph.entities[0]!.facets;
-    expect(facets.map((candidate) => candidate.id)).toEqual(["foundation", "cleaning"]);
-    const foundation = facets[0]!;
-    expect(foundation.sites.map((candidate) => candidate.id)).toEqual(["main", "germany"]);
+    const foundation = facets.find((candidate) => candidate.id === "foundation");
+    expect(foundation, "the project's own Facet").toBeDefined();
+    expect(foundation!.sites.map((candidate) => candidate.id)).toEqual(["main", "germany"]);
+    // Every Facet id is distinct, and every business Facet owns at least one Site: an empty Facet would be a declaration with
+    // nothing to publish.
+    expect(new Set(facets.map((candidate) => candidate.id)).size).toBe(facets.length);
+    for (const facet of facets) expect(facet.sites.length).toBeGreaterThan(0);
+
+    const declared = ((readCommittedSelection()["sites"] ?? []) as { facetId: string; siteId: string }[]).map(
+      (binding) => `${binding.facetId}\u0000${binding.siteId}`,
+    );
+    const published = facets.flatMap((facet) =>
+      facet.sites.map((site) => `${facet.id}\u0000${site.id}`),
+    );
+    expect(new Set(declared).size).toBe(declared.length);
+    expect([...declared].sort()).toEqual([...published].sort());
     for (const deployedSite of facets.flatMap((candidate) => candidate.sites)) {
       expect(deployedSite.pages.length).toBeGreaterThan(0);
       // Every Page of every Site is published or explicitly unlisted, never silently absent from the vocabulary.
       for (const page of deployedSite.pages) expect(["published", "unlisted"]).toContain(page.publication);
     }
-    const mainPages = foundation.sites[0]!.pages;
-    expect(mainPages.map((page) => page.id)).toEqual(["home", "about", "components"]);
+    expect(foundation!.sites[0]!.pages.map((page) => page.id)).toEqual(["home", "about", "components"]);
   });
 
   it("finds the committed Home Markdown as truthful English source content", () => {
@@ -1148,6 +1161,8 @@ describe("the optional Page publication declaration (UNO-WO-028 / R01)", () => {
     const deployed = validateUnoManifestGraph(readCommittedManifest());
     expect(deployed.accepted).toBe(true);
     if (!deployed.accepted) return;
+    const declaredSites = ((readCommittedSelection()["sites"] ?? []) as unknown[]).length;
+    expect(declaredSites).toBeGreaterThan(0);
     const perSite: string[][] = [];
     for (const entity of deployed.graph.entities) {
       for (const facet of entity.facets) {
@@ -1165,8 +1180,9 @@ describe("the optional Page publication declaration (UNO-WO-028 / R01)", () => {
         }
       }
     }
-    // Four Sites at this stage: the starter, the project's Germany edition and one business Site... plus none other.
-    expect(perSite).toHaveLength(3);
+    // One Page list per declared Site, in declaration order, with the starter's own three first: the deployment adds Sites
+    // beside the starter rather than inside it.
+    expect(perSite).toHaveLength(declaredSites);
     expect(perSite[0]).toEqual(["home", "about", "components"]);
   });
 });

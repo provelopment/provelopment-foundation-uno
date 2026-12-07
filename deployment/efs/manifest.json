@@ -189,6 +189,435 @@
           ]
         },
         {
+          "id": "landscapes",
+          "facts": {
+            "emails": [
+              {
+                "ref": "enquiries",
+                "value": "enquiries@ashcombegardens.example",
+                "exposure": "public",
+                "expose": [
+                  "publicContact",
+                  "structuredData"
+                ]
+              }
+            ],
+            "phones": [
+              {
+                "ref": "enquiries",
+                "value": "+442079460142",
+                "exposure": "public",
+                "expose": [
+                  "publicContact",
+                  "structuredData"
+                ]
+              }
+            ]
+          },
+          "sites": [
+            {
+              "id": "ww",
+              "locales": {
+                "supportedLocales": [
+                  "en-001"
+                ],
+                "defaultLocale": "en-001"
+              },
+              "pages": [
+                {
+                  "id": "about",
+                  "route": [
+                    "about"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/landscapes-ww-about.en-001.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "connect",
+                  "route": [
+                    "connect"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/landscapes-ww-connect.en-001.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "contact",
+                  "route": [
+                    "contact"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/landscapes-ww-contact.en-001.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "faqs",
+                  "route": [
+                    "faqs"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/landscapes-ww-faqs.en-001.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "home",
+                  "route": [
+                    "home"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-ww-home.en-001.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "legal",
+                  "route": [
+                    "legal"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-ww-legal.en-001.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "legal-cookies",
+                  "route": [
+                    "legal",
+                    "cookies"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/landscapes-ww-legal-cookies.en-001.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "legal-privacy",
+                  "route": [
+                    "legal",
+                    "privacy"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/landscapes-ww-legal-privacy.en-001.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "legal-terms",
+                  "route": [
+                    "legal",
+                    "terms"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/landscapes-ww-legal-terms.en-001.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "offerings",
+                  "route": [
+                    "offerings"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-ww-offerings.en-001.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "offerings-garden-maintenance",
+                  "route": [
+                    "offerings",
+                    "garden-maintenance"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-ww-offerings-garden-maintenance.en-001.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "offerings-landscaping-design",
+                  "route": [
+                    "offerings",
+                    "landscaping-design"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-ww-offerings-landscaping-design.en-001.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "offerings-planting-and-care",
+                  "route": [
+                    "offerings",
+                    "planting-and-care"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-ww-offerings-planting-and-care.en-001.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "offerings-seasonal-commercial",
+                  "route": [
+                    "offerings",
+                    "seasonal-commercial"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-ww-offerings-seasonal-commercial.en-001.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "portfolio",
+                  "route": [
+                    "portfolio"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-ww-portfolio.en-001.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "portfolio-commercial-grounds",
+                  "route": [
+                    "portfolio",
+                    "commercial-grounds"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-ww-portfolio-commercial-grounds.en-001.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "portfolio-countryside-restoration",
+                  "route": [
+                    "portfolio",
+                    "countryside-restoration"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-ww-portfolio-countryside-restoration.en-001.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "portfolio-courtyard-revamp",
+                  "route": [
+                    "portfolio",
+                    "courtyard-revamp"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-ww-portfolio-courtyard-revamp.en-001.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "portfolio-rectory-plot-design-build",
+                  "route": [
+                    "portfolio",
+                    "rectory-plot-design-build"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-ww-portfolio-rectory-plot-design-build.en-001.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "service-area",
+                  "route": [
+                    "service-area"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/landscapes-ww-service-area.en-001.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "testimonials",
+                  "route": [
+                    "testimonials"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-ww-testimonials.en-001.json"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
           "id": "cleaning",
           "facts": {
             "emails": [

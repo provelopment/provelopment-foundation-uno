@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "title": "Legal",
+  "visibility": "public",
+  "sections": [
+    {
+      "id": "s0-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "The pages below contain the privacy, terms and cookie information included with this demonstration website."
+      }
+    },
+    {
+      "id": "s1-actions",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "Privacy Policy",
+            "routeTarget": "legal/privacy"
+          },
+          {
+            "label": "Terms of Service",
+            "routeTarget": "legal/terms"
+          },
+          {
+            "label": "Cookie Policy",
+            "routeTarget": "legal/cookies"
+          }
+        ]
+      }
+    }
+  ]
+}

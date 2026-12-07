@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "title": "Testimonials",
+  "visibility": "public",
+  "sections": [
+    {
+      "id": "s0-quote",
+      "module": "content.testimonials",
+      "props": {
+        "items": [
+          {
+            "quote": "We'd almost given up on the garden, but the difference has been remarkable. The quote was clear, the work was tidy, and Dan even suggested we leave out something he didn't think we needed. We've kept up visits every two weeks since, and the garden has never been easier to enjoy.",
+            "attribution": "Sarah M.",
+            "role": "Homeowner"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s1-quote",
+      "module": "content.testimonials",
+      "props": {
+        "items": [
+          {
+            "quote": "They look after our courtyard and front planters, and customers notice the difference straight away. The work is reliable, everything is left tidy, and communication is straightforward — exactly what we need from someone maintaining the property.",
+            "attribution": "The Old Vine Restaurant",
+            "role": "Restaurant owner"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2-quote",
+      "module": "content.testimonials",
+      "props": {
+        "items": [
+          {
+            "quote": "Our front garden beds had looked tired for years. Dan redesigned and replanted them, then explained what needed regular watering, what to prune and what could be left alone once everything settled in. The whole front of the house looks different now, and people regularly stop to comment on the planting.",
+            "attribution": "James & Priya",
+            "role": "Homeowners"
+          }
+        ]
+      }
+    }
+  ]
+}

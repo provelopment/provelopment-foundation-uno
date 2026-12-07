@@ -435,7 +435,9 @@ function convertJsonPage(doc, context) {
     for (const node of convertSection(section, index, context)) sections.push(node);
   });
   const out = { version: 1, title: String(doc.title ?? "").trim() };
-  if (typeof doc.description === "string" && doc.description.length > 0) out.description = doc.description;
+  if (typeof doc.description === "string" && doc.description.length > 0) {
+    out.description = boundText(doc.description);
+  }
   out.visibility = "public";
   out.sections = sections;
   return out;
@@ -484,7 +486,25 @@ function convertMarkdownPage(text, site = null) {
   return `${heading}\n\n${listed}`.replace(/\n+$/u, "\n");
 }
 
-/** The target file name of one representation: business, Site, route and locale — unique and stable. */
+/** The authored description budget the Page document contract enforces. */
+const DESCRIPTION_LIMIT = 320;
+
+/**
+ * Bound one authored text to the contract's own limit, at a word boundary.
+ *
+ * A donor description may be longer than a Page document may carry. Truncating at the last whole word inside the budget keeps
+ * the meaning and the visitor-facing text intact; refusing the Page instead would lose it, and passing it through unbounded
+ * would be refused. An elision marker makes the shortening honest.
+ */
+function boundText(text, max = DESCRIPTION_LIMIT) {
+  const value = String(text);
+  if (value.length <= max) return value;
+  const head = value.slice(0, max - 1);
+  const boundary = head.lastIndexOf(" ");
+  return `${(boundary > 40 ? head.slice(0, boundary) : head).replace(/[,;:\s]+$/u, "")}…`;
+}
+
+
 function contentName(business, site, routePath, locale) {
   const slug = routePath === "" ? "home" : routePath.replace(/\//gu, "-");
   return `${business.key}-${site.id}-${slug}.${locale}`;
@@ -837,22 +857,20 @@ function stageSelection(stage) {
   if (stage === "inventory") {
     return new Map(BUSINESSES.map((business) => [business.key, []]));
   }
-  const order = ["m2", "m3", "m4", "m5", "m6"];
+  // `m3` is the Cleaning Site, `m4` adds every non-regional Site of each further business, `m5` adds every regional Site,
+  // and `m6` is the project integration. The list is the stages that actually publish, so an index always means one stage.
+  const order = ["m3", "m4", "m5", "m6"];
   const at = order.indexOf(stage);
   if (at < 0) throw new Error(`unknown stage ${stage}`);
   const chosen = new Map();
   for (const business of BUSINESSES) {
     const all = [...business.sites];
     if (at === 0) {
-      chosen.set(business.key, []);
-    } else if (business.key === "cleaning") {
-      chosen.set(business.key, all);
-    } else if (at >= 4) {
-      chosen.set(business.key, all);
-    } else if (at >= 3) {
-      chosen.set(business.key, all.filter((site) => site.region === null));
+      chosen.set(business.key, business.key === "cleaning" ? all : []);
+    } else if (at === 1) {
+      chosen.set(business.key, business.key === "cleaning" ? all : all.filter((site) => site.region === null));
     } else {
-      chosen.set(business.key, []);
+      chosen.set(business.key, all);
     }
   }
   return chosen;

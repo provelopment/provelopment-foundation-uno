@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "title": "A garden you're proud of, without lifting a finger",
+  "description": "Ashcombe Landscapes & Gardens is your local, owner-run garden maintenance and landscaping team. We look after gardens of every size across Ashcombe and the surrounding villages — regular maintenance, planting and pruning, lawn care, and thoughtful garden improvements. Tell us what you'd like, and we'll come and take…",
+  "visibility": "public",
+  "sections": [
+    {
+      "id": "s0-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "Ashcombe Landscapes & Gardens is your local, owner-run garden maintenance and landscaping team. We look after gardens of every size across Ashcombe and the surrounding villages — regular maintenance, planting and pruning, lawn care, and thoughtful garden improvements. Tell us what you'd like, and we'll come and take a look."
+      }
+    },
+    {
+      "id": "s1-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "Ashcombe Landscapes & Gardens is your local, owner-run garden maintenance and landscaping team. We look after gardens of every size across Ashcombe and the surrounding villages — regular maintenance, planting and pruning, lawn care, and thoughtful garden improvements. Tell us what you'd like, and we'll come and take a look.",
+        "heading": "About"
+      }
+    }
+  ]
+}
