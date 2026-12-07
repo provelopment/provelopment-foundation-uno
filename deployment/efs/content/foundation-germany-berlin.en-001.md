@@ -2,7 +2,7 @@
 
 Berlin is one of two demonstration locations on the Germany website, alongside Frankfurt.
 
-# What a location means
+## What a location means
 
 A location lets one website show information for a particular place or service area.
 
@@ -10,7 +10,7 @@ Choosing **Berlin**, **Frankfurt** or **All locations** keeps you on the same Ge
 
 The address and time zone shown here are demonstration data. Replace them with the details that apply to your own organisation.
 
-# Where to go next
+## Where to go next
 
-- **Home** returns to the Germany website's start page.
-- **About** explains what this demonstration website shows.
+• **Home** returns to the Germany website's start page.
+• **About** explains what this demonstration website shows.

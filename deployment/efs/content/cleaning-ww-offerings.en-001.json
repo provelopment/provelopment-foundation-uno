@@ -8,14 +8,14 @@
       "module": "content.heading",
       "props": {
         "text": "Regular Home Cleaning",
-        "level": 3
+        "level": 2
       }
     },
     {
       "id": "s0-card-0-prose",
       "module": "content.prose",
       "props": {
-        "text": "From £34 per visit — Reliable weekly or fortnightly cleaning to keep your home consistently clean, tidy and fresh."
+        "text": "From £34 per visit — Reliable weekly or fortnightly cleaning to keep your home consistently clean, tidy and fresh. Learn more (/demo-2/en-001/offerings/regular-home-cleaning)"
       }
     },
     {
@@ -23,14 +23,14 @@
       "module": "content.heading",
       "props": {
         "text": "Deep Cleaning",
-        "level": 3
+        "level": 2
       }
     },
     {
       "id": "s0-card-1-prose",
       "module": "content.prose",
       "props": {
-        "text": "From £180 for a full deep clean — A thorough one-off clean for the areas regular cleaning doesn't reach — including ovens, appliances, skirting boards, fittings and other overlooked surfaces."
+        "text": "From £180 for a full deep clean — A thorough one-off clean for the areas regular cleaning doesn't reach — including ovens, appliances, skirting boards, fittings and other overlooked surfaces. Learn more (/demo-2/en-001/offerings/deep-cleaning)"
       }
     },
     {
@@ -38,14 +38,14 @@
       "module": "content.heading",
       "props": {
         "text": "End-of-Tenancy Cleaning",
-        "level": 3
+        "level": 2
       }
     },
     {
       "id": "s0-card-2-prose",
       "module": "content.prose",
       "props": {
-        "text": "From £140 — A thorough end-of-tenancy clean to leave the property ready for handover — including kitchens, bathrooms and detailed cleaning throughout the home."
+        "text": "From £140 — A thorough end-of-tenancy clean to leave the property ready for handover — including kitchens, bathrooms and detailed cleaning throughout the home. Learn more (/demo-2/en-001/offerings/end-of-tenancy-cleaning)"
       }
     },
     {
@@ -53,14 +53,14 @@
       "module": "content.heading",
       "props": {
         "text": "Small Office Cleaning",
-        "level": 3
+        "level": 2
       }
     },
     {
       "id": "s0-card-3-prose",
       "module": "content.prose",
       "props": {
-        "text": "From £40 per visit — Reliable, professional cleaning for small offices and managed properties — scheduled outside working hours to minimise disruption."
+        "text": "From £40 per visit — Reliable, professional cleaning for small offices and managed properties — scheduled outside working hours to minimise disruption. Learn more (/demo-2/en-001/offerings/small-office-cleaning)"
       }
     }
   ]

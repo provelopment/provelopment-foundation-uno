@@ -260,7 +260,7 @@ function convertSection(section, index, context) {
   const base = (kind) => ({ id: `s${index}-${kind}` });
   switch (section.type) {
     case "prose": {
-      const text = String(section.body ?? "");
+      const text = flattenLinks(String(section.body ?? ""), site);
       const heading = typeof section.heading === "string" ? section.heading : "";
       if (heading.length > 0 && text.length === 0) return [headingNode(index, heading)];
       const props = { text };
@@ -284,7 +284,10 @@ function convertSection(section, index, context) {
         const built = card(item, business, site);
         const title = String(built.title ?? "");
         if (title.length > 0) {
-          nodes.push({ id: `s${index}-card-${offset}-heading`, module: "content.heading", props: { text: title, level: 3 } });
+          // A card title is a top-level section heading of the Page's outline: the grid's own grouping had no heading, so a
+          // deeper level would open the outline at level 3 and the document would be refused. Level 2 is contiguous with the
+          // Page title at every position a cards grid can occupy.
+          nodes.push({ id: `s${index}-card-${offset}-heading`, module: "content.heading", props: { text: title, level: 2 } });
         }
         if (typeof built.asset === "string") {
           const media = { asset: built.asset, alt: String(built.alt ?? "") };
@@ -293,8 +296,15 @@ function convertSection(section, index, context) {
         const body = [typeof built.meta === "string" ? built.meta : "", typeof built.body === "string" ? built.body : ""]
           .filter((part) => part.length > 0)
           .join(" — ");
-        if (body.length > 0) {
-          nodes.push({ id: `s${index}-card-${offset}-prose`, module: "content.prose", props: { text: body } });
+        // A card's own link is part of its content: it is kept, as a Markdown link inside the rendered prose, so the visitor
+        // journey the donor authored survives the representation change.
+        // A card's own link is part of its content: it is kept, as its label followed by the published destination, because the
+        // delivery renderer refuses Markdown links. The visitor journey the donor authored survives, and nothing is invented.
+        const link =
+          built.action === undefined ? "" : `${String(built.action.label)} (${String(built.action.href)})`;
+        const prose = [body, link].filter((part) => part.length > 0).join(" ");
+        if (prose.length > 0) {
+          nodes.push({ id: `s${index}-card-${offset}-prose`, module: "content.prose", props: { text: prose } });
         }
       });
       return nodes;
@@ -437,8 +447,8 @@ function convertJsonPage(doc, context) {
  * Uno's Markdown Page is a single `# ` title followed by the raw body, and it refuses YAML front matter. The donor's front
  * matter is therefore read for its title and removed rather than carried across.
  */
-function convertMarkdownPage(text) {
-  const lines = String(text).replace(/\r\n/gu, "\n").split("\n");
+function convertMarkdownPage(text, site = null) {
+  const lines = withoutRawHtml(String(text)).replace(/\r\n/gu, "\n").split("\n");
   let title = "";
   let start = 0;
   if ((lines[0] ?? "").trim() === "---") {
@@ -452,8 +462,26 @@ function convertMarkdownPage(text) {
     }
   }
   const body = lines.slice(start).join("\n").replace(/^\n+/u, "");
+  // A donor link is not a Uno address, and the delivery renderer refuses Markdown links outright, so an internal donor link
+  // becomes its own label followed by this Site's published destination in parentheses: the label and the destination both
+  // survive, the address is a real one, and the Page still renders. An outbound http(s) link is flattened the same way.
+  const linked =
+    site === null
+      ? body
+      : body.replace(/\[([^\]\n]*)\]\(([^)\s]+)\)/gu, (whole, label, href) => {
+          const text = String(href);
+          if (/^https?:\/\//u.test(text)) return `${String(label)} (${text})`;
+          const local = text.replace(/^\/[^/]+\/[^/]+\/?/u, "").replace(/^\/+/u, "");
+          return `${String(label)} (${sitePath(site, localRoute(local, site))})`;
+        });
   const heading = title.length === 0 ? "# Untitled" : `# ${title}`;
-  return `${heading}\n\n${body}`.replace(/\n+$/u, "\n");
+  // The delivery renderer has no list representation, so an authored list item becomes its own bulleted line: the item's text,
+  // its order and its grouping all survive, and the Page renders instead of being refused.
+  // A donor body may open its own sections with level-one headings. The Page renders exactly one `h1` — its title — so every
+  // body heading is demoted one level: the outline, its order and its words are unchanged, and the Page is not refused.
+  const outlined = linked.replace(/^#[ \t]+/gmu, "## ");
+  const listed = outlined.replace(/^[ \t]*(?:[-*+]|\d+\.)[ \t]+(.*)$/gmu, "• $1");
+  return `${heading}\n\n${listed}`.replace(/\n+$/u, "\n");
 }
 
 /** The target file name of one representation: business, Site, route and locale — unique and stable. */
@@ -502,6 +530,37 @@ function jsonPageToMarkdown(document) {
 }
 
 /**
+ * Flatten Markdown links into their own text.
+ *
+ * The delivery renderer refuses a Markdown link, and an internal donor link names an address this installation does not have.
+ * Each link therefore becomes `label (destination)`: the label survives, an internal destination is translated to this Site's
+ * own published path, and an outbound address is kept verbatim. Nothing is invented and nothing is dropped.
+ */
+function flattenLinks(text, site) {
+  return String(text).replace(/\[([^\]\n]*)\]\(([^)\s]+)\)/gu, (whole, label, href) => {
+    const target = String(href);
+    if (/^https?:\/\//u.test(target)) return `${String(label)} (${target})`;
+    const local = target.replace(/^\/[^/]+\/[^/]+\/?/u, "").replace(/^\/+/u, "");
+    return `${String(label)} (${sitePath(site, localRoute(local, site))})`;
+  });
+}
+
+
+/**
+ * Remove raw HTML from donor Markdown.
+ *
+ * No Uno Markdown source may carry raw HTML — the contract refuses the whole file — and an HTML comment in a donor page is a
+ * template note to the site owner, not content. Stripping the comment and unwrapping inline markup keeps every authored word
+ * and lets the Page publish; refusing it instead would silently lose a legal Page.
+ */
+function withoutRawHtml(text) {
+  return text
+    .replace(/<!--[\s\S]*?-->/gu, "")
+    .replace(/<\/?[a-zA-Z][^>]*>/gu, "")
+    .replace(/\n{3,}/gu, "\n\n");
+}
+
+/**
  * The actual project's Germany Site: four English Pages read from the Foundation reference and adapted to Uno.
  *
  * It is **not** a business. It belongs to the `foundation` Facet beside the project's main Site, publishes the approved
@@ -529,7 +588,7 @@ function germanySite(donor) {
     const document =
       entry.file.endsWith(".json")
         ? jsonPageToMarkdown(JSON.parse(body.toString("utf8")))
-        : convertMarkdownPage(body.toString("utf8"));
+        : convertMarkdownPage(body.toString("utf8"), { id: "germany", prefix: "/germany", locale: "en-001", region: null });
     pages.push({
       pageId: entry.page,
       routePath: entry.route,
@@ -916,7 +975,7 @@ function main() {
       const document =
         row.kind === "json"
           ? convertJsonPage(JSON.parse(row.body.toString("utf8")), { business, site })
-          : convertMarkdownPage(row.body.toString("utf8"));
+          : convertMarkdownPage(row.body.toString("utf8"), site);
       if (row.kind === "json") {
         for (const assetPath of assetsOf(document)) {
           const base = assetPath.split("/").pop();

@@ -1912,6 +1912,8 @@ export async function planUnoServingNavigation(
     candidate.facetId === site.facetId && candidate.siteId === site.siteId;
 
   let pages: UnoPublishedPageAccepted[] = [];
+  /** The Site's own declared prefix on this authority, so its links carry the address it is actually reached at. */
+  let sitePrefix = "";
   if (authority.mode === "qualified") {
     const index = buildUnoSiteRouteIndex(authority.manifest, authority.selection);
     if (!index.accepted) return { status: "absent", reason: "navigation:authority-unavailable" };
@@ -1922,6 +1924,7 @@ export async function planUnoServingNavigation(
       (candidate) => candidate.facetId === site.facetId && candidate.siteId === site.siteId,
     );
     if (binding === undefined) return { status: "absent", reason: "navigation:site-undeclared" };
+    sitePrefix = binding.pathPrefix;
     pages = await collectSiteDecisions(authority, binding, host, candidates);
   } else {
     const index = buildUnoCandidateRouteIndex(authority.manifest, authority.selection);
@@ -1953,5 +1956,6 @@ export async function planUnoServingNavigation(
     currentPathname: request.pathname,
     pages,
     presentation: presentation.config,
+    sitePrefix,
   });
 }

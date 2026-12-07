@@ -151,6 +151,9 @@ export function planUnoSiteNavigation(input: UnoSiteNavigationInput): UnoSiteNav
   if (declared.navigation === null) return { status: "absent", reason: "navigation:no-navigation" };
 
   const eligible = input.pages.filter((page) => isEligible(page, input.site, input.localeTag));
+  // `identity.pathname` is spelled inside its Site. A Site bound to a prefix is reached only through that prefix, so the href
+  // is the Site's own request path: the prefix the address contract declared, never one this planner invents.
+  const hrefOf = (pathname: string): string => `${input.sitePrefix ?? ""}${pathname}`;
   const byPageId = new Map<string, UnoPublishedPageAccepted>();
   for (const page of eligible) {
     // Two accepted plans for one Page id in one locale cannot both be served; the first in canonical order wins.
@@ -166,7 +169,7 @@ export function planUnoSiteNavigation(input: UnoSiteNavigationInput): UnoSiteNav
     if (label === null) continue;
     entries.push(Object.freeze({
       pageId: page.identity.pageId,
-      href: page.identity.pathname,
+      href: hrefOf(page.identity.pathname),
       label,
       current: page.identity.pageId === input.currentPageId && page.identity.pathname === input.currentPathname,
       icon: item.icon,
@@ -182,7 +185,7 @@ export function planUnoSiteNavigation(input: UnoSiteNavigationInput): UnoSiteNav
     if (label === null) return null;
     return Object.freeze({
       pageId: page.identity.pageId,
-      href: page.identity.pathname,
+      href: hrefOf(page.identity.pathname),
       label,
       current: page.identity.pageId === input.currentPageId && page.identity.pathname === input.currentPathname,
       // `UX-02`: a footer link and the header's primary action are not rail destinations, so neither carries a declared icon.
@@ -262,4 +265,11 @@ export interface UnoSiteNavigationInput {
   readonly currentPathname: string;
   readonly pages: readonly UnoPublishedPageAccepted[];
   readonly presentation: UnoPresentationConfig | null;
+  /**
+   * The Site's own declared path prefix, so a prefixed Site's links are reachable through the address it is bound to.
+   *
+   * Absent means the root prefix, which is the neutral installation's own spelling. It is never invented here: the serving
+   * layer supplies the prefix from the validated binding the request arrived on.
+   */
+  readonly sitePrefix?: string;
 }

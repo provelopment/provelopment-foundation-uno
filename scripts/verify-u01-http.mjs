@@ -472,6 +472,58 @@ async function main() {
     const home = await fetchText(`${base}/`);
     checkHomePage(home);
 
+    // --- Every declared published Page, over real HTTP ---------------------------------
+    // The manifest is a claim and the response is the fact. Each Page is addressed from its own Site's binding and stored
+    // default locale, so this qualifies the whole deployment rather than one Site, and keeps doing so as Sites are added.
+    const manifest = JSON.parse(readFileSync("deployment/efs/manifest.json", "utf8"));
+    const siteAddresses = JSON.parse(readFileSync("deployment/uno.config.json", "utf8"));
+    const presentation = JSON.parse(readFileSync("deployment/site.config.json", "utf8"));
+
+    /** The published address of one declared Page, inside its own Site. */
+    const addressOf = (facetId, site, routePath) => {
+      const binding = siteAddresses.sites.find((entry) => entry.facetId === facetId && entry.siteId === site.id);
+      const prefix = String(binding?.pathPrefix ?? "").replace(/\/$/u, "");
+      const route = routePath === "" ? "" : `/${routePath}`;
+      return `${prefix}/${site.locales.defaultLocale}${route}`;
+    };
+
+    for (const entity of manifest.entities) {
+      for (const facet of entity.facets) {
+        for (const site of facet.sites) {
+          // The journey: every Page the Site's own presentation navigates to must be reachable from that Site's home.
+          const entry = presentation.sites.find(
+            (candidate) => candidate.site.facetId === facet.id && candidate.site.siteId === site.id,
+          );
+          const homePage = site.pages.find((page) => page.route.length === 1 && page.route[0] === "home");
+          const homeHtml =
+            homePage === undefined ? null : (await fetchText(`${base}${addressOf(facet.id, site, "")}`)).body;
+          for (const item of entry?.navigation?.items ?? []) {
+            const target = site.pages.find((page) => page.id === item.page);
+            check(
+              `${facet.id}/${site.id}: navigation to ${item.page} is authored`,
+              target !== undefined,
+            );
+            if (target === undefined || homeHtml === null) continue;
+            const isHome = target.route.length === 1 && target.route[0] === "home";
+            const link = addressOf(facet.id, site, isHome ? "" : target.route.join("/"));
+            check(`${facet.id}/${site.id}: home links ${link}`, homeHtml.includes(link));
+          }
+
+          for (const page of site.pages) {
+            if (page.publication !== "published") continue;
+            const isHome = page.route.length === 1 && page.route[0] === "home";
+            const pathname = addressOf(facet.id, site, isHome ? "" : page.route.join("/"));
+            const response = await fetchText(`${base}${pathname}`);
+            check(
+              `${facet.id}/${site.id}: ${pathname} serves its Page`,
+              response.status === 200,
+              `status ${response.status}`,
+            );
+          }
+        }
+      }
+    }
+
     // --- Brand assets over real HTTP --------------------------------------------------
     const logo = await fetchText(base + LOGO_SRC);
     const icon = await fetchText(base + ICON_SRC);
