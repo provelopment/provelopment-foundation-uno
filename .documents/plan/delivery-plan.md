@@ -1,3 +1,3 @@
-# Delivery plan — sidebar and emblem refinement
+# Delivery plan — publication and closure
 
-S1–S4 implementation and hosted qualification delivered at `bafd68c`. Owner explicitly accepts current sidebar geometry; no corrective implementation assignment. Independent reviewer inspects local project only, sequentially reports icon contract, approved rail geometry, exact artwork and evidence, then disposition. MCA verifies remote evidence, accepts exact candidate and publishes substantively, verifies main gates and actual production appearance before closure.
+MCA controls substantive history-preserving publication of the accepted technical candidate and canonical reconciliation. Verify exact main hosted gates and READY alias; retain fresh HTTPS operational, sidebar and branding evidence. Close plans only after verification. No further IA or independent review assignment.

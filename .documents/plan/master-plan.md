@@ -1,5 +1,3 @@
-# Master plan — sidebar and emblem refinement
+# Master plan — publication and closure
 
-Owner-approved 2026-12-06. Accepted production `8ba5182` remains baseline. Technical candidate `bafd68c` implements graphical icons, compact/expanded appearance, continuous sidebar between header and footer (explicitly accepted by Owner), and supplied emblem. Hosted qualification passed on both hosts.
-
-Remaining: staged local-only independent review of exact candidate; MCA evidence verification and acceptance; substantive main publication, exact main gates and fresh live sidebar/logo/favicon evidence; closure. No release/tag or provider activation.
+Sidebar and supplied emblem refinement accepted at `1ca4246`, subsequent report-only head `83d65ca`. Remaining: substantive main publication, exact main gates, authenticated READY production alias, fresh inspectable HTTPS sidebar/logo/favicon evidence and final closure. No release/tag or provider activation.
