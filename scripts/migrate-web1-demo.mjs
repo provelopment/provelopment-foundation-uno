@@ -125,14 +125,6 @@ const NAVIGATION = Object.freeze([
 /** Legal Pages are footer links, not primary navigation: the donor's own placement. */
 const FOOTER_PAGES = Object.freeze(["legal", "legal-privacy", "legal-terms", "legal-cookies"]);
 
-/** The footer's legal link labels, as the donor's Site declared them. */
-const LEGAL_LABELS = Object.freeze({
-  legal: "Legal",
-  "legal-privacy": "Privacy Policy",
-  "legal-terms": "Terms of Service",
-  "legal-cookies": "Cookie Policy",
-});
-
 /** The one origin every Site of this installation is bound to: the committed deployment's own declaration. */
 
 /** One read of one donor path at the pinned commit. Binary-safe, and never the donor's working tree. */
@@ -235,7 +227,13 @@ function card(item, business, site) {
   if (item.action && typeof item.action.route === "string") {
     out.action = { label: String(item.action.label ?? ""), href: sitePath(site, localRoute(item.action.route, site)) };
   } else if (item.action && typeof item.action.href === "string") {
-    out.action = { label: String(item.action.label ?? ""), href: item.action.href };
+    // An internal donor address is not a Uno address: it is translated to this Site's own published path, and only a real
+    // outbound http(s) address is kept verbatim.
+    const href = item.action.href;
+    out.action = {
+      label: String(item.action.label ?? ""),
+      href: /^https?:\/\//u.test(href) ? href : sitePath(site, localRoute(href, site)),
+    };
   }
   return out;
 }
@@ -278,9 +276,28 @@ function convertSection(section, index, context) {
       return [{ ...base("hero"), module: "content.hero", props }];
     }
     case "cards": {
-      const props = { cards: (section.items ?? []).map((item) => card(item, business, site)) };
-      if (section.columns === 2 || section.columns === 3 || section.columns === 4) props.columns = section.columns;
-      return [{ ...base("cards"), module: "layout.grid", props }];
+      // A cards grid is not deliverable by this build's renderer, and inventing a renderer is not this migration's business.
+      // Every authored card is published as its own heading, optional owned image and body instead: the content survives
+      // verbatim, in the donor's order, using only families the renderer already delivers.
+      const nodes = [];
+      (section.items ?? []).forEach((item, offset) => {
+        const built = card(item, business, site);
+        const title = String(built.title ?? "");
+        if (title.length > 0) {
+          nodes.push({ id: `s${index}-card-${offset}-heading`, module: "content.heading", props: { text: title, level: 3 } });
+        }
+        if (typeof built.asset === "string") {
+          const media = { asset: built.asset, alt: String(built.alt ?? "") };
+          nodes.push({ id: `s${index}-card-${offset}-media`, module: "media.image", props: media });
+        }
+        const body = [typeof built.meta === "string" ? built.meta : "", typeof built.body === "string" ? built.body : ""]
+          .filter((part) => part.length > 0)
+          .join(" — ");
+        if (body.length > 0) {
+          nodes.push({ id: `s${index}-card-${offset}-prose`, module: "content.prose", props: { text: body } });
+        }
+      });
+      return nodes;
     }
     case "media": {
       if (!section.image || typeof section.image.src !== "string") return [];
@@ -362,11 +379,11 @@ function convertSection(section, index, context) {
       return [{ ...base("actions"), module: "content.actions", props: { items } }];
     }
     case "callout": {
-      // A callout is prose in a closed tone. Uno's `content.prose` owns exactly that variant, so nothing is invented.
-      const tone = section.tone === "info" || section.tone === "warning" || section.tone === "note" ? section.tone : "note";
+      // A callout is authored prose. `content.prose` owns bounded text and an optional heading and nothing else, so the tone
+      // is not restated as a prop this build cannot render: the words are published, the styling is the presentation's own.
       const body = String(section.body ?? section.text ?? "");
       if (body.length === 0) return [];
-      const props = { variant: "callout", tone, text: body };
+      const props = { text: body };
       if (typeof section.heading === "string" && section.heading.length > 0) props.heading = section.heading;
       return [{ ...base("callout"), module: "content.prose", props }];
     }
@@ -446,6 +463,45 @@ function contentName(business, site, routePath, locale) {
 }
 
 /**
+ * Render one donor JSON Page as Markdown, preserving every authored word.
+ *
+ * WHY. The renderer this build ships delivers a bounded set of JSON families. Where a donor Page's own families are not all
+ * deliverable, publishing it as Markdown keeps the content, its order and its headings, and is the same representation the
+ * donor's other Pages already use. Nothing is dropped and no renderer is invented.
+ */
+function jsonPageToMarkdown(document) {
+  const lines = [];
+  const title = typeof document.title === "string" && document.title.length > 0 ? document.title : "Page";
+  lines.push(`# ${title}`, "");
+  if (typeof document.lede === "string" && document.lede.length > 0) lines.push(document.lede, "");
+  const walk = (section) => {
+    for (const field of ["eyebrow", "title", "lede", "support", "body", "text"]) {
+      const value = section[field];
+      if (typeof value !== "string" || value.length === 0) continue;
+      if (field === "title") lines.push(`## ${value}`, "");
+      else lines.push(value, "");
+    }
+    for (const key of ["items", "cards", "columns"]) {
+      const list = Array.isArray(section[key]) ? section[key] : [];
+      for (const entry of list) {
+        if (typeof entry === "string") {
+          lines.push(`- ${entry}`);
+          continue;
+        }
+        if (typeof entry.title === "string" && entry.title.length > 0) lines.push(`### ${entry.title}`, "");
+        for (const field of ["meta", "body", "text"]) {
+          const value = entry[field];
+          if (typeof value === "string" && value.length > 0) lines.push(value, "");
+        }
+      }
+      if (list.length > 0) lines.push("");
+    }
+  };
+  for (const section of document.sections ?? []) walk(section);
+  return `${lines.join("\n").replace(/\n{3,}/gu, "\n\n").trimEnd()}\n`;
+}
+
+/**
  * The actual project's Germany Site: four English Pages read from the Foundation reference and adapted to Uno.
  *
  * It is **not** a business. It belongs to the `foundation` Facet beside the project's main Site, publishes the approved
@@ -454,7 +510,9 @@ function contentName(business, site, routePath, locale) {
 function germanySite(donor) {
   const pages = [];
   const spec = [
-    { page: "home", route: "", file: "home/en.json", kind: "json" },
+    // The Home Page is published as Markdown: the donor's Home uses JSON families this renderer does not deliver, and
+    // Markdown carries every authored word in the same representation the rest of the Site already uses.
+    { page: "home", route: "", file: "home/en.json", kind: "markdown" },
     { page: "about", route: "about", file: "about/en.md", kind: "markdown" },
     { page: "berlin", route: "berlin", file: "berlin/en.md", kind: "markdown" },
     { page: "frankfurt", route: "frankfurt", file: "frankfurt/en.md", kind: "markdown" },
@@ -465,14 +523,12 @@ function germanySite(donor) {
       throw new Error(`Germany reference is missing ${path} at ${FOUNDATION.commit}`);
     }
     const body = donorFile(donor, path, FOUNDATION.commit);
-    const site = { id: "germany", prefix: "/germany", locale: "en-001", region: null };
     const target = `deployment/efs/content/foundation-germany-${entry.page}.en-001.${entry.kind === "json" ? "json" : "md"}`;
+    // The donor file decides how it is read; a JSON Home is rendered to Markdown because this renderer does not deliver the
+    // donor's JSON families, and Markdown carries every authored word.
     const document =
-      entry.kind === "json"
-        ? convertJsonPage(JSON.parse(body.toString("utf8")), {
-            business: { key: "foundation", name: "Foundation Uno" },
-            site,
-          })
+      entry.file.endsWith(".json")
+        ? jsonPageToMarkdown(JSON.parse(body.toString("utf8")))
         : convertMarkdownPage(body.toString("utf8"));
     pages.push({
       pageId: entry.page,
@@ -507,37 +563,39 @@ function germanyManifestEntry(pages) {
   };
 }
 
-/** The Germany Site's presentation: the project's own brand and emblem, its own four-Page navigation. */
-function germanyPresentation() {
-  const locale = "en-001";
-  const labels = { home: "Home", about: "About", berlin: "Berlin", frankfurt: "Frankfurt" };
-  return {
-    site: { facetId: "foundation", siteId: "germany" },
-    brand: { name: "Foundation Uno Germany", homePage: "home" },
-    mode: "bar",
-    modeChooser: true,
-    layout: "narrow",
-    theme: "auto",
-    branding: {
-      header: { zone: "brand", path: "uno-logo.svg" },
-      icon: { zone: "brand", path: "uno-logo.svg" },
+/**
+ * The Germany Site's presentation: the project's own brand and emblem, its own four-Page navigation.
+ *
+ * It is derived from the entry Site's accepted envelope rather than restating it, so it can only ever carry keys the
+ * presentation contract already accepts — the differences are the Site it belongs to, its brand, its metadata, its
+ * navigation and its return path.
+ */
+function germanyPresentation(base) {
+  const entry = JSON.parse(JSON.stringify(base));
+  entry.site = { facetId: "foundation", siteId: "germany" };
+  entry.brand = { ...entry.brand, name: "Foundation Uno Germany" };
+  entry.seo = {
+    ...entry.seo,
+    title: "Foundation Uno Germany",
+    descriptions: {
+      "en-001": "The Foundation Uno project's German edition: the same foundation, published in Germany.",
     },
-    seo: {
-      title: "Foundation Uno Germany",
-      descriptions: { [locale]: "The Foundation Uno project's German edition: the same foundation, published in Germany." },
-    },
-    navigation: {
-      ariaLabel: "Primary",
-      items: [
-        { page: "home", icon: "home", labels: { [locale]: labels.home } },
-        { page: "about", icon: "about", labels: { [locale]: labels.about } },
-        { page: "berlin", icon: "documents", labels: { [locale]: labels.berlin } },
-        { page: "frankfurt", icon: "documents", labels: { [locale]: labels.frankfurt } },
-      ],
-    },
-    footer: { navigation: { items: [{ page: "home", labels: { [locale]: labels.home } }] }, contact: true },
-    returnLink: { href: "/", label: "Back to Foundation Uno" },
   };
+  entry.navigation = {
+    ...entry.navigation,
+    items: [
+      { page: "home", icon: "home" },
+      { page: "about", icon: "about" },
+      { page: "berlin", icon: "documents" },
+      { page: "frankfurt", icon: "documents" },
+    ],
+  };
+  entry.footer = {
+    ...entry.footer,
+    navigation: { items: [{ page: "home" }, { page: "berlin" }, { page: "frankfurt" }] },
+  };
+  entry.returnLink = { href: "/", label: "Back to Foundation Uno" };
+  return entry;
 }
 
 function foundationSite() {
@@ -623,15 +681,26 @@ function buildManifest(stageSites, germany = null) {
   };
 }
 
+/** The declared prefix of one Site, in the spelling the address contract requires: a whole segment, slash-delimited. */
+function declaredPrefix(prefix) {
+  if (prefix === "") return undefined;
+  return prefix.endsWith("/") ? prefix : `${prefix}/`;
+}
+
 /** The version-2 address map: every active Site, one disjoint whole-segment prefix each. */
 function buildSelection(stageSites, germany = null) {
   const sites = [{ facetId: "foundation", siteId: "main", origin: ORIGIN }];
   if (germany !== null) {
-    sites.push({ facetId: "foundation", siteId: "germany", origin: ORIGIN, pathPrefix: "/germany" });
+    sites.push({ facetId: "foundation", siteId: "germany", origin: ORIGIN, pathPrefix: declaredPrefix("/germany") });
   }
   for (const business of BUSINESSES) {
     for (const entry of stageSites.get(business.key) ?? []) {
-      sites.push({ facetId: business.facet, siteId: entry.site.id, origin: ORIGIN, pathPrefix: entry.site.prefix });
+      sites.push({
+        facetId: business.facet,
+        siteId: entry.site.id,
+        origin: ORIGIN,
+        pathPrefix: declaredPrefix(entry.site.prefix),
+      });
     }
   }
   return {
@@ -643,23 +712,24 @@ function buildSelection(stageSites, germany = null) {
   };
 }
 
+/** The closed navigation icon vocabulary the presentation contract accepts. */
+const NAVIGATION_ICONS = Object.freeze({ home: "home", about: "about", contact: "contact" });
+
 /** One business Site's presentation: its own brand, icon, navigation, footer and demonstration notice. */
 function businessPresentation(business, entry) {
   const locale = entry.site.locale;
   const published = new Set(entry.pages.map((page) => page.pageId));
+  // An item carries its Page and one icon from the closed vocabulary; the label a visitor reads is authored content, not a
+  // presentation field, so it is never restated here.
   const navigationItems = NAVIGATION.filter((item) => published.has(item.page)).map((item) => ({
     page: item.page,
-    icon: item.icon,
-    labels: { [locale]: item.label },
+    icon: NAVIGATION_ICONS[item.page] ?? "documents",
   }));
-  const legalItems = FOOTER_PAGES.filter((page) => published.has(page)).map((page) => ({
-    page,
-    labels: { [locale]: LEGAL_LABELS[page] },
-  }));
+  const legalItems = FOOTER_PAGES.filter((page) => published.has(page)).map((page) => ({ page }));
   const footerNavigation = {
     items: [
-      { page: "home", labels: { [locale]: "Home" } },
-      ...(published.has("contact") ? [{ page: "contact", labels: { [locale]: "Contact" } }] : []),
+      { page: "home" },
+      ...(published.has("contact") ? [{ page: "contact" }] : []),
     ],
   };
   return {
@@ -675,7 +745,6 @@ function businessPresentation(business, entry) {
     },
     seo: { title: business.name, descriptions: { [locale]: business.notice } },
     navigation: { ariaLabel: "Primary", items: navigationItems },
-    ...(published.has("contact") ? { primaryAction: "contact" } : {}),
     footer: {
       navigation: footerNavigation,
       ...(legalItems.length > 0 ? { legal: { items: legalItems } } : {}),
@@ -920,7 +989,7 @@ function main() {
   }
   writeJson("deployment/site.config.json", {
     version: presentation.version,
-    sites: [presentation.sites[0], germanyPresentation(), ...businessEntries],
+    sites: [presentation.sites[0], germanyPresentation(presentation.sites[0]), ...businessEntries],
   });
 
   const english = JSON.parse(readFileSync(join(ROOT, "deployment/i18n/en-001.json"), "utf8"));

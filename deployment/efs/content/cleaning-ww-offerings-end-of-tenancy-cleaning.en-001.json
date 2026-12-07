@@ -1,0 +1,143 @@
+{
+  "version": 1,
+  "title": "End-of-Tenancy Cleaning",
+  "visibility": "public",
+  "sections": [
+    {
+      "id": "s0-hero",
+      "module": "content.hero",
+      "props": {
+        "lede": "A thorough end-of-tenancy clean to leave the property ready for handover — including kitchens, bathrooms and detailed cleaning throughout the home.",
+        "support": "From £140"
+      }
+    },
+    {
+      "id": "s1-media",
+      "module": "media.image",
+      "props": {
+        "asset": {
+          "zone": "theme",
+          "path": "cleaning/offerings-end-of-tenancy-cleaning.png"
+        },
+        "alt": "An empty flat with herringbone wooden flooring, white walls and an open-plan kitchen"
+      }
+    },
+    {
+      "id": "s2-heading",
+      "module": "content.heading",
+      "props": {
+        "text": "What's included",
+        "level": 2
+      }
+    },
+    {
+      "id": "s2-list-0",
+      "module": "content.prose",
+      "props": {
+        "variant": "list",
+        "items": [
+          {
+            "label": "Kitchen and appliance cleaning throughout"
+          },
+          {
+            "label": "Bathrooms and toilets deep-cleaned and descaled"
+          },
+          {
+            "label": "All floors vacuumed, mopped or steam-cleaned as appropriate"
+          },
+          {
+            "label": "Walls, skirting boards, doors and other surfaces wiped down"
+          },
+          {
+            "label": "Internal windows, sills and frames cleaned"
+          },
+          {
+            "label": "Return visit at no extra charge if an agreed area has been missed"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "**Leave the property ready for handover.** End-of-tenancy cleaning goes beyond an ordinary tidy-up. We work through a detailed checklist to help tenants, landlords and property managers leave the property clean, presentable and ready for inspection."
+      }
+    },
+    {
+      "id": "s4-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "- **Kitchen** — oven, appliance exteriors and accessible interiors, cupboards, worktops, sinks and splashbacks thoroughly cleaned.\n- **Bathrooms** — basins, toilets, showers, baths, tiles and fittings cleaned and descaled for a fresh finish.\n- **Throughout the property** — floors vacuumed or mopped, with doors, skirting boards, accessible walls and other surfaces wiped down.\n- **Internal windows** — glass, sills and frames cleaned where safely accessible.\n- **Our guarantee** — if an agreed area has been missed, let us know and we'll return to put it right at no additional charge.",
+        "heading": "What an end-of-tenancy clean covers"
+      }
+    },
+    {
+      "id": "s5-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "We work to an agreed end-of-tenancy checklist and aim to leave every included area ready for inspection. If something we've agreed to clean has been missed, we'll return and put it right at no additional charge.",
+        "heading": "The Ashcombe Cleaning standard"
+      }
+    },
+    {
+      "id": "s6-heading",
+      "module": "content.heading",
+      "props": {
+        "text": "Frequently asked questions",
+        "level": 2
+      }
+    },
+    {
+      "id": "s6-faq-0",
+      "module": "interaction.accordion",
+      "props": {
+        "items": [
+          {
+            "sectionId": "s6-faq-0-0",
+            "label": "Will this help me prepare for a landlord or agent inspection?"
+          },
+          {
+            "sectionId": "s6-faq-0-1",
+            "label": "Can you work around my move-out date?"
+          }
+        ]
+      },
+      "children": [
+        {
+          "id": "s6-faq-0-0",
+          "module": "content.prose",
+          "props": {
+            "text": "Yes. We clean to a detailed end-of-tenancy checklist designed to leave the property ready for handover. If an agreed area has been missed, we'll return and correct it at no extra cost."
+          }
+        },
+        {
+          "id": "s6-faq-0-1",
+          "module": "content.prose",
+          "props": {
+            "text": "Yes. We can schedule the clean around your planned handover date and will always try to accommodate short-notice bookings where availability allows."
+          }
+        }
+      ]
+    },
+    {
+      "id": "s7-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "**[Get a free quote →](/ww/en/contact)** — tell us the size of the property and your planned handover date."
+      }
+    },
+    {
+      "id": "s8-actions",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "Back to offerings",
+            "routeTarget": "offerings"
+          }
+        ]
+      }
+    }
+  ]
+}

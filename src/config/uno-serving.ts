@@ -199,7 +199,8 @@ function readAuthority(): ServingAuthority {
         facetId: binding.facetId,
         siteId: binding.siteId,
         origin: binding.origin,
-        ...(binding.pathPrefix === "" ? {} : { pathPrefix: binding.pathPrefix }),
+        // The declared spelling of a prefix is slash-delimited; the validated one is not, so it is re-spelled here.
+        ...(binding.pathPrefix === "" ? {} : { pathPrefix: `${binding.pathPrefix}/` }),
         ...(binding.aliases.length === 0 ? {} : { aliases: [...binding.aliases] }),
       }));
     const resolved =
@@ -799,7 +800,55 @@ export async function resolveUnoServingRequest(request: unknown, pathnameInput?:
     if (alias.status === "redirect") return { kind: "redirect", location: alias.location };
   }
 
+  // A **locale-less Page address** enters its Site's declared default. The entry Site is the one the declaration names, and the
+  // address must be a Page that entry Site actually publishes and makes public — nothing is invented, and a sibling Site's
+  // address can never be reached through the entry Site's authority without its own prefix.
+  const entered = await redirectThroughEntryLocale(host, pathname);
+  if (entered !== null) return { kind: "redirect", location: entered.location };
+
   return { kind: "refused", reason: served.reason };
+}
+
+/**
+ * One temporary redirect from a locale-less Page address to the entry Site's declared default representation.
+ *
+ * The entry Site is read from the declaration, the path it would serve is assembled from that Site's own prefix and stored
+ * default locale, and the ordinary publication gate must then accept it. A locale that is already present, a multi-segment
+ * address, and an unpublished or private Page all answer nothing.
+ */
+async function redirectThroughEntryLocale(
+  host: string,
+  pathname: string,
+): Promise<{ readonly location: string } | null> {
+  if (pathname === "/") return null;
+  const authority = readAuthority();
+  if (authority.mode !== "qualified") return null;
+  if (bindingsForHost(authority, host).length === 0) return null;
+  const addresses = validateUnoSiteAddressConfig(authority.selection, authority.manifest);
+  if (!addresses.accepted) return null;
+  const entry = selectUnoEntryBinding(addresses.config);
+  if (entry === undefined) return null;
+  if (hostOfOrigin(entry.origin) !== host) return null;
+
+  const stored = resolveUnoCommittedLocales({
+    manifest: authority.manifest,
+    selection: authority.selection,
+    site: { facetId: entry.facetId, siteId: entry.siteId },
+  });
+  if (!stored.accepted) return null;
+  let targetKey: string;
+  try {
+    targetKey = localePathKey(stored.localePolicy.defaultLocale);
+  } catch {
+    return null;
+  }
+  // A locale-less address is one whose first segment is not itself the Site's locale key.
+  if (pathname === `/${targetKey}` || pathname.startsWith(`/${targetKey}/`)) return null;
+
+  const target = await planUnoServingPage({ host, pathname: requestPathOf(entry, `/${targetKey}${pathname}`) });
+  if (target.status !== "served") return null;
+  if (!target.page.delivery.public) return null;
+  return { location: target.page.delivery.canonicalUrl };
 }
 
 

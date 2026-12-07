@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "title": "A cleaner home, without you lifting a finger",
+  "description": "Ashcombe Cleaning Co. is your local, owner-run cleaning company. We look after homes and small offices across Ashcombe and the surrounding villages — regular housekeeping, deep cleans, end-of-tenancy cleans and tidy commercial spaces — handled by a careful, trustworthy team you'll be happy to have in your home.",
+  "visibility": "public",
+  "sections": [
+    {
+      "id": "s0-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "Ashcombe Cleaning Co. is your local, owner-run cleaning company. We look after homes and small offices across Ashcombe and the surrounding villages — regular housekeeping, deep cleans, end-of-tenancy cleans and tidy commercial spaces — handled by a careful, trustworthy team you'll be happy to have in your home."
+      }
+    },
+    {
+      "id": "s1-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "Ashcombe Cleaning Co. is your local, owner-run cleaning company. We look after homes and small offices across Ashcombe and the surrounding villages — regular housekeeping, deep cleans, end-of-tenancy cleans and tidy commercial spaces — handled by a careful, trustworthy team you'll be happy to have in your home.",
+        "heading": "About"
+      }
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Ashcombe Cleaning Co. logo mark">
+  <defs>
+    <linearGradient id="clean-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#143e60"/>
+      <stop offset="50%" stop-color="#1d547f"/>
+      <stop offset="100%" stop-color="#2871a8"/>
+    </linearGradient>
+    <linearGradient id="clean-sparkle" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="40%" stop-color="#e2f5fc"/>
+      <stop offset="100%" stop-color="#8dd7ee"/>
+    </linearGradient>
+    <linearGradient id="clean-cyan" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#60d8f6"/>
+      <stop offset="100%" stop-color="#1b9ac0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Container badge with depth -->
+  <rect width="64" height="64" rx="16" fill="url(#clean-bg)"/>
+  <rect x="1" y="1" width="62" height="62" rx="15" fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="1"/>
+
+  <!-- Stylized Clean 'A' Emblem: Left Sweep -->
+  <path d="M32 14 C24 19.5 17.5 28 18 40 C18.3 45 21.5 47.5 24 47 C26 43.5 27.5 35.5 30 29.5 C31 26 31.8 19.5 32 14 Z" fill="url(#clean-sparkle)"/>
+
+  <!-- Stylized Clean 'A' Emblem: Right Sweep -->
+  <path d="M32 14 C40 19.5 46.5 28 46 40 C45.7 45 42.5 47.5 40 47 C38 43.5 36.5 35.5 34 29.5 C33 26 32.2 19.5 32 14 Z" fill="url(#clean-sparkle)"/>
+
+  <!-- Central Water Droplet / Ripple Crossbar -->
+  <path d="M32 23 C31.3 27 29.8 33 23.5 37.5 C22.5 38.2 23.2 40 25.2 39.5 C28.8 38.5 31 35.5 32 32 C33 35.5 35.2 38.5 38.8 39.5 C40.8 40 41.5 38.2 40.5 37.5 C34.2 33 32.7 27 32 23 Z" fill="url(#clean-cyan)"/>
+
+  <!-- 4-Point Sparkle at Apex -->
+  <path d="M32 9 Q32 13 34 13 Q32 13 32 17 Q32 13 30 13 Q32 13 32 9 Z" fill="#ffffff"/>
+
+  <!-- Droplet Accent at Base -->
+  <path d="M32 46.5 C33.4 46.5 34.5 47.5 34.5 48.8 C34.5 50.2 33.4 51 32 51 C30.6 51 29.5 50.2 29.5 48.8 C29.5 47.5 30.6 46.5 32 46.5 Z" fill="url(#clean-cyan)"/>
+</svg>

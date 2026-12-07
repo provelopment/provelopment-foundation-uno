@@ -102,6 +102,424 @@
                   ]
                 }
               ]
+            },
+            {
+              "id": "germany",
+              "locales": {
+                "supportedLocales": [
+                  "en-001"
+                ],
+                "defaultLocale": "en-001"
+              },
+              "pages": [
+                {
+                  "id": "home",
+                  "route": [
+                    "home"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/foundation-germany-home.en-001.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "about",
+                  "route": [
+                    "about"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/foundation-germany-about.en-001.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "berlin",
+                  "route": [
+                    "berlin"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/foundation-germany-berlin.en-001.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "frankfurt",
+                  "route": [
+                    "frankfurt"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/foundation-germany-frankfurt.en-001.md"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "cleaning",
+          "facts": {
+            "emails": [
+              {
+                "ref": "enquiries",
+                "value": "enquiries@ashcombecleaning.example",
+                "exposure": "public",
+                "expose": [
+                  "publicContact",
+                  "structuredData"
+                ]
+              }
+            ],
+            "phones": [
+              {
+                "ref": "enquiries",
+                "value": "+447700900123",
+                "exposure": "public",
+                "expose": [
+                  "publicContact",
+                  "structuredData"
+                ]
+              }
+            ]
+          },
+          "sites": [
+            {
+              "id": "ww",
+              "locales": {
+                "supportedLocales": [
+                  "en-001"
+                ],
+                "defaultLocale": "en-001"
+              },
+              "pages": [
+                {
+                  "id": "about",
+                  "route": [
+                    "about"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/cleaning-ww-about.en-001.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "connect",
+                  "route": [
+                    "connect"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/cleaning-ww-connect.en-001.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "contact",
+                  "route": [
+                    "contact"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/cleaning-ww-contact.en-001.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "faqs",
+                  "route": [
+                    "faqs"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/cleaning-ww-faqs.en-001.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "home",
+                  "route": [
+                    "home"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/cleaning-ww-home.en-001.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "how-it-works",
+                  "route": [
+                    "how-it-works"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/cleaning-ww-how-it-works.en-001.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "legal-cookies",
+                  "route": [
+                    "legal",
+                    "cookies"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/cleaning-ww-legal-cookies.en-001.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "legal-privacy",
+                  "route": [
+                    "legal",
+                    "privacy"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/cleaning-ww-legal-privacy.en-001.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "legal-terms",
+                  "route": [
+                    "legal",
+                    "terms"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/cleaning-ww-legal-terms.en-001.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "offerings",
+                  "route": [
+                    "offerings"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/cleaning-ww-offerings.en-001.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "offerings-deep-cleaning",
+                  "route": [
+                    "offerings",
+                    "deep-cleaning"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/cleaning-ww-offerings-deep-cleaning.en-001.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "offerings-end-of-tenancy-cleaning",
+                  "route": [
+                    "offerings",
+                    "end-of-tenancy-cleaning"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/cleaning-ww-offerings-end-of-tenancy-cleaning.en-001.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "offerings-regular-home-cleaning",
+                  "route": [
+                    "offerings",
+                    "regular-home-cleaning"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/cleaning-ww-offerings-regular-home-cleaning.en-001.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "offerings-small-office-cleaning",
+                  "route": [
+                    "offerings",
+                    "small-office-cleaning"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/cleaning-ww-offerings-small-office-cleaning.en-001.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "service-area",
+                  "route": [
+                    "service-area"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/cleaning-ww-service-area.en-001.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "testimonials",
+                  "route": [
+                    "testimonials"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/cleaning-ww-testimonials.en-001.json"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
             }
           ]
         }

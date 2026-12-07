@@ -10,6 +10,7 @@ import {
   type UnoManifestRefusal,
 } from "../../src/core/efs/manifest-graph";
 import { resolveUnoProperties } from "../../src/core/efs/properties";
+import { readCommittedManifest, readStarterManifest } from "../support/starter-fixture";
 
 /**
  * U02 authored-graph tests (`UNO-WO-013 / R01`).
@@ -142,12 +143,13 @@ describe("the committed authored graph", () => {
   });
 
   it("accepts exactly the committed one-Entity topology and nothing more", () => {
-    const result = validateUnoManifestGraph(JSON.parse(readFileSync(MANIFEST_URL, "utf8")));
-    expect(result.accepted).toBe(true);
-    if (!result.accepted) return;
+    // The neutral starter's own topology, asserted exactly against a fixture derived from the committed declaration.
+    const starter = validateUnoManifestGraph(readStarterManifest());
+    expect(starter.accepted).toBe(true);
+    if (!starter.accepted) return;
 
-    const entity = result.graph.entities[0]!;
-    expect(result.graph.entities).toHaveLength(1);
+    const entity = starter.graph.entities[0]!;
+    expect(starter.graph.entities).toHaveLength(1);
     expect(entity.id).toBe(ENTITY_ID);
     expect(entity.facets).toHaveLength(1);
     const facet = entity.facets[0]!;
@@ -170,6 +172,24 @@ describe("the committed authored graph", () => {
     expect(site.pages[0]!.representations[0]!.sources).toEqual([{ kind: "json", path: HOME_JSON_PATH }]);
     expect(site.pages[1]!.representations[0]!.sources).toEqual([{ kind: "markdown", path: ABOUT_PATH }]);
     expect(site.pages[2]!.representations[0]!.sources).toEqual([{ kind: "json", path: COMPONENTS_PATH }]);
+
+    // The deployed graph is a **superset of that same starter**, not a replacement for it: one Entity still, the starter's
+    // Facet and Site are still exactly as above, and every further Facet is a distinct owner of its own Sites.
+    const deployed = validateUnoManifestGraph(readCommittedManifest());
+    expect(deployed.accepted).toBe(true);
+    if (!deployed.accepted) return;
+    expect(deployed.graph.entities).toHaveLength(1);
+    const facets = deployed.graph.entities[0]!.facets;
+    expect(facets.map((candidate) => candidate.id)).toEqual(["foundation", "cleaning"]);
+    const foundation = facets[0]!;
+    expect(foundation.sites.map((candidate) => candidate.id)).toEqual(["main", "germany"]);
+    for (const deployedSite of facets.flatMap((candidate) => candidate.sites)) {
+      expect(deployedSite.pages.length).toBeGreaterThan(0);
+      // Every Page of every Site is published or explicitly unlisted, never silently absent from the vocabulary.
+      for (const page of deployedSite.pages) expect(["published", "unlisted"]).toContain(page.publication);
+    }
+    const mainPages = foundation.sites[0]!.pages;
+    expect(mainPages.map((page) => page.id)).toEqual(["home", "about", "components"]);
   });
 
   it("finds the committed Home Markdown as truthful English source content", () => {
@@ -185,6 +205,17 @@ describe("the committed authored graph", () => {
   });
 
   it("declares exactly the three starter candidates, inside the authored content root", () => {
+    const starterPaths = ((readStarterManifest()["entities"] as MutableGraph["entities"]) ?? []).flatMap((entity) =>
+      entity.facets.flatMap((facet) =>
+        facet.sites.flatMap((site) =>
+          site.pages.flatMap((page) =>
+            page.representations.flatMap((representation) => representation.sources.map((source) => source.path)),
+          ),
+        ),
+      ),
+    );
+    expect(starterPaths).toEqual([HOME_JSON_PATH, ABOUT_PATH, COMPONENTS_PATH]);
+
     const parsed = JSON.parse(readFileSync(MANIFEST_URL, "utf8")) as MutableGraph;
     const paths = parsed.entities.flatMap((entity) =>
       entity.facets.flatMap((facet) =>
@@ -197,7 +228,10 @@ describe("the committed authored graph", () => {
         ),
       ),
     );
-    expect(paths).toEqual([HOME_JSON_PATH, ABOUT_PATH, COMPONENTS_PATH]);
+    // Every committed candidate lives inside the authored content root and exists on disk — the starter's three among them,
+    // in their authored order, with the deployment's own sources following.
+    expect(paths.slice(0, 3)).toEqual([HOME_JSON_PATH, ABOUT_PATH, COMPONENTS_PATH]);
+    expect(new Set(paths).size).toBe(paths.length); // no two Pages may claim one source
     for (const path of paths) {
       expect(path.startsWith(MANIFEST_CONTENT_ROOT)).toBe(true);
       expect(() => readFileSync(new URL(path, REPO_ROOT), "utf8")).not.toThrow();
@@ -1091,23 +1125,48 @@ describe("the optional Page publication declaration (UNO-WO-028 / R01)", () => {
   });
 
   it("publishes exactly the three declared starter Pages and nothing more", () => {
-    const parsed: unknown = JSON.parse(readFileSync(MANIFEST_URL, "utf8"));
-    const result = validateUnoManifestGraph(parsed);
-    expect(result.accepted).toBe(true);
-    if (!result.accepted) return;
-
-    const published: string[] = [];
-    for (const entity of result.graph.entities) {
+    // The neutral starter publishes exactly three Pages, each in its one authored locale.
+    const starter = validateUnoManifestGraph(readStarterManifest());
+    expect(starter.accepted).toBe(true);
+    if (!starter.accepted) return;
+    const starterPublished: string[] = [];
+    for (const entity of starter.graph.entities) {
       for (const facet of entity.facets) {
         for (const site of facet.sites) {
           for (const page of site.pages) {
             expect(page.publication).toBe("published");
             expect(page.representations.map((entry) => entry.locale)).toEqual(["en-001"]);
-            published.push(page.id);
+            starterPublished.push(page.id);
           }
         }
       }
     }
-    expect(published).toEqual(["home", "about", "components"]);
+    expect(starterPublished).toEqual(["home", "about", "components"]);
+
+    // The deployed graph publishes every Page it declares, in its own Site's authored locales — and the starter's three
+    // Page ids still appear exactly once each, so the deployment adds Sites rather than duplicating the starter.
+    const deployed = validateUnoManifestGraph(readCommittedManifest());
+    expect(deployed.accepted).toBe(true);
+    if (!deployed.accepted) return;
+    const perSite: string[][] = [];
+    for (const entity of deployed.graph.entities) {
+      for (const facet of entity.facets) {
+        for (const site of facet.sites) {
+          const ids: string[] = [];
+          for (const page of site.pages) {
+            expect(page.publication).toBe("published");
+            const locales = site.locales?.supportedLocales ?? [];
+            for (const representation of page.representations) {
+              expect(locales).toContain(representation.locale);
+            }
+            ids.push(page.id);
+          }
+          perSite.push(ids);
+        }
+      }
+    }
+    // Four Sites at this stage: the starter, the project's Germany edition and one business Site... plus none other.
+    expect(perSite).toHaveLength(3);
+    expect(perSite[0]).toEqual(["home", "about", "components"]);
   });
 });

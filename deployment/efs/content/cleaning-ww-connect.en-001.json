@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "title": "Connect",
+  "visibility": "public",
+  "sections": [
+    {
+      "id": "s0-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "The easiest ways to contact **Ashcombe Cleaning Co.** are shown below."
+      }
+    },
+    {
+      "id": "s1-list-0",
+      "module": "content.prose",
+      "props": {
+        "variant": "list",
+        "items": [
+          {
+            "label": "Get a free quote"
+          },
+          {
+            "label": "Email us"
+          },
+          {
+            "label": "Call us"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "We serve **Ashcombe and the surrounding villages**. If you're unsure whether we cover your area, get in touch and we'll be happy to confirm."
+      }
+    },
+    {
+      "id": "s3-list-0",
+      "module": "content.prose",
+      "props": {
+        "variant": "list",
+        "items": [
+          {
+            "label": "Contact email"
+          },
+          {
+            "label": "Phone / text"
+          }
+        ]
+      }
+    }
+  ]
+}

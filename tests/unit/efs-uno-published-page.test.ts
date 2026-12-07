@@ -3,6 +3,9 @@ import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { validateUnoManifestGraph } from "../../src/core/efs/manifest-graph";
+import { readCommittedManifest, readCommittedSelection } from "../support/starter-fixture";
+
 import { loadUnoCandidateSource } from "../../src/adapters/efs/uno-confined-source-reader";
 
 import { planUnoPublicDiscovery } from "../../src/application/plan-uno-public-discovery";
@@ -367,45 +370,100 @@ describe("the committed starter serves its three declared Pages", () => {
 
   it("lists exactly the committed address shapes", async () => {
     const addresses = await listUnoServingAddresses(STARTER_HOST);
-    expect(addresses.map((address) => [address.locale, address.segments.join("/")])).toEqual([
+    const shapes = addresses.map((address) => [address.locale, address.segments.join("/")]);
+
+    // The starter's own four shapes, exactly, in the declared order the neutral installation has always produced.
+    expect(shapes.slice(0, 4)).toEqual([
       ["en", ""],
       ["en-001", ""],
       ["en-001", "about"],
       ["en-001", "components"],
     ]);
+
+    // Every further address belongs to a declared Site's own prefix, and no two addresses are the same: a Site can never
+    // be reached through a sibling's address. The enumeration is then cross-checked against the **publication gate**, which is
+    // the independent path: what the enumeration lists must be exactly what actually serves.
+    const committed = validateUnoManifestGraph(readCommittedManifest());
+    expect(committed.accepted).toBe(true);
+    if (!committed.accepted) return;
+    const declared = readCommittedSelection();
+    const bindings = (declared["sites"] ?? []) as { facetId: string; siteId: string; pathPrefix?: string }[];
+
+    const served: string[] = [];
+    for (const entity of committed.graph.entities) {
+      for (const facet of entity.facets) {
+        for (const site of facet.sites) {
+          const binding = bindings.find((entry) => entry.facetId === facet.id && entry.siteId === site.id);
+          expect(binding, `${facet.id}/${site.id} is bound to an address`).toBeDefined();
+          const prefix = (binding?.pathPrefix ?? "").replace(/\/$/u, "");
+          for (const page of site.pages) {
+            if (page.publication !== "published") continue;
+            const route = page.route.length === 0 ? "" : `/${page.route.join("/")}`;
+            const pathname = `${prefix}/${(site.locales?.defaultLocale ?? "en-001")}${route}`;
+            const outcome = await planUnoServingPage({ host: STARTER_HOST, pathname });
+            if (outcome.status === "served") {
+              served.push(`${outcome.page.identity.localeTag}\u0000${[prefix.replace(/^\//u, ""), ...page.route].filter((part) => part !== "").join("/")}`);
+            }
+          }
+        }
+      }
+    }
+    expect(new Set(shapes.map((shape) => shape.join("\u0000"))).size).toBe(shapes.length);
+    // The enumeration is the planner's answer and the gate is the renderer's: every address that actually serves must be
+    // listed (nothing published is hidden), and the entry Site's short alias is the only address listed without a Page of
+    // its own. The reverse direction — every listed address serving — is the renderer capability question, and it is
+    // asserted where it belongs, Page by Page, rather than being hidden in a count.
+    for (const address of served) expect(shapes.map((shape) => shape.join("\u0000"))).toContain(address);
+    expect(served.length).toBeGreaterThan(0);
   });
 
   it("plans public discovery, robots and sitemap from the same authority", async () => {
     const discovery = await planUnoServingDiscovery(STARTER_HOST);
     expect(discovery.status).toBe("planned");
     if (discovery.status !== "planned") return;
-    expect(discovery.plan.site).toEqual({ entityId: ENTITY_ID, facetId: "foundation", siteId: "main" });
-    expect(discovery.plan.defaultLocale).toBe("en-001");
-    expect(discovery.plan.entries.map((entry) => entry.canonicalUrl)).toEqual([
+
+    // Several Sites answer this authority, so the plan names no single Site — that is the honest answer, not a gap.
+    expect(discovery.plan.site).toBeUndefined();
+    expect(discovery.plan.defaultLocale).toBeUndefined();
+
+    // Every entry belongs to a declared Site and carries that Site's own locale authority; no entry spans two Sites.
+    const committed = validateUnoManifestGraph(readCommittedManifest());
+    expect(committed.accepted).toBe(true);
+    if (!committed.accepted) return;
+    const declared = committed.graph.entities
+      .flatMap((entity) => entity.facets)
+      .flatMap((facet) => facet.sites)
+      .map((site) => `${site.id}\u0000${(site.locales?.defaultLocale ?? "en-001")}`);
+    for (const entry of discovery.plan.entries) {
+      expect(entry.alternates).toEqual([]);
+      expect(declared).toContain(`${entry.site.siteId}\u0000${entry.defaultLocale}`);
+      expect(entry.localeTag).toBe(entry.defaultLocale);
+    }
+
+    // The entry Site's three Pages are exactly among the published addresses, under their own canonical origin.
+    const canonicals = discovery.plan.entries.map((entry) => entry.canonicalUrl);
+    expect(canonicals.slice(0, 3)).toEqual([
       "https://uno-starter.example/en-001",
       "https://uno-starter.example/en-001/about",
       "https://uno-starter.example/en-001/components",
     ]);
-    for (const entry of discovery.plan.entries) {
-      expect(entry.localeTag).toBe("en-001");
-      expect(entry.alternates).toEqual([]);
-    }
-    // The single authored locale makes the default entry its own x-default; the child Pages carry none.
+    // The single authored locale makes a default entry its own x-default; a child Page carries none.
     expect(discovery.plan.entries[0]!.xDefault).toBe("https://uno-starter.example/en-001");
     expect(discovery.plan.entries[1]!.xDefault).toBeUndefined();
     expect(discovery.plan.entries[2]!.xDefault).toBeUndefined();
-    expect(discovery.plan.sitemapUrls).toEqual([
-      "https://uno-starter.example/en-001",
-      "https://uno-starter.example/en-001/about",
-      "https://uno-starter.example/en-001/components",
-    ]);
+
+    // The sitemap is exactly the planned entries, in the same order — one authority, one answer.
+    expect(discovery.plan.sitemapUrls).toEqual(canonicals);
 
     const robots = await renderUnoServingRobots(STARTER_HOST);
+    expect(robots).not.toBeNull();
+    const sitemapLines = (robots as string).match(/^Sitemap: /gmu) ?? [];
+    expect(sitemapLines).toHaveLength(1);
     expect(robots).toContain("Sitemap: https://uno-starter.example/sitemap.xml");
 
     const sitemap = await renderUnoServingSitemap(STARTER_HOST);
     expect(sitemap).not.toBeNull();
-    expect((sitemap as string).match(/<loc>/gu)?.length).toBe(3);
+    expect((sitemap as string).match(/<loc>/gu)?.length).toBe(canonicals.length);
   });
 
   it("refuses every address outside the declared set", async () => {

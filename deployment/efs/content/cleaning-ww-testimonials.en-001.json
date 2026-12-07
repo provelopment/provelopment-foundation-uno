@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "title": "Testimonials",
+  "visibility": "public",
+  "sections": [
+    {
+      "id": "s0-quote",
+      "module": "content.testimonials",
+      "props": {
+        "items": [
+          {
+            "quote": "Our fortnightly clean has made a real difference. Same friendly team every time, the kitchen and bathrooms are spotless, and they always leave the place tidy. Worth every penny.",
+            "attribution": "Emma T.",
+            "role": "Homeowner, Ashcombe"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s1-quote",
+      "module": "content.testimonials",
+      "props": {
+        "items": [
+          {
+            "quote": "Used them for an end-of-tenancy clean and the place was spotless for the check-out. The guarantee is real — nothing was flagged at all. Will use them again for every changeover.",
+            "attribution": "James & Priya R.",
+            "role": "Landlord, rental property, Ashcombe"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s2-quote",
+      "module": "content.testimonials",
+      "props": {
+        "items": [
+          {
+            "quote": "Our small office is cleaned every Thursday evening. It's ready for Monday, the team are discreet, and it's one less thing the directors have to think about. Brilliant value.",
+            "attribution": "Office manager",
+            "role": "Small business, Ashcombe high street"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -2,15 +2,27 @@
   "version": 1,
   "sites": [
     {
-      "site": { "facetId": "foundation", "siteId": "main" },
-      "brand": { "name": "Foundation Uno", "homePage": "home" },
+      "site": {
+        "facetId": "foundation",
+        "siteId": "main"
+      },
+      "brand": {
+        "name": "Foundation Uno",
+        "homePage": "home"
+      },
       "mode": "bar",
       "modeChooser": true,
       "layout": "narrow",
       "theme": "auto",
       "branding": {
-        "header": { "zone": "brand", "path": "uno-logo.svg" },
-        "icon": { "zone": "brand", "path": "uno-logo.svg" }
+        "header": {
+          "zone": "brand",
+          "path": "uno-logo.svg"
+        },
+        "icon": {
+          "zone": "brand",
+          "path": "uno-logo.svg"
+        }
       },
       "seo": {
         "title": "Foundation Uno",
@@ -21,17 +33,193 @@
       "navigation": {
         "ariaLabel": "Primary",
         "items": [
-          { "page": "home", "icon": "home" },
-          { "page": "about", "icon": "about" },
-          { "page": "components", "icon": "components" }
+          {
+            "page": "home",
+            "icon": "home"
+          },
+          {
+            "page": "about",
+            "icon": "about"
+          },
+          {
+            "page": "components",
+            "icon": "components"
+          }
         ]
       },
-      "returnLink": { "href": "/", "label": "Back to Foundation Uno" },
+      "returnLink": {
+        "href": "/",
+        "label": "Back to Foundation Uno"
+      },
       "footer": {
-        "navigation": { "items": [{ "page": "home" }, { "page": "components" }] },
+        "navigation": {
+          "items": [
+            {
+              "page": "home"
+            },
+            {
+              "page": "components"
+            }
+          ]
+        },
         "contact": true
+      }
+    },
+    {
+      "site": {
+        "facetId": "foundation",
+        "siteId": "germany"
+      },
+      "brand": {
+        "name": "Foundation Uno Germany",
+        "homePage": "home"
+      },
+      "mode": "bar",
+      "modeChooser": true,
+      "layout": "narrow",
+      "theme": "auto",
+      "branding": {
+        "header": {
+          "zone": "brand",
+          "path": "uno-logo.svg"
+        },
+        "icon": {
+          "zone": "brand",
+          "path": "uno-logo.svg"
+        }
+      },
+      "seo": {
+        "title": "Foundation Uno Germany",
+        "descriptions": {
+          "en-001": "The Foundation Uno project's German edition: the same foundation, published in Germany."
+        }
+      },
+      "navigation": {
+        "ariaLabel": "Primary",
+        "items": [
+          {
+            "page": "home",
+            "icon": "home"
+          },
+          {
+            "page": "about",
+            "icon": "about"
+          },
+          {
+            "page": "berlin",
+            "icon": "documents"
+          },
+          {
+            "page": "frankfurt",
+            "icon": "documents"
+          }
+        ]
+      },
+      "returnLink": {
+        "href": "/",
+        "label": "Back to Foundation Uno"
+      },
+      "footer": {
+        "navigation": {
+          "items": [
+            {
+              "page": "home"
+            },
+            {
+              "page": "berlin"
+            },
+            {
+              "page": "frankfurt"
+            }
+          ]
+        },
+        "contact": true
+      }
+    },
+    {
+      "site": {
+        "facetId": "cleaning",
+        "siteId": "ww"
+      },
+      "brand": {
+        "name": "Ashcombe Cleaning Co.",
+        "homePage": "home"
+      },
+      "mode": "bar",
+      "modeChooser": true,
+      "layout": "narrow",
+      "theme": "auto",
+      "branding": {
+        "header": {
+          "zone": "brand",
+          "path": "ashcombe-cleaning.svg"
+        },
+        "icon": {
+          "zone": "brand",
+          "path": "ashcombe-cleaning.svg"
+        }
+      },
+      "seo": {
+        "title": "Ashcombe Cleaning Co.",
+        "descriptions": {
+          "en-001": "Ashcombe Cleaning Co. is a fictional example business. Enquiries are not delivered, and the photographs, prices and testimonials are illustrative."
+        }
+      },
+      "navigation": {
+        "ariaLabel": "Primary",
+        "items": [
+          {
+            "page": "home",
+            "icon": "home"
+          },
+          {
+            "page": "offerings",
+            "icon": "documents"
+          },
+          {
+            "page": "about",
+            "icon": "about"
+          },
+          {
+            "page": "faqs",
+            "icon": "documents"
+          },
+          {
+            "page": "contact",
+            "icon": "contact"
+          }
+        ]
+      },
+      "footer": {
+        "navigation": {
+          "items": [
+            {
+              "page": "home"
+            },
+            {
+              "page": "contact"
+            }
+          ]
+        },
+        "legal": {
+          "items": [
+            {
+              "page": "legal-privacy"
+            },
+            {
+              "page": "legal-terms"
+            },
+            {
+              "page": "legal-cookies"
+            }
+          ]
+        },
+        "contact": true
+      },
+      "returnLink": {
+        "href": "/",
+        "label": "Back to Foundation Uno"
       }
     }
   ]
 }
-

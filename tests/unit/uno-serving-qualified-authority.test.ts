@@ -17,7 +17,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { planUnoServingDiscovery, planUnoServingPage } from "../../src/config/uno-serving";
 import { selectUnoEntryBinding, validateUnoSiteAddressConfig } from "../../src/core/efs/uno-config";
 
-const ENTITY = "e_7a3knkx60eacyhca7a0cr1k6e1";
+
 const NEUTRAL = "uno-starter.example";
 const DEPLOYED = "uno.provelopment.com";
 
@@ -57,11 +57,15 @@ describe("a hosted deployment statement on an address map", () => {
     const discovery = await planUnoServingDiscovery(DEPLOYED);
     expect(discovery.status).toBe("planned");
     if (discovery.status !== "planned") return;
-    expect(discovery.plan.sitemapUrls).toEqual([
-      `https://${DEPLOYED}/en-001`,
-      `https://${DEPLOYED}/en-001/about`,
-      `https://${DEPLOYED}/en-001/components`,
-    ]);
+    // Every published address moves to the stated origin, and the entry Site's three Pages are exactly among them.
+    for (const url of discovery.plan.sitemapUrls) expect(url.startsWith(`https://${DEPLOYED}/`)).toBe(true);
+    expect(discovery.plan.sitemapUrls).toEqual(
+      expect.arrayContaining([
+        `https://${DEPLOYED}/en-001`,
+        `https://${DEPLOYED}/en-001/about`,
+        `https://${DEPLOYED}/en-001/components`,
+      ]),
+    );
   });
 
   it("keeps the neutral declaration on a local run", async () => {
@@ -79,18 +83,35 @@ describe("a hosted deployment statement on an address map", () => {
 describe("the entry Site of an address map", () => {
   const manifest = (): unknown =>
     JSON.parse(readFileSync(new URL("../../deployment/efs/manifest.json", import.meta.url), "utf8")) as unknown;
+  const selection = (): Record<string, unknown> =>
+    JSON.parse(readFileSync(new URL("../../deployment/uno.config.json", import.meta.url), "utf8")) as Record<
+      string,
+      unknown
+    >;
 
-  it("names the declaration's own single binding as its entry", () => {
-    const single = validateUnoSiteAddressConfig(
-      {
-        version: 2,
-        entityId: ENTITY,
-        sites: [{ facetId: "foundation", siteId: "main", origin: `https://${NEUTRAL}` }],
-      },
-      manifest(),
-    );
-    expect(single.accepted).toBe(true);
-    if (!single.accepted) return;
-    expect(selectUnoEntryBinding(single.config)?.siteId).toBe("main");
+  it("names the entry the declaration itself authors", () => {
+    const address = validateUnoSiteAddressConfig(selection(), manifest());
+    expect(address.accepted).toBe(true);
+    if (!address.accepted) return;
+    // The declaration authors `default`; the entry rule must copy it rather than the first array element.
+    expect(selectUnoEntryBinding(address.config)).toMatchObject({ facetId: "foundation", siteId: "main" });
+  });
+
+  it("reads an authored entry that is not the first binding", () => {
+    const declaration = { ...selection(), default: { facetId: "foundation", siteId: "germany" } };
+    const address = validateUnoSiteAddressConfig(declaration, manifest());
+    expect(address.accepted).toBe(true);
+    if (!address.accepted) return;
+    expect(selectUnoEntryBinding(address.config)).toMatchObject({ facetId: "foundation", siteId: "germany" });
+  });
+
+  it("names nothing when several Sites are declared and no entry is authored", () => {
+    const declaration = { ...selection() };
+    delete declaration["default"];
+    const address = validateUnoSiteAddressConfig(declaration, manifest());
+    expect(address.accepted).toBe(true);
+    if (!address.accepted) return;
+    // Declaration order must never decide it: no entry means no single Site for a site-less reader.
+    expect(selectUnoEntryBinding(address.config)).toBeUndefined();
   });
 });

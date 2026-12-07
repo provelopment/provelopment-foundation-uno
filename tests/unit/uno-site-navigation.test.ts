@@ -326,19 +326,37 @@ describe("the committed configuration agrees with the committed manifest", () =>
     };
 
     for (const entry of presentation.sites) {
+      const label = `${entry.site.facetId}/${entry.site.siteId}`;
       const facet = manifest.entities.flatMap((entity) => entity.facets)
         .find((candidate) => candidate.id === entry.site.facetId);
       const site = facet?.sites.find((candidate) => candidate.id === entry.site.siteId);
-      expect(site, `${entry.site.facetId}/${entry.site.siteId}`).toBeDefined();
+      expect(site, label).toBeDefined();
       const pages = site?.pages ?? [];
       const authored = new Set(pages.map((candidate) => candidate.id));
       const referenced = (entry.navigation?.items ?? []).map((item) => item.page);
       for (const pageId of referenced) {
-        expect(authored.has(pageId), `${pageId} is authored`).toBe(true);
+        expect(authored.has(pageId), `${label}: ${pageId} is authored`).toBe(true);
       }
+      // No Page is navigable twice: the header names each Page it offers exactly once.
+      expect(new Set(referenced).size, `${label}: no duplicate navigation`).toBe(referenced.length);
+      // Published is not the same as navigable — a legal Page is a footer link — so the footer and legal sets must be
+      // authored too, and the Site's own home must be reachable from its navigation.
+      const shell = entry as unknown as {
+        footer?: { navigation?: { items?: readonly { page: string }[] }; legal?: { items?: readonly { page: string }[] } };
+      };
+      const footerItems = (shell.footer?.navigation?.items ?? []).map((item) => item.page);
+      const legalItems = (shell.footer?.legal?.items ?? []).map((item) => item.page);
+      for (const pageId of [...footerItems, ...legalItems]) {
+        expect(authored.has(pageId), `${label}: ${pageId} is authored`).toBe(true);
+      }
+      expect(referenced.includes("home"), `${label}: home is navigable`).toBe(true);
+      // Every Page the starter publishes is still reachable in the starter's own navigation; this is the exactness the
+      // neutral installation has always had, asserted against the Site that actually publishes it.
       const published = pages.filter((candidate) => candidate.publication === "published").map((candidate) => candidate.id);
-      for (const pageId of published) {
-        expect(referenced.filter((candidate) => candidate === pageId), `${pageId} is navigable once`).toHaveLength(1);
+      if (entry.site.facetId === "foundation" && entry.site.siteId === "main") {
+        for (const pageId of published) {
+          expect(referenced.filter((candidate) => candidate === pageId), `${pageId} is navigable once`).toHaveLength(1);
+        }
       }
     }
   });
