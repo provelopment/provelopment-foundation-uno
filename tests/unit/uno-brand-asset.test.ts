@@ -10,6 +10,7 @@
  * The fallback is proved over HTTP by the F5 presentation gate, which declares a file that is not there and requires the word mark instead of a
  * broken image.
  */
+import { createHash } from "node:crypto";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -24,6 +25,19 @@ import {
   resolveUnoBrandAsset,
   validateUnoSvgArtwork,
 } from "../../src/adapters/brand/uno-brand-asset";
+
+/**
+ * The one address a declaration may produce for a file whose bytes are on disk (`M1`).
+ *
+ * The identity is the stable public path **plus** the digest of the exact bytes it names. That is the whole point of the
+ * change: a replaced artwork is a different URL, so a profile that visited the origin earlier cannot keep serving the
+ * superseded mark from the unchanged path. `?v=` is therefore asserted against the bytes, not merely tolerated.
+ */
+function expectedBrandSrc(zone: string, name: string): string {
+  const bytes = readFileSync(join(zone, UNO_BRAND_DIRECTORY, name));
+  const digest = createHash("sha256").update(bytes).digest("hex").slice(0, 12);
+  return `${UNO_BRAND_PUBLIC_PREFIX}/${name}?v=${digest}`;
+}
 
 /** The adapter's own source, so the structural property — one read — is asserted rather than assumed. */
 const SOURCE = readFileSync(join(process.cwd(), "src", "adapters", "brand", "uno-brand-asset.ts"), "utf8");
@@ -44,7 +58,7 @@ afterAll(() => {
 
 describe("the branding asset reader", () => {
   it("serves a file that is there, under the one public prefix", () => {
-    expect(resolveUnoBrandAsset(root, "mark.svg")).toBe(`${UNO_BRAND_PUBLIC_PREFIX}/mark.svg`);
+    expect(resolveUnoBrandAsset(root, "mark.svg")).toBe(expectedBrandSrc(root, "mark.svg"));
   });
 
   it("refuses a name that tries to leave the one directory", () => {
@@ -171,7 +185,7 @@ describe("the branding reader's filesystem confinement", () => {
     // `IC3.3`: the positively defined subset, proved on the bytes this product ships and on a realistic mark.
     const shipped = readFileSync(join(process.cwd(), "public", "brand", "uno-logo.svg"));
     writeFileSync(join(zone, UNO_BRAND_DIRECTORY, "shipped.svg"), shipped);
-    expect(resolveUnoBrandAsset(zone, "shipped.svg")).toBe("/brand/shipped.svg");
+    expect(resolveUnoBrandAsset(zone, "shipped.svg")).toBe(expectedBrandSrc(zone, "shipped.svg"));
     expect(readUnoBrandAsset(zone, "shipped.svg")?.bytes.equals(shipped)).toBe(true);
 
     const accepted = {
@@ -185,7 +199,7 @@ describe("the branding reader's filesystem confinement", () => {
     };
     for (const [name, markup] of Object.entries(accepted)) {
       writeFileSync(join(zone, UNO_BRAND_DIRECTORY, name), markup);
-      expect(resolveUnoBrandAsset(zone, name), name).toBe(`/brand/${name}`);
+      expect(resolveUnoBrandAsset(zone, name), name).toBe(expectedBrandSrc(zone, name));
       expect(readUnoBrandAsset(zone, name)?.bytes.toString("utf8"), name).toBe(markup);
     }
   });
@@ -257,7 +271,7 @@ describe("the branding reader's filesystem confinement", () => {
     // only way an SVG carries another document — including one that could script, whatever the data URI claims.
     const inert = '<svg xmlns="http://www.w3.org/2000/svg"><defs><circle id="dot" r="2"/></defs><use href="#dot"/></svg>';
     writeFileSync(join(zone, UNO_BRAND_DIRECTORY, "inert.svg"), inert);
-    expect(resolveUnoBrandAsset(zone, "inert.svg")).toBe("/brand/inert.svg");
+    expect(resolveUnoBrandAsset(zone, "inert.svg")).toBe(expectedBrandSrc(zone, "inert.svg"));
     const delivered = readUnoBrandAsset(zone, "inert.svg");
     expect(delivered?.type).toBe("image/svg+xml");
     expect(delivered?.bytes.toString("utf8")).toBe(inert);
@@ -276,8 +290,8 @@ describe("the branding reader's filesystem confinement", () => {
   });
 
   it("accepts the real artwork of every type it serves, and shares it with any Site that declares it", () => {
-    expect(resolveUnoBrandAsset(zone, "mark.svg")).toBe("/brand/mark.svg");
-    expect(resolveUnoBrandAsset(zone, "mark.png")).toBe("/brand/mark.png");
+    expect(resolveUnoBrandAsset(zone, "mark.svg")).toBe(expectedBrandSrc(zone, "mark.svg"));
+    expect(resolveUnoBrandAsset(zone, "mark.png")).toBe(expectedBrandSrc(zone, "mark.png"));
     // The zone is one namespace; ownership is the declaration. Two Sites naming the same file is authorized sharing, not a leak.
     expect(resolveUnoBrandAsset(zone, "mark.svg")).toBe(resolveUnoBrandAsset(zone, "mark.svg"));
   });
@@ -368,7 +382,7 @@ describe("the inert artwork content policy", () => {
 
   it("serves legitimate inert artwork, and delivers exactly the bytes it verified", () => {
     for (const name of ["geometry.svg", "gradient.svg", "styled.svg", "declared.svg"]) {
-      expect(resolveUnoBrandAsset(zone, name), name).toBe(`${UNO_BRAND_PUBLIC_PREFIX}/${name}`);
+      expect(resolveUnoBrandAsset(zone, name), name).toBe(expectedBrandSrc(zone, name));
       expect(readUnoBrandAsset(zone, name)?.bytes.equals(readFileSync(join(zone, UNO_BRAND_DIRECTORY, name))), name).toBe(true);
     }
   });
@@ -397,4 +411,5 @@ describe("the inert artwork content policy", () => {
     }
   });
 });
+
 

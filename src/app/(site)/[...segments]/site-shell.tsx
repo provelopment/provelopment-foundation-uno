@@ -177,6 +177,7 @@ export async function renderSiteShell(input: UnoSiteShellInput): Promise<ReactNo
         modeChooser={modeChooser}
         modeHrefOf={modeChooser ? modeHrefOf : null}
         preferredLocaleTag={preferredLocaleTag}
+        returnLink={navigation.plan.returnLink}
         theme={navigation.plan.theme}
         themeHrefOf={themeHrefOf}
       />

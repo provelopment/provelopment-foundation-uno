@@ -26,6 +26,7 @@
           { "page": "components", "icon": "components" }
         ]
       },
+      "returnLink": { "href": "/", "label": "Back to Foundation Uno" },
       "footer": {
         "navigation": { "items": [{ "page": "home" }, { "page": "components" }] },
         "contact": true

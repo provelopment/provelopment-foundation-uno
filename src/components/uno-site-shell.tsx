@@ -77,6 +77,8 @@ export interface UnoSiteHeaderProps {
   /** The one address that records a composition choice, or `null` when this Site offers no choice. */
   readonly modeHrefOf: ((mode: "bar" | "sidebar") => string) | null;
   readonly preferredLocaleTag: string | null;
+  /** `M1`: the optional authored return path to the installation's own introduction, or `null` when the Site published none. */
+  readonly returnLink: { readonly href: string; readonly label: string } | null;
   readonly theme: UnoTheme | null;
   /** The one address that records a colour-scheme choice, or `null` when this Site fixed the scheme and offers no control. */
   readonly themeHrefOf: ((theme: UnoSiteThemeValue) => string) | null;
@@ -415,6 +417,7 @@ export function UnoSiteHeader({
   modeChooser,
   modeHrefOf,
   preferredLocaleTag,
+  returnLink,
   theme,
   themeHrefOf,
 }: UnoSiteHeaderProps) {
@@ -422,6 +425,14 @@ export function UnoSiteHeader({
     <header className="uno-header" data-nav={mode ?? "bar"} data-theme={theme ?? undefined}>
       <div className="uno-shell uno-header__row">
         {brand === null ? null : <Brand brand={brand} mark={brandMark} />}
+        {/* `M1`: the authored return path. It sits beside the brand — outside every navigation landmark — so it is present in
+            both compositions, at every width, in the mobile panel state and with scripting unavailable. It is a plain
+            document link: it writes no preference, changes no address and is not part of the navigation plan. */}
+        {returnLink === null ? null : (
+          <a className="uno-header__return" href={returnLink.href}>
+            {returnLink.label}
+          </a>
+        )}
         {/* The `bar` composition is one landmark at every width: a row here at wide widths, and — by the stylesheet alone — a persistent bottom bar
             below them. It is absent entirely while the `rail` composition is the active one, so the document never carries two navigation landmarks. */}
         {mode === "sidebar" ? null : <UnoSiteNavigation ariaLabel={ariaLabel} copy={copy} entries={entries} variant="bar" />}

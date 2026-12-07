@@ -302,6 +302,31 @@ main,
   min-inline-size: 0;
 }
 
+/* `M1`: the authored return path. It is a plain document link beside the brand: it wraps with the header row rather than
+   being clipped, it keeps the full authored label at every width (no abbreviated replacement), and it inherits the
+   document's own colour scheme and the shared visible focus ring, so it is reachable and legible in both compositions. */
+.uno-header__return {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  padding-inline: 0.5rem;
+  border-radius: var(--uno-radius);
+  color: var(--uno-accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  overflow-wrap: anywhere;
+}
+
+.uno-header__return:hover {
+  color: var(--uno-foreground);
+}
+
+.uno-header__return:focus-visible {
+  outline: 3px solid var(--uno-accent);
+  outline-offset: 2px;
+}
+
 .uno-mode__list,
 .uno-theme__list,
 .uno-language__list,

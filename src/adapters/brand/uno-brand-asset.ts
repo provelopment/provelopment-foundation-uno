@@ -21,6 +21,7 @@
  * accepts a caller-supplied directory, and never turns a declaration into a content route. An absent or refused file renders the word mark:
  * a missing logo is a presentation fallback, never a Page refusal.
  */
+import { createHash } from "node:crypto";
 import { closeSync, lstatSync, openSync, readSync, realpathSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -615,7 +616,28 @@ function proveUnoBrandAsset(root: string, path: string): { readonly bytes: Buffe
  * resolved first: when it does not exist, nothing inside it can.
  */
 export function resolveUnoBrandAsset(root: string, path: string): string | null {
-  return proveUnoBrandAsset(root, path) === null ? null : `${UNO_BRAND_PUBLIC_PREFIX}/${path}`;
+  if (proveUnoBrandAsset(root, path) === null) return null;
+  // `M1`: a stable artwork URL is also a stable *cache* identity, so a browser that visited this origin before a replacement
+  // kept showing the previous mark from `/brand/<file>` while a fresh profile showed the new one. The file is unchanged and the
+  // mediation above is unchanged; only the declared address now carries the digest of the exact bytes it names, so a replaced
+  // artwork is a different URL and a previously visited profile cannot serve the superseded one.
+  const version = unoBrandAssetVersion(root, path);
+  const suffix = version === null ? "" : `?v=${version}`;
+  return `${UNO_BRAND_PUBLIC_PREFIX}/${path}${suffix}`;
+}
+
+/** One memoised artwork digest per absolute path: the file is immutable inside a deployment, and hashing it once is enough. */
+const UNO_BRAND_VERSIONS = new Map<string, string | null>();
+
+/** The first twelve hexadecimal characters of the delivered artwork's SHA-256, or `null` when the bytes cannot be proved. */
+export function unoBrandAssetVersion(root: string, path: string): string | null {
+  const key = `${root}\u0000${path}`;
+  const known = UNO_BRAND_VERSIONS.get(key);
+  if (known !== undefined) return known;
+  const asset = readUnoBrandAsset(root, path);
+  const version = asset === null ? null : createHash("sha256").update(asset.bytes).digest("hex").slice(0, 12);
+  UNO_BRAND_VERSIONS.set(key, version);
+  return version;
 }
 
 /** The bytes and media type of one proven asset, for the one route that delivers them. */

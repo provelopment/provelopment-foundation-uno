@@ -196,6 +196,77 @@ export interface UnoFooter {
 }
 
 /** The shell composition of one Site, as declared. Every value is the authored one; nothing is defaulted here. */
+/**
+ * One optional, authored return path (`M1`).
+ *
+ * WHAT IT IS. A labelled document link to an address **outside** this Site — the demonstration deployment's own project
+ * introduction at `/`. It is a presentation statement, not a publication one: it creates no Page, no route, no navigation
+ * entry and no destination eligibility, and it is never derived from a Page id, a label or the current address.
+ *
+ * WHY IT IS OPTIONAL. The link is meaningful only where an installation publishes a gateway beside its Sites (the Uno
+ * demonstration deployment does). An adopter who authors nothing keeps exactly the shell it had, so this is never a
+ * compulsory product feature and never an inferred one.
+ *
+ * WHY THE HREF IS A ROOT-RELATIVE PATH. The target is the installation root, which belongs to no Site and therefore has no
+ * Site prefix to build from. Only a single leading `/` with plain path segments is admitted: no scheme, no authority
+ * (`//host`), no backslash, no query, fragment, traversal, percent-encoding or whitespace, and no `_` segment, so the value
+ * can never be laundered into a cross-origin navigation or a filesystem escape.
+ */
+export interface UnoReturnLink {
+  readonly href: string;
+  readonly label: string;
+}
+
+/** A return path is a root-relative path of at most eight lowercase content-slug segments, or exactly `/`. */
+const UNO_RETURN_LINK_SEGMENT = /^[a-z0-9][a-z0-9-]{0,63}$/u;
+
+/** The declared bytes ceiling for one authored return href. */
+const UNO_RETURN_LINK_MAX_LENGTH = 160;
+
+/**
+ * Validate the optional return link.
+ *
+ * `null` (omitted) is the compatibility case: no link is rendered. A present but malformed declaration refuses the whole
+ * Site entry, for the same reason a malformed navigation does — a half-read shell would show a link nobody authored.
+ */
+export function readUnoReturnLink(value: unknown): UnoReturnLink | null | UnoShellRefusal {
+  if (value === undefined) return null;
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return "presentation:shell-invalid";
+  const record = value as Readonly<Record<string, unknown>>;
+  const keys = Object.keys(record);
+  if (keys.length !== 2 || !keys.includes("href") || !keys.includes("label")) return "presentation:shell-invalid";
+  const href = record["href"];
+  const label = record["label"];
+  if (typeof href !== "string" || href.length === 0 || href.length > UNO_RETURN_LINK_MAX_LENGTH) {
+    return "presentation:shell-invalid";
+  }
+  if (!isUnoReturnHref(href)) return "presentation:shell-invalid";
+  if (!isUnoReturnLabel(label)) return "presentation:shell-invalid";
+  return Object.freeze({ href, label });
+}
+
+/** One authored link label: non-blank, bounded in code points, and free of control characters. */
+function isUnoReturnLabel(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  if (value.trim().length === 0) return false;
+  if (/[\u0000-\u001f\u007f]/u.test(value)) return false;
+  return [...value].length <= UNO_SHELL_LIMITS.returnLinkLabel;
+}
+
+/** Whether one authored href is the admitted root-relative path form. */
+function isUnoReturnHref(href: string): boolean {
+  if (href === "/") return true;
+  if (!href.startsWith("/") || href.startsWith("//")) return false;
+  if (href.includes("\\") || href.includes("?") || href.includes("#") || href.includes("%")) return false;
+  const segments = href.slice(1).split("/");
+  if (segments.length > 8) return false;
+  for (const segment of segments) {
+    if (!UNO_RETURN_LINK_SEGMENT.test(segment)) return false;
+    if (segment.startsWith("_")) return false;
+  }
+  return true;
+}
+
 export interface UnoShellDeclaration {
   readonly navigationMode: UnoNavigationMode | null;
   readonly primaryActionPageId: string | null;
@@ -204,6 +275,8 @@ export interface UnoShellDeclaration {
   readonly branding: UnoBranding | null;
   readonly footer: UnoFooter | null;
   readonly business: UnoBusiness | null;
+  /** The optional authored return path (`M1`). `null` means the Site published none. */
+  readonly returnLink: UnoReturnLink | null;
   /**
    * Whether the visitor may choose between the two compositions (`UX-05`). `false` — the compatibility default — keeps the authored composition fixed, which is
    * what every declaration written before this field existed asked for.
@@ -222,6 +295,9 @@ export const UNO_SHELL_LIMITS = Object.freeze({
   footerLabelEntries: 1024,
   labelLength: 64,
   noteLength: 160,
+  /** `M1`: the authored label of the optional return path. It is a whole sentence, so it is bounded more generously than a
+   * navigation label — and still bounded, because it is drawn in the header at every width. */
+  returnLinkLabel: 96,
 });
 
 /** A closed refusal for one shell declaration. The envelope turns it into its own `presentation:*` reason. */

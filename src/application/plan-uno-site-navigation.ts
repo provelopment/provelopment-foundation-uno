@@ -30,6 +30,7 @@ import type {
   UnoFooterNavigation,
   UnoLayout,
   UnoNavigationMode,
+  UnoReturnLink,
   UnoTheme,
 } from "../core/efs/uno-presentation-shell";
 import type { UnoPublishedPageAccepted } from "./plan-uno-published-page";
@@ -104,6 +105,8 @@ export interface UnoSiteNavigationPlan {
   readonly business: UnoBusiness | null;
   /** The declared branding assets. Resolution to a servable `src` happens in the composition root, which owns the confined reader. */
   readonly branding: UnoBranding | null;
+  /** `M1`: the optional authored return path, already validated. `null` means this Site published none. */
+  readonly returnLink: UnoReturnLink | null;
 }
 
 /** The tagged outcome. */
@@ -246,6 +249,7 @@ export function planUnoSiteNavigation(input: UnoSiteNavigationInput): UnoSiteNav
       footer: footerIsEmpty ? null : footer,
       business: declared.shell.business,
       branding: declared.shell.branding,
+      returnLink: declared.shell.returnLink,
     }),
   };
 }

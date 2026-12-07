@@ -27,6 +27,7 @@ import {
   readUnoNavigationMode,
   readUnoNavigationChooser,
   readUnoPageReference,
+  readUnoReturnLink,
   readUnoTheme,
   UNO_SHELL_REFUSALS,
   type UnoShellDeclaration,
@@ -297,6 +298,7 @@ function readSite(value: unknown): UnoPresentationSite | UnoPresentationRefusal 
         "branding",
         "footer",
         "business",
+        "returnLink",
       ],
       ["site"],
     )
@@ -361,6 +363,10 @@ function readSite(value: unknown): UnoPresentationSite | UnoPresentationRefusal 
   if (isUnoShellRefusal(footer)) return "presentation:footer-invalid";
   const business = readUnoBusiness(value.business);
   if (isUnoShellRefusal(business)) return "presentation:business-invalid";
+  // `M1`: the optional return path is part of the same shell envelope, so a malformed declaration refuses the Site entry
+  // rather than rendering a link nobody authored. Absent stays absent and changes no existing declaration.
+  const returnLink = readUnoReturnLink(value.returnLink);
+  if (isUnoShellRefusal(returnLink)) return "presentation:shell-invalid";
 
   const shell: UnoShellDeclaration = Object.freeze({
     navigationMode: mode,
@@ -371,6 +377,7 @@ function readSite(value: unknown): UnoPresentationSite | UnoPresentationRefusal 
     footer,
     business,
     navigationChooser,
+    returnLink,
   });
 
   return Object.freeze({ site, brand, navigation, analytics, seo, shell });

@@ -12,7 +12,8 @@
  *     contract's own `0 = Monday` order, and a closure becomes the documented zero-length range. A malformed value refuses the graph rather than
  *     publishing part of a claim.
  */
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -110,7 +111,10 @@ describe("the artwork media-type allowlist", () => {
 
   it("refuses a file that is there but is not artwork", () => {
     expect(resolveUnoBrandAsset(root, "payload.exe")).toBeNull();
-    expect(resolveUnoBrandAsset(root, "mark.svg")).toBe("/brand/mark.svg");
+    // `M1`: the address carries the digest of the bytes it names, so a replaced mark is a different identity.
+    const markBytes = readFileSync(join(root, UNO_BRAND_DIRECTORY, "mark.svg"));
+    const markDigest = createHash("sha256").update(markBytes).digest("hex").slice(0, 12);
+    expect(resolveUnoBrandAsset(root, "mark.svg")).toBe(`/brand/mark.svg?v=${markDigest}`);
   });
 });
 

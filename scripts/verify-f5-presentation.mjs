@@ -20,6 +20,18 @@ import { join, resolve } from "node:path";
 import zlib from "node:zlib";
 
 const ROOT = resolve(import.meta.dirname, "..");
+
+/**
+ * `M1`: the one address the shipped emblem is advertised at.
+ *
+ * The public path is stable and the bytes are unchanged, so the *declared identity* is the path plus the digest of the exact
+ * bytes it names. A replaced artwork therefore becomes a different URL, which is what stops a previously visited profile
+ * from keeping the superseded mark out of the unchanged path. Every assertion that used to name the bare path names this.
+ */
+const SHIPPED_MARK_PATH = "/brand/uno-logo.svg";
+const SHIPPED_MARK_BYTES = readFileSync(join(ROOT, "public", "brand", "uno-logo.svg"));
+const SHIPPED_MARK_SHA256 = createHash("sha256").update(SHIPPED_MARK_BYTES).digest("hex");
+const SHIPPED_MARK_SRC = `${SHIPPED_MARK_PATH}?v=${SHIPPED_MARK_SHA256.slice(0, 12)}`;
 const HOST = "127.0.0.1";
 const AUTHORITY = "uno-starter.example";
 const CONTENT = join(ROOT, "deployment", "efs", "content");
@@ -228,9 +240,25 @@ async function checkStarter(port) {
   check("F5_SHELL the skip affordance precedes everything", html.indexOf('class="uno-skip-link"') < html.indexOf("<header"));
   check("F5_SHELL the skip affordance names the one main landmark", /uno-skip-link" href="#main"/u.test(html) && (main.match(/id="main"/gu) ?? []).length === 1);
 
-  check("F5_BRANDING the header mark is the authored asset", header.includes('src="/brand/uno-logo.svg"'));
+  check("F5_BRANDING the header mark is the authored asset", header.includes(`src="${SHIPPED_MARK_SRC}"`));
   check("F5_BRANDING the mark is decorative because the name labels the link", /class="uno-brand__mark"[^>]*aria-hidden="true"|aria-hidden="true"[^>]*class="uno-brand__mark"/u.test(header));
   check("F5_BRANDING the brand name is the Site's authored name", header.includes("Foundation Uno"));
+
+  // `M1`: the authored return path, present in the header itself — outside every navigation landmark — so it survives both
+  // compositions, the mobile panel state and a document with no scripting. It is a plain link: no form, no preference write.
+  const returnLink = /<a class="uno-header__return" href="([^"]*)">([^<]*)<\/a>/u.exec(header);
+  check("F5_RETURN the header renders the authored return path", returnLink !== null, header.slice(0, 200));
+  check("F5_RETURN it points at the installation root the Site authored", returnLink?.[1] === "/", String(returnLink?.[1]));
+  check(
+    "F5_RETURN it carries the whole authored label",
+    returnLink?.[2] === "Back to Foundation Uno",
+    String(returnLink?.[2]),
+  );
+  check(
+    "F5_RETURN it is not a navigation entry and writes no preference",
+    header.indexOf("uno-header__return") < (header.indexOf("<nav") === -1 ? Infinity : header.indexOf("<nav")) &&
+      !header.includes('class="uno-header__return" data-'),
+  );
 
   check("F5_SHELL the colour-scheme control offers exactly three options", (header.match(/class="uno-theme__link"/gu) ?? []).length === 3);
   const themeForms = formsTargeting(header, ["/uno-theme/"]);
@@ -281,10 +309,20 @@ async function checkSiteIdentity(port) {
   const response = await rawGet(port, "/en-001/about");
   const html = response.text;
   const icon = /<link[^>]*rel="icon"[^>]*>/u.exec(html)?.[0] ?? "";
-  check("F6_ICON the document advertises the Site's own declared icon", icon.includes('href="/brand/uno-logo.svg"'), icon);
+  check("F6_ICON the document advertises the Site's own declared icon", icon.includes(`href="${SHIPPED_MARK_SRC}"`), icon);
   check("F6_ICON the icon states the media type the reader accepted", icon.includes('type="image/svg+xml"'), icon);
   const asset = await rawGet(port, "/brand/uno-logo.svg");
   check("F6_ICON the declared artwork is served from the one brand directory", asset.status === 200, String(asset.status));
+  // `M1`: the advertised identity is itself a served address, and it is the same proved bytes as the stable path. This is
+  // the correction for the Owner's old-icon observation: a replaced artwork changes the advertised URL, so a profile that
+  // visited earlier cannot keep showing the superseded mark from an unchanged one.
+  const versioned = await rawGet(port, SHIPPED_MARK_SRC);
+  check("F6_ICON the versioned identity serves", versioned.status === 200, String(versioned.status));
+  check(
+    "F6_ICON the versioned identity is the exact declared bytes",
+    versioned.text === SHIPPED_MARK_BYTES.toString("utf8"),
+    `${versioned.text.length} bytes`,
+  );
   check(
     "F6_ICON it is served as the image type its name declares",
     String(asset.headers["content-type"] ?? "").startsWith("image/svg+xml"),
@@ -308,7 +346,7 @@ async function checkSiteIdentity(port) {
   const footer = /<footer[\s\S]*?<\/footer>/u.exec(html)?.[0] ?? "";
   check("F6_FOOTER_MARK a Site that declared no footer mark renders none", footer.length > 0 && !footer.includes("<img"), "footer mark");
   const header = /<header[\s\S]*?<\/header>/u.exec(html)?.[0] ?? "";
-  check("F6_FOOTER_MARK the header still renders the mark it did declare", header.includes('src="/brand/uno-logo.svg"'));
+  check("F6_FOOTER_MARK the header still renders the mark it did declare", header.includes(`src="${SHIPPED_MARK_SRC}"`));
 
   // The committed installation states no business section at all, so the graph carries no business claim — a different statement from "this product
   // never publishes one". The authorized case is proved by `checkF6Business`.
@@ -318,7 +356,7 @@ async function checkSiteIdentity(port) {
   }
   check(
     "F6_DATA the publisher still names itself and its own mark",
-    graph.includes('"@type":"Organization"') && graph.includes('"logo":"https://uno-starter.example/brand/uno-logo.svg"'),
+    graph.includes('"@type":"Organization"') && graph.includes(`"logo":"https://uno-starter.example${SHIPPED_MARK_SRC}"`),
     graph.slice(0, 220),
   );
 }
@@ -921,6 +959,8 @@ function shellBefore(pagePath, narrow) {
   return [
     SKIP_STOP,
     "header | link | Foundation Uno | /en-001",
+    // `M1`: the authored return path is the second header stop, before the primary action and outside every navigation landmark.
+    "header | link | Back to Foundation Uno | /",
     "header | link | About this starter | /en-001/about",
     ...composition,
     `nav:Colour scheme | button | Light | /uno-theme/light${pagePath}`,
@@ -1942,14 +1982,14 @@ async function checkF6Business(port) {
 
     check(
       "F6_FOOTER_MARK the declared footer mark is rendered",
-      /<p class="uno-brand uno-footer__brand"><img[^>]*src="\/brand\/uno-logo\.svg"/u.test(footer),
+      footer.includes(`<p class="uno-brand uno-footer__brand"><img`) && footer.includes(`src="${SHIPPED_MARK_SRC}"`),
       footer.slice(0, 180),
     );
     check("F6_FOOTER_MARK it is decorative, because the header already names the Site", /class="uno-brand uno-footer__brand"><img[^>]*alt=""/u.test(footer));
-    check("F6_ICON the Site's declared icon replaces the installation icon", html.includes('<link rel="icon" href="/brand/uno-logo.svg" type="image/svg+xml"/>'), "icon");
+    check("F6_ICON the Site's declared icon replaces the installation icon", html.includes(`<link rel="icon" href="${SHIPPED_MARK_SRC}" type="image/svg+xml"/>`), "icon");
 
     check("F6_DATA the authored classification is the node type", graph.includes('"@type":"LocalBusiness"'), graph.slice(0, 180));
-    check("F6_DATA the publisher's own mark is its absolute logo", graph.includes('"logo":"https://uno-starter.example/brand/uno-logo.svg"'));
+    check("F6_DATA the publisher's own mark is its absolute logo", graph.includes(`"logo":"https://uno-starter.example${SHIPPED_MARK_SRC}"`));
     check(
       "F6_DATA the authored social identity is stated once",
       (graph.match(/"sameAs":\["https:\/\/github\.com\/provelopment"\]/gu) ?? []).length === 1,
@@ -2087,7 +2127,7 @@ async function checkF6Business(port) {
       });
       check("F6_BROWSER the footer mark is painted by the browser", seen.loaded && seen.width > 0, JSON.stringify(seen));
       check("F6_BROWSER it stays out of the accessibility tree, as decoration", seen.hidden, JSON.stringify(seen));
-      check("F6_BROWSER the document advertises the same icon to the browser", seen.icon === "/brand/uno-logo.svg", seen.icon);
+      check("F6_BROWSER the document advertises the same icon to the browser", seen.icon === SHIPPED_MARK_SRC, seen.icon);
       await context.close();
     } finally {
       await browser.close();
