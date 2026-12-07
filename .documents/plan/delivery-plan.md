@@ -1,3 +1,3 @@
-# Delivery plan — publication and closure
+# Delivery plan — Uno business demonstration campaign
 
-MCA controls substantive history-preserving publication of the accepted technical candidate and canonical reconciliation. Verify exact main hosted gates and READY alias; retain fresh HTTPS operational, sidebar and branding evidence. Close plans only after verification. No further IA or independent review assignment.
+Execute WIP M1–M7 sequentially: favicon/return navigation; donor inventory and topology; Cleaning; Worldwide Landscaping; five regional Sites; project and gateway integration; qualification/handback. Report each stage before continuing without intermediate approval. IA owns technical implementation/verification and canonical report only. MCA owns independent remote qualification and publication; local-only staged independent reviewer validates exact candidate. Final live proof includes Owner's prior favicon and return concerns. Donor deployments untouched, integrations OFF.
