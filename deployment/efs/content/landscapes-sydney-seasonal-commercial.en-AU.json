@@ -1,0 +1,137 @@
+{
+  "version": 1,
+  "title": "Seasonal & Commercial",
+  "description": "Seasonal garden clean-ups, practical one-off improvements and straightforward grounds maintenance for small businesses and shared outdoor spaces.",
+  "visibility": "public",
+  "sections": [
+    {
+      "id": "s0-hero",
+      "module": "content.hero",
+      "props": {
+        "lede": "Seasonal garden care, practical one-off improvements and dependable grounds maintenance for small businesses and shared outdoor spaces.",
+        "support": "Quoted per job"
+      }
+    },
+    {
+      "id": "s1-media",
+      "module": "media.image",
+      "props": {
+        "asset": {
+          "zone": "theme",
+          "path": "landscapes/offerings-seasonal-commercial.png"
+        },
+        "alt": "A landscaped courtyard with clipped topiary, a mown lawn, seasonal planting and a gravel path in front of a stone building"
+      }
+    },
+    {
+      "id": "s2-heading",
+      "module": "content.heading",
+      "props": {
+        "text": "What's included",
+        "level": 2
+      }
+    },
+    {
+      "id": "s2-list-0",
+      "module": "content.prose",
+      "props": {
+        "variant": "list",
+        "items": [
+          {
+            "label": "Seasonal garden clean-ups and preparation"
+          },
+          {
+            "label": "Hedge and small-tree work within safe working height"
+          },
+          {
+            "label": "Boundary and fence-line tidying"
+          },
+          {
+            "label": "Maintenance for small commercial and shared grounds"
+          },
+          {
+            "label": "One-off garden improvements and tidy-ups"
+          },
+          {
+            "label": "Green-waste removal from agreed work"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "Some garden work makes the biggest difference when it is done at the right time of year. Alongside regular maintenance, we take care of seasonal clean-ups, one-off improvements and smaller commercial or shared properties that need a simple, dependable maintenance plan."
+      }
+    },
+    {
+      "id": "s4-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "- **Spring** — clearing winter growth and debris, mulching, pruning where appropriate and getting lawns and garden beds ready for faster growth.\n- **Summer** — keeping rapid growth under control, managing weeds, trimming where needed and paying closer attention to heat and dry conditions.\n- **Autumn** — clearing fallen material, reshaping overgrown plants, lawn care and preparing garden beds for the cooler months.\n- **Winter** — lighter maintenance, selective pruning, tidying and practical jobs that are easier to complete while growth has slowed.",
+        "heading": "Seasonal garden work"
+      }
+    },
+    {
+      "id": "s5-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "We also maintain smaller outdoor spaces such as **office courtyards, retail entrances, shared gardens and community spaces**. The approach is straightforward: agree on what needs attention, set a practical schedule and keep the property consistently tidy and presentable.\n\nServices can include lawns, planters, garden beds, hedges, paved areas and general seasonal care depending on the site.\n\n**Request a free quote → (/demo-1-sydney/en-AU/contact)** — for commercial or shared-site enquiries, include the property address and an approximate description of the area involved.",
+        "heading": "Small commercial and shared grounds"
+      }
+    },
+    {
+      "id": "s6-heading",
+      "module": "content.heading",
+      "props": {
+        "text": "Frequently asked questions",
+        "level": 2
+      }
+    },
+    {
+      "id": "s6-faq-0",
+      "module": "interaction.accordion",
+      "props": {
+        "items": [
+          {
+            "sectionId": "s6-faq-0-0",
+            "label": "Do you take on commercial maintenance work?"
+          },
+          {
+            "sectionId": "s6-faq-0-1",
+            "label": "Can you do a one-off tidy before a property sale or event?"
+          }
+        ]
+      },
+      "children": [
+        {
+          "id": "s6-faq-0-0",
+          "module": "content.prose",
+          "props": {
+            "text": "Yes. We work with smaller commercial and shared properties where a straightforward maintenance schedule is appropriate, including offices, retail premises, courtyards and community spaces."
+          }
+        },
+        {
+          "id": "s6-faq-0-1",
+          "module": "content.prose",
+          "props": {
+            "text": "Yes. One-off seasonal clean-ups, overgrown-area tidy-ups and pre-sale or pre-event work can all be quoted separately based on the condition of the property and the work required."
+          }
+        }
+      ]
+    },
+    {
+      "id": "s7-actions",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "Back to services",
+            "routeTarget": "offerings"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -40,7 +40,7 @@ const HOST = "127.0.0.1";
 const AUTHORITY = "uno-starter.example";
 const READY_TIMEOUT_MS = 60_000;
 const SHUTDOWN_TIMEOUT_MS = 10_000;
-const REQUEST_TIMEOUT_MS = 10_000;
+const REQUEST_TIMEOUT_MS = 30_000;
 
 const SOURCE_URL = "https://github.com/provelopment/provelopment-foundation-uno";
 const EXPECTED_TITLE = "Foundation Uno | One organisation. One connected digital presence.";
@@ -229,6 +229,8 @@ function request(url, { method = "GET" } = {}) {
         path: `${target.pathname}${target.search}`,
         method,
         headers: { host: AUTHORITY },
+        // One socket per request: a timed-out or destroyed request must never poison a pooled connection for the rest of the run.
+        agent: false,
       },
       (response) => {
         let body = "";
@@ -244,7 +246,16 @@ function request(url, { method = "GET" } = {}) {
         });
       },
     );
-    outgoing.on("error", fail);
+    // A timeout or transport error is a **result**, not a crash: it is reported as a failed check with its reason, so one slow
+    // address cannot hide the verdict on every other address in the run.
+    outgoing.on("error", (error) => {
+      done({
+        status: 0,
+        headers: { get: () => null },
+        body: "",
+        reason: error.message,
+      });
+    });
     outgoing.setTimeout(REQUEST_TIMEOUT_MS, () => outgoing.destroy(new Error("timeout")));
     outgoing.end();
   });
@@ -455,9 +466,13 @@ async function main() {
     while (Date.now() < deadline) {
       if (child.exitCode !== null || child.signalCode !== null) break;
       try {
-        await fetchText(`${base}/`);
-        ready = true;
-        break;
+        // Readiness is an answered 200, not merely a settled request: a refused connection is now a *result* (status 0), so
+        // accepting any answer here would let the whole run start against a server that is not listening yet.
+        const probe = await fetchText(`${base}/`);
+        if (probe.status === 200) {
+          ready = true;
+          break;
+        }
       } catch {
         // Not accepting connections yet — bounded by the deadline above.
       }
@@ -517,7 +532,7 @@ async function main() {
             check(
               `${facet.id}/${site.id}: ${pathname} serves its Page`,
               response.status === 200,
-              `status ${response.status}`,
+              response.reason === undefined ? `status ${response.status}` : String(response.reason),
             );
           }
         }

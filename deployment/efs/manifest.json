@@ -1781,6 +1781,395 @@
                   ]
                 }
               ]
+            },
+            {
+              "id": "sydney",
+              "locales": {
+                "supportedLocales": [
+                  "en-AU"
+                ],
+                "defaultLocale": "en-AU"
+              },
+              "pages": [
+                {
+                  "id": "home",
+                  "route": [
+                    "home"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-AU",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/landscapes-sydney-home.en-AU.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "about",
+                  "route": [
+                    "about"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-AU",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/landscapes-sydney-about.en-AU.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "commercial-grounds",
+                  "route": [
+                    "commercial-grounds"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-AU",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-sydney-commercial-grounds.en-AU.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "connect",
+                  "route": [
+                    "connect"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-AU",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/landscapes-sydney-connect.en-AU.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "contact",
+                  "route": [
+                    "contact"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-AU",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/landscapes-sydney-contact.en-AU.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "cookies",
+                  "route": [
+                    "cookies"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-AU",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/landscapes-sydney-cookies.en-AU.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "countryside-restoration",
+                  "route": [
+                    "countryside-restoration"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-AU",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-sydney-countryside-restoration.en-AU.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "courtyard-revamp",
+                  "route": [
+                    "courtyard-revamp"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-AU",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-sydney-courtyard-revamp.en-AU.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "faqs",
+                  "route": [
+                    "faqs"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-AU",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/landscapes-sydney-faqs.en-AU.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "garden-maintenance",
+                  "route": [
+                    "garden-maintenance"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-AU",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-sydney-garden-maintenance.en-AU.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "landscaping-design",
+                  "route": [
+                    "landscaping-design"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-AU",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-sydney-landscaping-design.en-AU.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "legal",
+                  "route": [
+                    "legal"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-AU",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-sydney-legal.en-AU.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "offerings",
+                  "route": [
+                    "offerings"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-AU",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-sydney-offerings.en-AU.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "planting-and-care",
+                  "route": [
+                    "planting-and-care"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-AU",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-sydney-planting-and-care.en-AU.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "portfolio",
+                  "route": [
+                    "portfolio"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-AU",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-sydney-portfolio.en-AU.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "privacy",
+                  "route": [
+                    "privacy"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-AU",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/landscapes-sydney-privacy.en-AU.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "rectory-plot-design-build",
+                  "route": [
+                    "rectory-plot-design-build"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-AU",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-sydney-rectory-plot-design-build.en-AU.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "seasonal-commercial",
+                  "route": [
+                    "seasonal-commercial"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-AU",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-sydney-seasonal-commercial.en-AU.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "service-area",
+                  "route": [
+                    "service-area"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-AU",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/landscapes-sydney-service-area.en-AU.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "terms",
+                  "route": [
+                    "terms"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-AU",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/landscapes-sydney-terms.en-AU.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "testimonials",
+                  "route": [
+                    "testimonials"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-AU",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-sydney-testimonials.en-AU.json"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
             }
           ]
         },

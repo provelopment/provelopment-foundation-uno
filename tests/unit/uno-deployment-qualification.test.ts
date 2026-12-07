@@ -83,5 +83,7 @@ describe("the committed deployment serves every Page it publishes", () => {
     }
     expect(published).toBeGreaterThan(0);
     expect(refusals).toEqual([]);
-  });
+    // The walk plans every declared Page of every Site; its budget is generous because it is bounded by the deployment's own
+    // size, and the assertions above are what decide it.
+  }, 120_000);
 });

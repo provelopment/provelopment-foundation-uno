@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "title": "Small commercial grounds — neighbourhood retail courtyard",
+  "description": "A practical monthly maintenance plan for a shared retail-and-office courtyard, combining durable planting with a clear schedule that keeps the space consistently presentable.",
+  "visibility": "public",
+  "sections": [
+    {
+      "id": "s0-media",
+      "module": "media.image",
+      "props": {
+        "asset": {
+          "zone": "theme",
+          "path": "landscapes/project-commercial-grounds.png"
+        },
+        "alt": "A red-brick courtyard with a mown lawn, timber planters filled with shrubs, climbing plants on the walls and wooden benches"
+      }
+    },
+    {
+      "id": "s1-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "**Before:** A shared courtyard behind several shops and offices in a local shopping strip had gradually become nobody's responsibility. The planters were full of tired seasonal plants, weeds were appearing between the paving, and the small lawn was being mown only when someone remembered. Everyone used the space, but no one had clear responsibility for maintaining it.\n\n**After:** We introduced a simple, low-maintenance plan for the whole courtyard. The planters were replanted with durable shrubs and perennials, seasonal colour was used selectively, and the lawn, paving and boundaries were put onto a regular maintenance schedule. The aim was a pleasant shared outdoor space that stayed presentable without requiring intensive upkeep."
+      }
+    },
+    {
+      "id": "s2-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "- Replanted the existing planters with shrubs and perennials for long-term structure, supplemented by seasonal colour.\n- Introduced a monthly maintenance visit covering weeding, lawn care, edging and general tidying.\n- Scheduled more thorough spring and autumn visits for heavier pruning, planting and seasonal maintenance.\n- Created a simple one-page maintenance plan so each tenant could see what was included, when the work would be carried out and how the shared cost was organised.",
+        "heading": "What we did"
+      }
+    },
+    {
+      "id": "s3-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "The courtyard changed from an overlooked space behind the shops into somewhere staff, customers and visitors could comfortably sit. Just as importantly, responsibility for the grounds became clear: everyone knew what work was included, when it would happen and what it would cost. The site stayed tidy without relying on any one tenant to look after it.",
+        "heading": "The result"
+      }
+    },
+    {
+      "id": "s4-heading",
+      "module": "content.heading",
+      "props": {
+        "text": "Tags",
+        "level": 2
+      }
+    },
+    {
+      "id": "s4-list-0",
+      "module": "content.prose",
+      "props": {
+        "variant": "list",
+        "items": [
+          {
+            "label": "Commercial"
+          },
+          {
+            "label": "Seasonal"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s5-actions",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "Back to our work",
+            "routeTarget": "portfolio"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "title": "Services",
+  "visibility": "public",
+  "sections": [
+    {
+      "id": "s0-card-0-heading",
+      "module": "content.heading",
+      "props": {
+        "text": "Garden Maintenance",
+        "level": 2
+      }
+    },
+    {
+      "id": "s0-card-0-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "From A$90 per visit — Regular, reliable garden care — from mowing and weeding to pruning, tidying and the seasonal work that keeps everything looking its best. Learn more (/demo-1-sydney/en-AU/garden-maintenance)"
+      }
+    },
+    {
+      "id": "s0-card-1-heading",
+      "module": "content.heading",
+      "props": {
+        "text": "Landscaping & Design",
+        "level": 2
+      }
+    },
+    {
+      "id": "s0-card-1-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "Quoted after a free visit — From new paving and lawns to complete garden redesigns — carefully planned, properly prepared and built to suit the way you want to use the space. Learn more (/demo-1-sydney/en-AU/landscaping-design)"
+      }
+    },
+    {
+      "id": "s0-card-2-heading",
+      "module": "content.heading",
+      "props": {
+        "text": "Planting & Plant Care",
+        "level": 2
+      }
+    },
+    {
+      "id": "s0-card-2-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "From A$180 for planting plans — Planting plans, garden beds, containers, trees and shrubs chosen for the conditions in your garden, with practical care to help them establish and thrive. Learn more (/demo-1-sydney/en-AU/planting-and-care)"
+      }
+    },
+    {
+      "id": "s0-card-3-heading",
+      "module": "content.heading",
+      "props": {
+        "text": "Seasonal & Commercial",
+        "level": 2
+      }
+    },
+    {
+      "id": "s0-card-3-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "Quoted per job — Seasonal garden clean-ups, practical one-off improvements and straightforward grounds maintenance for small businesses and shared outdoor spaces. Learn more (/demo-1-sydney/en-AU/seasonal-commercial)"
+      }
+    }
+  ]
+}

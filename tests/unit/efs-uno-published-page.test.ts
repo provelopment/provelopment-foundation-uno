@@ -464,7 +464,8 @@ describe("the committed starter serves its three declared Pages", () => {
     const sitemap = await renderUnoServingSitemap(STARTER_HOST);
     expect(sitemap).not.toBeNull();
     expect((sitemap as string).match(/<loc>/gu)?.length).toBe(canonicals.length);
-  });
+    // Planning the whole authority is bounded by the deployment's size, not by this test's default budget.
+  }, 60_000);
 
   it("refuses every address outside the declared set", async () => {
     for (const pathname of [

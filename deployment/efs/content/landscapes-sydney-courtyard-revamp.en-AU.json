@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "title": "Courtyard garden revamp — inner-city terrace",
+  "description": "A heavily paved inner-city courtyard transformed into a calm, usable outdoor space with improved drainage, raised planting beds and a layout designed for privacy and shade.",
+  "visibility": "public",
+  "sections": [
+    {
+      "id": "s0-media",
+      "module": "media.image",
+      "props": {
+        "asset": {
+          "zone": "theme",
+          "path": "landscapes/project-courtyard-revamp.png"
+        },
+        "alt": "A walled courtyard garden at dusk with raised brick beds planted with lavender and ferns, a paved patio, wooden armchairs and string lights overhead"
+      }
+    },
+    {
+      "id": "s1-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "**Before:** The compact courtyard behind the terrace was almost entirely paved, drained poorly and offered little reason to spend time outside. A struggling climber provided most of the greenery, while the surrounding walls made the space feel enclosed without creating much privacy or shade relief.\n\n**After:** We redesigned the courtyard as a practical outdoor living space. The levels and drainage were corrected, new paving was laid, and raised planting beds introduced height, softness and screening. The planting was chosen for the sheltered, partly shaded conditions, with climbers, foliage plants and evergreen structure helping the courtyard feel greener without making it cramped."
+      }
+    },
+    {
+      "id": "s2-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "- Re-graded the courtyard and corrected the drainage before any new surfaces were installed.\n- Laid new paving on a properly prepared base with suitable falls to carry water away.\n- Built two raised planting beds to add greenery, height and additional privacy.\n- Developed a planting scheme for the partly shaded, sheltered conditions using ferns, grasses, climbers and a small ornamental tree as a focal point.\n- Installed a simple outdoor tap and hose connection while the paving was lifted, avoiding unnecessary disruption later.\n- Created a more discreet position for bins and storage so the practical parts of the courtyard did not dominate the view.",
+        "heading": "What we did"
+      }
+    },
+    {
+      "id": "s3-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "The courtyard became a usable extension of the house rather than an overlooked paved area. Better drainage made the space more practical after rain, while the raised planting softened the surrounding walls and added privacy and depth. The finished layout still leaves enough room for seating and subtle evening lighting without making the courtyard feel crowded.",
+        "heading": "The result"
+      }
+    },
+    {
+      "id": "s4-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "> \"We barely used the courtyard before because it felt hard, cramped and a bit neglected. Now it feels like another room of the house. The planting gives us privacy without closing the space in, and it has handled the shade much better than we expected.\"",
+        "heading": "Example customer feedback"
+      }
+    },
+    {
+      "id": "s5-heading",
+      "module": "content.heading",
+      "props": {
+        "text": "Tags",
+        "level": 2
+      }
+    },
+    {
+      "id": "s5-list-0",
+      "module": "content.prose",
+      "props": {
+        "variant": "list",
+        "items": [
+          {
+            "label": "Landscaping"
+          },
+          {
+            "label": "Planting"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s6-actions",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "Back to our work",
+            "routeTarget": "portfolio"
+          }
+        ]
+      }
+    }
+  ]
+}
