@@ -8,6 +8,8 @@
  * to answer with the same Page at that address. It is deliberately generic: it names no Site, Page or count, so it keeps
  * qualifying the whole deployment as further Sites are activated instead of being updated to match them.
  */
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import { planUnoServingPage } from "../../src/config/uno-serving";
@@ -26,6 +28,19 @@ function addressPrefix(binding: DeclaredBinding): string {
 }
 
 describe("the committed deployment serves every Page it publishes", () => {
+  it("keeps every declaration inside the bounded read", () => {
+    // A declaration that outgrows its cap is refused whole, which would silently remove the shell from every Site. Asserting the
+    // committed sizes here turns that into a failing test at the size that caused it, not a discovery at render time. The
+    // manifest has its own (larger) content budget and is asserted by its graph suite.
+    for (const [name, bytes] of [
+      ["deployment/site.config.json", 32 * 1024],
+      ["deployment/uno.config.json", 32 * 1024],
+    ] as const) {
+      const size = readFileSync(new URL(`../../${name}`, import.meta.url)).byteLength;
+      expect(size, `${name} is ${size} bytes`).toBeLessThan(bytes);
+    }
+  });
+
   it("answers every declared published Page at its own address", async () => {
     const graph = validateUnoManifestGraph(readCommittedManifest());
     expect(graph.accepted).toBe(true);
@@ -45,7 +60,7 @@ describe("the committed deployment serves every Page it publishes", () => {
           const binding = bindings.find((entry) => entry.facetId === facet.id && entry.siteId === site.id);
           expect(binding, `${facet.id}/${site.id} is bound to an address`).toBeDefined();
           const prefix = addressPrefix(binding as DeclaredBinding);
-          const localeKey = site.locales?.defaultLocale ?? "en-001";
+          const localeKey = (site.locales?.defaultLocale ?? "en-001").toLowerCase();
           for (const page of site.pages) {
             if (page.publication !== "published") continue;
             published += 1;
@@ -61,7 +76,7 @@ describe("the committed deployment serves every Page it publishes", () => {
             expect(outcome.page.identity.pageId, pathname).toBe(page.id);
             expect(outcome.page.identity.facetId, pathname).toBe(facet.id);
             expect(outcome.page.identity.siteId, pathname).toBe(site.id);
-            expect(outcome.page.identity.localeTag, pathname).toBe(localeKey);
+            expect(outcome.page.identity.localeTag, pathname).toBe(site.locales?.defaultLocale ?? "en-001");
           }
         }
       }

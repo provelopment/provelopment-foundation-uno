@@ -70,8 +70,18 @@ import {
  */
 export const UNO_SOURCE_LIMITS = Object.freeze({
   manifestBytes: 128 * 1024,
-  configBytes: 8 * 1024,
   contentBytes: 64 * 1024,
+  /**
+   * The fixed declaration cap, per file.
+   *
+   * A declaration is a small closed document, so this stays a budget rather than an open door — but it is a budget for the
+   * *approved topology*, not for a neutral installation: nine Sites each describing branding, navigation, footer, legal links
+   * and per-locale metadata is one authored file of roughly sixteen kilobytes. At the previous eight-kilobyte cap the whole
+   * presentation read was refused once the deployment passed four Sites, which silently removed the shell from every Site.
+   * The committed declaration is asserted against this cap in the deployment qualification suite, so growth is caught there
+   * instead of at render time.
+   */
+  configBytes: 32 * 1024,
   declarationPathLength: 240,
   jsonDepth: 16,
   jsonKeysPerObject: 512,

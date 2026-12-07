@@ -484,7 +484,7 @@ async function main() {
       const binding = siteAddresses.sites.find((entry) => entry.facetId === facetId && entry.siteId === site.id);
       const prefix = String(binding?.pathPrefix ?? "").replace(/\/$/u, "");
       const route = routePath === "" ? "" : `/${routePath}`;
-      return `${prefix}/${site.locales.defaultLocale}${route}`;
+      return `${prefix}/${String(site.locales.defaultLocale).toLowerCase()}${route}`;
     };
 
     for (const entity of manifest.entities) {

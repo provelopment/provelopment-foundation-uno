@@ -27,6 +27,12 @@
       "pathPrefix": "/demo-1/"
     },
     {
+      "facetId": "landscapes",
+      "siteId": "london",
+      "origin": "https://uno-starter.example",
+      "pathPrefix": "/demo-1-london/"
+    },
+    {
       "facetId": "cleaning",
       "siteId": "ww",
       "origin": "https://uno-starter.example",

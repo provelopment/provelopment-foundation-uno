@@ -614,6 +614,395 @@
                   ]
                 }
               ]
+            },
+            {
+              "id": "london",
+              "locales": {
+                "supportedLocales": [
+                  "en-GB"
+                ],
+                "defaultLocale": "en-GB"
+              },
+              "pages": [
+                {
+                  "id": "home",
+                  "route": [
+                    "home"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-GB",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/landscapes-london-home.en-GB.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "about",
+                  "route": [
+                    "about"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-GB",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/landscapes-london-about.en-GB.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "commercial-grounds",
+                  "route": [
+                    "commercial-grounds"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-GB",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-london-commercial-grounds.en-GB.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "connect",
+                  "route": [
+                    "connect"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-GB",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/landscapes-london-connect.en-GB.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "contact",
+                  "route": [
+                    "contact"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-GB",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/landscapes-london-contact.en-GB.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "cookies",
+                  "route": [
+                    "cookies"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-GB",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/landscapes-london-cookies.en-GB.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "countryside-restoration",
+                  "route": [
+                    "countryside-restoration"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-GB",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-london-countryside-restoration.en-GB.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "courtyard-revamp",
+                  "route": [
+                    "courtyard-revamp"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-GB",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-london-courtyard-revamp.en-GB.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "faqs",
+                  "route": [
+                    "faqs"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-GB",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/landscapes-london-faqs.en-GB.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "garden-maintenance",
+                  "route": [
+                    "garden-maintenance"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-GB",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-london-garden-maintenance.en-GB.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "landscaping-design",
+                  "route": [
+                    "landscaping-design"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-GB",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-london-landscaping-design.en-GB.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "legal",
+                  "route": [
+                    "legal"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-GB",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-london-legal.en-GB.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "offerings",
+                  "route": [
+                    "offerings"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-GB",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-london-offerings.en-GB.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "planting-and-care",
+                  "route": [
+                    "planting-and-care"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-GB",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-london-planting-and-care.en-GB.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "portfolio",
+                  "route": [
+                    "portfolio"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-GB",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-london-portfolio.en-GB.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "privacy",
+                  "route": [
+                    "privacy"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-GB",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/landscapes-london-privacy.en-GB.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "rectory-plot-design-build",
+                  "route": [
+                    "rectory-plot-design-build"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-GB",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-london-rectory-plot-design-build.en-GB.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "seasonal-commercial",
+                  "route": [
+                    "seasonal-commercial"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-GB",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-london-seasonal-commercial.en-GB.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "service-area",
+                  "route": [
+                    "service-area"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-GB",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/landscapes-london-service-area.en-GB.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "terms",
+                  "route": [
+                    "terms"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-GB",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/landscapes-london-terms.en-GB.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "testimonials",
+                  "route": [
+                    "testimonials"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-GB",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-london-testimonials.en-GB.json"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
             }
           ]
         },

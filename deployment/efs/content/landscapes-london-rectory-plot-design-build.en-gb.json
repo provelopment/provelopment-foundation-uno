@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "title": "Residential garden design & build — the old rectory plot",
+  "description": "A complete design-and-build project for a large family garden, combining new terraces, durable lawn areas and generous planting designed for everyday use and manageable maintenance.",
+  "visibility": "public",
+  "sections": [
+    {
+      "id": "s0-media",
+      "module": "media.image",
+      "props": {
+        "asset": {
+          "zone": "theme",
+          "path": "landscapes/project-countryside-restoration.png"
+        },
+        "alt": "A curving gravel path beside a flowering border and mown lawn, with a stone house and a village church spire visible across the fields"
+      }
+    },
+    {
+      "id": "s1-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "**Before:** The large, south-facing rear garden had plenty of space but very little structure: an open lawn, a few struggling conifers and no clear areas for sitting, playing or planting. The family wanted a garden they could use every day without creating something overly formal or demanding to maintain.\n\n**After:** We developed the garden in stages, introducing two distinct terrace areas, a reshaped lawn and generous planting around the boundaries. One terrace created space for outdoor dining, while the other provided a practical family area. The lawn was designed to cope with children and dogs, and the planting added structure and seasonal interest without requiring constant attention."
+      }
+    },
+    {
+      "id": "s2-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "- Produced a measured garden design with the family and planned the work in practical stages across two seasons.\n- Built two new terrace areas on properly prepared bases, with steps designed to connect the different garden levels naturally.\n- Re-graded and re-seeded the lawn, replacing awkward edges with simpler shapes that are easier to use and maintain.\n- Added structural planting, including native boundary hedging, multi-stem trees and generous herbaceous borders selected for a realistic maintenance level.\n- Improved the existing conifer boundary over two seasons so it formed a more consistent and manageable screen.",
+        "heading": "What we did"
+      }
+    },
+    {
+      "id": "s3-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "The garden gained a clear structure without losing the relaxed character the family wanted. There are now separate spaces for eating, playing and enjoying the planting, while the lawn and borders are practical enough for everyday family life. By phasing the work, the garden was able to establish gradually rather than feeling newly installed all at once.",
+        "heading": "The result"
+      }
+    },
+    {
+      "id": "s4-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "> \"We'd talked about doing the garden for years but never knew where to start. The plan gave us something practical we could work towards, and the finished garden feels like another part of the house rather than just the space behind it.\"",
+        "heading": "Example customer feedback"
+      }
+    },
+    {
+      "id": "s5-heading",
+      "module": "content.heading",
+      "props": {
+        "text": "Tags",
+        "level": 2
+      }
+    },
+    {
+      "id": "s5-list-0",
+      "module": "content.prose",
+      "props": {
+        "variant": "list",
+        "items": [
+          {
+            "label": "Landscaping"
+          },
+          {
+            "label": "Planting"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s6-actions",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "Back to our work",
+            "routeTarget": "portfolio"
+          }
+        ]
+      }
+    }
+  ]
+}

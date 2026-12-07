@@ -87,11 +87,11 @@ const BUSINESSES = Object.freeze([
       "Ashcombe Landscapes & Gardens is a fictional example business. Enquiries are not delivered, and the photographs, prices and testimonials are illustrative.",
     sites: Object.freeze([
       { id: "ww", prefix: "/demo-1", locale: "en-001", region: null, label: "Worldwide" },
-      { id: "london", prefix: "/demo-1-london", locale: "en-gb", region: "london", label: "London" },
-      { id: "los-angeles", prefix: "/demo-1-los-angeles", locale: "en-us", region: "los-angeles", label: "Los Angeles" },
-      { id: "new-york", prefix: "/demo-1-new-york", locale: "en-us", region: "new-york", label: "New York" },
-      { id: "sydney", prefix: "/demo-1-sydney", locale: "en-au", region: "sydney", label: "Sydney" },
-      { id: "toronto", prefix: "/demo-1-toronto", locale: "en-ca", region: "toronto", label: "Toronto" },
+      { id: "london", prefix: "/demo-1-london", locale: "en-GB", region: "london", label: "London" },
+      { id: "los-angeles", prefix: "/demo-1-los-angeles", locale: "en-US", region: "los-angeles", label: "Los Angeles" },
+      { id: "new-york", prefix: "/demo-1-new-york", locale: "en-US", region: "new-york", label: "New York" },
+      { id: "sydney", prefix: "/demo-1-sydney", locale: "en-AU", region: "sydney", label: "Sydney" },
+      { id: "toronto", prefix: "/demo-1-toronto", locale: "en-CA", region: "toronto", label: "Toronto" },
     ]),
   }),
   Object.freeze({
@@ -853,25 +853,48 @@ function writeText(path, value) {
  * file. `m3`–`m5` also write content, assets, marks and the three authorities, and they require the serving path to already
  * accept the version-2 address map (see the header of this file).
  */
+/** The approved regional order. Each one is a bounded migration of its own. */
+const REGION_ORDER = Object.freeze(["london", "los-angeles", "new-york", "sydney", "toronto"]);
+
+/**
+ * Which regional Sites a stage has activated.
+ *
+ * `m5:<region>` activates the regions up to and including the named one, so each regional Site is migrated, qualified and
+ * committed on its own while every earlier Site stays activated. `m5` alone is the whole set, and `m6` is the integration.
+ */
+function activatedRegions(stage) {
+  if (stage === "m5" || stage === "m6") return REGION_ORDER;
+  if (!stage.startsWith("m5:")) return [];
+  const name = stage.slice(3);
+  const at = REGION_ORDER.indexOf(name);
+  if (at < 0) throw new Error(`unknown region ${name}`);
+  return REGION_ORDER.slice(0, at + 1);
+}
+
 function stageSelection(stage) {
   if (stage === "inventory") {
     return new Map(BUSINESSES.map((business) => [business.key, []]));
   }
-  // `m3` is the Cleaning Site, `m4` adds every non-regional Site of each further business, `m5` adds every regional Site,
-  // and `m6` is the project integration. The list is the stages that actually publish, so an index always means one stage.
-  const order = ["m3", "m4", "m5", "m6"];
-  const at = order.indexOf(stage);
-  if (at < 0) throw new Error(`unknown stage ${stage}`);
+  if (stage !== "m3" && stage !== "m4" && stage !== "m5" && stage !== "m6" && !stage.startsWith("m5:")) {
+    throw new Error(`unknown stage ${stage}`);
+  }
+  const regions = activatedRegions(stage);
+  const nonRegional = stage !== "m3";
   const chosen = new Map();
   for (const business of BUSINESSES) {
     const all = [...business.sites];
-    if (at === 0) {
-      chosen.set(business.key, business.key === "cleaning" ? all : []);
-    } else if (at === 1) {
-      chosen.set(business.key, business.key === "cleaning" ? all : all.filter((site) => site.region === null));
-    } else {
+    if (business.key === "cleaning") {
       chosen.set(business.key, all);
+      continue;
     }
+    if (!nonRegional) {
+      chosen.set(business.key, []);
+      continue;
+    }
+    chosen.set(
+      business.key,
+      all.filter((site) => site.region === null || regions.includes(site.region)),
+    );
   }
   return chosen;
 }
