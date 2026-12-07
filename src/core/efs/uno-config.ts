@@ -327,6 +327,11 @@ function readDeclaredBase(value: unknown): DeclaredBaseOutcome {
  * The result is a freshly copied, deeply frozen `{ version, entityId, selectedSite }`, or a single
  * closed refusal code. Nothing is defaulted: the declaration must name an existing Facet and an
  * existing Site under the one validated Entity, and that Site must be owned by exactly one Facet.
+ *
+ * A **version-2** document is not rejected here: it is handed to the version-2 validator and its entry Site is copied
+ * through `deriveUnoEntrySelection`, so a site-less publication input still answers for the Site the declaration names while
+ * every address rule stays in one place. A version-2 document that names several Sites and no `default` has no single Site,
+ * and therefore refuses exactly as an unusable version-1 selection does.
  */
 export function validateUnoSiteSelection(
   input: unknown,
@@ -342,10 +347,12 @@ export function validateUnoSiteSelection(
 /**
  * Validate the version-2 multi-Site address declaration (`UNO-WO-086 / R01`, checkpoint M1).
  *
- * This is a separate entry point by design. `validateUnoSiteSelection` keeps its exact version-1 contract and refusal
- * order, so an existing one-Site installation is never re-interpreted; a caller that needs every Site's own address asks
- * this function instead. A declaration that is not version 2 refuses with `config:version`, and a hostile structure
- * becomes `config:unreadable` without any accessor ever being invoked.
+ * This is a separate entry point by design: it answers with **every** Site's own address, and it is the only validator that
+ * reads a version-2 document. `validateUnoSiteSelection` keeps its version-1 contract and refusal order for a version-1
+ * declaration; when it is handed a version-2 document it does not interpret it itself, it asks this function and copies the
+ * single entry binding through `deriveUnoEntrySelection`, so every URL, prefix, alias and overlap rule still lives here. A
+ * declaration that is not version 2 refuses here with `config:version`, and a hostile structure becomes `config:unreadable`
+ * without any accessor ever being invoked.
  */
 export function validateUnoSiteAddressConfig(
   input: unknown,
@@ -577,42 +584,50 @@ function analyzeAddressConfiguration(input: DataRecord, manifest: unknown): UnoS
 
 /** The guarded selection walk. Every failure returns before any selection is produced. */
 /**
+ * The binding a version-2 declaration itself names as its entry Site, or `undefined` when it names none.
+ *
+ * ONE RULE, ONE PLACE. A site-less reader still needs one Site when the declaration points at one: an authored `default`
+ * decides it, and a declaration with exactly one binding is unambiguous. Several bindings and no default is **ambiguous**,
+ * so it answers nothing here rather than letting declaration order decide. Both the entry-selection translation and the
+ * candidate-route index ask this function, so the two can never disagree about which Site a declaration means.
+ */
+export function selectUnoEntryBinding(config: UnoSiteAddressConfig): UnoSiteAddressBinding | undefined {
+  const target = config.defaultSite ?? config.selectedSite;
+  if (target === undefined) return config.sites.length === 1 ? config.sites[0] : undefined;
+  return config.sites.find(
+    (candidate) => candidate.facetId === target.facetId && candidate.siteId === target.siteId,
+  );
+}
+
+/**
  * Translate a validated version-2 declaration into the version-1 selection of its own entry Site.
  *
- * WHY. The version-1 readers (committed base, locale policy, page-delivery candidate, published-page plan) each take a
- * selection, and an installation that publishes several Sites still has exactly one entry Site for the ambiguous addresses
- * those readers answer. Translating here — once, through the version-2 validator — keeps one address authority: the
- * validator owns every URL, prefix, alias and overlap rule, and this function only copies the accepted binding.
+ * WHY. Some publication inputs are site-less: they answer "the committed base" or "the stored locale policy" for the
+ * declaration as a whole. Such a reader still has exactly one Site when the declaration names one, and that Site is what it
+ * means. Translating here — once, through the version-2 validator — keeps **one** address authority: the validator owns every
+ * URL, prefix, alias and overlap rule, and this function only copies the accepted binding. It restates no rule.
  *
- * `null` means the version-2 declaration did not validate, or it names no entry Site because it authors several and no
- * `default`. Both are ordinary refusals for the caller's own vocabulary; nothing is invented here.
+ * `undefined` means the version-2 declaration did not validate, or it names several Sites and no `default`. Both are ordinary
+ * refusals for the caller's own vocabulary; nothing is invented here.
  */
-function deriveEntrySelection(
-  input: Readonly<Record<string, unknown>>,
+export function deriveUnoEntrySelection(
+  selection: unknown,
   manifest: unknown,
-): UnoConfigValidationResult | null {
-  const address = validateUnoSiteAddressConfig(input, manifest);
-  if (!address.accepted) return null;
-  const target = address.config.defaultSite ?? address.config.selectedSite;
-  const binding = target === undefined
-    ? (address.config.sites.length === 1 ? address.config.sites[0] : undefined)
-    : address.config.sites.find(
-        (candidate) => candidate.facetId === target.facetId && candidate.siteId === target.siteId,
-      );
-  if (binding === undefined) return null;
+): UnoSelectedSiteConfig | undefined {
+  const address = validateUnoSiteAddressConfig(selection, manifest);
+  if (!address.accepted) return undefined;
+  const binding = selectUnoEntryBinding(address.config);
+  if (binding === undefined) return undefined;
   return Object.freeze({
-    accepted: true as const,
-    config: Object.freeze({
-      version: UNO_CONFIG_VERSION,
-      entityId: address.config.entityId,
-      selectedSite: Object.freeze({ facetId: binding.facetId, siteId: binding.siteId }),
-      ...(address.config.languagePreferences === undefined
-        ? {}
-        : { languagePreferences: address.config.languagePreferences }),
-      base: Object.freeze({
-        canonical: `${binding.origin}${binding.pathPrefix}`,
-        aliases: binding.aliases,
-      }),
+    version: UNO_CONFIG_VERSION,
+    entityId: address.config.entityId,
+    selectedSite: Object.freeze({ facetId: binding.facetId, siteId: binding.siteId }),
+    ...(address.config.languagePreferences === undefined
+      ? {}
+      : { languagePreferences: address.config.languagePreferences }),
+    base: Object.freeze({
+      canonical: `${binding.origin}${binding.pathPrefix}`,
+      aliases: binding.aliases,
     }),
   });
 }
@@ -627,8 +642,8 @@ function analyzeSelection(input: unknown, manifest: unknown): UnoConfigValidatio
   // chosen by declaration order: a multi-Site map with no authored `default` refuses, exactly as the address contract says.
   // Every URL, prefix and alias rule stays with the version-2 validator; this branch restates none of them.
   if (root["version"] === UNO_SITE_ADDRESS_CONFIG_VERSION) {
-    const derived = deriveEntrySelection(root, manifest);
-    if (derived !== null) return derived;
+    const derived = deriveUnoEntrySelection(root, manifest);
+    if (derived !== undefined) return Object.freeze({ accepted: true as const, config: derived });
   }
 
   const rootShape = shapeIssue(root, ["version", "entityId", "selectedSite"], ["languagePreferences", "base"]);

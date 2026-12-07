@@ -24,11 +24,20 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
+import { request as httpRequest } from "node:http";
 import { createServer } from "node:net";
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
 const HOST = "127.0.0.1";
+/**
+ * The authority this build declares, and therefore the `Host` a local request must carry.
+ *
+ * A version-2 declaration is an **address map**: a request is placed by its authority and its path, so a request that
+ * connects to loopback while claiming no configured authority is correctly refused. The gate therefore sends the declared
+ * authority — exactly what the deployed host sends — and never invents a second routing rule for tests.
+ */
+const AUTHORITY = "uno-starter.example";
 const READY_TIMEOUT_MS = 60_000;
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -199,12 +208,46 @@ async function stopChild(child) {
 }
 
 async function fetchText(url) {
-  const response = await fetch(url, {
-    redirect: "manual",
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-  });
-  const body = await response.text();
+  const response = await request(url);
+  const body = response.body;
   return { status: response.status, contentType: response.headers.get("content-type") ?? "", body };
+}
+
+/**
+ * One request that carries the declared authority, or the same request the deployed host would send.
+ *
+ * `node:http` is used rather than `fetch` because the `Host` header is what places a version-2 request, and it must be the
+ * declared authority rather than the loopback address this process happens to listen on.
+ */
+function request(url, { method = "GET" } = {}) {
+  const target = new URL(url);
+  return new Promise((done, fail) => {
+    const outgoing = httpRequest(
+      {
+        host: HOST,
+        port: target.port,
+        path: `${target.pathname}${target.search}`,
+        method,
+        headers: { host: AUTHORITY },
+      },
+      (response) => {
+        let body = "";
+        response.setEncoding("utf8");
+        response.on("data", (chunk) => (body += chunk));
+        response.on("end", () => {
+          const headers = new Map(Object.entries(response.headers).map(([key, value]) => [key, Array.isArray(value) ? value.join(", ") : String(value ?? "")]));
+          done({
+            status: response.statusCode ?? 0,
+            headers: { get: (name) => headers.get(name.toLowerCase()) ?? null },
+            body,
+          });
+        });
+      },
+    );
+    outgoing.on("error", fail);
+    outgoing.setTimeout(REQUEST_TIMEOUT_MS, () => outgoing.destroy(new Error("timeout")));
+    outgoing.end();
+  });
 }
 
 /** Assert the visitor-facing content of the served homepage. */
@@ -505,7 +548,7 @@ async function main() {
     // `F5`: a locale-less address is an entry, not a refusal — the same Page, entered at the Site's declared default representation, and never cached.
   {
     // The gate's own helper reads a body, not headers, so the entry is asked for directly and its redirect is not followed.
-    const entry = await fetch(`${base}/about`, { redirect: "manual" });
+    const entry = await request(`${base}/about`);
     check("a locale-less Page address enters its declared default", entry.status === 307, `status ${entry.status}`);
     check(
       "the entry names only the published canonical path",
@@ -523,7 +566,7 @@ async function main() {
       "/en-001 declares the reserved canonical",
       starterRoot.body.includes('<link rel="canonical" href="https://uno-starter.example/en-001"/>'),
     );
-    const shortAlias = await fetch(`${base}/en`, { redirect: "manual" });
+    const shortAlias = await request(`${base}/en`);
     check("/en answers one explicit redirect", [307, 308].includes(shortAlias.status), `status ${shortAlias.status}`);
     check(
       "/en redirects only to the published en-001 root",

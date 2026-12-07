@@ -1,10 +1,9 @@
 {
-  "version": 1,
+  "version": 2,
   "entityId": "e_7a3knkx60eacyhca7a0cr1k6e1",
-  "selectedSite": {
-    "facetId": "foundation",
-    "siteId": "main"
-  },
+  "default": { "facetId": "foundation", "siteId": "main" },
   "languagePreferences": { "en": "en-001" },
-  "base": { "canonical": "https://uno-starter.example", "aliases": [] }
+  "sites": [
+    { "facetId": "foundation", "siteId": "main", "origin": "https://uno-starter.example" }
+  ]
 }

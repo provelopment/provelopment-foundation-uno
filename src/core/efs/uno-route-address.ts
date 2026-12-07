@@ -43,7 +43,7 @@
 import { HOME_CONTENT_SLUG, isContentSlug } from "../page-content";
 import { pageRoutePath } from "../page-route-path";
 import { validateUnoManifestGraph } from "./manifest-graph";
-import { validateUnoSiteAddressConfig, validateUnoSiteSelection } from "./uno-config";
+import { selectUnoEntryBinding, validateUnoSiteAddressConfig, validateUnoSiteSelection } from "./uno-config";
 import { canonicalLocaleTag, localePathKey, localeTagIssue } from "./uno-locales";
 
 /** Declared bounds. A limit, not a default: exceeding it is a refusal, never a truncation. */
@@ -232,10 +232,9 @@ function analyzeIndex(manifest: unknown, selection: unknown): UnoRouteIndexResul
     if (!address.accepted) {
       return refuseIndex(address.reason === "config:unreadable" ? "route:unreadable" : "route:selection-invalid");
     }
-    const binding =
-      address.config.defaultSite ??
-      address.config.selectedSite ??
-      (address.config.sites.length === 1 ? address.config.sites[0] : undefined);
+    // The same single rule the entry-selection translation uses, so the index can never disagree with it about which Site a
+    // declaration means. A multi-Site map with no authored default names none, and refuses instead of choosing index zero.
+    const binding = selectUnoEntryBinding(address.config);
     if (binding === undefined) return refuseIndex("route:selection-invalid");
     facetId = binding.facetId;
     siteId = binding.siteId;

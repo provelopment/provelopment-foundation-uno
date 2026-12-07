@@ -800,11 +800,17 @@ async function analyzeLoad(
   // Two request shapes, each validated by its own exact key set. The presence of `host` is what selects the
   // version-2, host-qualified match (`UNO-WO-090 / R01`, P3); a legacy `{repoRoot, pathname}` request is never
   // reinterpreted, and a Host is only ever compared against the *configured* bindings, so it cannot grant identity.
+  //
+  // A qualified request may also carry the declarations the caller has **already validated** (`manifest`, `selection`),
+  // which is how the serving root's resolved authority reaches this reader: a deployment statement can replace the reserved
+  // origin, and the reader must match the same authority the router did rather than re-reading the file and disagreeing with
+  // it. The declarations are still validated here, by the same matcher that validates a re-read one.
+  const carriesDeclarations = requestKeys.includes("manifest") && requestKeys.includes("selection");
   const qualified =
-    requestKeys.length === 3 &&
     requestKeys.includes("repoRoot") &&
     requestKeys.includes("host") &&
-    requestKeys.includes("pathname");
+    requestKeys.includes("pathname") &&
+    (requestKeys.length === 3 || (requestKeys.length === 5 && carriesDeclarations));
   const legacy =
     requestKeys.length === 2 && requestKeys.includes("repoRoot") && requestKeys.includes("pathname");
   if (!qualified && !legacy) {
@@ -814,20 +820,23 @@ async function analyzeLoad(
   const root = resolveTrustedRoot(request["repoRoot"]);
   if (!root.ok) return refuseLoad("source:root-invalid");
 
-  const manifest = readUnoDeclarationJson(root.root, "manifest", UNO_SOURCE_LIMITS.manifestBytes);
-  if (!manifest.ok) return refuseLoad(declarationRefusal(manifest.code));
-
-  const selection = readUnoDeclarationJson(root.root, "selection", UNO_SOURCE_LIMITS.configBytes);
-  if (!selection.ok) return refuseLoad(declarationRefusal(selection.code));
+  let manifestData: unknown;
+  let selectionData: unknown;
+  if (qualified && carriesDeclarations) {
+    manifestData = request["manifest"];
+    selectionData = request["selection"];
+  } else {
+    const manifest = readUnoDeclarationJson(root.root, "manifest", UNO_SOURCE_LIMITS.manifestBytes);
+    if (!manifest.ok) return refuseLoad(declarationRefusal(manifest.code));
+    const selection = readUnoDeclarationJson(root.root, "selection", UNO_SOURCE_LIMITS.configBytes);
+    if (!selection.ok) return refuseLoad(declarationRefusal(selection.code));
+    manifestData = manifest.data;
+    selectionData = selection.data;
+  }
 
   const matched = qualified
-    ? matchUnoSiteRouteCandidate(
-        request["host"],
-        request["pathname"],
-        manifest.data,
-        selection.data,
-      )
-    : matchUnoCandidateRoute(request["pathname"], manifest.data, selection.data);
+    ? matchUnoSiteRouteCandidate(request["host"], request["pathname"], manifestData, selectionData)
+    : matchUnoCandidateRoute(request["pathname"], manifestData, selectionData);
   if (!matched.accepted) return refuseLoad(matched.reason);
   const candidate = matched.candidate;
 

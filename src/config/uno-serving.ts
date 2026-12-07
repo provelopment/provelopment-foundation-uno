@@ -19,7 +19,7 @@ import { planUnoPublicDiscovery, type UnoPublicDiscoveryEntry } from "../applica
 import { planUnoPublishedPage, type UnoPublishedPageAccepted } from "../application/plan-uno-published-page";
 import { resolveUnoCommittedBase } from "../application/resolve-uno-committed-base";
 import { readUnoDeployEnvironment } from "../adapters/deploy/uno-deploy-environment";
-import { resolveUnoDeployOrigin } from "./uno-deploy-origin";
+import { resolveUnoDeployOrigin, UNO_NEUTRAL_BASE_CANONICAL } from "./uno-deploy-origin";
 import { resolveUnoCommittedLocales } from "../application/resolve-uno-committed-locales";
 import {
   UNO_SOURCE_LIMITS,
@@ -35,6 +35,7 @@ import {
 } from "../core/assets/uno-owned-media";
 import {
   UNO_SITE_ADDRESS_CONFIG_VERSION,
+  selectUnoEntryBinding,
   validateUnoSiteAddressConfig,
   type UnoSiteAddressBinding,
 } from "../core/efs/uno-config";
@@ -159,7 +160,53 @@ function readAuthority(): ServingAuthority {
   if (declaredVersion(selection) === UNO_SITE_ADDRESS_CONFIG_VERSION) {
     const addresses = validateUnoSiteAddressConfig(selection, manifest);
     if (!addresses.accepted) return { mode: "refused", reason: "serving:authority-unavailable" };
-    return { mode: "qualified", root, manifest, selection, bindings: addresses.config.sites };
+    // The deployment statement applies to an address map exactly as it applies to a single base: a **hosted** deployment that
+    // states the origin it is served on replaces the reserved example origin, and nothing else. A binding that names a real
+    // origin is the adopter's own declaration and is never rewritten, so a Facet with an unrelated domain keeps it.
+    const entry = selectUnoEntryBinding(addresses.config);
+    const committedCanonical =
+      entry === undefined ? UNO_NEUTRAL_BASE_CANONICAL : `${entry.origin}${entry.pathPrefix}`;
+    const deployed = resolveUnoDeployOrigin({
+      statement: readUnoDeployEnvironment(),
+      committedCanonical,
+      profile: readUnoDeclarationValue(root, "deployment-profile", UNO_SOURCE_LIMITS.configBytes),
+    });
+    if (deployed.mode === "refused") return { mode: "refused", reason: "serving:deploy-origin-invalid" };
+
+    const bindings =
+      deployed.mode === "declared"
+        ? addresses.config.sites.map((binding) =>
+            binding.origin === UNO_NEUTRAL_BASE_CANONICAL
+              ? Object.freeze({ ...binding, origin: deployed.origin })
+              : binding,
+          )
+        : addresses.config.sites;
+
+    // Fail closed if the statement would make two Sites claim one address: the declared map was valid, and a rewrite must not
+    // turn two distinct owners into one.
+    const claimed = new Set<string>();
+    for (const binding of bindings) {
+      const address = `${binding.origin}${binding.pathPrefix}`;
+      if (claimed.has(address)) return { mode: "refused", reason: "serving:authority-unavailable" };
+      claimed.add(address);
+    }
+    // Downstream publication inputs re-read the declaration, so the statement must be carried **in** it: routing and
+    // publication then agree about which origin each Site answers on, and no second copy of the rule exists. The sites are
+    // re-spelled in their **authored** form — an empty prefix or alias list is omitted, because a validated binding
+    // serialises `pathPrefix: ""` and that is not an accepted *input* spelling of "no prefix".
+    const authoredSites = (list: readonly UnoSiteAddressBinding[]): readonly unknown[] =>
+      list.map((binding) => ({
+        facetId: binding.facetId,
+        siteId: binding.siteId,
+        origin: binding.origin,
+        ...(binding.pathPrefix === "" ? {} : { pathPrefix: binding.pathPrefix }),
+        ...(binding.aliases.length === 0 ? {} : { aliases: [...binding.aliases] }),
+      }));
+    const resolved =
+      deployed.mode === "declared"
+        ? { ...(selection as Record<string, unknown>), sites: authoredSites(bindings) }
+        : selection;
+    return { mode: "qualified", root, manifest, selection: resolved, bindings };
   }
 
   const committed = resolveUnoCommittedBase({ manifest, selection });
@@ -649,7 +696,13 @@ export async function planUnoServingPage(request: unknown, pathnameInput?: unkno
     const matched = matchUnoSiteRouteCandidate(host, pathname, authority.manifest, authority.selection);
     if (!matched.accepted) return { status: "not-served", reason: "serving:publication-refused" };
 
-    const loaded = await loadUnoCandidateSource({ repoRoot: authority.root, host, pathname });
+    const loaded = await loadUnoCandidateSource({
+      repoRoot: authority.root,
+      host,
+      pathname,
+      manifest: authority.manifest,
+      selection: authority.selection,
+    });
     if (!loaded.accepted) return { status: "not-served", reason: "serving:publication-refused" };
     if (!sameQualifiedCandidate(loaded.candidate, matched.candidate)) {
       return { status: "not-served", reason: "serving:publication-refused" };
@@ -977,7 +1030,13 @@ async function collectSiteDecisions(
   const decisions: UnoPublishedPageAccepted[] = [];
   for (const candidate of candidates) {
     const pathname = requestPathOf(binding, candidate.pathname);
-    const loaded = await loadUnoCandidateSource({ repoRoot: authority.root, host, pathname });
+    const loaded = await loadUnoCandidateSource({
+      repoRoot: authority.root,
+      host,
+      pathname,
+      manifest: authority.manifest,
+      selection: authority.selection,
+    });
     if (!loaded.accepted) continue;
     const planned = planUnoPublishedPage({
       manifest: authority.manifest,
@@ -1059,11 +1118,27 @@ export async function planUnoServingDiscovery(hostInput?: unknown): Promise<UnoS
     if (entries.length === 0 || sitemapUrls.length === 0) {
       return { status: "unavailable", reason: "serving:discovery-unavailable" };
     }
+    // One authority may answer for several Sites, and then there is no single Site or default locale to name. When exactly
+    // one Site answers this authority the plan carries the same two fields a legacy declaration's plan carries, so every
+    // surface above it (robots, sitemap, a Page's own metadata) reads one plan shape rather than two.
+    const only = bindings.length === 1 ? bindings[0] : undefined;
+    const first = only === undefined ? undefined : entries[0];
+    let singleSite: { readonly entityId: string; readonly facetId: string; readonly siteId: string } | undefined;
+    if (only !== undefined) {
+      const stored = resolveUnoCommittedLocales({
+        manifest: authority.manifest,
+        selection: authority.selection,
+        site: { facetId: only.facetId, siteId: only.siteId },
+      });
+      if (stored.accepted) singleSite = Object.freeze({ ...stored.site });
+    }
     return {
       status: "planned",
       plan: Object.freeze({
         entries: Object.freeze(entries) as readonly UnoServingDiscoveryEntry[],
         sitemapUrls: Object.freeze(sitemapUrls) as readonly string[],
+        ...(singleSite === undefined ? {} : { site: singleSite }),
+        ...(first === undefined ? {} : { defaultLocale: first.defaultLocale }),
       }),
     };
   }
@@ -1193,9 +1268,82 @@ export interface UnoServingAddress {
  * A version-2 declaration is not enumerated: its addresses are chosen per request from the binding that owns the authority
  * and prefix, so no authority-free list could be mistaken for one.
  */
-export async function listUnoServingAddresses(): Promise<readonly UnoServingAddress[]> {
+export async function listUnoServingAddresses(hostInput?: unknown): Promise<readonly UnoServingAddress[]> {
   const authority = readAuthority();
-  if (authority.mode !== "legacy") return [];
+  if (authority.mode === "refused") return [];
+
+  if (authority.mode === "qualified") {
+    // A version-2 declaration is enumerated **per request authority**: only the Sites bound to the authority asked about
+    // are listed, and each entry carries its own prefix segments so two Sites on one origin can never produce the same
+    // address. Without an authority nothing is claimed, because the declaration alone does not say which host is asked.
+    const host = readHost(hostInput);
+    if (host === null || host.length === 0) return [];
+    const bindings = bindingsForHost(authority, host);
+    if (bindings.length === 0) return [];
+
+    const index = buildUnoSiteRouteIndex(authority.manifest, authority.selection);
+    if (!index.accepted) return [];
+
+    const addresses: UnoServingAddress[] = [];
+    const seen = new Set<string>();
+    // The pairing is the declared one: the locale key, then the segments below it. A prefix is the first of those segments,
+    // so two Sites on one origin never produce the same tuple.
+    const remember = (locale: string, segments: readonly string[]): void => {
+      const key = `${locale}\u0000${segments.join("/")}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      addresses.push(Object.freeze({ locale, segments: Object.freeze([...segments]) }));
+    };
+    const prefixSegments = (binding: UnoSiteAddressBinding): readonly string[] =>
+      binding.pathPrefix === "" ? [] : binding.pathPrefix.replace(/^\//u, "").split("/");
+
+    for (const binding of bindings) {
+      for (const candidate of index.candidates) {
+        if (candidate.facetId !== binding.facetId || candidate.siteId !== binding.siteId) continue;
+        const pathname = requestPathOf(binding, candidate.pathname);
+        const loaded = await loadUnoCandidateSource({
+      repoRoot: authority.root,
+      host,
+      pathname,
+      manifest: authority.manifest,
+      selection: authority.selection,
+    });
+        if (!loaded.accepted) continue;
+        const planned = planUnoPublishedPage({
+          manifest: authority.manifest,
+          selection: authority.selection,
+          site: { facetId: binding.facetId, siteId: binding.siteId },
+          host,
+          pathname,
+          loadedSource: { accepted: true, candidate: loaded.candidate, kind: loaded.kind, text: loaded.text },
+        });
+        if (!planned.accepted) continue;
+        if (!sameQualifiedPage(planned, candidate)) continue;
+        if (planned.document.kind === "json" && planned.document.pageDocument === undefined) continue;
+        const route = planned.identity.routePath === "" ? [] : planned.identity.routePath.split("/");
+        remember(planned.identity.localePathKey, [...prefixSegments(binding), ...route]);
+      }
+      const stored = resolveUnoCommittedLocales({
+        manifest: authority.manifest,
+        selection: authority.selection,
+        site: { facetId: binding.facetId, siteId: binding.siteId },
+      });
+      if (!stored.accepted) continue;
+      for (const key of Object.keys(stored.localePolicy.languagePreferences).sort()) {
+        const alias = await resolveUnoServingAlias(key, host);
+        // A short alias is only a real address when it resolves inside **this** binding's own declared prefix.
+        const own = `${binding.origin}${binding.pathPrefix}/`;
+        if (alias.status === "redirect" && alias.location.startsWith(own)) {
+          remember(key, [...prefixSegments(binding)]);
+        }
+      }
+    }
+    return Object.freeze(addresses.sort((left, right) => {
+      const a = `${left.locale}\u0000${left.segments.join("/")}`;
+      const b = `${right.locale}\u0000${right.segments.join("/")}`;
+      return a < b ? -1 : a > b ? 1 : 0;
+    }));
+  }
 
   const index = buildUnoCandidateRouteIndex(authority.manifest, authority.selection);
   if (!index.accepted) return [];

@@ -329,6 +329,9 @@ describe("the publication gate", () => {
 });
 
 
+/** The authority the committed starter declares: its own binding's origin, without the scheme. */
+const STARTER_HOST = "uno-starter.example";
+
 describe("the committed starter serves its three declared Pages", () => {
   it("serves Home, About and Components with the reserved canonical addresses", async () => {
     const expected = [
@@ -343,7 +346,10 @@ describe("the committed starter serves its three declared Pages", () => {
     ] as const;
 
     for (const entry of expected) {
-      const page = await planUnoServingPage(entry.pathname);
+      // The declaration is an address map, so a request is placed by its authority **and** its path: the starter's declared
+      // origin is the authority this Site answers on, and passing it keeps the assertion about the address rather than about
+      // a missing host.
+      const page = await planUnoServingPage({ host: STARTER_HOST, pathname: entry.pathname });
       expect(page.status, entry.pathname).toBe("served");
       if (page.status !== "served") continue;
       expect(page.page.identity.pageId).toBe(entry.pageId);
@@ -360,7 +366,7 @@ describe("the committed starter serves its three declared Pages", () => {
   });
 
   it("lists exactly the committed address shapes", async () => {
-    const addresses = await listUnoServingAddresses();
+    const addresses = await listUnoServingAddresses(STARTER_HOST);
     expect(addresses.map((address) => [address.locale, address.segments.join("/")])).toEqual([
       ["en", ""],
       ["en-001", ""],
@@ -370,7 +376,7 @@ describe("the committed starter serves its three declared Pages", () => {
   });
 
   it("plans public discovery, robots and sitemap from the same authority", async () => {
-    const discovery = await planUnoServingDiscovery();
+    const discovery = await planUnoServingDiscovery(STARTER_HOST);
     expect(discovery.status).toBe("planned");
     if (discovery.status !== "planned") return;
     expect(discovery.plan.site).toEqual({ entityId: ENTITY_ID, facetId: "foundation", siteId: "main" });
@@ -394,10 +400,10 @@ describe("the committed starter serves its three declared Pages", () => {
       "https://uno-starter.example/en-001/components",
     ]);
 
-    const robots = await renderUnoServingRobots();
+    const robots = await renderUnoServingRobots(STARTER_HOST);
     expect(robots).toContain("Sitemap: https://uno-starter.example/sitemap.xml");
 
-    const sitemap = await renderUnoServingSitemap();
+    const sitemap = await renderUnoServingSitemap(STARTER_HOST);
     expect(sitemap).not.toBeNull();
     expect((sitemap as string).match(/<loc>/gu)?.length).toBe(3);
   });
