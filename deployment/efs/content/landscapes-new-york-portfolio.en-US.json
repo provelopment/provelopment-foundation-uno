@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "title": "Our Work",
+  "visibility": "public",
+  "sections": [
+    {
+      "id": "s0-card-0-heading",
+      "module": "content.heading",
+      "props": {
+        "text": "Courtyard garden revamp — Brooklyn townhouse",
+        "level": 2
+      }
+    },
+    {
+      "id": "s0-card-0-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "2026 — A heavily paved Brooklyn courtyard transformed into a calm, usable outdoor space with improved drainage, raised planting beds and a layout designed for privacy and shade. Learn more (/demo-1-new-york/en-US/courtyard-revamp)"
+      }
+    },
+    {
+      "id": "s0-card-1-heading",
+      "module": "content.heading",
+      "props": {
+        "text": "Residential garden design & build — Westchester family home",
+        "level": 2
+      }
+    },
+    {
+      "id": "s0-card-1-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "2025 — A complete design-and-build project for a large family property, combining new terraces, durable lawn areas and generous planting designed for everyday use and manageable maintenance. Learn more (/demo-1-new-york/en-US/rectory-plot-design-build)"
+      }
+    },
+    {
+      "id": "s0-card-2-heading",
+      "module": "content.heading",
+      "props": {
+        "text": "Country garden restoration — Hudson Valley",
+        "level": 2
+      }
+    },
+    {
+      "id": "s0-card-2-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "2025 — A neglected half-acre garden brought back into shape with restored planting beds, an improved lawn, better light beneath mature trees and a practical long-term maintenance plan. Learn more (/demo-1-new-york/en-US/countryside-restoration)"
+      }
+    },
+    {
+      "id": "s0-card-3-heading",
+      "module": "content.heading",
+      "props": {
+        "text": "Small commercial grounds — neighborhood retail courtyard",
+        "level": 2
+      }
+    },
+    {
+      "id": "s0-card-3-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "2026 — A practical maintenance plan for a shared retail-and-office courtyard, combining durable planting with a clear schedule for keeping the property consistently presentable. Learn more (/demo-1-new-york/en-US/commercial-grounds)"
+      }
+    }
+  ]
+}

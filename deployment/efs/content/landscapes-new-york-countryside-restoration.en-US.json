@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "title": "Country garden restoration — Hudson Valley",
+  "description": "A neglected half-acre garden brought back into shape with restored planting beds, an improved lawn, better light beneath mature trees and a practical long-term maintenance plan.",
+  "visibility": "public",
+  "sections": [
+    {
+      "id": "s0-media",
+      "module": "media.image",
+      "props": {
+        "asset": {
+          "zone": "theme",
+          "path": "landscapes/project-countryside-restoration.png"
+        },
+        "alt": "A curving gravel path beside a flowering garden bed and mown lawn, with a stone house and open countryside in the distance"
+      }
+    },
+    {
+      "id": "s1-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "**Before:** The property had the structure of a beautiful established garden, but several years of limited maintenance had allowed grass, weeds and invasive growth to spread through the beds. The lawn had become thin and mossy in places, borders had lost their definition, and mature trees and overgrown shrubs were reducing the light reaching much of the original planting.\n\n**After:** We focused on restoring what was already there rather than replacing the garden unnecessarily. Overgrowth was cleared, the existing lawn was improved through dethatching, feeding and overseeding, beds were re-edged and mulched, and selective pruning opened up light beneath the mature trees. The result was a garden that felt cared for again without losing the character that had developed over time."
+      }
+    },
+    {
+      "id": "s2-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "- Cleared invasive growth, weeds and unwanted volunteer saplings from the established planting beds.\n- Restored the lawn through dethatching, feeding, overseeding and a more appropriate mowing routine.\n- Reworked the main beds with planting selected for the filtered light and root competition beneath mature trees.\n- Pruned shrubs and lower tree growth to improve light, visibility and the overall structure of the garden.\n- Added the major seasonal pruning and cleanup work to a simple maintenance plan so the property would remain manageable.",
+        "heading": "What we did"
+      }
+    },
+    {
+      "id": "s3-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "The garden regained its shape without losing the mature quality that made the property special. Existing plants and features were retained wherever they still worked, the lawn recovered without unnecessary replacement, and the beds once again had enough light and definition for the planting to perform well. The finished garden feels restored rather than newly installed.",
+        "heading": "The result"
+      }
+    },
+    {
+      "id": "s4-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "> \"What we liked most was that they didn't try to replace everything. The garden still feels established, just cared for again. Even the lawn came back far better than we expected.\"",
+        "heading": "Example customer feedback"
+      }
+    },
+    {
+      "id": "s5-heading",
+      "module": "content.heading",
+      "props": {
+        "text": "Tags",
+        "level": 2
+      }
+    },
+    {
+      "id": "s5-list-0",
+      "module": "content.prose",
+      "props": {
+        "variant": "list",
+        "items": [
+          {
+            "label": "Garden maintenance"
+          },
+          {
+            "label": "Landscaping"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s6-actions",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "Back to our work",
+            "routeTarget": "portfolio"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1392,6 +1392,395 @@
                   ]
                 }
               ]
+            },
+            {
+              "id": "new-york",
+              "locales": {
+                "supportedLocales": [
+                  "en-US"
+                ],
+                "defaultLocale": "en-US"
+              },
+              "pages": [
+                {
+                  "id": "home",
+                  "route": [
+                    "home"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-US",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/landscapes-new-york-home.en-US.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "about",
+                  "route": [
+                    "about"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-US",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/landscapes-new-york-about.en-US.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "commercial-grounds",
+                  "route": [
+                    "commercial-grounds"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-US",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-new-york-commercial-grounds.en-US.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "connect",
+                  "route": [
+                    "connect"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-US",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/landscapes-new-york-connect.en-US.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "contact",
+                  "route": [
+                    "contact"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-US",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/landscapes-new-york-contact.en-US.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "cookies",
+                  "route": [
+                    "cookies"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-US",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/landscapes-new-york-cookies.en-US.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "countryside-restoration",
+                  "route": [
+                    "countryside-restoration"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-US",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-new-york-countryside-restoration.en-US.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "courtyard-revamp",
+                  "route": [
+                    "courtyard-revamp"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-US",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-new-york-courtyard-revamp.en-US.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "faqs",
+                  "route": [
+                    "faqs"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-US",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/landscapes-new-york-faqs.en-US.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "garden-maintenance",
+                  "route": [
+                    "garden-maintenance"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-US",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-new-york-garden-maintenance.en-US.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "landscaping-design",
+                  "route": [
+                    "landscaping-design"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-US",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-new-york-landscaping-design.en-US.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "legal",
+                  "route": [
+                    "legal"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-US",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-new-york-legal.en-US.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "offerings",
+                  "route": [
+                    "offerings"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-US",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-new-york-offerings.en-US.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "planting-and-care",
+                  "route": [
+                    "planting-and-care"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-US",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-new-york-planting-and-care.en-US.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "portfolio",
+                  "route": [
+                    "portfolio"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-US",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-new-york-portfolio.en-US.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "privacy",
+                  "route": [
+                    "privacy"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-US",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/landscapes-new-york-privacy.en-US.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "rectory-plot-design-build",
+                  "route": [
+                    "rectory-plot-design-build"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-US",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-new-york-rectory-plot-design-build.en-US.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "seasonal-commercial",
+                  "route": [
+                    "seasonal-commercial"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-US",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-new-york-seasonal-commercial.en-US.json"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "service-area",
+                  "route": [
+                    "service-area"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-US",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/landscapes-new-york-service-area.en-US.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "terms",
+                  "route": [
+                    "terms"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-US",
+                      "sources": [
+                        {
+                          "kind": "markdown",
+                          "path": "deployment/efs/content/landscapes-new-york-terms.en-US.md"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "testimonials",
+                  "route": [
+                    "testimonials"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-US",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-new-york-testimonials.en-US.json"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
             }
           ]
         },
