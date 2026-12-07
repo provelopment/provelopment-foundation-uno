@@ -218,18 +218,32 @@ function analyzeIndex(manifest: unknown, selection: unknown): UnoRouteIndexResul
     );
   }
 
+  // A version-1 selection names its one Site directly; a version-2 address map names every Site and may declare an entry
+  // target. Both are read by their own validator, and the index takes the Site the declaration itself points at — never an
+  // index-zero guess, so a multi-Site map without a default refuses rather than letting declaration order decide.
+  let facetId: string;
+  let siteId: string;
   const selected = validateUnoSiteSelection(selection, manifest);
-  if (!selected.accepted) {
-    return refuseIndex(
-      selected.reason === "config:unreadable" ? "route:unreadable" : "route:selection-invalid",
-    );
+  if (selected.accepted) {
+    facetId = selected.config.selectedSite.facetId;
+    siteId = selected.config.selectedSite.siteId;
+  } else {
+    const address = validateUnoSiteAddressConfig(selection, manifest);
+    if (!address.accepted) {
+      return refuseIndex(address.reason === "config:unreadable" ? "route:unreadable" : "route:selection-invalid");
+    }
+    const binding =
+      address.config.defaultSite ??
+      address.config.selectedSite ??
+      (address.config.sites.length === 1 ? address.config.sites[0] : undefined);
+    if (binding === undefined) return refuseIndex("route:selection-invalid");
+    facetId = binding.facetId;
+    siteId = binding.siteId;
   }
 
   const entity = validated.graph.entities[0];
   if (entity === undefined) return refuseIndex("route:manifest-invalid");
 
-  const facetId = selected.config.selectedSite.facetId;
-  const siteId = selected.config.selectedSite.siteId;
   const facet = entity.facets.find((candidate) => candidate.id === facetId);
   if (facet === undefined) return refuseIndex("route:selection-invalid");
   const site = facet.sites.find((candidate) => candidate.id === siteId);
