@@ -221,7 +221,7 @@ async function fetchText(url) {
  */
 function request(url, { method = "GET" } = {}) {
   const target = new URL(url);
-  return new Promise((done, fail) => {
+  return new Promise((done) => {
     const outgoing = httpRequest(
       {
         host: HOST,
