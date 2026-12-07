@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "title": "Our Work",
+  "visibility": "public",
+  "sections": [
+    {
+      "id": "s0-card-0-heading",
+      "module": "content.heading",
+      "props": {
+        "text": "Courtyard garden revamp — Ashcombe town",
+        "level": 2
+      }
+    },
+    {
+      "id": "s0-card-0-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "2026 — A heavily paved town courtyard transformed into a calm, usable garden with improved drainage, a new patio, raised beds and planting suited to the sheltered setting. Learn more (/demo-1-los-angeles/en-US/courtyard-revamp)"
+      }
+    },
+    {
+      "id": "s0-card-1-heading",
+      "module": "content.heading",
+      "props": {
+        "text": "Residential garden design & build — the old rectory plot",
+        "level": 2
+      }
+    },
+    {
+      "id": "s0-card-1-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "2025 — A complete design-and-build project for a large family garden, combining new terraces, durable lawn areas and generous planting designed for everyday use and manageable maintenance. Learn more (/demo-1-los-angeles/en-US/rectory-plot-design-build)"
+      }
+    },
+    {
+      "id": "s0-card-2-heading",
+      "module": "content.heading",
+      "props": {
+        "text": "Countryside garden restoration — Mellford Green",
+        "level": 2
+      }
+    },
+    {
+      "id": "s0-card-2-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "2025 — A neglected half-acre garden restored with renewed borders, improved lawn care, better light beneath mature trees and a practical long-term maintenance plan. Learn more (/demo-1-los-angeles/en-US/countryside-restoration)"
+      }
+    },
+    {
+      "id": "s0-card-3-heading",
+      "module": "content.heading",
+      "props": {
+        "text": "Small commercial grounds — Ashcombe high street",
+        "level": 2
+      }
+    },
+    {
+      "id": "s0-card-3-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "2026 — A practical monthly grounds-maintenance plan for a shared shop-and-office courtyard, combining low-maintenance planting with a clear seasonal schedule. Learn more (/demo-1-los-angeles/en-US/commercial-grounds)"
+      }
+    }
+  ]
+}

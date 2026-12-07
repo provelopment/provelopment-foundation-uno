@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "title": "Small commercial grounds — Ashcombe high street",
+  "description": "A practical monthly grounds-maintenance plan for a shared shop-and-office courtyard, combining low-maintenance planting with a clear seasonal schedule.",
+  "visibility": "public",
+  "sections": [
+    {
+      "id": "s0-media",
+      "module": "media.image",
+      "props": {
+        "asset": {
+          "zone": "theme",
+          "path": "landscapes/project-commercial-grounds.png"
+        },
+        "alt": "A red-brick courtyard with a mown lawn, timber planters filled with shrubs, climbing plants on the walls and wooden benches"
+      }
+    },
+    {
+      "id": "s1-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "**Before:** The shared courtyard behind a row of high-street units had gradually become nobody's responsibility. The planters were filled with tired seasonal planting, weeds were appearing between the paving joints, and the small lawn was being cut only when someone happened to remember. The tenants used the same space, but there was no clear plan for looking after it.\n\n**After:** We introduced a simple maintenance plan designed around a shared commercial courtyard. The planters were replanted with permanent structure and seasonal colour, the paved areas and boundaries were added to a regular weeding schedule, and the lawn began receiving consistent care. The aim was not to create a high-maintenance showcase garden, but a pleasant, dependable space that would stay presentable throughout the year."
+      }
+    },
+    {
+      "id": "s2-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "- Replanted the existing planters with shrubs and perennials for year-round structure, supplemented by two seasonal colour changes each year.\n- Introduced a monthly maintenance visit covering weeding, lawn cutting, edging and general tidying.\n- Scheduled more thorough spring and autumn visits for seasonal work and heavier maintenance.\n- Created a simple one-page maintenance plan so every tenant could see what was included, when the work would be carried out and how the shared cost was organised.",
+        "heading": "What we did"
+      }
+    },
+    {
+      "id": "s3-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "The courtyard changed from an overlooked space behind the shops into somewhere tenants and visitors could comfortably use. Just as importantly, responsibility for the grounds became clear: everyone knew what work was included, when it would happen and what it would cost. The result was a shared outdoor space that remained presentable without requiring any one tenant to manage it.",
+        "heading": "The result"
+      }
+    },
+    {
+      "id": "s4-heading",
+      "module": "content.heading",
+      "props": {
+        "text": "Tags",
+        "level": 2
+      }
+    },
+    {
+      "id": "s4-list-0",
+      "module": "content.prose",
+      "props": {
+        "variant": "list",
+        "items": [
+          {
+            "label": "Commercial"
+          },
+          {
+            "label": "Seasonal"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s5-actions",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "Back to our work",
+            "routeTarget": "portfolio"
+          }
+        ]
+      }
+    }
+  ]
+}

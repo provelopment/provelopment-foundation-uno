@@ -33,6 +33,12 @@
       "pathPrefix": "/demo-1-london/"
     },
     {
+      "facetId": "landscapes",
+      "siteId": "los-angeles",
+      "origin": "https://uno-starter.example",
+      "pathPrefix": "/demo-1-los-angeles/"
+    },
+    {
       "facetId": "cleaning",
       "siteId": "ww",
       "origin": "https://uno-starter.example",

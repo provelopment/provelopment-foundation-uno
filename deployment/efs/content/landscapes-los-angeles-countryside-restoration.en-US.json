@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "title": "Countryside garden restoration — Mellford Green",
+  "description": "A neglected half-acre garden restored with renewed borders, improved lawn care, better light beneath mature trees and a practical long-term maintenance plan.",
+  "visibility": "public",
+  "sections": [
+    {
+      "id": "s0-media",
+      "module": "media.image",
+      "props": {
+        "asset": {
+          "zone": "theme",
+          "path": "landscapes/project-countryside-restoration.png"
+        },
+        "alt": "A curving gravel path beside a flowering border and mown lawn, with a stone house and a village church spire visible across the fields"
+      }
+    },
+    {
+      "id": "s1-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "**Before:** The garden still had plenty of character, but several years of limited maintenance had allowed grass, brambles and self-seeded growth to take over much of the planting. The lawn had become thin and mossy, the borders had lost their shape, and mature trees and hedges were reducing the light reaching the original planting.\n\n**After:** We restored the garden without trying to make it look newly built. Brambles and invasive growth were cleared back, the lawn was improved through scarifying, feeding and over-seeding, the borders were re-edged and mulched, and selective pruning opened the garden up again. The aim was to recover the structure that was already there and make the whole space manageable for the long term."
+      }
+    },
+    {
+      "id": "s2-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "- Cleared brambles, nettles and unwanted self-seeded sycamore from the established beds.\n- Restored the lawn through scarifying, feeding, over-seeding and a more suitable mowing routine.\n- Reworked the main border with planting selected for the conditions beneath the mature trees.\n- Pruned shrubs, trees and hedges to improve light and restore the garden's original structure.\n- Put the main seasonal pruning and maintenance onto a simple ongoing plan so the garden would remain open and manageable.",
+        "heading": "What we did"
+      }
+    },
+    {
+      "id": "s3-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "The garden regained its shape without losing the maturity that made it appealing in the first place. Existing features were retained wherever possible, the lawn recovered without unnecessary replacement, and the borders once again had enough definition and light for the planting to work properly. The result felt restored rather than rebuilt.",
+        "heading": "The result"
+      }
+    },
+    {
+      "id": "s4-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "> \"The garden looks as though it's been cared for for years rather than rescued all at once. After the first proper cut, the lawn finally looked like a lawn again.\"",
+        "heading": "Example customer feedback"
+      }
+    },
+    {
+      "id": "s5-heading",
+      "module": "content.heading",
+      "props": {
+        "text": "Tags",
+        "level": 2
+      }
+    },
+    {
+      "id": "s5-list-0",
+      "module": "content.prose",
+      "props": {
+        "variant": "list",
+        "items": [
+          {
+            "label": "Garden maintenance"
+          },
+          {
+            "label": "Landscaping"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s6-actions",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "Back to our work",
+            "routeTarget": "portfolio"
+          }
+        ]
+      }
+    }
+  ]
+}
