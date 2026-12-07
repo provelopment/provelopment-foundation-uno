@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "title": "Courtyard garden revamp — downtown townhouse",
+  "description": "A heavily paved townhouse courtyard transformed into a calm, usable outdoor space with improved drainage, raised planting beds and a layout designed for privacy and shade.",
+  "visibility": "public",
+  "sections": [
+    {
+      "id": "s0-media",
+      "module": "media.image",
+      "props": {
+        "asset": {
+          "zone": "theme",
+          "path": "landscapes/project-courtyard-revamp.png"
+        },
+        "alt": "A walled courtyard garden at dusk with raised brick beds planted with lavender and ferns, a paved patio, wooden armchairs and string lights overhead"
+      }
+    },
+    {
+      "id": "s1-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "**Before:** The compact courtyard behind the townhouse was almost entirely paved, drained poorly and offered little reason to spend time outside. A struggling climber provided most of the greenery, while the surrounding walls made the space feel enclosed without adding much privacy or interest.\n\n**After:** We redesigned the courtyard as a practical outdoor living space. The levels and drainage were corrected, new paving was installed on a properly prepared base, and raised planting beds introduced height, softness and screening. The planting was selected for the sheltered, partly shaded conditions and for Toronto's seasonal temperature changes, using a mix of foliage plants, climbers and durable structural planting."
+      }
+    },
+    {
+      "id": "s2-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "- Re-graded the courtyard and improved the drainage before installing any new surfaces.\n- Laid new paving on a properly prepared base with suitable falls and consideration for seasonal freeze-thaw movement.\n- Built two raised planting beds to introduce greenery, height and additional privacy.\n- Developed a planting scheme for the partly shaded conditions, using ferns, grasses, climbers and a small ornamental tree as a focal point.\n- Chose planting with suitable cold hardiness for the site rather than relying only on summer appearance.\n- Installed a simple outdoor tap and hose connection while the paving was lifted, avoiding unnecessary disruption later.\n- Created a more discreet area for bins and storage so practical items remained accessible without dominating the view.",
+        "heading": "What we did"
+      }
+    },
+    {
+      "id": "s3-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "The courtyard became a usable extension of the home rather than an overlooked paved area. Better drainage made the space more practical after heavy rain and during seasonal weather changes, while the raised planting softened the surrounding walls and added privacy and depth. The finished layout still leaves enough open space for seating and subtle evening lighting without making the courtyard feel crowded.",
+        "heading": "The result"
+      }
+    },
+    {
+      "id": "s4-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "> \"We barely used the courtyard before because it felt hard, cramped and neglected. Now it feels like another part of the house. The planting gives us privacy without closing the space in, and it still looks considered even outside the main growing season.\"",
+        "heading": "Example customer feedback"
+      }
+    },
+    {
+      "id": "s5-heading",
+      "module": "content.heading",
+      "props": {
+        "text": "Tags",
+        "level": 2
+      }
+    },
+    {
+      "id": "s5-list-0",
+      "module": "content.prose",
+      "props": {
+        "variant": "list",
+        "items": [
+          {
+            "label": "Landscaping"
+          },
+          {
+            "label": "Planting"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s6-actions",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "Back to our work",
+            "routeTarget": "portfolio"
+          }
+        ]
+      }
+    }
+  ]
+}

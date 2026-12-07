@@ -1,0 +1,148 @@
+{
+  "version": 1,
+  "title": "Planting & Plant Care",
+  "description": "Planting plans, garden beds, containers, trees and shrubs chosen for the conditions on your property, with practical care to help them establish and thrive.",
+  "visibility": "public",
+  "sections": [
+    {
+      "id": "s0-hero",
+      "module": "content.hero",
+      "props": {
+        "lede": "Thoughtful planting for garden beds, containers, trees and shrubs — selected for your soil, light, drainage and Toronto's changing seasons.",
+        "support": "From CA$220 for planting plans"
+      }
+    },
+    {
+      "id": "s1-media",
+      "module": "media.image",
+      "props": {
+        "asset": {
+          "zone": "theme",
+          "path": "landscapes/offerings-planting-care.png"
+        },
+        "alt": "A densely planted garden bed with purple alliums, salvia and pale flowering perennials beside a mulched path and low stone wall"
+      }
+    },
+    {
+      "id": "s2-heading",
+      "module": "content.heading",
+      "props": {
+        "text": "What's included",
+        "level": 2
+      }
+    },
+    {
+      "id": "s2-list-0",
+      "module": "content.prose",
+      "props": {
+        "variant": "list",
+        "items": [
+          {
+            "label": "Planting plans suited to your soil, light and growing conditions"
+          },
+          {
+            "label": "Garden bed and border planting"
+          },
+          {
+            "label": "Container and planter planting"
+          },
+          {
+            "label": "Tree and shrub planting"
+          },
+          {
+            "label": "Pruning, feeding and deadheading schedules"
+          },
+          {
+            "label": "Seasonal colour and year-round interest planning"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "**Good planting starts with the conditions already on your property.** Soil, sunlight, drainage, exposure and competition from established trees all affect what will grow well. In Toronto, plants also need to suit a climate with warm summers, cold winters and a relatively short main growing season. We plan around those realities rather than choosing plants for appearance alone."
+      }
+    },
+    {
+      "id": "s4-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "- **Planting plans** — a practical scheme showing suitable plants, quantities and positions, with the option for us to supply and install them for you.\n- **Trees and shrubs** — structural planting selected to provide shape, screening, shade or long-term interest where appropriate.\n- **Garden beds and borders** — new or refreshed planting designed around the character of the property and the conditions in each area.\n- **Containers and planters** — planting for entrances, patios, courtyards and other spaces where pots can add colour and structure.\n- **Seasonal care** — pruning, feeding, deadheading and other timely maintenance to help established planting remain healthy and perform well.",
+        "heading": "What we offer"
+      }
+    },
+    {
+      "id": "s5-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "Growing conditions can change considerably from one property to another. A sheltered downtown courtyard, a shaded garden beneath mature trees and an open suburban property may all require very different planting.\n\nWe consider practical factors such as **sun and shade, soil, drainage, winter exposure, cold hardiness and competition from established roots** before recommending plants. In areas close to roads or walkways, exposure to winter salt may also affect what is sensible to plant.\n\nWe also consider how much watering, pruning and seasonal maintenance you realistically want to do. The aim is not simply to create a garden that looks good when it is first planted, but one with a realistic chance of establishing well and continuing to make sense through Toronto's seasons.\n\n**Request a free quote → (/demo-1-toronto/en-CA/contact)** — tell us about the area you'd like planted and we'll arrange the appropriate next step.",
+        "heading": "Choosing plants for Toronto conditions"
+      }
+    },
+    {
+      "id": "s6-heading",
+      "module": "content.heading",
+      "props": {
+        "text": "Frequently asked questions",
+        "level": 2
+      }
+    },
+    {
+      "id": "s6-faq-0",
+      "module": "interaction.accordion",
+      "props": {
+        "items": [
+          {
+            "sectionId": "s6-faq-0-0",
+            "label": "I'm not sure what will grow in my garden. Can you advise?"
+          },
+          {
+            "sectionId": "s6-faq-0-1",
+            "label": "Can you work with the plants I already have?"
+          },
+          {
+            "sectionId": "s6-faq-0-2",
+            "label": "Do you provide ongoing care after planting?"
+          }
+        ]
+      },
+      "children": [
+        {
+          "id": "s6-faq-0-0",
+          "module": "content.prose",
+          "props": {
+            "text": "Yes. That's one of the main purposes of a planting plan. We consider the soil, light, drainage, winter exposure and the amount of ongoing maintenance you want before recommending plants suited to the space."
+          }
+        },
+        {
+          "id": "s6-faq-0-1",
+          "module": "content.prose",
+          "props": {
+            "text": "Yes. We do not assume an established garden needs to be cleared and replanted. Healthy, well-positioned plants can often be retained and incorporated into a new planting plan, with problem areas improved around them."
+          }
+        },
+        {
+          "id": "s6-faq-0-2",
+          "module": "content.prose",
+          "props": {
+            "text": "Yes. Planting can be combined with a maintenance plan so that pruning, feeding, deadheading, fall preparation and other seasonal work are carried out at appropriate times as the garden develops."
+          }
+        }
+      ]
+    },
+    {
+      "id": "s7-actions",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "Back to services",
+            "routeTarget": "offerings"
+          }
+        ]
+      }
+    }
+  ]
+}

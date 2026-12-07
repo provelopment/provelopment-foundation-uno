@@ -51,6 +51,12 @@
       "pathPrefix": "/demo-1-sydney/"
     },
     {
+      "facetId": "landscapes",
+      "siteId": "toronto",
+      "origin": "https://uno-starter.example",
+      "pathPrefix": "/demo-1-toronto/"
+    },
+    {
       "facetId": "cleaning",
       "siteId": "ww",
       "origin": "https://uno-starter.example",

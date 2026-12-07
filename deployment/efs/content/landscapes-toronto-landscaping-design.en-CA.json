@@ -1,0 +1,213 @@
+{
+  "version": 1,
+  "title": "Landscaping & Design",
+  "description": "Patios, paths, lawns, planting and complete garden improvements designed for Toronto conditions — with careful attention to drainage, levels, freeze-thaw cycles and how the space will actually be used.",
+  "visibility": "public",
+  "sections": [
+    {
+      "id": "s0-hero",
+      "module": "content.hero",
+      "props": {
+        "lede": "From a new patio or garden path to a complete redesign, we plan outdoor spaces around drainage, levels, winter conditions, existing features and the way you actually want to use the garden.",
+        "support": "Quote after an initial site visit"
+      }
+    },
+    {
+      "id": "s1-media",
+      "module": "media.image",
+      "props": {
+        "asset": {
+          "zone": "theme",
+          "path": "landscapes/offerings-landscaping-design.png"
+        },
+        "alt": "A stone-paved patio with curved steps leading to a lawn, beside a large planter and two wooden chairs"
+      }
+    },
+    {
+      "id": "s2-heading",
+      "module": "content.heading",
+      "props": {
+        "text": "What's included",
+        "level": 2
+      }
+    },
+    {
+      "id": "s2-list-0",
+      "module": "content.prose",
+      "props": {
+        "variant": "list",
+        "items": [
+          {
+            "label": "Initial site visit and project discussion"
+          },
+          {
+            "label": "Patios, paths, steps and retaining features"
+          },
+          {
+            "label": "New lawns and lawn reshaping"
+          },
+          {
+            "label": "Garden beds and raised planting areas"
+          },
+          {
+            "label": "Planting plans suited to the site"
+          },
+          {
+            "label": "Levels, drainage, access, materials and waste planning"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "A successful Toronto garden needs more than attractive paving and plants. It has to cope with **heavy rain, snowmelt, freezing temperatures and repeated freeze-thaw cycles**, while still being comfortable and practical during the growing season.\n\nThat means we start with the site itself: where water moves, how the levels work, what is already worth keeping, where sun and shade fall, and how people need to move through and use the space. The visible finishes come after those decisions, not before them."
+      }
+    },
+    {
+      "id": "s4-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "1. **Site visit** — review the space, take key measurements and discuss how you want to use the garden.\n2. **Design and quote** — define the layout, scope, principal materials, planting direction and any existing elements that should remain.\n3. **Ground preparation** — deal with drainage, levels, excavation and suitable bases before installing finished surfaces.\n4. **Construction** — complete retaining work, steps, paving, paths, lawn areas and planting in a sensible sequence.\n5. **Handover** — leave the site tidy and provide practical guidance for establishing new lawn, planting and other garden elements.",
+        "heading": "How a landscaping project works"
+      }
+    },
+    {
+      "id": "s5-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "A garden can perform well during summer and still reveal serious problems when snow melts or prolonged rain arrives. Low spots, poorly graded paving and compacted ground can leave water collecting beside paths, patios, lawns or buildings.\n\nFor that reason, drainage and levels are considered before new paving or planting goes in. The aim is to move water sensibly through the site without simply shifting the problem from one part of the garden to another.\n\nPlanting areas matter too. A bed that remains saturated after thaw or heavy rain may need a different solution from one that dries quickly in midsummer.",
+        "heading": "Drainage and snowmelt come first"
+      }
+    },
+    {
+      "id": "s6-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "Patios, paths and steps in Toronto have to deal with repeated freezing and thawing. Good-looking surface material cannot compensate for an inadequate base underneath it.\n\nPreparation therefore matters: excavation depth, compacted base material, drainage, edge restraint and finished falls all need to suit the particular feature and site conditions. Taking shortcuts below the surface can lead to movement, settlement or water problems later.\n\nMaterial choice should also reflect how the area will be used, how exposed it is and how it will be maintained through winter.",
+        "heading": "Build for freeze-thaw conditions"
+      }
+    },
+    {
+      "id": "s7-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "Planting should work with the garden rather than against it. We consider sunlight, soil, drainage, exposure, available root space and mature plant size, along with whether the selected plants are suitable for local winter conditions.\n\nConditions can also vary sharply within a single property. An exposed front garden may behave very differently from a sheltered backyard, while planting beneath mature trees may have to cope with both shade and strong root competition.\n\nWhere healthy existing trees and shrubs are already doing well, we would normally look for ways to retain them and build the new design around them rather than replacing them without a practical reason.",
+        "heading": "Planting for Toronto conditions"
+      }
+    },
+    {
+      "id": "s8-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "A landscaping project does not have to mean removing everything and starting again. Existing trees, shrubs, walls, paths or other features can often remain if they are sound and still work with the new layout.\n\nSometimes the most useful improvement is much smaller: correcting one drainage problem, rebuilding an uncomfortable patio, simplifying a difficult lawn edge or redesigning a planting bed that has never performed well.\n\nLarger projects can also be phased so that the technically important work is completed first and other areas are improved later as budget and priorities allow.",
+        "heading": "Not every garden needs a complete rebuild"
+      }
+    },
+    {
+      "id": "s9-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "A single patio, path, entrance area, front garden, lawn or troublesome planting bed can be a worthwhile project in its own right. We would rather define the work that genuinely improves the space than turn every enquiry into a complete garden reconstruction.\n\n**Request a free quote → (/demo-1-toronto/en-CA/contact)** — tell us which part of the garden you want to improve, what is not working now and, if useful, include a few photographs of the site.",
+        "heading": "Small projects are welcome too"
+      }
+    },
+    {
+      "id": "s10-heading",
+      "module": "content.heading",
+      "props": {
+        "text": "Frequently asked questions",
+        "level": 2
+      }
+    },
+    {
+      "id": "s10-faq-0",
+      "module": "interaction.accordion",
+      "props": {
+        "items": [
+          {
+            "sectionId": "s10-faq-0-0",
+            "label": "Do you provide both design and construction?"
+          },
+          {
+            "sectionId": "s10-faq-0-1",
+            "label": "Why is freeze-thaw important for patios and paths?"
+          },
+          {
+            "sectionId": "s10-faq-0-2",
+            "label": "Do I need to redesign the entire garden?"
+          },
+          {
+            "sectionId": "s10-faq-0-3",
+            "label": "Can existing trees, shrubs or hard landscaping stay?"
+          },
+          {
+            "sectionId": "s10-faq-0-4",
+            "label": "Do you take winter conditions into account when choosing plants?"
+          },
+          {
+            "sectionId": "s10-faq-0-5",
+            "label": "Can a larger project be completed in stages?"
+          }
+        ]
+      },
+      "children": [
+        {
+          "id": "s10-faq-0-0",
+          "module": "content.prose",
+          "props": {
+            "text": "Yes. A project can cover the layout, materials, levels, drainage and planting plan as well as the agreed construction work, so practical site conditions are considered from the beginning."
+          }
+        },
+        {
+          "id": "s10-faq-0-1",
+          "module": "content.prose",
+          "props": {
+            "text": "Water in the ground can freeze and expand, then thaw again repeatedly. Proper excavation, base preparation, drainage and material installation help reduce the risk of movement and settlement."
+          }
+        },
+        {
+          "id": "s10-faq-0-2",
+          "module": "content.prose",
+          "props": {
+            "text": "No. Many projects focus on one problem area such as a patio, path, lawn, planting bed or drainage issue. Larger gardens can also be improved in phases."
+          }
+        },
+        {
+          "id": "s10-faq-0-3",
+          "module": "content.prose",
+          "props": {
+            "text": "Yes. If existing features are healthy, structurally sound and useful within the new layout, retaining them is often more sensible than replacing them."
+          }
+        },
+        {
+          "id": "s10-faq-0-4",
+          "module": "content.prose",
+          "props": {
+            "text": "Yes. Plant selection should consider winter hardiness as well as light, soil, drainage, exposure, available space and the amount of maintenance the planting will realistically receive."
+          }
+        },
+        {
+          "id": "s10-faq-0-5",
+          "module": "content.prose",
+          "props": {
+            "text": "Yes. Drainage, levels, access and other work that would be difficult to change later can be completed first, with planting or secondary areas added in later stages."
+          }
+        }
+      ]
+    },
+    {
+      "id": "s11-actions",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "Back to services",
+            "routeTarget": "offerings"
+          }
+        ]
+      }
+    }
+  ]
+}

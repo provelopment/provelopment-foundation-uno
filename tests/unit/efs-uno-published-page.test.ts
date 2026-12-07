@@ -415,7 +415,8 @@ describe("the committed starter serves its three declared Pages", () => {
     // asserted where it belongs, Page by Page, rather than being hidden in a count.
     for (const address of served) expect(shapes.map((shape) => shape.join("\u0000"))).toContain(address);
     expect(served.length).toBeGreaterThan(0);
-  });
+    // The cross-check plans every published Page of every Site, so its budget follows the deployment's size.
+  }, 60_000);
 
   it("plans public discovery, robots and sitemap from the same authority", async () => {
     const discovery = await planUnoServingDiscovery(STARTER_HOST);
