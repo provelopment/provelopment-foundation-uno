@@ -1,203 +1,161 @@
-# Execution report — sidebar refinement and the Owner's emblem (`S1` … `S4`)
+# Execution report — the emblem record and its candidate-bound evidence
 
-Owner approval 2026-12-06: the collapsed sidebar shows graphical destination icons only, the expanded sidebar shows icons **and** labels, the sidebar
-extends the whole Page, and the supplied `UNO_v1_25pct_fade.svg` replaces the logo and favicon. Preserve all previously accepted functionality. No
-production publication, release, tag, provider activation or unrelated change.
+Owner request of 2026-12-06: reconcile the mark provenance to one authoritative account, retain fresh
+candidate-bound branding evidence for the three installed paths, complete applicable qualification — including
+hosted Baseline and Bootstrap on both supported hosts — push the verified candidate and replace this report. The
+sidebar and artwork implementation accepted at `bafd68c` was not to change: no sidebar, SVG or unrelated
+implementation work was done, and there is no main publication, release, tag or provider activation.
 
 ## Candidate
 
-Technical branch `work/uno-assurance`, **candidate `bafd68c`** (`bafd68ce626a4877d1d9c16ec9f9036254357a7a`). Its parent `cd3c74f`
-(`cd3c74f8ff1a42bd497c62e566f1c65303bdb99c`) carries the whole change; `bafd68c` adds one line to the architecture gate's pinned core-file list, which is
-the gate that names the authored core kernel exactly. The accepted, published baseline is `8ba5182`
-(`8ba5182435fd5035977d34456c392a767cbb9c74`); canonical documentation is `a6d7028`
-(`a6d7028a5f90e09b1557f2371a62f50908ae3633`).
+Technical branch `work/uno-assurance`, candidate **`1ca4246`**
+(`1ca424696ed576eb535747ff6c9316487ef3dc68`), one commit whose parent is the accepted `bafd68c`
+(`bafd68ce626a4877d1d9c16ec9f9036254357a7a`), itself a child of the accepted production baseline `8ba5182`
+(`8ba5182435fd5035977d34456c392a767cbb9c74`).
 
-| Revision | What it is |
+Canonical documentation **`b458bf0`** (`b458bf0c5c8546adff3dcbbc67aceaac2fed5aae`), fetched from
+`origin/docs/mca-ia` during this operation. At the preceding read-only review that revision was not present in the
+local object store and no substitute was accepted. That lineage is documentation-only, so its tree necessarily
+lacks the accepted technical work: reconciliation was per path, never a merge, reset or checkout of the tree.
+
+## Stage 1 — the provenance record
+
+`docs/provenance/uno-mark-provenance.md` carried two full accounts. The first named the Owner-supplied
+`UNO_v1_25pct_fade.svg`; the second began again at `## 2. Provenance — derived from the official emblem` and still
+described the superseded green derivative as approved, with its own two-path replacement procedure. A maintainer
+following that section, or its step 5, would have restored `#1f6f6b` and called the result approved.
+
+The file is now one account:
+
+| Section | What it now states |
 | --- | --- |
-| `8ba5182` | Accepted baseline: the published responsive UX campaign, production READY. |
-| `cd3c74f` | **`S1`–`S3`**: drawn destinations, the continuous rail surface, and the Owner's emblem installed byte for byte. |
-| `bafd68c` | **This qualified candidate.** The new pure contract is declared in the architecture gate's core file set. |
+| §1 What is installed | The three paths exactly, each one's surface role, 8,189 bytes at all three, SHA-256 `968da2e5…6a4d`, the 2048-square transparent canvas, `opacity="0.75"` |
+| §2 Provenance | The supplied file installed byte for byte: the original `#C5161D` network, the true-black `#000000` numeral, the supplied title and opacity |
+| §3 Colour references | The four colour and opacity facts with their basis |
+| §4 Safety properties | No script, handler, `foreignObject`, image, remote reference, payload, font or filter URL, and the validators that assert it |
+| §5 Parity and replacement procedure | One procedure over all three paths, naming the four files whose pins move together |
+| §6 Superseded artwork — history only | One table, every row **withdrawn**: the source `emblem.svg` (7,938 bytes), the green derivative (8,247 bytes, `bd804ce6…`), the interim charcoal numeral (8,250 bytes, `de749e41…`) and the concept mark (128-unit canvas, `#101620`) |
 
-The first push (`cd3c74f`) is **not** the qualified candidate: its hosted `Verify U01 baseline` run `47652879818` failed in 1m16s at the architecture gate,
-which asserts that the authored core kernel is exactly its declared list — `S1` added one pure contract module and the list had not named it. `bafd68c`
-declares it, and both hosts then passed the whole suite (run `47653128419`). `Uno Bootstrap Verify` passed for both revisions (`47652879847`, `47653128310`).
-Nothing else changed between the two revisions.
+One factual correction went beyond the duplication. §1 and §5 claimed `alt="Foundation Uno"` on the published
+Site. The served Site header mark is deliberately decorative — `alt=""` with `aria-hidden="true"` — because the
+visible wordmark carries the name; `alt="Foundation Uno"` belongs to the **root demonstration surface**, where the
+mark is the only brand element. The record and the replacement procedure now describe each surface as it is
+actually served. No SVG byte changed.
 
-The local checkout was reconciled before work began: `work/uno-assurance` fast-forwarded from `692f35c` to the accepted baseline `8ba5182` (documentation
-only), and local `docs/mca-ia` set to the canonical `a6d7028`. No local technical work was reset or merged away.
+## Documentation reconciliation against `b458bf0`
 
-## `S1` — the rail's destinations are drawn, not abbreviated
+**Taken from the canonical revision:** the architecture refinement record (§12 of `.documents/architecture.md`)
+and the four plan slots — `master-plan.md`, `delivery-plan.md`, `wip-plan.md` and `history/accepted.md`. The WIP
+additionally records the Owner's direction of this operation, so the assignment of record no longer contradicts
+the work it authorises; that paragraph is the only IA edit to a plan slot, and plan curation remains the MCA's.
 
-The compact rail used to abbreviate the authored label (`marksOf`): `FO`, `AB`, `CO`. That is a name the Site never wrote, and it is what the Owner asked to
-replace.
+**Deliberately kept from the candidate**, because that lineage predates the accepted technical work and its
+versions are stale rather than authoritative:
 
-**A closed, presentation-only contract.** `src/core/efs/uno-navigation-icon.ts` declares the five drawings this product makes (`home`, `about`,
-`components`, `contact`, `documents`) and one predicate. A navigation item may name **one** of them; the key is optional, so every existing
-`deployment/site.config.json` remains valid. An unknown token, a path, a URL or inline markup is `presentation:item-invalid` — it refuses rather than being
-ignored, because a silently discarded icon would render a fallback the operator neither asked for nor could see. The planner copies the token to the entry
-(`icon`), and nothing derives it from a Page id, a route or a label.
+| File | Why the candidate version stands |
+| --- | --- |
+| `OPERATIONS.md` | The docs-only copy lacks the navigation-key audit guidance and the composition default the accepted shell added |
+| `docs/architecture/connect-shell.md` | The docs-only copy predates the rail, the composition choice and their preference addresses |
+| `deployment/uno.env.example` | The docs-only copy names a retired `.documents/Architecture/connect-mail.md` path |
+| `package.json`, `.github/workflows/*`, `deployment/site.config.json` | The docs-only tree lacks `test:responsive`, `test:reference` and the declared brand icon slot |
 
-**The drawings are the product's own.** `UnoNavigationGlyph` renders 24-unit stroke geometry in `currentColor`, 20 × 20 CSS pixels, `aria-hidden` and
-`focusable="false"`. There is no icon library, no remote service, no optimizer and no new dependency. The same drawing is used by the compact strip, the
-expanded rail and the transient panel; an item that names no icon gets a neutral ring-and-dot — a graphical mark, never letters.
+`.github/workflows/live-evidence.yml` exists only on the documentation branch, where it deliberately checks out
+`8ba5182` to run the published capture control. It is not carried to the technical branch; that retention channel
+is MCA-owned.
 
-**The closed rail carries no visible text.** The compact strip renders the drawing only (the label's span is `display: none`, the link's `aria-label` is the
-authored name), the disclosure's own control shows the current destination's drawing, and its toggle is a drawn chevron rather than a typed `«`/`»`. The
-expanded rail and the mobile panel render the drawing **and** the full localised label.
+## Stage 2 — candidate-bound branding evidence
 
-**Nothing else moved.** `deployment/site.config.json` declares `home`, `about` and `components` explicitly. The `bar` composition is untouched, the current-page
-marker is still one `aria-current="page"` per rendered list, the 2.75rem target floor and the long-label wrapping are unchanged, and the two lists remain one
-resolved navigation rendered twice with only one focusable copy at a time.
+Served from the committed production build of `1ca4246` on an ephemeral loopback port, captured fresh for this
+report rather than taken from any earlier log:
 
-## `S2` — one surface from the header to the footer
+| Path | Status | Content type | Bytes | SHA-256 |
+| --- | --- | --- | --- | --- |
+| `/brand/uno-logo.svg` | **200** | `image/svg+xml` | **8,189** | `968da2e5d9124f1b4a3dec7a2db1181676efab3ab7eec48a986005c682c46a4d` |
+| `/uno-logo.svg` | **200** | `image/svg+xml` | **8,189** | `968da2e5d9124f1b4a3dec7a2db1181676efab3ab7eec48a986005c682c46a4d` |
+| `/icon.svg` | **200** | `image/svg+xml` | **8,189** | `968da2e5d9124f1b4a3dec7a2db1181676efab3ab7eec48a986005c682c46a4d` |
 
-**What was measured first.** With the accepted CSS the rail's own box stopped at the reading column's height: at 1280 × 900 on `/en-001` the rail ended at
-626px while the footer began at 674px — a 48px break, because the footer carried `margin-block-start: 3rem`. On a short Page it was shorter still, and the
-"sticky" rail could not move at all once it was stretched.
+Each response was compared byte for byte with its committed file. The rendered references were then resolved
+rather than assumed:
 
-**The structure now.** The `<nav>` is the **painted surface**: full height of the body row, its own background, its own inline border. The reachable region is a
-separate `.uno-rail__inner`, `sticky` at `1rem` above the band, bounded by `calc(100dvh - 2rem)`, with the destination list scrolling inside it. Below the band
-the strip stays `fixed` for the whole window height and the inner region is ordinary flow. The body row stretches (`align-items: stretch`) and grows in the
-frame column (`flex: 1 1 auto`), so a short Page still fills the window. With the `sidebar` composition the body and footer are contiguous, so the border is
-unbroken; the reading column keeps its own block padding and the footer its internal one.
+| Surface | Header image | Accessible name | Document icon |
+| --- | --- | --- | --- |
+| `/` (root demonstration) | `/uno-logo.svg` | `alt="Foundation Uno"` — the mark is the only brand element | `/icon.svg?icon.21t51jpi4j0fu.svg`, the App Router route |
+| `/en-001` (published Site) | `/brand/uno-logo.svg` | `alt=""` with `aria-hidden="true"` — the wordmark carries the name | `/brand/uno-logo.svg`, `type="image/svg+xml"` |
 
-**Measured, not asserted from a class name.** At 1280 × 900 the rail is 1720px tall and ends exactly at the footer (1794/1794); at 768 × 900 it is 1651px and
-ends at the footer (1725/1725); below the band the strip is the window's full 900px at both 320 and 390. Those are the run's own rectangles.
+Every referenced address was fetched and answered **200** with the same 8,189 bytes and digest, so neither surface
+points at artwork other than the installed emblem.
 
-**The judgement discriminates.** `judgeRailSurface` names `NOT_FROM_HEADER`, `NOT_TO_FOOTER`, `NOT_REACHABLE`, `MISSING_ICON`, `VISIBLE_LABEL` and
-`MISSING_LABEL`, and the passing rails are judged by it. Three faults are injected into a live document **after** the passing observation and judged by the
-same function: a rail truncated to 320px fails `NOT_TO_FOOTER`, a compact rail forced to show its label fails `VISIBLE_LABEL`, and an expanded rail with its
-drawings removed fails `MISSING_ICON`.
+Gates on this candidate: brand and copy **30 passed, 0 failed**; deployment readiness **135 checks, 0 failed**;
+`verify-u01-http` **110 passed, 0 failed**.
 
-## `S3` — the Owner's emblem, installed unaltered
+Retained evidence: `.temp/brand-evidence-1ca4246/brand-evidence.json` — gitignored, bounded to this operation —
+records the candidate revision, the capture time, the Node version and every fact above. The earlier
+`.temp/seq/rest2.log` pass, which asserted a green fill, is **not** used: it is baseline evidence for a superseded
+asset, not evidence about this candidate.
 
-The supplied `UNO_v1_25pct_fade.svg` was verified against the work order **before** it was copied: **8,189 bytes**, SHA-256
-`968da2e5d9124f1b4a3dec7a2db1181676efab3ab7eec48a986005c682c46a4d`. Those exact bytes are now `public/brand/uno-logo.svg` (the Site-declared header and icon
-slot), `public/uno-logo.svg` (the root demonstration surface) and `src/app/icon.svg` (the installation favicon). The committed blobs are the working-tree bytes
-(`git hash-object` equal for all three; `git cat-file -s` = 8189), so the packaged artwork is byte-identical.
-
-Colour, transparency, the 2048-unit canvas and the **75% emblem opacity** are the file's own and are asserted rather than described: the network keeps its
-original `#C5161D`, the numeral stays `#000000`, `opacity="0.75"` must be present, and the superseded `#101620`/`#36454f` colours and any 128-unit canvas are
-refused. Readiness, brand/copy, HTTP and provenance pins move together: `LOGO_BYTES`/`LOGO_SHA256`/`LOGO_VIEWBOX` in `scripts/verify-vercel-readiness.mjs` and
-`scripts/verify-u01-http.mjs`, the palette and opacity assertions in both, the digest/parity/superseded fixtures in `tests/deployment/uno-brand-copy.test.mjs`
-and `tests/deployment/verify-vercel-readiness.test.mjs`, and `docs/provenance/uno-mark-provenance.md`. The SVG is still admitted by the product's own
-restricted-document validator, so the confinement, signature, inert-artwork, MIME, CSP and 404-on-refusal behaviour of `/brand/<file>` are unchanged. No
-adopter artwork was touched, and the adopter-preservation checks are untouched.
-
-An SVG may legitimately begin with an XML declaration, and the supplied file does; the "is this a vector" assertions now accept exactly one leading
-declaration instead of requiring the root element on byte one.
-
-The shell contract (`docs/architecture/connect-shell.md`) records both refinements: the icon token in the navigation row, the drawn-mark rule that replaced
-`marksOf`, and the surface/reachable-region split with the contiguous sidebar footer.
-
-
-## Qualification — local
-
-Every gate the hosted Baseline runs was executed locally against `bafd68c` on Windows, Node 26.13.1, with the repository-local pinned Chromium.
+## Local qualification at `1ca4246`
 
 | Gate | Result |
 | --- | --- |
-| Node 26 floor / installation eligibility / runtime attribution | 31 / 73 / 11 passed, 0 failed |
-| Brand and copy contract | **30 passed, 0 failed** |
-| Published-declaration baseline | 4 passed, 0 failed |
-| Dependency-advisory exception (tests and unfiltered proof) | 21 passed, 0 failed; **ACCEPTED**, zero HIGH/critical |
-| Bootstrap governance | 20 passed, 0 failed |
-| Architecture boundaries / whole-tree graph / resolved boundaries | 47 / 23 / 0 violations (176 files, 506 edges) |
-| Module extension | 50 passed, 0 failed |
-| Lint / typecheck | clean / clean |
-| Unit tests | **1,945 passed, 0 failed** (75 files) |
-| U04 JSON-slice contract | 14 passed, 0 failed |
-| Production build, bounded trace, client-bundle privacy | build OK / trace OK / 16 passed, **PASS** |
-| Function-input contract | 6 passed, 0 failed (self-test passed) |
-| Contact integrity / enabled states / provider contracts | 38 / 95 / 113 passed, 0 failed |
-| Actions / media / SEO / locale | 52 / 65 / 75 / 79 passed, 0 failed |
-| Presentation (`F5`, `F6`) | **782 passed, 0 failed** |
-| Responsive matrix (`UX-E`, with `S1`/`S2`) | **1,227 passed, 0 failed, 124 cells** |
-| Operator documentation / provider contract / contact wiring | 4 / 3 / 5 passed, 0 failed |
-| Readiness (offline) and its fixtures | **135 checks PASS** / 93 passed |
-| Distribution (two clean-room installations, upgrade, rollback) | see below |
-| HTTP baseline (`verify-u01-http`) | **110 passed, 0 failed** |
+| `eslint .` | exit 0 |
+| `tsc --noEmit` | exit 0 |
+| unit (`vitest run tests/unit`) | **1,945 passed, 0 failed** — 75 files |
+| architecture boundaries | **47 passed, 0 failed** |
+| module boundaries | 176 files, 506 resolved edges, **0 violations** |
+| published-declaration baseline | **4 passed, 0 failed** |
+| bootstrap tests, then validator | **20 passed, 0 failed**; validator OK — 12 required files, 8 canonical documents |
+| operator documentation (`r2`) | **4 passed, 0 failed** |
+| brand and copy contract | **30 passed, 0 failed** |
+| deployment readiness (offline) | **135 checks, 0 failed** |
+| `verify-u01-http` | **110 passed, 0 failed** |
+| production build | success |
 
-The responsive matrix is the gate the refinement is judged by. It runs the two compositions at sixteen widths, both rail states, both colour schemes, the
-long-label, duplicate-label and panel-open stress cases, and now: both states at 320 / 390 / 768 / 1280 on a **long** Page (`/en-001`) and a **short** one
-(`/en-001/about`), at the top, the middle and the footer of each; enlarged text (200% root); a 520px-tall viewport; a resize across the band and back; a
-navigation longer than the rail; and three injected rail faults. The F1 panel traversal is untouched and still passes at 320×900, 390×900 and 390×520 in both
-directions (19/19 forward, 10/10 reverse, terminal observation present), and its four negative controls still fail as `SKIPPED`, `REPEATED`, `PREMATURE` and
-`TRUNCATED`.
-
-The rail's geometry from that run, as recorded in its `matrix.json`:
-
-| Cell | Surface | Result |
-| --- | --- | --- |
-| `/en-001` 320 and 390, compact/expanded | fixed strip | **900px** — the whole window, icons only, disclosure drawing present |
-| `/en-001` 768, compact/expanded | in flow | **1651px**, bottom **1725** = footer top **1725**, inner `sticky` |
-| `/en-001` 1280, compact/expanded | in flow | **1720px**, bottom **1794** = footer top **1794**, inner `sticky` |
-| `/en-001/about` 768 and 1280 | in flow | short Page: the frame fills the window and the surface meets its footer |
-
-Negative controls of the refinement, each judged by `judgeRailSurface`: a rail truncated to 320px → `NOT_TO_FOOTER`; a compact rail forced to show a label →
-`VISIBLE_LABEL`; an expanded rail with its drawings removed → `MISSING_ICON`. In every case the undisrupted rail passed the same function first.
-
-The emblem was proven three ways: the digest of the supplied file before copying (`968da2e5…`, 8,189 bytes), the committed blob (`git cat-file -s` = 8189,
-`git hash-object` equal for all three paths), and the packaged manifest of `bafd68c`, which lists
-`968da2e5d9124f1b4a3dec7a2db1181676efab3ab7eec48a986005c682c46a4d  public/brand/uno-logo.svg` and the same digest for `public/uno-logo.svg`. The served bytes
-are re-checked over HTTP (`verify-u01-http`) and the browser's own icon link and the served artwork are checked by `verify-f5-presentation`.
-
-## Qualification — hosted
-
-Both workflows ran the pushed candidate `bafd68c`; both jobs of each succeeded.
+## Hosted qualification — both supported hosts
 
 | Workflow | Run | Revision | Jobs | Result |
 | --- | --- | --- | --- | --- |
-| Uno Bootstrap Verify | `47653128310` | `bafd68c` | Ubuntu 24.04 (`146093422208`), Windows 2025 (`146093422433`) | **success, both** |
-| Verify U01 baseline | `47653128419` | `bafd68c` | Ubuntu 24.04 (`146093422525`), Windows 2025 (`146093422724`) | **success, both** |
+| Verify U01 baseline | `47660583374` | `1ca4246` | ubuntu-24.04 `146116951875`, windows-2025 `146116952190` | **success, both** (64 steps each, none failed) |
+| Uno Bootstrap Verify | `47660583453` | `1ca4246` | ubuntu-24.04 `146116952505`, windows-2025 `146116952199` | **success, both** |
 
-Retained artifacts of `47653128419`, by identity: `ux-evidence-ubuntu-24.04` `15990025264`, `ux-evidence-windows-2025` `15989990800`,
-`operational-evidence-ubuntu-24.04` `15989533533`, `operational-evidence-windows-2025` `15989743943`,
-`distribution-identity-ubuntu-24.04` `15989478182`, `distribution-identity-windows-2025` `15990226224`.
+Retained artifacts of `47660583374`:
 
-The `ux-evidence` artifacts were downloaded and read back rather than assumed. On **both** hosts: **no `FAIL` line**, `124` cells, `16` rail-refinement cells,
-the three rail negative controls failing as `NOT_TO_FOOTER`, `VISIBLE_LABEL` and `MISSING_ICON`, and the F1 traversal unchanged at **19/19** forward and
-**10/10** reverse at 320×900, 390×900 and 390×520. The Windows artifact's own `rail-refinement-long-Page-1280-compact.png` shows the compact rail with its
-three drawings, the continuous border and the new emblem, which is the same document the local run measured.
+| Artifact | Id | Size | Expires |
+| --- | --- | --- | --- |
+| `ux-evidence-ubuntu-24.04` | `15993440457` | 8,339,308 | 2026-12-20 |
+| `ux-evidence-windows-2025` | `15992289576` | 5,235,460 | 2026-12-20 |
+| `operational-evidence-ubuntu-24.04` | `15992383553` | 6,443,464 | 2026-12-09 |
+| `operational-evidence-windows-2025` | `15992767129` | 3,660,613 | 2026-12-09 |
+| `distribution-identity-ubuntu-24.04` | `15993451243` | 10,785 | 2026-12-09 |
+| `distribution-identity-windows-2025` | `15993675657` | 10,784 | 2026-12-09 |
 
-The two `distribution-identity` artifacts are identical where it matters: `commit` = `bafd68c…`, `payload` = `288f65e39ff8a7aee22544afac76928e5b3bf0cff1ac30f83afe29bf9137ceac`,
-`files` = 217 — the same digest the local package produced. The emblem appears in that manifest at both public paths with its exact digest
-(`968da2e5…  public/brand/uno-logo.svg`, and the same for `public/uno-logo.svg`), so the artwork is byte-identical in the packaged payload on each host.
+The hosted brand assertions were read back from both jobs' logs rather than inferred from a green conclusion, and
+the same lines appear on both hosts: `/uno-logo.svg returns 200` and `/icon.svg returns 200`, each `is served as
+SVG`; `the header mark and the favicon are byte-identical`; `the served mark is the approved official-source
+vector by digest`; `the served mark is exactly the approved byte length`; all five `F6_ICON` assertions, including
+`the Site's declared icon replaces the installation icon`; and `verify-u01-http: 110 passed, 0 failed`.
 
-## Local distribution result, stated exactly
+Because the provenance document is a packaged input, each host's Baseline job also runs the bootstrap governance
+gate, the operator-documentation gate and the independent-distribution gate over the packaged tree. The
+reconciled record was therefore executed as an input on both hosts, not merely committed.
 
-`verify-u06-distribution` locally: **586 passed, 1 failed, 1 skipped**, digest
-`288f65e39ff8a7aee22544afac76928e5b3bf0cff1ac30f83afe29bf9137ceac` — the same digest the two hosted hosts published. The one failure is the gate's own
-ownership guard refusing an acknowledgement it was asked to make from this IDE terminal: `{"layer":"ownership","reason":"ancestry-too-deep"}` after its fixed
-hop limit. The skip is the same gate's recorded platform limitation on Windows ("this platform refused to create a link"). Neither touches the packaged bytes,
-and the hosted Ubuntu and Windows jobs both executed the gate successfully — that is the substantive packaging proof.
+## Disclosed limitations
 
-## Before and after
+- **Hosted evidence is assertion-level.** It proves what the gates verify about served bytes and packaged inputs;
+  it is not a visual observation and says nothing about a live production origin.
+- **Path coverage is split deliberately.** `verify-u01-http` fetches `/uno-logo.svg` and `/icon.svg`;
+  `/brand/uno-logo.svg` is covered by the presentation gate's `F6_ICON` assertions and by the local capture. The
+  three paths are byte-identical, so a divergence fails the parity assertions before it can be missed.
+- **The local capture is disposable by design.** `.temp` is gitignored and bounded to this operation; the durable
+  record is this report plus the hosted artifacts, which expire on the dates above.
+- **The WIP addendum records Owner direction**, not an MCA decision; plan and report curation remain the MCA's.
+- **No deployment, alias, live-domain or production-appearance evidence is claimed.** None was in scope.
 
-- **Emblem.** The accepted baseline's blob (`8ba5182:public/uno-logo.svg`, green network, 8,247 bytes) and the supplied file were rendered side by side in
-  Chromium at 120 × 120 on light and dark surfaces: the network colour is the supplied `#C5161D`, the numeral remains true black, and the 75% opacity is
-  visible in both.
-- **Rail.** The refinement's own screenshots are in the hosted `ux-evidence` artifacts above — `rail-refinement-{long,short}-Page-{320,390,768,1280}-{compact,expanded}.png`,
-  `rail-scheme-{light,dark}.png` and `rail-long-navigation.png`. The "before" state is the accepted baseline's own retained evidence from run `47621506492`
-  (`ux-evidence-*` `15975956621` / `15975947937`): letter marks in a rail that stopped at the reading column.
+## State
 
-## Limitations
+`work/uno-assurance` at `1ca4246`, pushed, tree clean, both workflows green on both supported hosts, and this
+canonical report replaced for targeted re-review. `main`, production deployment, release tagging, provider
+activation, DNS, credentials and integration transmission are untouched; integrations remain OFF.
 
-- The rail's "before" pictures are the accepted baseline's retained artifact; the baseline was not rebuilt for a fresh side-by-side because the published
-  artifact already carries it. The emblem comparison was rendered locally from the committed blobs.
-- The distribution gate's ownership refusal and symlink skip are properties of this invoking environment, not of the payload; both hosted hosts ran the gate
-  to completion.
-- The mobile panel was inspected open at 390 (icons and full labels) and the compact strip at 320 and 1280 (drawings only). The panel's own keyboard traversal
-  is the unchanged F1 suite.
-- No main publication, release tag, provider activation, credential or DNS change was made. Main remains at the accepted `8ba5182`; this candidate is on
-  `work/uno-assurance` for MCA qualification.
-
-## Closure
-
-`S1` replaces the invented abbreviations with the Site's own declared drawings and gives the product a closed, validated icon contract with an honest neutral
-fallback. `S2` makes the rail one continuous surface from the header to the footer, with the reachable region separated from the painted one, and proves it by
-rectangle at four widths, on a long and a short Page, at three scroll positions, in both states and both colour schemes. `S3` installs the Owner's supplied
-emblem unaltered, at every path that renders it, with the pins that guard it. `S4` ran the same gates the hosted baseline runs, on both hosts, against this
-exact revision.
-
-
+This report is carried by documentation-only commits that follow the candidate. The Baseline workflow's declared
+`paths-ignore` deliberately skips such a commit, so the green Baseline above belongs to `1ca4246`; Bootstrap does
+run for them — `47662786328` for `8e4a4c8` — so the packaging gate re-examined the tree that carries this text.
