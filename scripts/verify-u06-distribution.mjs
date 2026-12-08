@@ -241,8 +241,8 @@ async function checkInstalledAdopterGeometry(report, served, target, activeGener
     // because the wrong first render would simply become the expectation.
     const presentation = JSON.parse(readFileSync(join(activeGeneration, "deployment/site.config.json"), "utf8"));
     const selection = JSON.parse(readFileSync(join(activeGeneration, "deployment/uno.config.json"), "utf8"));
-    const selectedFacet = String(selection.selectedSite?.facetId ?? "");
-    const selectedSite = String(selection.selectedSite?.siteId ?? "");
+    const selectedFacet = String(selectedSiteKey(selection).facetId ?? "");
+    const selectedSite = String(selectedSiteKey(selection).siteId ?? "");
     const authoredEntry =
       (presentation.sites ?? []).find(
         (entry) => String(entry.site?.facetId ?? "") === selectedFacet && String(entry.site?.siteId ?? "") === selectedSite,
@@ -721,6 +721,27 @@ function installedRecord(target) {
 function sameSnapshot(left, right) {
   return JSON.stringify(left) === JSON.stringify(right);
 }
+/**
+ * The Site one selection names as its own, in either declaration form.
+ *
+ * Version 1 names it `selectedSite`; version 2 names its **entry** Site `default` and binds every Site in `sites`. A gate that read only
+ * the legacy key would resolve no identity on a version-2 candidate and silently skip the fixture it exists to run, so both spellings
+ * resolve here and nothing else decides.
+ */
+function selectedSiteKey(selection) {
+  if (selection?.selectedSite && typeof selection.selectedSite === "object") return selection.selectedSite;
+  if (selection?.default && typeof selection.default === "object") return selection.default;
+  const first = Array.isArray(selection?.sites) ? selection.sites[0] : undefined;
+  return first === undefined ? {} : { facetId: first.facetId, siteId: first.siteId };
+}
+
+/** The Entity one selection belongs to, in either declaration form. */
+function selectedEntityId(selection, manifest) {
+  if (typeof selection?.entityId === "string" && selection.entityId.length > 0) return selection.entityId;
+  return manifest?.entities?.[0]?.id ?? "";
+}
+
+
 
 /**
  * The canonical base an installation declares.
@@ -2274,9 +2295,10 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
   const adopterConfig = readJson(adopterConfigPath);
   const adopterManifestPath = join(activeB, "deployment/efs/manifest.json");
   const adopterManifest = readJson(adopterManifestPath);
-  const selectedEntity = adopterManifest.entities.find((item) => item.id === adopterConfig.entityId);
-  const selectedFacet = selectedEntity?.facets.find((item) => item.id === adopterConfig.selectedSite.facetId);
-  const selectedSite = selectedFacet?.sites.find((item) => item.id === adopterConfig.selectedSite.siteId);
+  const adopterKey = selectedSiteKey(adopterConfig);
+  const selectedEntity = adopterManifest.entities.find((item) => item.id === selectedEntityId(adopterConfig, adopterManifest));
+  const selectedFacet = selectedEntity?.facets.find((item) => item.id === adopterKey.facetId);
+  const selectedSite = selectedFacet?.sites.find((item) => item.id === adopterKey.siteId);
   report.check("U06_ADOPTER the adopter selected identity resolves through the manifest", Boolean(selectedSite));
   if (selectedEntity && selectedFacet && selectedSite) {
     // Supported Page media lives under the accepted Page's own identity, so the fixture writes there and nowhere else.
@@ -2314,7 +2336,7 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
     const adopterPresentationPath = join(activeB, "deployment/site.config.json");
     const adopterPresentation = readJson(adopterPresentationPath);
     const selectedPresentation = adopterPresentation.sites.find(
-      (entry) => entry.site.facetId === adopterConfig.selectedSite.facetId && entry.site.siteId === adopterConfig.selectedSite.siteId,
+      (entry) => entry.site.facetId === adopterKey.facetId && entry.site.siteId === adopterKey.siteId,
     );
     report.check("U06_ADOPTER the adopter selected presentation resolves", Boolean(selectedPresentation));
     if (selectedPresentation) {
@@ -2342,7 +2364,7 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
     // the only thing that noticed. The block is replaced whole on the selected Site entry, because `provider: "none"` beside a URL is a
     // contradictory declaration the reader refuses, and rewriting only the nested URL can leave exactly that.
     const actionSites = (adopterActions.sites ?? []).filter(
-      (entry) => entry.site?.facetId === adopterConfig.selectedSite.facetId && entry.site?.siteId === adopterConfig.selectedSite.siteId,
+      (entry) => entry.site?.facetId === adopterKey.facetId && entry.site?.siteId === adopterKey.siteId,
     );
     report.check("U06_ADOPTER the adopter selected action entry resolves", actionSites.length === 1, String(actionSites.length));
     if (actionSites.length === 1) actionSites[0].booking = { provider: "external-url", url: "https://booking.example.com/adopter-verification" };
@@ -2571,9 +2593,10 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
     const afterConfig = readJson(join(activeAfter, "deployment/uno.config.json"));
     const afterManifest = readJson(join(activeAfter, "deployment/efs/manifest.json"));
     const afterPresentation = readJson(join(activeAfter, "deployment/site.config.json"));
-    const afterEntity = afterManifest.entities.find((item) => item.id === afterConfig.entityId);
-    const afterFacet = afterEntity?.facets.find((item) => item.id === afterConfig.selectedSite.facetId);
-    const afterSite = afterFacet?.sites.find((item) => item.id === afterConfig.selectedSite.siteId);
+    const afterKey = selectedSiteKey(afterConfig);
+  const afterEntity = afterManifest.entities.find((item) => item.id === selectedEntityId(afterConfig, afterManifest));
+    const afterFacet = afterEntity?.facets.find((item) => item.id === afterKey.facetId);
+    const afterSite = afterFacet?.sites.find((item) => item.id === afterKey.siteId);
     report.check(
       "U06_ADOPTER the added Page survives byte for byte",
       readFileSync(join(activeAfter, "deployment/efs/content/adopter.en-001.json"), "utf8") === readFileSync(join(activeB, "deployment/efs/content/adopter.en-001.json"), "utf8"),
@@ -2997,8 +3020,8 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
     const b1Selection = JSON.parse(readFileSync(join(activeB1, "deployment/uno.config.json"), "utf8"));
     const authoredB1 = (b1Presentation.sites ?? []).find(
       (item) =>
-        String(item.site?.facetId ?? "") === String(b1Selection.selectedSite?.facetId ?? "") &&
-        String(item.site?.siteId ?? "") === String(b1Selection.selectedSite?.siteId ?? ""),
+        String(item.site?.facetId ?? "") === String(selectedSiteKey(b1Selection).facetId ?? "") &&
+        String(item.site?.siteId ?? "") === String(selectedSiteKey(b1Selection).siteId ?? ""),
     );
     if (authoredB1 !== undefined) {
       authoredB1.layout = "wide";
