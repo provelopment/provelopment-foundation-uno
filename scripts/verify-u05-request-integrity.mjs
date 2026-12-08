@@ -448,14 +448,16 @@ async function checkUntrustedSharedBucket(base, report) {
         "x-real-ip": `203.0.113.${10 + index}`,
       },
     });
-    statuses.push(response.status);
+    // The closed reason travels with the status: a 403 here is a different finding depending on which rule refused it, and a bare
+    // status list cannot tell an origin refusal from a publication refusal from a limit.
+    statuses.push(response.status === 202 ? "202" : `${response.status}:${String(response.body.reason ?? response.body.status)}`);
   }
   report.check(
     // A forged forwarded host is no longer folded into this case: with the authority model in force it forfeits publication proof
     // and is refused, and that is asserted on its own above (`C3_FORWARDED`). What this case owns is the *address* dimension — five
     // claimed addresses, no proved trust, one shared bucket.
     "C3_TRUST without proved trust, five submissions from five claimed addresses are accepted",
-    statuses.every((status) => status === 202),
+    statuses.every((status) => status === "202"),
     JSON.stringify(statuses),
   );
 
