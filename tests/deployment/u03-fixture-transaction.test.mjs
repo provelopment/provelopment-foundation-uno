@@ -20,7 +20,11 @@ import {
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 
-import { prepareUnoU03FixtureTransaction } from '../../scripts/uno-u03-fixture-transaction.mjs';
+import {
+  armUnoFixtureInterruptionGuard as armInterruptionGuard,
+  fixtureResidue,
+  prepareUnoU03FixtureTransaction,
+} from '../../scripts/uno-u03-fixture-transaction.mjs';
 
 /**
  * Foundation Uno — publication-fixture transaction fault injection (`UNO-WO-030 / R01`).
@@ -497,9 +501,17 @@ test('the ownership assertion is not vacuous: skipping dispose leaves owned scra
   }
 });
 
-test('the transaction exposes one entry point and refuses an unauthorised call', async () => {
+test('the module exposes exactly its three documented surfaces and refuses an unauthorised call', async () => {
   const transactionModule = await import('../../scripts/uno-u03-fixture-transaction.mjs');
-  assert.deepEqual(Object.keys(transactionModule).sort(), ['prepareUnoU03FixtureTransaction']);
+  // STILL AN EXACT LIST, not a subset test: adding an export must be a deliberate edit here.
+  //  - `prepareUnoU03FixtureTransaction` owns the lifecycle;
+  //  - `armUnoFixtureInterruptionGuard` is the interruption seam, because `finally` cannot cover a signal;
+  //  - `fixtureResidue` reports leftover fixture sources, so residue is named rather than inferred from `git status` alone.
+  assert.deepEqual(Object.keys(transactionModule).sort(), [
+    'armUnoFixtureInterruptionGuard',
+    'fixtureResidue',
+    'prepareUnoU03FixtureTransaction',
+  ]);
 
   const noRoot = await prepareUnoU03FixtureTransaction({});
   assert.equal(noRoot.status, 'refused');
@@ -769,3 +781,119 @@ test('a replacement that reuses the freed inode is still refused, by its content
     sandbox.cleanup();
   }
 });
+
+/**
+ * INTERRUPTION. `try/finally` does not run when a process is interrupted, so an operator's `Ctrl-C` or the `SIGTERM` a CI job sends
+ * on cancellation used to leave the fixture installed: declarations replaced and generated sources on disk. That residue is exactly
+ * what made the hosted Baseline refuse its own fixtures on both hosts. These cases prove the guard restores and that the process
+ * still terminates non-zero, so an interrupted verification can never be mistaken for a passing one.
+ */
+test('interruption: SIGINT restores the exact originals, removes every fixture source and exits non-zero', async () => {
+  const sandbox = makeSandbox();
+  try {
+    const transaction = await prepareUnoU03FixtureTransaction({
+      root: sandbox.root,
+      declarations: sandbox.declarations,
+      replacements: sandbox.replacements,
+      fixtureSources: sandbox.fixtureSources,
+      scratchRoot: sandbox.scratchRoot,
+    });
+    assert.equal(transaction.status, 'armed');
+    assert.equal((await transaction.install()).ok, true);
+    // The fixture really is installed at this instant, or the case would prove nothing.
+    assert.notEqual(sha256(readFileSync(join(sandbox.root, MANIFEST))), sha256(ORIGINAL_MANIFEST));
+    assert.deepEqual(
+      FIXTURE_SOURCES.filter((path) => existsSync(join(sandbox.root, path))),
+      FIXTURE_SOURCES,
+    );
+
+    const observed = [];
+    const codes = [];
+    const disarm = armInterruptionGuard(transaction, {
+      exit: (code) => codes.push(code),
+      onSignal: (signal, restored) => observed.push({ signal, restored }),
+    });
+    try {
+      process.emit('SIGINT');
+      // The restore's writes are synchronous; this settles the promise it returns.
+      await new Promise((resolveTick) => setImmediate(resolveTick));
+    } finally {
+      disarm();
+    }
+
+    assert.deepEqual(codes, [130], 'an interrupted run exits 130 and can never read as a pass');
+    assert.equal(observed.length, 1);
+    assert.equal(observed[0].signal, 'SIGINT');
+    assert.equal(observed[0].restored.ok, true, 'the guard reports the real restoration outcome');
+
+    // Byte-exact originals, and not one generated source left behind.
+    assert.equal(sha256(readFileSync(join(sandbox.root, MANIFEST))), sha256(ORIGINAL_MANIFEST));
+    assert.equal(sha256(readFileSync(join(sandbox.root, SELECTION))), sha256(ORIGINAL_SELECTION));
+    assert.deepEqual(
+      FIXTURE_SOURCES.filter((path) => existsSync(join(sandbox.root, path))),
+      [],
+    );
+    assert.equal(fixtureResidue(sandbox.root, FIXTURE_SOURCES).length, 0);
+    assert.equal(transaction.describe().verified, true);
+  } finally {
+    sandbox.cleanup();
+  }
+});
+
+test('interruption: SIGTERM behaves the same, and a second signal cannot tear a restore in half', async () => {
+  const sandbox = makeSandbox();
+  try {
+    const transaction = await prepareUnoU03FixtureTransaction({
+      root: sandbox.root,
+      declarations: sandbox.declarations,
+      replacements: sandbox.replacements,
+      fixtureSources: sandbox.fixtureSources,
+      scratchRoot: sandbox.scratchRoot,
+    });
+    assert.equal(transaction.status, 'armed');
+    assert.equal((await transaction.install()).ok, true);
+
+    const codes = [];
+    const disarm = armInterruptionGuard(transaction, { exit: (code) => codes.push(code) });
+    try {
+      process.emit('SIGTERM');
+      process.emit('SIGTERM'); // A second interruption is ignored rather than racing the restore.
+      await new Promise((resolveTick) => setImmediate(resolveTick));
+    } finally {
+      disarm();
+    }
+
+    assert.deepEqual(codes, [143], 'a cancelled CI job exits 143 exactly once');
+    assert.equal(sha256(readFileSync(join(sandbox.root, MANIFEST))), sha256(ORIGINAL_MANIFEST));
+    assert.deepEqual(
+      FIXTURE_SOURCES.filter((path) => existsSync(join(sandbox.root, path))),
+      [],
+    );
+  } finally {
+    sandbox.cleanup();
+  }
+});
+
+test('interruption: a refused fixture leaves the tree untouched, so the guard has nothing to undo', async () => {
+  const sandbox = makeSandbox();
+  try {
+    // One fixture source already exists: the transaction refuses before any destructive write.
+    writeFileSync(join(sandbox.root, FIXTURE_SOURCES[0]), '# stranger\n');
+    const transaction = await prepareUnoU03FixtureTransaction({
+      root: sandbox.root,
+      declarations: sandbox.declarations,
+      replacements: sandbox.replacements,
+      fixtureSources: sandbox.fixtureSources,
+      scratchRoot: sandbox.scratchRoot,
+    });
+    assert.equal(transaction.status, 'refused');
+    assert.ok(transaction.reasons.some((entry) => entry === `fixture:pre-existing:${FIXTURE_SOURCES[0]}`));
+    // The stranger is reported, never deleted: `fixtureResidue` is the caller's diagnosis, not a cleanup.
+    assert.deepEqual(fixtureResidue(sandbox.root, FIXTURE_SOURCES), [FIXTURE_SOURCES[0]]);
+    assert.equal(sha256(readFileSync(join(sandbox.root, MANIFEST))), sha256(ORIGINAL_MANIFEST));
+    assert.equal(sha256(readFileSync(join(sandbox.root, SELECTION))), sha256(ORIGINAL_SELECTION));
+  } finally {
+    sandbox.cleanup();
+  }
+});
+

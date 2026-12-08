@@ -514,3 +514,99 @@ export async function prepareUnoU03FixtureTransaction(options) {
     }),
   };
 }
+
+/**
+ * Arm a process-level interruption guard around an installed fixture transaction.
+ *
+ * WHY THIS EXISTS. `try/finally` covers a throw and a rejected `await`, but it does **not** run when the process is interrupted: a
+ * `SIGINT` from an operator, or the `SIGTERM` a CI job sends when it is cancelled or reaches its time limit, terminates the process
+ * with the fixture still installed and its sources still on disk. That is how a run leaves the declarations replaced and generated
+ * files in the content root — and a later broad `git add` can commit them, which is exactly the residue that made the hosted
+ * Baseline refuse its own fixtures.
+ *
+ * WHAT IT GUARANTEES. On the first interruption the transaction is restored through the same identity-checked removal and
+ * byte-exact write the normal path uses, the outcome is reported, and the process exits with the conventional signal code. A
+ * second interruption is ignored, so a restore in progress is never torn in half.
+ *
+ * WHAT IT DOES NOT DO. It never swallows the signal: the process still terminates non-zero, so an interrupted verification can
+ * never be mistaken for a passing one. `exit` and `onSignal` exist so an isolated test can prove the behaviour without terminating
+ * the test runner.
+ *
+ * @param {{restore: () => Promise<object>}} transaction An armed, installed transaction.
+ * @param {object} [options]
+ * @param {(code: number) => void} [options.exit] Terminates the process; defaults to `process.exit`.
+ * @param {(signal: string, restored: object) => void} [options.onSignal] Observation hook, called before exit.
+ * @returns {() => void} A disarm function the normal completion path must call.
+ */
+export function armUnoFixtureInterruptionGuard(transaction, options = {}) {
+  const exit = options.exit ?? ((code) => process.exit(code));
+  const signals = ["SIGINT", "SIGTERM"];
+  let handling = false;
+
+  const finish = (signal, restored) => {
+    try {
+      if (typeof options.onSignal === "function") options.onSignal(signal, restored);
+    } finally {
+      // 130 is the conventional `128 + SIGINT`; 143 is `128 + SIGTERM`. Either way the run is a failure, never a pass.
+      exit(signal === "SIGINT" ? 130 : 143);
+    }
+  };
+
+  const handlerFor = (signal) => () => {
+    if (handling) return; // A restore already in progress owns the files; never start a second one.
+    handling = true;
+    let restored;
+    try {
+      restored = transaction.restore();
+    } catch (error) {
+      finish(signal, {
+        ok: false,
+        reasons: [reason("interrupt:restore-threw", error instanceof Error ? error.name : "unknown")],
+      });
+      return;
+    }
+    // The restore's writes are synchronous, so this settles on the next microtask and the exit cannot overtake it.
+    if (restored !== null && typeof restored === "object" && typeof restored.then === "function") {
+      restored.then(
+        (value) => finish(signal, value),
+        (error) =>
+          finish(signal, {
+            ok: false,
+            reasons: [reason("interrupt:restore-rejected", error instanceof Error ? error.name : "unknown")],
+          }),
+      );
+      return;
+    }
+    finish(signal, restored);
+  };
+
+  // One listener per signal, each closing over its own name: `process.once` invokes a handler with no argument, so a shared
+  // handler could not tell `SIGINT` from `SIGTERM` and would report (and exit with) the wrong one.
+  const listeners = new Map(signals.map((signal) => [signal, handlerFor(signal)]));
+  for (const [signal, listener] of listeners) process.once(signal, listener);
+
+  return () => {
+    for (const [signal, listener] of listeners) process.removeListener(signal, listener);
+  };
+}
+
+/**
+ * The fixture sources that still exist under `root`, as relative paths, probed with `lstat` so a dangling link is visible.
+ *
+ * The caller uses this before it starts and after it finishes. A non-empty result is residue — left by an interrupted run, or
+ * committed by mistake — and it is never removed here, because a file this transaction did not create is not its to delete.
+ */
+export function fixtureResidue(root, relativePaths, writerInput) {
+  const writer = writerInput ?? DEFAULT_WRITER;
+  const found = [];
+  for (const relativePath of relativePaths) {
+    try {
+      writer.lstat(resolve(root, relativePath));
+      found.push(relativePath);
+    } catch (error) {
+      if (!isAbsent(error)) found.push(relativePath);
+    }
+  }
+  return found;
+}
+

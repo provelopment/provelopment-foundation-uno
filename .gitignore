@@ -54,3 +54,9 @@ ehthumbs.db
 
 # Local release-candidate output from `node scripts/package-release.mjs`; the artefact is identified by its digest, not committed.
 /release/
+
+# The module-extension gate's own fixture sources. They are created exclusively by that gate, must be absent before it runs and
+# are removed again on restore, so a copy left behind by an interrupted run is residue — never content, never packaged. Ignoring
+# them means a stray file cannot be swept into a commit by a broad `git add`; the gate itself still refuses a tree that holds one,
+# which is what turns residue into a named finding rather than a silent pass.
+/deployment/efs/content/module-extension*.json

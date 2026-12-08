@@ -22,12 +22,17 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { request as httpRequest } from "node:http";
 import { registerHooks } from "node:module";
 import { createServer } from "node:net";
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
-import { prepareUnoU03FixtureTransaction } from "./uno-u03-fixture-transaction.mjs";
+import {
+  armUnoFixtureInterruptionGuard,
+  fixtureResidue,
+  prepareUnoU03FixtureTransaction,
+} from "./uno-u03-fixture-transaction.mjs";
 
 // The repository's TypeScript uses extensionless relative imports; this hook resolves `.ts` for relative specifiers only,
 // so this gate calls the REAL validator, planner and serving composition.
@@ -306,7 +311,7 @@ async function startServer(nextBin, environment) {
   while (Date.now() < deadline) {
     if (child.exitCode !== null || child.signalCode !== null) break;
     try {
-      await request(`${base}/en-001/extension`);
+      await request(`${base}/en-001/extension`, declaredRequestHost());
       break;
     } catch {
       await delay(250);
@@ -327,20 +332,52 @@ async function stopServer(server) {
   }
 }
 
-/** One loopback request, with the body and the two headers a refusal must not carry. */
-async function request(url) {
-  const response = await fetch(url, {
-    redirect: "manual",
-    signal: AbortSignal.timeout(15_000),
-    headers: { "user-agent": "uno-module-extension-gate/1.0" },
+/**
+ * One loopback request, with the body and the two headers a refusal must not carry.
+ *
+ * WHY THIS DOES NOT USE `fetch`. A version-2 declaration binds an origin per Site, and the serving boundary refuses a request
+ * whose `Host` no binding declares — correctly, because an undeclared authority is not one this installation answers for. The
+ * `Host` header is exactly what a gate must therefore control, and `fetch` cannot set it: the WHATWG fetch standard makes `Host`
+ * a forbidden header, so a request "with" `Host: uno-starter.example` still leaves as `127.0.0.1:<port>` and the gate observes a
+ * genuine 404 for a Page that is published. `node:http` sends the header it is given, so the request this gate makes is the request
+ * a visitor to that Host would make. This is a harness defect, not a product one: the fixture phases passed because a version-1
+ * declaration binds no origins to check.
+ */
+function request(url, host = null) {
+  const target = new URL(url);
+  return new Promise((done, fail) => {
+    const headers = { "user-agent": "uno-module-extension-gate/1.0" };
+    if (host !== null) headers.host = host;
+    const outgoing = httpRequest(
+      {
+        protocol: target.protocol,
+        hostname: target.hostname,
+        port: target.port,
+        path: `${target.pathname}${target.search}`,
+        method: "GET",
+        headers,
+        timeout: 15_000,
+        agent: false,
+      },
+      (response) => {
+        let body = "";
+        response.setEncoding("utf8");
+        response.on("data", (chunk) => (body += chunk));
+        response.on("end", () =>
+          done({
+            status: response.statusCode ?? 0,
+            body,
+            location: response.headers.location,
+            contentType: response.headers["content-type"],
+            cacheControl: response.headers["cache-control"],
+          }),
+        );
+      },
+    );
+    outgoing.on("timeout", () => outgoing.destroy(new Error("timeout")));
+    outgoing.on("error", fail);
+    outgoing.end();
   });
-  return {
-    status: response.status,
-    body: await response.text(),
-    location: response.headers.get("location"),
-    contentType: response.headers.get("content-type"),
-    cacheControl: response.headers.get("cache-control"),
-  };
 }
 
 /** The committed `deployment` tree must be untouched before and after this gate. */
@@ -428,14 +465,15 @@ async function buildArtifact(nextBin, environment) {
 async function assertState(server, state) {
   // The control Page first. Same manifest, same Site, same `/en-001/` prefix, same build: if it answers 200 the fixture's
   // routing and EFS are live, so whatever happens to the capability Page is the capability's own decision.
-  const control = await request(`${server.base}${state.routes.control}`);
+  const host = declaredRequestHost();
+  const control = await request(`${server.base}${state.routes.control}`, host);
   check(
     `HTTP (${state.label}) the approved-module control Page is served`,
     control.status === 200 && control.body.includes(CONTROL_TEXT),
     `status ${control.status}`,
   );
 
-  const page = await request(`${server.base}${state.routes.page}`);
+  const page = await request(`${server.base}${state.routes.page}`, host);
   if (state.served) {
     check(`HTTP (${state.label}) the Page is served`, page.status === 200, `status ${page.status}`);
     check(
@@ -496,10 +534,51 @@ async function assertState(server, state) {
  * route held constant. Here the claim is the narrower one the state can actually support: the starter serves again and the
  * synthetic route is gone with the manifest that declared it.
  */
+/**
+ * A refusal reason as a check label a reader can act on.
+ *
+ * A refused transaction is not one finding among many: `fixture:pre-existing:<path>` means the tree already holds a generated
+ * fixture source, so the previous run was interrupted or its residue was committed. Reporting that as "the transaction refuses"
+ * made it read like an expected refusal, which is how it survived a green-looking summary.
+ */
+function fixtureRefusalLabel(reason) {
+  if (reason.startsWith("fixture:pre-existing:")) {
+    return `the deployment content root holds no leftover fixture source (${reason.slice("fixture:pre-existing:".length)})`;
+  }
+  return `the fixture transaction refuses (${reason})`;
+}
+
+/**
+ * The `Host` the currently installed declaration answers for.
+ *
+ * Version 2 binds one origin per Site and refuses any other authority; version 1 names one canonical base. Both are read here
+ * rather than hard-coded, so the gate follows whatever declaration is installed — the fixture's during a fixture phase, the
+ * committed one afterwards — instead of assuming the address the process happens to listen on.
+ */
+function declaredRequestHost() {
+  const selection = JSON.parse(readFileSync(resolve(ROOT, SELECTION), "utf8"));
+  if (typeof selection?.base?.canonical === "string" && selection.base.canonical.length > 0) {
+    return new URL(selection.base.canonical).host;
+  }
+  const entry = selection?.default ?? (Array.isArray(selection?.sites) ? selection.sites[0] : undefined);
+  const binding = Array.isArray(selection?.sites)
+    ? selection.sites.find(
+        (candidate) => candidate?.facetId === entry?.facetId && candidate?.siteId === entry?.siteId,
+      )
+    : undefined;
+  const origin = typeof binding?.origin === "string" ? binding.origin : "";
+  if (origin.length === 0) throw new Error("the declaration names no origin for its entry Site");
+  return new URL(origin).host;
+}
+
+/** The committed starter Home, at the authority the committed declaration declares. */
 async function assertCommitted(server) {
-  const home = await request(`${server.base}/en-001`);
+  const host = declaredRequestHost();
+  const home = await request(`${server.base}/en-001`, host);
   check("HTTP (committed) the committed starter Home Page is served", home.status === 200, `status ${home.status}`);
-  const fixture = await request(`${server.base}/en-001/extension`);
+  const root = await request(`${server.base}/`, host);
+  check("HTTP (committed) the committed entry root is served", root.status === 200, `status ${root.status}`);
+  const fixture = await request(`${server.base}/en-001/extension`, host);
   check(
     "HTTP (committed) the fixture route is gone with the restored declarations",
     fixture.status === 404,
@@ -657,6 +736,7 @@ async function gateBody(nextBin, before) {
   );
 
   let transaction = null;
+  let disarmGuard = null;
   let server = null;
   try {
     transaction = await prepareUnoU03FixtureTransaction({
@@ -665,11 +745,21 @@ async function gateBody(nextBin, before) {
       scratchRoot: resolve(ROOT, ".temp"),
     });
     if (transaction.status !== "armed") {
-      for (const reason of transaction.reasons) check(`the fixture transaction refuses (${reason})`, false, reason);
+      for (const reason of transaction.reasons) check(fixtureRefusalLabel(reason), false, reason);
       return 1;
     }
     const installed = await transaction.install();
     if (!check("the fixture installs without a write failure", installed.ok === true, installed.cause ?? "")) return 1;
+    // From this instant the fixture is installed. A `try/finally` covers a throw, but not an interruption — an operator's Ctrl-C or
+    // the `SIGTERM` a CI job sends on cancellation would terminate the process with the fixture in place and its sources on disk,
+    // which is how residue reaches a later commit. The guard restores and exits non-zero instead.
+    disarmGuard = armUnoFixtureInterruptionGuard(transaction, {
+      onSignal: (signal, restored) => {
+        process.stderr.write(
+          `verify-u04-module-extension: ${signal} — the fixture was ${restored?.ok === true ? "restored" : "NOT restored"}\n`,
+        );
+      },
+    });
 
     for (const phase of COMPOSED_PHASES) {
       if (!(await buildArtifact(nextBin, phase.build))) return 1;
@@ -680,6 +770,8 @@ async function gateBody(nextBin, before) {
     }
     return 0;
   } finally {
+    // The normal path disarms first, so an interruption during the final checks cannot race the explicit restore below.
+    if (disarmGuard !== null) disarmGuard();
     await stopServer(server);
     if (transaction !== null && transaction.status === "armed") {
       const restored = await transaction.restore();
@@ -688,6 +780,13 @@ async function gateBody(nextBin, before) {
     }
     const after = deploymentStatus();
     check("the committed deployment tree is clean after the gate", after === before, after.slice(0, 200));
+    // Residue is checked by name as well as by `git status`, because an ignored leftover would not appear there.
+    const residue = fixtureResidue(ROOT, fixturePlan(new Map()).fixtureSources.map((source) => source.path));
+    check(
+      "the gate leaves no generated fixture source behind",
+      residue.length === 0,
+      residue.join(", "),
+    );
   }
 }
 
@@ -720,6 +819,14 @@ async function main() {
   mkdirSync(resolve(ROOT, ".temp"), { recursive: true });
   const before = deploymentStatus();
   check("the committed deployment tree is clean before the gate", before === "", before.slice(0, 200));
+  // Named before anything runs: a leftover fixture source is the previous run's residue, and saying so here is what turns it into a
+  // diagnosis instead of an unexplained refusal later.
+  const residueBefore = fixtureResidue(ROOT, fixturePlan(new Map()).fixtureSources.map((source) => source.path));
+  check(
+    "the deployment content root holds no leftover fixture source before the gate",
+    residueBefore.length === 0,
+    residueBefore.join(", "),
+  );
 
   return runWithFinalChecks(
     () => gateBody(nextBin, before),
