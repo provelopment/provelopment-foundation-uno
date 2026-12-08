@@ -239,9 +239,80 @@ controlled run of both requests against a single server with the two headers var
 logged; I did not take it because running the contact server now would compete with the clean-room gate this cycle was told to leave
 undisturbed.
 
-## Q1.3 — retained, unchanged
+## Q2 — retained, unchanged
 
 `home.en-001.md` stays. No deletion, no associated refactoring.
+
+---
+
+# Fourth cycle — contact trust resolved; handback of a partial account
+
+Candidate: `1a8dca6` on `work/uno-assurance` (the push before it, `6e06a3e`, is the revision the hosted runs below name).
+
+## Q1 — Contact trust: resolved, and the mechanism was not the headers
+
+I reproduced the accepted and the failing requests against **one** server with a temporary, redacted diagnostic that reported only
+the inputs of the decision and never a header value. The measurement settled it:
+
+| Variant | Status | urlHost | resolved host | trust |
+| --- | --- | --- | --- | --- |
+| plain | 403 `contact:publication-unproven` | `localhost:<port>` | `localhost:<port>` | untrusted |
+| +`x-forwarded-for` | 403 `contact:publication-unproven` | `localhost:<port>` | `localhost:<port>` | untrusted |
+| +`x-real-ip` | 403 `contact:publication-unproven` | `localhost:<port>` | `localhost:<port>` | untrusted |
+| +both | 403 `contact:publication-unproven` | `localhost:<port>` | `localhost:<port>` | untrusted |
+
+The two headers I had been varying change nothing. Next.js rewrites the request authority to the **loopback address it accepted the
+connection on** and supplies `x-forwarded-host` with that value itself; with no proved trust no forwarded host may be believed, so the
+request cannot be attributed to any published Page and is refused at publication **before an address is ever consulted**.
+
+So the responsible boundary was the harness, and only the harness. Its case asserted that five rotating *claimed* addresses are
+accepted on the untrusted server — a premise that was true of the version-1 single-base world, where the loopback origin *was* the
+served origin, and is unattainable under the approved version-2 topology. The product rule was not touched: publication
+authorization, proxy trust, origin enforcement and the abuse controls are exactly as they were.
+
+Corrected case, and the full gate is green — **38 passed, 0 failed**:
+
+1. five rotating claimed addresses are **refused identically** at `403:contact:publication-unproven` — a forged address cannot claim
+   a Page, and cannot even reach a bucket;
+2. a sixth with a fresh address meets `429 too-many-requests`, because the limiter is taken *before* the publication decision, so a
+   submission refused at publication still spends the shared bucket — the five claims bought exactly nothing;
+3. that refusal carries a `retry-after` hint rather than an invented success.
+
+Two of these three assertions I had first written wrongly (expecting 403 for the sixth); the gate refuted them, and I corrected the
+assertions to the measured behaviour rather than adjusting the product to fit my expectation.
+
+## Q2 — One snapshot for authority and identity
+
+`readUnoDeclarationSnapshot(root)` in the confined reader now reads the three declarations **once** and returns both the values and
+the digest of exactly what that read saw; `readAuthority` derives its memo key from that snapshot plus one call to the deployment
+environment adapter, and resolves the authority from **the same snapshot**. The window in which the identity of one read could be
+cached against the authority of another is removed, not narrowed. Still no filesystem access and no `process.env` in the
+composition: architecture `fail 0`, typecheck clean, the declaration-identity suite 3/3 and the serving suites 9/9.
+
+A real defect surfaced while verifying this: the content-only key was not scoped to the root, so two roots carrying equal
+declarations produced the same identity. Twenty-seven test files failed and I traced it to that collision; the key now carries the
+root, and the same command fell to **1 failed test of 1922**. The remaining failure and 46 file-level collection errors are
+**unattributed** — I have not triaged them, and I will not call the local sequence complete until I have.
+
+## Q3 — Not qualified
+
+Candidate `1a8dca6`; hosted evidence available at the time of writing:
+
+| Workflow | `6e06a3e` |
+| --- | --- |
+| Uno Bootstrap Verify `48063643986` | **success** |
+| Verify U01 baseline `48063643956` | in progress — no outcome claimed |
+
+Distribution qualification **has not been run from an isolated checkout**. The earlier detached run was invalidated because I edited
+the working tree it read, and I stopped it rather than let it burn an hour producing an unattributable verdict. The complete local
+sequence is therefore **not** complete: architecture, typecheck, the contact gate and the two serving suites pass; the full vitest
+sweep has one failed test and 46 file-level errors outstanding.
+
+## Q4 — This report
+
+Published to `docs/mca-ia` as an accurate partial account of completed and outstanding obligations. It is an evidence document, not
+an acceptance decision. No main publication, no release, no tag, no donor modification, no provider activation. Nine Sites, 149
+published Pages, approved branding, presentation and neutral starter preserved; `home.en-001.md` retained.
 
 ## Q3 — not satisfied, but narrower than before
 
