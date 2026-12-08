@@ -12,6 +12,9 @@
  * matches nothing. This module reads no request header itself: only the thin document edge does, and it passes the value
  * here as an argument.
  */
+import { statSync } from "node:fs";
+import { join } from "node:path";
+
 import { readUnoDeclarationValue } from "../adapters/efs/uno-confined-source-reader";
 import { readUnoOwnedMedia, type UnoOwnedMediaOwner } from "../adapters/assets/uno-owned-media-reader";
 import { planUnoPageAssets, readUnoPageAssetOccurrence, type UnoPageAssetPlan } from "../application/plan-uno-page-assets";
@@ -144,6 +147,53 @@ function declaredVersion(value: unknown): number | null {
 }
 
 /**
+ * The declaration is resolved **once per process**, and re-resolved when it changes.
+ *
+ * WHY. `readAuthority` validates the whole authored graph, so its cost grows with the number of Pages, and every planner entry
+ * point calls it. Discovery plans each candidate through one of those entry points, which made a sitemap plan cost
+ * `Pages × validate(whole graph)` — measured at 19 ms per published Page, 2.8 s for the 149-Page demonstration, on every call.
+ * The sitemap route pays that per request, and a unit test with a five-second budget was the first thing to hit it. The
+ * declaration is a build input: it does not change while a process serves it, so the second and later reads are pure waste.
+ *
+ * WHY THIS KEY. A cache that cannot notice a change would be worse than the cost it removes, so the key carries the identity the
+ * answer actually depends on: each declaration file's size and modification time (a regenerated manifest invalidates), and the
+ * deployment statement's own environment (a hosted origin replaces the reserved example origin, and a test that states a
+ * different deployment must not read the previous answer). Nothing else is memoised: every request still reads its Page source,
+ * still resolves its addresses and is still validated.
+ */
+let authorityMemo: { readonly key: string; readonly value: ServingAuthority } | null = null;
+
+/** The declaration files the resolved authority is read from, in the order the fingerprint names them. */
+const DECLARATION_FILES = Object.freeze([
+  "deployment/efs/manifest.json",
+  "deployment/uno.config.json",
+  "deployment/uno.deploy.json",
+]);
+
+/** The environment a deployment statement is read from; each one changes which origin the authority answers on. */
+const DEPLOYMENT_STATEMENT_VARIABLES = Object.freeze([
+  "VERCEL",
+  "VERCEL_ENV",
+  "VERCEL_PROJECT_PRODUCTION_URL",
+  "UNO_CANONICAL_ORIGIN",
+]);
+
+/** The identity one resolved authority depends on: the declaration files as they are now, and the deployment statement. */
+function authorityCacheKey(root: string): string {
+  const parts: string[] = [root];
+  for (const relative of DECLARATION_FILES) {
+    try {
+      const stats = statSync(join(root, relative));
+      parts.push(`${relative}:${String(stats.size)}:${String(stats.mtimeMs)}`);
+    } catch {
+      parts.push(`${relative}:absent`);
+    }
+  }
+  for (const name of DEPLOYMENT_STATEMENT_VARIABLES) parts.push(`${name}=${process.env[name] ?? ""}`);
+  return parts.join("|");
+}
+
+/**
  * Resolve the committed authority from the two fixed declarations.
  *
  * A version-2 declaration is validated **once**, so the validated binding set is the only authority downstream and an
@@ -151,6 +201,15 @@ function declaredVersion(value: unknown): number | null {
  */
 function readAuthority(): ServingAuthority {
   const root = process.cwd();
+  const key = authorityCacheKey(root);
+  if (authorityMemo !== null && authorityMemo.key === key) return authorityMemo.value;
+  const value = resolveAuthority(root);
+  authorityMemo = Object.freeze({ key, value });
+  return value;
+}
+
+/** Resolve and validate the declaration now, bypassing the memo. */
+function resolveAuthority(root: string): ServingAuthority {
   const manifest = readUnoDeclarationValue(root, "manifest", UNO_SOURCE_LIMITS.manifestBytes);
   const selection = readUnoDeclarationValue(root, "selection", UNO_SOURCE_LIMITS.configBytes);
   if (manifest === null || selection === null) {

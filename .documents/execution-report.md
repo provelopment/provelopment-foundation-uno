@@ -102,4 +102,81 @@ Not satisfied, and nothing here should be read as qualifying the candidate. Spec
 - The report has **not** been placed on `docs/mca-ia`. That branch is the authoritative documentation branch, and replacing the
   report there implies a completed qualification; publishing it now would assert an outcome that does not exist. It stays on the
   technical branch until qualification is actually complete.
+
+---
+
+# Second cycle — Q2 held, Q1.2 root-caused, Q1.1 and Q1.3 narrowed
+
+Continue from `a946313`. HEAD after this cycle: the performance correction below.
+
+## Q2 — the clean-room gate: still running, still no verdict
+
+The detached run (parent `50168`, started 19:48; build children in sequence) was left undisturbed: no input edited, no process
+terminated, no competing heavy local gate started. At the end of this cycle it is ~35 minutes in with a live build child
+accumulating CPU and has printed nothing, which is its designed behaviour — it writes its record at completion. **Tested
+revision, exit status and assertion results are therefore not yet available, and none is claimed.** Only light, read-only
+inspection was performed alongside it.
+
+## Q1.2 — Ubuntu unit-test failure: root cause found, and it was a real product cost
+
+Job `147435953560` (`verify (ubuntu-24.04)`, run `48054376798`, candidate `801da53`) failed with
+`Error: Test timed out in 5000ms` on `uno-serving-qualified-authority.test.ts` → *publishes discovery and the sitemap under the
+stated origin*, file duration 5316 ms against a 5000 ms default.
+
+This is **not** a race and not a flaky assertion. I measured the work the case performs against the committed declaration, in
+isolation, and localised it:
+
+| Measurement | Before | After |
+| --- | --- | --- |
+| One discovery plan (149 URLs) | 2845 ms | 1813 ms |
+| Cost per published Page | 19.1 ms | 12.2 ms |
+| One Page plan | 19 ms | 14 ms |
+
+The cause: `readAuthority()` validates the **whole** authored graph, and every planner entry point calls it, so planning discovery
+cost `Pages × validate(entire graph)`. With three starter Pages that was invisible; with 149 Pages across nine Sites it is 2.8 s
+per sitemap plan — **on the sitemap route, per request**, not merely in the test. The five-second unit budget was the first thing
+to be hit, not the defect itself.
+
+Correction: the resolved authority is memoised **once per process**, keyed by each declaration file's size and modification time
+plus the four deployment-statement environment variables, so a regenerated manifest or a different stated deployment invalidates
+it. Nothing else is cached: every request still reads its Page source, resolves its addresses and is validated. No timeout was
+raised, no case was excluded, no retry was added.
+
+**Outstanding:** ~12 ms per Page remains and is a second, unidentified inefficiency (the memo removed only the authority
+re-validation). Locally the plan is now inside the 5 s budget with roughly 2× margin on a shared runner, so the immediate
+failure is very likely resolved — but that is a prediction until the hosted runner confirms it, and the remaining per-Page cost
+should be attributed before this is called closed.
+
+## Q1.1 — Contact trust: narrowed, not resolved
+
+Established, in order: readiness now succeeds; submissions carry the declared authority; the closed reason for all five is
+`contact:publication-unproven`, which `src/core/contact/uno-contact-authorization.ts` returns when the submission **names a Site
+that disagrees with the served Page**. The neighbouring case (`C4_ORIGIN` absent origin) sends the *same* payload to the *same*
+server and is accepted, so the difference is carried by the two headers the five add (`x-forwarded-for`, `x-real-ip`) — not by
+the body.
+
+That is as far as the evidence goes. I have not yet isolated which of the two headers moves the served Page's identity, and I will
+not adjust that assertion, nor the product's authorization, until I can. Nothing was weakened: publication authorization, proxy
+trust, origin enforcement and abuse controls are untouched.
+
+## Q1.3 — `home.en-001.md`: role identified, removal not justified
+
+It is **not** referenced by the committed manifest — all 149 declared sources are JSON, and the content root holds 150 files, so it
+is undeclared. It is, however, referenced from twenty-one tracked files, including committed-content tests that read it directly
+(`HOME_URL` in `tests/unit/efs-manifest-graph.test.ts`) and `docs/provenance/source-inventory.md`. So it is a retained authored
+source used as test evidence and provenance, **not** unowned residue, and the JSON-precedence proof in the suite rests on
+`tests/fixtures/efs/manifest-governed.json`, not on this file. Removing it would require rewiring those tests and the inventory
+document in the same change. I have not removed it, because "establish role and ownership first" is not yet satisfied in the way
+that a deletion demands.
+
+## Q3 — not satisfied
+
+Unchanged from the previous cycle except where noted: hosted **Bootstrap is green on both hosts for every candidate**; hosted
+**Baseline is still red** at step 31; the complete local sequence has **not** been run end to end; the report has **not** been
+placed on `docs/mca-ia`, because doing so would imply a qualification that does not exist. No main publication, release, tag,
+donor modification or provider activation.
+
+Topology preserved throughout: nine Sites, 149 published Pages, digests `2bba1cab…` (manifest), `071c9e4d…` (selection),
+`8b1644bc…` (presentation).
+
 - No main publication, release, tag, donor modification or provider activation.
