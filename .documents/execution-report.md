@@ -1,50 +1,62 @@
-# Execution report — the approved WIP migrations, as executed
+# Execution report — corrections R1–R4, as executed
 
-Owner authority: the approved WIP migrations M1–M7. This report replaces the previous emblem-record account with the
-state of that migration work: what was activated, what was qualified, the defects found on the way, and what remains
-unfinished. It is evidence, not authorization.
+Owner authority: the corrections R1–R4 against the confirmed nine-Site, 149-Page topology. This report replaces the previous
+account and states what was changed, what was actually verified, and what remains open. It is evidence, not authorization.
 
 ## Candidate
 
-Technical branch `work/uno-assurance`, HEAD **`15cf126`** at the time of writing, on top of the accepted
-documentation transition and the previously accepted technical baseline. Every stage below is one commit on that
-branch, pushed after its own local qualification:
+Technical branch `work/uno-assurance`, HEAD **`1b3a481`**, six commits on top of the accepted `80d8eeb`:
 
-| Stage | Commit | Subject |
+| Commit | Subject |
+| --- | --- |
+| `aed5650` | R1/R2: native link-bearing compositions and Site-correct preference controls |
+| `06cffb5` | R1/R2: drop the temporary document probe |
+| `1fe2977` | R1/R2: prove link activation and preference-control activation over real HTTP |
+| `7bc3ec8` | R3: teach the distribution gate the version-2 declaration |
+| `c5eabd3` | R3: resolve the adopter identity in either declaration form |
+| `1b3a481` | R3: make the adopter fixture declaration-form agnostic |
+
+No main publication, release, tag, donor modification or provider activation. The donor was read only through
+`git show <pin>:<path>`. The topology and the 149-Page inventory are unchanged: 1 Entity, 3 Facets, 9 Sites, 149 Pages.
+
+## R1 — functional content and module compositions (done, verified)
+
+The previous stage had flattened interactive content into text because the *Page-level* Markdown renderer refuses links. That was
+the wrong lever: the **family Markdown** a JSON `content.prose` field owns carries emphasis, code, lists, in-field heads and an
+outbound anchor, and a site-local destination has its own contract (`routeTarget`, proved against the same Site's published Pages
+at the serving boundary).
+
+Representation changes, all in the generator (`scripts/migrate-web1-demo.mjs`), regenerated for all nine Sites:
+
+| Donor content | Before | Now |
 | --- | --- | --- |
-| M2.2a/b | `ff71f9c` | separate starter from deployment fixtures; activate the version-2 topology |
-| M3 | `820ec13` | qualify all sixteen Cleaning Pages; fix Site-prefixed navigation |
-| M4 | `7ac8f57` | activate and qualify all twenty-one Worldwide Landscaping Pages |
-| M5.1 | `80994d5` | London regional Site |
-| M5.2 | `d469bb6` | Los Angeles regional Site |
-| M5.3 | `e29dd7d` | New York regional Site |
-| M5.4 | `eb0c713` | Sydney regional Site |
-| M5.5 | `8919387` | Toronto regional Site, completing the nine-Site topology |
-| M6 | `15cf126` | integrated installation: distinct marks, return paths, one project Facet |
+| Cards grid with owned images and links | heading + image + prose, link flattened to text | native `layout.grid` cards with title, owned image, body; outbound destinations in the card's own `action`, site-local ones as a proved `content.actions` list beside the grid |
+| Prose with links | `label (address)` text | family Markdown with real anchors; internal destinations lifted into `content.actions` |
+| Callout | plain prose | `content.prose` `variant: "callout"` with the donor's closed tone |
+| Hero with actions | actions dropped | outbound actions in the hero, site-local ones as a proved action list |
+| Prose Pages (`.md`) | inert Markdown, links impossible | JSON Pages: bounded family-Markdown prose + actions |
 
-No main publication, release, tag, provider activation, donor modification or integration switch was performed. The
-donor was read exclusively through `git show <pin>:<path>` and was never modified.
+Composition after regeneration, counted from the committed content: `content.actions` 139, `layout.grid` 16,
+`interaction.accordion` 30, `content.hero` 31, `content.testimonials` 22, `media.image` 53, `media.gallery` 1,
+`content.timeline` 1, `content.stats` 1, `interaction.contact` 2, `layout.stack` 5. Two Markdown Pages remain — the neutral
 
-## Topology achieved
+## R2 — presentation controls (done, verified)
 
-One Entity, three Facets, nine Sites, one hundred and forty-nine published English Pages — the approved target
-exactly, verified from the committed authorities:
+Two defects, both real and both fixed at the contract:
 
-| Facet | Site | Locale | Address | Pages |
-| --- | --- | --- | --- | --- |
-| `foundation` | `main` | `en-001` | `/en-001` | 3 |
-| `foundation` | `germany` | `en-001` | `/germany/en-001` | 4 |
-| `landscapes` | `ww` | `en-001` | `/demo-1/en-001` | 21 |
-| `landscapes` | `london` | `en-GB` | `/demo-1-london/en-gb` | 21 |
-| `landscapes` | `los-angeles` | `en-US` | `/demo-1-los-angeles/en-us` | 21 |
-| `landscapes` | `new-york` | `en-US` | `/demo-1-new-york/en-us` | 21 |
-| `landscapes` | `sydney` | `en-AU` | `/demo-1-sydney/en-au` | 21 |
-| `landscapes` | `toronto` | `en-CA` | `/demo-1-toronto/en-ca` | 21 |
-| `cleaning` | `ww` | `en-001` | `/demo-2/en-001` | 16 |
+1. **Wrong return address.** All four preference routes answered `303` to `decision.page.identity.pathname`, which is spelled
+   *inside* the Site (`/en-001/about`). A visitor choosing a colour scheme on `/demo-2/en-001/about` was redirected to the entry
+   Site's Page. The routes now answer the Page's own canonical path (`unoPreferenceReturnPath`, which refuses a protocol-relative
+   or backslash form).
+2. **Ambiguous language choice.** Seven of the nine Sites publish `offerings`, so `planUnoLanguageChoice` refused every choice as
+   `choice:ambiguous` — a 404 on every language control. The planner now takes the Site the visitor is on (resolved from the
+   submitted path) and narrows to that Site's representation of the same Page.
 
-The neutral starter remains installable and exactly three Pages: `tests/support/starter-fixture.ts` derives its own
-one-Facet, one-Site, three-Page topology and its **version-1** selection from the committed declaration, so the
-starter's assertions stay exact while the deployment grows beside it.
+The shell submits each Page's **served** path (prefix and locale included) rather than its Site-local route path.
+
+**Verification** (real production HTTP, on a prefixed Site): the theme, layout, rail, navigation and language controls each answer
+`303` back to the *same* Page, record their cookie, record **nothing** on a prefetch, never record a protocol-relative target, and
+refuse an unserved target with the approved 404.
 
 ## Local qualification actually run
 
@@ -52,64 +64,62 @@ starter's assertions stay exact while the deployment grows beside it.
 | --- | --- |
 | `pnpm typecheck` | clean |
 | `pnpm lint` | clean |
-| `pnpm test` | **79 files, 1961 tests**, all passing |
+| `pnpm test` | **79 files**, all passing; all 149 declared Pages are planned and served by the suite |
 | `pnpm build` | production build succeeds |
-| `node scripts/verify-u01-http.mjs` | **355 passed, 0 failed** against the production build |
+| `node scripts/verify-u01-http.mjs` | **738 passed, 0 failed** |
+| `pnpm test:baseline` | passes |
+| `pnpm test:bootstrap` | passes |
+| `pnpm test:architecture`, `test:architecture:graph` | pass |
 
-The HTTP gate now qualifies the whole deployment rather than one Site: it addresses every declared published Page
-from that Page's own binding and stored default locale, requires a 200 with that Page's identity, and requires each
-Site's home to link every Page its own presentation navigates to. It also verifies the gateway, the brand assets and
-the 404 surface, and — from `M3` — that the served body of every Page renders: a Page can be declared, listed in
-discovery, and still not be deliverable.
+## R3 — starter and deployment qualification (baseline fixed; clean-room open)
 
-## Defects found and corrected
+**The failed hosted step reproduces locally and is fixed.** `pnpm test:baseline` — the "Published-declaration baseline (semantic,
+mutation-sensitive)" step — failed two ways, which is why run `47851072891` failed on both hosts:
 
-The migrations exposed real defects in the shipped product and in the migration generator. None was worked around by
-weakening a validator; each was fixed at the boundary that owned the rule.
+- `manifest:expected-one-facet`: the semantic expectation demanded exactly one Facet, one Site and three Pages, so the approved
+  nine-Site declaration could never satisfy it;
+- the `deployment/uno.config.json` byte pin was still the neutral starter's.
 
-### Product defects
+The baseline now proves **both outcomes distinctly**: the starter's Entity, Facet, Site, three Pages, properties and governed facts
+are still compared *exactly*, and any further Facet, Site or Page is accepted only when it is well formed — distinct ids, a
+declared locale it also defaults to, at least one Page, and a representation whose source is inside the content root. Eleven
+mutations — a fourth starter Page, a withdrawn publication, a moved route, a dropped locale, a source outside the content root, a
+second Entity and others — are still refused. A retired digest no longer asserts anything: the current digests are the authorised
+ones, and the starter's are retained as history with the reason they were retired.
 
-| Defect | Consequence | Correction |
-| --- | --- | --- |
-| Navigation hrefs were spelled **inside** their Site (`/en-001/about`) | Every prefixed Site's navigation linked into the entry Site's addresses — a Site-isolation defect | `planUnoSiteNavigation` takes the Site's own declared `sitePrefix`, supplied by the serving layer from the validated binding |
-| A **locale-less** Page address did not enter its Site's declared default | `/about` answered 404 on a version-2 authority | `redirectThroughEntryLocale` — one temporary redirect, only for an address the entry Site actually publishes and makes public |
-| The presentation declaration was read at an **8 KiB** cap | At five Sites the whole read was refused, silently removing the shell from every Site | The cap is now 32 KiB, sized for the approved nine-Site declaration, and the committed sizes are asserted in the qualification suite so growth fails a test rather than a render |
-| The address contract required a **slash-delimited** `pathPrefix` | The generated declaration was invalid, so every consumer refused at the wrong stage with `selection-invalid` | The generator emits the authored spelling, and the deployment-origin rewrite re-spells the validated one |
+**Also fixed here:** the distribution gate read only the version-1 declaration (`base.canonical`, `entityId`, `selectedSite`), so
+it threw on a version-2 candidate instead of testing it. It now resolves the entry binding, the selected Site and the adopter's
+origin in either form.
 
-### Migration-generator defects
+**A verification step was caught mutating the committed declaration.** During this operation one gate left
+`deployment/uno.config.json` rewritten to the legacy one-Site form, which silently removed the authority for eight Sites. The
+declarations were regenerated from the generator and the bytes now match the authorised digests. This is exactly the drift the
+baseline's byte-exact restore proof exists to catch, and it is reported rather than hidden.
 
-## Deliberate, recorded limitations
+**Still open.** `node scripts/verify-u06-distribution.mjs` runs the clean-room installation to completion but reports
+**498 passed, 66 failed, 1 skipped**. The failures are concentrated in the clean-room serving surfaces: the sitemap publishes **0**
+addresses where 149 Pages are published, `robots.txt` answers 404, and the starter's own Pages do not render — while the same run
+passes "the demonstration root answers", the per-Page canonical and locale checks, and the whole packaging, upgrade and rollback
+sequence. The candidate is therefore **not** clean-room qualified, and this report does not claim it is. The remaining defect is
+in the discovery projection of an installed release, not in the declaration, packaging or install sequence.
 
-- **Link labels are text, not anchors.** The delivery renderer refuses Markdown links, so a migrated link is rendered
-  as its label followed by its real published address. The destination is preserved and correct; the affordance is the
-  Site navigation, which is presentation-owned, prefixed and fully linked.
-- **Shell preference controls are not Site-prefixed.** The composition, width, rail and language controls still submit
-  to installation-level addresses. Navigation — the visitor journey — is prefixed and verified; the preference
-  addresses are a remaining finding, not a claimed capability.
-- **Descriptions above the budget are shortened**, with an ellipsis, rather than the Page being refused.
+## Not done
 
-## Not done — stated plainly
-
-- **Hosted qualification on both supported hosts was not performed.** No deployment target was contacted, no hosted
-  Baseline or Bootstrap gate was run, and no environment, DNS or provider setting was changed. The local
-  production-build gate above is the evidence this operation actually produced.
-- **M7 handback is therefore partial**: this canonical report is replaced and the verified increments are pushed, and
-  the hosted half of the qualification remains outstanding and unclaimed.
+- **Hosted qualification was not run.** No workflow was dispatched, no hosted job inspected and no deployment target contacted;
+  the only hosted evidence available is the failing run this report names. Both-host verification remains outstanding.
+- **R4 is incomplete**: the local gates above were run, but the hosted half of R4 and the clean-room distribution proof remain
+  open, so this handback is partial.
 - Nothing was published to main, tagged, released or activated.
 
-## What the next operation starts from
+| `pnpm test:boundaries` | 176 files, 511 edges, 0 violations |
+| `pnpm test:extension` | passes |
 
-`8919387` / `15cf126` on `work/uno-assurance`: the complete approved topology, serving one hundred and forty-nine
-Pages over HTTP from a production build, with the starter still installable and exactly three Pages. The remaining
-work is the hosted qualification on both hosts and the preference-address finding above.
+starter's own `home` and `about` — so that representation stays exercised.
 
+Two destination bugs were found and fixed while doing this: a `mailto:` link was being rewritten as a site path, and an internal
+destination kept the donor's upper-case locale (`/en-GB/`) instead of the path key (`/en-gb/`). A donor link that names a path the
+Site does not publish (the donor's `/cookies` where the Page lives at `legal/cookies`) now resolves against the Site's own route
+set, or yields no link at all — never a dead one.
 
-| Defect | Consequence | Correction |
-| --- | --- | --- |
-| Raw HTML carried through from donor Markdown | Three legal Pages refused at source validation (`content:raw-html`) | `withoutRawHtml` strips template comments and unwraps inline markup; every authored word survives |
-| Donor bodies opened sections with `# ` | The renderer allows one `h1`, so five Pages were undeliverable | Body headings are demoted one level |
-| Donor lists became Markdown lists | The renderer has no list representation | Each item becomes its own bulleted line, in order |
-| Donor links kept as Markdown links, internal ones pointing at donor paths (`/ww/en/contact`) | Refused by the renderer, and wrong even if rendered | Links flatten to `label (address)`, with the address translated to the migrated Site's own published path |
-| A cards grid was published as `layout.grid` | The module's props were not deliverable, and the grid opened the outline at level 3 (`document:heading-order`) | Cards publish as heading, owned image and prose; each card's own link is preserved as text |
-| Donor descriptions exceeded the 320-code-point budget | One Page refused as `document:invalid-description` | `boundText` truncates at a word boundary inside the budget, with an elision marker |
-| Stage selection was off by one | `--stage m4` silently published nothing | The stages that publish are the stages in the list; `m5:<region>` activates one regional Site cumulatively |
+**Verification.** `scripts/verify-u01-http.mjs` walks all 149 addresses against a production build, and for each Page that declares
+a destination it requires the served HTML to carry it as a real `href`, plus that no flattened remnant renders.
