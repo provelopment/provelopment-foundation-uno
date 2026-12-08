@@ -243,9 +243,20 @@ undisturbed.
 
 `home.en-001.md` stays. No deletion, no associated refactoring.
 
-## Q3 — not satisfied
+## Q3 — not satisfied, but narrower than before
 
-Candidate `85f2cc5` is pushed and both hosted workflows are triggered; their results are not yet known and none is claimed. The
-complete local sequence has not been run end to end. The report remains on the technical branch only.
+Verified on the candidate `85f2cc5` after push:
+
+| Workflow | Result |
+| --- | --- |
+| Uno Bootstrap Verify `48060973680` | **success** |
+| Verify U01 baseline `48060973740` | **failure** — jobs `147458637620` (ubuntu), `147458638218` (windows) |
+
+The only failing step on either host is **31, Contact request integrity (media type, origin, trust, bounds, capacity)**. Architecture
+boundaries — the step that failed on `b4473aa` — now passes on both hosts, which confirms the Q1.2 correction on the same runner that
+refuted the previous one. The remaining Baseline failure is Q1.1 and nothing else.
+
+The complete local sequence has not been run end to end. The report remains on the technical branch only: `docs/mca-ia` gets it once
+the candidate is green or once the owner accepts a partial report, and never as an implied acceptance.
 
 - No main publication, release, tag, donor modification or provider activation.
