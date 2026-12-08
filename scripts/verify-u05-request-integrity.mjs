@@ -40,14 +40,17 @@ const RECIPIENT = "inbox@uno-synthetic.test";
 const SENDER = "website@uno-synthetic.test";
 
 /**
- * The `Host` the committed declaration answers for.
+ * The served origin and authority, read from the committed declaration in either of its forms.
  *
- * Read from the declaration rather than hard-coded, in both of its forms, so an adopter's own origin works unchanged.
+ * These tests reason about "the origin naming the served host". Under a version-1 declaration that was the loopback address the
+ * gate happened to bind; under the approved version-2 topology the served origin is the one the declaration binds, and the contact
+ * planner refuses a submission it cannot attribute to a published Page on **that** authority (`contact:publication-unproven`). So
+ * the origin every request carries, and every origin these tests construct, comes from the declaration rather than from the port.
  */
-function declaredRequestHost() {
+function declaredServedOrigin() {
   const selection = JSON.parse(readFileSync(resolve(ROOT, SELECTION), "utf8"));
   if (typeof selection?.base?.canonical === "string" && selection.base.canonical.length > 0) {
-    return new URL(selection.base.canonical).host;
+    return new URL(selection.base.canonical).origin;
   }
   const entry = selection?.default ?? (Array.isArray(selection?.sites) ? selection.sites[0] : undefined);
   const binding = Array.isArray(selection?.sites)
@@ -55,7 +58,12 @@ function declaredRequestHost() {
     : undefined;
   const origin = typeof binding?.origin === "string" ? binding.origin : "";
   if (origin.length === 0) throw new Error("the declaration names no origin for its entry Site");
-  return new URL(origin).host;
+  return new URL(origin).origin;
+}
+
+/** The `Host` the committed declaration answers for. */
+function declaredRequestHost() {
+  return new URL(declaredServedOrigin()).host;
 }
 
 /**
@@ -183,25 +191,59 @@ function payload(overrides = {}) {
   };
 }
 
-/** One POST with explicit headers, so media type, origin and forwarded values are the variables under test. */
-async function post(base, options = {}) {
+/**
+ * One POST with explicit headers, so media type, origin and forwarded values are the variables under test.
+ *
+ * Sent through `node:http` rather than `fetch` for one reason: the request must carry the **declared** `Host`, and `Host` is a
+ * forbidden header in the WHATWG fetch standard. Without it the submission arrived on `127.0.0.1:<port>`, which no binding
+ * declares, and the contact planner refused every accepted-path case with `contact:publication-unproven` — the same harness defect
+ * that hid the Home 404 and the trace allowlist.
+ */
+function post(base, options = {}) {
   const {
     body = payload(),
     headers = {},
     mediaType = "application/json",
     raw = null,
   } = options;
-  const response = await fetch(`${base}/api/contact`, {
-    method: "POST",
-    headers: {
+  const target = new URL(`${base}/api/contact`);
+  const text = raw === null ? JSON.stringify(body) : raw;
+  return new Promise((done, fail) => {
+    const sent = {
+      host: declaredRequestHost(),
       ...(mediaType === null ? {} : { "content-type": mediaType }),
       ...headers,
-    },
-    body: raw === null ? JSON.stringify(body) : raw,
-    redirect: "manual",
-    signal: AbortSignal.timeout(20_000),
+    };
+    if (raw === null && mediaType !== null) sent["content-length"] = String(Buffer.byteLength(text));
+    const call = httpRequest(
+      {
+        protocol: target.protocol,
+        hostname: target.hostname,
+        port: target.port,
+        path: `${target.pathname}${target.search}`,
+        method: "POST",
+        headers: sent,
+        agent: false,
+      },
+      (response) => {
+        let received = "";
+        response.setEncoding("utf8");
+        response.on("data", (chunk) => (received += chunk));
+        response.on("end", () => {
+          let parsed = {};
+          try {
+            parsed = JSON.parse(received);
+          } catch {
+            parsed = {};
+          }
+          done({ status: response.statusCode ?? 0, body: parsed, headers: response.headers });
+        });
+      },
+    );
+    call.on("error", fail);
+    call.setTimeout(20_000, () => call.destroy(new Error("timeout")));
+    call.end(text);
   });
-  return { status: response.status, body: await response.json().catch(() => ({})), headers: response.headers };
 }
 
 /**
@@ -265,7 +307,7 @@ function stalledRequest(port, { body = payload(), timeoutMs = 20_000, headers = 
         .map(([name, value]) => `${name}: ${value}\r\n`)
         .join("");
       socket.write(
-        `POST /api/contact HTTP/1.1\r\nHost: ${HOST}:${port}\r\ncontent-type: application/json\r\ncontent-length: ${text.length}\r\n${extra}connection: keep-alive\r\n\r\n${text.slice(0, Math.floor(text.length / 2))}`,
+        `POST /api/contact HTTP/1.1\r\nHost: ${declaredRequestHost()}\r\ncontent-type: application/json\r\ncontent-length: ${text.length}\r\n${extra}connection: keep-alive\r\n\r\n${text.slice(0, Math.floor(text.length / 2))}`,
       );
     });
   });
@@ -328,8 +370,9 @@ async function checkBoundaryRules(base, report) {
     `${nullOrigin.status} ${JSON.stringify(nullOrigin.body)}`,
   );
 
+  const served = declaredServedOrigin();
   const agreeing = await post(base, {
-    headers: { origin: `http://${HOST}:${new URL(base).port}`, "x-forwarded-for": "198.51.100.15" },
+    headers: { origin: served, "x-forwarded-for": "198.51.100.15" },
   });
   report.check(
     "C3_ORIGIN an origin naming the served host is admitted",
@@ -342,9 +385,9 @@ async function checkBoundaryRules(base, report) {
 
   // `C4`: the whole origin is compared. The same host and port on another scheme, and the same host on another port, are
   // different origins and are refused.
-  const port = new URL(base).port;
+  const scheme = new URL(served).protocol === "https:" ? "http:" : "https:";
   const downgraded = await post(base, {
-    headers: { origin: `https://${HOST}:${port}`, "x-forwarded-for": "198.51.100.18" },
+    headers: { origin: `${scheme}//${new URL(served).host}`, "x-forwarded-for": "198.51.100.18" },
   });
   report.check(
     "C4_ORIGIN an origin on another scheme for the same host and port is refused",
@@ -353,7 +396,7 @@ async function checkBoundaryRules(base, report) {
   );
 
   const otherPort = await post(base, {
-    headers: { origin: `http://${HOST}:${Number(port) + 1}`, "x-forwarded-for": "198.51.100.19" },
+    headers: { origin: `${new URL(served).protocol}//${new URL(served).hostname}:8443`, "x-forwarded-for": "198.51.100.19" },
   });
   report.check(
     "C4_ORIGIN an origin on another port for the same host is refused",
@@ -492,7 +535,7 @@ async function checkBoundedInput(base, report) {
   const big = JSON.stringify({ ...payload(), message: oversized });
   const streamed = await rawRequest(port, {
     head:
-      `POST /api/contact HTTP/1.1\r\nHost: ${HOST}:${port}\r\ncontent-type: application/json\r\n` +
+      `POST /api/contact HTTP/1.1\r\nHost: ${declaredRequestHost()}\r\ncontent-type: application/json\r\n` +
       `content-length: ${big.length}\r\nx-forwarded-for: 198.51.100.51\r\nconnection: close\r\n\r\n`,
     chunks: [big.slice(0, 4096), big.slice(4096)],
     holdMs: 10,
