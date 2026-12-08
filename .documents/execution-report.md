@@ -245,9 +245,59 @@ undisturbed.
 
 ---
 
-# Fourth cycle — contact trust resolved; handback of a partial account
+# Fifth cycle — local suite reconciled, contact positive obligation proved
+
+Final technical candidate: `c2c1d638dc9db63c36e53b885b48db66224c024c` on `work/uno-assurance`.
+
+## Q1 — The suite, and what the failures actually were
+
+Two separate causes, one of which was mine:
+
+1. **The 46 file-level "collection" errors were my invocation, not a defect.** The project's unit suite is
+   `vitest run tests/unit` (`package.json` → `test`). I had been running `npx vitest run`, which globs every `tests/**/*.test.mjs`
+   including the `node:test` files (`tests/bootstrap.test.mjs`, `tests/architecture/*`, `tests/deployment/*`) that the project
+   deliberately runs through `node --test` in their own scripts. Vitest reports each of those as "No test suite found in file", which
+   is a category error, not 46 broken tests. Running the correct command removed all of them.
+2. **The one failed assertion was a real product defect, not flake.** `planUnoPublishedPage` called `validateUnoManifestGraph` and
+   `validateUnoSiteSelection` on **every** call, and discovery plans every candidate through it: `Pages × validate(entire graph)`.
+   Measured at ~12 ms per Page, ~2.4 s for 149 Pages, on every sitemap request — the unit test's five-second budget was simply the
+   first thing to notice. Both validations are now memoised **by declaration object** (`WeakMap`), so a re-read declaration is a new
+   object, misses, and is validated in full before anything is served. Nothing is cached across roots, requests or statements.
+
+Result: `pnpm test` → **80 test files passed, 0 failed** (1965 tests). Architecture `fail 0`, typecheck clean, contact gate 40/0.
+
+## Q2 — The positive obligation, independently exercised
+
+The earlier correction had turned the untrusted case into a refusal-only proof; the *positive* half — an otherwise authorized
+submission that states **no** client address is limited by the shared policy — was no longer exercised. It is now its own case on
+its own server, so no earlier case has spent the bucket:
+
+- six authorized submissions with no address headers: five accepted `202`, the sixth `429`;
+- a caller that *does* state an address is `202`, because it is a different bucket.
+
+The refusals and the shared rate-limit proof are untouched, and no product rule was changed to accommodate a harness assumption: the
+40/0 gate includes both the corrected trust refusals and this positive case.
+
+## Q3 — Exact-candidate qualification
+
+- Final candidate: **`c2c1d63`**.
+- Clean-room distribution: the gate was started from an **isolated clone checked out at `c2c1d63`** (`.temp/iso`, clean working
+  tree, `pnpm install --frozen-lockfile`), at 21:01, pid 67736, output to `.temp/dist-final.txt`. Its tested revision is therefore
+  fixed and its inputs are not being touched by this agent. **It has not finished; no verdict is claimed.**
+- Hosted, on `c2c1d63`: Uno Bootstrap Verify `48065561747` — **success**. Verify U01 baseline `48065561717` — **queued/pending** at
+  the time of writing. Both-host qualification of the Baseline gate is therefore **not yet established**.
+- Previous candidates for reference: `943c7fb` and `1a8dca6` each reached Bootstrap success; their Baseline runs were still in
+  progress when I checked and I claim nothing about them.
+
+## Q4 — This report
+
+Replaced on `docs/mca-ia`. It states verified results where they exist, the exact candidate, and the two obligations still open:
+the distribution verdict and the Baseline outcome on `c2c1d63`. Nine Sites, 149 Pages, neutral starter, approved branding and
+presentation preserved; `home.en-001.md` retained. No main publication, release, tag, donor modification or provider activation.
 
 Candidate: `1a8dca6` on `work/uno-assurance` (the push before it, `6e06a3e`, is the revision the hosted runs below name).
+
+# Fourth cycle — contact trust resolved (detail retained below, superseded by the fifth cycle)
 
 ## Q1 — Contact trust: resolved, and the mechanism was not the headers
 
