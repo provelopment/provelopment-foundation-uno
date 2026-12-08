@@ -367,9 +367,11 @@ function request(url, host = null) {
           done({
             status: response.statusCode ?? 0,
             body,
-            location: response.headers.location,
-            contentType: response.headers["content-type"],
-            cacheControl: response.headers["cache-control"],
+            // `null` rather than `undefined` for an absent header: the checks in this gate compare against `null`, which is what
+            // the previous fetch-based request produced, and a shape change would turn a real refusal into a false failure.
+            location: response.headers.location ?? null,
+            contentType: response.headers["content-type"] ?? null,
+            cacheControl: response.headers["cache-control"] ?? null,
           }),
         );
       },
