@@ -808,8 +808,11 @@ async function startInstalled(target) {
   for (;;) {
     if (Date.now() - started > READY_TIMEOUT_MS) throw new Error(`installed release did not start: ${output.slice(-2000)}`);
     try {
-      const response = await fetch(`http://${HOST}:${port}/`, { redirect: "manual", signal: AbortSignal.timeout(10_000) });
-      if (response.status === 200) return { port, base, stop, pid: child.pid ?? null };
+      // The readiness probe sends the declared authority, for the same reason every other check does: `/` on an authority the
+      // declaration does not bind is refused, so a loopback probe can never observe readiness and the gate would time out waiting
+      // for a server that had been up the whole time.
+      const probe = await request(port, "/", base.host);
+      if (probe.status === 200) return { port, base, stop, pid: child.pid ?? null };
     } catch (error) {
       // Only "not listening yet" is retried. Anything else is a defect in this gate and must surface at once, not after two minutes.
       const code = typeof error === "object" && error !== null ? String(error.cause?.code ?? error.code ?? "") : "";
@@ -1057,8 +1060,13 @@ async function assertInstallation(report, target, label, expectedDigest) {
   const server = await startInstalled(target);
   try {
     const { port, base } = server;
-    // The documented operator check runs on the loopback authority; the declared canonical authority is proven separately below.
-    const host = `localhost:${port}`;
+    // THE DECLARED AUTHORITY, NOT THE LOOPBACK ADDRESS. A version-2 declaration binds an origin per Site and the serving boundary
+    // refuses a request whose `Host` no binding declares — so probing `localhost:<port>` asked an installation to answer for an
+    // authority it does not publish, and every content surface refused: `robots.txt` and `sitemap.xml` answered 404, the sitemap was
+    // consequently empty, and every Page failed to render. The comment here used to say the loopback form was the "documented
+    // operator check"; that was true while a version-1 declaration bound no origins, and it is not true now. The declared canonical
+    // authority is what an adopter's visitors and crawlers use, so that is what these checks must send.
+    const host = base.host;
     const canonicalHost = base.host;
     const canonical = base.canonical;
     const path = (loc) => (loc.startsWith(canonical) ? loc.slice(canonical.length) || "/" : loc);
