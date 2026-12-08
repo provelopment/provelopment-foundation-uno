@@ -175,7 +175,7 @@ function readAuthority(): ServingAuthority {
   // One snapshot, one statement: the identity and the authority it names come from the same read of the same files.
   const snapshot = readUnoDeclarationSnapshot(root);
   const statement = readUnoDeployEnvironment();
-  const key = `${snapshot.identity}::${JSON.stringify(statement)}`;
+  const key = `${root}::${snapshot.identity}::${JSON.stringify(statement)}`;
   if (authorityMemo !== null && authorityMemo.key === key) return authorityMemo.value;
   const value = resolveAuthority(root, snapshot, statement);
   authorityMemo = Object.freeze({ key, value });
