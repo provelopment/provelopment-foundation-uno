@@ -2296,6 +2296,7 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
   const adopterManifestPath = join(activeB, "deployment/efs/manifest.json");
   const adopterManifest = readJson(adopterManifestPath);
   const adopterKey = selectedSiteKey(adopterConfig);
+  const ADOPTER_ORIGIN = "https://uno-adopter.example";
   const selectedEntity = adopterManifest.entities.find((item) => item.id === selectedEntityId(adopterConfig, adopterManifest));
   const selectedFacet = selectedEntity?.facets.find((item) => item.id === adopterKey.facetId);
   const selectedSite = selectedFacet?.sites.find((item) => item.id === adopterKey.siteId);
@@ -2348,8 +2349,16 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
       selectedPresentation.branding.header = { zone: "brand", path: "adopter-kept.svg" };
       writeJson(adopterPresentationPath, adopterPresentation);
     }
-    // A changed canonical origin is observable: canonical, sitemap and Host-based selection all derive from it.
-    adopterConfig.base.canonical = "https://uno-adopter.example";
+    // A changed canonical origin is observable: canonical, sitemap and Host-based selection all derive from it. In the version-1
+    // form the origin lives in `base.canonical`; in the version-2 form it is declared per Site binding, so the adopter's own origin
+    // replaces the neutral one on every binding — which is what an adopter moving an installation to their own domain does.
+    if (adopterConfig.base && typeof adopterConfig.base === "object") {
+      adopterConfig.base.canonical = ADOPTER_ORIGIN;
+    } else if (Array.isArray(adopterConfig.sites)) {
+      for (const binding of adopterConfig.sites) {
+        if (typeof binding?.origin === "string") binding.origin = ADOPTER_ORIGIN;
+      }
+    }
     writeJson(adopterConfigPath, adopterConfig);
 
     // `6.4.7`: two more supported inputs whose consumption is visible in rendered output rather than only in JSON equality.
@@ -2613,7 +2622,8 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
       JSON.stringify((afterPresentation.sites[0]?.navigation?.items ?? []).map((item) => item.page)) === JSON.stringify(["home", "about", "components", "adopter"]),
       JSON.stringify(afterPresentation.sites[0]?.navigation?.items),
     );
-    report.check("U06_ADOPTER the changed canonical origin survives", afterConfig.base.canonical === "https://uno-adopter.example", afterConfig.base.canonical);
+    const afterBase = declaredBase(activeB);
+  report.check("U06_ADOPTER the changed canonical origin survives", afterBase.canonical === ADOPTER_ORIGIN, afterBase.canonical);
     report.check("U06_ADOPTER the changed reading column and description survive", afterPresentation.sites[0]?.layout === "wide"
       && afterPresentation.sites[0]?.seo?.descriptions?.["en-001"] === "U06_ADOPTER_PRESENTATION_MARKER");
     report.check("U06_ADOPTER the three media fixtures are genuinely distinct", new Set(["page", "theme", "platform"].map((zone) => ADOPTER_PNG[zone].toString("base64"))).size === 3 && plateBytes.length > 0);
