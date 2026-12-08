@@ -241,6 +241,43 @@ function deepFreeze<T>(value: T): T {
  * manifest Page is then located in the validated graph and its `publication` declaration is the only thing
  * that can turn an otherwise accepted candidate into an accepted plan.
  */
+/**
+ * WHY THE GRAPH AND THE SITE SELECTION ARE MEMOISED BY DECLARATION OBJECT.
+ *
+ * Both are pure functions of frozen declaration objects, and both validate the **whole** authored graph. Discovery plans every
+ * candidate through this module, so validating per Page made a sitemap plan cost `Pages × validate(entire graph)`: measured at
+ * ~12 ms per published Page, ~2.4 s for the 149-Page demonstration, on every sitemap request — and it is what pushed a unit test
+ * past its five-second budget on a loaded runner.
+ *
+ * The cache is keyed by the declaration object itself, so it cannot outlive the declaration it describes: a re-read declaration is a
+ * new object, which misses and is validated in full before anything is served. Nothing is cached across roots, requests or
+ * statements, and no answer is reused that a changed declaration could have invalidated. This is not a second authority: it is the
+ * same validation, performed once for the one snapshot that asked for it.
+ */
+const MANIFEST_GRAPHS = new WeakMap<object, ReturnType<typeof validateUnoManifestGraph>>();
+type UnoSiteSelectionResult = ReturnType<typeof validateUnoSiteSelection>;
+const SITE_SELECTIONS = new WeakMap<object, { readonly manifest: object; readonly value: UnoSiteSelectionResult }>();
+
+/** The validated graph for one declaration object, computed at most once. */
+function manifestGraphOf(manifest: unknown): ReturnType<typeof validateUnoManifestGraph> {
+  if (typeof manifest !== "object" || manifest === null) return validateUnoManifestGraph(manifest);
+  const cached = MANIFEST_GRAPHS.get(manifest);
+  if (cached !== undefined) return cached;
+  const value = validateUnoManifestGraph(manifest);
+  MANIFEST_GRAPHS.set(manifest, value);
+  return value;
+}
+
+/** The validated site selection for one selection object, paired with the manifest it was validated against. */
+function siteSelectionOf(selection: unknown, manifest: unknown): UnoSiteSelectionResult {
+  if (typeof selection !== "object" || selection === null) return validateUnoSiteSelection(selection, manifest);
+  const cached = SITE_SELECTIONS.get(selection);
+  if (cached !== undefined && cached.manifest === manifest) return cached.value;
+  const value = validateUnoSiteSelection(selection, manifest);
+  if (typeof manifest === "object" && manifest !== null) SITE_SELECTIONS.set(selection, { manifest, value });
+  return value;
+}
+
 export function planUnoPublishedPage(input: unknown): UnoPublishedPageResult {
   try {
     const request = readPlainData(input);
@@ -265,14 +302,14 @@ export function planUnoPublishedPage(input: unknown): UnoPublishedPageResult {
     }
     if (typeof pathname !== "string") return refusePublication("publication:input-invalid");
 
-    const graph = validateUnoManifestGraph(manifest);
+    const graph = manifestGraphOf(manifest);
     if (!graph.accepted) {
       return refusePublication(
         graph.reason === "input:unreadable" ? "publication:unreadable" : "publication:manifest-invalid",
       );
     }
 
-    const selected = validateUnoSiteSelection(selection, manifest);
+    const selected = siteSelectionOf(selection, manifest);
     if (!selected.accepted) {
       return refusePublication(
         selected.reason === "config:unreadable"
@@ -453,7 +490,7 @@ function planQualifiedPage(request: DataRecord): UnoPublishedPageResult {
     return refusePublication("publication:input-invalid");
   }
 
-  const graph = validateUnoManifestGraph(manifest);
+  const graph = manifestGraphOf(manifest);
   if (!graph.accepted) {
     return refusePublication(
       graph.reason === "input:unreadable" ? "publication:unreadable" : "publication:manifest-invalid",

@@ -485,6 +485,35 @@ async function checkUntrustedSharedBucket(base, report) {
 }
 
 /** With proved trust, the platform's headers are believed — and distinct callers get distinct buckets. */
+/**
+ * The positive half of the trust rule: an **authorized** submission that states no client address is limited by the shared policy.
+ *
+ * WHY THIS IS ITS OWN SERVER. Every case above spends buckets, and the property here is arithmetic over a *fresh* shared bucket: with
+ * proved trust but no address information, the caller identity is the shared one, so the submissions are accepted until that one
+ * bucket is spent and then refused with a retry hint — while a caller that does state an address is unaffected, because it is a
+ * different bucket. Refusing to state an address must never buy capacity, and never cost an honest visitor their enquiry.
+ */
+async function checkTrustedSharedBucket(base, report) {
+  const statuses = [];
+  for (let index = 0; index < 6; index += 1) {
+    // No address headers at all: nothing to believe, so the shared policy is the only one that can apply.
+    const response = await post(base, {});
+    statuses.push(response.status);
+  }
+  report.check(
+    "C3_TRUST an authorized submission without trusted address information is accepted, and shares one bucket",
+    statuses.slice(0, 5).every((status) => status === 202) && statuses[5] === 429,
+    JSON.stringify(statuses),
+  );
+
+  const stated = await post(base, { headers: { "x-forwarded-for": "198.51.100.77" } });
+  report.check(
+    "C3_TRUST the shared bucket is the addressless one: a caller that states an address is unaffected",
+    stated.status === 202,
+    `${stated.status} ${JSON.stringify(stated.body)}`,
+  );
+}
+
 async function checkTrustedIsolation(base, report) {
   // `C4`: under proved trust the forwarded *scheme* is believed too, so it is what the origin is compared with — and it is proved on
   // the authority the installation actually publishes, because a believed host that is not a declared origin cannot be attributed to
@@ -778,6 +807,14 @@ async function main() {
     await checkConcurrencyCeiling(trusted.base, report);
   } finally {
     trusted.stop();
+  }
+
+  // The positive obligation, on its own server: no earlier case has spent the shared bucket.
+  const sharedBucket = await startServer(operatorEnv({ UNO_TRUST_FORWARDED_HEADERS: "1" }));
+  try {
+    await checkTrustedSharedBucket(sharedBucket.base, report);
+  } finally {
+    sharedBucket.stop();
   }
 
   finish(report);
