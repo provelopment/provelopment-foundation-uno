@@ -722,9 +722,24 @@ function sameSnapshot(left, right) {
   return JSON.stringify(left) === JSON.stringify(right);
 }
 
+/**
+ * The canonical base an installation declares.
+ *
+ * TWO DECLARATION FORMS, ONE ANSWER. The version-1 selection names one `base.canonical`. The version-2 selection binds one address
+ * per Site and names its **entry** Site separately, so the installation's own base is that entry binding's origin plus its own
+ * prefix — the address the neutral starter is reached at, which is what a clean-room install publishes. Reading only the legacy
+ * field made this gate throw on a version-2 candidate instead of testing it.
+ */
 function declaredBase(target) {
   const config = JSON.parse(readFileSync(join(target, "deployment/uno.config.json"), "utf8"));
-  const canonical = String(config.base?.canonical ?? "");
+  let canonical = typeof config.base?.canonical === "string" ? config.base.canonical : "";
+  if (canonical.length === 0 && Array.isArray(config.sites)) {
+    const entry = config.default ?? config.sites[0];
+    const binding = config.sites.find(
+      (candidate) => candidate?.facetId === entry?.facetId && candidate?.siteId === entry?.siteId,
+    );
+    canonical = `${String(binding?.origin ?? "")}${String(binding?.pathPrefix ?? "")}`;
+  }
   const parsed = new URL(canonical);
   return { canonical: canonical.replace(/\/$/u, ""), host: parsed.host, origin: parsed.origin };
 }
