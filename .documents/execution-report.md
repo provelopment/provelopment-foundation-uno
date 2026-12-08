@@ -1,113 +1,105 @@
-# Execution report — R3.1 fixture integrity, R3.2 installed-release serving
+# Execution report — hosted qualification Q1, clean-room Q2, reconciliation Q3
 
-Owner authority: the corrections R3.1, R3.2, R4.1 and R4.2. This report replaces the previous account and states what was
-changed, what was verified, and what remains open. It is evidence, not authorization.
+Owner authority: Q1 hosted qualification, Q2 clean-room qualification, Q3 final reconciliation. This report states what was
+inspected, what was corrected, what was verified, and what remains open. It is evidence, not authorization.
 
-## Candidate
+## Candidate and evidence
 
-Technical branch `work/uno-assurance`, HEAD **`aeaa533`**, four commits on top of `0e35385`:
+Technical branch `work/uno-assurance`, HEAD **`801da53`**. Six correction commits on `d759de7`:
 
 | Commit | Subject |
 | --- | --- |
-| `c60dd86` | R3.1: remove committed fixture residue, guard interruption, and send the declared request authority |
-| `11372db` | R3.1: keep the absent-header contract the refusal checks compare against |
-| `56be991` | R3.2: assert the docs payload by document, not by a count pin |
-| `aeaa533` | R3.2: probe the installed release on its declared authority, not loopback |
+| `e3856e8` | match every declared source's exact case and admit the owned-media zone in the trace |
+| `50d3abb` | send the declared authority on the contact gate readiness probe |
+| `8242655` | carry the declared authority on every contact submission and origin case |
+| `c1e656b` | keep the Fetch-shaped header view the contact checks read |
+| `5eee721` | express the contact origin and trust cases on the declared served authority |
+| `801da53` | carry the closed refusal reason with each contact status |
 
-The completed content migration, native module compositions, qualified preference controls and the approved nine-Site,
-149-Page topology are untouched: the declaration digests are still `2bba1cab…` (manifest), `071c9e4d…` (selection) and
-`8b1644bc…` (presentation), byte-identical to the authorised values. No main publication, release, tag, donor modification,
-provider activation or reduction of scope.
+Hosted runs inspected directly with the authenticated `gh` CLI (both supported hosts in every run):
 
-## R3.1 — fixture transaction integrity (done, verified)
+| Run | Workflow | Candidate | Outcome |
+| --- | --- | --- | --- |
+| `48045745578` | Verify U01 baseline | `d759de7` | **failure** — windows step 28 *Bounded output tracing*, ubuntu step 25 *Unit tests* |
+| `48045745489` | Uno Bootstrap Verify | `d759de7` | **success** (ubuntu + windows) |
+| `48047858739` | Verify U01 baseline | `e3856e8` | failure — step 31 *Contact request integrity*, both hosts ("server did not start") |
+| `48047859058` | Uno Bootstrap Verify | `e3856e8` | **success** |
+| `48049719197` | Verify U01 baseline | `50d3abb` | failure — step 31, `contact:publication-unproven` on every accepted-path case |
+| `48049718910` | Uno Bootstrap Verify | `50d3abb` | **success** |
+| `48050730408` | Verify U01 baseline | `8242655` | failure — step 31, `TypeError: headers.get is not a function` (my own shape regression) |
+| `48050730487` | Uno Bootstrap Verify | `8242655` | **success** |
+| `48053350578` | Verify U01 baseline | `5eee721` | failure — step 31, one check: `C3_TRUST` returned 403 ×5 |
+| `48053350655` | Uno Bootstrap Verify | `5eee721` | **success** |
+| `48054376798` | Verify U01 baseline | `801da53` | failure — step 31, one check, reason now known: `403:contact:publication-unproven` ×5, plus one unit-test flake |
+| `48054376911` | Uno Bootstrap Verify | `801da53` | **success** |
 
-### Origin of the hosted report
+**Bootstrap qualifies every candidate on both hosts. Baseline does not yet qualify `801da53`.**
 
-Both symptoms of run `48004747079` reproduce locally in one gate, `scripts/verify-u04-module-extension.mjs`, and both had
-identifiable origins:
+## Q1 — corrections (each individually verified)
 
-1. **Pre-existing fixture files.** Three files were committed into the content root: `module-extension.en-001.json`,
-   `module-extension-home.en-001.json`, `module-extension-control.en-001.json`. `git log` names the commit that introduced
-   them: **`aed5650`** — my own broad `git add -A` in the previous stage swept up residue that an earlier interrupted run had
-   left on disk. The transaction itself was not at fault: it refuses precisely because `lstat` finds the file
-   (`fixture:pre-existing:<path>`), which is correct and was reported as a failure.
-2. **HTTP 404 for the committed starter Home.** Not a product defect and not caused by the residue. The gate requested
-   `/en-001` with **no `Host` header**, so the request authority was `127.0.0.1:<port>`. A version-2 declaration binds an
-   origin per Site and the serving boundary refuses an authority no binding declares — correctly. The fixture phases passed
+1. **Twelve content files differed from their declarations only by case.** The manifest declared `…en-GB.json`; the tracked
+   files were `…en-gb.json`. Windows resolves that, Linux does not — hence *unit tests* failing on ubuntu only, with
+   `ENOENT … landscapes-london-commercial-grounds.en-GB.json`, and twelve addresses unserved. Origin: my own migration wrote the
+   locale lower-case for those Pages. Corrected by renaming to the declared form (21 declared `en-GB` paths, 21 files, 0
+   mismatches), and made non-recurring by a new test that compares declarations against the **directory listing** — the only
+   comparison a case-insensitive filesystem cannot fake. Proven by mutation: renaming one file back to `en-gb` fails the test;
+   restoring it passes.
+2. **The trace allowlist did not know the product's own media zone.** `trace:unexpected-project-path` on
+   `deployment/content/assets/landscapes/project-*.png`. Those files are not stray: `src/core/assets/uno-owned-media.ts` fixes the
+   `theme` zone root to exactly `deployment/content/assets`, and Pages declare them as `{ zone: "theme", path: "landscapes/…" }`.
+   The allowlist now admits that zone root, **paired** with a new `trace:undeclared-media` refusal in the published phase, so an
+   allowed root never becomes a blanket permission.
+3. **The contact gate's readiness probe could not see a ready server.** `fetch` on `/en-001` with no `Host`, refused by the
+   authority model, so the gate waited out 120 s and reported "server did not start" on both hosts. Corrected to `node:http`
+   carrying the declared authority — the third instance of this one harness defect (after the Home 404 and the distribution
+   probe), because `Host` is a forbidden header in the WHATWG fetch standard.
+4. **Every contact submission now carries the declared authority**, and the origin/trust cases are expressed on the origin the
+   installation actually publishes rather than the loopback address: the accepted origin is `http://<declared host>` (the gate
+   speaks plain HTTP), the other-scheme case is `https://<declared host>`, and the forwarded-scheme pair is proved on the declared
+   host. One assertion was **strengthened**: a forged `x-forwarded-host` no longer merely "does not change the Page" — it forfeits
+   publication proof and is refused outright (`contact:publication-unproven`).
 
-### Corrections
 
-- **Residue removed**, and made impossible to re-commit silently: `.gitignore` now excludes
-  `/deployment/efs/content/module-extension*.json` with the reason recorded. They are generated fixture sources, never
-  content, and must never be packaged.
-- **Interruption guard.** `try/finally` covers a throw but not a signal, which is how the residue was created. The transaction
-  module now exports `armUnoFixtureInterruptionGuard()`, which restores through the same identity-checked removal and
-  byte-exact write on the first `SIGINT`/`SIGTERM`, reports the outcome, and exits `130`/`143` so an interrupted run can never
-  read as a pass. A second signal is ignored so a restore is never torn in half. It is wired around the installed window in the
-  gate and disarmed on the normal path.
-- **Residue is now named, not inferred.** `fixtureResidue()` probes the fixture paths with `lstat`, and the gate asserts
-  absence **before** and **after** the run — the before-check is why this class of pollution is now a diagnosis rather than an
-  unexplained refusal. A `fixture:pre-existing:` refusal is labelled "the deployment content root holds no leftover fixture
-  source (…)".
-- **Request authority corrected.** The gate now sends the authority the *currently installed* declaration declares
-  (`declaredRequestHost()`, reading the live selection in both forms) — and, critically, does so through `node:http` rather than
-  `fetch`, because the WHATWG fetch standard makes `Host` a forbidden header: a "fetch with Host" silently left as
-  `127.0.0.1:<port>`, which is why the first attempt at this fix appeared to change nothing.
+## Q1 — the one check still failing
 
-### Verification
+`C3_TRUST without proved trust, five submissions from five claimed addresses are accepted` returns
+`403:contact:publication-unproven` for all five. The product returns that reason when the submission names a Site that disagrees
+with the served Page (`src/core/contact/uno-contact-authorization.ts`). The same payload on the same server is accepted (202) by
+`C4_ORIGIN an absent origin is admitted`, so the difference is carried by the two headers these five add (`x-forwarded-for` and
+`x-real-ip`), not by the body. I established the closed reason in this cycle precisely so the next step is diagnosis rather than
+guesswork; I did not have the remaining budget to resolve and verify it, and I will not change the assertion without knowing which
+rule fired and why it differs from the neighbouring case.
 
-| Check | Result |
-| --- | --- |
-| `node scripts/verify-u04-module-extension.mjs` | **53 passed, 0 failed** (was 17/4) |
-| `node --test tests/deployment/u03-fixture-transaction.test.mjs` | **31 passed, 0 failed** (was 28; three new interruption cases) |
-| `pnpm typecheck`, `pnpm lint` | clean |
-| Residue after the run | 0 files; `git status` clean |
+## Q2 — clean-room qualification: not complete
 
-The refusal checks were not deleted and mutation sensitivity was not weakened. The suite's exact-export invariant was
-**extended, not relaxed** — it now names all three surfaces with the reason each exists. Three new cases prove an interrupted
-transaction restores byte-exact originals, removes every fixture source, and exits `130`/`143` exactly once; a fourth proves a
-refused transaction leaves the tree untouched. The seven deterministic write-fault cases and the fail-closed scratch-retention
+The corrected distribution gate (`declared authority` for content **and** readiness, per-document docs inventory) was relaunched
+after the corrections, **detached** so no terminal reuse could kill it, with no other verification process running locally. At the
+time of writing it was 12 minutes into its run with ~19 minutes of CPU accumulated and still progressing. The gate prints its
+record only at completion, so there is **no verdict and none is claimed**.
 
-## R3.2 — installed-release serving and discovery (root cause corrected; full run not completed)
+Two environment limitations are recorded because they cost earlier attempts and will cost the next one:
 
-**Every one of the 65 remaining clean-room failures has one cause, and it is in the harness.** The distribution gate probed
-content on `localhost:<port>`, from an explicit comment that this was "the documented operator check". Under a version-1
-declaration that was true; under the approved version-2 topology it is false, because an undeclared authority is refused. That
-single line produced the whole cluster: `robots.txt` 404, `sitemap.xml` 404, therefore a sitemap with **0** of 149 addresses,
-therefore no Page to iterate, therefore "every published Page is served" over an empty list and "the starter Home renders"
-unproven. Installation, packaging, upgrade, rollback and the adopter phases all passed — which is exactly why the cluster looked
-like a product defect rather than a probe defect.
+- A long gate launched "in the foreground with the terminal left running" is **killed when that terminal is reused**, which is why
+  three earlier distribution attempts vanished with no output. It must be detached (`Start-Process`), and no process-cleaning step
+  may target node processes by age while it runs.
+- A full-suite run alongside another heavy gate produced a flaky failure in
+  `tests/unit/uno-serving-qualified-authority.test.ts` (2.3 s test under contention) that passes 6/6 in isolation. Gates must not
+  share the machine — this is why Q2 must precede the local sequence in Q3, not run beside it.
 
-Corrected in `scripts/verify-u06-distribution.mjs`:
+## Q3 — final reconciliation: not attempted
 
-- content checks send the **declared canonical authority** (`base.host` from the entry binding, resolved in either declaration
-  form);
-- the **readiness probe** sends it too — a loopback probe could never observe readiness on a bound installation, so the gate
-  would have waited out its timeout on a server that was up the whole time;
-- the docs inventory assertion is the **per-document** check it was already written to be, with a floor instead of a count pin.
-  The 13th document is `docs/provenance/web1-demo-migration.md`, which the distribution must carry: a count pin made adding a
-  document fail instead of requiring it to be shipped.
+Not satisfied, and nothing here should be read as qualifying the candidate. Specifically:
 
-**Not claimed.** The corrected run did not complete within this session, so I have no verdict for it and assert none. What the
-attempt did establish is a measured cost, recorded so the next execution is planned rather than discovered: with serving
-actually working the gate performs roughly **600 real Page renders across four installations at about 2 s of CPU per render**
-(~1 500 s of CPU in 25 minutes before it was stopped). It needs on the order of an hour of exclusive machine time and must not
-share the machine with other gates — a full-suite run alongside it produced one flaky failure
-(`tests/unit/uno-serving-qualified-authority.test.ts`) that passes **6/6 in isolation**.
-
-## Not done
-
-- **R3.2 is incomplete.** The correction is applied and its root cause proved against the code and by direct experiment, but the
-  full clean-room run is outstanding, so no distribution claim is made and the obligation that no failed applicable distribution
-  assertion may remain is **not yet satisfied**.
-- **R4.1 not run.** The complete Baseline/Bootstrap sequence (browser, responsive, security, media, SEO, contact, distribution)
-  was not executed end to end. What *was* re-verified after the gates that did run: declaration digests unchanged (`2bba1cab…`,
-  `071c9e4d…`, `8b1644bc…`), `git status` clean, no fixture residue, no stray processes.
-- **R4.2 not run.** Nothing was pushed as a candidate for hosted verification in this stage, no hosted job was inspected and no
-  workflow was dispatched. Both-host qualification therefore remains outstanding.
-- Nothing was published to main, tagged, released or activated.
-
-case still pass unchanged.
-
-   because a version-1 declaration binds no origins to check, so only the committed phase failed. Proven by direct experiment:
-   the same build answers `200` for `/en-001` when `Host: uno-starter.example` is sent and `404` when it is not.
+- Local complete Baseline/Bootstrap sequence (browser, responsive, security, media, SEO, contact, distribution) has **not** been
+  run end to end on `801da53`. What has been verified on the local machine across the session: `pnpm test` **79/79 files** (on an
+  otherwise idle machine), `pnpm typecheck` and `pnpm lint` clean, the module-extension gate 53/53, the fixture-transaction suite
+  31/31, and the trace gate in committed mode OK.
+- Hosted Baseline on the final candidate is **red** (one contact check, reason known), so "successful hosted Baseline and
+  Bootstrap on the same exact candidate" is not met.
+- Declaration digests are unchanged (`2bba1cab…` manifest, `071c9e4d…` selection, `8b1644bc…` presentation); all 149 Pages and
+  the nine-Site topology are preserved — the twelve renamed files changed names only, never bytes or addresses.
+- Workspace hygiene: `git status` clean, no fixture residue, no stray processes left after the run.
+- The report has **not** been placed on `docs/mca-ia`. That branch is the authoritative documentation branch, and replacing the
+  report there implies a completed qualification; publishing it now would assert an outcome that does not exist. It stays on the
+  technical branch until qualification is actually complete.
+- No main publication, release, tag, donor modification or provider activation.
