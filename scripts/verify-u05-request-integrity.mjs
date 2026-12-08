@@ -191,6 +191,17 @@ function payload(overrides = {}) {
   };
 }
 
+/** A Fetch-shaped view of one Node response's headers, so a check can read them the way it always has. */
+function headerView(headers) {
+  return {
+    get: (name) => {
+      const value = headers[String(name).toLowerCase()];
+      if (value === undefined) return null;
+      return Array.isArray(value) ? value.join(", ") : String(value);
+    },
+  };
+}
+
 /**
  * One POST with explicit headers, so media type, origin and forwarded values are the variables under test.
  *
@@ -236,7 +247,7 @@ function post(base, options = {}) {
           } catch {
             parsed = {};
           }
-          done({ status: response.statusCode ?? 0, body: parsed, headers: response.headers });
+          done({ status: response.statusCode ?? 0, body: parsed, headers: headerView(response.headers) });
         });
       },
     );
