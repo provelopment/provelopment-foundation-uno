@@ -1878,7 +1878,15 @@ function assertReleaseContents(report, releaseDir) {
     }
   };
   walkDocs(join(process.cwd(), "docs"), "");
-  report.check("U06_RELEASE the source tree carries the twelve product documents", sourceDocs.length === 12, String(sourceDocs.length));
+  // A FLOOR, NOT A PIN. The authoritative assertion is the per-document check below: every document in `docs/` must be carried by
+  // the payload, so adding a document requires shipping it rather than editing a number here. A count pin made the opposite true —
+  // it failed the moment the migration ledger `docs/provenance/web1-demo-migration.md` was authored, which is a document the
+  // distribution must carry. The floor still catches a mass deletion.
+  report.check(
+    "U06_RELEASE the source tree carries at least the twelve canonical product documents",
+    sourceDocs.length >= 12,
+    String(sourceDocs.length),
+  );
   for (const carried of sourceDocs) {
     report.check(`U06_RELEASE carries the product document ${carried}`, existsSync(join(releaseDir, carried)), carried);
   }
