@@ -381,7 +381,10 @@ async function checkBoundaryRules(base, report) {
     `${nullOrigin.status} ${JSON.stringify(nullOrigin.body)}`,
   );
 
-  const served = declaredServedOrigin();
+  // The served origin is what the request is *believed* to have arrived on: this gate speaks plain HTTP to the declared host, so
+  // the origin it must send is `http://<declared host>` — the declared canonical says `https`, and sending that is the downgrade
+  // case below. Comparing against the canonical would invert the pair and test nothing.
+  const served = `http://${declaredRequestHost()}`;
   const agreeing = await post(base, {
     headers: { origin: served, "x-forwarded-for": "198.51.100.15" },
   });
@@ -396,9 +399,8 @@ async function checkBoundaryRules(base, report) {
 
   // `C4`: the whole origin is compared. The same host and port on another scheme, and the same host on another port, are
   // different origins and are refused.
-  const scheme = new URL(served).protocol === "https:" ? "http:" : "https:";
   const downgraded = await post(base, {
-    headers: { origin: `${scheme}//${new URL(served).host}`, "x-forwarded-for": "198.51.100.18" },
+    headers: { origin: `https://${declaredRequestHost()}`, "x-forwarded-for": "198.51.100.18" },
   });
   report.check(
     "C4_ORIGIN an origin on another scheme for the same host and port is refused",
@@ -407,7 +409,7 @@ async function checkBoundaryRules(base, report) {
   );
 
   const otherPort = await post(base, {
-    headers: { origin: `${new URL(served).protocol}//${new URL(served).hostname}:8443`, "x-forwarded-for": "198.51.100.19" },
+    headers: { origin: `http://${new URL(served).hostname}:8443`, "x-forwarded-for": "198.51.100.19" },
   });
   report.check(
     "C4_ORIGIN an origin on another port for the same host is refused",
@@ -417,12 +419,15 @@ async function checkBoundaryRules(base, report) {
 
   // A forged forwarded host must not move the request to another Site when trust is not proved: the claim for the real Page
   // still succeeds, and a claim for the forged host's Page does not gain anything.
+  // A forged forwarded host can no longer move the submission to another Site: the believed authority is not a declared origin, so
+  // publication cannot be proved and the request is refused outright. That is a *stronger* rule than "the Page does not change",
+  // and it is asserted as such rather than as acceptance.
   const forgedHost = await post(base, {
     headers: { "x-forwarded-host": "attacker.example", "x-forwarded-for": "198.51.100.17" },
   });
   report.check(
-    "C3_FORWARDED a forged forwarded host does not change which Page is served",
-    forgedHost.status === 202,
+    "C3_FORWARDED a forged forwarded host cannot select a Page: publication is unprovable and the submission is refused",
+    forgedHost.status === 403 && forgedHost.body.reason === "contact:publication-unproven",
     `${forgedHost.status} ${JSON.stringify(forgedHost.body)}`,
   );
 }
@@ -441,13 +446,14 @@ async function checkUntrustedSharedBucket(base, report) {
       headers: {
         "x-forwarded-for": `203.0.113.${10 + index}`,
         "x-real-ip": `203.0.113.${10 + index}`,
-        // A forged host as well: with no proved trust it must not move the request anywhere either.
-        ...(index === 0 ? { "x-forwarded-host": "attacker.example" } : {}),
       },
     });
     statuses.push(response.status);
   }
   report.check(
+    // A forged forwarded host is no longer folded into this case: with the authority model in force it forfeits publication proof
+    // and is refused, and that is asserted on its own above (`C3_FORWARDED`). What this case owns is the *address* dimension — five
+    // claimed addresses, no proved trust, one shared bucket.
     "C3_TRUST without proved trust, five submissions from five claimed addresses are accepted",
     statuses.every((status) => status === 202),
     JSON.stringify(statuses),
@@ -468,20 +474,24 @@ async function checkUntrustedSharedBucket(base, report) {
 
 /** With proved trust, the platform's headers are believed — and distinct callers get distinct buckets. */
 async function checkTrustedIsolation(base, report) {
-  // `C4`: under proved trust the forwarded *scheme* is believed too, so it is what the origin is compared with.
+  // `C4`: under proved trust the forwarded *scheme* is believed too, so it is what the origin is compared with — and it is proved on
+  // the authority the installation actually publishes, because a believed host that is not a declared origin cannot be attributed to
+  // a Page at all (`contact:publication-unproven`). Same property, expressed where the product now requires it: the pair only passes
+  // if the forwarded scheme, and not the connection's own scheme, decided the comparison.
+  const host = declaredRequestHost();
   const httpsForged = await post(base, {
     headers: {
-      "x-forwarded-host": "attacker.example",
+      "x-forwarded-host": host,
       "x-forwarded-proto": "https",
-      origin: "https://attacker.example",
+      origin: `https://${host}`,
       "x-forwarded-for": "198.51.100.39",
     },
   });
   const httpMismatch = await post(base, {
     headers: {
-      "x-forwarded-host": "attacker.example",
+      "x-forwarded-host": host,
       "x-forwarded-proto": "https",
-      origin: "http://attacker.example",
+      origin: `http://${host}`,
       "x-forwarded-for": "198.51.100.38",
     },
   });
