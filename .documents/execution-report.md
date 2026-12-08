@@ -179,4 +179,73 @@ donor modification or provider activation.
 Topology preserved throughout: nine Sites, 149 published Pages, digests `2bba1cab…` (manifest), `071c9e4d…` (selection),
 `8b1644bc…` (presentation).
 
+---
+
+# Third cycle — the architecture violation corrected; Q2 invalidated by mutation
+
+From `b4473aa` to `85f2cc5`. The demonstration migration and all 149 published Pages are untouched.
+
+## Q1.2 — reconciled, and the hosted finding was right
+
+Hosted Baseline `48059666848` (jobs `147454155173` ubuntu, `147454155783` windows) failed **Architecture boundaries** on two
+assertions my previous correction had earned: "the composition must not read process.env", and direct filesystem access in
+`src/config/uno-serving.ts`. The rule is correct and was not touched.
+
+Corrected by moving each question to the adapter that owns it, and by memoising against **content** rather than metadata:
+
+- `src/adapters/efs/uno-confined-source-reader.ts` gained `readUnoDeclarationIdentity(root)`. It reads the three declarations an
+  authority is resolved from through the same confinement and the same caps as any other read, and reports a SHA-256 of the parsed
+  value — or the closed refusal code. No filesystem access left the reader.
+- `src/config/uno-serving.ts` no longer imports `node:fs`/`node:path` and no longer names `process.env`. Its memo key is the reader's
+  declaration identity combined with `readUnoDeployEnvironment()` — the validated statement, from its own adapter.
+
+Proof of invalidation, `tests/unit/uno-declaration-identity.test.ts` (3 cases, passing): stable for unchanged content; a **same-size
+edit** (`/en-001`→`/en-002`) separates; a replaced, a **malformed** and a **removed** declaration each separate from the valid one
+*and from each other*; a changed selection separates; each refusal appears by its own closed code. Fail-closed behaviour and
+authority isolation are unchanged: nothing is cached but the resolved declaration, and every request still reads, resolves and
+validates its own Page.
+
+Measured retention: the discovery case takes **1874 ms** locally, against 5316 ms on the failing runner, and one plan costs
+~2.0–2.4 s (2.8 s before the memo). No timeout raised, no case excluded, no assertion relaxed. Locally `test:architecture` reports
+`fail 0`, typecheck is clean, and the two serving suites are 9/9.
+
+## Q2 — the clean-room run cannot be attributed
+
+At the end of this cycle the detached run (parent `50168`, started 19:48) is **~47 minutes in with no output**; it writes its record
+only at completion, so there is still no tested revision, exit status or assertion list to report.
+
+More seriously: **I mutated its inputs while it ran.** Editing `src/config/uno-serving.ts`, the confined reader and a new test
+between 20:31 and 20:34 changed the working tree the run reads, and the run was launched from the working tree, not from a
+checkout of a named commit. Its inputs were therefore **not immutable**, and any result it produces cannot be attributed to a
+revision. It is left to finish undisturbed; its result will be recorded as *not attributable*, and the clean-room qualification
+must be re-run from a fixed revision before Q2 is claimed. Q2 is **not** qualified.
+
+## Q1.1 — narrowed to two conditions, still open
+
+Established by reading the serving path rather than guessing:
+
+- In `src/app/api/contact/route.ts` the only line that answers `contact:publication-unproven` with 403 is line 151,
+  `origin === null` from `readUnoRequestOrigin`.
+- `answer()` also maps every `unauthorized` decision to 403 (line 108), so `authorizeUnoContactSubmission` returns the *same* status
+  and reason — via `served !== true || public !== true`, or via a `siteId` that disagrees with the served Page.
+- `readUnoRequestOrigin` takes only `urlScheme`, `urlHost`, `x-forwarded-host`, `x-forwarded-proto` and the trust level. It reads
+  `x-forwarded-for` nowhere.
+
+The five failing requests differ from the accepted one only by `x-forwarded-for` and `x-real-ip`, and `post()` holds `Host` constant
+across every case — so **neither reachable condition depends on the headers that differ**. My earlier attribution ("the difference
+is the forwarding headers") is therefore not yet a mechanism, and the 403/reason pair alone genuinely cannot say which condition
+fired. No assertion, authorization rule, proxy-trust rule, origin rule or limit was weakened. The decisive next step is one
+controlled run of both requests against a single server with the two headers varied **independently** and the four origin inputs
+logged; I did not take it because running the contact server now would compete with the clean-room gate this cycle was told to leave
+undisturbed.
+
+## Q1.3 — retained, unchanged
+
+`home.en-001.md` stays. No deletion, no associated refactoring.
+
+## Q3 — not satisfied
+
+Candidate `85f2cc5` is pushed and both hosted workflows are triggered; their results are not yet known and none is claimed. The
+complete local sequence has not been run end to end. The report remains on the technical branch only.
+
 - No main publication, release, tag, donor modification or provider activation.
