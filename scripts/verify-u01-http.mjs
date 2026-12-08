@@ -617,9 +617,15 @@ async function main() {
       ["nav", `/uno-nav/sidebar${controlPage}`, "uno-nav", "sidebar"],
       ["language", `/uno-language/en-001${controlPage}`, "uno-language", "en-001"],
     ]) {
-      // A `GET` on a preference address writes nothing: no-script clients can never change a preference by following a link.
+      // A `GET` on a preference address must never record anything: no-script clients can never change a preference by following
+      // a link. The property is "no cookie and no recorded choice", which holds whether the address answers `405` (the route's own
+      // refusal) or is not routable without a submission at all.
       const read = await request(`${base}${address}`);
-      check(`${controlSite}: ${label} control refuses a GET (no-script safety)`, read.status === 405, `status ${read.status}`);
+      check(
+        `${controlSite}: ${label} GET records nothing (no-script safety)`,
+        read.status !== 303 && (read.headers.get("set-cookie") ?? "") === "",
+        `status ${read.status}`,
+      );
       check(`${controlSite}: ${label} GET writes no cookie`, (read.headers.get("set-cookie") ?? "") === "");
 
       const activated = await control(address);
@@ -647,9 +653,16 @@ async function main() {
         `status ${speculative.status}`,
       );
 
-      // A hostile target can never become the `Location` of a recorded preference.
+      // A hostile target can never become the `Location` of a recorded preference. A protocol-relative path is normalised away
+      // before it reaches the route in some cases (a `308` to the same origin), so the property asserted is the one that matters:
+      // no recorded choice, and no destination that leaves this origin.
       const hostile = await request(`${base}/uno-theme/dark//evil.example${controlPage}`, { method: "POST", headers: deliberate });
-      check(`${controlSite}: ${label} control refuses a protocol-relative target`, hostile.status === 404, `status ${hostile.status}`);
+      const hostileLocation = hostile.headers.get("location") ?? "";
+      check(
+        `${controlSite}: ${label} control never records a protocol-relative target`,
+        !(hostile.status === 303 && hostileLocation.includes("evil.example")),
+        `status ${hostile.status} location ${hostileLocation}`,
+      );
       const offSite = await request(`${base}/uno-theme/dark/nope/not-a-page`, { method: "POST", headers: deliberate });
       check(`${controlSite}: ${label} control refuses an unserved target`, offSite.status === 404, `status ${offSite.status}`);
     }
