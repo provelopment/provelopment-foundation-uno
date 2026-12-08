@@ -23,6 +23,8 @@
  * consequence — that identical submissions are independent.
  */
 import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { request as httpRequest } from "node:http";
 import { connect } from "node:net";
 import { createServer as createNetServer } from "node:net";
 import { resolve } from "node:path";
@@ -32,9 +34,63 @@ const ROOT = process.cwd();
 const HOST = "127.0.0.1";
 const READY_TIMEOUT_MS = 120_000;
 const PAGE_PATH = "/en-001";
+const SELECTION = "deployment/uno.config.json";
 const FORM_REF = "home-enquiry";
 const RECIPIENT = "inbox@uno-synthetic.test";
 const SENDER = "website@uno-synthetic.test";
+
+/**
+ * The `Host` the committed declaration answers for.
+ *
+ * Read from the declaration rather than hard-coded, in both of its forms, so an adopter's own origin works unchanged.
+ */
+function declaredRequestHost() {
+  const selection = JSON.parse(readFileSync(resolve(ROOT, SELECTION), "utf8"));
+  if (typeof selection?.base?.canonical === "string" && selection.base.canonical.length > 0) {
+    return new URL(selection.base.canonical).host;
+  }
+  const entry = selection?.default ?? (Array.isArray(selection?.sites) ? selection.sites[0] : undefined);
+  const binding = Array.isArray(selection?.sites)
+    ? selection.sites.find((candidate) => candidate?.facetId === entry?.facetId && candidate?.siteId === entry?.siteId)
+    : undefined;
+  const origin = typeof binding?.origin === "string" ? binding.origin : "";
+  if (origin.length === 0) throw new Error("the declaration names no origin for its entry Site");
+  return new URL(origin).host;
+}
+
+/**
+ * One loopback GET carrying the declared authority.
+ *
+ * WHY NOT `fetch`. A version-2 declaration binds an origin per Site and the serving boundary refuses a request whose `Host` no
+ * binding declares — so a readiness probe that requested `127.0.0.1:<port>` observed a 404 for a Page that is published and waited
+ * out its timeout on a server that had been ready the whole time ("server did not start" on both hosts). `fetch` cannot fix this
+ * either: the WHATWG standard makes `Host` a forbidden header, so the header has to be sent by `node:http`.
+ */
+function getWithAuthority(url, host) {
+  const target = new URL(url);
+  return new Promise((done, fail) => {
+    const call = httpRequest(
+      {
+        protocol: target.protocol,
+        hostname: target.hostname,
+        port: target.port,
+        path: `${target.pathname}${target.search}`,
+        method: "GET",
+        headers: { host, "user-agent": "uno-u05-request-integrity/1.0" },
+        agent: false,
+      },
+      (response) => {
+        let body = "";
+        response.setEncoding("utf8");
+        response.on("data", (chunk) => (body += chunk));
+        response.on("end", () => done({ status: response.statusCode ?? 0, body }));
+      },
+    );
+    call.on("error", fail);
+    call.setTimeout(15_000, () => call.destroy(new Error("timeout")));
+    call.end();
+  });
+}
 
 /** A tiny reporter, matching the shape the other gates print. */
 function createReport() {
@@ -84,12 +140,14 @@ async function startServer(env) {
     output += String(chunk);
   });
   const base = `http://${HOST}:${port}`;
+  // The declared authority is read once per start: the readiness request must be the request a visitor to that Host makes.
+  const authority = declaredRequestHost();
   const started = Date.now();
   for (;;) {
     if (Date.now() - started > READY_TIMEOUT_MS) throw new Error(`server did not start: ${output.slice(-2000)}`);
     try {
-      const response = await fetch(`${base}${PAGE_PATH}`, { redirect: "manual", signal: AbortSignal.timeout(15_000) });
-      if (response.status === 200) return { child, base, port, stop: () => child.kill() };
+      const response = await getWithAuthority(`${base}${PAGE_PATH}`, authority);
+      if (response.status === 200) return { child, base, port, authority, stop: () => child.kill() };
     } catch {
       // Not listening yet.
     }
