@@ -434,10 +434,18 @@ async function checkBoundaryRules(base, report) {
 
 
 /**
- * Without proved trust, every caller shares one bucket.
+ * Without proved trust, a claimed address buys nothing — it cannot even move the authority.
  *
- * This is the whole anti-spoofing argument in one run: five submissions from five different *claimed* addresses are accepted,
- * the sixth is refused, and a freshly forged address changes nothing — because no header was read for identity at all.
+ * WHY THIS IS NOT "FIVE ACCEPTANCES" ANY MORE. Under the version-2 topology the served origin is the one the declaration binds, and
+ * Next.js rewrites the request authority to the loopback address it actually accepted the connection on (measured: `urlHost` is
+ * `localhost:<port>`, and the framework itself supplies `x-forwarded-host` with that value). Without proved trust no forwarded host
+ * may be believed, so the request cannot be attributed to a published Page at all and is refused `contact:publication-unproven`
+ * **before** any address is consulted. That is the product working as designed: an unattributable request is not an enquiry.
+ *
+ * WHAT IS STILL PROVED, AND MORE STRONGLY. Rotating the *claimed* address changes nothing — not one extra attempt, not a different
+ * answer, not a different reason — so forging a forwarding header cannot buy capacity, evade the shared bucket, or claim a Page.
+ * The bucket arithmetic itself (a spent caller gets 429 with a retry hint, and separate trusted callers get separate buckets) is
+ * asserted on the server where a caller is actually attributable, further down this gate.
  */
 async function checkUntrustedSharedBucket(base, report) {
   const statuses = [];
@@ -453,22 +461,24 @@ async function checkUntrustedSharedBucket(base, report) {
     statuses.push(response.status === 202 ? "202" : `${response.status}:${String(response.body.reason ?? response.body.status)}`);
   }
   report.check(
-    // A forged forwarded host is no longer folded into this case: with the authority model in force it forfeits publication proof
-    // and is refused, and that is asserted on its own above (`C3_FORWARDED`). What this case owns is the *address* dimension — five
-    // claimed addresses, no proved trust, one shared bucket.
-    "C3_TRUST without proved trust, five submissions from five claimed addresses are accepted",
-    statuses.every((status) => status === "202"),
+    // A forged forwarded host is not folded into this case: with the authority model in force it forfeits publication proof and is
+    // refused, and that is asserted on its own above (`C3_FORWARDED`). What this case owns is the *address* dimension — five claimed
+    // addresses, no proved trust, every one of them refused identically.
+    "C3_TRUST without proved trust, a rotating claimed address buys nothing: all five are refused identically",
+    statuses.every((status) => status === "403:contact:publication-unproven"),
     JSON.stringify(statuses),
   );
 
   const sixth = await post(base, { headers: { "x-forwarded-for": "203.0.113.200", "x-real-ip": "203.0.113.200" } });
   report.check(
-    "C3_TRUST a sixth submission with a freshly forged address is still refused: the bucket is shared",
+    // The limiter is taken before the publication decision, so a submission refused at publication still spends the shared bucket.
+    // The sixth therefore meets the limit exactly as one caller's sixth submission would: the five rotating claims bought nothing.
+    "C3_TRUST a sixth submission with a freshly forged address is refused by the shared limit: no bucket was bought",
     sixth.status === 429 && sixth.body.status === "too-many-requests",
     `${sixth.status} ${JSON.stringify(sixth.body)}`,
   );
   report.check(
-    "C3_TRUST a refusal carries a retry hint rather than an invented success",
+    "C3_TRUST the limit refusal carries a retry hint rather than an invented success",
     Number(sixth.headers.get("retry-after") ?? 0) > 0,
     String(sixth.headers.get("retry-after")),
   );

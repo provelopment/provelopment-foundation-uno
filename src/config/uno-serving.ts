@@ -12,13 +12,17 @@
  * matches nothing. This module reads no request header itself: only the thin document edge does, and it passes the value
  * here as an argument.
  */
-import { readUnoDeclarationIdentity, readUnoDeclarationValue } from "../adapters/efs/uno-confined-source-reader";
+import {
+  readUnoDeclarationSnapshot,
+  readUnoDeclarationValue,
+  type UnoDeclarationSnapshot,
+} from "../adapters/efs/uno-confined-source-reader";
 import { readUnoOwnedMedia, type UnoOwnedMediaOwner } from "../adapters/assets/uno-owned-media-reader";
 import { planUnoPageAssets, readUnoPageAssetOccurrence, type UnoPageAssetPlan } from "../application/plan-uno-page-assets";
 import { planUnoPublicDiscovery, type UnoPublicDiscoveryEntry } from "../application/plan-uno-public-discovery";
 import { planUnoPublishedPage, type UnoPublishedPageAccepted } from "../application/plan-uno-published-page";
 import { resolveUnoCommittedBase } from "../application/resolve-uno-committed-base";
-import { readUnoDeployEnvironment } from "../adapters/deploy/uno-deploy-environment";
+import { readUnoDeployEnvironment, type UnoDeployEnvironment } from "../adapters/deploy/uno-deploy-environment";
 import { resolveUnoDeployOrigin, UNO_NEUTRAL_BASE_CANONICAL } from "./uno-deploy-origin";
 import { resolveUnoCommittedLocales } from "../application/resolve-uno-committed-locales";
 import {
@@ -161,18 +165,6 @@ function declaredVersion(value: unknown): number | null {
 let authorityMemo: { readonly key: string; readonly value: ServingAuthority } | null = null;
 
 /**
- * The identity a resolved authority depends on, obtained only through the two adapters that own those questions: the confined
- * reader reports what the declarations now say, and the deployment environment adapter reports the statement the platform makes.
- *
- * WHY. The declaration is a build input, but the composition cannot decide by itself that it is unchanged: it may not read the
- * filesystem and it may not read the environment. Asking the two owners for their answers keeps that rule intact — and the answers
- * are *content*, so a same-size edit, a replacement or a malformed file cannot be mistaken for the declaration already resolved.
- */
-function authorityCacheKey(root: string): string {
-  return `${readUnoDeclarationIdentity(root)}::${JSON.stringify(readUnoDeployEnvironment())}`;
-}
-
-/**
  * Resolve the committed authority from the two fixed declarations.
  *
  * A version-2 declaration is validated **once**, so the validated binding set is the only authority downstream and an
@@ -180,17 +172,24 @@ function authorityCacheKey(root: string): string {
  */
 function readAuthority(): ServingAuthority {
   const root = process.cwd();
-  const key = authorityCacheKey(root);
+  // One snapshot, one statement: the identity and the authority it names come from the same read of the same files.
+  const snapshot = readUnoDeclarationSnapshot(root);
+  const statement = readUnoDeployEnvironment();
+  const key = `${snapshot.identity}::${JSON.stringify(statement)}`;
   if (authorityMemo !== null && authorityMemo.key === key) return authorityMemo.value;
-  const value = resolveAuthority(root);
+  const value = resolveAuthority(root, snapshot, statement);
   authorityMemo = Object.freeze({ key, value });
   return value;
 }
 
-/** Resolve and validate the declaration now, bypassing the memo. */
-function resolveAuthority(root: string): ServingAuthority {
-  const manifest = readUnoDeclarationValue(root, "manifest", UNO_SOURCE_LIMITS.manifestBytes);
-  const selection = readUnoDeclarationValue(root, "selection", UNO_SOURCE_LIMITS.configBytes);
+/** Resolve and validate the declaration now, bypassing the memo — from the snapshot that produced the identity. */
+function resolveAuthority(
+  root: string,
+  snapshot: UnoDeclarationSnapshot,
+  statement: UnoDeployEnvironment,
+): ServingAuthority {
+  const manifest = snapshot.manifest;
+  const selection = snapshot.selection;
   if (manifest === null || selection === null) {
     return { mode: "refused", reason: "serving:authority-unavailable" };
   }
@@ -205,9 +204,9 @@ function resolveAuthority(root: string): ServingAuthority {
     const committedCanonical =
       entry === undefined ? UNO_NEUTRAL_BASE_CANONICAL : `${entry.origin}${entry.pathPrefix}`;
     const deployed = resolveUnoDeployOrigin({
-      statement: readUnoDeployEnvironment(),
+      statement,
       committedCanonical,
-      profile: readUnoDeclarationValue(root, "deployment-profile", UNO_SOURCE_LIMITS.configBytes),
+      profile: snapshot.deploymentProfile,
     });
     if (deployed.mode === "refused") return { mode: "refused", reason: "serving:deploy-origin-invalid" };
 
@@ -254,9 +253,9 @@ function resolveAuthority(root: string): ServingAuthority {
   // statement that is present and invalid refuses, because serving the reserved example origin as if it were real would
   // publish canonical metadata no visitor can reach.
   const deployed = resolveUnoDeployOrigin({
-    statement: readUnoDeployEnvironment(),
+    statement,
     committedCanonical: committed.base.canonical,
-    profile: readUnoDeclarationValue(root, "deployment-profile", UNO_SOURCE_LIMITS.configBytes),
+    profile: snapshot.deploymentProfile,
   });
   if (deployed.mode === "refused") return { mode: "refused", reason: "serving:deploy-origin-invalid" };
 

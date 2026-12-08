@@ -777,12 +777,43 @@ function digestOf(text: string): string {
  * produces the parse refusal — which is never the identity of the valid declaration it displaced.
  */
 export function readUnoDeclarationIdentity(root: string): string {
+  return readUnoDeclarationSnapshot(root).identity;
+}
+
+/** The declarations one read produced, and the identity of exactly what that read saw. */
+export interface UnoDeclarationSnapshot {
+  readonly identity: string;
+  readonly manifest: unknown | null;
+  readonly selection: unknown | null;
+  readonly deploymentProfile: unknown | null;
+}
+
+/**
+ * Read the declarations an authority is resolved from **once**, and report both the values and their identity.
+ *
+ * WHY ONE PASS. Authority and cache identity must describe the same snapshot of the same files: if the identity were derived from
+ * one read and the authority from another, a change landing between them would be cached under the identity of the content it
+ * replaced — an answer that survives the very edit meant to invalidate it. Reading once removes that window rather than narrowing
+ * it, and it is also why the caller may not re-read: the values here are the only ones the identity accounts for.
+ */
+export function readUnoDeclarationSnapshot(root: string): UnoDeclarationSnapshot {
   const parts: string[] = [];
+  const seen = new Map<UnoDeclarationFile, FixedJsonResult>();
   for (const [kind, cap] of DECLARATION_IDENTITY_INPUTS) {
     const read = readUnoDeclarationJson(root, kind, cap);
+    seen.set(kind, read);
     parts.push(`${kind}=${read.ok ? digestOf(JSON.stringify(read.data) ?? "") : read.code}`);
   }
-  return parts.join("|");
+  const valueOf = (kind: UnoDeclarationFile): unknown | null => {
+    const read = seen.get(kind);
+    return read !== undefined && read.ok ? read.data : null;
+  };
+  return Object.freeze({
+    identity: parts.join("|"),
+    manifest: valueOf("manifest"),
+    selection: valueOf("selection"),
+    deploymentProfile: valueOf("deployment-profile"),
+  });
 }
 
 /** The declarations a resolved authority depends on, so no second list of their paths can drift from this one. */
