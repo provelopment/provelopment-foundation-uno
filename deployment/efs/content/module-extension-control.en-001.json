@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "title": "Extension control",
+  "description": "A Page declaring only approved modules, held constant while the capability is withdrawn.",
+  "sections": [
+    {
+      "id": "intro",
+      "module": "content.heading",
+      "props": {
+        "text": "Control Page with approved modules only",
+        "level": 2
+      }
+    }
+  ]
+}

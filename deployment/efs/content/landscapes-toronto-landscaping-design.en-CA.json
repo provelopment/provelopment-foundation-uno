@@ -109,8 +109,20 @@
       "id": "s9-prose",
       "module": "content.prose",
       "props": {
-        "text": "A single patio, path, entrance area, front garden, lawn or troublesome planting bed can be a worthwhile project in its own right. We would rather define the work that genuinely improves the space than turn every enquiry into a complete garden reconstruction.\n\n**Request a free quote → (/demo-1-toronto/en-CA/contact)** — tell us which part of the garden you want to improve, what is not working now and, if useful, include a few photographs of the site.",
+        "text": "A single patio, path, entrance area, front garden, lawn or troublesome planting bed can be a worthwhile project in its own right. We would rather define the work that genuinely improves the space than turn every enquiry into a complete garden reconstruction.\n\n**Request a free quote →** — tell us which part of the garden you want to improve, what is not working now and, if useful, include a few photographs of the site.",
         "heading": "Small projects are welcome too"
+      }
+    },
+    {
+      "id": "s9-prose-link-0",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "Request a free quote →",
+            "routeTarget": "contact"
+          }
+        ]
       }
     },
     {

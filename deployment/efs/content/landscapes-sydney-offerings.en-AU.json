@@ -4,63 +4,76 @@
   "visibility": "public",
   "sections": [
     {
-      "id": "s0-card-0-heading",
-      "module": "content.heading",
+      "id": "s0-cards",
+      "module": "layout.grid",
       "props": {
-        "text": "Garden Maintenance",
-        "level": 2
+        "cards": [
+          {
+            "title": "Garden Maintenance",
+            "meta": "From A$90 per visit",
+            "body": "Regular, reliable garden care — from mowing and weeding to pruning, tidying and the seasonal work that keeps everything looking its best.",
+            "asset": {
+              "zone": "theme",
+              "path": "landscapes/offerings-garden-maintenance.png"
+            },
+            "alt": "A freshly mown striped lawn bordered by flowering garden beds, clipped hedges and a gravel path with a wooden bench"
+          },
+          {
+            "title": "Landscaping & Design",
+            "meta": "Quoted after a free visit",
+            "body": "From new paving and lawns to complete garden redesigns — carefully planned, properly prepared and built to suit the way you want to use the space.",
+            "asset": {
+              "zone": "theme",
+              "path": "landscapes/offerings-landscaping-design.png"
+            },
+            "alt": "A stone-paved terrace with curved steps leading to a lawn, a large planter with an olive tree and two wooden chairs"
+          },
+          {
+            "title": "Planting & Plant Care",
+            "meta": "From A$180 for planting plans",
+            "body": "Planting plans, garden beds, containers, trees and shrubs chosen for the conditions in your garden, with practical care to help them establish and thrive.",
+            "asset": {
+              "zone": "theme",
+              "path": "landscapes/offerings-planting-care.png"
+            },
+            "alt": "A densely planted garden bed with purple alliums, salvia and pale flowering perennials beside a mulched path and low stone wall"
+          },
+          {
+            "title": "Seasonal & Commercial",
+            "meta": "Quoted per job",
+            "body": "Seasonal garden clean-ups, practical one-off improvements and straightforward grounds maintenance for small businesses and shared outdoor spaces.",
+            "asset": {
+              "zone": "theme",
+              "path": "landscapes/offerings-seasonal-commercial.png"
+            },
+            "alt": "A landscaped courtyard with clipped topiary, a mown lawn, seasonal planting and a gravel path in front of a stone building"
+          }
+        ],
+        "columns": 2
       }
     },
     {
-      "id": "s0-card-0-prose",
-      "module": "content.prose",
+      "id": "s0-cards-link-0",
+      "module": "content.actions",
       "props": {
-        "text": "From A$90 per visit — Regular, reliable garden care — from mowing and weeding to pruning, tidying and the seasonal work that keeps everything looking its best. Learn more (/demo-1-sydney/en-AU/garden-maintenance)"
-      }
-    },
-    {
-      "id": "s0-card-1-heading",
-      "module": "content.heading",
-      "props": {
-        "text": "Landscaping & Design",
-        "level": 2
-      }
-    },
-    {
-      "id": "s0-card-1-prose",
-      "module": "content.prose",
-      "props": {
-        "text": "Quoted after a free visit — From new paving and lawns to complete garden redesigns — carefully planned, properly prepared and built to suit the way you want to use the space. Learn more (/demo-1-sydney/en-AU/landscaping-design)"
-      }
-    },
-    {
-      "id": "s0-card-2-heading",
-      "module": "content.heading",
-      "props": {
-        "text": "Planting & Plant Care",
-        "level": 2
-      }
-    },
-    {
-      "id": "s0-card-2-prose",
-      "module": "content.prose",
-      "props": {
-        "text": "From A$180 for planting plans — Planting plans, garden beds, containers, trees and shrubs chosen for the conditions in your garden, with practical care to help them establish and thrive. Learn more (/demo-1-sydney/en-AU/planting-and-care)"
-      }
-    },
-    {
-      "id": "s0-card-3-heading",
-      "module": "content.heading",
-      "props": {
-        "text": "Seasonal & Commercial",
-        "level": 2
-      }
-    },
-    {
-      "id": "s0-card-3-prose",
-      "module": "content.prose",
-      "props": {
-        "text": "Quoted per job — Seasonal garden clean-ups, practical one-off improvements and straightforward grounds maintenance for small businesses and shared outdoor spaces. Learn more (/demo-1-sydney/en-AU/seasonal-commercial)"
+        "items": [
+          {
+            "label": "Learn more",
+            "routeTarget": "garden-maintenance"
+          },
+          {
+            "label": "Learn more",
+            "routeTarget": "landscaping-design"
+          },
+          {
+            "label": "Learn more",
+            "routeTarget": "planting-and-care"
+          },
+          {
+            "label": "Learn more",
+            "routeTarget": "seasonal-commercial"
+          }
+        ]
       }
     }
   ]

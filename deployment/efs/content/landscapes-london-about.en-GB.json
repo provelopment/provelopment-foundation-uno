@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "title": "About",
+  "visibility": "public",
+  "sections": [
+    {
+      "id": "s0-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "## A local approach to gardens and outdoor spaces\n\nAshcombe Landscapes & Gardens is a fictional, owner-operated garden maintenance and landscaping business based in **Ashcombe**, created to demonstrate Provelopment Foundation.\n\nThe business represents a small local team looking after residential gardens and smaller commercial outdoor spaces across Ashcombe and the surrounding villages.\n\nFrom routine garden maintenance and planting to improvements involving paths, patios, and garden layouts, the philosophy is simple: understand what the customer needs, look after what already works, and recommend practical improvements that will stand the test of time.\n\nNot every garden needs a complete redesign. Sometimes the best results come from careful maintenance, better planting choices, or improving one troublesome area rather than starting again.\n\n## Locally owned, personally involved\n\nIn our fictional business story, the owner works alongside the team rather than managing everything from behind a desk.\n\nThat means the person discussing the work with a customer understands the property, the practical challenges, and the decisions being made.\n\nFor a small local business, personal involvement matters. Customers should know who is responsible for their garden, what work has been agreed, and who to speak to if they have questions.\n\nThe aim is straightforward communication, realistic expectations, and work carried out with care.\n\n## What we believe\n\n## Look after what already works\n\nEstablished plants, healthy shrubs, mature trees, useful paving, and existing garden features often deserve to be retained.\n\nBefore recommending major changes, we consider what can be maintained, improved, or incorporated into a new plan.\n\nReplacing everything may create a dramatic transformation, but it is not always the most sensible or economical approach.\n\n## Understand the garden before making changes\n\nEvery garden has its own conditions.\n\nSoil, drainage, sunlight, shade, access, existing structures, available space, and plant growth all influence what will work.\n\nA successful garden should suit both its environment and the people who use it.\n\nGood decisions begin with understanding those conditions rather than choosing plants or materials solely because they look attractive.\n\n## Offer straightforward advice and quotations\n\nCustomers should understand what work is being proposed, why it is recommended, and what it is likely to cost.\n\nA useful quotation should explain what is included, identify any significant assumptions or exclusions, and make clear where additional work might be necessary.\n\nFor larger projects, it may be more practical to divide improvements into stages rather than undertake everything at once.\n\nThe right solution is not necessarily the most expensive one.\n\n## Work carefully and leave things tidy\n\nGardening and landscaping involve more than the finished appearance of an outdoor space.\n\nAccess, safety, protecting existing features, managing materials, and removing waste all require attention.\n\nA professional approach means planning the work carefully, keeping disruption manageable, and leaving the property in the condition agreed with the customer.\n\n## Maintain gardens according to their needs\n\nGood garden maintenance responds to actual growing conditions rather than following an inflexible calendar.\n\nPlant growth, rainfall, temperature, soil conditions, and the type of planting all influence how frequently work is required.\n\nSome gardens benefit from regular visits, while others need occasional attention or more intensive care at particular times.\n\nA sensible maintenance plan should reflect the garden's needs without recommending unnecessary work.\n\n## The team\n\n## Dan Whitmore — Owner",
+        "markdown": true
+      }
+    },
+    {
+      "id": "s1-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "Dan Whitmore is the fictional owner of Ashcombe Landscapes & Gardens.\n\nIn the demonstration business story, Dan developed his experience through years of caring for residential gardens and smaller commercial grounds before establishing his own landscaping business.\n\nHe remains closely involved in site visits, quotations, planting decisions, and day-to-day work alongside the team.\n\nHis approach is practical: understand the problem before recommending a solution.\n\nThat might mean retaining an established planting bed, improving drainage before installing new paving, or explaining why a simpler design would be easier and less expensive to maintain.\n\nThe intention is to help customers make informed decisions rather than encourage work they do not need.\n\n## A small, practical team\n\nThe fictional business is supported by a small team responsible for garden maintenance, planting, routine pruning, and general landscaping improvements.\n\nThe emphasis is on careful work, consistent communication, and understanding the different needs of each property.\n\nThe team is presented as capable of handling everyday garden care and manageable landscaping projects while recognising when specialist expertise is required.\n\nMajor tree work, structural engineering, and activities requiring specialist qualifications or equipment should be referred to appropriately qualified professionals.\n\n## Where we work\n\nIn this demonstration, Ashcombe Landscapes & Gardens serves **Ashcombe and the surrounding villages**.\n\nThe fictional service area includes residential gardens, shared outdoor spaces, and smaller commercial properties.\n\nA genuine local business would consider travel distance, property access, scheduling, and the nature of the work before confirming availability.\n\nVisit the service area page to learn how local coverage might be explained, or explore the contact page to see the demonstration enquiry process.",
+        "markdown": true
+      }
+    },
+    {
+      "id": "s2-actions",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "service area",
+            "routeTarget": "service-area"
+          },
+          {
+            "label": "contact page",
+            "routeTarget": "contact"
+          }
+        ]
+      }
+    }
+  ]
+}

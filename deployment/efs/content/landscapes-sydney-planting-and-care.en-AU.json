@@ -77,8 +77,20 @@
       "id": "s5-prose",
       "module": "content.prose",
       "props": {
-        "text": "Sydney gardens can vary enormously. A sheltered inner-city courtyard, a sunny coastal garden, an exposed balcony and a larger suburban block may all need very different planting even when they are only a short distance apart.\n\nWe look at practical factors such as **sun and shade, soil type, drainage, reflected heat, wind exposure and competition from established trees** before recommending plants. We also consider how much watering, pruning and general maintenance you realistically want to do.\n\nThe aim is not simply to fill a garden with plants that look good on installation day. It is to choose planting with a realistic chance of settling in, growing well and still making sense several years later.\n\n**Request a free quote → (/demo-1-sydney/en-AU/contact)** — tell us about the area you'd like planted and we'll arrange the appropriate next step.",
+        "text": "Sydney gardens can vary enormously. A sheltered inner-city courtyard, a sunny coastal garden, an exposed balcony and a larger suburban block may all need very different planting even when they are only a short distance apart.\n\nWe look at practical factors such as **sun and shade, soil type, drainage, reflected heat, wind exposure and competition from established trees** before recommending plants. We also consider how much watering, pruning and general maintenance you realistically want to do.\n\nThe aim is not simply to fill a garden with plants that look good on installation day. It is to choose planting with a realistic chance of settling in, growing well and still making sense several years later.\n\n**Request a free quote →** — tell us about the area you'd like planted and we'll arrange the appropriate next step.",
         "heading": "Choosing plants for Sydney conditions"
+      }
+    },
+    {
+      "id": "s5-prose-link-0",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "Request a free quote →",
+            "routeTarget": "contact"
+          }
+        ]
       }
     },
     {

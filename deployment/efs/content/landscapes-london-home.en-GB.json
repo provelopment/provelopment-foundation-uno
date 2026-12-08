@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "title": "Garden maintenance in London",
+  "visibility": "public",
+  "sections": [
+    {
+      "id": "s0-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "## Garden maintenance and landscaping in London\n\nAshcombe Landscapes & Gardens is a fictional, owner-operated gardening and landscaping business with its first demonstration operating location in **London, England**.\n\nThe London location represents a small, practical team providing garden maintenance, planting, and landscaping services across **London and parts of South East England**.\n\nFrom compact city gardens and shared courtyards to established residential grounds and smaller commercial outdoor spaces, the approach is the same: understand the property, look after what already works, and recommend improvements that are practical to maintain.\n\nNot every garden needs a complete redesign. Sometimes better planting, regular attention, or a few carefully chosen changes can make an outdoor space considerably more enjoyable and easier to manage.\n\n## What we cover in London\n\n## Residential garden maintenance\n\nLondon gardens range from small paved courtyards and narrow terraced gardens to larger suburban plots with established lawns, shrubs, and trees.\n\nThe demonstration business covers services such as:\n\n- Lawn mowing, edging, and general lawn care.\n- Weeding, cultivation, and maintenance of planting beds.\n- Routine pruning of suitable shrubs and smaller plants.\n- Hedge trimming and manageable vegetation clearance.\n- General garden tidy-ups and seasonal maintenance.\n- Care of established planting and advice on replacement where needed.\n\nMaintenance frequency should reflect actual growth and garden conditions. Some properties benefit from regular visits during periods of active growth, while others need less frequent attention.\n\nA sensible maintenance plan also considers what the property owner can comfortably manage between visits.\n\n## Shared gardens and small commercial grounds\n\nLondon has many outdoor spaces used by more than one household, business, or tenant.\n\nCommunal courtyards, shared gardens, office entrances, and small commercial forecourts often need reliable maintenance with minimal disruption to the people using them.\n\nThe demonstration business represents services including:\n\n- Routine upkeep of planting beds, shrubs, and accessible landscaped areas.\n- Keeping shared paths and entrances tidy.\n- Maintaining planters and small courtyard gardens.\n- Agreeing appropriate maintenance schedules.\n- Identifying additional work that requires separate approval.\n\nWhere several people share responsibility for an outdoor space, clear arrangements for access, scheduling, costs, and authorisation can be as important as the gardening itself.\n\n## Planting and garden improvements\n\nMany London gardens can be improved without replacing everything.\n\nThe demonstration business includes planting plans, border improvements, small landscaping projects, and practical changes to existing outdoor spaces.\n\nExamples include:\n\n- Refreshing tired planting beds while retaining healthy established plants.\n- Selecting suitable plants for shaded gardens and enclosed courtyards.\n- Improving container planting where open ground is limited.\n- Creating or improving paths, patios, and garden seating areas.\n- Reorganising planting to make maintenance more manageable.\n- Planning larger improvements in stages rather than undertaking everything at once.\n\nPlant selection should account for available light, soil conditions, drainage, exposure, mature plant size, and the amount of ongoing care the owner can provide.\n\n## Understanding London's garden conditions\n\nGardening in London brings a particular combination of opportunities and challenges.\n\n## Shade and enclosed spaces\n\nHigh walls, neighbouring buildings, fences, and established trees can create substantial shade, especially in smaller urban gardens.",
+        "markdown": true
+      }
+    },
+    {
+      "id": "s1-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "Some areas receive direct sunlight for only a limited part of the day. Others experience dry shade, where tree roots compete for moisture or nearby structures prevent rainfall from reaching the soil.\n\nRather than repeatedly replacing plants that struggle, it is often better to understand the conditions and choose species suited to them.\n\n## Rainfall, drainage, and dry periods\n\nLondon gardens can experience both periods of heavy rainfall and extended dry spells.\n\nCompacted soil, extensive paving, and restricted drainage can contribute to waterlogging, while raised beds, containers, and sheltered areas may dry out surprisingly quickly.\n\nEffective planting and landscaping should account for these differences.\n\nBefore replacing paving or altering garden levels, it is important to understand where water currently flows and whether proposed changes could create problems elsewhere.\n\n## Access and limited working space\n\nMany London properties have restricted access to rear gardens, narrow side passages, shared entrances, or limited space for storing materials.\n\nThese practical considerations can influence the choice of equipment, the movement of soil and materials, waste removal, and the sequence of landscaping work.\n\nFor larger projects, access and logistics should be considered from the beginning rather than treated as an afterthought.\n\n## Established planting and mature trees\n\nOlder gardens often contain established shrubs, hedges, and mature trees that contribute valuable character, shade, and privacy.\n\nThese features should be assessed before recommending major changes.\n\nHealthy planting can often be incorporated into an improved garden layout, avoiding unnecessary removal and the cost of starting again.\n\nWork involving large trees, climbing, or specialist arboricultural operations should be undertaken by suitably qualified professionals.\n\n## Our London operating location\n\nLondon is the **first demonstration operating location** of Ashcombe Landscapes & Gardens.\n\nThe location information displayed on this page illustrates how Provelopment Foundation can support businesses operating across different cities or regions.\n\nEach operating location can have its own:\n\n- **Office address:** Location-specific contact and address information.\n- **Telephone number:** A dedicated contact number for that operating location.\n- **Opening hours:** A weekly schedule appropriate to the local business.\n- **Live Open/Closed indicator:** A status display based on the location's time zone, configured opening hours, and holiday calendar.\n- **Location selection:** A menu allowing visitors to switch between operating locations as additional locations are introduced.\n\nFor the London demonstration, operating hours and availability are presented according to the **Europe/London time zone**, including applicable changes between Greenwich Mean Time and British Summer Time.\n\nThe displayed status demonstrates the website's location-aware functionality. It does not indicate that a real business is staffed or available to receive enquiries.\n\n## Service coverage across London and the South East\n\nThe fictional London location represents garden maintenance and landscaping services across London and selected surrounding areas of South East England.\n\nFor a genuine business, the practical service area would depend on travel time, property access, scheduling, and the type of work required.\n\nFrequent maintenance visits are generally easier to organise within a concentrated operating area, while larger planting or landscaping projects may justify travelling farther.\n\nA responsible business should confirm whether a property can be served before promising a visit or preparing a detailed quotation.\n\n## Find out more",
+        "markdown": true
+      }
+    },
+    {
+      "id": "s2-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "Explore how a small landscaping business might handle customer enquiries through the demonstration quotation form.\n\nYou can also read more about how the business works, including its approach to maintaining existing gardens, planning practical improvements, and recommending work that suits each property.",
+        "markdown": true
+      }
+    },
+    {
+      "id": "s3-actions",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "demonstration quotation form",
+            "routeTarget": "contact"
+          },
+          {
+            "label": "about how the business works",
+            "routeTarget": "about"
+          }
+        ]
+      }
+    }
+  ]
+}

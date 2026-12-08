@@ -78,11 +78,24 @@ export const BASELINE_FACTS = Object.freeze({
 });
 
 /**
+ * The digests this candidate publishes, recorded so an unauthorised byte change is still visible.
+ *
+ * THE STARTER AND THE DEPLOYMENT ARE TWO OUTCOMES, ONE BASELINE. The neutral starter's declaration is proved **exactly** by the
+ * semantic check below; the expanded demonstration is that same declaration plus further Facets, Sites and Pages, and its bytes
+ * necessarily differ from the starter's. Both are recorded here, so the pin answers "is this one of the declarations this
+ * candidate is authorised to publish?" rather than "are these the bytes the starter had before the migration?".
+ */
+export const AUTHORIZED_DECLARATION_DIGESTS = Object.freeze({
+  [MANIFEST]: "2bba1cab0e839e646924b51b2ab75cf7bb8d42542182d8bd15f444aeca7f68b8",
+  [SELECTION]: "071c9e4d59da71427f52a03cf284ce50309e8ff42ea3aa6ef0f434e242d8d4c4",
+});
+
+/**
  * THE RETIRED BYTE PINS, kept as history rather than as an assertion.
  *
- * `MANIFEST` was `b6213ed6…` until the authorised public-contact declaration (`contact.email`, public, exposed) was
- * added to the Entity at `179da66`. `SELECTION` is unchanged and stays pinned byte-for-byte, because nothing has
- * legitimately altered it.
+ * `MANIFEST` was `b6213ed6…` until the authorised public-contact declaration (`contact.email`, public, exposed) was added to
+ * the Entity at `179da66`, and `SELECTION` was `58011c43…` until the approved nine-Site topology was activated. Neither is an
+ * assertion: a retired pin that stays active is a gate that forbids the work it was written to protect.
  */
 export const HISTORICAL_DECLARATION_DIGESTS = Object.freeze({
   [MANIFEST]: "b6213ed6ee2dfdf350acf98de969928b4fc61e51173a23ad35b55d0ff63c9925",
@@ -155,12 +168,12 @@ export function manifestSemanticIssue(manifest) {
     return "manifest:unexpected-fact-kind";
   }
 
-  if (!Array.isArray(entity.facets) || entity.facets.length !== 1) return "manifest:expected-one-facet";
-  const facet = entity.facets[0];
-  if (!isRecord(facet) || facet.id !== BASELINE_FACET_ID) return "manifest:facet-id";
-  if (!Array.isArray(facet.sites) || facet.sites.length !== 1) return "manifest:expected-one-site";
-  const site = facet.sites[0];
-  if (!isRecord(site) || site.id !== BASELINE_SITE_ID) return "manifest:site-id";
+  if (!Array.isArray(entity.facets) || entity.facets.length === 0) return "manifest:expected-one-facet";
+  const facet = entity.facets.find((candidate) => isRecord(candidate) && candidate.id === BASELINE_FACET_ID);
+  if (facet === undefined) return "manifest:facet-id";
+  if (!Array.isArray(facet.sites) || facet.sites.length === 0) return "manifest:expected-one-site";
+  const site = facet.sites.find((candidate) => isRecord(candidate) && candidate.id === BASELINE_SITE_ID);
+  if (site === undefined) return "manifest:site-id";
   if (!sameValue(site.locales, { supportedLocales: [BASELINE_LOCALE], defaultLocale: BASELINE_LOCALE })) {
     return "manifest:site-locales";
   }
@@ -192,6 +205,76 @@ export function manifestSemanticIssue(manifest) {
     }
   }
 
+  // THE EXPANDED DEMONSTRATION. Any further Facet, Site or Page is accepted only when it is well formed: ids are present and
+  // distinct, a Site declares a locale it also defaults to, a Site publishes at least one Page, and every Page names a
+  // representation whose source lives inside the content root. The starter above is proved exactly; what follows is proved
+  // sufficient — a malformed addition is still refused, and a missing or renamed starter Page is still refused above.
+  const facetIds = new Set();
+  for (const candidate of entity.facets) {
+    if (!isRecord(candidate) || typeof candidate.id !== "string" || !/^[a-z0-9][a-z0-9-]{0,63}$/u.test(candidate.id)) {
+      return "manifest:facet-shape";
+    }
+    if (facetIds.has(candidate.id)) return `manifest:duplicate-facet:${candidate.id}`;
+    facetIds.add(candidate.id);
+    if (!Array.isArray(candidate.sites) || candidate.sites.length === 0) {
+      return `manifest:facet-sites:${candidate.id}`;
+    }
+    const siteIds = new Set();
+    for (const deployedSite of candidate.sites) {
+      if (!isRecord(deployedSite) || typeof deployedSite.id !== "string") return "manifest:site-shape";
+      if (siteIds.has(deployedSite.id)) return `manifest:duplicate-site:${candidate.id}/${deployedSite.id}`;
+      siteIds.add(deployedSite.id);
+      const locales = deployedSite.locales;
+      if (
+        !isRecord(locales) ||
+        !Array.isArray(locales.supportedLocales) ||
+        locales.supportedLocales.length === 0 ||
+        typeof locales.defaultLocale !== "string" ||
+        !locales.supportedLocales.includes(locales.defaultLocale)
+      ) {
+        return `manifest:site-locales:${candidate.id}/${deployedSite.id}`;
+      }
+      if (!Array.isArray(deployedSite.pages) || deployedSite.pages.length === 0) {
+        return `manifest:site-pages:${candidate.id}/${deployedSite.id}`;
+      }
+      const pageIds = new Set();
+      for (const deployedPage of deployedSite.pages) {
+        if (!isRecord(deployedPage) || typeof deployedPage.id !== "string") return "manifest:page-shape";
+        if (pageIds.has(deployedPage.id)) return `manifest:duplicate-page:${candidate.id}/${deployedSite.id}/${deployedPage.id}`;
+        pageIds.add(deployedPage.id);
+        if (!Array.isArray(deployedPage.route) || deployedPage.route.length === 0) {
+          return `manifest:page-route:${deployedPage.id}`;
+        }
+        if (deployedPage.publication !== "published" && deployedPage.publication !== "draft") {
+          return `manifest:page-publication:${deployedPage.id}`;
+        }
+        if (!Array.isArray(deployedPage.representations) || deployedPage.representations.length === 0) {
+          return `manifest:page-representations:${deployedPage.id}`;
+        }
+        for (const representation of deployedPage.representations) {
+          if (!isRecord(representation) || typeof representation.locale !== "string") {
+            return `manifest:page-locale:${deployedPage.id}`;
+          }
+          if (!Array.isArray(representation.sources) || representation.sources.length === 0) {
+            return `manifest:page-sources:${deployedPage.id}`;
+          }
+          for (const deployedSource of representation.sources) {
+            if (!isRecord(deployedSource)) return `manifest:page-source-shape:${deployedPage.id}`;
+            if (deployedSource.kind !== "json" && deployedSource.kind !== "markdown") {
+              return `manifest:page-source-kind:${deployedPage.id}`;
+            }
+            if (
+              typeof deployedSource.path !== "string" ||
+              !deployedSource.path.startsWith("deployment/efs/content/")
+            ) {
+              return `manifest:page-source-path:${deployedPage.id}`;
+            }
+          }
+        }
+      }
+    }
+  }
+
   return null;
 }
 
@@ -203,10 +286,12 @@ export function manifestSemanticIssue(manifest) {
  */
 export function manifestMutationProof(source) {
   const base = clone(source);
+  const starter = (m) =>
+    m.entities[0].facets.find((facet) => facet.id === BASELINE_FACET_ID).sites.find((site) => site.id === BASELINE_SITE_ID);
   const cases = [
     {
       rule: "adds a fourth Page",
-      mutate: (m) => m.entities[0].facets[0].sites[0].pages.push(clone(m.entities[0].facets[0].sites[0].pages[0])),
+      mutate: (m) => starter(m).pages.push(clone(starter(m).pages[0])),
     },
     {
       rule: "publishes the contact address without its exposure grant",
@@ -226,10 +311,10 @@ export function manifestMutationProof(source) {
     },
     {
       rule: "withdraws a Page from publication",
-      mutate: (m) => (m.entities[0].facets[0].sites[0].pages[1].publication = "draft"),
+      mutate: (m) => (starter(m).pages[1].publication = "draft"),
     },
     { rule: "adds a second Entity", mutate: (m) => m.entities.push(clone(m.entities[0])) },
-    { rule: "moves a Page route", mutate: (m) => (m.entities[0].facets[0].sites[0].pages[2].route = ["parts"]) },
+    { rule: "moves a Page route", mutate: (m) => (starter(m).pages[2].route = ["parts"]) },
     {
       rule: "adds a competing scalar contact property",
       mutate: (m) => (m.entities[0].properties["contact.phone"] = { value: "+442079460958", public: false }),
@@ -240,11 +325,11 @@ export function manifestMutationProof(source) {
     },
     {
       rule: "drops a supported locale",
-      mutate: (m) => (m.entities[0].facets[0].sites[0].locales.supportedLocales = []),
+      mutate: (m) => (starter(m).locales.supportedLocales = []),
     },
     {
       rule: "points a source outside the content root",
-      mutate: (m) => (m.entities[0].facets[0].sites[0].pages[0].representations[0].sources[0].path = "src/leak.json"),
+      mutate: (m) => (starter(m).pages[0].representations[0].sources[0].path = "src/leak.json"),
     },
   ];
   return cases.map((entry) => {

@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
 import {
+  AUTHORIZED_DECLARATION_DIGESTS,
   HISTORICAL_DECLARATION_DIGESTS,
   MANIFEST,
   SELECTION,
@@ -41,10 +42,15 @@ describe("the published-declaration baseline", () => {
     assert.equal(manifestSemanticIssue({ entities: [] }), "manifest:expected-one-entity:0");
   });
 
-  it("keeps the retired digest as evidence rather than as an assertion", () => {
+  it("keeps the retired digests as evidence rather than as an assertion", () => {
     assert.match(HISTORICAL_DECLARATION_DIGESTS[MANIFEST], /^[0-9a-f]{64}$/u);
-    const captured = captureDeclarationDigests(root, [SELECTION]);
-    assert.equal(captured.get(SELECTION), HISTORICAL_DECLARATION_DIGESTS[SELECTION]);
+    assert.match(HISTORICAL_DECLARATION_DIGESTS[SELECTION], /^[0-9a-f]{64}$/u);
+    // The current bytes are the ones this candidate is authorised to publish — the starter's declaration plus the approved
+    // topology — not the starter's own bytes, which the retired pin above records as history.
+    const captured = captureDeclarationDigests(root, [SELECTION, MANIFEST]);
+    assert.equal(captured.get(SELECTION), AUTHORIZED_DECLARATION_DIGESTS[SELECTION]);
+    assert.equal(captured.get(MANIFEST), AUTHORIZED_DECLARATION_DIGESTS[MANIFEST]);
+    assert.notEqual(captured.get(SELECTION), HISTORICAL_DECLARATION_DIGESTS[SELECTION]);
     assert.deepEqual(declarationDriftAfter(root, captured), []);
     assert.equal(declarationDriftAfter(root, new Map([[MANIFEST, "0".repeat(64)]])).length, 1);
   });

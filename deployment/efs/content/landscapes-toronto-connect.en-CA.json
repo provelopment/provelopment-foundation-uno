@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "title": "Connect",
+  "visibility": "public",
+  "sections": [
+    {
+      "id": "s0-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "## Getting in touch in Toronto\n\nAshcombe Landscapes & Gardens is a fictional, owner-operated garden maintenance and landscaping business with a demonstration operating location in **Toronto, Ontario, Canada**.\n\nCreated to showcase Provelopment Foundation, this page illustrates how a small Toronto gardening and landscaping business might help homeowners, condominium property managers and smaller commercial customers enquire about garden maintenance, planting and practical improvements to outdoor spaces.\n\nWhether the concern is an established neighbourhood garden, an overgrown backyard, a shared condominium courtyard or planting that struggles through Toronto's changing seasons, a useful conversation begins with understanding the property and what needs attention.\n\nNot every enquiry requires a major landscaping project. Sometimes seasonal maintenance, more suitable planting or a few carefully chosen improvements can make an outdoor space easier to enjoy and maintain.\n\n## Ways to contact the business\n\nA genuine Toronto gardening and landscaping business might offer several convenient ways to get in touch:\n\n- **Request a quote:** Use a short enquiry form to describe the property and the work you have in mind. The business can review your requirements and determine whether a site visit is necessary before preparing a quote.\n- **Send an email:** Ask about garden maintenance, planting, existing landscaping problems or improvements you are considering.\n- **Call or text:** Discuss a straightforward question, enquire about service availability or arrange a convenient time for a conversation.\n\nFor larger landscaping projects, an initial discussion can help establish priorities, budget expectations, access arrangements and site conditions requiring closer attention.\n\n## What to include in an enquiry\n\nA few practical details can help a real Toronto gardening and landscaping business understand your requirements:\n\n- **Your location:** The neighbourhood, municipality and postal code where the property is situated, so the business can assess travel time and potential service coverage.\n- **The type of property:** A residential garden, townhouse backyard, condominium courtyard, terrace, small commercial landscape or another outdoor space.\n- **The work you need:** Routine garden maintenance, lawn care, planting, pruning, seasonal cleanup, landscaping improvements or help with a particular problem.\n- **Existing conditions:** Any concerns involving overgrown planting, winter damage, poor drainage, compacted soil, struggling plants or deteriorating paths and paving.\n- **Sunlight and exposure:** Whether the garden receives strong afternoon sun, substantial shade, winter wind or exposure to road salt.\n- **Seasonal concerns:** Whether the property needs spring preparation, summer maintenance, autumn care or suitable winter protection.\n- **Your priorities:** What you would like to improve, retain, simplify or make easier to maintain.\n- **Your preferred timing:** Whether the work needs attention soon or can be planned around suitable weather and growing conditions.\n- **Your approximate budget:** If known, this can help identify realistic options without recommending unnecessary work.\n\nYou do not need a complete garden design or detailed specification before approaching a contractor.\n\nA clear explanation of the problem and what you hope to achieve is often enough to begin a useful conversation.\n\n## Access and property arrangements\n\nToronto properties can present different practical challenges depending on their location, layout and type.\n\nOlder neighbourhood homes may have narrow side passages, shared driveways or rear gardens with limited access.",
+        "markdown": true
+      }
+    },
+    {
+      "id": "s1-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "Condominium buildings and townhouse developments may require coordination with property managers, condominium boards or authorized representatives.\n\nLarger suburban properties may have easier access but involve more extensive planting, sloping ground or substantial movement of materials.\n\nFor a genuine landscaping enquiry, it can be helpful to mention:\n\n- Whether the garden has direct street or side access.\n- Whether workers or materials must pass through a building.\n- Whether driveways, entrances or outdoor areas are shared.\n- Whether condominium management approval may be required.\n- Whether the property has steep slopes or difficult ground conditions.\n- Whether there are restrictions on deliveries, working hours or waste removal.\n- Whether the work involves an elevated terrace or existing rooftop planting.\n- Whether established trees or other features may affect the proposed work.\n\nProviding this information early can help a contractor determine whether the work is practical and whether specialist advice or additional approvals may be necessary.\n\n## Seasonal considerations\n\nToronto's changing seasons influence the timing and suitability of gardening and landscaping work.\n\nSpring enquiries may involve winter damage, soil conditions, garden preparation and new planting.\n\nSummer maintenance often focuses on active plant growth, weeding, lawn care, suitable pruning and watering requirements.\n\nAutumn work may involve leaf management, appropriate planting and preparation for colder conditions.\n\nDuring winter, freezing temperatures, snow, ice and frozen ground can restrict many gardening activities.\n\nThe timing of a project should reflect actual weather, soil conditions and plant requirements rather than follow an inflexible calendar.\n\nFor example, excavation or planting may need to be postponed when the ground is frozen or excessively saturated.\n\nA genuine business should explain those practical considerations before making scheduling commitments.\n\n## Where we work\n\nThe Toronto demonstration location represents garden maintenance and landscaping services across **Toronto and selected communities within the Greater Toronto Area (GTA)**.\n\nThe fictional service offering includes residential gardens, smaller commercial properties, condominium-managed outdoor spaces, compact courtyards and manageable suburban landscapes.\n\nThe GTA covers a substantial geographic area, and travel times can vary considerably between downtown neighbourhoods and surrounding municipalities.\n\nFor a genuine small gardening business, regular maintenance visits are generally easier to organize within a concentrated service area.\n\nLarger planting or landscaping projects may justify travelling farther when the scope, access arrangements and scheduling make sense.\n\nSpecific availability would depend on the property's location, the work required and existing commitments.\n\n## Contact details for the Toronto location\n\nThe following information is provided for demonstration purposes only and does not connect visitors with a real gardening or landscaping business.\n\n- **Example email:** [enquiries@ashcombegardens.example](mailto:enquiries@ashcombegardens.example)\n- **Phone or text:** See the Toronto operating location's example telephone number on the contact page.\n- **Online enquiry:** Visit the contact page to explore the demonstration enquiry form.\n\nProvelopment Foundation allows each configured operating location to present its own contact details, opening hours and local availability information.\n\nThe Toronto location uses its configured weekly schedule, holiday calendar and **America/Toronto** time zone, including applicable changes between Eastern Standard Time (EST) and Eastern Daylight Time (EDT).",
+        "markdown": true
+      }
+    },
+    {
+      "id": "s2-actions",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "contact page",
+            "routeTarget": "contact"
+          },
+          {
+            "label": "contact page",
+            "routeTarget": "contact"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s3-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "Any displayed telephone numbers, office details, opening hours or live Open/Closed indicators illustrate the platform's location-aware functionality.\n\nThey do not indicate that a real office is staffed or available to receive enquiries.\n\n## English and French language support\n\nThe Toronto demonstration location publishes content in **English and French**.\n\nVisitors can use the website's Language menu to switch between the available language versions.\n\nBoth versions are intended to communicate naturally with their respective audiences while presenting consistent information about the fictional business.\n\nThe French version should use appropriate Canadian French terminology rather than simply translate English expressions word for word.\n\nThe language menu demonstrates how Provelopment Foundation supports multilingual content within an individual operating location.",
+        "markdown": true
+      }
+    }
+  ]
+}

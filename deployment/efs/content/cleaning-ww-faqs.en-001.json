@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "title": "Frequently asked questions",
+  "visibility": "public",
+  "sections": [
+    {
+      "id": "s0-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "## How much does cleaning cost?\n\nPrices depend on the size of the property, how often you would like us to visit and the level of cleaning required. Regular home cleaning starts from **£34 per visit**, deep cleaning from **£180**, and end-of-tenancy cleaning from **£140**.\n\nEvery quote is free and carries no obligation to proceed.\n\n## Do you bring your own products and equipment?\n\nYes. We bring the cleaning products and equipment needed for each visit.\n\nIf you would prefer us to use products you provide, or you have particular requirements such as fragrance-free or pet-conscious products, let us know when you book and we can discuss the best approach.\n\n## Do I need to be home during the visit?\n\nNo. Many regular customers prefer us to work independently using an agreed cleaning routine and arrange access in a way that suits them.\n\nYou are equally welcome to be at home during the visit. We will never enter your property without an agreed arrangement.\n\n## Are your team members insured and vetted?\n\nAshcombe Cleaning carries public liability insurance and works with a small, consistent local team.\n\nWe do not claim qualifications, accreditations or checks that we do not hold. What we do promise is careful work, clear communication and a team that takes its responsibility in your home or workplace seriously.\n\n## What if something isn't cleaned to my standard?\n\nIf something we have agreed to clean is not up to standard, let us know within 48 hours and we will return to put it right at no additional charge.\n\nThat is the **Ashcombe Cleaning standard** on every visit.\n\n## Can I pause or cancel a regular service?\n\nYes. Regular cleaning can be paused, changed or cancelled without a long-term contract.\n\nWe simply ask for reasonable notice so that we can manage the schedule fairly for everyone.\n\n## Can you clean my office outside working hours?\n\nYes. Most small-office cleaning is scheduled for the evening or early morning, helping to minimise disruption and ensuring the workspace is ready for the working day.",
+        "markdown": true
+      }
+    }
+  ]
+}

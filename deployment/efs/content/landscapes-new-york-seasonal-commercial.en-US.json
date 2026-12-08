@@ -77,8 +77,20 @@
       "id": "s5-prose",
       "module": "content.prose",
       "props": {
-        "text": "We also maintain smaller outdoor spaces such as **office courtyards, storefront planting areas and shared community gardens**. The approach is straightforward: agree on what needs attention, set a practical schedule and keep the property consistently tidy and presentable.\n\nServices can include lawns, planters, planting beds, hedges, paved areas and general seasonal care depending on the site.\n\n**Request a free quote → (/demo-1-new-york/en-US/contact)** — for commercial or shared-site inquiries, include the property address and an approximate description of the area involved.",
+        "text": "We also maintain smaller outdoor spaces such as **office courtyards, storefront planting areas and shared community gardens**. The approach is straightforward: agree on what needs attention, set a practical schedule and keep the property consistently tidy and presentable.\n\nServices can include lawns, planters, planting beds, hedges, paved areas and general seasonal care depending on the site.\n\n**Request a free quote →** — for commercial or shared-site inquiries, include the property address and an approximate description of the area involved.",
         "heading": "Small commercial and shared grounds"
+      }
+    },
+    {
+      "id": "s5-prose-link-0",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "Request a free quote →",
+            "routeTarget": "contact"
+          }
+        ]
       }
     },
     {

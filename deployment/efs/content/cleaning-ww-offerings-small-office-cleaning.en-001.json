@@ -124,7 +124,19 @@
       "id": "s7-prose",
       "module": "content.prose",
       "props": {
-        "text": "**Get a free quote → (/demo-2/en-001/contact)** — tell us the size of your workspace and how often you'd like us to visit."
+        "text": "**Get a free quote →** — tell us the size of your workspace and how often you'd like us to visit."
+      }
+    },
+    {
+      "id": "s7-prose-link-0",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "Get a free quote →",
+            "routeTarget": "contact"
+          }
+        ]
       }
     },
     {

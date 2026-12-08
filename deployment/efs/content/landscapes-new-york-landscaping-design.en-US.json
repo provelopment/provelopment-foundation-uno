@@ -77,8 +77,20 @@
       "id": "s5-prose",
       "module": "content.prose",
       "props": {
-        "text": "Not every property needs a complete redesign. We also take on focused projects such as **single patios, front-yard improvements, new lawns, individual planting beds and problem areas that need a practical solution**.\n\nIf improving one part of the landscape makes more sense than rebuilding everything, we'll say so. Larger projects can also be phased where that is more practical for the property or the budget.\n\n**Request a free quote → (/demo-1-new-york/en-US/contact)** — tell us what you have in mind and, if helpful, include a photo so we can arrange the right next step.",
+        "text": "Not every property needs a complete redesign. We also take on focused projects such as **single patios, front-yard improvements, new lawns, individual planting beds and problem areas that need a practical solution**.\n\nIf improving one part of the landscape makes more sense than rebuilding everything, we'll say so. Larger projects can also be phased where that is more practical for the property or the budget.\n\n**Request a free quote →** — tell us what you have in mind and, if helpful, include a photo so we can arrange the right next step.",
         "heading": "Small projects are welcome"
+      }
+    },
+    {
+      "id": "s5-prose-link-0",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "Request a free quote →",
+            "routeTarget": "contact"
+          }
+        ]
       }
     },
     {

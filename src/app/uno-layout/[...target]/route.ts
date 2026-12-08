@@ -15,6 +15,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
 import { UNO_APPROVED_404_HEADERS, UNO_APPROVED_404_HTML } from '../../../config/uno-not-found-response';
+import { unoPreferenceReturnPath } from '../../../config/uno-preference-href';
 import { resolveUnoServingRequest } from '../../../config/uno-serving';
 import { UNO_LAYOUTS } from '../../../core/efs/uno-presentation-shell';
 import { readUnoPreferenceIntent } from '../../../core/i18n/uno-preference-intent';
@@ -56,12 +57,16 @@ export async function POST(
   const pathname = route.length === 0 ? '/' : `/${route.join('/')}`;
   const decision = await resolveUnoServingRequest({ host: request.headers.get('host') ?? '', pathname });
   if (decision.kind !== 'page') return refusal();
+  // The Page's own address, prefix included: `identity.pathname` is spelled inside its Site and would send a visitor to the
+  // entry Site's Page instead of the one they were reading.
+  const returnPath = unoPreferenceReturnPath(decision.page.delivery.canonicalUrl);
+  if (returnPath === null) return refusal();
 
   // The destination is the Page's own path, not an absolute URL built from the runtime's idea of its origin. `request.nextUrl.origin` is
   // `http://localhost:<port>` behind a direct server whatever host the visitor used, so an absolute redirect moved a reader who arrived on another
   // name to a host that does not hold the cookie this response has just set — the preference was recorded and then lost. A relative `Location` is
   // resolved by the browser against the origin it is already on, which is the only origin whose cookie can matter here.
-  const response = new NextResponse(null, { status: 303, headers: { location: decision.page.identity.pathname } });
+  const response = new NextResponse(null, { status: 303, headers: { location: returnPath } });
 
   if (readUnoPreferenceIntent(request.headers) === 'deliberate') {
     response.cookies.set({ name: LAYOUT_COOKIE, value, path: '/', maxAge: MAX_AGE_SECONDS, sameSite: 'lax' });

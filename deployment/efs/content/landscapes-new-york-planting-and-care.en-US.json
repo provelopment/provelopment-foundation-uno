@@ -77,8 +77,20 @@
       "id": "s5-prose",
       "module": "content.prose",
       "props": {
-        "text": "Growing conditions can change significantly from one property to the next. A shaded city courtyard, an exposed rooftop-level space, a compact suburban yard and a larger property outside the city can all present very different planting challenges.\n\nWe'll look at factors such as sunlight, drainage, soil condition, exposure and competition from established trees before recommending plants. The aim is to choose a palette that suits the site rather than creating an ongoing struggle with plants that were never likely to thrive there.\n\n**Request a free quote → (/demo-1-new-york/en-US/contact)** — tell us about the area you'd like planted and we'll arrange the appropriate next step.",
+        "text": "Growing conditions can change significantly from one property to the next. A shaded city courtyard, an exposed rooftop-level space, a compact suburban yard and a larger property outside the city can all present very different planting challenges.\n\nWe'll look at factors such as sunlight, drainage, soil condition, exposure and competition from established trees before recommending plants. The aim is to choose a palette that suits the site rather than creating an ongoing struggle with plants that were never likely to thrive there.\n\n**Request a free quote →** — tell us about the area you'd like planted and we'll arrange the appropriate next step.",
         "heading": "Choosing plants for New York conditions"
+      }
+    },
+    {
+      "id": "s5-prose-link-0",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "Request a free quote →",
+            "routeTarget": "contact"
+          }
+        ]
       }
     },
     {

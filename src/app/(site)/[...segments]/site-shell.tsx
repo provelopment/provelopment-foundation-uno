@@ -23,7 +23,7 @@ import {
   UnoSiteRail,
 } from '../../../components/uno-site-shell';
 import { readUnoServingDictionary } from '../../../config/uno-dictionaries';
-import { unoPreferenceHref } from '../../../config/uno-preference-href';
+import { unoPreferenceHref, unoPreferenceReturnPath } from '../../../config/uno-preference-href';
 import { readUnoServingPublicLocations } from '../../../config/uno-public-locations';
 import { planUnoServingDiscovery, planUnoServingNavigation } from '../../../config/uno-serving';
 import { readUnoServingBrandMark, readUnoServingContactLinks } from '../../../config/uno-shell-facts';
@@ -116,19 +116,21 @@ export async function renderSiteShell(input: UnoSiteShellInput): Promise<ReactNo
   });
   const preferredLocaleTag = preference.status === 'none' ? null : preference.localeTag;
 
-  // `F5`: the addresses the shell's own controls submit to. Each names this Page's served path, so the route that records a choice resolves the same Page.
-  const routeSuffix = page.identity.routePath === '' ? '' : `/${page.identity.routePath}`;
-  const languageChoiceHref = (localeTag: string) => `/uno-language/${localeTag.toLowerCase()}${routeSuffix}`;
+  // `F5`: the addresses the shell's own controls submit to. Each names this Page's **served** path — prefix and locale included,
+  // taken from the delivery's own canonical address — so the route that records a choice resolves the same Page of the same Site.
+  // `identity.pathname` is spelled inside its Site, and submitting it moved a visitor on a prefixed Site to the entry Site.
+  const servedPathname = unoPreferenceReturnPath(page.delivery.canonicalUrl) ?? page.identity.pathname;
+  const languageChoiceHref = (localeTag: string) => `/uno-language/${localeTag.toLowerCase()}${servedPathname}`;
   const themeHrefOf =
     navigation.plan.theme === 'auto'
-      ? (value: 'light' | 'dark' | 'auto') => unoPreferenceHref('uno-theme', value, page.identity.pathname)
+      ? (value: 'light' | 'dark' | 'auto') => unoPreferenceHref('uno-theme', value, servedPathname)
       : null;
   const layoutHrefOf =
     navigation.plan.layout === null
       ? null
-      : (value: 'narrow' | 'wide') => unoPreferenceHref('uno-layout', value, page.identity.pathname);
-  const railHrefOf = (value: 'compact' | 'expanded') => unoPreferenceHref('uno-rail', value, page.identity.pathname);
-  const modeHrefOf = (value: 'bar' | 'sidebar') => unoPreferenceHref('uno-nav', value, page.identity.pathname);
+      : (value: 'narrow' | 'wide') => unoPreferenceHref('uno-layout', value, servedPathname);
+  const railHrefOf = (value: 'compact' | 'expanded') => unoPreferenceHref('uno-rail', value, servedPathname);
+  const modeHrefOf = (value: 'bar' | 'sidebar') => unoPreferenceHref('uno-nav', value, servedPathname);
 
   // `F5`/`F6`: the brand slots are confined files the reader proved exist; an absent one renders the wordmark instead of a broken image, and a footer the
   // Site never declared grows no second copy of the name.

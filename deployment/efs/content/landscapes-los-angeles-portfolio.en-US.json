@@ -4,63 +4,76 @@
   "visibility": "public",
   "sections": [
     {
-      "id": "s0-card-0-heading",
-      "module": "content.heading",
+      "id": "s0-cards",
+      "module": "layout.grid",
       "props": {
-        "text": "Courtyard garden revamp — Ashcombe town",
-        "level": 2
+        "cards": [
+          {
+            "title": "Courtyard garden revamp — Ashcombe town",
+            "meta": "2026",
+            "body": "A heavily paved town courtyard transformed into a calm, usable garden with improved drainage, a new patio, raised beds and planting suited to the sheltered setting.",
+            "asset": {
+              "zone": "theme",
+              "path": "landscapes/project-courtyard-revamp.png"
+            },
+            "alt": "A walled courtyard garden at dusk with raised brick beds planted with lavender and ferns, a paved patio, wooden armchairs and string lights overhead"
+          },
+          {
+            "title": "Residential garden design & build — the old rectory plot",
+            "meta": "2025",
+            "body": "A complete design-and-build project for a large family garden, combining new terraces, durable lawn areas and generous planting designed for everyday use and manageable maintenance.",
+            "asset": {
+              "zone": "theme",
+              "path": "landscapes/project-countryside-restoration.png"
+            },
+            "alt": "A curving gravel path beside a flowering border and mown lawn, with a stone house and a village church spire visible across the fields"
+          },
+          {
+            "title": "Countryside garden restoration — Mellford Green",
+            "meta": "2025",
+            "body": "A neglected half-acre garden restored with renewed borders, improved lawn care, better light beneath mature trees and a practical long-term maintenance plan.",
+            "asset": {
+              "zone": "theme",
+              "path": "landscapes/project-countryside-restoration.png"
+            },
+            "alt": "A curving gravel path beside a flowering border and mown lawn, with a stone house and a village church spire visible across the fields"
+          },
+          {
+            "title": "Small commercial grounds — Ashcombe high street",
+            "meta": "2026",
+            "body": "A practical monthly grounds-maintenance plan for a shared shop-and-office courtyard, combining low-maintenance planting with a clear seasonal schedule.",
+            "asset": {
+              "zone": "theme",
+              "path": "landscapes/project-commercial-grounds.png"
+            },
+            "alt": "A red-brick courtyard with a mown lawn, timber planters filled with shrubs, climbing plants on the walls and wooden benches"
+          }
+        ],
+        "columns": 2
       }
     },
     {
-      "id": "s0-card-0-prose",
-      "module": "content.prose",
+      "id": "s0-cards-link-0",
+      "module": "content.actions",
       "props": {
-        "text": "2026 — A heavily paved town courtyard transformed into a calm, usable garden with improved drainage, a new patio, raised beds and planting suited to the sheltered setting. Learn more (/demo-1-los-angeles/en-US/courtyard-revamp)"
-      }
-    },
-    {
-      "id": "s0-card-1-heading",
-      "module": "content.heading",
-      "props": {
-        "text": "Residential garden design & build — the old rectory plot",
-        "level": 2
-      }
-    },
-    {
-      "id": "s0-card-1-prose",
-      "module": "content.prose",
-      "props": {
-        "text": "2025 — A complete design-and-build project for a large family garden, combining new terraces, durable lawn areas and generous planting designed for everyday use and manageable maintenance. Learn more (/demo-1-los-angeles/en-US/rectory-plot-design-build)"
-      }
-    },
-    {
-      "id": "s0-card-2-heading",
-      "module": "content.heading",
-      "props": {
-        "text": "Countryside garden restoration — Mellford Green",
-        "level": 2
-      }
-    },
-    {
-      "id": "s0-card-2-prose",
-      "module": "content.prose",
-      "props": {
-        "text": "2025 — A neglected half-acre garden restored with renewed borders, improved lawn care, better light beneath mature trees and a practical long-term maintenance plan. Learn more (/demo-1-los-angeles/en-US/countryside-restoration)"
-      }
-    },
-    {
-      "id": "s0-card-3-heading",
-      "module": "content.heading",
-      "props": {
-        "text": "Small commercial grounds — Ashcombe high street",
-        "level": 2
-      }
-    },
-    {
-      "id": "s0-card-3-prose",
-      "module": "content.prose",
-      "props": {
-        "text": "2026 — A practical monthly grounds-maintenance plan for a shared shop-and-office courtyard, combining low-maintenance planting with a clear seasonal schedule. Learn more (/demo-1-los-angeles/en-US/commercial-grounds)"
+        "items": [
+          {
+            "label": "Learn more",
+            "routeTarget": "courtyard-revamp"
+          },
+          {
+            "label": "Learn more",
+            "routeTarget": "rectory-plot-design-build"
+          },
+          {
+            "label": "Learn more",
+            "routeTarget": "countryside-restoration"
+          },
+          {
+            "label": "Learn more",
+            "routeTarget": "commercial-grounds"
+          }
+        ]
       }
     }
   ]

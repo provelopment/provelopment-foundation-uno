@@ -29,16 +29,28 @@ export async function planUnoServingLanguageChoice(
   hostInput: unknown,
   localeKeyInput: unknown,
   routePathInput: unknown,
+  siteInput?: unknown,
 ): Promise<UnoServingLanguageChoiceOutcome> {
   if (typeof localeKeyInput !== "string" || typeof routePathInput !== "string") {
     return { status: "refused", reason: "choice:input-invalid" };
   }
   const discovery = await planUnoServingDiscovery(hostInput);
   if (discovery.status !== "planned") return { status: "refused", reason: discovery.reason };
+  // The Site is optional so a single-Site installation keeps its route-path form exactly; when supplied it must be a well-formed
+  // pair, because a malformed one would silently widen the match back to every Site.
+  let site;
+  if (siteInput !== undefined) {
+    const candidate = siteInput as { facetId?: unknown; siteId?: unknown };
+    if (typeof candidate?.facetId !== "string" || typeof candidate?.siteId !== "string") {
+      return { status: "refused", reason: "choice:input-invalid" };
+    }
+    site = { facetId: candidate.facetId, siteId: candidate.siteId };
+  }
   const choice = planUnoLanguageChoice({
     entries: discovery.plan.entries,
     localeKey: localeKeyInput,
     routePath: routePathInput,
+    ...(site === undefined ? {} : { site }),
   });
   return choice.status === "planned" ? { status: "planned", choice } : { status: "refused", reason: choice.reason };
 }

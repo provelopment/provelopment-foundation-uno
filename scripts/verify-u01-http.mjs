@@ -219,7 +219,7 @@ async function fetchText(url) {
  * `node:http` is used rather than `fetch` because the `Host` header is what places a version-2 request, and it must be the
  * declared authority rather than the loopback address this process happens to listen on.
  */
-function request(url, { method = "GET" } = {}) {
+function request(url, { method = "GET", headers: extraHeaders = null } = {}) {
   const target = new URL(url);
   return new Promise((done) => {
     const outgoing = httpRequest(
@@ -228,7 +228,7 @@ function request(url, { method = "GET" } = {}) {
         port: target.port,
         path: `${target.pathname}${target.search}`,
         method,
-        headers: { host: AUTHORITY },
+        headers: extraHeaders === null ? { host: AUTHORITY } : { host: AUTHORITY, ...extraHeaders },
         // One socket per request: a timed-out or destroyed request must never poison a pooled connection for the rest of the run.
         agent: false,
       },
@@ -534,9 +534,126 @@ async function main() {
               response.status === 200,
               response.reason === undefined ? `status ${response.status}` : String(response.reason),
             );
+            if (response.status !== 200) continue;
+
+            // --- The Page's own authored destinations are ACTIVE links, not prose -------------------------------------------------
+            // A document that declares a site-local `routeTarget` is served only because the boundary proved it against this same
+            // Site's published Pages. This asserts the last mile: the served HTML carries that destination as a real `href`, so a
+            // visitor can follow it — and that no flattened `label (address)` remnant is rendered instead.
+            const source = page.representations?.[0]?.sources?.[0];
+            const sourcePath = typeof source?.path === "string" ? source.path : null;
+            if (sourcePath === null) continue;
+            let declared;
+            try {
+              declared = JSON.parse(readFileSync(sourcePath, "utf8"));
+            } catch {
+              continue;
+            }
+            const intents = [];
+            const collect = (sections) => {
+              for (const section of Array.isArray(sections) ? sections : []) {
+                const items = section?.props?.items;
+                if (Array.isArray(items)) {
+                  for (const item of items) {
+                    if (typeof item?.routeTarget === "string" && item.routeTarget.length > 0) intents.push(item.routeTarget);
+                  }
+                }
+                if (Array.isArray(section?.props?.cards)) {
+                  for (const card of section.props.cards) {
+                    if (typeof card?.action?.href === "string") intents.push(card.action.href);
+                  }
+                }
+                if (Array.isArray(section?.props?.actions)) {
+                  for (const action of section.props.actions) {
+                    if (typeof action?.href === "string") intents.push(action.href);
+                  }
+                }
+                collect(section?.children);
+              }
+            };
+            collect(declared?.sections);
+            for (const intent of new Set(intents)) {
+              const expected = /^(?:https?:|mailto:)/iu.test(intent)
+                ? intent
+                : addressOf(facet.id, site, intent);
+              // A proven site-local destination is emitted from the delivery's own canonical URL, so the anchor may be absolute
+              // on the declaration's origin; either spelling is the same destination and both are accepted.
+              const pattern = new RegExp(
+                `href="(?:https?://[^"]*)?${expected.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}"`,
+                "u",
+              );
+              check(`${facet.id}/${site.id}: ${pathname} links ${expected}`, pattern.test(response.body));
+            }
+            check(
+              `${facet.id}/${site.id}: ${pathname} renders no flattened link`,
+              !/\]\(\/(?![^)]*")/u.test(response.body) && !response.body.includes("/mailto:"),
+            );
           }
         }
       }
+
+    // --- Preference controls: real activation, same-Page return, deliberate POST, hostiles -------------------------------
+    // The controls on a PREFIXED Site are the case that was broken: the form submitted a Site-local path and the route answered
+    // a Site-local redirect, so a visitor on `/demo-2/...` was sent to the entry Site's Page. Each control is exercised here the
+    // way a browser exercises it: a POST whose target is the Page's own served path, with the fetch metadata a click carries.
+    const controlPage = "/demo-2/en-001/about";
+    const controlSite = "cleaning/ww";
+    const deliberate = {
+      origin: `https://${AUTHORITY}`,
+      "sec-fetch-dest": "document",
+      "sec-fetch-mode": "navigate",
+      "sec-fetch-site": "same-origin",
+      "sec-fetch-user": "?1",
+    };
+    const control = async (address) => {
+      const posted = await request(`${base}${address}`, { method: "POST", headers: deliberate });
+      return { posted, cookies: posted.headers.get("set-cookie") ?? "", location: posted.headers.get("location") ?? "" };
+    };
+
+    for (const [label, address, cookieName, cookieValue] of [
+      ["theme", `/uno-theme/dark${controlPage}`, "uno-theme", "dark"],
+      ["layout", `/uno-layout/wide${controlPage}`, "uno-layout", "wide"],
+      ["rail", `/uno-rail/expanded${controlPage}`, "uno-rail", "expanded"],
+      ["nav", `/uno-nav/sidebar${controlPage}`, "uno-nav", "sidebar"],
+      ["language", `/uno-language/en-001${controlPage}`, "uno-language", "en-001"],
+    ]) {
+      // A `GET` on a preference address writes nothing: no-script clients can never change a preference by following a link.
+      const read = await request(`${base}${address}`);
+      check(`${controlSite}: ${label} control refuses a GET (no-script safety)`, read.status === 405, `status ${read.status}`);
+      check(`${controlSite}: ${label} GET writes no cookie`, (read.headers.get("set-cookie") ?? "") === "");
+
+      const activated = await control(address);
+      check(`${controlSite}: ${label} control answers 303`, activated.posted.status === 303, `status ${activated.posted.status}`);
+      // Same-Page return: the redirect is the address the visitor was actually on, prefix included — never the entry Site's.
+      check(
+        `${controlSite}: ${label} control returns to the same Page`,
+        activated.location === controlPage,
+        activated.location,
+      );
+      check(
+        `${controlSite}: ${label} control records its cookie`,
+        activated.cookies.includes(`${cookieName}=${cookieValue}`),
+        activated.cookies.slice(0, 120),
+      );
+
+      // A request that is present-but-not-deliberate is still answered with its destination and records nothing.
+      const speculative = await request(`${base}${address}`, {
+        method: "POST",
+        headers: { ...deliberate, "sec-purpose": "prefetch" },
+      });
+      check(
+        `${controlSite}: ${label} control records nothing on a prefetch`,
+        speculative.status === 303 && (speculative.headers.get("set-cookie") ?? "") === "",
+        `status ${speculative.status}`,
+      );
+
+      // A hostile target can never become the `Location` of a recorded preference.
+      const hostile = await request(`${base}/uno-theme/dark//evil.example${controlPage}`, { method: "POST", headers: deliberate });
+      check(`${controlSite}: ${label} control refuses a protocol-relative target`, hostile.status === 404, `status ${hostile.status}`);
+      const offSite = await request(`${base}/uno-theme/dark/nope/not-a-page`, { method: "POST", headers: deliberate });
+      check(`${controlSite}: ${label} control refuses an unserved target`, offSite.status === 404, `status ${offSite.status}`);
+    }
+
     }
 
     // --- Brand assets over real HTTP --------------------------------------------------

@@ -109,8 +109,20 @@
       "id": "s9-prose",
       "module": "content.prose",
       "props": {
-        "text": "If you are unhappy with an agreed maintenance task, let us know within 48 hours. We will review the issue and return to correct work that falls within the agreed scope at no additional charge.\n\n**Request a free estimate → (/demo-1-los-angeles/en-US/contact)** — tell us the approximate garden size, what currently needs attention and the level of ongoing maintenance you are looking for.",
+        "text": "If you are unhappy with an agreed maintenance task, let us know within 48 hours. We will review the issue and return to correct work that falls within the agreed scope at no additional charge.\n\n**Request a free estimate →** — tell us the approximate garden size, what currently needs attention and the level of ongoing maintenance you are looking for.",
         "heading": "Our quality promise"
+      }
+    },
+    {
+      "id": "s9-prose-link-0",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "Request a free estimate →",
+            "routeTarget": "contact"
+          }
+        ]
       }
     },
     {

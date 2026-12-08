@@ -16,7 +16,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -194,16 +194,74 @@ function assetRef(business, src) {
   const base = String(src).split("/").pop() ?? "";
   return { zone: "theme", path: `${business.key}/${base}` };
 }
-
-/** One site-local path: `<prefix>/<locale>/<route>` — the address this Site really publishes that Page at. */
-function sitePath(site, routePath) {
-  return `${site.prefix}/${site.locale}${routePath === "" ? "" : `/${routePath}`}`;
-}
-
 /** Strip this Site's own region prefix from a donor route, so the destination stays site-local. */
 function localRoute(route, site) {
   const value = String(route ?? "");
   return site.region === null ? value : value.replace(new RegExp(`^${site.region}/`, "u"), "");
+}
+
+/** True for a destination the family Markdown anchor owns: an outbound `http(s)` address or a `mailto` one. */
+function isOutboundDestination(href) {
+  return /^https?:\/\//iu.test(href) || /^mailto:/iu.test(href);
+}
+
+/**
+ * Resolve one donor route against the routes the *destination Site* actually publishes.
+ *
+ * A donor link can name a path this installation does not publish — the donor's own legal links point at `/cookies` while the
+ * Page lives at `legal/cookies`. An intent that cannot be proven would refuse the whole source Page at the serving boundary,
+ * so the destination is resolved against the Site's own declaration: the literal route, then a route with a leading
+ * segment, then a unique route sharing the same last segment. Anything still unresolved yields no intent — the label survives
+ * as text and no dead link is invented.
+ */
+function resolveSiteRoute(routeTarget, site) {
+  const routes = site.routes;
+  if (!(routes instanceof Set) || routes.size === 0) return routeTarget;
+  if (routes.has(routeTarget)) return routeTarget;
+  const prefixed = [...routes].find((candidate) => candidate.endsWith(`/${routeTarget}`));
+  if (prefixed !== undefined) return prefixed;
+  const tail = routeTarget.split("/").pop() ?? "";
+  const matches = [...routes].filter((candidate) => (candidate.split("/").pop() ?? "") === tail);
+  if (matches.length === 1) return matches[0];
+  return null;
+}
+
+/**
+ * Translate one authored text into the two contracts Uno actually has.
+ *
+ * Family Markdown owns emphasis, code, heads, lists and an **outbound** anchor, so an `http(s)`/`mailto` link stays a real
+ * link. It deliberately has no site-local anchor: an internal destination is therefore lifted out of the text and returned as
+ * a `routeTarget` intent, which the serving boundary proves against the same Site's published Pages before the Page is served.
+ * The link's own words stay in the prose, so nothing is lost and no destination is invented.
+ */
+function translateLinks(text, site) {
+  const routes = [];
+  const body = String(text).replace(/\[([^\]\n]*)\]\(([^)\s]+)\)/gu, (whole, label, href) => {
+    const target = String(href);
+    if (isOutboundDestination(target)) return `[${label}](${target})`;
+    // A donor internal address carries the donor's own base (`/<business>/<locale>/…`), which is not an Uno address.
+    const local = target.replace(/^\/[^/]+\/[^/]+\/?/u, "").replace(/^\/+/u, "");
+    const routeTarget = resolveSiteRoute(localRoute(local, site), site);
+    // The Site's own root is not a route intent: its navigation already owns that destination.
+    if (routeTarget !== null && routeTarget.length > 0) routes.push({ label: String(label).trim(), routeTarget });
+    return String(label);
+  });
+  return { text: body, routes };
+}
+
+/** One bounded `content.actions` section per eight destinations, the module's own ceiling. */
+function actionSections(routes, idPrefix) {
+  const nodes = [];
+  for (let start = 0; start < routes.length; start += 8) {
+    const items = routes.slice(start, start + 8);
+    if (items.length === 0) break;
+    nodes.push({
+      id: `${idPrefix}-${start / 8}`,
+      module: "content.actions",
+      props: { items },
+    });
+  }
+  return nodes;
 }
 
 
@@ -215,7 +273,7 @@ function contentAction(action, site) {
   return null;
 }
 
-/** One donor card: its title, meta, body, owned image and one static outbound action. */
+/** One donor card: its title, meta, body, owned image, and its own destination in the form Uno can carry. */
 function card(item, business, site) {
   const out = { title: String(item.title ?? "") };
   if (typeof item.meta === "string" && item.meta.length > 0) out.meta = item.meta;
@@ -224,16 +282,14 @@ function card(item, business, site) {
     out.asset = assetRef(business, item.image.src);
     out.alt = String(item.image.alt ?? "");
   }
-  if (item.action && typeof item.action.route === "string") {
-    out.action = { label: String(item.action.label ?? ""), href: sitePath(site, localRoute(item.action.route, site)) };
-  } else if (item.action && typeof item.action.href === "string") {
-    // An internal donor address is not a Uno address: it is translated to this Site's own published path, and only a real
-    // outbound http(s) address is kept verbatim.
-    const href = item.action.href;
-    out.action = {
-      label: String(item.action.label ?? ""),
-      href: /^https?:\/\//u.test(href) ? href : sitePath(site, localRoute(href, site)),
-    };
+  // A card's own destination is kept as an *intent*: an internal donor route stays a site-local route the serving boundary
+  // proves, and only a genuinely outbound address is an `href`. No card silently loses the link it authored.
+  if (item.action && typeof item.action.label === "string") {
+    if (typeof item.action.route === "string") {
+      out.routeTarget = localRoute(item.action.route, site);
+    } else if (typeof item.action.href === "string") {
+      out.href = item.action.href;
+    }
   }
   return out;
 }
@@ -260,54 +316,83 @@ function convertSection(section, index, context) {
   const base = (kind) => ({ id: `s${index}-${kind}` });
   switch (section.type) {
     case "prose": {
-      const text = flattenLinks(String(section.body ?? ""), site);
+      const translated = translateLinks(String(section.body ?? ""), site);
       const heading = typeof section.heading === "string" ? section.heading : "";
-      if (heading.length > 0 && text.length === 0) return [headingNode(index, heading)];
-      const props = { text };
-      if (heading.length > 0) props.heading = heading;
-      return [{ ...base("prose"), module: "content.prose", props }];
+      if (heading.length > 0 && translated.text.length === 0 && translated.routes.length === 0) {
+        return [headingNode(index, heading)];
+      }
+      const props = { text: translated.text.length === 0 ? heading : translated.text };
+      if (heading.length > 0 && translated.text.length > 0) props.heading = heading;
+      return [
+        { ...base("prose"), module: "content.prose", props },
+        ...actionSections(translated.routes, `${base("prose").id}-link`),
+      ];
     }
     case "hero": {
       const props = {};
       if (typeof section.eyebrow === "string") props.eyebrow = section.eyebrow;
-      if (typeof section.lede === "string") props.lede = section.lede;
-      if (typeof section.support === "string") props.support = section.support;
-      if (props.lede === undefined && props.support === undefined) return [];
-      return [{ ...base("hero"), module: "content.hero", props }];
+      if (typeof section.lede === "string") props.lede = translateLinks(section.lede, site).text;
+      if (typeof section.support === "string") props.support = translateLinks(section.support, site).text;
+      const outbound = [];
+      const routes = [];
+      const anyForm = [];
+      for (const action of section.actions ?? []) {
+        if (typeof action.label !== "string") continue;
+        if (typeof action.href === "string" && isOutboundDestination(action.href)) {
+          outbound.push({ label: action.label, href: action.href });
+          anyForm.push({ label: action.label, href: action.href });
+        } else if (typeof action.route === "string") {
+          const routeTarget = localRoute(action.route, site);
+          if (routeTarget.length === 0) continue;
+          routes.push({ label: action.label, routeTarget });
+          anyForm.push({ label: action.label, routeTarget });
+        }
+      }
+      const hasBody = props.lede !== undefined || props.support !== undefined;
+      if (!hasBody) {
+        // A hero with no copy of its own is only its destinations: publish them as the native action list, which owns both
+        // an outbound address and a site-local route. Nothing is dropped and no empty hero is invented.
+        return actionSections(anyForm, `${base("hero").id}-link`);
+      }
+      if (outbound.length > 0) props.actions = outbound;
+      return [
+        { ...base("hero"), module: "content.hero", props },
+        ...actionSections(routes, `${base("hero").id}-link`),
+      ];
     }
     case "cards": {
-      // A cards grid is not deliverable by this build's renderer, and inventing a renderer is not this migration's business.
-      // Every authored card is published as its own heading, optional owned image and body instead: the content survives
-      // verbatim, in the donor's order, using only families the renderer already delivers.
-      const nodes = [];
-      (section.items ?? []).forEach((item, offset) => {
+      // The donor's cards grid is published as the native cards grid: one bounded list of cards, each with its own title,
+      // owned image and body. A card whose destination is outbound carries its own `action`; a card whose destination is
+      // site-local becomes a proven `routeTarget` action beside the grid, because that is the contract an internal link has.
+      const cards = [];
+      const routes = [];
+      for (const item of section.items ?? []) {
         const built = card(item, business, site);
-        const title = String(built.title ?? "");
-        if (title.length > 0) {
-          // A card title is a top-level section heading of the Page's outline: the grid's own grouping had no heading, so a
-          // deeper level would open the outline at level 3 and the document would be refused. Level 2 is contiguous with the
-          // Page title at every position a cards grid can occupy.
-          nodes.push({ id: `s${index}-card-${offset}-heading`, module: "content.heading", props: { text: title, level: 2 } });
+        const entry = { title: String(built.title ?? "") };
+        if (typeof built.meta === "string" && built.meta.length > 0) entry.meta = built.meta;
+        if (typeof built.body === "string" && built.body.length > 0) {
+          const translated = translateLinks(built.body, site);
+          if (translated.text.length > 0) entry.body = translated.text;
+          routes.push(...translated.routes);
         }
-        if (typeof built.asset === "string") {
-          const media = { asset: built.asset, alt: String(built.alt ?? "") };
-          nodes.push({ id: `s${index}-card-${offset}-media`, module: "media.image", props: media });
+        if (built.asset !== undefined) {
+          entry.asset = built.asset;
+          entry.alt = String(built.alt ?? "");
         }
-        const body = [typeof built.meta === "string" ? built.meta : "", typeof built.body === "string" ? built.body : ""]
-          .filter((part) => part.length > 0)
-          .join(" — ");
-        // A card's own link is part of its content: it is kept, as a Markdown link inside the rendered prose, so the visitor
-        // journey the donor authored survives the representation change.
-        // A card's own link is part of its content: it is kept, as its label followed by the published destination, because the
-        // delivery renderer refuses Markdown links. The visitor journey the donor authored survives, and nothing is invented.
-        const link =
-          built.action === undefined ? "" : `${String(built.action.label)} (${String(built.action.href)})`;
-        const prose = [body, link].filter((part) => part.length > 0).join(" ");
-        if (prose.length > 0) {
-          nodes.push({ id: `s${index}-card-${offset}-prose`, module: "content.prose", props: { text: prose } });
+        if (typeof built.href === "string" && isOutboundDestination(built.href)) {
+          entry.action = { label: String(item.action.label), href: built.href };
+        } else if (typeof built.routeTarget === "string" && built.routeTarget.length > 0) {
+          routes.push({ label: String(item.action.label), routeTarget: built.routeTarget });
         }
-      });
-      return nodes;
+        cards.push(entry);
+      }
+      if (cards.length === 0) return [];
+      const props = { cards };
+      if ([2, 3, 4].includes(section.columns)) props.columns = section.columns;
+      return [
+        { ...base("cards"), module: "layout.grid", props },
+        ...actionSections(routes, `${base("cards").id}-link`),
+      ];
     }
     case "media": {
       if (!section.image || typeof section.image.src !== "string") return [];
@@ -389,13 +474,19 @@ function convertSection(section, index, context) {
       return [{ ...base("actions"), module: "content.actions", props: { items } }];
     }
     case "callout": {
-      // A callout is authored prose. `content.prose` owns bounded text and an optional heading and nothing else, so the tone
-      // is not restated as a prop this build cannot render: the words are published, the styling is the presentation's own.
-      const body = String(section.body ?? section.text ?? "");
-      if (body.length === 0) return [];
-      const props = { text: body };
+      // A callout is a callout: `content.prose` owns the variant and its closed tone, so the donor's own tone is carried rather
+      // than flattened into plain prose.
+      const translated = translateLinks(String(section.body ?? section.text ?? ""), site);
+      if (translated.text.length === 0 && translated.routes.length === 0) return [];
+      const props = { variant: "callout", text: translated.text };
+      if (typeof section.tone === "string" && ["note", "info", "warning"].includes(section.tone)) {
+        props.tone = section.tone;
+      }
       if (typeof section.heading === "string" && section.heading.length > 0) props.heading = section.heading;
-      return [{ ...base("callout"), module: "content.prose", props }];
+      return [
+        { ...base("callout"), module: "content.prose", props },
+        ...actionSections(translated.routes, `${base("callout").id}-link`),
+      ];
     }
     case "columns": {
       // The Foundation `columns` family is a grouped pair of authored blocks. Uno has no columns renderer, and inventing one
@@ -443,13 +534,45 @@ function convertJsonPage(doc, context) {
   return out;
 }
 
+/** Split one Markdown body into bounded family-Markdown fields, at paragraph boundaries. */
+function chunkMarkdown(body, max = 3800) {
+  const paragraphs = body
+    .split(/\n{2,}/u)
+    .map((paragraph) => paragraph.trim())
+    .filter((paragraph) => paragraph.length > 0);
+  const chunks = [];
+  let current = "";
+  for (const paragraph of paragraphs) {
+    if (current.length === 0) {
+      current = paragraph;
+      continue;
+    }
+    if (current.length + 2 + paragraph.length > max) {
+      chunks.push(current);
+      current = paragraph;
+      continue;
+    }
+    current = `${current}\n\n${paragraph}`;
+  }
+  if (current.length > 0) chunks.push(current);
+  return chunks;
+}
+
 /**
- * Convert one donor Markdown Page into Uno's Markdown Page form.
+ * Convert one donor Markdown Page into the native JSON Page that carries the same words and the same links.
  *
- * Uno's Markdown Page is a single `# ` title followed by the raw body, and it refuses YAML front matter. The donor's front
- * matter is therefore read for its title and removed rather than carried across.
+ * WHY JSON. The Page-level Markdown renderer is deliberately inert: it refuses links, images, block quotes and a second
+ * heading, so a prose Page published as `.md` cannot carry the links its author wrote. The **family Markdown** that a JSON
+ * `content.prose` field owns carries emphasis, code, lists, in-field heads and an outbound anchor, and an internal destination
+ * becomes a proven `routeTarget` action — the contract this product actually has for a site-local link. The same words are
+ * published in the richer representation, with no invented capability and nothing dropped.
+ *
+ * BOUNDS. A document may carry at most thirty-two sections and a prose field at most four thousand characters, so the body is
+ * published as consecutive bounded prose fields and the link lists are bounded the same way. When both the prose and the links
+ * would not fit, the field size is raised rather than content being dropped — the bound is honoured by *grouping*, never by
+ * truncation.
  */
-function convertMarkdownPage(text, site = null) {
+function markdownPageDocument(text, site) {
   const lines = withoutRawHtml(String(text)).replace(/\r\n/gu, "\n").split("\n");
   let title = "";
   let start = 0;
@@ -463,28 +586,76 @@ function convertMarkdownPage(text, site = null) {
       if (match) title = match[1].trim().replace(/^["']|["']$/gu, "");
     }
   }
-  const body = lines.slice(start).join("\n").replace(/^\n+/u, "");
-  // A donor link is not a Uno address, and the delivery renderer refuses Markdown links outright, so an internal donor link
-  // becomes its own label followed by this Site's published destination in parentheses: the label and the destination both
-  // survive, the address is a real one, and the Page still renders. An outbound http(s) link is flattened the same way.
-  const linked =
-    site === null
-      ? body
-      : body.replace(/\[([^\]\n]*)\]\(([^)\s]+)\)/gu, (whole, label, href) => {
-          const text = String(href);
-          if (/^https?:\/\//u.test(text)) return `${String(label)} (${text})`;
-          const local = text.replace(/^\/[^/]+\/[^/]+\/?/u, "").replace(/^\/+/u, "");
-          return `${String(label)} (${sitePath(site, localRoute(local, site))})`;
-        });
-  const heading = title.length === 0 ? "# Untitled" : `# ${title}`;
-  // The delivery renderer has no list representation, so an authored list item becomes its own bulleted line: the item's text,
-  // its order and its grouping all survive, and the Page renders instead of being refused.
-  // A donor body may open its own sections with level-one headings. The Page renders exactly one `h1` — its title — so every
-  // body heading is demoted one level: the outline, its order and its words are unchanged, and the Page is not refused.
-  const outlined = linked.replace(/^#[ \t]+/gmu, "## ");
-  const listed = outlined.replace(/^[ \t]*(?:[-*+]|\d+\.)[ \t]+(.*)$/gmu, "• $1");
-  return `${heading}\n\n${listed}`.replace(/\n+$/u, "\n");
+
+  // The body becomes family Markdown: a donor heading is an in-field `## ` head, which the family renderer owns natively, so a
+  // long Page stays a few sections instead of one section per heading. The Page's own `h1` remains the document title.
+  const body = [];
+  for (const line of lines.slice(start)) {
+    const trimmed = line.trim();
+    if (trimmed === "---" || trimmed === "***" || trimmed === "___") {
+      body.push("");
+      continue;
+    }
+    const heading = /^#{1,6}\s+(.+)$/u.exec(trimmed);
+    if (heading !== null) {
+      // A bare `# ` line in the body is the donor's own title when the front matter carried none.
+      if (title.length === 0) {
+        title = heading[1].trim();
+        continue;
+      }
+      body.push(`## ${heading[1].trim()}`, "");
+      continue;
+    }
+    const quoted = /^>\s?(.*)$/u.exec(line);
+    body.push(quoted === null ? line : quoted[1]);
+  }
+
+  const build = (maxChars) => {
+    const sections = [];
+    const text = body.join("\n").replace(/\n{3,}/gu, "\n\n").trim();
+    if (text.length === 0) return sections;
+    for (const chunk of chunkMarkdown(text, maxChars)) {
+      const translated = translateLinks(chunk, site);
+      if (translated.text.trim().length > 0) {
+        sections.push({ module: "content.prose", props: { text: translated.text, markdown: true } });
+      }
+      if (translated.routes.length > 0) {
+        // Up to eight destinations are the native action list; more than that is the prose list variant, which holds twelve
+        // per section and reads as the authored group of links rather than a wall of buttons.
+        if (translated.routes.length <= 8) {
+          sections.push({ module: "content.actions", props: { items: translated.routes } });
+        } else {
+          for (let offset = 0; offset < translated.routes.length; offset += 12) {
+            const items = translated.routes.slice(offset, offset + 12);
+            if (items.length === 0) break;
+            sections.push({ module: "content.prose", props: { variant: "list", items } });
+          }
+        }
+      }
+    }
+    return sections;
+  };
+
+  let maxChars = 3800;
+  let sections = build(maxChars);
+  while (sections.length > 32 && maxChars < 120_000) {
+    maxChars *= 2;
+    sections = build(maxChars);
+  }
+
+  const document = { version: 1, title: title.length === 0 ? "Untitled" : title };
+  document.visibility = "public";
+  document.sections = sections.map((section, index) => ({ id: `s${index}-${section.module.split(".")[1]}`, ...section }));
+  return document;
 }
+
+
+
+/**
+ * The superseded Markdown-page converter is gone: a migrated Page is published as JSON, where its links are real. The
+ * Page-level Markdown renderer still serves the neutral starter's own `about` Page, so that representation stays exercised.
+ */
+
 
 /** The authored description budget the Page document contract enforces. */
 const DESCRIPTION_LIMIT = 320;
@@ -511,62 +682,6 @@ function contentName(business, site, routePath, locale) {
 }
 
 /**
- * Render one donor JSON Page as Markdown, preserving every authored word.
- *
- * WHY. The renderer this build ships delivers a bounded set of JSON families. Where a donor Page's own families are not all
- * deliverable, publishing it as Markdown keeps the content, its order and its headings, and is the same representation the
- * donor's other Pages already use. Nothing is dropped and no renderer is invented.
- */
-function jsonPageToMarkdown(document) {
-  const lines = [];
-  const title = typeof document.title === "string" && document.title.length > 0 ? document.title : "Page";
-  lines.push(`# ${title}`, "");
-  if (typeof document.lede === "string" && document.lede.length > 0) lines.push(document.lede, "");
-  const walk = (section) => {
-    for (const field of ["eyebrow", "title", "lede", "support", "body", "text"]) {
-      const value = section[field];
-      if (typeof value !== "string" || value.length === 0) continue;
-      if (field === "title") lines.push(`## ${value}`, "");
-      else lines.push(value, "");
-    }
-    for (const key of ["items", "cards", "columns"]) {
-      const list = Array.isArray(section[key]) ? section[key] : [];
-      for (const entry of list) {
-        if (typeof entry === "string") {
-          lines.push(`- ${entry}`);
-          continue;
-        }
-        if (typeof entry.title === "string" && entry.title.length > 0) lines.push(`### ${entry.title}`, "");
-        for (const field of ["meta", "body", "text"]) {
-          const value = entry[field];
-          if (typeof value === "string" && value.length > 0) lines.push(value, "");
-        }
-      }
-      if (list.length > 0) lines.push("");
-    }
-  };
-  for (const section of document.sections ?? []) walk(section);
-  return `${lines.join("\n").replace(/\n{3,}/gu, "\n\n").trimEnd()}\n`;
-}
-
-/**
- * Flatten Markdown links into their own text.
- *
- * The delivery renderer refuses a Markdown link, and an internal donor link names an address this installation does not have.
- * Each link therefore becomes `label (destination)`: the label survives, an internal destination is translated to this Site's
- * own published path, and an outbound address is kept verbatim. Nothing is invented and nothing is dropped.
- */
-function flattenLinks(text, site) {
-  return String(text).replace(/\[([^\]\n]*)\]\(([^)\s]+)\)/gu, (whole, label, href) => {
-    const target = String(href);
-    if (/^https?:\/\//u.test(target)) return `${String(label)} (${target})`;
-    const local = target.replace(/^\/[^/]+\/[^/]+\/?/u, "").replace(/^\/+/u, "");
-    return `${String(label)} (${sitePath(site, localRoute(local, site))})`;
-  });
-}
-
-
-/**
  * Remove raw HTML from donor Markdown.
  *
  * No Uno Markdown source may carry raw HTML — the contract refuses the whole file — and an HTML comment in a donor page is a
@@ -588,13 +703,17 @@ function withoutRawHtml(text) {
  */
 function germanySite(donor) {
   const pages = [];
+  // The Germany Site's four Pages are published as JSON: the family Markdown a JSON `content.prose` owns carries the donor's
+  // emphasis, lists and outbound anchors, and the Home Page's own hero, columns, callout and cards are native capabilities.
+  // A Page-level `.md` source could carry none of those, so JSON is the richer representation of the same words.
+  const site = { id: "germany", prefix: "/germany", locale: "en-001", region: null };
+  // The Germany reference's own published routes, so a translated link is proven before it is written.
+  site.routes = new Set(["home", "", "about", "berlin", "frankfurt"]);
   const spec = [
-    // The Home Page is published as Markdown: the donor's Home uses JSON families this renderer does not deliver, and
-    // Markdown carries every authored word in the same representation the rest of the Site already uses.
-    { page: "home", route: "", file: "home/en.json", kind: "markdown" },
-    { page: "about", route: "about", file: "about/en.md", kind: "markdown" },
-    { page: "berlin", route: "berlin", file: "berlin/en.md", kind: "markdown" },
-    { page: "frankfurt", route: "frankfurt", file: "frankfurt/en.md", kind: "markdown" },
+    { page: "home", route: "", file: "home/en.json" },
+    { page: "about", route: "about", file: "about/en.md" },
+    { page: "berlin", route: "berlin", file: "berlin/en.md" },
+    { page: "frankfurt", route: "frankfurt", file: "frankfurt/en.md" },
   ];
   for (const entry of spec) {
     const path = `${FOUNDATION.capsule}/${entry.file}`;
@@ -602,17 +721,14 @@ function germanySite(donor) {
       throw new Error(`Germany reference is missing ${path} at ${FOUNDATION.commit}`);
     }
     const body = donorFile(donor, path, FOUNDATION.commit);
-    const target = `deployment/efs/content/foundation-germany-${entry.page}.en-001.${entry.kind === "json" ? "json" : "md"}`;
-    // The donor file decides how it is read; a JSON Home is rendered to Markdown because this renderer does not deliver the
-    // donor's JSON families, and Markdown carries every authored word.
-    const document =
-      entry.file.endsWith(".json")
-        ? jsonPageToMarkdown(JSON.parse(body.toString("utf8")))
-        : convertMarkdownPage(body.toString("utf8"), { id: "germany", prefix: "/germany", locale: "en-001", region: null });
+    const target = `deployment/efs/content/foundation-germany-${entry.page}.en-001.json`;
+    const document = entry.file.endsWith(".json")
+      ? convertJsonPage(JSON.parse(body.toString("utf8")), { business: { key: "foundation" }, site })
+      : markdownPageDocument(body.toString("utf8"), site);
     pages.push({
       pageId: entry.page,
       routePath: entry.route,
-      kind: entry.kind,
+      kind: "json",
       target,
       document,
       source: {
@@ -621,7 +737,7 @@ function germanySite(donor) {
         donorPageId: entry.page,
         region: null,
         routePath: entry.route,
-        kind: entry.kind,
+        kind: entry.file.endsWith(".json") ? "json" : "markdown",
         sourcePath: path,
         bytes: body.length,
         sha256: createHash("sha256").update(body).digest("hex"),
@@ -845,6 +961,11 @@ function writeText(path, value) {
   writeFileSync(join(ROOT, path), value);
 }
 
+/** Remove one generated file this run has superseded. The caller names it, so nothing else can be touched. */
+function removeFile(path) {
+  unlinkSync(join(ROOT, path));
+}
+
 
 /**
  * Which stage the run is for.
@@ -1002,6 +1123,14 @@ function main() {
     const sites = stageSites.get(business.key) ?? [];
     const inventory = inventoryBusiness(donor, manifest, business);
     failures.push(...inventory.failures);
+    // Every Site's own published routes, so a translated link can be proven before it is written: a donor link that names a
+    // path this Site does not publish resolves to nothing rather than to a dead destination.
+    for (const candidate of business.sites) candidate.routes = new Set(["home", ""]);
+    for (const row of inventory.rows) {
+      const owner = business.sites.find((candidate) => candidate.region === row.region);
+      if (owner === undefined) continue;
+      owner.routes.add(row.routePath);
+    }
     // The inventory is always complete; only the Sites this stage publishes are converted and written.
     for (const row of inventory.rows) {
       const site = business.sites.find((candidate) => candidate.region === row.region);
@@ -1010,25 +1139,25 @@ function main() {
         continue;
       }
       const name = contentName(business, site, row.routePath, site.locale);
-      const target = `deployment/efs/content/${name}.${row.kind === "json" ? "json" : "md"}`;
+      // Every migrated Page is published as JSON: that is the representation that carries its links, its emphasis, its lists
+      // and its native compositions. The ledger records the *source* representation the Page was read from.
+      const target = `deployment/efs/content/${name}.json`;
       ledger.push({ business: business.key, site: site.id, target, row });
       if (!sites.some((candidate) => candidate.id === site.id)) continue;
       const document =
         row.kind === "json"
           ? convertJsonPage(JSON.parse(row.body.toString("utf8")), { business, site })
-          : convertMarkdownPage(row.body.toString("utf8"), site);
-      if (row.kind === "json") {
-        for (const assetPath of assetsOf(document)) {
-          const base = assetPath.split("/").pop();
-          assets.set(`deployment/content/assets/${assetPath}`, donorAssetPath(business, base));
-        }
+          : markdownPageDocument(row.body.toString("utf8"), site);
+      for (const assetPath of assetsOf(document)) {
+        const base = assetPath.split("/").pop();
+        assets.set(`deployment/content/assets/${assetPath}`, donorAssetPath(business, base));
       }
       pages.push({
         business,
         site,
         pageId: sitePageId(row.donorPageId, row.region),
         routePath: row.routePath,
-        kind: row.kind,
+        kind: "json",
         target,
         document,
       });
@@ -1041,8 +1170,14 @@ function main() {
   }
 
   for (const page of pages) {
-    writeText(page.target, page.kind === "json" ? `${JSON.stringify(page.document, null, 2)}\n` : page.document);
-  } 
+    writeText(page.target, `${JSON.stringify(page.document, null, 2)}\n`);
+  }
+  // A superseded representation of the same Page must not linger beside the one the manifest declares: this removes exactly the
+  // `.md` files this generator itself once emitted for the Pages it now writes as JSON, and nothing else.
+  for (const page of pages) {
+    const superseded = page.target.replace(/\.json$/u, ".md");
+    if (fileExists(superseded)) removeFile(superseded);
+  }
   for (const [target, source] of assets) writeText(target, donorFile(donor, source));
   for (const business of BUSINESSES) {
     if ((stageSites.get(business.key) ?? []).length === 0) continue;
@@ -1076,7 +1211,10 @@ function main() {
     return;
   }
   for (const page of germanyPages) {
-    writeText(page.target, page.kind === "json" ? `${JSON.stringify(page.document, null, 2)}\n` : page.document);
+    writeText(page.target, `${JSON.stringify(page.document, null, 2)}\n`);
+    // The Germany reference was once published as Markdown; that superseded file must not linger beside the JSON Page.
+    const superseded = page.target.replace(/\.json$/u, ".md");
+    if (fileExists(superseded)) removeFile(superseded);
   }
 
   writeJson("deployment/efs/manifest.json", buildManifest(byBusiness, germanyManifestEntry(germanyPages)));

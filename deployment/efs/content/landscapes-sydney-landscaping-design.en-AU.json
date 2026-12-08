@@ -85,8 +85,20 @@
       "id": "s6-prose",
       "module": "content.prose",
       "props": {
-        "text": "Not every garden needs a complete redesign. We also take on focused projects such as **single paved areas, front-garden improvements, new lawns, individual garden beds and problem areas that need a practical solution**.\n\nLarger projects can also be planned in stages where that makes more sense for the garden or the budget.\n\n**Request a free quote → (/demo-1-sydney/en-AU/contact)** — tell us what you have in mind and, if useful, include a photo so we can arrange the appropriate next step.",
+        "text": "Not every garden needs a complete redesign. We also take on focused projects such as **single paved areas, front-garden improvements, new lawns, individual garden beds and problem areas that need a practical solution**.\n\nLarger projects can also be planned in stages where that makes more sense for the garden or the budget.\n\n**Request a free quote →** — tell us what you have in mind and, if useful, include a photo so we can arrange the appropriate next step.",
         "heading": "Small projects are welcome"
+      }
+    },
+    {
+      "id": "s6-prose-link-0",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "Request a free quote →",
+            "routeTarget": "contact"
+          }
+        ]
       }
     },
     {

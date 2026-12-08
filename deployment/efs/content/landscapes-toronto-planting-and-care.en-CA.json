@@ -77,8 +77,20 @@
       "id": "s5-prose",
       "module": "content.prose",
       "props": {
-        "text": "Growing conditions can change considerably from one property to another. A sheltered downtown courtyard, a shaded garden beneath mature trees and an open suburban property may all require very different planting.\n\nWe consider practical factors such as **sun and shade, soil, drainage, winter exposure, cold hardiness and competition from established roots** before recommending plants. In areas close to roads or walkways, exposure to winter salt may also affect what is sensible to plant.\n\nWe also consider how much watering, pruning and seasonal maintenance you realistically want to do. The aim is not simply to create a garden that looks good when it is first planted, but one with a realistic chance of establishing well and continuing to make sense through Toronto's seasons.\n\n**Request a free quote → (/demo-1-toronto/en-CA/contact)** — tell us about the area you'd like planted and we'll arrange the appropriate next step.",
+        "text": "Growing conditions can change considerably from one property to another. A sheltered downtown courtyard, a shaded garden beneath mature trees and an open suburban property may all require very different planting.\n\nWe consider practical factors such as **sun and shade, soil, drainage, winter exposure, cold hardiness and competition from established roots** before recommending plants. In areas close to roads or walkways, exposure to winter salt may also affect what is sensible to plant.\n\nWe also consider how much watering, pruning and seasonal maintenance you realistically want to do. The aim is not simply to create a garden that looks good when it is first planted, but one with a realistic chance of establishing well and continuing to make sense through Toronto's seasons.\n\n**Request a free quote →** — tell us about the area you'd like planted and we'll arrange the appropriate next step.",
         "heading": "Choosing plants for Toronto conditions"
+      }
+    },
+    {
+      "id": "s5-prose-link-0",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "Request a free quote →",
+            "routeTarget": "contact"
+          }
+        ]
       }
     },
     {

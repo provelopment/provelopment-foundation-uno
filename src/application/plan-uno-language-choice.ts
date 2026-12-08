@@ -72,6 +72,15 @@ export function planUnoLanguageChoice(input: {
   readonly entries: readonly UnoDiscoveryEntryView[];
   readonly localeKey: string;
   readonly routePath: string;
+  /**
+   * The Site the visitor is on, when the control could name it.
+   *
+   * A version-2 authority publishes the same route path in several Sites — seven of the nine publish `offerings` — so a choice
+   * that named only the route path would be ambiguous and refused, and picking one Site would be a choice about Sites that the
+   * visitor never made. The Site is the Page's own, taken from the request that resolved it, and it narrows the match to the
+   * representation of *this* Page in the chosen locale.
+   */
+  readonly site?: { readonly facetId: string; readonly siteId: string };
 }): UnoLanguageChoice {
   const routePath = normalizeUnoRoutePath(input.routePath);
   const localeKey = input.localeKey.trim().toLowerCase();
@@ -79,7 +88,14 @@ export function planUnoLanguageChoice(input: {
     return { status: "refused", reason: "choice:input-invalid" };
   }
 
-  const matches = input.entries.filter(
+  const scoped =
+    input.site === undefined
+      ? input.entries
+      : input.entries.filter(
+          (entry) =>
+            entry.site.facetId === input.site!.facetId && entry.site.siteId === input.site!.siteId,
+        );
+  const matches = scoped.filter(
     (entry) =>
       normalizeUnoRoutePath(entry.routePath) === routePath &&
       unoLocalePathKey(entry.localeTag) === localeKey,

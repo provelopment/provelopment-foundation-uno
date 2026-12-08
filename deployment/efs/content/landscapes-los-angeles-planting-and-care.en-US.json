@@ -77,8 +77,20 @@
       "id": "s5-prose",
       "module": "content.prose",
       "props": {
-        "text": "Growing conditions can vary considerably from one property to the next. Soil, drainage, sunlight, heat, exposure and competition from established trees can all affect which plants are likely to thrive.\n\nWe'll look at the space with you, explain the conditions we find and recommend planting with a realistic chance of succeeding rather than creating an ongoing struggle with the site.\n\n**Request a free quote → (/demo-1-los-angeles/en-US/contact)** — tell us about the area you'd like planted and we'll arrange the appropriate next step.",
+        "text": "Growing conditions can vary considerably from one property to the next. Soil, drainage, sunlight, heat, exposure and competition from established trees can all affect which plants are likely to thrive.\n\nWe'll look at the space with you, explain the conditions we find and recommend planting with a realistic chance of succeeding rather than creating an ongoing struggle with the site.\n\n**Request a free quote →** — tell us about the area you'd like planted and we'll arrange the appropriate next step.",
         "heading": "Choosing plants for the conditions"
+      }
+    },
+    {
+      "id": "s5-prose-link-0",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "Request a free quote →",
+            "routeTarget": "contact"
+          }
+        ]
       }
     },
     {

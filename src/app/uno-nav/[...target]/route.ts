@@ -14,6 +14,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
 import { UNO_APPROVED_404_HEADERS, UNO_APPROVED_404_HTML } from '../../../config/uno-not-found-response';
+import { unoPreferenceReturnPath } from '../../../config/uno-preference-href';
 import { planUnoServingNavigation, resolveUnoServingRequest } from '../../../config/uno-serving';
 import { UNO_NAVIGATION_MODES, UNO_NAVIGATION_COOKIE, unoCompositionChoiceOffered } from '../../../core/efs/uno-presentation-shell';
 import { readUnoPreferenceIntent } from '../../../core/i18n/uno-preference-intent';
@@ -65,7 +66,12 @@ export async function POST(
   });
   if (navigation.status !== 'planned' || !unoCompositionChoiceOffered(navigation.plan)) return refusal();
 
-  const response = new NextResponse(null, { status: 303, headers: { location: decision.page.identity.pathname } });
+  // The Page's own canonical path, prefix included: a visitor on a prefixed Site returns to that Site's Page, not to the entry
+  // Site's address that `identity.pathname` names.
+  const returnPath = unoPreferenceReturnPath(decision.page.delivery.canonicalUrl);
+  if (returnPath === null) return refusal();
+
+  const response = new NextResponse(null, { status: 303, headers: { location: returnPath } });
 
   if (readUnoPreferenceIntent(request.headers) === 'deliberate') {
     response.cookies.set({ name: UNO_NAVIGATION_COOKIE, value, path: '/', maxAge: MAX_AGE_SECONDS, sameSite: 'lax' });

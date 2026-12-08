@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "title": "Privacy Policy",
+  "visibility": "public",
+  "sections": [
+    {
+      "id": "s0-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "## Demo template — replace before going live\n\nThis page is a **placeholder included with the Provelopment Foundation template for demonstration purposes**.\n\nIt is **not legal advice** and must not be used as the privacy policy for a live website without being reviewed and replaced with content appropriate to the business, website functionality and applicable jurisdiction.\n\nBefore publishing a live site, replace the entire contents of `content/legal/en/privacy.md` with a suitable privacy policy, ideally prepared or reviewed by a qualified professional.",
+        "markdown": true
+      }
+    }
+  ]
+}

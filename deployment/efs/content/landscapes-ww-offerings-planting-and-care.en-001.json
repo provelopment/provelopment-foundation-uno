@@ -101,8 +101,20 @@
       "id": "s6-prose",
       "module": "content.prose",
       "props": {
-        "text": "Growing conditions can vary considerably from one garden to the next. Soil type, drainage, sunlight, exposure, temperature and competition from established plants can all affect which species are likely to thrive.\n\nWe'll look at the garden with you, explain the conditions we find and recommend planting with a realistic chance of succeeding rather than creating an ongoing struggle with the site.\n\n**Request a free quote → (/demo-1/en-001/contact)** — tell us about the area you'd like planted and we'll arrange the appropriate next step.",
+        "text": "Growing conditions can vary considerably from one garden to the next. Soil type, drainage, sunlight, exposure, temperature and competition from established plants can all affect which species are likely to thrive.\n\nWe'll look at the garden with you, explain the conditions we find and recommend planting with a realistic chance of succeeding rather than creating an ongoing struggle with the site.\n\n**Request a free quote →** — tell us about the area you'd like planted and we'll arrange the appropriate next step.",
         "heading": "Choosing plants for the conditions"
+      }
+    },
+    {
+      "id": "s6-prose-link-0",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "Request a free quote →",
+            "routeTarget": "contact"
+          }
+        ]
       }
     },
     {

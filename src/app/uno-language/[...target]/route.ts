@@ -29,6 +29,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 import { UNO_APPROVED_404_HEADERS, UNO_APPROVED_404_HTML } from '../../../config/uno-not-found-response';
 import { planUnoServingLanguageChoice } from '../../../config/uno-language-entry';
+import { resolveUnoServingRequest } from '../../../config/uno-serving';
 import { UNO_LANGUAGE_COOKIE } from '../../../core/i18n/uno-language-preference';
 import { readUnoPreferenceIntent } from '../../../core/i18n/uno-preference-intent';
 
@@ -68,7 +69,16 @@ export async function POST(
 
   const [localeKey, ...route] = segments;
   const host = request.headers.get('host') ?? '';
-  const choice = await planUnoServingLanguageChoice(host, localeKey, route.join('/'));
+  const pathname = route.length === 0 ? '/' : `/${route.join('/')}`;
+
+  // TWO FORMS, ONE AUTHORITY. A version-2 installation publishes the same route path in several Sites, so the control submits
+  // the Page's own served path and this route resolves it first: the Site the visitor is actually reading is then known, and the
+  // choice is narrowed to that Site's representation of *this* Page. On a single-Site installation the submitted value is a bare
+  // route path, which resolves to nothing here, and the route-path form is used exactly as before.
+  const current = await resolveUnoServingRequest({ host, pathname });
+  const site = current.kind === 'page' ? current.page.identity : null;
+  const routePath = site === null ? route.join('/') : site.routePath;
+  const choice = await planUnoServingLanguageChoice(host, localeKey, routePath, site ?? undefined);
   if (choice.status !== 'planned') return refusal();
 
   // The destination is the planner's own same-origin path, not an absolute URL built from the runtime's idea of its origin.

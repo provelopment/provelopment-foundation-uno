@@ -77,8 +77,20 @@
       "id": "s5-prose",
       "module": "content.prose",
       "props": {
-        "text": "If something we've agreed to complete during a visit is not up to standard, let us know within 48 hours and we'll return to put it right at no additional charge. That's the standard we apply to every regular maintenance plan.\n\n**Request a free quote → (/demo-1-london/en-GB/contact)** — tell us your postcode and the approximate size of your garden, and we'll arrange a suitable next step.",
+        "text": "If something we've agreed to complete during a visit is not up to standard, let us know within 48 hours and we'll return to put it right at no additional charge. That's the standard we apply to every regular maintenance plan.\n\n**Request a free quote →** — tell us your postcode and the approximate size of your garden, and we'll arrange a suitable next step.",
         "heading": "The Ashcombe Landscapes & Gardens standard"
+      }
+    },
+    {
+      "id": "s5-prose-link-0",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "Request a free quote →",
+            "routeTarget": "contact"
+          }
+        ]
       }
     },
     {

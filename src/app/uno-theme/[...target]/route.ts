@@ -14,6 +14,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
 import { UNO_APPROVED_404_HEADERS, UNO_APPROVED_404_HTML } from '../../../config/uno-not-found-response';
+import { unoPreferenceReturnPath } from '../../../config/uno-preference-href';
 import { resolveUnoServingRequest } from '../../../config/uno-serving';
 import { UNO_THEMES } from '../../../core/efs/uno-presentation-shell';
 import { readUnoPreferenceIntent } from '../../../core/i18n/uno-preference-intent';
@@ -55,10 +56,14 @@ export async function POST(
   const pathname = route.length === 0 ? '/' : `/${route.join('/')}`;
   const decision = await resolveUnoServingRequest({ host: request.headers.get('host') ?? '', pathname });
   if (decision.kind !== 'page') return refusal();
+  // The Page's own address, prefix and locale included. `identity.pathname` is spelled inside its Site, so on a version-2
+  // authority it names the *entry* Site's Page and would move a visitor off the Site they were reading.
+  const returnPath = unoPreferenceReturnPath(decision.page.delivery.canonicalUrl);
+  if (returnPath === null) return refusal();
 
   // The destination is the Page's own path rather than an absolute URL from the runtime's origin: `request.nextUrl.origin` is `http://localhost:<port>`
   // behind a direct server whatever host the visitor used, so an absolute redirect crossed to a host that does not hold the cookie this response sets.
-  const response = new NextResponse(null, { status: 303, headers: { location: decision.page.identity.pathname } });
+  const response = new NextResponse(null, { status: 303, headers: { location: returnPath } });
   // The same rule as the language address: a colour scheme is recorded only when a person submitted this form on this origin. A prefetch or a foreign
   // origin still reaches the Page, and the document simply keeps following the visitor's own operating-system preference.
   if (readUnoPreferenceIntent(request.headers) === 'deliberate') {

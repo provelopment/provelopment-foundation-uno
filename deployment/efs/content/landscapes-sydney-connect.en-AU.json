@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "title": "Connect",
+  "visibility": "public",
+  "sections": [
+    {
+      "id": "s0-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "## Getting in touch in Sydney\n\nAshcombe Landscapes & Gardens is a fictional, owner-operated garden maintenance and landscaping business with a demonstration operating location in **Sydney, New South Wales, Australia**.\n\nCreated to showcase Provelopment Foundation, this page illustrates how a small Sydney gardening and landscaping business might help homeowners, strata managers and smaller commercial customers enquire about garden maintenance, planting and practical improvements to outdoor spaces.\n\nWhether the concern is an established suburban garden, an overgrown courtyard, a shared residential landscape or planting that struggles during hot weather, a useful conversation begins with understanding the property and what needs attention.\n\nNot every enquiry requires a major landscaping project. Sometimes regular maintenance, more suitable planting or a few carefully chosen improvements are all that is needed.\n\n## Ways to contact the business\n\nA genuine Sydney gardening and landscaping business might offer several convenient ways to get in touch:\n\n- **Request a quote:** Use a short enquiry form to describe the property and the work you have in mind. The business can review your requirements and determine whether a site visit is necessary before preparing a quote.\n- **Send an email:** Ask about garden maintenance, planting, existing landscaping problems or improvements you are considering.\n- **Call or text:** Discuss a straightforward question, enquire about service availability or arrange a convenient time for a conversation.\n\nFor larger landscaping projects, an initial discussion can help establish priorities, budget expectations, access arrangements and any site conditions requiring closer attention.\n\n## What to include in an enquiry\n\nA few practical details can help a real gardening and landscaping business understand your requirements:\n\n- **Your location:** The suburb and postcode where the property is situated, so the business can assess travel time and service coverage.\n- **The type of property:** A residential garden, townhouse courtyard, apartment terrace, strata-managed property, small commercial landscape or another outdoor space.\n- **The work you need:** Routine garden maintenance, lawn care, planting, pruning, garden tidy-ups, landscaping improvements or help with a particular problem.\n- **Existing conditions:** Any concerns involving struggling plants, summer heat, excessive water use, drainage, overgrowth, difficult access or deteriorating paths and paving.\n- **Sunlight and exposure:** Whether the garden receives strong afternoon sun, substantial shade, coastal winds or particularly hot conditions.\n- **Watering arrangements:** Whether the garden has an existing watering system, relies on hand watering or contains areas that become too dry or waterlogged.\n- **Your priorities:** What you would like to improve, retain, simplify or make easier to maintain.\n- **Your preferred timing:** Whether the work needs attention soon or can be planned around suitable weather and growing conditions.\n- **Your approximate budget:** If known, this can help identify realistic options without recommending unnecessary work.\n\nYou do not need a complete garden design or detailed specification before approaching a contractor.\n\nA clear explanation of the problem and what you hope to achieve is often enough to begin a useful conversation.\n\n## Access and property arrangements\n\nSydney properties can present different practical challenges depending on their location, layout and type.\n\nInner-city terraces and townhouses may have narrow side passages or rear courtyards with limited access.\n\nApartment buildings and strata-managed properties may require coordination with building managers, residents or an owners corporation.",
+        "markdown": true
+      }
+    },
+    {
+      "id": "s1-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "Larger suburban properties may offer easier access but involve more extensive planted areas, sloping ground or substantial material movement.\n\nFor a genuine landscaping enquiry, it can be helpful to mention:\n\n- Whether the garden has direct street or side access.\n- Whether workers or materials must pass through a building.\n- Whether driveways, entrances or outdoor areas are shared.\n- Whether strata or property management approval may be required.\n- Whether the property has steep slopes or difficult ground conditions.\n- Whether there are restrictions on deliveries, working hours or waste removal.\n- Whether the work involves an elevated terrace or existing balcony planting.\n\nProviding this information early can help a contractor determine whether the proposed work is practical and whether specialist advice or additional approvals may be necessary.\n\n## Where we work\n\nThe Sydney demonstration location represents garden maintenance and landscaping services across **Sydney and selected surrounding suburbs**.\n\nThe fictional service offering includes residential gardens, smaller commercial properties, strata-managed outdoor spaces, compact courtyards and manageable landscaped areas.\n\nSydney covers a substantial geographic area, and travel times can vary considerably between inner-city, coastal, northern, southern and western suburbs.\n\nGrowing conditions also differ across the metropolitan area.\n\nCoastal properties may experience greater maritime influence and exposure to salt-laden winds, while parts of Western Sydney can experience substantially higher summer temperatures.\n\nFor a genuine small gardening business, regular maintenance visits are generally easier to organise within a concentrated service area.\n\nLarger planting or landscaping projects may justify travelling farther when the scope, access arrangements and scheduling make sense.\n\nSpecific availability would depend on the property's location, the work required and existing commitments.\n\n## Contact details for the Sydney location\n\nThe following information is provided for demonstration purposes only and does not connect visitors with a real gardening or landscaping business.\n\n- **Example email:** [enquiries@ashcombegardens.example](mailto:enquiries@ashcombegardens.example)\n- **Phone or text:** See the Sydney operating location's example telephone number on the contact page.\n- **Online enquiry:** Visit the contact page to explore the demonstration enquiry form.\n\nProvelopment Foundation allows each configured operating location to present its own contact details, opening hours and local availability information.\n\nThe Sydney location uses its configured weekly schedule, holiday calendar and **Australia/Sydney** time zone, including applicable changes between Australian Eastern Standard Time (AEST) and Australian Eastern Daylight Time (AEDT).\n\nAny displayed telephone numbers, office details, opening hours or live Open/Closed indicators illustrate the platform's location-aware functionality.\n\nThey do not indicate that a real office is staffed or available to receive enquiries.",
+        "markdown": true
+      }
+    },
+    {
+      "id": "s2-actions",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "contact page",
+            "routeTarget": "contact"
+          },
+          {
+            "label": "contact page",
+            "routeTarget": "contact"
+          }
+        ]
+      }
+    }
+  ]
+}

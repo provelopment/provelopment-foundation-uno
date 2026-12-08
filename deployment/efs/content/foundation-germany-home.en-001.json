@@ -8,30 +8,34 @@
       "id": "s0-hero",
       "module": "content.hero",
       "props": {
-        "lede": "This is the Germany demonstration website in the Foundation reference installation. It has its own pages and address, supports German and English, and uses Berlin and Frankfurt to demonstrate location-specific information."
+        "lede": "This is the Germany demonstration website in the Foundation reference installation. It has its own pages and address, supports German and English, and uses Berlin and Frankfurt to demonstrate location-specific information.",
+        "actions": [
+          {
+            "label": "View the Foundation repository",
+            "href": "https://github.com/provelopment/provelopment-foundation"
+          }
+        ]
       }
     },
     {
       "id": "s2-callout",
       "module": "content.prose",
       "props": {
+        "variant": "callout",
         "text": "Berlin and Frankfurt are included only to demonstrate locations. They are not real Provelopment offices. Replace them with the locations that belong to your organisation.",
         "heading": "Berlin and Frankfurt are demonstration data"
       }
     },
     {
-      "id": "s3-card-0-heading",
-      "module": "content.heading",
+      "id": "s3-cards",
+      "module": "layout.grid",
       "props": {
-        "text": "Its own website and content",
-        "level": 3
-      }
-    },
-    {
-      "id": "s3-card-0-prose",
-      "module": "content.prose",
-      "props": {
-        "text": "The Germany website has its own address and its own content. It is separate from the Global demonstration website while sharing the same Foundation installation."
+        "cards": [
+          {
+            "title": "Its own website and content",
+            "body": "The Germany website has its own address and its own content. It is separate from the Global demonstration website while sharing the same Foundation installation."
+          }
+        ]
       }
     },
     {

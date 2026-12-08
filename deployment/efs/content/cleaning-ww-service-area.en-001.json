@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "title": "Service area",
+  "visibility": "public",
+  "sections": [
+    {
+      "id": "s0-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "We're based in **Ashcombe** and provide cleaning services for homes and small offices across the town and surrounding villages, generally within about 15 miles.\n\nIf you're just outside our usual service area, it's still worth getting in touch. For regular weekly or fortnightly cleaning, we may be able to help if your location fits naturally with our existing schedule.\n\n## Where we usually work\n\n- **Ashcombe town** — regular home cleaning, deep cleaning and small-office cleaning throughout the town.\n- **Surrounding villages** — homes and other suitable properties in nearby villages within our normal service area.\n- **Small offices and studios** — regular cleaning within the same area, including visits scheduled outside normal working hours.\n\nNot sure whether we cover your area? **Send us your postcode** and we'll let you know whether we can help.",
+        "markdown": true
+      }
+    },
+    {
+      "id": "s1-actions",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "Send us your postcode",
+            "routeTarget": "contact"
+          }
+        ]
+      }
+    }
+  ]
+}

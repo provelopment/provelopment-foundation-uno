@@ -77,8 +77,20 @@
       "id": "s5-prose",
       "module": "content.prose",
       "props": {
-        "text": "Not every garden needs a complete redesign. We also take on focused projects such as **single patios, front-garden improvements, new lawns, individual borders and small problem areas**.\n\nIf the best answer is to improve one part of the garden rather than rebuild everything, we'll say so. Work can also be planned in stages where that makes more sense for the garden or the budget.\n\n**Request a free quote → (/demo-1-los-angeles/en-US/contact)** — tell us what you have in mind and, if useful, include a photo so we can arrange the right next step.",
+        "text": "Not every garden needs a complete redesign. We also take on focused projects such as **single patios, front-garden improvements, new lawns, individual borders and small problem areas**.\n\nIf the best answer is to improve one part of the garden rather than rebuild everything, we'll say so. Work can also be planned in stages where that makes more sense for the garden or the budget.\n\n**Request a free quote →** — tell us what you have in mind and, if useful, include a photo so we can arrange the right next step.",
         "heading": "Small projects are welcome"
+      }
+    },
+    {
+      "id": "s5-prose-link-0",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "Request a free quote →",
+            "routeTarget": "contact"
+          }
+        ]
       }
     },
     {

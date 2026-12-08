@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "title": "Connect",
+  "visibility": "public",
+  "sections": [
+    {
+      "id": "s0-prose",
+      "module": "content.prose",
+      "props": {
+        "text": "## Getting in touch\n\nAshcombe Landscapes & Gardens is a fictional, owner-operated gardening and landscaping business created to demonstrate Provelopment Foundation.\n\nThis page illustrates how a small local business might make it easy for customers to ask questions, discuss their gardens, and enquire about maintenance or landscaping work.\n\nWhether someone needs occasional garden care, regular maintenance, planting advice, or improvements to an outdoor space, a straightforward conversation is often the best place to start.\n\n## Ways to contact the business\n\nA genuine landscaping business might offer several convenient ways to get in touch:\n\n- **Request a quotation:** Describe the work you have in mind using a short enquiry form. The business can review your requirements and determine whether a site visit is necessary before preparing a quotation.\n- **Send an email:** Ask about services, explain a gardening problem, or provide details about a potential project.\n- **Call or send a text:** Ask a quick question, discuss availability, or arrange a convenient time for a conversation.\n\nFor more involved landscaping projects, it is useful to discuss the property's existing condition, access, drainage, and the intended improvements before deciding what work is appropriate.\n\n## What to include in an enquiry\n\nA little practical information can help a real business understand what you need:\n\n- **Your location:** The town, neighbourhood, or general area where the property is situated.\n- **The type of work:** Routine maintenance, planting, garden improvements, landscaping, or another relevant service.\n- **The current situation:** Any particular problems, such as overgrown planting, poor drainage, difficult access, or areas that are no longer practical to use.\n- **Your preferred timing:** Whether the work is urgent, planned for a particular period, or flexible.\n- **How to reach you:** Your preferred method of contact and a convenient time to speak.\n\nYou do not need a complete garden design or a detailed specification before making an enquiry. A clear description of the problem and what you hope to achieve is usually enough to begin.\n\n## Where we work\n\nIn this demonstration, Ashcombe Landscapes & Gardens serves **Ashcombe and the surrounding villages**.\n\nFor a genuine local business, service availability would depend on the property's location, travel distance, access, scheduling, and the type of work required.\n\nLarger planting or landscaping projects may sometimes justify travelling beyond the normal maintenance area, while smaller recurring jobs are generally more practical within a concentrated local service area.\n\n## Contact details\n\nThe following details are provided for demonstration purposes only:\n\n- **Example email:** [enquiries@ashcombegardens.example](mailto:enquiries@ashcombegardens.example)\n- **Phone or text:** See the location-specific contact information on the contact page.\n- **Online enquiry:** Visit the contact page to explore the demonstration enquiry form.\n\nEach configured operating location can display its own contact details, allowing visitors to see information relevant to the location they have selected.",
+        "markdown": true
+      }
+    },
+    {
+      "id": "s1-actions",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "contact page",
+            "routeTarget": "contact"
+          },
+          {
+            "label": "contact page",
+            "routeTarget": "contact"
+          }
+        ]
+      }
+    }
+  ]
+}

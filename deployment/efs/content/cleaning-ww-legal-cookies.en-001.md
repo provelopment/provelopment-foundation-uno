@@ -1,9 +1,0 @@
-# Cookie Policy
-
-## Demo template — replace before going live
-
-This page is a **placeholder included with the Provelopment Foundation template for demonstration purposes**.
-
-It is **not legal advice** and must not be used as the cookie policy for a live website without being reviewed and replaced with content appropriate to the business, website functionality and applicable jurisdiction.
-
-Before publishing a live site, replace the entire contents of `content/legal/en/cookies.md` with a suitable cookie policy, ideally prepared or reviewed by a qualified professional.

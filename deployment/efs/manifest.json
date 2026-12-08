@@ -123,8 +123,8 @@
                       "locale": "en-001",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/foundation-germany-home.en-001.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/foundation-germany-home.en-001.json"
                         }
                       ]
                     }
@@ -141,8 +141,8 @@
                       "locale": "en-001",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/foundation-germany-about.en-001.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/foundation-germany-about.en-001.json"
                         }
                       ]
                     }
@@ -159,8 +159,8 @@
                       "locale": "en-001",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/foundation-germany-berlin.en-001.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/foundation-germany-berlin.en-001.json"
                         }
                       ]
                     }
@@ -177,8 +177,8 @@
                       "locale": "en-001",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/foundation-germany-frankfurt.en-001.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/foundation-germany-frankfurt.en-001.json"
                         }
                       ]
                     }
@@ -235,8 +235,8 @@
                       "locale": "en-001",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-ww-about.en-001.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-ww-about.en-001.json"
                         }
                       ]
                     }
@@ -253,8 +253,8 @@
                       "locale": "en-001",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-ww-connect.en-001.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-ww-connect.en-001.json"
                         }
                       ]
                     }
@@ -271,8 +271,8 @@
                       "locale": "en-001",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-ww-contact.en-001.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-ww-contact.en-001.json"
                         }
                       ]
                     }
@@ -289,8 +289,8 @@
                       "locale": "en-001",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-ww-faqs.en-001.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-ww-faqs.en-001.json"
                         }
                       ]
                     }
@@ -344,8 +344,8 @@
                       "locale": "en-001",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-ww-legal-cookies.en-001.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-ww-legal-cookies.en-001.json"
                         }
                       ]
                     }
@@ -363,8 +363,8 @@
                       "locale": "en-001",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-ww-legal-privacy.en-001.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-ww-legal-privacy.en-001.json"
                         }
                       ]
                     }
@@ -382,8 +382,8 @@
                       "locale": "en-001",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-ww-legal-terms.en-001.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-ww-legal-terms.en-001.json"
                         }
                       ]
                     }
@@ -588,8 +588,8 @@
                       "locale": "en-001",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-ww-service-area.en-001.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-ww-service-area.en-001.json"
                         }
                       ]
                     }
@@ -635,8 +635,8 @@
                       "locale": "en-GB",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-london-home.en-GB.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-london-home.en-GB.json"
                         }
                       ]
                     }
@@ -653,8 +653,8 @@
                       "locale": "en-GB",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-london-about.en-GB.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-london-about.en-GB.json"
                         }
                       ]
                     }
@@ -689,8 +689,8 @@
                       "locale": "en-GB",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-london-connect.en-GB.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-london-connect.en-GB.json"
                         }
                       ]
                     }
@@ -707,8 +707,8 @@
                       "locale": "en-GB",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-london-contact.en-GB.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-london-contact.en-GB.json"
                         }
                       ]
                     }
@@ -725,8 +725,8 @@
                       "locale": "en-GB",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-london-cookies.en-GB.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-london-cookies.en-GB.json"
                         }
                       ]
                     }
@@ -779,8 +779,8 @@
                       "locale": "en-GB",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-london-faqs.en-GB.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-london-faqs.en-GB.json"
                         }
                       ]
                     }
@@ -905,8 +905,8 @@
                       "locale": "en-GB",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-london-privacy.en-GB.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-london-privacy.en-GB.json"
                         }
                       ]
                     }
@@ -959,8 +959,8 @@
                       "locale": "en-GB",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-london-service-area.en-GB.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-london-service-area.en-GB.json"
                         }
                       ]
                     }
@@ -977,8 +977,8 @@
                       "locale": "en-GB",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-london-terms.en-GB.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-london-terms.en-GB.json"
                         }
                       ]
                     }
@@ -1024,8 +1024,8 @@
                       "locale": "en-US",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-los-angeles-home.en-US.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-los-angeles-home.en-US.json"
                         }
                       ]
                     }
@@ -1042,8 +1042,8 @@
                       "locale": "en-US",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-los-angeles-about.en-US.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-los-angeles-about.en-US.json"
                         }
                       ]
                     }
@@ -1078,8 +1078,8 @@
                       "locale": "en-US",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-los-angeles-connect.en-US.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-los-angeles-connect.en-US.json"
                         }
                       ]
                     }
@@ -1096,8 +1096,8 @@
                       "locale": "en-US",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-los-angeles-contact.en-US.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-los-angeles-contact.en-US.json"
                         }
                       ]
                     }
@@ -1114,8 +1114,8 @@
                       "locale": "en-US",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-los-angeles-cookies.en-US.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-los-angeles-cookies.en-US.json"
                         }
                       ]
                     }
@@ -1168,8 +1168,8 @@
                       "locale": "en-US",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-los-angeles-faqs.en-US.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-los-angeles-faqs.en-US.json"
                         }
                       ]
                     }
@@ -1294,8 +1294,8 @@
                       "locale": "en-US",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-los-angeles-privacy.en-US.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-los-angeles-privacy.en-US.json"
                         }
                       ]
                     }
@@ -1348,8 +1348,8 @@
                       "locale": "en-US",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-los-angeles-service-area.en-US.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-los-angeles-service-area.en-US.json"
                         }
                       ]
                     }
@@ -1366,8 +1366,8 @@
                       "locale": "en-US",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-los-angeles-terms.en-US.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-los-angeles-terms.en-US.json"
                         }
                       ]
                     }
@@ -1413,8 +1413,8 @@
                       "locale": "en-US",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-new-york-home.en-US.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-new-york-home.en-US.json"
                         }
                       ]
                     }
@@ -1431,8 +1431,8 @@
                       "locale": "en-US",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-new-york-about.en-US.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-new-york-about.en-US.json"
                         }
                       ]
                     }
@@ -1467,8 +1467,8 @@
                       "locale": "en-US",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-new-york-connect.en-US.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-new-york-connect.en-US.json"
                         }
                       ]
                     }
@@ -1485,8 +1485,8 @@
                       "locale": "en-US",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-new-york-contact.en-US.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-new-york-contact.en-US.json"
                         }
                       ]
                     }
@@ -1503,8 +1503,8 @@
                       "locale": "en-US",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-new-york-cookies.en-US.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-new-york-cookies.en-US.json"
                         }
                       ]
                     }
@@ -1557,8 +1557,8 @@
                       "locale": "en-US",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-new-york-faqs.en-US.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-new-york-faqs.en-US.json"
                         }
                       ]
                     }
@@ -1683,8 +1683,8 @@
                       "locale": "en-US",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-new-york-privacy.en-US.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-new-york-privacy.en-US.json"
                         }
                       ]
                     }
@@ -1737,8 +1737,8 @@
                       "locale": "en-US",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-new-york-service-area.en-US.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-new-york-service-area.en-US.json"
                         }
                       ]
                     }
@@ -1755,8 +1755,8 @@
                       "locale": "en-US",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-new-york-terms.en-US.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-new-york-terms.en-US.json"
                         }
                       ]
                     }
@@ -1802,8 +1802,8 @@
                       "locale": "en-AU",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-sydney-home.en-AU.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-sydney-home.en-AU.json"
                         }
                       ]
                     }
@@ -1820,8 +1820,8 @@
                       "locale": "en-AU",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-sydney-about.en-AU.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-sydney-about.en-AU.json"
                         }
                       ]
                     }
@@ -1856,8 +1856,8 @@
                       "locale": "en-AU",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-sydney-connect.en-AU.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-sydney-connect.en-AU.json"
                         }
                       ]
                     }
@@ -1874,8 +1874,8 @@
                       "locale": "en-AU",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-sydney-contact.en-AU.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-sydney-contact.en-AU.json"
                         }
                       ]
                     }
@@ -1892,8 +1892,8 @@
                       "locale": "en-AU",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-sydney-cookies.en-AU.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-sydney-cookies.en-AU.json"
                         }
                       ]
                     }
@@ -1946,8 +1946,8 @@
                       "locale": "en-AU",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-sydney-faqs.en-AU.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-sydney-faqs.en-AU.json"
                         }
                       ]
                     }
@@ -2072,8 +2072,8 @@
                       "locale": "en-AU",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-sydney-privacy.en-AU.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-sydney-privacy.en-AU.json"
                         }
                       ]
                     }
@@ -2126,8 +2126,8 @@
                       "locale": "en-AU",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-sydney-service-area.en-AU.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-sydney-service-area.en-AU.json"
                         }
                       ]
                     }
@@ -2144,8 +2144,8 @@
                       "locale": "en-AU",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-sydney-terms.en-AU.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-sydney-terms.en-AU.json"
                         }
                       ]
                     }
@@ -2191,8 +2191,8 @@
                       "locale": "en-CA",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-toronto-home.en-CA.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-toronto-home.en-CA.json"
                         }
                       ]
                     }
@@ -2209,8 +2209,8 @@
                       "locale": "en-CA",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-toronto-about.en-CA.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-toronto-about.en-CA.json"
                         }
                       ]
                     }
@@ -2245,8 +2245,8 @@
                       "locale": "en-CA",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-toronto-connect.en-CA.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-toronto-connect.en-CA.json"
                         }
                       ]
                     }
@@ -2263,8 +2263,8 @@
                       "locale": "en-CA",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-toronto-contact.en-CA.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-toronto-contact.en-CA.json"
                         }
                       ]
                     }
@@ -2281,8 +2281,8 @@
                       "locale": "en-CA",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-toronto-cookies.en-CA.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-toronto-cookies.en-CA.json"
                         }
                       ]
                     }
@@ -2335,8 +2335,8 @@
                       "locale": "en-CA",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-toronto-faqs.en-CA.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-toronto-faqs.en-CA.json"
                         }
                       ]
                     }
@@ -2461,8 +2461,8 @@
                       "locale": "en-CA",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-toronto-privacy.en-CA.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-toronto-privacy.en-CA.json"
                         }
                       ]
                     }
@@ -2515,8 +2515,8 @@
                       "locale": "en-CA",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-toronto-service-area.en-CA.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-toronto-service-area.en-CA.json"
                         }
                       ]
                     }
@@ -2533,8 +2533,8 @@
                       "locale": "en-CA",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/landscapes-toronto-terms.en-CA.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/landscapes-toronto-terms.en-CA.json"
                         }
                       ]
                     }
@@ -2609,8 +2609,8 @@
                       "locale": "en-001",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/cleaning-ww-about.en-001.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/cleaning-ww-about.en-001.json"
                         }
                       ]
                     }
@@ -2663,8 +2663,8 @@
                       "locale": "en-001",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/cleaning-ww-faqs.en-001.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/cleaning-ww-faqs.en-001.json"
                         }
                       ]
                     }
@@ -2699,8 +2699,8 @@
                       "locale": "en-001",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/cleaning-ww-how-it-works.en-001.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/cleaning-ww-how-it-works.en-001.json"
                         }
                       ]
                     }
@@ -2718,8 +2718,8 @@
                       "locale": "en-001",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/cleaning-ww-legal-cookies.en-001.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/cleaning-ww-legal-cookies.en-001.json"
                         }
                       ]
                     }
@@ -2737,8 +2737,8 @@
                       "locale": "en-001",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/cleaning-ww-legal-privacy.en-001.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/cleaning-ww-legal-privacy.en-001.json"
                         }
                       ]
                     }
@@ -2756,8 +2756,8 @@
                       "locale": "en-001",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/cleaning-ww-legal-terms.en-001.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/cleaning-ww-legal-terms.en-001.json"
                         }
                       ]
                     }
@@ -2868,8 +2868,8 @@
                       "locale": "en-001",
                       "sources": [
                         {
-                          "kind": "markdown",
-                          "path": "deployment/efs/content/cleaning-ww-service-area.en-001.md"
+                          "kind": "json",
+                          "path": "deployment/efs/content/cleaning-ww-service-area.en-001.json"
                         }
                       ]
                     }
