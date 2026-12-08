@@ -42,6 +42,7 @@ import {
   readSync,
   realpathSync,
 } from "node:fs";
+import { createHash } from "node:crypto";
 import { isAbsolute, join, relative, sep } from "node:path";
 
 import {
@@ -756,6 +757,40 @@ export function readUnoDeclarationJson(root: string, kind: UnoDeclarationFile, c
   if (walkIssue !== null) return { ok: false, code: walkIssue };
   return parseBoundedJson(path, cap);
 }
+
+/** A stable digest of declaration content: identical bytes always produce an identical identity. */
+function digestOf(text: string): string {
+  return createHash("sha256").update(text, "utf8").digest("hex");
+}
+
+/**
+ * The identity of the declarations an authority is resolved from: their **content**, not their metadata.
+ *
+ * WHY THIS LIVES HERE. The composition may not touch the filesystem, and it may not read the environment, so it cannot work out
+ * for itself whether the declaration it resolved still says the same thing. This reader owns the only sanctioned path to those
+ * files, so it owns the answer: it reads each fixed declaration through the same confinement and the same cap as a normal read,
+ * and reports a digest of what it actually parsed, or the closed code that refused it.
+ *
+ * WHY CONTENT AND NOT SIZE OR TIME. Two declarations of the same length are indistinguishable to a size check, a replacement can
+ * preserve a modification time, and a malformed file has a size but no meaning. A digest of the parsed value separates all of
+ * them: changed content produces a new identity, a removed or unreadable file produces its refusal code, and a malformed file
+ * produces the parse refusal — which is never the identity of the valid declaration it displaced.
+ */
+export function readUnoDeclarationIdentity(root: string): string {
+  const parts: string[] = [];
+  for (const [kind, cap] of DECLARATION_IDENTITY_INPUTS) {
+    const read = readUnoDeclarationJson(root, kind, cap);
+    parts.push(`${kind}=${read.ok ? digestOf(JSON.stringify(read.data) ?? "") : read.code}`);
+  }
+  return parts.join("|");
+}
+
+/** The declarations a resolved authority depends on, so no second list of their paths can drift from this one. */
+const DECLARATION_IDENTITY_INPUTS: readonly (readonly [UnoDeclarationFile, number])[] = Object.freeze([
+  ["manifest", UNO_SOURCE_LIMITS.manifestBytes],
+  ["selection", UNO_SOURCE_LIMITS.configBytes],
+  ["deployment-profile", UNO_SOURCE_LIMITS.configBytes],
+]);
 
 /** Closed reason codes for the fixed declaration reads, kept distinct from a source refusal. */
 function declarationRefusal(code: UnoSourceReaderCode): UnoCandidateSourceRefusal {

@@ -12,10 +12,7 @@
  * matches nothing. This module reads no request header itself: only the thin document edge does, and it passes the value
  * here as an argument.
  */
-import { statSync } from "node:fs";
-import { join } from "node:path";
-
-import { readUnoDeclarationValue } from "../adapters/efs/uno-confined-source-reader";
+import { readUnoDeclarationIdentity, readUnoDeclarationValue } from "../adapters/efs/uno-confined-source-reader";
 import { readUnoOwnedMedia, type UnoOwnedMediaOwner } from "../adapters/assets/uno-owned-media-reader";
 import { planUnoPageAssets, readUnoPageAssetOccurrence, type UnoPageAssetPlan } from "../application/plan-uno-page-assets";
 import { planUnoPublicDiscovery, type UnoPublicDiscoveryEntry } from "../application/plan-uno-public-discovery";
@@ -163,34 +160,16 @@ function declaredVersion(value: unknown): number | null {
  */
 let authorityMemo: { readonly key: string; readonly value: ServingAuthority } | null = null;
 
-/** The declaration files the resolved authority is read from, in the order the fingerprint names them. */
-const DECLARATION_FILES = Object.freeze([
-  "deployment/efs/manifest.json",
-  "deployment/uno.config.json",
-  "deployment/uno.deploy.json",
-]);
-
-/** The environment a deployment statement is read from; each one changes which origin the authority answers on. */
-const DEPLOYMENT_STATEMENT_VARIABLES = Object.freeze([
-  "VERCEL",
-  "VERCEL_ENV",
-  "VERCEL_PROJECT_PRODUCTION_URL",
-  "UNO_CANONICAL_ORIGIN",
-]);
-
-/** The identity one resolved authority depends on: the declaration files as they are now, and the deployment statement. */
+/**
+ * The identity a resolved authority depends on, obtained only through the two adapters that own those questions: the confined
+ * reader reports what the declarations now say, and the deployment environment adapter reports the statement the platform makes.
+ *
+ * WHY. The declaration is a build input, but the composition cannot decide by itself that it is unchanged: it may not read the
+ * filesystem and it may not read the environment. Asking the two owners for their answers keeps that rule intact — and the answers
+ * are *content*, so a same-size edit, a replacement or a malformed file cannot be mistaken for the declaration already resolved.
+ */
 function authorityCacheKey(root: string): string {
-  const parts: string[] = [root];
-  for (const relative of DECLARATION_FILES) {
-    try {
-      const stats = statSync(join(root, relative));
-      parts.push(`${relative}:${String(stats.size)}:${String(stats.mtimeMs)}`);
-    } catch {
-      parts.push(`${relative}:absent`);
-    }
-  }
-  for (const name of DEPLOYMENT_STATEMENT_VARIABLES) parts.push(`${name}=${process.env[name] ?? ""}`);
-  return parts.join("|");
+  return `${readUnoDeclarationIdentity(root)}::${JSON.stringify(readUnoDeployEnvironment())}`;
 }
 
 /**
