@@ -381,3 +381,70 @@ The complete local sequence has not been run end to end. The report remains on t
 the candidate is green or once the owner accepts a partial report, and never as an implied acceptance.
 
 - No main publication, release, tag, donor modification or provider activation.
+
+# Sixth cycle — the qualification operations carried to their actual results
+
+Supersedes the provisional status statements above. Candidate **`c2c1d638dc9db63c36e53b885b48db66224c024c`** and report-only HEAD
+**`9e8c4b7f0656f227c4d8332c0ee3ca42b2e4e239`** are preserved unchanged; neither was rewritten. Canonical report `9ce3a0d` is
+acknowledged. Nine Sites, 149 Pages, the neutral starter, the approved branding and presentation are untouched, `home.en-001.md`
+retained, and this cycle published nothing to main, cut no release or tag, modified no donor and activated no provider.
+
+## Hosted qualification
+
+| Run | Revision | ubuntu-24.04 | windows-2025 |
+| --- | --- | --- | --- |
+| Uno Bootstrap Verify `48065561747` | `c2c1d63` | **success** | **success** |
+| Verify U01 baseline `48065561717` | `c2c1d63` | **failure** | **failure** |
+
+Bootstrap qualification on both supported hosts is therefore **established** for the candidate. Baseline is **not**.
+
+### The Baseline failure, and what it actually is
+
+Both hosts fail the same step, `Contact lifecycle (enabled states, refused and ambiguous transports, real Chromium)`
+(`scripts/verify-u05-enabled-states.mjs`), and both fail it identically:
+
+```
+Error: server did not start: ▲ Next.js 16.4.6
+    at startServer (scripts/verify-u05-enabled-states.mjs:139:56)
+    at async runOffState (…:293:18)
+    at async main (…:1314:5)
+```
+
+This is a **confirmed harness defect, not a product regression**, and it is the same class already corrected in four sibling gates.
+The readiness probe used WHATWG `fetch`, which cannot send `Host` (a forbidden header), so it requested `127.0.0.1:<port>`; under the
+approved version-2 topology the declaration binds its own origin and the serving boundary refuses an authority no binding declares, so
+the probe could never observe the 200 it waited for — on a server that had been ready the whole time. It spent the full 120 s budget.
+
+I proved this locally rather than asserting it: with the probe replaced by a `node:http` GET carrying the declared authority, the same
+production build answered immediately and the gate advanced **into** its Chromium legs. There it stopped at the next version-1
+assumption, `page.goto(`${server.base}${PAGE_PATH}`)` on the loopback authority waiting for `.uno-json-contact`. The gate's HTTP *and*
+browser legs both predate the approved topology, so completing the correction is a migration across roughly eight request sites and
+ten navigations, with every expected status re-established afterwards.
+
+I did not complete that migration, and I did not loosen the gate to manufacture a pass. The two edits I had made were **reverted**:
+they were correct but insufficient, and leaving them uncommitted would have dirtied the tree and implied an unqualified new candidate.
+The gate therefore still fails for exactly the reason above, and the reason is recorded here instead of hidden behind a green tick.
+
+## Clean-room distribution
+
+The gate was run from an isolated clone of this repository, checked out at `c2c1d63` with a clean working tree and
+`pnpm install --frozen-lockfile` completed, so the tested revision is fixed and the checked-out inputs were never mutated. That clone
+(`.temp/iso`) stayed clean at `c2c1d63` for the whole run, and the process was left undisturbed.
+
+**State at the time of writing: still executing, no verdict.** Started 21:01; the shim is pid 67736 and the script itself pid 4460.
+Its stdout is buffered (0 bytes in `.temp/dist-final.txt` until it exits), so progress has to be read from its children instead, and
+they show it advancing through the phases rather than idling: four distinct `next start` servers with rising CPU (1,292 s and 1,544 s,
+then 441→687 s, then 671→896→1,129 s, then 854 s and 569 s), each replaced by the next as an installation finished being built and
+served. It had not returned by 22:57, roughly two hours in.
+
+I therefore claim **no** distribution verdict, neither pass nor fail. The run's own result will be in `.temp/dist-final.txt` when it
+exits, against the fixed revision `c2c1d63`; nothing else about the candidate changed while it ran.
+
+## What this means for handback
+
+- Local: `pnpm test` **80 files, 1965 tests, 0 failures**; architecture `fail 0`; typecheck clean; contact gate **40/0** including the
+  corrected trust refusals and the addressless shared-limit case.
+- Hosted: Bootstrap green on both hosts; Baseline red on both hosts for the harness reason above.
+- The candidate is therefore **not handed back as qualified**. One obligation remains open, and it is a harness migration of a single
+  gate, not a defect in the product the candidate ships.
+
