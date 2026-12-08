@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
@@ -31,7 +32,52 @@ import { readCommittedManifest, readCommittedSelection, readStarterManifest } fr
 
 const REPO_ROOT = new URL("../../", import.meta.url);
 const MANIFEST_URL = new URL("deployment/efs/manifest.json", REPO_ROOT);
+const CONTENT_DIR_URL = new URL("deployment/efs/content/", REPO_ROOT);
 const HOME_URL = new URL("deployment/efs/content/home.en-001.md", REPO_ROOT);
+
+/**
+ * EVERY DECLARED SOURCE MUST EXIST WITH EXACTLY THE DECLARED CASE.
+ *
+ * WHY THIS IS ITS OWN CASE. `existsSync` and `readFileSync` are case-insensitive on Windows and macOS, so a declaration naming
+ * `…en-GB.json` while the tracked file is `…en-gb.json` reads back perfectly on a developer machine and fails on Linux — which is
+ * how twelve Pages passed locally and refused on the Ubuntu runner (`ENOENT`, and the twelve addresses it names). The check below
+ * compares the declaration against the **directory listing**, which is case-exact on every platform, so the defect cannot be
+ * platform-hidden again. It asserts nothing about publication.
+ */
+describe("the committed authored graph and the tracked content tree agree on exact case", () => {
+  it("names every content source with exactly the case of the file on disk", () => {
+    const parsed = JSON.parse(readFileSync(MANIFEST_URL, "utf8")) as MutableGraph;
+    const root = MANIFEST_CONTENT_ROOT.replace(/\/+$/u, "");
+    const declared = [
+      ...new Set(
+        parsed.entities.flatMap((entity) =>
+          entity.facets.flatMap((facet) =>
+            facet.sites.flatMap((site) =>
+              site.pages.flatMap((page) =>
+                page.representations.flatMap((representation) =>
+                  representation.sources.map((source) => source.path).filter((path) => path.startsWith(root)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ];
+    expect(declared.length).toBeGreaterThan(0);
+
+    const names = readdirSync(fileURLToPath(CONTENT_DIR_URL));
+    const onDisk = new Set(names.map((name) => `${root}/${name}`));
+    // A case-insensitive filesystem cannot answer this: the listing spells each name exactly once, and only an exact match passes.
+    expect(declared.filter((path) => !onDisk.has(path))).toEqual([]);
+
+    // The mirror assertion names the defect rather than its symptom: a file that differs from a declaration *only* by case is a
+    // rename that missed its declaration, which is the shape that passed on Windows and refused on Linux.
+    const caseOnly = names.filter(
+      (name) => !declared.includes(`${root}/${name}`) && declared.some((path) => path.toLowerCase() === `${root}/${name}`.toLowerCase()),
+    );
+    expect(caseOnly).toEqual([]);
+  });
+});
 
 const ENTITY_ID = "e_7a3knkx60eacyhca7a0cr1k6e1";
 /** The preserved, now *undeclared* legacy Markdown Home: evidence only, never a declared candidate. */

@@ -55,6 +55,12 @@ const ALLOWED_PROJECT_PREFIXES = Object.freeze([
   // never `public/` itself: nothing else an operator keeps there becomes a build input.
   "public/brand/",
   `${CONTENT_ROOT}/`,
+  // `U03`/`M7`: the **owned-media theme zone**. `src/core/assets/uno-owned-media.ts` fixes the four zone roots, and the `theme`
+  // zone is exactly `deployment/content/assets` — the authored originals a Page's `media.image` module reads at request time. A
+  // bounded trace that names them is expected rather than leaked, exactly as `public/brand/` is: the nine-Site demonstration
+  // serves its own images from this tree, and a build that dropped it would render every Page without them. The prefix admits the
+  // zone root only; what a build may trace underneath it is still checked against the declarations below.
+  "deployment/content/assets/",
 ]);
 
 /** Project-relative prefixes and files that prove a root-wide trace: no server route reads them. */
@@ -158,8 +164,41 @@ function classify(rawPath) {
 }
 
 
+/** The owned-media theme zone root, as the product fixes it (`UNO_ZONE_ROOT_COMPONENTS.theme`). */
+const OWNED_MEDIA_THEME_ROOT = "deployment/content/assets/";
+
 /**
- * Inspect one build's tracing evidence.
+ * Every owned-media path a *published* Page declares, as project-relative paths.
+ *
+ * The zone root is an allowed build input, but an allowed root is not a blanket permission: this set is what keeps the gate
+ * honest. A file under the media tree that no published Page names is exactly the leak the trace exists to catch, so the
+ * allowance is paired with a declaration check rather than replacing it. Only the declared `asset` objects are read, never the
+ * bytes.
+ */
+function declaredMediaPaths(root, manifest) {
+  const declared = new Set();
+  for (const source of publishedSources(manifest)) {
+    if (!source.endsWith(".json")) continue;
+    const document = readJson(resolve(root, source));
+    if (document === null) continue;
+    const visit = (value) => {
+      if (Array.isArray(value)) {
+        for (const item of value) visit(item);
+        return;
+      }
+      if (value === null || typeof value !== "object") return;
+      const asset = value.asset;
+      if (asset !== null && typeof asset === "object" && asset.zone === "theme" && typeof asset.path === "string") {
+        declared.add(`${OWNED_MEDIA_THEME_ROOT}${asset.path.replace(/^\/+/u, "")}`);
+      }
+      for (const nested of Object.values(value)) visit(nested);
+    };
+    visit(document);
+  }
+  return declared;
+}
+
+/**
  *
  * `expectPublishedSources` is `true` when the inspected build must ship the sources of the published Pages
  * the declarations name (the synthetic publication fixture), and `false` for the committed unpublished
@@ -235,6 +274,18 @@ export function inspectTrace({ root, buildDir, expectPublishedSources = false })
   for (const entry of [...project].sort()) {
     const code = classify(entry);
     if (code !== null) reasons.push(code);
+  }
+  // The media allowance is paired with a declaration check, so an allowed root never becomes a blanket permission. It runs in the
+  // published phase, where declarations exist to check against; the committed phase has no published Page to name an asset.
+  if (expectPublishedSources) {
+    const manifest = readJson(resolve(physicalRoot, DECLARATION_PATHS[0]));
+    if (manifest !== null) {
+      const declaredMedia = declaredMediaPaths(physicalRoot, manifest);
+      for (const entry of [...project].sort()) {
+        if (entry.startsWith(OWNED_MEDIA_THEME_ROOT) && !declaredMedia.has(entry)) reasons.push("trace:undeclared-media");
+      }
+      notes.declaredMedia = declaredMedia.size;
+    }
   }
   if (project.size > MAX_PROJECT_ENTRIES || total > MAX_TRACED_FILES) reasons.push("trace:root-wide");
 
