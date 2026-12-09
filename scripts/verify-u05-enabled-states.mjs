@@ -22,6 +22,7 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
+import { request as httpsRequest } from "node:https";
 import { createServer, request as httpRequest } from "node:http";
 import { connect, createServer as createNetServer } from "node:net";
 import { resolve } from "node:path";
@@ -54,6 +55,58 @@ const SELECTION = resolve(ROOT, "deployment/uno.config.json");
 const AUTHORITY = new URL(declaredServedOrigin()).host;
 /** The declared scheme, so the trusted edge this gate stands in for forwards exactly what the declaration binds. */
 const AUTHORITY_ORIGIN = declaredServedOrigin();
+
+/** One request to the fixture edge itself, so its own behaviour is asserted rather than assumed. */
+function requestEdge(path, { method = "GET", host = AUTHORITY, headers = {}, body } = {}) {
+  return new Promise((done, fail) => {
+    const call = httpsRequest(
+      { host: HOST, port: EDGE_PORT, path, method, headers: { host, ...headers }, rejectUnauthorized: false },
+      (response) => {
+        const chunks = [];
+        response.on("data", (chunk) => chunks.push(chunk));
+        response.on("end", () => done({ status: response.statusCode ?? 0, text: Buffer.concat(chunks).toString("utf8") }));
+      },
+    );
+    call.on("error", fail);
+    if (body === undefined) call.end();
+    else call.end(body);
+  });
+}
+
+/**
+ * The edge is only credible if it refuses what it does not serve, and rewrites what it cannot trust.
+ *
+ * Both halves are asserted here, so the fixture is verified as a fixture rather than assumed to be one.
+ */
+async function checkEdgeFixture(report) {
+  const misdirected = await requestEdge(PAGE_PATH, { host: "not-the-declared-authority.example" });
+  report.check(
+    "U05_EDGE the fixture refuses an arrival on an authority it does not present",
+    misdirected.status === 421 && misdirected.text.includes("edge:authority"),
+    `${misdirected.status} ${misdirected.text.slice(0, 120)}`,
+  );
+
+  const forged = await requestEdge("/api/contact", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      // Everything a caller might assert about its own arrival. If any of it reached the product, the product would believe a foreign
+      // authority, a plain transport, a foreign origin or a caller-chosen address; the refusal below proves none of it did.
+      origin: "https://forged.example",
+      "x-forwarded-host": "forged.example",
+      "x-forwarded-proto": "http",
+      "x-forwarded-for": "203.0.113.9",
+      "x-real-ip": "203.0.113.9",
+      forwarded: "for=203.0.113.9;host=forged.example;proto=http",
+    },
+    body: JSON.stringify({ page: PAGE_PATH, name: "Ada", email: "ada@example.com", subject: "Edge", message: "Edge" }),
+  });
+  report.check(
+    "U05_EDGE forged forwarded and address claims never reach the product",
+    forged.status === 403 && forged.text.includes("contact:origin-refused"),
+    `${forged.status} ${forged.text.slice(0, 120)}`,
+  );
+}
 /**
  * One loopback port for the whole gate.
  *
@@ -69,6 +122,8 @@ let GATE_PORT = 0;
  * edge's loopback listener.
  */
 let EDGE_ORIGIN = "";
+/** The edge's own loopback port, so a fixture check can address it directly. */
+let EDGE_PORT = 0;
 
 /** Read the origin the committed declaration binds for its entry Site. */
 function declaredServedOrigin() {
@@ -220,11 +275,15 @@ async function startServer(env) {
   });
   const base = `http://${HOST}:${port}`;
   const started = Date.now();
+  let last = "no attempt";
   for (;;) {
-    if (Date.now() - started > READY_TIMEOUT_MS) throw new Error(`server did not start: ${output.slice(-2000)}`);
+    if (Date.now() - started > READY_TIMEOUT_MS) {
+      throw new Error(`server did not start (last probe: ${last}): ${output.slice(-2000)}`);
+    }
     try {
       // Readiness is the request a visitor makes: on the declared authority, not on the socket the process listens on.
       const response = await sendAsAuthority(`${base}${PAGE_PATH}`);
+      last = `status ${response.status}`;
       // Readiness means the server answers over HTTP at all — not that it approves this particular request. The runs below include
       // configurations that refuse by design (an undeclared authority, a Page that is not published on this Site), and waiting for a
       // 200 their configuration cannot produce is exactly how this gate used to hang. What each run is supposed to say is asserted
@@ -232,8 +291,8 @@ async function startServer(env) {
       if (response.status >= 200 && response.status < 500) {
         return { child, base, port, authority: AUTHORITY_ORIGIN, stop: () => child.kill() };
       }
-    } catch {
-      // Not listening yet.
+    } catch (error) {
+      last = `error ${String(error instanceof Error ? error.message : error)}`;
     }
     await delay(250);
   }
@@ -408,6 +467,8 @@ async function runOffState(browser, report) {
     report.check("U05_OFF a Page view asks for no submission or measurement", record.api.length === 0, record.api.join(", "));
     report.check("U05_OFF a Page view contacts no foreign host", record.foreign.length === 0, record.foreign.join(", "));
     report.check("U05_OFF a Page view raises no script error", record.pageErrors.length === 0, record.pageErrors.join("; "));
+    // The fixture must behave like the edge it stands in for, not merely present a certificate.
+    await checkEdgeFixture(report);
 
     // The endpoint refuses an otherwise well-formed enquiry: the operator declared no form for this Site.
     const refused = await post(server.base, {
@@ -1413,6 +1474,7 @@ async function main() {
     GATE_PORT = await freePort();
     edge = await startAuthorityEdge({ authority: AUTHORITY, resolveTarget: () => GATE_PORT });
     EDGE_ORIGIN = edge.origin;
+    EDGE_PORT = edge.port;
     const { chromium } = await import("playwright");
     browser = await chromium.launch({
       args: [

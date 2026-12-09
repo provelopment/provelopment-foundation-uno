@@ -116,33 +116,61 @@ function selfSignedCertificateFor(authority) {
 export async function startAuthorityEdge({ authority, resolveTarget }) {
   const { key, cert, fingerprint } = selfSignedCertificateFor(authority);
   const server = createServer({ key, cert }, (incoming, response) => {
-    const chunks = [];
-    incoming.on("data", (chunk) => chunks.push(chunk));
-    incoming.on("end", () => {
-      const forwarded = request(
-        {
-          host: "127.0.0.1",
-          port: resolveTarget(),
-          path: incoming.url ?? "/",
-          method: incoming.method ?? "GET",
-          headers: {
-            ...incoming.headers,
-            host: authority,
-            "x-forwarded-host": authority,
-            "x-forwarded-proto": "https",
-          },
-        },
-        (downstream) => {
-          response.writeHead(downstream.statusCode ?? 502, downstream.headers);
-          downstream.pipe(response);
-        },
-      );
-      forwarded.on("error", () => {
-        response.writeHead(502, { "content-type": "application/json" });
-        response.end(JSON.stringify({ status: "unavailable", reason: "edge:upstream" }));
-      });
-      forwarded.end(Buffer.concat(chunks));
+    /**
+     * The visitor must arrive on the authority this edge presents. Anything else is not this fixture's traffic, and forwarding it
+     * would let the fixture stand in for an authority nobody declared.
+     */
+    const arrivedOn = (incoming.headers.host ?? "").toLowerCase();
+    if (arrivedOn !== authority && arrivedOn !== `${authority}:443`) {
+      response.writeHead(421, { "content-type": "application/json" });
+      response.end(JSON.stringify({ status: "misdirected", reason: "edge:authority" }));
+      return;
+    }
+
+    /**
+     * The forwarded view is rebuilt from what this edge observed, never carried from the caller: a forged `x-forwarded-host`,
+     * `x-forwarded-proto`, `x-forwarded-for`, `x-real-ip` or `forwarded` header cannot reach the application, because every one of
+     * them is removed before the authority and the observed peer address are written in their place. This is the whole point of
+     * terminating at a trusted edge, and it is why the deliberately forged cases in the gates talk to the backend directly.
+     */
+    const headers = {};
+    for (const [name, value] of Object.entries(incoming.headers)) {
+      if (value === undefined) continue;
+      const lowered = name.toLowerCase();
+      if (lowered === "host" || lowered.startsWith("x-forwarded-") || lowered === "x-real-ip" || lowered === "forwarded") continue;
+      headers[lowered] = value;
+    }
+    headers["host"] = authority;
+    headers["x-forwarded-host"] = authority;
+    headers["x-forwarded-proto"] = "https";
+    headers["x-forwarded-for"] = incoming.socket.remoteAddress ?? "127.0.0.1";
+
+    const upstream = request(
+      {
+        host: "127.0.0.1",
+        port: resolveTarget(),
+        path: incoming.url ?? "/",
+        method: incoming.method ?? "GET",
+        headers,
+      },
+      (downstream) => {
+        response.writeHead(downstream.statusCode ?? 502, downstream.headers);
+        downstream.pipe(response);
+      },
+    );
+    upstream.on("error", () => {
+      if (response.headersSent) {
+        response.destroy();
+        return;
+      }
+      response.writeHead(502, { "content-type": "application/json" });
+      response.end(JSON.stringify({ status: "unavailable", reason: "edge:upstream" }));
     });
+    // Streamed, not buffered: a stalled, oversized or cancelled body reaches the application with the shape it really has, so the
+    // product's own read deadline, byte ceiling and cancellation behaviour are what the gate observes.
+    incoming.on("aborted", () => upstream.destroy());
+    incoming.on("error", () => upstream.destroy());
+    incoming.pipe(upstream);
   });
 
   await new Promise((done, fail) => {

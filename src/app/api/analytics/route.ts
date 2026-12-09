@@ -146,7 +146,10 @@ export async function POST(request: Request): Promise<Response> {
     if (destination.status === "configuration-invalid") return quiet(502);
 
     // 7. The address must be one this product publishes, for a Site that opted in. The posted Path is a claim; the plan is the fact.
-    const collection = await resolveUnoAnalyticsCollection(request, event.path);
+    //    The plan is resolved for the authority this request actually arrived on — the one step 2 already verified — exactly as the
+    //    contact endpoint resolves it for `origin.host`. Passing the raw `Request` was wrong: it carries no `host`, so every
+    //    collection was refused as unproven even when the Site had opted in and the endpoint was configured.
+    const collection = await resolveUnoAnalyticsCollection({ host: origin.host }, event.path);
     if (collection.status !== "accepted") return quiet(403);
 
     // 8. One attempt, to the destination the operator allowlisted, carrying the validated event and nothing else.
