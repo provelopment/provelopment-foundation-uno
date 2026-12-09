@@ -189,6 +189,18 @@ function writeRecordingShim(directory, log) {
 }
 
 /**
+ * Address the installed adopter as the host it declares.
+ *
+ * The installation refuses a request whose `Host` no binding declares, so driving `127.0.0.1:<port>` asks it a question it is designed to answer
+ * with a refusal — and every geometry reading then describes the refusal document instead of the Page. The declaration's own host is mapped to the
+ * loopback port the process is actually listening on, so what reaches the server is the authority, not the socket. The second flag matters as much
+ * as the first: Chrome upgrades a navigation to a non-localhost name to HTTPS before it reaches the mapped address.
+ */
+function authorityArgs(port, host) {
+  return [`--host-resolver-rules=MAP ${host} ${HOST}:${port}`, "--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable"];
+}
+
+/**
  * `R6` — the rendered geometry of the **installed adopter**, measured on the process the shipped launcher started.
  *
  * WHY THIS IS NOT F5'S MEASUREMENT. F5 restarts its own presentation fixture and measures that; U06 compared the adopter's on-disk `wide` declaration. Both
@@ -203,7 +215,9 @@ async function checkInstalledAdopterGeometry(report, served, target, activeGener
   const record = installedRecord(target);
   const identity = Object.fromEntries(IDENTITY_FIELDS.map((field) => [field, String(record[field] ?? "")]));
   const path = "/en-001/about";
-  const base = `http://${HOST}:${served.port}`;
+  // The declared host, on the port the launcher's process owns: the browser resolves the authority to that socket and the request arrives as the
+  // installation's own visitor rather than as an anonymous loopback probe.
+  const base = `http://${served.base.host}:${served.port}`;
   const address = `${base}${path}`;
 
   note("R6 the active record is the generation this scenario names", resolve(String(record.active ?? "")) === resolve(activeGeneration), String(record.active));
@@ -219,7 +233,7 @@ async function checkInstalledAdopterGeometry(report, served, target, activeGener
     `${served.base.host} ${served.base.canonical}`,
   );
 
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({ headless: true, args: authorityArgs(served.port, served.base.host) });
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: "light" });
     const page = await context.newPage();
