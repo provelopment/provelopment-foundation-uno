@@ -17,6 +17,7 @@ import { registerHooks } from "node:module";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { request as httpRequest } from "node:http";
 import { createServer } from "node:net";
 import { join, resolve } from "node:path";
 
@@ -97,7 +98,7 @@ async function startServer(port) {
   const child = spawn(
     process.execPath,
     [join(ROOT, "node_modules/next/dist/bin/next"), "start", "-H", HOST, "-p", String(port)],
-    { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, NODE_ENV: "production" }, windowsHide: true },
+    { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, NODE_ENV: "production", UNO_TRUST_FORWARDED_HEADERS: "1" }, windowsHide: true },
   );
   let output = "";
   child.stdout.on("data", (chunk) => (output += String(chunk)));
@@ -119,11 +120,38 @@ async function startServer(port) {
 }
 
 /** One request as the canonical authority sees it, with the headers a visitor may carry. */
-async function get(base, path, headers = {}) {
-  return fetch(`${base}${path}`, {
-    headers: { host: CANONICAL_HOST, ...headers },
-    redirect: "manual",
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+function get(base, path, headers = {}) {
+  const target = new URL(`${base}${path}`);
+  return new Promise((done, fail) => {
+    const call = httpRequest(
+      {
+        host: HOST,
+        port: target.port,
+        path: `${target.pathname}${target.search}`,
+        method: "GET",
+        // The trusted fixture edge: this is the authority and scheme the declaration binds, sent the way that edge sends them. A
+        // `fetch` could not do this — it cannot set `Host`, so the forwarded authority would disagree with the socket and the
+        // boundary would (rightly) refuse it.
+        headers: { host: CANONICAL_HOST, "x-forwarded-host": CANONICAL_HOST, "x-forwarded-proto": "https", ...headers },
+        timeout: REQUEST_TIMEOUT_MS,
+      },
+      (response) => {
+        const chunks = [];
+        response.on("data", (chunk) => chunks.push(chunk));
+        response.on("end", () => {
+          const bytes = Buffer.concat(chunks);
+          done({
+            status: response.statusCode ?? 0,
+            headers: { get: (name) => response.headers[String(name).toLowerCase()] ?? null },
+            text: async () => bytes.toString("utf8"),
+            arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+          });
+        });
+      },
+    );
+    call.on("timeout", () => call.destroy(new Error("timeout")));
+    call.on("error", fail);
+    call.end();
   });
 }
 

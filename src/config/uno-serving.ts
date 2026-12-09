@@ -565,6 +565,7 @@ function collectRouteIntents(nodes: readonly UnoSectionNode[], out: UnoRouteInte
 function finishPage(
   root: string,
   planned: UnoPublishedPageAccepted,
+  publicPath: string,
   routeHrefs?: ReadonlyMap<string, string>,
 ): UnoServingPageOutcome {
   if (planned.document.kind !== "json") return { status: "served", page: planned };
@@ -576,7 +577,8 @@ function finishPage(
   if (!unoPageModulesAdmitted(planned.document.pageDocument.sections)) {
     return { status: "not-served", reason: "serving:renderer-unavailable" };
   }
-  const assets = planUnoPageAssets(planned);
+  // The locator carries the address this Page was served at, so it names one Page even when several Sites share the authority.
+  const assets = planUnoPageAssets(planned, publicPath);
   if (assets.status !== "planned") return { status: "not-served", reason: "serving:media-unavailable" };
   const resolved = resolvePageMedia(root, planned, assets.plan);
   if (!resolved.ok) return { status: "not-served", reason: "serving:media-unavailable" };
@@ -760,7 +762,7 @@ export async function planUnoServingPage(request: unknown, pathnameInput?: unkno
     }
     const routeHrefs = await projectRouteTargets(authority, planned);
     if (routeHrefs === null) return { status: "not-served", reason: "serving:publication-refused" };
-    return finishPage(authority.root, planned, routeHrefs);
+    return finishPage(authority.root, planned, pathname, routeHrefs);
   }
 
   const loaded = await loadUnoCandidateSource({ repoRoot: authority.root, pathname });
@@ -776,7 +778,7 @@ export async function planUnoServingPage(request: unknown, pathnameInput?: unkno
   if (!planned.accepted) return { status: "not-served", reason: "serving:publication-refused" };
   const routeHrefs = await projectRouteTargets(authority, planned);
   if (routeHrefs === null) return { status: "not-served", reason: "serving:publication-refused" };
-  return finishPage(authority.root, planned, routeHrefs);
+  return finishPage(authority.root, planned, pathname, routeHrefs);
 }
 
 /**
@@ -890,26 +892,6 @@ async function redirectThroughEntryLocale(
 
 
 
-/**
- * Resolve one Site-local media locator against the bindings that own the request authority.
- *
- * The locator carries only the path *inside* a Site, so each authority-owning binding offers exactly one candidate path. More
- * than one accepted reading is refused rather than picking the first, so a locator can never resolve to a sibling Site.
- */
-async function resolveQualifiedMediaPage(
-  authority: ServingAuthority,
-  host: string,
-  sitePath: string,
-): Promise<UnoServingPageOutcome> {
-  const served: UnoServingPageOutcome[] = [];
-  for (const binding of bindingsForHost(authority, host)) {
-    const outcome = await planUnoServingPage({ host, pathname: requestPathOf(binding, sitePath) });
-    if (outcome.status === "served") served.push(outcome);
-  }
-  if (served.length !== 1) return { status: "not-served", reason: "serving:publication-refused" };
-  return served[0] as UnoServingPageOutcome;
-}
-
 /** The outcome of one media locator request: real bytes with their true MIME type, or nothing. */
 export type UnoServingMediaOutcome =
   | { readonly status: "resolved"; readonly bytes: Uint8Array; readonly mime: string }
@@ -948,15 +930,16 @@ export async function readUnoServingMedia(segments: unknown, hostInput?: unknown
   if (host === null) return { status: "not-found", reason: "serving:input-invalid" };
 
   const occurrence = Number(last);
-  const sitePath = `/${parts.slice(0, -1).join("/")}`;
+  // Everything before the occurrence is the Page's public address — the address a visitor requests, with its Site prefix if it has one.
+  const address = `/${parts.slice(0, -1).join("/")}`;
 
   const authority = readAuthority();
   if (authority.mode === "refused") return { status: "not-found", reason: authority.reason };
 
   const served =
     authority.mode === "qualified"
-      ? await resolveQualifiedMediaPage(authority, host, sitePath)
-      : await planUnoServingPage(sitePath);
+      ? await planUnoServingPage({ host, pathname: address })
+      : await planUnoServingPage(address);
   if (served.status !== "served" || served.assets === undefined) {
     return { status: "not-found", reason: "serving:publication-refused" };
   }
@@ -1176,7 +1159,35 @@ async function planOneSiteDiscovery(
  * Legacy: the one selected Site, exactly as before. Version 2: only the Sites bound to the request authority contribute,
  * each planned from its own candidates and locales before the authority-scoped public URLs are combined.
  */
+/**
+ * One discovery plan per declaration snapshot and authority.
+ *
+ * A discovery plan is a pure function of the committed declaration and the Page sources inside it, yet it was rebuilt on **every**
+ * request: nine Sites, each candidate Page read and validated, ≈1.8 s. A Page render reads its own navigation and metadata from that
+ * plan, so the cost was paid again on every view.
+ *
+ * The key is the authority object, which `readAuthority()` replaces whenever the declaration snapshot changes — so a regenerated
+ * declaration invalidates this cache exactly as it invalidates the validated authority itself. Nothing about validation, confinement
+ * or publication changes: the reused plan is the plan the same code computed for the same snapshot, and a new snapshot computes a new
+ * one.
+ */
+const discoveryMemo = new WeakMap<ServingAuthority, Map<string, UnoServingDiscoveryOutcome>>();
+
 export async function planUnoServingDiscovery(hostInput?: unknown): Promise<UnoServingDiscoveryOutcome> {
+  const host = readHost(hostInput);
+  if (host === null) return planUnoServingDiscoveryUncached(hostInput);
+  const authority = readAuthority();
+  if (authority.mode === "refused") return planUnoServingDiscoveryUncached(hostInput);
+  const byHost = discoveryMemo.get(authority) ?? new Map<string, UnoServingDiscoveryOutcome>();
+  const memoised = byHost.get(host);
+  if (memoised !== undefined) return memoised;
+  const outcome = await planUnoServingDiscoveryUncached(hostInput);
+  byHost.set(host, outcome);
+  discoveryMemo.set(authority, byHost);
+  return outcome;
+}
+
+async function planUnoServingDiscoveryUncached(hostInput?: unknown): Promise<UnoServingDiscoveryOutcome> {
   const host = readHost(hostInput);
   if (host === null) return { status: "unavailable", reason: "serving:input-invalid" };
 

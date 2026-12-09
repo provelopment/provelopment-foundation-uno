@@ -12,7 +12,8 @@
  * Usage: node scripts/support/durable-run.mjs <log-path> <command> [args...]
  */
 import { spawn } from "node:child_process";
-import { appendFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 const [logPath, command, ...args] = process.argv.slice(2);
 if (logPath === undefined || command === undefined) {
@@ -23,7 +24,24 @@ if (logPath === undefined || command === undefined) {
 const stamp = () => new Date().toISOString();
 const record = (line) => appendFileSync(logPath, `${line}\n`);
 
-writeFileSync(logPath, `${stamp()} start command=${command} pid=${process.pid}\n`, "utf8");
+/**
+ * The exact revision the run is about, recorded with the run rather than remembered by whoever started it. A verdict is only
+ * attributable if the thing it describes is named.
+ */
+function revisionOf(root) {
+  try {
+    const head = readFileSync(join(root, ".git", "HEAD"), "utf8").trim();
+    const ref = /^ref:\s*(?<ref>.+)$/u.exec(head);
+    if (ref?.groups?.ref === undefined) return head.slice(0, 40);
+    const sha = readFileSync(join(root, ".git", ref.groups.ref), "utf8").trim();
+    // `ref` holds the branch name; the file holds the commit.
+    return `${sha.slice(0, 40)} (${ref.groups.ref})`;
+  } catch {
+    return "unknown";
+  }
+}
+
+writeFileSync(logPath, `${stamp()} start command=${command} pid=${process.pid} revision=${revisionOf(process.cwd())}\n`, "utf8");
 
 const child = spawn(command, args, {
   stdio: ["ignore", "pipe", "pipe"],
@@ -51,7 +69,9 @@ child.on("error", (error) => {
   settle(`spawn-failed ${String(error.message ?? error)}`);
   process.exitCode = 1;
 });
-child.on("exit", (code, signal) => {
+child.on("close", (code, signal) => {
+  // `close`, not `exit`: the verdict is written only after the child's stdout and stderr have drained, so a log can never end with
+  // its last lines missing behind a verdict that says it finished.
   settle(`exit=${String(code)} signal=${String(signal)}`);
   process.exitCode = code === null ? 1 : code;
 });

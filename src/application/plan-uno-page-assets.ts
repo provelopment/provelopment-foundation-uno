@@ -76,22 +76,36 @@ export type UnoPageAssetOutcome =
 export const UNO_MEDIA_ROUTE_PREFIX = "uno-media";
 
 /**
- * The one locator of an occurrence: the Page's own public address, plus its occurrence index.
+ * The one locator of an occurrence: the Page's public address, plus its occurrence index.
  *
  * Nothing else is encoded. There is no zone, no storage path, no owner and no module name in the URL, so a locator can
  * never be edited into a different asset — only into a different *occurrence of the same Page*, which the route then
  * re-authorises against the accepted published Page before any byte is read.
+ *
+ * The address is the one a visitor requests, which means it carries the Site's own path prefix when the Site is published
+ * under one. Under the approved topology nine Sites share a single authority, so a Site-*local* path is ambiguous there:
+ * `en-001` names the Home of several Sites at once. The public address (`demo-1/en-001`) names exactly one.
  */
-export function unoMediaLocatorPath(pagePath: string, occurrence: number): string {
-  return `/${UNO_MEDIA_ROUTE_PREFIX}/${pagePath}/${occurrence}`;
+export function unoMediaLocatorPath(publicPath: string, occurrence: number): string {
+  return `/${UNO_MEDIA_ROUTE_PREFIX}/${publicPath}/${occurrence}`;
 }
 
-/** The Page's own relative public path, which is the locator prefix. Never derived from a request. */
-function pagePathOf(page: UnoPublishedPageAccepted): string | null {
-  const pathname = page.identity.pathname;
+/**
+ * The Page's public address relative to the authority, which is the locator prefix.
+ *
+ * `publicPath` is the address the Page was actually served at, so a prefixed Site is unambiguous. It is never derived from a
+ * request here — the serving layer passes the pathname it already resolved and authorised — and it is validated just as
+ * strictly as the identity fallback, so neither form can carry a query, a fragment, an escape or a separator that a locator
+ * must never contain.
+ */
+function pagePathOf(page: UnoPublishedPageAccepted, publicPath?: string): string | null {
+  const pathname = publicPath ?? page.identity.pathname;
   if (typeof pathname !== "string" || !pathname.startsWith("/") || pathname.length < 2) return null;
   const relative = pathname.slice(1);
   if (/[?#%\\:\s]/u.test(relative)) return null;
+  // The locator has to parse back through the route's own segment rule, or the emitter would publish addresses that can never be
+  // resolved. Checking it here keeps the two alphabets identical instead of merely similar.
+  if (!relative.split("/").every((segment) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(segment))) return null;
   return relative;
 }
 
@@ -165,13 +179,13 @@ function refuseAssets(reason: UnoPageAssetRefusal): UnoPageAssetOutcome {
  * document order — depth-first, children after their parent's own slots — so the same document always produces the
  * same numbering on every host.
  */
-export function planUnoPageAssets(page: UnoPublishedPageAccepted): UnoPageAssetOutcome {
+export function planUnoPageAssets(page: UnoPublishedPageAccepted, publicPath?: string): UnoPageAssetOutcome {
   if (typeof page !== "object" || page === null || page.accepted !== true) return refuseAssets("assets:input-invalid");
   if (page.document.kind !== "json") return refuseAssets("assets:page-not-json");
   const document = page.document.pageDocument;
   if (document === undefined) return refuseAssets("assets:document-missing");
 
-  const pagePath = pagePathOf(page);
+  const pagePath = pagePathOf(page, publicPath);
   if (pagePath === null) return refuseAssets("assets:input-invalid");
 
   const pending: PendingOccurrence[] = [];
