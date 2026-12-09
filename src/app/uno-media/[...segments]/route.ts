@@ -107,9 +107,14 @@ function rangeNotSatisfiable(mime: string, total: number): Response {
 /**
  * The authority this request actually arrived on.
  *
- * Resolved the way every other endpoint resolves it: from the connection, or from the forwarded headers **only** under a declared
- * platform trust. Reading the `host` header alone authorised nothing behind an edge — the socket sees the loopback address while the
- * visitor arrived on the declared name — so every asset was a silent `404`.
+ * The request's own `host` header is the primitive authority — it is what the document edge, the sitemap and the robots surface all read — and the
+ * forwarded pair may override it **only** under a declared platform trust. The socket URL is a fallback for a request that carries no `host` at all.
+ *
+ * Reading the socket URL first was the defect behind every adopter media `404`: behind an edge the socket sees the loopback address, and in a clean
+ * room it sees `127.0.0.1:<port>`, so a locator the Page had just emitted resolved against an authority the installation does not bind while the Page
+ * itself served. `U06_SERVED` proved it from both sides — the Page answered `200` and its three locators answered `404`, and the same requests
+ * answered `200` once a trusted forwarded pair was supplied. The authority now comes from the request the visitor made, so the direct contract
+ * (a browser sends `host`) and the proxied contract (a proved proxy forwards the received host) are two readings of one rule.
  */
 function originHost(request: Request): string | null {
   const { trust } = readUnoForwardedTrust(process.env);
@@ -121,7 +126,7 @@ function originHost(request: Request): string | null {
   }
   const origin = readUnoRequestOrigin({
     urlScheme: url?.protocol.replace(":", "") ?? "",
-    urlHost: url?.host ?? "",
+    urlHost: request.headers.get("host") ?? url?.host ?? "",
     forwardedHost: request.headers.get("x-forwarded-host"),
     forwardedProto: request.headers.get("x-forwarded-proto"),
     trust,

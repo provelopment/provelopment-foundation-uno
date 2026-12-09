@@ -116,27 +116,6 @@ export interface UnoRequestOrigin {
 }
 
 /**
- * The authority this request arrived on, for the documents that are scoped to one authority.
- *
- * `sitemap.xml` and `robots.txt` answer *per authority*, so which authority a request names decides which document it gets. Behind a proved
- * platform proxy the received authority is the forwarded host, and the raw `Host` is the proxy's own — reading the raw header there would ask an
- * installation for a binding the visitor never named, and answer `404` for every visitor. Without proved trust the forwarded header is never
- * consulted, so a caller who writes one changes nothing. A value that is not host-shaped is refused rather than passed on.
- */
-export function readUnoForwardedAuthority(input: {
-  readonly host: string | null;
-  readonly forwardedHost: string | null;
-  readonly trust: UnoForwardedTrust;
-}): string | null {
-  const own = typeof input.host === "string" ? input.host.trim() : "";
-  if (input.trust === "platform") {
-    const forwarded = firstForwardedEntry(input.forwardedHost);
-    if (isHostShaped(forwarded)) return forwarded;
-  }
-  return isHostShaped(own) ? own : null;
-}
-
-/**
  * Read one forwarded scheme, bounded to the two this endpoint can mean.
  */
 function forwardedScheme(header: string | null): "http" | "https" | null {
@@ -145,11 +124,15 @@ function forwardedScheme(header: string | null): "http" | "https" | null {
 }
 
 /**
- * The origin this request actually arrived on.
+ * The origin a request actually arrived on.
  *
- * With proved trust the platform's own forwarded host and scheme win, and the request's URL is only a fallback; without trust
- * the forwarded headers are not read at all, so a forged one has no effect because it is never consulted. The port is part of
- * `host`, so `https://uno.example` and `https://uno.example:8443` are different origins and are compared as such.
+ * With proved trust the platform's own forwarded host and scheme win, and the request's URL is only a fallback; without trust the forwarded
+ * headers are not read at all, so a forged one has no effect because it is never consulted. The port is part of `host`, so
+ * `https://uno.example` and `https://uno.example:8443` are different origins and are compared as such.
+ *
+ * A proved proxy always names a usable authority, but a forwarded value that is not one (a path, an over-long value, an unknown scheme) is **ignored
+ * rather than carried**, and the request's own origin is used. That fallback cannot manufacture a foreign authority — it is the authority the
+ * connection itself named — so no trust is gained by sending a malformed header, and no direct caller is refused for lacking one.
  */
 export function readUnoRequestOrigin(input: {
   readonly urlScheme: string;
