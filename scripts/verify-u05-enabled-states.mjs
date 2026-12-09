@@ -22,10 +22,12 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
-import { createServer } from "node:http";
+import { createServer, request as httpRequest } from "node:http";
 import { connect, createServer as createNetServer } from "node:net";
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+
+import { startAuthorityEdge } from "./support/authority-edge.mjs";
 
 const ROOT = process.cwd();
 const HOST = "127.0.0.1";
@@ -39,6 +41,89 @@ const PRESENTATION = resolve(ROOT, "deployment/site.config.json");
 /** The synthetic private policy the enabled runs use. Neither value is a real address and neither may reach a client. */
 const RECIPIENT = "inbox@uno-synthetic.test";
 const SENDER = "website@uno-synthetic.test";
+/** The site selection: the declaration that binds each Site to the origin it answers for. */
+const SELECTION = resolve(ROOT, "deployment/uno.config.json");
+/**
+ * The authority every Site in the committed declaration answers for.
+ *
+ * WHY THE GATE NEEDS IT. Under the approved version-2 topology the served origin is the one the declaration binds, and the serving
+ * boundary refuses a request whose authority no binding declares. This gate therefore has to arrive as a visitor to that name, on
+ * the transport the fixture edge would give it: readiness, HTTP and every browser navigation are addressed to it rather than to the
+ * loopback socket the process happens to listen on.
+ */
+const AUTHORITY = new URL(declaredServedOrigin()).host;
+/** The declared scheme, so the trusted edge this gate stands in for forwards exactly what the declaration binds. */
+const AUTHORITY_ORIGIN = declaredServedOrigin();
+/**
+ * One loopback port for the whole gate.
+ *
+ * The runs below start and stop one production server at a time, so a single port serves them all — and a single port is what lets
+ * **one** launched browser carry a resolver mapping for the declared authority for the whole gate. A fresh port per run would need a
+ * browser per run, which is a different gate.
+ */
+let GATE_PORT = 0;
+/**
+ * The origin the browser navigates: the declaration's own, reached through the confined TLS edge.
+ *
+ * Set once in `main`, before the browser is launched, because the launch carries the mapping that makes this name resolve to the
+ * edge's loopback listener.
+ */
+let EDGE_ORIGIN = "";
+
+/** Read the origin the committed declaration binds for its entry Site. */
+function declaredServedOrigin() {
+  const selection = JSON.parse(readFileSync(resolve(ROOT, SELECTION), "utf8"));
+  if (typeof selection?.base?.canonical === "string" && selection.base.canonical.length > 0) {
+    return new URL(selection.base.canonical).origin;
+  }
+  const entry = selection?.default ?? (Array.isArray(selection?.sites) ? selection.sites[0] : undefined);
+  const binding = Array.isArray(selection?.sites)
+    ? selection.sites.find((candidate) => candidate?.facetId === entry?.facetId && candidate?.siteId === entry?.siteId)
+    : undefined;
+  const origin = typeof binding?.origin === "string" ? binding.origin : "";
+  if (origin.length === 0) throw new Error("the declaration names no origin for its entry Site");
+  return new URL(origin).origin;
+}
+
+/**
+ * One loopback request that arrives as the declared authority.
+ *
+ * The gate declares the platform trust (`UNO_TRUST_FORWARDED_HEADERS`), standing in for the edge that overwrites the forwarded
+ * headers, so the authority and scheme are carried the way that edge carries them. Nothing here bypasses a product check: the
+ * product still decides publication, origin and trust from what it is given, and the untrusted and forged negatives below prove it
+ * still refuses what it should.
+ */
+function sendAsAuthority(url, { method = "GET", headers = {}, body } = {}) {
+  const target = new URL(url);
+  return new Promise((done, fail) => {
+    const call = httpRequest(
+      {
+        host: HOST,
+        port: target.port,
+        path: `${target.pathname}${target.search}`,
+        method,
+        headers: {
+          host: AUTHORITY,
+          "x-forwarded-host": AUTHORITY,
+          "x-forwarded-proto": new URL(AUTHORITY_ORIGIN).protocol.replace(":", ""),
+          ...headers,
+        },
+        timeout: REQUEST_TIMEOUT_MS,
+      },
+      (response) => {
+        const chunks = [];
+        response.on("data", (chunk) => chunks.push(chunk));
+        response.on("end", () =>
+          done({ status: response.statusCode ?? 0, text: Buffer.concat(chunks).toString("utf8") }),
+        );
+      },
+    );
+    call.on("timeout", () => call.destroy(new Error("timeout")));
+    call.on("error", fail);
+    if (body === undefined) call.end();
+    else call.end(body);
+  });
+}
 
 /** A tiny reporter, matching the shape the other gates print. */
 function createReport() {
@@ -115,14 +200,14 @@ function startReceiver(mode = "complete") {
 
 /** Start the production server with one environment, and wait until it answers the Home Page. */
 async function startServer(env) {
-  const port = await freePort();
+  const port = GATE_PORT === 0 ? await freePort() : GATE_PORT;
   const child = spawn(
     process.execPath,
     [resolve(ROOT, "node_modules/next/dist/bin/next"), "start", "-H", HOST, "-p", String(port)],
     {
       cwd: ROOT,
       stdio: ["ignore", "pipe", "pipe"],
-      env: { ...process.env, NODE_ENV: "production", ...env },
+      env: { ...process.env, NODE_ENV: "production", UNO_TRUST_FORWARDED_HEADERS: "1", ...env },
       windowsHide: true,
     },
   );
@@ -138,11 +223,15 @@ async function startServer(env) {
   for (;;) {
     if (Date.now() - started > READY_TIMEOUT_MS) throw new Error(`server did not start: ${output.slice(-2000)}`);
     try {
-      const response = await fetch(`${base}${PAGE_PATH}`, {
-        redirect: "manual",
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      });
-      if (response.status === 200) return { child, base, stop: () => child.kill() };
+      // Readiness is the request a visitor makes: on the declared authority, not on the socket the process listens on.
+      const response = await sendAsAuthority(`${base}${PAGE_PATH}`);
+      // Readiness means the server answers over HTTP at all — not that it approves this particular request. The runs below include
+      // configurations that refuse by design (an undeclared authority, a Page that is not published on this Site), and waiting for a
+      // 200 their configuration cannot produce is exactly how this gate used to hang. What each run is supposed to say is asserted
+      // afterwards, on the real response.
+      if (response.status >= 200 && response.status < 500) {
+        return { child, base, port, authority: AUTHORITY_ORIGIN, stop: () => child.kill() };
+      }
     } catch {
       // Not listening yet.
     }
@@ -210,6 +299,10 @@ async function post(base, payload, headers = {}) {
       "content-type": "application/json",
       // A distinct, well-formed address per scenario. Octets are never zero-padded: `198.51.100.007` is not an address
       // literal this boundary accepts, and a caller it cannot name is a caller it deliberately shares a bucket with.
+      // The trusted fixture edge: the submission arrives on the authority the declaration binds, over its scheme, from its own origin.
+      "x-forwarded-host": AUTHORITY,
+      "x-forwarded-proto": new URL(AUTHORITY_ORIGIN).protocol.replace(":", ""),
+      origin: AUTHORITY_ORIGIN,
       "x-forwarded-for": `198.51.${Math.floor(caller / 200)}.${(caller % 200) + 10}`,
       ...headers,
     },
@@ -294,8 +387,8 @@ async function runOffState(browser, report) {
   try {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const page = await context.newPage();
-    const record = watch(page, server.base);
-    await page.goto(`${server.base}${PAGE_PATH}`, { waitUntil: "domcontentloaded" });
+    const record = watch(page, EDGE_ORIGIN);
+    await page.goto(`${EDGE_ORIGIN}${PAGE_PATH}`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector(".uno-json-contact", { timeout: 15000 });
 
     report.check(
@@ -555,8 +648,8 @@ async function runEnabledState(browser, report, env) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   try {
     const page = await context.newPage();
-    const record = watch(page, server.base);
-    await page.goto(`${server.base}${PAGE_PATH}`, { waitUntil: "domcontentloaded" });
+    const record = watch(page, EDGE_ORIGIN);
+    await page.goto(`${EDGE_ORIGIN}${PAGE_PATH}`, { waitUntil: "domcontentloaded" });
 
     await checkEnabledStructure(page, report);
     await checkEnabledValidation(page, report);
@@ -591,8 +684,8 @@ async function runUnavailablePolicy(browser, report, env) {
   try {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const page = await context.newPage();
-    const record = watch(page, server.base);
-    await page.goto(`${server.base}${PAGE_PATH}`, { waitUntil: "domcontentloaded" });
+    const record = watch(page, EDGE_ORIGIN);
+    await page.goto(`${EDGE_ORIGIN}${PAGE_PATH}`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector(".uno-json-contact", { timeout: 15000 });
 
     report.check("U05_POLICY an unusable delivery policy renders no live form", (await page.$$(".uno-contact-form")).length === 0);
@@ -630,7 +723,7 @@ async function runForeignPlacement(browser, report, env) {
   try {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const page = await context.newPage();
-    await page.goto(`${server.base}${PAGE_PATH}`, { waitUntil: "domcontentloaded" });
+    await page.goto(`${EDGE_ORIGIN}${PAGE_PATH}`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector(".uno-json-contact", { timeout: 15000 });
     report.check("U05_PLACEMENT a form placed on another Page is not presented here", (await page.$$(".uno-contact-form")).length === 0);
     const refused = await post(server.base, {
@@ -768,8 +861,8 @@ async function runForeignSite(browser, report, env) {
   try {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const page = await context.newPage();
-    const record = watch(page, server.base);
-    await page.goto(`${server.base}${PAGE_PATH}`, { waitUntil: "domcontentloaded" });
+    const record = watch(page, EDGE_ORIGIN);
+    await page.goto(`${EDGE_ORIGIN}${PAGE_PATH}`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector(".uno-json-contact", { timeout: 15000 });
     report.check("U05_REVOKED a form enabled for another Site is not presented here", (await page.$$(".uno-contact-form")).length === 0);
     report.check("U05_REVOKED the visitor is asked for nothing", record.api.length === 0, record.api.join(", "));
@@ -806,7 +899,7 @@ async function runDeadlineAndCapacity(browser, report, env) {
   try {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const page = await context.newPage();
-    await page.goto(`${server.base}${PAGE_PATH}`, { waitUntil: "domcontentloaded" });
+    await page.goto(`${EDGE_ORIGIN}${PAGE_PATH}`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector(".uno-contact-form", { timeout: 15000 });
 
     const stalled = stalledRequest(new URL(server.base).port, {
@@ -879,7 +972,7 @@ async function runTransportOutcomes(browser, report) {
     try {
       const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
       const page = await context.newPage();
-      await page.goto(`${refusing.base}${PAGE_PATH}`, { waitUntil: "domcontentloaded" });
+      await page.goto(`${EDGE_ORIGIN}${PAGE_PATH}`, { waitUntil: "domcontentloaded" });
       const status = await submitThroughForm(page);
       report.check(
         "U05_TRANSPORT a refused delivery is reported to the visitor as a refusal",
@@ -968,7 +1061,7 @@ async function runTransportOutcomes(browser, report) {
     try {
       const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
       const page = await context.newPage();
-      await page.goto(`${silentServer.base}${PAGE_PATH}`, { waitUntil: "domcontentloaded" });
+      await page.goto(`${EDGE_ORIGIN}${PAGE_PATH}`, { waitUntil: "domcontentloaded" });
       const status = await submitThroughForm(page);
       report.check(
         "U05_TRANSPORT an unanswered delivery is reported as an unknown result, never as success",
@@ -1017,8 +1110,8 @@ async function runAnalytics(browser, report, env, receiver) {
   const baseline = (await stats(receiver.port)).analytics.length;
   try {
     const page = await context.newPage();
-    const record = watch(page, server.base);
-    await page.goto(`${server.base}${PAGE_PATH}`, { waitUntil: "domcontentloaded" });
+    const record = watch(page, EDGE_ORIGIN);
+    await page.goto(`${EDGE_ORIGIN}${PAGE_PATH}`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector(".uno-contact-form", { timeout: 15000 });
     const forwarded = await waitForAnalytics(receiver.port, baseline + 1);
 
@@ -1120,7 +1213,13 @@ function analyticsEnv(port) {
 function postAnalyticsEvent(base, path) {
   return fetch(`${base}/api/analytics`, {
     method: "POST",
-    headers: { "content-type": "application/json", origin: base },
+    headers: {
+      "content-type": "application/json",
+      // The trusted fixture edge: the collection arrives on the declared authority, over its scheme, from its own origin.
+      origin: AUTHORITY_ORIGIN,
+      "x-forwarded-host": AUTHORITY,
+      "x-forwarded-proto": new URL(AUTHORITY_ORIGIN).protocol.replace(":", ""),
+    },
     body: JSON.stringify({ event: "page-view", path }),
   });
 }
@@ -1278,7 +1377,7 @@ async function checkRestored(browser, report, digests) {
   try {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const page = await context.newPage();
-    await page.goto(`${server.base}${PAGE_PATH}`, { waitUntil: "domcontentloaded" });
+    await page.goto(`${EDGE_ORIGIN}${PAGE_PATH}`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector(".uno-json-contact", { timeout: 15000 });
     report.check("U05_RESTORE the restored configuration renders no live form", (await page.$$(".uno-contact-form")).length === 0);
     report.check(
@@ -1307,10 +1406,23 @@ async function main() {
   const digests = { content: digest(CONTENT), presentation: digest(PRESENTATION) };
   const presentationBefore = readFileSync(PRESENTATION);
   let browser;
+  let edge;
   try {
     installAnalyticsOptIn();
+    // One loopback port for every run, and one confined TLS edge presenting the declared authority to the browser.
+    GATE_PORT = await freePort();
+    edge = await startAuthorityEdge({ authority: AUTHORITY, resolveTarget: () => GATE_PORT });
+    EDGE_ORIGIN = edge.origin;
     const { chromium } = await import("playwright");
-    browser = await chromium.launch({ args: ["--no-sandbox"] });
+    browser = await chromium.launch({
+      args: [
+        "--no-sandbox",
+        // The declared authority resolves to this gate's own TLS listener; the certificate is the fixture's, so its errors are ignored
+        // for this browser process only. No OS trust store, DNS or global browser setting is touched.
+        `--host-resolver-rules=MAP ${AUTHORITY} ${HOST}:${edge.port}`,
+        "--ignore-certificate-errors",
+      ],
+    });
     await runOffState(browser, report);
     await runEnabledState(browser, report, enabledEnv());
     await runUnavailablePolicy(browser, report, enabledEnv({ UNO_CONTACT_RECIPIENT: "", UNO_CONTACT_SENDER: "" }));
@@ -1334,6 +1446,7 @@ async function main() {
   } finally {
     writeFileSync(PRESENTATION, presentationBefore);
     await browser?.close();
+    await edge?.close();
     receiver.server.close();
     interruptedPeer.server.close();
   }
@@ -1342,3 +1455,4 @@ async function main() {
 }
 
 await main();
+
