@@ -218,6 +218,10 @@ function germanManifest(manifest) {
         if (!site.locales.supportedLocales.includes("de-CH")) site.locales.supportedLocales.push("de-CH");
         for (const page of site.pages) {
           if (page.id !== "home" && page.id !== "about") continue;
+          // A Site that already publishes German keeps its own representation. Pushing a second one for the same locale makes the manifest
+          // declare the same Page twice in one language, which the reader refuses — and a refused manifest is why every fixture Page used to
+          // answer 404 instead of just the ones this phase installs.
+          if (page.representations.some((representation) => representation.locale === "de-CH")) continue;
           page.representations.push({
             locale: "de-CH",
             sources: [

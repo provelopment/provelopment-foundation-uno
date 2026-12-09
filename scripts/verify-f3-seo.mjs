@@ -17,6 +17,7 @@ import { registerHooks } from "node:module";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
+import { request as httpRequest } from "node:http";
 import { createServer } from "node:net";
 import { join, resolve } from "node:path";
 
@@ -41,7 +42,11 @@ function check(label, condition, detail = "") {
     return;
   }
   report.failed += 1;
-  report.lines.push(`  FAIL ${label}${detail === "" ? "" : ` — ${detail}`}`);
+  const line = `  FAIL ${label}${detail === "" ? "" : ` — ${detail}`}`;
+  report.lines.push(line);
+  // Streamed as it happens: this gate prints its report once, at the end, so a crash or a kill used to hide every failure it had already
+  // found — which is exactly how the missing authored card looked like a crash rather than an assertion.
+  process.stdout.write(`${line}\n`);
 }
 
 const digest = (path) => createHash("sha256").update(readFileSync(path)).digest("hex");
@@ -130,11 +135,42 @@ function pngSize(bytes) {
 
 
 /** Fetch one path as the canonical authority serves it. */
-async function getAsCanonical(base, path) {
-  return fetch(`${base}${path}`, {
-    headers: { host: CANONICAL_HOST },
-    redirect: "manual",
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+/**
+ * One request through the trusted fixture edge.
+ *
+ * `fetch` cannot set `Host` — the Fetch specification forbids it and the runtime drops it silently — so a fixture that only set that header
+ * was really asking the loopback socket who it was, and the boundary answered 404 for every Page. This sends the authority the declaration
+ * binds, exactly as the edge does: `Host` with the forwarded pair that names the scheme.
+ */
+function getAsCanonical(base, path, host = CANONICAL_HOST) {
+  const target = new URL(`${base}${path}`);
+  return new Promise((done, fail) => {
+    const call = httpRequest(
+      {
+        host: "127.0.0.1",
+        port: target.port,
+        path: `${target.pathname}${target.search}`,
+        method: "GET",
+        headers: { host, "x-forwarded-host": host, "x-forwarded-proto": "https" },
+        timeout: REQUEST_TIMEOUT_MS,
+      },
+      (response) => {
+        const chunks = [];
+        response.on("data", (chunk) => chunks.push(chunk));
+        response.on("end", () => {
+          const bytes = Buffer.concat(chunks);
+          done({
+            status: response.statusCode ?? 0,
+            headers: { get: (name) => response.headers[String(name).toLowerCase()] ?? null },
+            text: async () => bytes.toString("utf8"),
+            arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+          });
+        });
+      },
+    );
+    call.on("timeout", () => call.destroy(new Error("timeout")));
+    call.on("error", fail);
+    call.end();
   });
 }
 
@@ -309,10 +345,9 @@ async function main() {
     }
     // A card exists exactly when the Page it describes exists. Asserting a fixed status for an unusual authority would encode the
     // resolver's host policy here instead of reading it, so the two are compared.
-    const otherHost = { headers: { host: "unbound.example" }, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) };
     const [otherPage, otherCard] = await Promise.all([
-      fetch(`${server.base}/en-001`, otherHost),
-      fetch(`${server.base}/og/en-001`, otherHost),
+      getAsCanonical(server.base, "/en-001", "unbound.example"),
+      getAsCanonical(server.base, "/og/en-001", "unbound.example"),
     ]);
     check(
       "F3_REFUSAL an authority that serves no Page serves no card",
@@ -366,7 +401,12 @@ async function main() {
         meta(authoredHtml, "property", "og:image:height") === String(plateSize?.height),
         `${meta(authoredHtml, "property", "og:image:height")} vs ${plateSize?.height}`,
       );
-      const served = await getAsCanonical(server.base, authoredImage.replace("https://uno-starter.example", ""));
+      // A card that was not advertised is a finding, not a reason to throw: the two byte assertions below still report, and they report
+      // truthfully — nothing was served, so nothing matched.
+      const served =
+        authoredImage === null
+          ? { status: 0, arrayBuffer: async () => new ArrayBuffer(0) }
+          : await getAsCanonical(server.base, authoredImage.replace("https://uno-starter.example", ""));
       const servedBytes = Buffer.from(await served.arrayBuffer());
       check("F3_AUTHORED the asset serves from the media route", served.status === 200, String(served.status));
       check(

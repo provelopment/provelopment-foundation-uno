@@ -12,6 +12,8 @@
  * matches nothing. This module reads no request header itself: only the thin document edge does, and it passes the value
  * here as an argument.
  */
+import { createHash } from "node:crypto";
+
 import {
   readUnoDeclarationSnapshot,
   readUnoDeclarationValue,
@@ -1090,6 +1092,62 @@ export type UnoServingDiscoveryOutcome =
  * Shared by the discovery planner and the navigation planner so both derive from **one** eligibility path: the same confined
  * read, the same committed authority, the same accepted decision, and the same identity check against the candidate.
  */
+/**
+ * One planned Page per source content, not per request.
+ *
+ * Discovery reads and validates every candidate Page of the authority — nine Sites, 149 Pages, ≈1.8 s — and a Page render reads its own
+ * navigation and metadata from that plan, so the cost was paid on every view. The work is a pure function of the declaration snapshot,
+ * the request authority, the Page's address **and the bytes of its source**.
+ *
+ * The bytes are therefore read on **every** request, and only the *digest* of what was read is the cache key. A source that is edited,
+ * removed, malformed, restored, or republished as the other kind changes its digest or stops parsing, so the answer changes with it — no
+ * assumption that a source is immutable, and no manifest change required. A source that cannot be read is never cached, so a file that
+ * appears is picked up on the next request; a refusal *is* cached, together with the exact content that produced it, because identical
+ * bytes must refuse identically. Entries live for one declaration snapshot: `readAuthority()` returns a new authority object whenever the
+ * snapshot changes, and the weak key makes the old entries collectable with it.
+ */
+const sourcePlanMemo = new WeakMap<ServingAuthority, Map<string, UnoPublishedPageAccepted>>();
+const SOURCE_PLAN_ENTRIES_MAX = 4_096;
+
+async function planCandidateSource(input: {
+  readonly authority: QualifiedAuthority;
+  readonly site: { readonly facetId: string; readonly siteId: string };
+  readonly host: string;
+  readonly pathname: string;
+}): Promise<UnoPublishedPageAccepted | null> {
+  const { authority, site, host, pathname } = input;
+  const loaded = await loadUnoCandidateSource({
+    repoRoot: authority.root,
+    host,
+    pathname,
+    manifest: authority.manifest,
+    selection: authority.selection,
+  });
+  if (!loaded.accepted) return null;
+
+  const digest = createHash("sha256").update(`${loaded.kind}\u0000${loaded.text}`).digest("hex");
+  const key = `${host}\u0000${site.facetId}/${site.siteId}\u0000${pathname}\u0000${digest}`;
+  const byKey = sourcePlanMemo.get(authority) ?? new Map<string, UnoPublishedPageAccepted>();
+  const memoised = byKey.get(key);
+  if (memoised !== undefined) return memoised;
+
+  const planned = planUnoPublishedPage({
+    manifest: authority.manifest,
+    selection: authority.selection,
+    site: { facetId: site.facetId, siteId: site.siteId },
+    host,
+    pathname,
+    loadedSource: { accepted: true, candidate: loaded.candidate, kind: loaded.kind, text: loaded.text },
+  });
+  if (!planned.accepted) return null;
+
+  // Bounded: a long-lived process that watches many edits must not accumulate every version it has ever seen.
+  if (byKey.size >= SOURCE_PLAN_ENTRIES_MAX) byKey.clear();
+  byKey.set(key, planned);
+  sourcePlanMemo.set(authority, byKey);
+  return planned;
+}
+
 async function collectSiteDecisions(
   authority: QualifiedAuthority,
   binding: UnoSiteAddressBinding,
@@ -1099,23 +1157,13 @@ async function collectSiteDecisions(
   const decisions: UnoPublishedPageAccepted[] = [];
   for (const candidate of candidates) {
     const pathname = requestPathOf(binding, candidate.pathname);
-    const loaded = await loadUnoCandidateSource({
-      repoRoot: authority.root,
-      host,
-      pathname,
-      manifest: authority.manifest,
-      selection: authority.selection,
-    });
-    if (!loaded.accepted) continue;
-    const planned = planUnoPublishedPage({
-      manifest: authority.manifest,
-      selection: authority.selection,
+    const planned = await planCandidateSource({
+      authority,
       site: { facetId: binding.facetId, siteId: binding.siteId },
       host,
       pathname,
-      loadedSource: { accepted: true, candidate: loaded.candidate, kind: loaded.kind, text: loaded.text },
     });
-    if (!planned.accepted) continue;
+    if (planned === null) continue;
     if (!sameQualifiedPage(planned, candidate)) continue;
     if (planned.document.kind === "json" && planned.document.pageDocument === undefined) continue;
     decisions.push(planned);
@@ -1159,35 +1207,7 @@ async function planOneSiteDiscovery(
  * Legacy: the one selected Site, exactly as before. Version 2: only the Sites bound to the request authority contribute,
  * each planned from its own candidates and locales before the authority-scoped public URLs are combined.
  */
-/**
- * One discovery plan per declaration snapshot and authority.
- *
- * A discovery plan is a pure function of the committed declaration and the Page sources inside it, yet it was rebuilt on **every**
- * request: nine Sites, each candidate Page read and validated, ≈1.8 s. A Page render reads its own navigation and metadata from that
- * plan, so the cost was paid again on every view.
- *
- * The key is the authority object, which `readAuthority()` replaces whenever the declaration snapshot changes — so a regenerated
- * declaration invalidates this cache exactly as it invalidates the validated authority itself. Nothing about validation, confinement
- * or publication changes: the reused plan is the plan the same code computed for the same snapshot, and a new snapshot computes a new
- * one.
- */
-const discoveryMemo = new WeakMap<ServingAuthority, Map<string, UnoServingDiscoveryOutcome>>();
-
 export async function planUnoServingDiscovery(hostInput?: unknown): Promise<UnoServingDiscoveryOutcome> {
-  const host = readHost(hostInput);
-  if (host === null) return planUnoServingDiscoveryUncached(hostInput);
-  const authority = readAuthority();
-  if (authority.mode === "refused") return planUnoServingDiscoveryUncached(hostInput);
-  const byHost = discoveryMemo.get(authority) ?? new Map<string, UnoServingDiscoveryOutcome>();
-  const memoised = byHost.get(host);
-  if (memoised !== undefined) return memoised;
-  const outcome = await planUnoServingDiscoveryUncached(hostInput);
-  byHost.set(host, outcome);
-  discoveryMemo.set(authority, byHost);
-  return outcome;
-}
-
-async function planUnoServingDiscoveryUncached(hostInput?: unknown): Promise<UnoServingDiscoveryOutcome> {
   const host = readHost(hostInput);
   if (host === null) return { status: "unavailable", reason: "serving:input-invalid" };
 
