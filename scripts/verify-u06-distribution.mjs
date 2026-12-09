@@ -215,9 +215,12 @@ async function checkInstalledAdopterGeometry(report, served, target, activeGener
   const record = installedRecord(target);
   const identity = Object.fromEntries(IDENTITY_FIELDS.map((field) => [field, String(record[field] ?? "")]));
   const path = "/en-001/about";
-  // The declared host, on the port the launcher's process owns: the browser resolves the authority to that socket and the request arrives as the
-  // installation's own visitor rather than as an anonymous loopback probe.
-  const base = `http://${served.base.host}:${served.port}`;
+  // THE ADDRESS IS THE AUTHORITY, NOT THE SOCKET. The installation compares the request's `Host` **exactly** against the origins its declaration
+  // binds, and a port is part of an authority — so `uno-starter.example:4173` is not `uno-starter.example`. Navigating to `http://host:port` sent the
+  // port in the `Host` header and the installation answered with its refusal document, which is why every reading below described a refusal: no
+  // `.uno-frame`, no canonical, no `h1`, `0/0` geometry and no rendered preference form. `authorityArgs` already maps the declared host onto the
+  // loopback port, so the navigation names the authority alone and the port never enters the header.
+  const base = `http://${served.base.host}`;
   const address = `${base}${path}`;
 
   note("R6 the active record is the generation this scenario names", resolve(String(record.active ?? "")) === resolve(activeGeneration), String(record.active));
