@@ -41,8 +41,15 @@ function createReport() {
     failures,
     skips,
     check(name, condition, detail) {
-      if (condition) passes.push(name);
-      else failures.push(detail === undefined ? name : `${name} — ${detail}`);
+      if (condition) {
+        passes.push(name);
+      } else {
+        const line = detail === undefined ? name : `${name} — ${detail}`;
+        failures.push(line);
+        // Streamed the moment it happens. The gate prints its report once, at the end, so a run that is killed or wedged used to leave
+        // no evidence at all; a failure is the one line worth having immediately, because it is what a later reader needs to see.
+        process.stdout.write(`FAIL  ${line}\n`);
+      }
     },
     // `IC4.5`: a fixture a platform will not let us create is a limitation, not a pass. It is counted and printed separately so the
     // summary cannot be read as "everything was exercised here".
@@ -2070,6 +2077,8 @@ function installFresh(releaseScript, releaseDir, target, sandbox) {
 
 
 export async function main() {
+  // Streamed progress: this gate reports once, at the end, so a marker per phase is what makes a long run observable at all.
+  process.stdout.write("verify-u06-distribution: start\n");
   const report = createReport();
   const sandbox = join(tmpdir(), `uno-u06-${Date.now()}`);
   const artifactRoot = join(sandbox, "artifact");
@@ -2078,6 +2087,7 @@ export async function main() {
   // --- 1. Package, transfer, and verify ------------------------------------------------------------------------------------
   const packaged = packageRelease({ outputRoot: artifactRoot, requireClean: true });
   assertReleaseContents(report, packaged.releaseDir);
+  process.stdout.write("verify-u06-distribution: packaged\n");
 
   // `IC6.13`: the candidate identity is a function of the commit, not of the checkout that produced it. One shipped file is rewritten in this host's
   // working tree — the line-ending drift a Windows checkout really has, which `git status` does not show because normalisation hides it — packaged
