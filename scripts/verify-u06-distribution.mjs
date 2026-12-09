@@ -1096,12 +1096,16 @@ async function assertInstallation(report, target, label, expectedDigest) {
     // release's own declared locales, so neither assertion assumes the neutral starter's single Site. The single-Site assumption is exactly what
     // made these two fail in every generation: `lang` was required to be `en-001` everywhere, and the root Site's navigation was required to link
     // every other Site's Pages.
-    const declaredLocales = new Set(declaredPages(release).flatMap((page) => page.locales));
+    const declaredLocales = new Set(declaredPages(release).flatMap((page) => page.locales).map((locale) => String(locale).toLowerCase()));
     const segmentsOf = (loc) => path(loc).split("/").filter((segment) => segment !== "");
-    const addressLocale = (loc) => segmentsOf(loc).find((segment) => declaredLocales.has(segment)) ?? null;
+    // Case matters here: a locale is authored `en-GB` and *addressed* `en-gb`, so the segment is matched without case and the `lang` attribute is
+    // then compared without case too. Matching exactly is what made every prefixed Site look like the root Site — its locale segment went
+    // unrecognised, so its Pages were counted into the root Site's navigation and required the root Site's locale.
+    const addressLocale = (loc) => segmentsOf(loc).find((segment) => declaredLocales.has(segment.toLowerCase())) ?? null;
+    const declaresLocale = (body, locale) => new RegExp(`<html[^>]*lang="${locale.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}"`, "iu").test(body);
     const addressSite = (loc) => {
       const segments = segmentsOf(loc);
-      const at = segments.findIndex((segment) => declaredLocales.has(segment));
+      const at = segments.findIndex((segment) => declaredLocales.has(segment.toLowerCase()));
       return at <= 0 ? "" : `/${segments.slice(0, at).join("/")}`;
     };
 
@@ -1135,8 +1139,8 @@ async function assertInstallation(report, target, label, expectedDigest) {
     );
     report.check(
       `${label} every Page declares the authored full locale`,
-      served.every((page) => addressLocale(page.loc) !== null && page.body.includes(`<html lang="${addressLocale(page.loc)}"`)),
-      JSON.stringify(served.filter((page) => addressLocale(page.loc) === null || !page.body.includes(`<html lang="${addressLocale(page.loc)}"`)).map((page) => [path(page.loc), addressLocale(page.loc)])),
+      served.every((page) => addressLocale(page.loc) !== null && declaresLocale(page.body, addressLocale(page.loc))),
+      JSON.stringify(served.filter((page) => addressLocale(page.loc) === null || !declaresLocale(page.body, addressLocale(page.loc))).map((page) => [path(page.loc), addressLocale(page.loc)])),
     );
 
     const home = served.find((page) => page.body.includes("Foundation Uno"));
