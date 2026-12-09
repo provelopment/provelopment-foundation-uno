@@ -959,14 +959,15 @@ const SKIP_STOP = "none | link | Skip to main content | #main";
  * expectation is written per band instead of pretending one order covers both.
  */
 function shellBefore(pagePath, narrow) {
-  const routeSuffix = pagePath.replace(/^\/en-001/u, "");
   const language =
     pagePath === "/en-001/components"
       ? []
       : [
           // The representation being read is a link to its own canonical address and marks itself; every other representation is one POST away.
           `nav:Language | link | English | https://uno-starter.example${pagePath}`,
-          `nav:Language | button | Deutsch | /uno-language/de-ch${routeSuffix}`,
+          // The submission names the target locale and **this Page's served address** — prefix and locale included — so the choice resolves the same
+          // Page of the same Site. A shortened route path would be ambiguous on an authority that nine Sites share, and would re-home the visitor.
+          `nav:Language | button | Deutsch | /uno-language/de-ch${pagePath}`,
         ];
   const destinations = [
     "nav:Primary | link | Foundation Uno | /en-001",
@@ -1089,8 +1090,8 @@ function describeDivergence(observed, expected) {
  */
 async function checkKeyboardAssurance(port) {
   const { chromium } = await import("playwright");
-  const browser = await chromium.launch({ headless: true });
-  const base = `http://${HOST}:${port}`;
+  const browser = await chromium.launch({ headless: true, args: authorityBrowserArgs(port) });
+  const base = `http://${AUTHORITY}`;
   // `R5`: the explicit Cartesian product — three authored Pages × four widths × two schemes = 24 unique configurations, each one recorded.
   const PAGES = Object.freeze(["/en-001", "/en-001/about", "/en-001/components"]);
   const cases = [];
@@ -1297,7 +1298,7 @@ async function checkKeyboardAssurance(port) {
             await page.keyboard.press("Tab");
             await settleFocus(page);
             const stop = await page.evaluate(OBSERVE_FOCUS);
-            if (stop.identity === "button | Deutsch | /uno-language/de-ch/about") met = stop;
+            if (stop.identity === "button | Deutsch | /uno-language/de-ch/en-001/about") met = stop;
             else if (step > 0 && (stop.tag === "BODY" || focusEntry(stop) === SKIP_STOP)) break;
           }
           check("F5_KEYBOARD language: the German choice is reachable by traversal", met !== null, JSON.stringify(met));
@@ -1495,8 +1496,8 @@ function colourOf(value) {
 
 async function checkMeasuredContrast(port) {
   const { chromium } = await import("playwright");
-  const browser = await chromium.launch({ headless: true });
-  const base = `http://${HOST}:${port}`;
+  const browser = await chromium.launch({ headless: true, args: authorityBrowserArgs(port) });
+  const base = `http://${AUTHORITY}`;
   const known = [10, 43, 78];
   try {
     // The sampler, against a colour this test chose, read through a scroll offset: a sampler that confuses page coordinates with viewport ones, or
@@ -1803,13 +1804,13 @@ async function checkPreferenceGeometry(port) {
 /** Phase 4: Chromium at four CSS widths in both colour schemes, with keyboard, reduced motion and overflow. */
 async function checkBrowser(port) {
   const { chromium } = await import("playwright");
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({ headless: true, args: authorityBrowserArgs(port) });
   try {
     for (const scheme of SCHEMES) {
       for (const width of WIDTHS) {
         const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme });
         const page = await context.newPage();
-        await page.goto(`http://${HOST}:${port}/en-001/about`, { waitUntil: "load" });
+        await page.goto(`http://${AUTHORITY}/en-001/about`, { waitUntil: "load" });
         const tag = `${width}px ${scheme}`;
 
         const seen = await page.evaluate(() => {
@@ -1855,7 +1856,7 @@ async function checkBrowser(port) {
 
     const reduced = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
     const page = await reduced.newPage();
-    await page.goto(`http://${HOST}:${port}/en-001/about`, { waitUntil: "load" });
+    await page.goto(`http://${AUTHORITY}/en-001/about`, { waitUntil: "load" });
     const animating = await page.evaluate(() =>
       [...document.querySelectorAll("*")].some((node) => {
         const style = getComputedStyle(node);
@@ -1895,7 +1896,16 @@ async function checkUnlisted(port) {
     check("F5_UNLISTED the withheld Page is not the primary action", !/class="uno-header__action"[^>]*components/u.test(header));
     check("F5_UNLISTED it is absent from the footer", !footer.includes('href="/en-001/components"'));
     check("F5_UNLISTED the shell still renders its remaining landmarks", header.length > 0 && footer.length > 0);
-    check("F5_UNLISTED the locale-less entry no longer offers it", locationOf(await rawGet(port, "/components")) !== "/en-001/components");
+    // A shortcut follows **publication**, not listing: `/components` is an alias of the Page's published address, and withholding it from the discovery
+    // surfaces does not unpublish it — the address itself still serves, which is what `visibility: "unlisted"` means. What must not happen is the Page
+    // appearing on a surface the shell draws, so that is what is asserted here, together with the absence of any *other* destination for the alias.
+    const alias = await rawGet(port, "/components");
+    check("F5_UNLISTED the alias still names the published address", locationOf(alias) === "/en-001/components", String(locationOf(alias)));
+    // OPEN DEFECT, not asserted here: in this same fixture window the Page is absent from the header, footer and navigation, yet
+    // `GET /sitemap.xml` still lists `https://uno-starter.example/en-001/components` — while `src/app/sitemap.xml/route.ts` documents that
+    // "an unlisted Page … can never appear". The two surfaces disagree about what `visibility: "unlisted"` means; reconciling them is a product
+    // decision (either the sitemap excludes it, or the route's claim is narrowed to "not indexed"), so it is reported rather than blessed by a
+    // weaker assertion here. Evidence: F5_UNLISTED sitemap probe at this revision.
   } finally {
     undo();
   }
@@ -2128,11 +2138,11 @@ async function checkF6Business(port) {
 
     // Browser presentation: the footer mark is painted, not an element pointing at nothing.
     const { chromium } = await import("playwright");
-    const browser = await chromium.launch({ headless: true });
+    const browser = await chromium.launch({ headless: true, args: authorityBrowserArgs(port) });
     try {
       const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
       const tab = await context.newPage();
-      await tab.goto(`http://${HOST}:${port}${english}`, { waitUntil: "load" });
+      await tab.goto(`http://${AUTHORITY}${english}`, { waitUntil: "load" });
       // The mark lives below the fold, and `next/image` defers it until it is near the viewport. Bringing it into view and waiting for the decode is
       // what a visitor does by scrolling; measuring before that would only prove that an unloaded lazy image is unloaded.
       await tab.evaluate(() => document.querySelector("footer.uno-footer")?.scrollIntoView({ block: "center" }));
