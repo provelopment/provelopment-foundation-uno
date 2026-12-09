@@ -16,9 +16,11 @@ import { registerHooks } from "node:module";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { request as httpRequest } from "node:http";
 import { createServer } from "node:net";
 import { join, resolve } from "node:path";
 
+import { startAuthorityEdge } from "./support/authority-edge.mjs";
 import { resolve as resolveTypeScript } from "./uno-typescript-resolve.mjs";
 
 registerHooks({ resolve: resolveTypeScript });
@@ -29,6 +31,53 @@ const PAGE_PATH = "/en-001";
 const ACTIONS = join(ROOT, "deployment", "actions.config.json");
 const READY_TIMEOUT_MS = 90_000;
 const REQUEST_TIMEOUT_MS = 30_000;
+
+/**
+ * The authority the committed declaration binds, and the origin it names.
+ *
+ * The gate must arrive the way a visitor does. Under the approved version-2 topology the serving boundary resolves a Site from the
+ * authority a request arrived on, so a request addressed to the loopback socket is not this product's traffic and is refused before it
+ * renders anything — which is why this gate used to report "server did not start" for a server that had started perfectly well.
+ */
+const AUTHORITY = new URL(
+  JSON.parse(readFileSync(join(ROOT, "deployment", "uno.config.json"), "utf8")).sites[0].origin,
+).host;
+
+/**
+ * The same authority-aware request in the shape the call sites already use: a `Response`-like object, so a gate written against `fetch`
+ * keeps reading `.status` and `.text()` instead of being rewritten around a different contract.
+ */
+async function asFetch(url) {
+  const response = await asAuthority(url);
+  return { status: response.status, text: async () => response.text };
+}
+
+/** One loopback request that arrives as the declared authority. */
+function asAuthority(url) {
+  const target = new URL(url);
+  return new Promise((done, fail) => {
+    const call = httpRequest(
+      {
+        host: HOST,
+        port: target.port,
+        path: `${target.pathname}${target.search}`,
+        method: "GET",
+        headers: { host: AUTHORITY, "x-forwarded-host": AUTHORITY, "x-forwarded-proto": "https" },
+        timeout: REQUEST_TIMEOUT_MS,
+      },
+      (response) => {
+        const chunks = [];
+        response.on("data", (chunk) => chunks.push(chunk));
+        response.on("end", () =>
+          done({ status: response.statusCode ?? 0, text: Buffer.concat(chunks).toString("utf8") }),
+        );
+      },
+    );
+    call.on("timeout", () => call.destroy(new Error("timeout")));
+    call.on("error", fail);
+    call.end();
+  });
+}
 
 const report = { passed: 0, failed: 0, lines: [] };
 function check(label, condition, detail = "") {
@@ -61,7 +110,7 @@ async function startServer(port) {
   const child = spawn(process.execPath, [join(ROOT, "node_modules/next/dist/bin/next"), "start", "-H", HOST, "-p", String(port)], {
     cwd: ROOT,
     stdio: ["ignore", "pipe", "pipe"],
-    env: { ...process.env, NODE_ENV: "production" },
+    env: { ...process.env, NODE_ENV: "production", UNO_TRUST_FORWARDED_HEADERS: "1" },
     windowsHide: true,
   });
   let output = "";
@@ -71,11 +120,11 @@ async function startServer(port) {
   for (;;) {
     if (Date.now() - started > READY_TIMEOUT_MS) throw new Error(`server did not start: ${output.slice(-2000)}`);
     try {
-      const response = await fetch(`http://${HOST}:${port}${PAGE_PATH}`, {
+      const response = await asFetch(`http://${HOST}:${port}${PAGE_PATH}`, {
         redirect: "manual",
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
-      if (response.status === 200) {
+      if (response.status >= 200 && response.status < 500) {
         await response.text();
         return { base: `http://${HOST}:${port}`, stop: () => child.kill() };
       }
@@ -176,7 +225,7 @@ async function checkKeyboard(page, expectLinks) {
  * Page did not authorise appears anywhere in the document.
  */
 async function checkActions(base, label, expected) {
-  const response = await fetch(`${base}${PAGE_PATH}`, { redirect: "manual", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+  const response = await asFetch(`${base}${PAGE_PATH}`, { redirect: "manual", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
   const html = await response.text();
   const anchors = actionAnchors(html);
   const has = (name) => anchors.some((anchor) => anchor.label === name);
@@ -211,10 +260,12 @@ async function main() {
   }
   const port = await freePort();
   const server = await startServer(port);
+  // The browser reaches the product the way a visitor does: the declared authority, over TLS, at this fixture edge.
+  const edge = await startAuthorityEdge({ authority: AUTHORITY, resolveTarget: () => port });
   let browser = null;
   try {
     // 1. The committed configuration: a coordinate destination and an operator's booking destination, on the real Page.
-    const response = await fetch(`${server.base}${PAGE_PATH}`, {
+    const response = await asFetch(`${server.base}${PAGE_PATH}`, {
       redirect: "manual",
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
@@ -244,7 +295,7 @@ async function main() {
 
     // 2. The address destination, in its international representation, through the same real Page.
     await withActionsConfig(variantWith({ places: [{ ...studio, geo: undefined }] }), async () => {
-      const addressHtml = await (await fetch(`${server.base}${PAGE_PATH}`)).text();
+      const addressHtml = await (await asFetch(`${server.base}${PAGE_PATH}`)).text();
       const addressAction = actionAnchors(addressHtml).find((anchor) => anchor.label === "Get directions");
       check(
         "F1_ADDRESS a place without a coordinate renders an encoded address search",
@@ -278,12 +329,13 @@ async function main() {
 
     // 4. Keyboard operation, on the committed configuration, through a real browser.
     const { chromium } = await import("playwright");
-    browser = await chromium.launch({ headless: true });
+    browser = await chromium.launch({ headless: true, args: [`--host-resolver-rules=MAP ${AUTHORITY} ${HOST}:${edge.port}`, "--ignore-certificate-errors"] });
     const page = await browser.newPage();
-    await page.goto(`${server.base}${PAGE_PATH}`, { waitUntil: "load" });
+    await page.goto(`https://${AUTHORITY}${PAGE_PATH}`, { waitUntil: "load" });
     await checkKeyboard(page, 2);
   } finally {
     if (browser !== null) await browser.close().catch(() => undefined);
+    await edge.close().catch(() => undefined);
     server.stop();
   }
 

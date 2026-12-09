@@ -19,9 +19,11 @@ import { registerHooks } from "node:module";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { request as httpRequest } from "node:http";
 import { createServer } from "node:net";
 import { join, resolve } from "node:path";
 
+import { startAuthorityEdge } from "./support/authority-edge.mjs";
 import { resolve as resolveTypeScript } from "./uno-typescript-resolve.mjs";
 
 registerHooks({ resolve: resolveTypeScript });
@@ -32,6 +34,67 @@ const PAGE_PATH = "/en-001";
 const CONTENT = join(ROOT, "deployment", "efs", "content", "home.en-001.json");
 const CAPSULE = join(ROOT, "deployment", "efs", "capsule", "e_7a3knkx60eacyhca7a0cr1k6e1", "foundation", "main");
 const READY_TIMEOUT_MS = 90_000;
+/**
+ * The authority the committed declaration binds.
+ *
+ * Every request in this gate — readiness, markup and the browser — must arrive on it: the version-2 serving boundary resolves the
+ * Site from the authority a request arrived on, so a request addressed to the loopback socket renders nothing at all.
+ */
+const AUTHORITY = new URL(
+  JSON.parse(readFileSync(resolve(ROOT, "deployment", "uno.config.json"), "utf8")).sites[0].origin,
+).host;
+const SERVED_ORIGIN = `https://${AUTHORITY}`;
+/** The port the running server listens on, so the fixture edge always forwards to whichever run is current. */
+let CURRENT_PORT = 0;
+/** The confined TLS edge, started once and reused, so the browser always meets the declared origin. */
+let EDGE = null;
+
+/** The declared origin, with the edge running so `--host-resolver-rules` can point that name at it. */
+async function servedOrigin() {
+  if (EDGE === null) {
+    EDGE = await startAuthorityEdge({ authority: AUTHORITY, resolveTarget: () => CURRENT_PORT });
+  }
+  return SERVED_ORIGIN;
+}
+
+/** One loopback request that arrives as the declared authority. */
+function asServe(value) {
+  // A path can arrive three ways: built from the loopback base, lifted from rendered markup where it is already absolute, or already
+  // absolute with that base prefixed to it. All three reduce to a path, which is then requested on the server this gate started.
+  const raw = String(value);
+  const nested = raw.lastIndexOf("http");
+  const reduced = nested > 0 ? raw.slice(nested) : raw;
+  const target = /^https?:\/\//u.test(reduced)
+    ? new URL(reduced)
+    : new URL(reduced.startsWith("/") ? reduced : `/${reduced}`, `http://${HOST}:${CURRENT_PORT}`);
+  return new Promise((done, fail) => {
+    const call = httpRequest(
+      {
+        host: HOST,
+        port: CURRENT_PORT,
+        path: `${target.pathname}${target.search}`,
+        method: "GET",
+        headers: { host: AUTHORITY, "x-forwarded-host": AUTHORITY, "x-forwarded-proto": "https" },
+        timeout: REQUEST_TIMEOUT_MS,
+      },
+      (response) => {
+        const chunks = [];
+        response.on("data", (chunk) => chunks.push(chunk));
+        response.on("end", () => {
+          const bytes = Buffer.concat(chunks);
+          done({
+            status: response.statusCode ?? 0,
+            text: async () => bytes.toString("utf8"),
+            arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+          });
+        });
+      },
+    );
+    call.on("timeout", () => call.destroy(new Error("timeout")));
+    call.on("error", fail);
+    call.end();
+  });
+}
 const REQUEST_TIMEOUT_MS = 30_000;
 
 const report = { passed: 0, failed: 0, lines: [] };
@@ -60,10 +123,11 @@ function freePort() {
 }
 
 async function startServer(port) {
+  CURRENT_PORT = port;
   const child = spawn(process.execPath, [join(ROOT, "node_modules/next/dist/bin/next"), "start", "-H", HOST, "-p", String(port)], {
     cwd: ROOT,
     stdio: ["ignore", "pipe", "pipe"],
-    env: { ...process.env, NODE_ENV: "production" },
+    env: { ...process.env, NODE_ENV: "production", UNO_TRUST_FORWARDED_HEADERS: "1" },
     windowsHide: true,
   });
   let output = "";
@@ -253,12 +317,13 @@ async function main() {
   }
   const port = await freePort();
   const server = await startServer(port);
+  await servedOrigin();
   const { chromium } = await import("playwright");
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({ headless: true, args: [`--host-resolver-rules=MAP ${AUTHORITY} ${HOST}:${EDGE.port}`, "--ignore-certificate-errors"] });
   try {
     // ---- 1. The consent-gated external embed: four providers, nothing contacted before the decision.
     await withFixture(documentWith(EXTERNAL_SECTIONS), async () => {
-      const response = await fetch(`${server.base}${PAGE_PATH}`, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+      const response = await asServe(`${server.base}${PAGE_PATH}`, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
       const html = await response.text();
       check("F2_EXTERNAL the fixture Page serves", response.status === 200, String(response.status));
       checkInertDocument(html, "four providers");
@@ -281,12 +346,12 @@ async function main() {
       // Every off-loopback request is recorded and aborted: the gate reports what the browser would have asked for, and uses no network.
       await page.route("**/*", async (route) => {
         const url = route.request().url();
-        if (url.startsWith(server.base)) return route.continue();
+        if (url.startsWith(SERVED_ORIGIN)) return route.continue();
         attempted.push(url);
         return route.abort();
       });
 
-      await page.goto(`${server.base}${PAGE_PATH}`, { waitUntil: "load" });
+      await page.goto(`${SERVED_ORIGIN}${PAGE_PATH}`, { waitUntil: "load" });
       check("F2_CONSENT loading the Page contacted no provider", attempted.length === 0, attempted.join(", "));
       const framesBefore = await page.$$eval("iframe", (nodes) => nodes.length);
       check("F2_CONSENT loading the Page created no frame", framesBefore === 0, String(framesBefore));
@@ -365,7 +430,7 @@ async function main() {
         { id: "video-bad", module: "media.video", props: { source: "external", provider: "dailymotion", videoId: "x1", title: "Bad" } },
       ]),
       async () => {
-        const refused = await fetch(`${server.base}${PAGE_PATH}`, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+        const refused = await asServe(`${server.base}${PAGE_PATH}`, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
         const body = refused.status === 200 ? await refused.text() : "";
         check("F2_REFUSAL an unknown provider does not publish its embed", !body.includes("dailymotion"), String(refused.status));
         check("F2_REFUSAL the refused Page frames nothing", !/<iframe/iu.test(body));
@@ -380,7 +445,7 @@ async function main() {
 
     // ---- 3. Native media: the owned player with its own poster and captions, an image, a list gallery and a carousel.
     await withFixture(documentWith(NATIVE_SECTIONS), async () => {
-      const response = await fetch(`${server.base}${PAGE_PATH}`, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+      const response = await asServe(`${server.base}${PAGE_PATH}`, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
       const html = await response.text();
       check("F2_NATIVE the fixture Page serves", response.status === 200, String(response.status));
       check("F2_NATIVE the native player is present", html.includes("uno-json-video-player"));
@@ -415,7 +480,7 @@ async function main() {
 
       // Every media locator the Page publishes must serve the owned bytes it names.
       if (poster !== undefined) {
-        const asset = await fetch(`${server.base}${poster}`, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+        const asset = await asServe(`${server.base}${poster}`, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
         const bytes = Buffer.from(await asset.arrayBuffer());
         check("F2_ASSET the poster is served", asset.status === 200, String(asset.status));
         check(
@@ -425,7 +490,7 @@ async function main() {
         );
       }
       if (trackSrc !== undefined) {
-        const asset = await fetch(`${server.base}${trackSrc}`, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+        const asset = await asServe(`${server.base}${trackSrc}`, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
         const text = await asset.text();
         check("F2_ASSET the caption track is served", asset.status === 200, String(asset.status));
         check("F2_ASSET the caption track is real WebVTT", text.startsWith("WEBVTT"), text.slice(0, 12));
@@ -433,14 +498,14 @@ async function main() {
 
       // An occurrence the Page never declared is refused by the media route before a byte is read.
       for (const locator of ["/uno-media/en-001/99", "/uno-media/en-001/about/1"]) {
-        const stray = await fetch(`${server.base}${locator}`, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+        const stray = await asServe(`${server.base}${locator}`, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
         check(`F2_ASSET ${locator} is refused`, stray.status === 404, String(stray.status));
       }
 
       // Keyboard operation of the carousel: the announced position moves when the next control is activated from the keyboard.
       const context = await browser.newContext();
       const page = await context.newPage();
-      await page.goto(`${server.base}${PAGE_PATH}`, { waitUntil: "load" });
+      await page.goto(`${SERVED_ORIGIN}${PAGE_PATH}`, { waitUntil: "load" });
       const before = await page.textContent(".uno-json-carousel-status");
       await page.evaluate(() => {
         document.querySelectorAll(".uno-json-carousel-button")[1]?.focus();
@@ -469,3 +534,4 @@ async function main() {
 }
 
 process.exitCode = await main();
+await EDGE?.close();
