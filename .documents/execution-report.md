@@ -1,9 +1,10 @@
 # Execution report — installed media cured at the cause, guard restored, distribution in flight
 
-**Technical revision `5f21f51`** (`work/uno-assurance`). `deployment/` equals candidate
-`c2c1d638dc9db63c36e53b885b48db66224c024c` apart from the three authorized dictionary renames. Verdict: **not yet qualified** — the
-distribution gate is running at `5f21f51` with **no failure recorded so far**, and this report states what is proved, what is not, and where the
-remaining work stands. No number below is carried from a different revision.
+**Technical revision `24c7e7d`** (`work/uno-assurance`). `deployment/` equals candidate
+`c2c1d638dc9db63c36e53b885b48db66224c024c` apart from the three authorized dictionary renames. Verdict: **not qualified.** The distribution gate at
+`5f21f51` reached the R6 scenario with **no media, locale or navigation failure** — so the two corrections below are confirmed by the gate itself —
+and recorded 13 failures: the 12 R6 assertions, whose cause this report now proves and corrects, and one ownership assertion. That correction
+postdates the run, so R6 is **fixed but not yet verified**, and no figure below is carried from a different revision.
 
 ## 1. The installed-media refusal was an authority defect, not a filesystem one
 
@@ -55,7 +56,31 @@ cannot restore what it installed and must therefore never contribute evidence.
 
 | Path | Result |
 
-## 4. Measured state at `5f21f51`
+## 4. R6: the same class of defect, one layer further out — and now proved on a browser
+
+My previous cycle called R6 "corrected" because it stopped driving `127.0.0.1`. That correction was **insufficient and this report withdraws it**:
+the gate then drove `http://<declared host>:<port>`, and a port is part of an authority. The installation compares the request's `Host` exactly, so
+`uno-starter.example:4173` is not `uno-starter.example` and the browser was handed the **refusal document** — which is precisely what every R6
+reading described: no `.uno-frame`, no canonical, no `h1` list, `0/0` geometry and no rendered preference form, hence `status: null` on every
+submission.
+
+A browser probe at both addresses, on one built server with the gate's own host mapping, settles it:
+
+| Address the browser used | Status | Frame | Canonical | Column | Preference forms |
+|---|---|---|---|---|---|
+| `http://uno-starter.example:4331/en-001/about` | `404` | `null` | `""` | `0` | `0` |
+| `http://uno-starter.example/en-001/about` | `200` | `narrow` | `https://uno-starter.example/en-001/about` | `560` | `2` |
+
+The gate now navigates at the authority alone and lets `authorityArgs` map it onto the loopback port, so the port never enters the header. The
+product is unchanged here: "the port is part of the authority" is its documented rule, and the gate was violating it. Whether the adopter's first
+render matches its **declared** layout is now a measurable reading rather than a foregone refusal.
+
+One continuous assertion also failed and is **not** explained here: `the acknowledgement outside the owned process tree is refused —
+{"layer":"ownership","reason":"ancestry-too-deep"}`. It reports the ownership guard firing on the harness's own ancestry, which needs its own
+diagnosis before it can be called either a harness artefact or a genuine finding.
+
+
+## 5. Measured state at `24c7e7d`
 
 | Gate | Result |
 |---|---|
@@ -64,10 +89,10 @@ cannot restore what it installed and must therefore never contribute evidence.
 | Architecture | **47 passed, 0 failed** — the guard that failed hosted Baseline is satisfied |
 | Media, installed server | authoritative `200` with exact PNG bytes on all four request shapes |
 | Fixture preflight / integrity | clean (177 files) · byte-identical after a pass and after an injected failure |
-| Distribution | **running** at `5f21f51`; no failure recorded at the time of writing |
+| Distribution | `5f21f51`: media, locale and navigation **pass**; 12 R6 (cause proved, correction postdates the run) and 1 ownership assertion fail |
 | Baseline / Bootstrap | last hosted runs at `fd5faa8`: Bootstrap success, Baseline failed at architecture step 19 — the defect now corrected here; **neither re-run at `5f21f51`** |
 
-## 5. Remaining, in order
+## 6. Remaining, in order
 
 1. **Recover the distribution verdict** at a fixed revision, with exit code, assertion counts, skips and artefact/generation identities — including the
    R6 geometry and rollback behaviour that the run has not yet reached, and the three-zone media bytes plus the retired plate.
