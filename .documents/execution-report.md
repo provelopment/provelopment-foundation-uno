@@ -29,7 +29,7 @@ The remainder is not the mechanical header fix applied to four sibling gates. I 
 exercise **browser-driven acceptance**, and a browser sets its own `Origin`. Under trust the product believes `x-forwarded-proto`,
 but the browser's `Origin: http://…` still cannot match a believed `https:` origin, and the declaration binds `https`. So a real
 browser can only reach v2 acceptance through a local **TLS** listener presenting the declared authority (`--host-resolver-rules` plus
-`--ignore-certificate-errors`), which needs a generated certificate inside the gate. A plain-http fixture declaration would have been
+`--ignore-certificate-errors`), which needs a certificate the gate generates for itself. The repository holds no TLS fixture of any kind - no createSecureServer, no certificate, no ignoreHTTPSErrors idiom - so this is new harness infrastructure, not a repair of it. A plain-http fixture declaration would have been
 the alternative, but it would change the very origin rule under test. Neither is a one-line change, and manufacturing green by
 relaxing the origin comparison is excluded.
 
@@ -45,3 +45,4 @@ be re-obtained for that exact revision — the older isolated result cannot be t
 
 `work/uno-assurance` at `62d7679` plus a documentation-only commit; `deployment/` byte-identical to `c2c1d63`; isolated clone
 `.temp/iso` clean at `c2c1d63`; no fixture residue, no stray `.orig`/`.bak`, no secrets; task-owned scratch limited to `.temp/`.
+
