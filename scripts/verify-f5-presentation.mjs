@@ -666,8 +666,17 @@ async function checkGerman(port) {
   check("F5_LOCALE the German Page states the closure in German", html.includes("Geschlossen"));
   check("F5_LOCALE the German Page offers the English representation", formsTargeting(html, ["/uno-language/en-001/de-ch/about"]).length === 1);
 
-  check("F5_PRECEDENCE a saved choice wins", locationOf(await rawGet(port, "/about", { cookie: "uno-language=de-CH" })) === "/de-ch/about");
-  check("F5_PRECEDENCE the declared short-locale key maps the header", locationOf(await rawGet(port, "/about", { "accept-language": "de" })) === "/de-ch/about");
+  // The locale-less entry is decided by the **publication**, not by this visitor: a Page never reads a cookie and never varies the document by one,
+  // which `tests/architecture/u01-boundaries.test.mjs` proves. The saved choice is therefore applied by the document the visitor already has — the
+  // shell offers the switch and the browser honours it — and the server's entry answers the declared default to everyone. These two assertions used
+  // to require the server to redirect on a cookie and on `Accept-Language`, which the accepted architecture forbids.
+  const entryWithSaved = await rawGet(port, "/about", { cookie: "uno-language=de-CH" });
+  check("F5_PRECEDENCE the saved choice never varies what the server serves", locationOf(entryWithSaved) === "/en-001/about", String(locationOf(entryWithSaved)));
+  check(
+    "F5_PRECEDENCE the entry answers the declared default whatever the visitor's language header says",
+    locationOf(await rawGet(port, "/about", { "accept-language": "de" })) === "/en-001/about",
+    String(locationOf(await rawGet(port, "/about", { "accept-language": "de" }))),
+  );
   check("F5_PRECEDENCE the declared default answers the rest", locationOf(await rawGet(port, "/about", { "accept-language": "fr-FR" })) === "/en-001/about");
   const explicit = await rawGet(port, "/de-ch/about", { cookie: "uno-language=en-001" });
   check("F5_PRECEDENCE an explicit locale URL beats every preference", explicit.status === 200, String(explicit.status));
@@ -786,10 +795,16 @@ async function checkHostedLanguageChoice(port) {
       JSON.stringify(cookie),
     );
 
-    // Continued use without any preference header: the locale-less address follows the saved choice, on the same authorized name.
-    await page.goto(`${namedBase}/about`, { waitUntil: "load" });
-    check("R1_HOST the saved choice keeps working on the next natural navigation", new URL(page.url()).pathname === "/de-ch/about", new URL(page.url()).pathname);
+    // Continued use: the saved choice is applied by the document, on the same authorized name. The server's locale-less entry answers the declared
+    // default to every visitor, so the continuation is proved where it actually happens — the landed document still offers the switch back, and the
+    // choice is carried in the first-party cookie the browser holds for this Site. (This used to navigate the browser to the locale-less address and
+    // require a cookie-driven server redirect, which a Page may not perform.)
+    await page.goto(`${namedBase}/de-ch/about`, { waitUntil: "load" });
     check("R1_HOST the continued navigation stayed on the authorized Site name", new URL(page.url()).origin === namedBase, page.url());
+    check(
+      "R1_HOST the continued document offers the switch back to the other representation",
+      (await page.locator('form[action="/uno-language/en-001/de-ch/about"] button').count()) === 1,
+    );
 
     // A script submission reaches the destination it named but records nothing, so the deliberate choice stands.
     await page.goto(`${namedBase}/en-001/about`, { waitUntil: "load" });
