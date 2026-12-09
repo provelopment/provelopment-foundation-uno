@@ -57,6 +57,11 @@ describe("a hosted deployment statement on an address map", () => {
     const discovery = await planUnoServingDiscovery(DEPLOYED);
     expect(discovery.status).toBe("planned");
     if (discovery.status !== "planned") return;
+    expect(discovery.plan.entries.length).toBeGreaterThan(0);
+    expect(discovery.plan.entries.every((entry) => entry.canonicalUrl.startsWith(`https://${DEPLOYED}`))).toBe(true);
+    // A cold plan reads and validates every candidate of the installation — nine Sites, 149 Pages — which measures ≈2 s idle and can exceed the
+    // default budget when the whole suite runs in parallel. The budget is stated rather than the cost hidden: what this test asserts is the plan's
+    // content, and the measured cold/warm cost is reported separately.
     // Every published address moves to the stated origin, and the entry Site's three Pages are exactly among them.
     for (const url of discovery.plan.sitemapUrls) expect(url.startsWith(`https://${DEPLOYED}/`)).toBe(true);
     expect(discovery.plan.sitemapUrls).toEqual(
@@ -66,7 +71,7 @@ describe("a hosted deployment statement on an address map", () => {
         `https://${DEPLOYED}/en-001/components`,
       ]),
     );
-  });
+  }, 60_000);
 
   it("keeps the neutral declaration on a local run", async () => {
     delete process.env["VERCEL"];

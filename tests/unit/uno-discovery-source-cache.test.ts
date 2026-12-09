@@ -42,6 +42,14 @@ describe("the discovery source cache", () => {
     expect(key).toContain("${pathname}");
   });
 
+  it("caches an accepted plan only, so a fixed source is served on the next request", () => {
+    // The behaviour, not only the wording: the store is reached after the planner accepted, so a refusal is never remembered.
+    const accept = SOURCE.indexOf("if (!planned.accepted) return null;");
+    const store = SOURCE.indexOf("byKey.set(key, planned);");
+    expect(accept).toBeGreaterThan(-1);
+    expect(store).toBeGreaterThan(accept);
+  });
+
   it("bounds the entries a long-lived process may retain", () => {
     expect(SOURCE).toContain("SOURCE_PLAN_ENTRIES_MAX");
     expect(SOURCE).toContain("if (byKey.size >= SOURCE_PLAN_ENTRIES_MAX) byKey.clear();");

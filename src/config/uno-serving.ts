@@ -1101,10 +1101,10 @@ export type UnoServingDiscoveryOutcome =
  *
  * The bytes are therefore read on **every** request, and only the *digest* of what was read is the cache key. A source that is edited,
  * removed, malformed, restored, or republished as the other kind changes its digest or stops parsing, so the answer changes with it — no
- * assumption that a source is immutable, and no manifest change required. A source that cannot be read is never cached, so a file that
- * appears is picked up on the next request; a refusal *is* cached, together with the exact content that produced it, because identical
- * bytes must refuse identically. Entries live for one declaration snapshot: `readAuthority()` returns a new authority object whenever the
- * snapshot changes, and the weak key makes the old entries collectable with it.
+ * assumption that a source is immutable, and no manifest change required. What is cached is an **accepted** plan and nothing else: a source that
+ * cannot be read, or that the planner refuses, is never stored, so a Page that is fixed is served on the next request and a refusal is always
+ * recomputed from the bytes of that request. Entries live for one declaration snapshot: `readAuthority()` returns a new authority object whenever
+ * the snapshot changes, and the weak key makes the old entries collectable with it.
  */
 const sourcePlanMemo = new WeakMap<ServingAuthority, Map<string, UnoPublishedPageAccepted>>();
 const SOURCE_PLAN_ENTRIES_MAX = 4_096;
@@ -1168,6 +1168,7 @@ async function collectSiteDecisions(
     if (planned.document.kind === "json" && planned.document.pageDocument === undefined) continue;
     decisions.push(planned);
   }
+  // Order is the declaration's: navigation and the sitemap are read from this list.
   return decisions;
 }
 

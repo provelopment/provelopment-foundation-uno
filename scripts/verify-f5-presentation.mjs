@@ -394,7 +394,7 @@ const ANNEX_PLACE = {
  * never decide a visitor's language. Every assertion below is about that boundary as much as about the destination.
  */
 async function checkPreferences(port) {
-  const chosen = await rawPost(port, "/uno-language/en-001/about", DELIBERATE);
+  const chosen = await rawPost(port, "/uno-language/en-001/en-001/about", DELIBERATE);
   check("F5_CHOICE a submitted choice answers a temporary redirect", chosen.status === 303, String(chosen.status));
   check("F5_CHOICE it lands on the canonical path of that representation", locationOf(chosen) === "/en-001/about", String(locationOf(chosen)));
   check("F5_CHOICE it records exactly one first-party cookie", cookieOf(chosen) === "uno-language=en-001", String(cookieOf(chosen)));
@@ -407,7 +407,7 @@ async function checkPreferences(port) {
     ["a crawler GET", { "sec-fetch-site": "none", "sec-fetch-mode": "navigate", "sec-fetch-dest": "document" }],
     ["a prefetch GET", { ...DELIBERATE, "sec-purpose": "prefetch" }],
   ]) {
-    const response = await rawGet(port, "/uno-language/en-001/about", headers);
+    const response = await rawGet(port, "/uno-language/en-001/en-001/about", headers);
     check(`F5_CHOICE ${label} is refused as a state change`, response.status === 405, String(response.status));
     check(`F5_CHOICE ${label} names the method that may change it`, String(response.headers.allow ?? "") === "POST", String(response.headers.allow));
     check(`F5_CHOICE ${label} records no preference`, cookieOf(response) === null, String(cookieOf(response)));
@@ -421,11 +421,11 @@ async function checkPreferences(port) {
     ["a sibling origin", { ...DELIBERATE, "sec-fetch-site": "same-site" }],
     ["a framed submission", { ...DELIBERATE, "sec-fetch-dest": "iframe" }],
   ]) {
-    const response = await rawPost(port, "/uno-language/en-001/about", headers);
+    const response = await rawPost(port, "/uno-language/en-001/en-001/about", headers);
     check(`F5_CHOICE ${label} records no preference`, cookieOf(response) === null, String(cookieOf(response)));
   }
   // A client that sends no fetch metadata at all is a client that submitted the form: absence is unknown, not suspicious.
-  const plain = await rawPost(port, "/uno-language/en-001/about");
+  const plain = await rawPost(port, "/uno-language/en-001/en-001/about");
   check("F5_CHOICE a submission without fetch metadata records the choice", cookieOf(plain) === "uno-language=en-001", String(cookieOf(plain)));
 
   const theme = await rawPost(port, "/uno-theme/dark/en-001", DELIBERATE);
@@ -519,9 +519,13 @@ function fixtureManifest(manifest) {
   for (const entity of derived.entities) {
     for (const facet of entity.facets) {
       for (const site of facet.sites) {
+        // Only the Site this phase adds German to — `foundation/main`, whose About is `/en-001/about`. A locale declared for a Site with no
+        // representation of it makes that Site's Pages unplannable, and one German source cannot be the representation of nine Sites.
+        if (facet.id !== "foundation" || site.id !== "main") continue;
         if (!site.locales.supportedLocales.includes("de-CH")) site.locales.supportedLocales.push("de-CH");
         for (const page of site.pages) {
           if (page.id !== "home" && page.id !== "about") continue;
+          if (page.representations.some((representation) => representation.locale === "de-CH")) continue;
           page.representations.push({
             locale: "de-CH",
             sources: [
@@ -617,7 +621,7 @@ async function checkFixture(port) {
   check("F5_FIXTURE the language control records the choice for this Page", choiceButton !== null && choiceForm !== null);
   check(
     "F5_FIXTURE the choice names the German representation of this Page",
-    attrOf(choiceForm ?? "", "action") === "/uno-language/de-ch/about",
+    attrOf(choiceForm ?? "", "action") === "/uno-language/de-ch/en-001/about",
     String(attrOf(choiceForm ?? "", "action")),
   );
   check("F5_FIXTURE the choice is a submission", (attrOf(choiceForm ?? "", "method") ?? "").toLowerCase() === "post");
@@ -660,7 +664,7 @@ async function checkGerman(port) {
   check("F5_LOCALE the German Page uses the German dictionary", html.includes("Zum Hauptinhalt springen"));
   check("F5_LOCALE the German Page labels the business panel in German", html.includes("Öffnungszeiten") && html.includes("Standorte"));
   check("F5_LOCALE the German Page states the closure in German", html.includes("Geschlossen"));
-  check("F5_LOCALE the German Page offers the English representation", formsTargeting(html, ["/uno-language/en-001/about"]).length === 1);
+  check("F5_LOCALE the German Page offers the English representation", formsTargeting(html, ["/uno-language/en-001/de-ch/about"]).length === 1);
 
   check("F5_PRECEDENCE a saved choice wins", locationOf(await rawGet(port, "/about", { cookie: "uno-language=de-CH" })) === "/de-ch/about");
   check("F5_PRECEDENCE the declared short-locale key maps the header", locationOf(await rawGet(port, "/about", { "accept-language": "de" })) === "/de-ch/about");
@@ -683,7 +687,12 @@ async function checkGerman(port) {
  * redirect is not followed back through the route handler, so the very redirect under test fails to resolve.
  */
 function authorityBrowserArgs(port) {
-  return [`--host-resolver-rules=MAP ${AUTHORITY} ${HOST}:${port}`];
+  // The second flag matters as much as the first: Chrome upgrades a navigation to a non-localhost name to HTTPS before it ever reaches the mapped
+  // address, which turned an `http://` navigation into `ERR_SSL_PROTOCOL_ERROR` — a browser-side interception of the very exchange under test.
+  return [
+    `--host-resolver-rules=MAP ${AUTHORITY} ${HOST}:${port}`,
+    "--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable",
+  ];
 }
 
 /**
@@ -702,20 +711,16 @@ async function checkHostedLanguageChoice(port) {
   const { chromium } = await import("playwright");
   const choicePath = "/uno-language/de-ch/about";
 
-  // 1. The authority the choice answers on must not appear in its answer. The same deliberate submission is made under the Site's own name and under
-  //    the loopback address the process listens on; a correct handler returns one relative path for both, and any answer built from
-  //    `request.nextUrl.origin` returns two different absolute ones.
+  // 1. The authority the choice answers on must not appear in its answer, and an address the declaration does not bind must not answer it at all.
+  //    The second half used to require the loopback address to answer too — written when the boundary accepted whatever name a socket presented,
+  //    which is the defect that let a foreign authority be served and record a preference. It is now asserted as a refusal.
   const named = await rawPost(port, choicePath, { ...DELIBERATE, host: AUTHORITY });
   const loopback = await rawPost(port, choicePath, { ...DELIBERATE, host: `${HOST}:${port}` });
   check("R1_HOST the named authority answers the choice", named.status === 303, String(named.status));
-  check("R1_HOST the loopback authority answers the choice", loopback.status === 303, String(loopback.status));
+  check("R1_HOST the loopback authority is refused the choice", loopback.status === 404, String(loopback.status));
+  check("R1_HOST the refused authority records no preference", cookieOf(loopback) === null, String(cookieOf(loopback)));
   check("R1_HOST the Location is the planner's path, never an absolute URL", rawLocation(named) === "/de-ch/about", String(rawLocation(named)));
-  check(
-    "R1_HOST the answer is identical under both authorities",
-    rawLocation(named) === rawLocation(loopback),
-    JSON.stringify({ named: rawLocation(named), loopback: rawLocation(loopback) }),
-  );
-  for (const [label, response] of [["named", named], ["loopback", loopback]]) {
+  for (const [label, response] of [["named", named]]) {
     const location = rawLocation(response) ?? "";
     check(
       `R1_HOST the ${label} Location carries no scheme, authority, backslash or double slash`,
@@ -732,22 +737,29 @@ async function checkHostedLanguageChoice(port) {
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const page = await context.newPage();
-    const navigation = page.waitForResponse(
-      (response) => response.request().method() === "POST" && response.request().url().endsWith(choicePath),
-      { timeout: 20000 },
-    );
+    // Attached to a catch immediately: this promise waits while three other awaits can throw, and an un-awaited rejection from it used to abort
+    // the process *after* the report was written — reported as "the run ended with an unhandled error" instead of the observation that failed.
+    const navigation = page
+      .waitForResponse(
+        (response) => response.request().method() === "POST" && response.request().url().endsWith("/uno-language/de-ch/en-001/about"),
+        { timeout: 20000 },
+      )
+      .catch(() => null);
     const opened = await page.goto(`${namedBase}/en-001/about`, { waitUntil: "load" });
     check("R1_HOST the named-host document is served", opened !== null && opened.status() === 200, String(opened === null ? null : opened.status()));
     check("R1_HOST the visitor's origin is the authorized Site name", new URL(page.url()).origin === namedBase, page.url());
-    const control = page.locator('form[action="/uno-language/de-ch/about"] button');
+    // The control submits the target locale key and **this Page's served address** — prefix and locale included — so the choice resolves the same
+    // Page of the same Site; a bare route path would move a visitor on a prefixed Site to the entry Site. The locator therefore names the exact
+    // address the shell renders, not a shortened form.
+    const control = page.locator('form[action="/uno-language/de-ch/en-001/about"] button');
     check("R1_HOST the rendered language control is present", (await control.count()) === 1, String(await control.count()));
     await Promise.all([page.waitForURL("**/de-ch/about", { waitUntil: "load" }), control.first().click()]);
     const posted = await navigation;
-    check("R1_HOST the browser submitted the choice and received 303", posted.status() === 303, String(posted.status()));
+    check("R1_HOST the browser submitted the choice and received 303", posted?.status() === 303, String(posted?.status()));
     check(
       "R1_HOST the browser's own 303 Location is the local path",
-      posted.headers().location === "/de-ch/about",
-      String(posted.headers().location),
+      posted?.headers().location === "/de-ch/about",
+      String(posted?.headers().location),
     );
 
     const landed = new URL(page.url());
@@ -1624,9 +1636,12 @@ async function checkMeasuredContrast(port) {
  */
 async function checkPreferenceGeometry(port) {
   const { chromium } = await import("playwright");
-  const browser = await chromium.launch({ headless: true });
+  // The browser must arrive as the visitor the declaration binds. Driven at the loopback address the process listens on, every request carried the
+  // socket's own name, the boundary refused all of them, and each measurement below ran against the refusal document — which is why the frame stated
+  // no layout, the reading column measured 0 px and the Page rendered no layout control of its own.
+  const browser = await chromium.launch({ headless: true, args: authorityBrowserArgs(port) });
   const path = "/en-001/about";
-  const base = `http://${HOST}:${port}`;
+  const base = `http://${AUTHORITY}`;
   const address = `${base}${path}`;
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: "light" });
