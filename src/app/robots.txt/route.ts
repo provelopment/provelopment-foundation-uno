@@ -8,6 +8,7 @@
  */
 import { NextResponse } from 'next/server';
 
+import { readUnoForwardedAuthority, readUnoForwardedTrust } from '../../core/contact/uno-request-integrity';
 import { renderUnoServingRobots } from '../../config/uno-serving';
 
 /** Nothing is cached: the answer is derived from the committed declaration on every request. */
@@ -15,7 +16,13 @@ export const dynamic = 'force-dynamic';
 
 /** The bounded plain-text body for this request authority, or a real 404. */
 export async function GET(request: Request): Promise<NextResponse> {
-  const body = await renderUnoServingRobots(request.headers.get('host') ?? '');
+  // The same rule as `sitemap.xml`: this document names one authority, and behind a proved proxy that authority is the forwarded one.
+  const authority = readUnoForwardedAuthority({
+    host: request.headers.get('host'),
+    forwardedHost: request.headers.get('x-forwarded-host'),
+    trust: readUnoForwardedTrust(process.env).trust,
+  });
+  const body = authority === null ? null : await renderUnoServingRobots(authority);
   if (body === null) return new NextResponse(null, { status: 404 });
 
   return new NextResponse(body, {

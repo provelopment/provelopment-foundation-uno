@@ -1882,6 +1882,9 @@ async function checkUnlisted(port) {
   const committed = JSON.parse(readFileSync(source, "utf8"));
   const undo = install(source, `${JSON.stringify({ ...committed, visibility: "unlisted" }, null, 2)}\n`);
   try {
+    // A deliberate failure, injected *after* a fixture is installed and before it is restored, so the failure path's restoration is proved
+    // against real bytes rather than argued from the source. Only ever reached when the environment asks for it.
+    if (process.env.F5_INJECT_FAILURE === "1") throw new Error("injected failure after a fixture install");
     const home = await rawGet(port, "/en-001");
     const html = home.text;
     const { footer, header } = regions(html);
@@ -1900,7 +1903,14 @@ async function checkUnlisted(port) {
     // surfaces does not unpublish it — the address itself still serves, which is what `visibility: "unlisted"` means. What must not happen is the Page
     // appearing on a surface the shell draws, so that is what is asserted here, together with the absence of any *other* destination for the alias.
     const alias = await rawGet(port, "/components");
-    check("F5_UNLISTED the alias still names the published address", locationOf(alias) === "/en-001/components", String(locationOf(alias)));
+    // The established contract, which `tests/deployment/u03-multisite-contract.test.mjs` enforces as `alias:public-gate` and `G03`: an alias
+    // redirects only to a **public** Page, and an unlisted Page is never an alias destination. Withholding a Page from discovery therefore also
+    // withdraws the historical alias — otherwise a withheld Page would stay reachable through a path the sitemap and navigation no longer name.
+    check(
+      "F5_UNLISTED the alias does not reach an unlisted Page",
+      locationOf(alias) === null,
+      JSON.stringify({ status: alias.status, location: locationOf(alias) }),
+    );
     // The established contract, restored: `unlisted` is noindex, keeps answering at its own address, and appears in **no** public discovery
     // surface — the sitemap included. That is what `sitemap.xml/route.ts` promises and what the discovery planner's public gate decides.
     const sitemap = await rawGet(port, "/sitemap.xml");

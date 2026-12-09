@@ -115,7 +115,30 @@ export interface UnoRequestOrigin {
   readonly host: string;
 }
 
-/** Read one forwarded scheme, bounded to the two this endpoint can mean. */
+/**
+ * The authority this request arrived on, for the documents that are scoped to one authority.
+ *
+ * `sitemap.xml` and `robots.txt` answer *per authority*, so which authority a request names decides which document it gets. Behind a proved
+ * platform proxy the received authority is the forwarded host, and the raw `Host` is the proxy's own — reading the raw header there would ask an
+ * installation for a binding the visitor never named, and answer `404` for every visitor. Without proved trust the forwarded header is never
+ * consulted, so a caller who writes one changes nothing. A value that is not host-shaped is refused rather than passed on.
+ */
+export function readUnoForwardedAuthority(input: {
+  readonly host: string | null;
+  readonly forwardedHost: string | null;
+  readonly trust: UnoForwardedTrust;
+}): string | null {
+  const own = typeof input.host === "string" ? input.host.trim() : "";
+  if (input.trust === "platform") {
+    const forwarded = firstForwardedEntry(input.forwardedHost);
+    if (isHostShaped(forwarded)) return forwarded;
+  }
+  return isHostShaped(own) ? own : null;
+}
+
+/**
+ * Read one forwarded scheme, bounded to the two this endpoint can mean.
+ */
 function forwardedScheme(header: string | null): "http" | "https" | null {
   const entry = firstForwardedEntry(header).toLowerCase();
   return entry === "http" || entry === "https" ? entry : null;

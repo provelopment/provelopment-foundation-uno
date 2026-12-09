@@ -9,6 +9,7 @@
 import { NextResponse } from 'next/server';
 import { connection } from 'next/server';
 
+import { readUnoForwardedAuthority, readUnoForwardedTrust } from '../../core/contact/uno-request-integrity';
 import { renderUnoServingSitemap } from '../../config/uno-serving';
 
 /** Nothing is cached: the answer is derived from the committed declaration on every request. */
@@ -20,7 +21,14 @@ export async function GET(request: Request): Promise<NextResponse> {
   // `unlisted` would stay listed until the next deployment. `force-dynamic` alone did not prevent that; awaiting the connection states the
   // requirement the build must honour, and the discovery plan is then read per request.
   await connection();
-  const body = await renderUnoServingSitemap(request.headers.get('host') ?? '');
+  // This document is scoped to one authority, so the authority is the one the request *arrived on*: a proved platform proxy forwards it, and
+  // without that proof a forwarded header is never read, so a forged one changes nothing.
+  const authority = readUnoForwardedAuthority({
+    host: request.headers.get('host'),
+    forwardedHost: request.headers.get('x-forwarded-host'),
+    trust: readUnoForwardedTrust(process.env).trust,
+  });
+  const body = authority === null ? null : await renderUnoServingSitemap(authority);
   if (body === null) return new NextResponse(null, { status: 404 });
 
   return new NextResponse(body, {
