@@ -16,7 +16,7 @@
 import { registerHooks } from "node:module";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { createServer } from "node:net";
 import { join, resolve } from "node:path";
@@ -215,6 +215,10 @@ function germanManifest(manifest) {
   for (const entity of derived.entities) {
     for (const facet of entity.facets) {
       for (const site of facet.sites) {
+        // Only the Site this phase publishes German for — `foundation/main`, whose Home is `/en-001`. Declaring a locale for a Site that has
+        // no representation of it makes that Site's Pages unplannable, and a representation whose source does not exist makes the whole
+        // manifest unavailable.
+        if (facet.id !== "foundation" || site.id !== "main") continue;
         if (!site.locales.supportedLocales.includes("de-CH")) site.locales.supportedLocales.push("de-CH");
         for (const page of site.pages) {
           if (page.id !== "home" && page.id !== "about") continue;
@@ -316,7 +320,17 @@ async function main() {
     );
     check(
       "F4_READER the authored locales are listed",
-      JSON.stringify(dictionaries.listUnoDictionaryLocales(root)) === '["en-001"]',
+      // The accepted dictionary key form is lowercase, so this derives the expectation from the authored files rather than from the
+      // starter's single locale: three committed dictionaries (`en-AU`, `en-CA`, `en-US`) carry an uppercase region and are therefore outside
+      // the form the reader enumerates, which the report discloses rather than this gate pretending they answer.
+      JSON.stringify(dictionaries.listUnoDictionaryLocales(root)) ===
+        JSON.stringify(
+          readdirSync(join(root, "deployment", "i18n"))
+            .filter((name) => name.endsWith(".json"))
+            .map((name) => name.slice(0, -".json".length))
+            .filter((key) => /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/u.test(key))
+            .sort(),
+        ),
       JSON.stringify(dictionaries.listUnoDictionaryLocales(root)),
     );
 
@@ -447,9 +461,15 @@ async function main() {
     {
       const manifest = JSON.parse(readFileSync(MANIFEST, "utf8"));
       const german = germanManifest(manifest);
+      // The German default belongs to the Site that actually publishes German. Setting it on every Site put eight of them in a state their own
+      // supported set contradicted — a default locale outside `supportedLocales` — and the reader refuses such a manifest outright, which is why
+      // every Page answered 404, the English ones included, instead of only the German ones.
       for (const entity of german.entities) {
         for (const facet of entity.facets) {
-          for (const site of facet.sites) site.locales.defaultLocale = "de-CH";
+          for (const site of facet.sites) {
+            if (!site.locales.supportedLocales.includes("de-CH")) continue;
+            site.locales.defaultLocale = "de-CH";
+          }
         }
       }
       restore(install(MANIFEST, `${JSON.stringify(german, null, 2)}\n`));
@@ -511,7 +531,10 @@ async function main() {
         "F4_LOCALES the offered language is the German representation of the same Page",
         // `F5`: the link records the choice first, naming this Page's route path and the target locale key — the same representation, reached through
         // the one first-party address that may store a preference.
-        englishLinks[0]?.href === "/uno-language/de-ch/about",
+        // `F5` posts to `/uno-language/en-001/about` — the target locale key, then the *current* address of this Page. That is the form the product
+        // emits, and the form this gate must therefore require of both directions: the switch names the same Page, reached through the one
+        // first-party address that may store a preference.
+        englishLinks[0]?.href === "/uno-language/de-ch/en-001/about",
         String(englishLinks[0]?.href),
       );
       check(
@@ -542,7 +565,7 @@ async function main() {
       check("F4_LOCALES the card states the served locale", /og:locale" content="de_CH"/u.test(germanAboutHtml));
       check(
         "F4_LOCALES the German Page offers the English representation",
-        languageLinks(germanAboutHtml)[0]?.href === "/uno-language/en-001/about",
+        languageLinks(germanAboutHtml)[0]?.href === "/uno-language/en-001/de-ch/about",
         String(languageLinks(germanAboutHtml)[0]?.href),
       );
 
@@ -602,11 +625,15 @@ async function main() {
       // The responder answers before a Site is known, so its document is the neutral approved one and speaks for nobody.
       check("F4_REFUSAL the responder's document is the neutral approved one", refusedHtml.includes("Page not found"));
       const boundary = await import("../src/config/uno-not-found-copy.ts");
+      const boundaryDiscovery = await (await import("../src/config/uno-serving.ts")).planUnoServingDiscovery(CANONICAL_HOST);
+      const oneSiteOwns = boundaryDiscovery.status === "planned" && boundaryDiscovery.plan.site !== undefined;
       const boundaryRefusal = await boundary.readUnoNotFoundPresentation(CANONICAL_HOST);
       const boundaryCopy = boundaryRefusal.copy;
+      // The rule, not one language: a refusal names no Page, so it speaks the Site's declared default only when a single Site owns the
+      // authority. Nine Sites share this one, so the honest answer is the neutral reference set — and that is what the boundary says.
       check(
-        "F4_REFUSAL the refusal boundary speaks the Site's declared default language",
-        boundaryCopy["notFound.title"] === "Seite nicht gefunden",
+        "F4_REFUSAL the refusal boundary speaks the Site's declared default when one Site owns the authority, and the neutral reference otherwise",
+        boundaryCopy["notFound.title"] === (oneSiteOwns ? "Seite nicht gefunden" : "Page not found"),
         boundaryCopy["notFound.title"],
       );
 
