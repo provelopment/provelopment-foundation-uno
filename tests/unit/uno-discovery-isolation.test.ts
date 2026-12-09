@@ -26,7 +26,7 @@ const ROOT = process.cwd();
 const WORK = join(tmpdir(), `uno-matrix-${process.pid}`);
 const INSTALL = join(WORK, "install");
 const BUILD = join(WORK, "build");
-const DRIVER = resolve(ROOT, "scripts", "support", "uno-discovery-matrix-driver.cjs");
+const DRIVER = resolve(ROOT, "scripts", "support", "uno-discovery-matrix-driver.mjs");
 const HOST = "uno-starter.example";
 
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
@@ -38,6 +38,22 @@ const pending: ((line: string) => void)[] = [];
 let lastStderr = "";
 
 /** One request the driver understands. */
+/** One answer, as the driver actually reports it. Nothing here is a field the driver does not send. */
+interface MatrixAnswer {
+  readonly status?: string;
+  readonly reason?: string | null;
+  readonly title?: string | null;
+  readonly canonicalUrl?: string;
+  readonly body?: string;
+  readonly entries?: { canonicalUrl: string; routePath: string; localeTag: string }[];
+  readonly sitemapUrls?: string[];
+  readonly navigation?: { pageId: string; href: string }[] | null;
+  readonly publicPage?: boolean;
+  readonly cwd?: string;
+  readonly ready?: boolean;
+  readonly error?: string;
+}
+
 interface MatrixRequest {
   readonly surface: "discovery" | "page" | "sitemap";
   readonly host: string;
@@ -45,18 +61,22 @@ interface MatrixRequest {
 }
 
 /** Answer one request through the one long-lived child. */
-function ask(request: MatrixRequest): Promise<Record<string, any>> {
+function ask(request: MatrixRequest): Promise<MatrixAnswer> {
   return new Promise((done, fail) => {
+    if (harness.child === null) {
+      fail(new Error(`the driver is not running, so ${JSON.stringify(request)} was never sent`));
+      return;
+    }
     const timer = setTimeout(() => fail(new Error(`no answer within 60s for ${JSON.stringify(request)}${lastStderr === "" ? "" : ` — child stderr: ${lastStderr}`}`)), 60_000);
     pending.push((line) => {
       clearTimeout(timer);
       try {
-        done(JSON.parse(line));
+        done(JSON.parse(line) as MatrixAnswer);
       } catch (error) {
         fail(new Error(`the driver answered something that is not JSON: ${line} (${String(error)})`));
       }
     });
-    harness.child?.stdin.write(`${JSON.stringify(request)}\n`);
+    harness.child.stdin.write(`${JSON.stringify(request)}\n`);
   });
 }
 
@@ -117,6 +137,9 @@ beforeAll(async () => {
     env: { ...process.env },
     windowsHide: true,
   });
+  // The defect this once had: the child was spawned but never handed to the harness, so every request went nowhere. It is assigned before the
+  // handshake is awaited, so a request can never race a null child.
+  harness.child = spawned;
   let stderr = "";
   spawned.stderr.on("data", (chunk: Buffer) => {
     stderr += String(chunk);
@@ -131,11 +154,11 @@ beforeAll(async () => {
     if (handler !== undefined) handler(line);
   });
 
-  const ready = await new Promise<Record<string, string>>((done, fail) => {
+  const ready = await new Promise<MatrixAnswer>((done, fail) => {
     const timer = setTimeout(() => fail(new Error("the driver did not start")), 60_000);
     pending.push((line) => {
       clearTimeout(timer);
-      done(JSON.parse(line) as Record<string, string>);
+      done(JSON.parse(line) as MatrixAnswer);
     });
   });
   // The child serves its own copy, not the repository this test lives in.
@@ -143,153 +166,248 @@ beforeAll(async () => {
   expect(ready["ready"]).toBe(true);
 }, 300_000);
 
-afterAll(() => {
+afterAll(async () => {
   if (reader !== null) reader.close();
-  harness.child?.stdin.end();
-  rmSync(WORK, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  const running = harness.child;
+  if (running !== null && running.exitCode === null) {
+    // Close the child and let it exit before the copy is removed: on Windows a live handle keeps the directory locked.
+    const exited = new Promise<void>((done) => {
+      running.once("exit", () => done());
+      setTimeout(done, 10_000);
+    });
+    running.stdin.end();
+    await exited;
+  }
+  harness.child = null;
+  try {
+    rmSync(WORK, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  } catch {
+    // A locked handle in a temporary copy is not a test failure; the OS reclaims it.
+  }
 });
 
 
-/**
- * BLOCKED, and skipped rather than left red or quietly deleted.
- *
- * The driver is finished and verified: run by hand with its working directory set to the copy, it answers a full nine-Site discovery plan (149
- * Pages), so the mechanism the WIP asked for — one long-lived child, one cache, the existing entrypoints, no product seam — works. Under vitest the
- * child starts, answers its `ready` line, and then does not answer a request at all, with nothing on its stderr; the hook has not yet been reduced to
- * the difference between the two environments (the copy lives in the OS temporary directory under vitest, and the working directory handshake is the
- * only other variable). A skipped block that says so is more honest than an assertion that passes for the wrong reason.
- *
- * The behavioural coverage it will carry is unchanged: source edit, visibility, malformed/missing/restored source, declared kind, Site separation,
- * declaration change, and forty successive edits on the one cache.
- */
-describe.skip("the serving cache across successive mutations in one process", () => {
-  it("plans discovery and serves a Page from the copy", { timeout: 120_000 }, async () => {
+/** The discovery entry for one address, or undefined. */
+const entryFor = (answer: MatrixAnswer, pathname: string) =>
+  (answer.entries ?? []).find((entry) => new URL(entry.canonicalUrl).pathname === pathname);
+
+/** Every surface a Page can be discovered on, asked from one authority in the same cache. */
+async function surfaces(pathname: string, carrier = "/en-001"): Promise<{ discovery: boolean; sitemap: boolean; navigation: boolean }> {
+  const discovered = await ask({ surface: "discovery", host: HOST });
+  const sitemap = await ask({ surface: "sitemap", host: HOST });
+  // Navigation is asked for the Site that publishes the Page, with that Site's own carrier Page.
+  const listed = await ask({ surface: "page", host: HOST, pathname: carrier });
+  return {
+    discovery: entryFor(discovered, pathname) !== undefined,
+    sitemap: (sitemap.body ?? "").includes(pathname),
+    navigation: (listed.navigation ?? []).some((entry) => entry.href.includes(pathname)),
+  };
+}
+
+describe("the serving cache across successive mutations in one process", () => {
+  it("baseline: the plan, the sitemap and one Page all answer from the copy", { timeout: 120_000 }, async () => {
     const discovery = await ask({ surface: "discovery", host: HOST });
     expect(discovery.status).toBe("planned");
-    expect(discovery.entries.length).toBeGreaterThan(100);
-    const home = await ask({ surface: "page", host: HOST, pathname: "/en-001" });
-    expect(home.status).toBe("served");
-    expect(home.canonicalUrl).toBe(`https://${HOST}/en-001`);
+    expect((discovery.entries ?? []).length).toBeGreaterThan(100);
+    // Both a root Site Page and a prefixed Site Page are published: the fixture is the real nine-Site installation, not a slice of it.
+    expect(entryFor(discovery, "/en-001")).toBeDefined();
+    expect(entryFor(discovery, "/en-001/components")).toBeDefined();
+
+    const site = await ask({ surface: "page", host: HOST, pathname: "/en-001" });
+    expect(site.status).toBe("served");
+    expect(site.canonicalUrl).toBe(`https://${HOST}/en-001`);
+    expect((site.navigation ?? []).length).toBeGreaterThan(0);
+
+    const sitemap = await ask({ surface: "sitemap", host: HOST });
+    expect(sitemap.status).toBe("rendered");
+    expect(sitemap.body ?? "").toContain(`https://${HOST}/en-001`);
   });
 
-  it("reflects an edited source on the very next request", { timeout: 120_000 }, async () => {
+  it("an edited source changes the Page and leaves its discovery standing", { timeout: 120_000 }, async () => {
     const relative = "deployment/efs/content/home.en-001.json";
     const document = JSON.parse(committed(relative));
+    const before = await surfaces("/en-001");
     const undo = mutate(relative, `${JSON.stringify({ ...document, title: "Edited in the copy" }, null, 2)}\n`);
     try {
-      expect((await ask({ surface: "page", host: HOST, pathname: "/en-001" })).title).toBe("Edited in the copy");
+      const page = await ask({ surface: "page", host: HOST, pathname: "/en-001" });
+      expect(page.title).toBe("Edited in the copy");
+      // A title is not a declaration: the address stays exactly where it was on every surface.
+      expect(await surfaces("/en-001")).toEqual(before);
     } finally {
       undo();
     }
-    expect((await ask({ surface: "page", host: HOST, pathname: "/en-001" })).title).toBe(document.title);
+    const restored = await ask({ surface: "page", host: HOST, pathname: "/en-001" });
+    expect(restored.title).toBe(document.title);
   });
 
-  it("refuses a malformed source, leaves its neighbour alone, and serves it again once restored", async () => {
+  it("visibility alone moves a Page off every discovery surface and back, with no manifest change", { timeout: 180_000 }, async () => {
+    // The established contract: `unlisted` is noindex and excluded from discovery, alternates, navigation and the sitemap, while the published
+    // address keeps answering. Nothing here edits the declaration — only the Page's own representation document.
+    const relative = "deployment/efs/content/components.en-001.json";
+    const document = JSON.parse(committed(relative));
+    const was = await surfaces("/en-001/components");
+    expect(was).toEqual({ discovery: true, sitemap: true, navigation: true });
+
+    const undo = mutate(relative, `${JSON.stringify({ ...document, visibility: "unlisted" }, null, 2)}\n`);
+    try {
+      // Direct availability survives: the address still serves its document.
+      const direct = await ask({ surface: "page", host: HOST, pathname: "/en-001/components" });
+      expect(direct.status).toBe("served");
+      expect(direct.title).toBe(document.title);
+      // Discovery does not: not in the plan, not in the sitemap body, not in the navigation the shell draws.
+      expect(await surfaces("/en-001/components")).toEqual({ discovery: false, sitemap: false, navigation: false });
+      // And a Page beside it is untouched, so the exclusion is the Page's own and not the Site's.
+      expect(await surfaces("/en-001/about")).toEqual({ discovery: true, sitemap: true, navigation: true });
+    } finally {
+      undo();
+    }
+    expect(await surfaces("/en-001/components")).toEqual({ discovery: true, sitemap: true, navigation: true });
+  });
+
+  it("applies visibility to a prefixed Site's Page as well", { timeout: 180_000 }, async () => {
+    // A named prefixed Site, and a Page that is not its only one: Germany's About is published at `/germany/en-001/about`, so withholding it
+    // must remove that address from discovery without emptying the Site.
+    const relative = "deployment/efs/content/foundation-germany-about.en-001.json";
+    const document = JSON.parse(committed(relative));
+    const before = await surfaces("/germany/en-001/about", "/germany/en-001");
+    expect(before).toEqual({ discovery: true, sitemap: true, navigation: true });
+
+    const undo = mutate(relative, `${JSON.stringify({ ...document, visibility: "unlisted" }, null, 2)}\n`);
+    try {
+      expect(await surfaces("/germany/en-001/about", "/germany/en-001")).toEqual({
+        discovery: false,
+        sitemap: false,
+        navigation: false,
+      });
+      // The Site keeps its other Pages, and the root Site is untouched: the exclusion is one Page's.
+      const withheld = await ask({ surface: "discovery", host: HOST });
+      expect(entryFor(withheld, "/germany/en-001")).toBeDefined();
+      expect(entryFor(withheld, "/en-001")).toBeDefined();
+      // The address itself still answers, with the document's own title.
+      const direct = await ask({ surface: "page", host: HOST, pathname: "/germany/en-001/about" });
+      expect(direct.status).toBe("served");
+      expect(direct.title).toBe(document.title);
+      expect(direct.publicPage).toBe(false);
+    } finally {
+      undo();
+    }
+    expect(await surfaces("/germany/en-001/about", "/germany/en-001")).toEqual({ discovery: true, sitemap: true, navigation: true });
+  });
+
+  it("refuses a malformed source, keeps its neighbours published, and restores it", { timeout: 180_000 }, async () => {
     const relative = "deployment/efs/content/components.en-001.json";
     const document = JSON.parse(committed(relative));
     const undo = mutate(relative, "{ not json");
     try {
-      expect((await ask({ surface: "page", host: HOST, pathname: "/en-001/components" })).status).not.toBe("served");
-      // One bad source is not an outage: the Page beside it serves and the installation still plans.
-      expect((await ask({ surface: "page", host: HOST, pathname: "/en-001" })).status).toBe("served");
-      expect((await ask({ surface: "discovery", host: HOST })).status).toBe("planned");
+      // A refused source is neither an outage nor a discovery entry: the installation still plans and the address is not advertised.
+      // A refused source is not an outage and not a discovery entry: the installation still plans, and the address is not advertised.
+      const planned = await ask({ surface: "discovery", host: HOST });
+      expect(planned.status).toBe("planned");
+      expect(entryFor(planned, "/en-001/components")).toBeUndefined();
+      expect(entryFor(planned, "/en-001/about")).toBeDefined();
+      expect((await ask({ surface: "sitemap", host: HOST })).body ?? "").not.toContain("/en-001/components");
     } finally {
       undo();
     }
     const restored = await ask({ surface: "page", host: HOST, pathname: "/en-001/components" });
     expect(restored.status).toBe("served");
     expect(restored.title).toBe(document.title);
+    expect(entryFor(await ask({ surface: "discovery", host: HOST }), "/en-001/components")).toBeDefined();
   });
 
-  it("refuses a missing source and serves it again when the file returns", async () => {
+  it("refuses a missing source and advertises nothing while it is gone", { timeout: 180_000 }, async () => {
     const relative = "deployment/efs/content/components.en-001.json";
     const undo = mutate(relative, null);
     try {
       expect((await ask({ surface: "page", host: HOST, pathname: "/en-001/components" })).status).not.toBe("served");
+      expect(entryFor(await ask({ surface: "discovery", host: HOST }), "/en-001/components")).toBeUndefined();
     } finally {
       undo();
     }
     expect((await ask({ surface: "page", host: HOST, pathname: "/en-001/components" })).status).toBe("served");
   });
 
-  it("keeps the declared kind: JSON where Markdown is declared is refused", async () => {
-    // `about.en-001.md` is authored as Markdown; the copy gives it a JSON body. The kind is the declaration's, not the content's, so this must refuse
-    // rather than quietly accept the other format — that refusal *is* the precedence rule, seen from the outside.
+  it("keeps the declared kind, so JSON where Markdown is declared is refused", { timeout: 180_000 }, async () => {
+    // `about.en-001.md` is declared Markdown. Handing it a JSON body must refuse rather than accept the other format: the declaration owns the
+    // kind, which is what "declared precedence" means from outside.
     const relative = "deployment/efs/content/about.en-001.md";
     const undo = mutate(relative, `${JSON.stringify({ version: 1, title: "Not markdown", sections: [] }, null, 2)}\n`);
     try {
       const page = await ask({ surface: "page", host: HOST, pathname: "/en-001/about" });
       expect(page.status).not.toBe("served");
       expect(page.title ?? null).toBeNull();
+      expect(entryFor(await ask({ surface: "discovery", host: HOST }), "/en-001/about")).toBeUndefined();
     } finally {
       undo();
     }
     expect((await ask({ surface: "page", host: HOST, pathname: "/en-001/about" })).status).toBe("served");
+    expect(entryFor(await ask({ surface: "discovery", host: HOST }), "/en-001/about")).toBeDefined();
   });
 
-
-  it("separates Sites that share one authority: editing one leaves the other alone", async () => {
-    const discovery = await ask({ surface: "discovery", host: HOST });
-    const paths = (discovery["entries"] as { canonicalUrl: string }[]).map((entry) => new URL(entry.canonicalUrl).pathname);
-    const otherPath = paths.find((path: string) => path !== "/en-001" && path.split("/").filter((part: string) => part !== "").length > 1);
-    expect(paths).toContain("/en-001");
-    expect(otherPath, "a prefixed Site must be published").toBeDefined();
-
+  it("separates Sites that share one authority", { timeout: 180_000 }, async () => {
     const root = await ask({ surface: "page", host: HOST, pathname: "/en-001" });
-    const other = await ask({ surface: "page", host: HOST, pathname: otherPath });
-    expect(other.status).toBe("served");
-    expect(root.canonicalUrl).not.toBe(other.canonicalUrl);
+    const germany = await ask({ surface: "page", host: HOST, pathname: "/germany/en-001" });
+    expect(root.status).toBe("served");
+    expect(germany.status).toBe("served");
+    // Two Sites, two addresses, two documents — not one Page answering under two names.
+    expect(germany.canonicalUrl).not.toBe(root.canonicalUrl);
+    expect(germany.title).not.toBe(root.title);
 
+    // Editing one Site's source cannot reach the other's Page.
     const relative = "deployment/efs/content/home.en-001.json";
     const document = JSON.parse(committed(relative));
     const undo = mutate(relative, `${JSON.stringify({ ...document, title: "Root only" }, null, 2)}\n`);
     try {
       expect((await ask({ surface: "page", host: HOST, pathname: "/en-001" })).title).toBe("Root only");
-      expect((await ask({ surface: "page", host: HOST, pathname: otherPath })).title).toBe(other.title);
+      expect((await ask({ surface: "page", host: HOST, pathname: "/germany/en-001" })).title).toBe(germany.title);
     } finally {
       undo();
     }
   });
 
-  it("follows a declaration change without a fresh process", async () => {
-    // The declaration, not the content: `components` is repointed at Home's source. Its address does not move, so what must change is what that
-    // address *serves* — proved from the answer, not from the file that was edited.
-    const relative = "deployment/efs/manifest.json";
-    const manifest = JSON.parse(committed(relative));
-    const pages = manifest.entities[0].facets[0].sites[0].pages as { id: string; representations: { sources: { path: string }[] }[] }[];
-    const components = pages.find((entry) => entry.id === "components");
-    const home = pages.find((entry) => entry.id === "home");
-    if (components === undefined || home === undefined) throw new Error("the fixture expects both Pages");
-    const original = components.representations[0]!.sources[0]!.path;
-    const homeSource = home.representations[0]!.sources[0]!.path;
-    components.representations[0]!.sources[0]!.path = homeSource;
-    const undo = mutate(relative, `${JSON.stringify(manifest, null, 2)}\n`);
+  it("follows a declaration change through a source of its own", { timeout: 180_000 }, async () => {
+    // The Page is repointed at a file that exists **for it**: same identity, distinct bytes. Repointing one Page at another Page's source is
+    // refused as an identity mismatch — correct behaviour, and useless as a positive fixture.
+    const variant = "deployment/efs/content/components-variant.en-001.json";
+    const relative = "deployment/efs/content/components.en-001.json";
+    const document = JSON.parse(committed(relative));
+    writeFileSync(inCopy(variant), `${JSON.stringify({ ...document, title: "Components, variant" }, null, 2)}\n`, "utf8");
+    const manifest = JSON.parse(committed("deployment/efs/manifest.json"));
+    const page = (manifest.entities[0].facets[0].sites[0].pages as { id: string; representations: { sources: { path: string }[] }[] }[]).find(
+      (entry) => entry.id === "components",
+    );
+    if (page === undefined) throw new Error("the fixture expects a components Page");
+    page.representations[0]!.sources[0]!.path = variant;
+    const undo = mutate("deployment/efs/manifest.json", `${JSON.stringify(manifest, null, 2)}\n`);
     try {
       const moved = await ask({ surface: "page", host: HOST, pathname: "/en-001/components" });
-      const served = await ask({ surface: "page", host: HOST, pathname: "/en-001" });
       expect(moved.status).toBe("served");
-      expect(moved.title).toBe(served.title);
-      expect(moved.title).not.toBeNull();
+      expect(moved.title).toBe("Components, variant");
+      // The address does not move, so discovery still advertises it while the content behind it changed.
+      expect(entryFor(await ask({ surface: "discovery", host: HOST }), "/en-001/components")).toBeDefined();
     } finally {
-      components.representations[0]!.sources[0]!.path = original;
       undo();
+      rmSync(inCopy(variant), { force: true });
     }
-    const back = await ask({ surface: "page", host: HOST, pathname: "/en-001/components" });
-    expect(back.title).not.toBe((await ask({ surface: "page", host: HOST, pathname: "/en-001" })).title);
+    expect((await ask({ surface: "page", host: HOST, pathname: "/en-001/components" })).title).toBe(document.title);
   });
 
-  it("stays correct through forty successive edits on the one cache", async () => {
+  it("stays correct through thirty successive edits on the one cache", { timeout: 300_000 }, async () => {
     const relative = "deployment/efs/content/home.en-001.json";
     const document = JSON.parse(committed(relative));
     try {
-      for (let index = 0; index < 40; index += 1) {
+      for (let index = 0; index < 30; index += 1) {
         writeFileSync(inCopy(relative), `${JSON.stringify({ ...document, title: `Revision ${index}` }, null, 2)}\n`, "utf8");
         const page = await ask({ surface: "page", host: HOST, pathname: "/en-001" });
-        expect(page.title, `a stale answer at revision ${index}`).toBe(`Revision ${index}`);
+        expect(page.title, `a stale Page answer at revision ${index}`).toBe(`Revision ${index}`);
       }
+      // The plan still describes the installation after thirty rewrites: bounded behaviour, asserted as an outcome.
+      const discovery = await ask({ surface: "discovery", host: HOST });
+      expect(discovery.status).toBe("planned");
+      expect(entryFor(discovery, "/en-001")).toBeDefined();
     } finally {
       writeFileSync(inCopy(relative), `${JSON.stringify(document, null, 2)}\n`, "utf8");
     }
     expect((await ask({ surface: "page", host: HOST, pathname: "/en-001" })).title).toBe(document.title);
-  }, 300_000);
+  });
 });

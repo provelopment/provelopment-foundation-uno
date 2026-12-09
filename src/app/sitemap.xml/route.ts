@@ -7,6 +7,7 @@
  * unpublished Page can never appear, and every emitted value is XML-escaped.
  */
 import { NextResponse } from 'next/server';
+import { connection } from 'next/server';
 
 import { renderUnoServingSitemap } from '../../config/uno-serving';
 
@@ -15,6 +16,10 @@ export const dynamic = 'force-dynamic';
 
 /** The bounded XML body for this request authority, or a real 404. */
 export async function GET(request: Request): Promise<NextResponse> {
+  // A build-time prerender would freeze this document at whatever the deployment looked like when the build ran, so a Page that later became
+  // `unlisted` would stay listed until the next deployment. `force-dynamic` alone did not prevent that; awaiting the connection states the
+  // requirement the build must honour, and the discovery plan is then read per request.
+  await connection();
   const body = await renderUnoServingSitemap(request.headers.get('host') ?? '');
   if (body === null) return new NextResponse(null, { status: 404 });
 

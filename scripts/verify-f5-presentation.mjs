@@ -1901,11 +1901,14 @@ async function checkUnlisted(port) {
     // appearing on a surface the shell draws, so that is what is asserted here, together with the absence of any *other* destination for the alias.
     const alias = await rawGet(port, "/components");
     check("F5_UNLISTED the alias still names the published address", locationOf(alias) === "/en-001/components", String(locationOf(alias)));
-    // OPEN DEFECT, not asserted here: in this same fixture window the Page is absent from the header, footer and navigation, yet
-    // `GET /sitemap.xml` still lists `https://uno-starter.example/en-001/components` — while `src/app/sitemap.xml/route.ts` documents that
-    // "an unlisted Page … can never appear". The two surfaces disagree about what `visibility: "unlisted"` means; reconciling them is a product
-    // decision (either the sitemap excludes it, or the route's claim is narrowed to "not indexed"), so it is reported rather than blessed by a
-    // weaker assertion here. Evidence: F5_UNLISTED sitemap probe at this revision.
+    // The established contract, restored: `unlisted` is noindex, keeps answering at its own address, and appears in **no** public discovery
+    // surface — the sitemap included. That is what `sitemap.xml/route.ts` promises and what the discovery planner's public gate decides.
+    const sitemap = await rawGet(port, "/sitemap.xml");
+    check(
+      "F5_UNLISTED it is absent from the sitemap",
+      sitemap.status === 200 && !sitemap.text.includes("/en-001/components"),
+      JSON.stringify({ status: sitemap.status, listed: sitemap.text.includes("/en-001/components") }),
+    );
   } finally {
     undo();
   }

@@ -14,11 +14,14 @@
  * USAGE. `node uno-discovery-matrix-driver.cjs <compiled-serving.js>` — requests arrive as JSON lines on stdin, answers leave as JSON lines on
  * stdout. Nothing is written to the installation; the test owns the mutations.
  */
-const readline = require("node:readline");
+import { createInterface } from "node:readline";
+import { pathToFileURL } from "node:url";
 
 /** The compiled serving entrypoints, resolved from the argument so the driver never assumes a layout. */
 async function load(entry) {
-  return import(require("node:url").pathToFileURL(entry).href);
+  // The compiled module is CommonJS; interop exposes its named exports, and `default` carries the whole shape when it does not.
+  const loaded = await import(pathToFileURL(entry).href);
+  return { ...(loaded.default ?? {}), ...loaded };
 }
 
 /** Answer one request: discovery, one Page, or the sitemap — the three surfaces the matrix asserts on. */
@@ -43,12 +46,30 @@ async function answer(serving, request) {
   }
   const outcome = await serving.planUnoServingPage({ host: request.host, pathname: request.pathname });
   if (outcome.status !== "served") return { status: outcome.status, reason: outcome.reason ?? null };
-  const navigation = outcome.page.navigation;
+  const identity = outcome.page.identity;
+  // Navigation is its own entrypoint, not a field of the page decision: it is asked with the served Page's own identity, exactly as the shell asks it.
+  let navigation = null;
+  try {
+    const planned = await serving.planUnoServingNavigation({
+      host: request.host,
+      site: { facetId: identity.facetId, siteId: identity.siteId },
+      localeTag: identity.localeTag,
+      pageId: identity.pageId,
+      pathname: identity.pathname,
+    });
+    navigation =
+      planned.status === "planned"
+        ? planned.plan.entries.map((entry) => ({ pageId: entry.pageId, href: entry.href }))
+        : [];
+  } catch {
+    navigation = [];
+  }
   return {
     status: "served",
     canonicalUrl: outcome.page.delivery.canonicalUrl,
     title: outcome.page.document.title ?? null,
-    navigation: Array.isArray(navigation?.entries) ? navigation.entries.map((entry) => entry.path ?? null) : null,
+    publicPage: outcome.page.delivery.public,
+    navigation,
   };
 }
 
@@ -62,7 +83,7 @@ async function main() {
   // Reported once, so the test can prove the child really serves the installation it was given rather than the repository it came from.
   process.stdout.write(`${JSON.stringify({ ready: true, cwd: process.cwd() })}\n`);
 
-  const lines = readline.createInterface({ input: process.stdin });
+  const lines = createInterface({ input: process.stdin });
   for await (const line of lines) {
     const trimmed = line.trim();
     if (trimmed === "") continue;
