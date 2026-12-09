@@ -1,51 +1,63 @@
-# Execution report — lifecycle gate migrated to the declared authority
+# Execution report — the collector authorises the authority it verified
 
-**Candidate `c2c1d638dc9db63c36e53b885b48db66224c024c` is unchanged; the qualification harness moved forward at `f6ea76a`.**
-Verdict: **not qualified.** One gate now runs end to end and reports 88 passes against 7 failures, all in analytics collection. No
-main publication, release, tag, donor change or provider activation; nine Sites, 149 Pages, starter, branding and navigation preserved.
+**Tested technical revision `c1a1c5b`** (harness and one product file); product and deployment inputs unchanged at
+`c2c1d638dc9db63c36e53b885b48db66224c024c`, `deployment/` byte-identical to it. Previous revisions this cycle: `29aa2bb`, `d249af0`.
+Verdict: **not qualified.** The lifecycle gate is green; a sibling gate newly reached its asset assertions and fails four of them.
+No main publication, release, tag, donor change or provider activation; nine Sites, 149 Pages, starter, branding and navigation intact.
 
-## What was built
+## The defect, and why it hid
 
-`scripts/support/authority-edge.mjs` — a confined loopback HTTPS edge for the declared authority (`https://uno-starter.example`),
-with a synthetic certificate generated at runtime. The repository had no TLS fixture and the runners cannot be assumed to carry
-`openssl`, so the certificate is encoded from `node:crypto` primitives (RSA key, DER assembled directly, SHA-256 signed) — portable to
-both supported hosts and dependent on nothing outside Node. The edge binds loopback only, generates a throwaway key per run, never
-touches the OS trust store, needs no privileged port and contacts no external service; certificate errors are ignored for the one
-browser process this gate launches and nowhere else.
+`resolveUnoAnalyticsCollection(request, event.path)` was handed the raw `Request`. That object carries no `host` property, so
+`readRequestInput` returned `null`, `resolveUnoServingRequest` refused with `serving:input-invalid`, and the collector answered the
+deliberately bodyless `403` for **every** collection — with the Site opted in and the endpoint configured. It was unproven, not
+disallowed, and no fixture could have fixed it.
 
-It terminates TLS and forwards to the application with `host`, `x-forwarded-host` and `x-forwarded-proto`, exactly what a platform
-edge forwards. Nothing bypasses a product check: the product still decides publication, origin and trust from what it receives, and
-the forged and refusal cases below still fail closed.
+I proved it with a bounded, redacted in-process diagnostic rather than by inspection alone: six request shapes (forwarded only, host
+only, both; two Page paths) each returned `analytics:publication-unproven`. Two fixture facts were then established by a permanent
+guard test — the committed presentation validates, and with the gate's opt-in installed the served Site (`foundation/main`) is the Site
+that declares it — which left the resolver as the only remaining cause.
 
-`scripts/verify-u05-enabled-states.mjs` was then migrated end to end: readiness, every HTTP request and every browser navigation now
-arrive as the declared authority; submissions and collections carry the declared origin; the browser is launched with
-`--host-resolver-rules=MAP uno-starter.example 127.0.0.1:<edge>`.
+The fix is the product's own convention: the contact endpoint has always resolved publication for `origin.host`, the authority its
+origin check verified. The collector now does the same — `resolveUnoAnalyticsCollection({ host: origin.host }, event.path)` — and a
+test asserts the route never passes the raw request again.
 
-## Evidence, measured
+## The edge fixture, corrected
 
-- Lifecycle gate: **88 passed, 7 failed** (was: it could not start at all — "server did not start", then a hang at the first browser
-  leg). Passing now includes readiness, OFF state, enabled structure, foreign placement, foreign Site, the bounded limiter, the read
-  deadline and in-flight capacity, transport outcomes (refusal, uncertainty, attempt identity) and fixture restoration.
-- The seven remaining failures are one cluster: analytics collection. The page-view beacon forwards nothing
-  (`U05_ANALYTICS the collector forwards exactly one event — none`) and the direct collections answer `403`
-  (`U05_ANALYTICS_BOUNDARY … 403`), so the boundary cases behind them cannot be observed.
-- `node --test tests/deployment/u05-lifecycle-contract.test.mjs`: 6 pass, 0 fail — the gate still satisfies its own contract
-  (real Chromium, the real `next` binary, delivery off).
-- Unit suite: 1964 of 1965 pass. The one failure is `uno-serving-qualified-authority` → *publishes discovery and the sitemap under the
-  stated origin*, at 6.1 s against a 5 s budget, while this machine was running the distribution gate concurrently. It passes when the
-  machine carries no competing heavy gate; the cost itself was already reduced once by validating the declaration per snapshot.
+`scripts/support/authority-edge.mjs` now streams the body through (`pipe`) instead of buffering it, so a stalled, oversized or
+cancelled body reaches the application with its real shape; it removes every caller-supplied `x-forwarded-*`, `x-real-ip` and
+`forwarded` claim and writes in its place the authority it presents and the peer address it observed; and it refuses with `421` any
+arrival on a name it does not present. Two assertions prove both halves on every run (`U05_EDGE`). Certificate trust stays scoped to
+the one browser process the gate launches; no OS trust store, DNS, privileged port or external service is touched.
+
+## Measured
+
+- Lifecycle gate `pnpm test:contact:states`: **97 passed, 0 failed** (was 88/7), including all seven analytics assertions and both new
+  `U05_EDGE` checks.
+- F1 `pnpm test:actions`: **52 passed, 0 failed** (was "server did not start"), migrated to the declared authority through the same edge.
+- F2 `pnpm test:media`: **61 passed, 4 failed** — the poster and caption-track assertions `404` with an empty body. This gate had never
+  run past its first browser leg before, so these are newly exposed, not regressions.
+- Unit suite on an idle machine: **81 files, 1968 tests, 0 failures in 14 s**. The 6.1 s discovery failure reported last cycle was
+  contention from a wedged local run competing for the CPU, not code.
+- Hosted: Bootstrap [48245731365](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/48245731365) on `c1a1c5b`;
+  Baseline [48245730954](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/48245730954) on `c1a1c5b` was still
+  running when this was written. Baseline [48241499250](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/48241499250)
+  on `29aa2bb` failed **only** at step 34 (F1) with 39 steps passing, including the whole contact-lifecycle step.
+
+## Distribution
+
+The retry launched on 9 December wedged before writing a byte: two hours with flat CPU and no output, so it could never have produced a
+verdict. I terminated it and disclosed it here rather than transfer anything from it. The replacement runs through
+`scripts/support/durable-run.mjs` — synchronous log writes, a 15-second heartbeat and a final verdict line, so a run outlives the session
+that started it — and was still executing at `c1a1c5b` when this was written; its record is `.temp/dist-final.log`.
 
 ## Open, in order
 
-1. **Analytics collection** — the last seven assertions, reproduced identically on ubuntu-24.04 and windows-2025 in Baseline `48235902450`, so it is deterministic, not flaky. The route refuses with a deliberately bodyless `quiet(403)`, and the condition chain is now read from source rather than guessed: `readUnoServingPresentationFacts` sets `analyticsPath` only when the Site's presentation declares `analytics.enabled === true` **and** `resolveUnoAnalyticsForward().status === "enabled"` (`uno-serving.ts:1906`); the forward is enabled only for `http://127.0.0.1:<port>/<path>` with `UNO_ANALYTICS_TEST_LOOPBACK=1` and no hosted marker (`uno-analytics-forward.ts:70-82`). The route's earlier gates — media type, `readUnoRequestOrigin`, `readUnoOrigin`, caller burst, ceiling — are the ones contact already passes through the same edge. So the next step is one instrumented run in a scratch harness that prints which of the three `UnoAnalyticsCollection` reasons is returned, not another blind edit.
-2. **Baseline on both hosts** for the corrected harness: run `48235902450` (with Bootstrap `48235902339`) **ran the gate and failed on exactly those seven**, on both hosts, where `48065561717` had failed to start it at all. That is progress and it is still a failure; the candidate is not qualified.
+1. **F2 asset serving** — four assertions, `404` with an empty body for `/uno-media/en-001/…`. The media route refuses a document that
+   is served, so the next step is the asset route's ownership/publication decision, not the gate.
+2. **The steps still skipped behind it** — U03/U04, readiness and the distribution steps have not executed on this revision.
+3. **Distribution verdict for `c1a1c5b`**, which must be read from the durable record before any candidate claim.
+4. **A performance characteristic, disclosed not fixed**: a declared-authority Page render costs ≈8 s per request (loopback refusal
+   answers in ≈10 ms), by design — `uno-serving.ts:162` states that nothing beyond the authority is memoised and every request re-reads
+   and re-validates its Page. It is slow, not wrong, and it makes browser gates long.
 
-3. **Distribution** — the isolated run relaunched at `c2c1d63` (pid 42624, `.temp/dist-c2c1d63-retry.txt`) was still executing with
-   buffered output when this report was written. It is evidence for `c2c1d63` only, and the harness commit changes nothing the gate
-   measures, but its verdict must still be read before it is relied on.
-
-## Workspace
-
-`work/uno-assurance` at `f6ea76a` (harness), with the earlier report-only commits behind it; `deployment/` byte-identical to
-`c2c1d63`; the isolated clone clean at `c2c1d63`; scratch confined to `.temp/`. Prior reports are referenced by revision: `1d26a37`
-(sixth cycle), `95a01c2` (fifth), `cf28815` (fourth).
+Prior reports by revision: `59ea420` (seventh), `1d26a37` (sixth), `95a01c2` (fifth).
