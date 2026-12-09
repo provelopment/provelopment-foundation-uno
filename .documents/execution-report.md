@@ -37,12 +37,9 @@ arrive as the declared authority; submissions and collections carry the declared
 
 ## Open, in order
 
-1. **Analytics collection** — the last seven assertions. The refusal is `quiet(403)`, which is deliberately bodyless, so the reason
-   must be separated by instrumenting the route from a scratch harness rather than the product: publication-unproven, origin, or
-   `analytics:not-enabled`. A local probe reproducing the gate's exact headers still refused with the opt-in installed in
-   `deployment/site.config.json` `sites[0]` (the Site this gate serves, `foundation/main`), which narrows it but does not settle it.
-2. **Baseline on both hosts** for the corrected harness. It has not been re-run since `f6ea76a`; until it passes, the candidate is not
-   qualified, and Bootstrap's earlier both-host success at `c2c1d63` does not transfer to changed harness code.
+1. **Analytics collection** — the last seven assertions, reproduced identically on ubuntu-24.04 and windows-2025 in Baseline `48235902450`, so it is deterministic, not flaky. The route refuses with a deliberately bodyless `quiet(403)`, and the condition chain is now read from source rather than guessed: `readUnoServingPresentationFacts` sets `analyticsPath` only when the Site's presentation declares `analytics.enabled === true` **and** `resolveUnoAnalyticsForward().status === "enabled"` (`uno-serving.ts:1906`); the forward is enabled only for `http://127.0.0.1:<port>/<path>` with `UNO_ANALYTICS_TEST_LOOPBACK=1` and no hosted marker (`uno-analytics-forward.ts:70-82`). The route's earlier gates — media type, `readUnoRequestOrigin`, `readUnoOrigin`, caller burst, ceiling — are the ones contact already passes through the same edge. So the next step is one instrumented run in a scratch harness that prints which of the three `UnoAnalyticsCollection` reasons is returned, not another blind edit.
+2. **Baseline on both hosts** for the corrected harness: run `48235902450` (with Bootstrap `48235902339`) **ran the gate and failed on exactly those seven**, on both hosts, where `48065561717` had failed to start it at all. That is progress and it is still a failure; the candidate is not qualified.
+
 3. **Distribution** — the isolated run relaunched at `c2c1d63` (pid 42624, `.temp/dist-c2c1d63-retry.txt`) was still executing with
    buffered output when this report was written. It is evidence for `c2c1d63` only, and the harness commit changes nothing the gate
    measures, but its verdict must still be read before it is relied on.
