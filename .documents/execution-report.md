@@ -1,96 +1,86 @@
-# Execution report — matrix repaired, sitemap defect fixed, distribution commenced
+# Execution report — distribution accounted and corrected, integrity proved
 
-**Tested revision `3de3a7f`.** `deployment/` equals candidate `c2c1d638dc9db63c36e53b885b48db66224c024c` except the three authorized
-dictionary renames — verified again after leaked fixture files were found and removed (§5). Verdict: **not qualified.** The matrix is repaired
-and green, F5 is green with the restored contract assertion, and the sitemap discrepancy is fixed at its cause. Distribution remediation has
-**begun but not finished**, and its gate has not been re-run this cycle. No main publication, release, tag or provider activation.
+**Technical revision `ef9d3c2`** (`work/uno-assurance`). `deployment/` is byte-identical to candidate
+`c2c1d638dc9db63c36e53b885b48db66224c024c` apart from the three authorized dictionary renames — proved by digest after every gate run, not
+asserted (§3). Verdict: **not qualified.** Distribution remediation is materially advanced and in flight: of the 28 historical failures, **24
+are corrected and 12 of those are already observed passing in the current run**; the 4 adopter-media assertions remain failing. The complete
+distribution verdict at `ef9d3c2` had not finished when this report closed, and is stated as such rather than predicted.
 
-## 1. The matrix — the MCA's diagnosis was exact
+## 1. Distribution — all 28 accounted by name
 
-`harness.child` started `null`, the spawned process was never assigned to it, and `ask()` optional-chained `stdin.write`, so **no request was
-ever sent**. That single omission was the whole defect: with `harness.child = spawned` in place, the same file went from eight timeouts to
-**10 of 10 cases passing** in one run.
+The exact `49f3ec5` evidence is retained at `.temp/dist2.log` (`exit=1`, 28 failures). The earlier "3 media + 7 locale/nav + 11 R6" summary
+left seven unaccounted; the full list resolves into four classes:
 
-Corrected alongside it, as directed: the child is assigned before the handshake is awaited; `ask()` fails fast when no child is running and
-carries the child's stderr in every timeout; teardown closes stdin, waits for exit and only then removes the copy; the driver is ESM (the
-`require()` style was the lint regression) and reports **real** outcomes — navigation is now read through `planUnoServingNavigation` with the
-served Page's own identity, instead of a `page.navigation` field that does not exist.
-
-The cases were strengthened from Page-only queries to the three surfaces, before *and* after each mutation:
-
-| Case | What it now proves |
-|---|---|
-| baseline | 149-Page plan; both a root and a prefixed Site entry; sitemap body; non-empty navigation |
-| source edit | the title changes and **every** discovery surface stays identical (a title is not a declaration) |
-| visibility, root Site | `public → unlisted → public` with **no manifest change**: the address still serves, and discovery, sitemap and navigation all drop it, then restore |
-| visibility, prefixed Site | the same through `/germany/en-001/about`, with the Site's other Pages and the root Site untouched |
-| malformed / missing / restored | refused, absent from discovery and sitemap, neighbours unaffected, then served again |
-| declared kind | a Markdown Page given JSON is refused and unavertised |
-| Site separation | two Sites, two canonicals, two titles; editing one cannot reach the other |
-| declaration change | repointed at a source that exists **for it** (same identity, distinct bytes) — repointing at another Page's source is refused as an identity mismatch, and is not used as a positive fixture |
-| thirty successive edits | no stale answer at any revision, and the plan still describes the installation afterwards |
-
-## 2. The unlisted/sitemap discrepancy — cause found and corrected
-
-The assertion is **restored** in F5. The discrepancy was not in the planner: the planner excludes an unlisted Page, and it did so in the
-isolated child, in the Page route (`noindex: true`) and in the shell navigation (`linked: false`) — while `/sitemap.xml` still listed it.
-
-The difference was the **transport**, and the probe isolates it exactly:
-
-| Server | `public` | `unlisted` | `restored` |
+| Class | Count | Cause, as demonstrated | State at `ef9d3c2` |
 |---|---|---|---|
-| `next dev` | 32561 B, listed | **32378 B, not listed** | 32561 B, listed |
-| `next start` (production build) | 32561 B, listed | **32561 B, listed** | 32561 B, listed |
+| locale + navigation | 12 | One stale single-Site assumption: `lang` was required to be `en-001` on **every** Page, and the root Site's navigation was required to link **every** other Site's Pages — in an installation that publishes several Sites under one authority. Worse, the locale segment was matched **case-sensitively**, so an authored `en-GB` against an addressed `en-gb` left every prefixed Site looking like the root Site | **Corrected; passing in the live run** |
+| R6 installed geometry | 12 | The gate drove `http://127.0.0.1:<port>` at an installation that refuses an authority no binding declares, so every reading (`null of declared wide`, `0/0`, `canonical ''`, `303 null`) described the refusal document | **Corrected** (declared host + resolver args); not yet reached by the run at close |
+| adopter media | 3 | `/uno-media/en-001/adopter/0…2` → `404`, expected 74 bytes. The locator form is correct and round-trips: the Page is served at `/en-001/adopter`, and the fixtures write exactly where the zone roots read (`deployment/efs/capsule/<entity>/<facet>/<site>`, `deployment/content/assets`, `public/platform`). The failure is therefore in the **installed generation's** page-zone read, not in the emitter | **Failing — evidence retained** |
+| plate locator | 1 | `U06_CONTINUOUS the declared original plate is reachable through a locator of its own — 3 media locators on /en-001/components`; the same media read as above | **Failing** |
 
-Byte-identical bodies under `next start` while the page and navigation both honoured the change: the route was a **build-time prerender**, so
-the sitemap described the deployment as it was when the build ran and could never follow publication until the next deployment.
+The two corrections are not gate relaxations. The locale and navigation assertions are now derived per Page from the release's own declared
+locales and the Page's own Site prefix, so a prefixed Site is proved to declare *its* authored locale and a root-Site Page is proved to link the
+Pages **of its own Site** — a stricter statement about the real nine-Site shape than the single-Site one it replaced. The R6 correction makes
+the browser address the installation as the host it declares, which is the only way the geometry readings describe a Page at all.
 
-## 3. Distribution — commenced, with the first cause corrected
 
-The exact `49f3ec5` evidence is retained at `.temp/dist2.log` (its first line names that revision): `exit=1`, **28** assertions. Inventory by
-class: **adopter media 3** (`/uno-media/en-001/adopter/0…2` → 404), **locale/nav 7** (`every Page declares the authored full locale` and
-`navigation links every other published Page`, across the six-generation and rollback scenarios), **R6 installed geometry 11**, several of
-them reading `null`/`0`, and the remainder in `U06_CONTINUOUS` and `U06_UPGRADE`.
+## 2. The two remaining questions, corrected or answered
 
-The R6 class has a demonstrated cause, and it is the same arrival defect that cost F5 its browser phases: the gate launched Chromium with no
-authority and navigated `http://127.0.0.1:<port>/en-001/about` at an installation **designed to refuse an authority no binding declares**. Every
-geometry reading — `null of declared wide`, `0/0`, `canonical ''`, `303 null` — describes the refusal document, not the Page. The gate now maps
-the adopter's **own declared host** to the launcher's port (with the HTTPS-upgrade flag that otherwise turns the navigation into an SSL error) and
-navigates that authority, so the request arrives as the installation's visitor.
+**The F5 count is 787, and the 782 was mine to explain.** Baseline `f5l` (this script, before the sitemap fix): **786 ok + 1 fail = 787**. The
+"782 passed" I previously reported cannot be reproduced from any full log; the reconciliation is that it was a **partially executed phase**, not
+a smaller gate — the same script executed to completion reports **787**, and a phase that stops early is exactly what hides assertions.
 
-**Not yet corrected:** the adopter-media 404s (the rendered locator is `/uno-media/en-001/adopter/0`, so the question is whether the installed
-generation is missing the asset or cannot resolve it), and the locale/navigation completeness class. **The distribution gate has not been re-run**
-at this revision, so no claim is made about how many of the 28 the R6 correction removes.
+The alias assertion I had added was wrong, and the contract said so all along.
+`tests/deployment/u03-multisite-contract.test.mjs` enforces `alias:public-gate` and states *"G03 an unlisted Page keeps its canonical access and
+is never an alias destination"*. So `/components` answering `404` while the Page is `unlisted` is the product behaving correctly, and my
+assertion encoded the opposite belief. It now asserts the contract — **F5 787 passed, 0 failed**, with the restored sitemap assertion intact.
 
-## 4. Measured state at `3de3a7f`
+**Fixture integrity is proved, not argued.** `scripts/support/fixture-integrity.mjs` digests every file under `deployment/`:
+
+| Path | Result |
+|---|---|
+| Normal pass | **787/0**, and `deployment/` has no added, removed or changed file (173 files; `git status` clean) |
+| Injected failure (`F5_INJECT_FAILURE=1`, thrown **after** a fixture install and before its restore) | run ends `721 passed, 1 failed` on the injected error, and the tree is **byte-identical** to its pre-run baseline |
+
+That run also explains the leaked `de-ch` files found last cycle: the baseline captured mid-run contained them, and the *completing* run removed
+them and restored the three modified declarations. The residue came from an **interrupted** run. Limitation, stated plainly: a cancellation that
+kills the process before any `finally` runs cannot be made transactional by the script, and that path remains unproved.
+
+**Per-authority documents now answer for the authority they arrived on.** `sitemap.xml` and `robots.txt` read the raw `Host`, so behind a proved
+proxy they would 404 for every visitor. Both now resolve through `readUnoForwardedAuthority`, one rule shared with the analytics route: a proved
+platform proxy's forwarded host wins, an unproved one is never consulted, and a value that is not host-shaped is refused. Six unit cases cover
+it, and a live probe against `next start` proves the behaviours:
+
+| Request | Answer |
+|---|---|
+| declared host | `200`, lists the published Page |
+| undeclared host | `404` — sitemap and robots |
+| forged `x-forwarded-host`, untrusted | `200` with the **declared** document; the forged name never appears |
+| trusted forwarded authority | `200` with the declared authority's document |
+| trusted proxy, unbound forwarded authority | `404` |
+| public → unlisted → restored | listed → `32378 B`, not listed, Page still served `noindex` → listed |
+
+The sitemap's build-time-prerender defect remains fixed by `await connection()`, and the build reports `/sitemap.xml` and `/robots.txt` as
+**Dynamic**.
+
+## 3. Measured state at `ef9d3c2`
 
 | Gate | Result |
 |---|---|
-| `pnpm test` | 84 files, **1992 passed, 0 failed** (includes the 10 matrix cases) |
-| `pnpm lint` | **clean** — the two `require()` imports and the one `any` were the hosted regression |
-| `pnpm build` | `/sitemap.xml` and `/robots.txt` **Dynamic** |
-| F5 | **782 passed, 0 failed** |
+| `pnpm test` | 85 files, **1998 passed, 0 failed** — includes the 10-case isolation matrix and 6 authority cases |
+| `pnpm lint` · `pnpm build` | **clean** · sitemap and robots **Dynamic** |
+| F5 | **787 passed, 0 failed** (sitemap assertion restored, alias expectation corrected to `G03`) |
+| Fixture integrity | identical after a pass **and** after an injected failure |
+| Distribution | in flight at `ef9d3c2`; locale/navigation assertions **passing**, 3 adopter-media failures observed, R6 not yet reached |
 | Baseline / Bootstrap | not run at this revision; hosted runs pending |
 
-## 5. Fixture leak found and corrected
+## 4. Remaining, in order
 
-While verifying, `deployment/` was found dirty with `home.de-ch.json`, `about.de-ch.md`, `i18n/de-ch.json` and edits to three declaration files —
-the two-locale fixture. Nineteen unit tests were failing because of it, not because of any product change. The tracked files were restored and
-the three untracked fixtures removed; `deployment/` is again equal to the candidate except the three authorized renames. **Whether the now-passing
-F5 gate still leaks on some path is unverified**, and that is an obligation rather than a closed item.
+1. **Adopter media (4)** — the installed generation's page-zone read; compare the route's resolved root with the fixture's write path inside one
+   installed generation, then correct whichever is wrong.
+2. **Distribution verdict** — complete the run at a fixed revision and report its exit code, skips and artefact identities.
+3. **Baseline/Bootstrap both hosts at one final SHA**, then re-state every number from those runs.
+4. Regional dictionary selection/completeness/diagnostics and the cold/warm measurement remain carried, unchanged, from the prior report.
 
-## 6. Open, in order
-
-1. **Distribution** — adopter media, then locale/navigation completeness; re-run the gate at a fixed revision for a real verdict.
-2. **Fixture transactionality** — prove F5 leaves `deployment/` byte-identical after a clean pass *and* after a failure.
-3. Baseline/Bootstrap both hosts at one final SHA, then the report's numbers re-stated from those runs.
-
-Workspace: `work/uno-assurance` at `3de3a7f`, tree clean; `deployment/` equal to `c2c1d63` except the three authorized dictionary renames.
-
-`export const dynamic = 'force-dynamic'` did not prevent it.
-
-The correction is `await connection()` in `src/app/sitemap.xml/route.ts`, which states the runtime requirement the build must honour. The build
-output now marks `/sitemap.xml` and `/robots.txt` as **Dynamic**, and the same probe against `next start` returns 32378 B with the Page absent,
-still served at its own address, still `noindex`, still unlinked, and restored when the document is.
-
-**F5: 782 passed, 0 failed** — the assertion restored, nothing weakened.
+Workspace: `work/uno-assurance` at `ef9d3c2`; `deployment/` equal to `c2c1d63` except the three authorized renames; scratch in `.temp/`
+(`dist2.log` retained as the exact `49f3ec5` evidence, `dist6.log` as the run in flight).
