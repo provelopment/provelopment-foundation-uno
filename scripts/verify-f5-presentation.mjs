@@ -11,7 +11,7 @@
  * WHAT IT NEVER DOES. It opens no socket to a provider, loads no provider script, follows no external link and transmits nothing: every request is to the
  * local server it started, under one reserved authority. Every fixture is removed again and the declaration files are proved byte-identical afterwards.
  */
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
@@ -20,6 +20,11 @@ import { join, resolve } from "node:path";
 import zlib from "node:zlib";
 
 const ROOT = resolve(import.meta.dirname, "..");
+
+// MANDATORY PREFLIGHT, and it fails closed. A run that was cancelled cannot restore what it had already installed, so residue from an unfinished
+// run must never be allowed to contribute evidence: this refuses to start while any fixture-owned name is still on disk, in either root a fixture
+// writes (`deployment/` or `public/`). It is a check about the *inputs*, so it runs before a single assertion could be misread.
+execFileSync(process.execPath, [join(ROOT, "scripts", "support", "fixture-integrity.mjs"), "preflight"], { cwd: ROOT, stdio: "inherit" });
 
 /**
  * `M1`: the one address the shipped emblem is advertised at.
