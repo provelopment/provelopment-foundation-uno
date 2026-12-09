@@ -24,6 +24,7 @@
  * authorised `200`; `HEAD` ignores a range; an `If-Range` without a supported validator is ignored, because this route
  * publishes no ETag and no modification time.
  */
+import { readUnoForwardedTrust, readUnoRequestOrigin } from "../../../core/contact/uno-request-integrity";
 import { readUnoServingMedia } from "../../../config/uno-serving";
 
 /** Every request is authorised and read fresh; nothing about a locator is cached at build time. */
@@ -103,13 +104,40 @@ function rangeNotSatisfiable(mime: string, total: number): Response {
   });
 }
 
+/**
+ * The authority this request actually arrived on.
+ *
+ * Resolved the way every other endpoint resolves it: from the connection, or from the forwarded headers **only** under a declared
+ * platform trust. Reading the `host` header alone authorised nothing behind an edge — the socket sees the loopback address while the
+ * visitor arrived on the declared name — so every asset was a silent `404`.
+ */
+function originHost(request: Request): string | null {
+  const { trust } = readUnoForwardedTrust(process.env);
+  let url: URL | null = null;
+  try {
+    url = new URL(request.url);
+  } catch {
+    url = null;
+  }
+  const origin = readUnoRequestOrigin({
+    urlScheme: url?.protocol.replace(":", "") ?? "",
+    urlHost: url?.host ?? "",
+    forwardedHost: request.headers.get("x-forwarded-host"),
+    forwardedProto: request.headers.get("x-forwarded-proto"),
+    trust,
+  });
+  return origin === null ? null : origin.host;
+}
+
 /** Serve one authorised occurrence, or answer a real 404. */
 export async function GET(
   request: Request,
   context: { params: Promise<{ segments: readonly string[] }> },
 ): Promise<Response> {
   const { segments } = await context.params;
-  const outcome = await readUnoServingMedia(segments, request.headers.get("host") ?? "");
+  const host = originHost(request);
+  if (host === null) return notFound();
+  const outcome = await readUnoServingMedia(segments, host);
   if (outcome.status !== "resolved") return notFound();
 
   const body = new Uint8Array(outcome.bytes);
@@ -160,7 +188,9 @@ export async function HEAD(
   context: { params: Promise<{ segments: readonly string[] }> },
 ): Promise<Response> {
   const { segments } = await context.params;
-  const outcome = await readUnoServingMedia(segments, _request.headers.get("host") ?? "");
+  const headHost = originHost(_request);
+  if (headHost === null) return notFound();
+  const outcome = await readUnoServingMedia(segments, headHost);
   if (outcome.status !== "resolved") return notFound();
 
   const total = new Uint8Array(outcome.bytes).byteLength;
