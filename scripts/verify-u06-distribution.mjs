@@ -1091,6 +1091,19 @@ async function assertInstallation(report, target, label, expectedDigest) {
     const canonicalHost = base.host;
     const canonical = base.canonical;
     const path = (loc) => (loc.startsWith(canonical) ? loc.slice(canonical.length) || "/" : loc);
+    // A qualified installation publishes several Sites under one authority, so an address carries its Site prefix *and* its authored locale:
+    // `/germany/de-CH/ueber-uns` and `/en-001/about` are different Sites in different locales. Both facts are read from the address against the
+    // release's own declared locales, so neither assertion assumes the neutral starter's single Site. The single-Site assumption is exactly what
+    // made these two fail in every generation: `lang` was required to be `en-001` everywhere, and the root Site's navigation was required to link
+    // every other Site's Pages.
+    const declaredLocales = new Set(declaredPages(release).flatMap((page) => page.locales));
+    const segmentsOf = (loc) => path(loc).split("/").filter((segment) => segment !== "");
+    const addressLocale = (loc) => segmentsOf(loc).find((segment) => declaredLocales.has(segment)) ?? null;
+    const addressSite = (loc) => {
+      const segments = segmentsOf(loc);
+      const at = segments.findIndex((segment) => declaredLocales.has(segment));
+      return at <= 0 ? "" : `/${segments.slice(0, at).join("/")}`;
+    };
 
     const root = await request(port, "/", host);
     report.check(`${label} the demonstration root answers`, root.status === 200, String(root.status));
@@ -1122,7 +1135,8 @@ async function assertInstallation(report, target, label, expectedDigest) {
     );
     report.check(
       `${label} every Page declares the authored full locale`,
-      served.every((page) => /<html lang="en-001"/u.test(page.body)),
+      served.every((page) => addressLocale(page.loc) !== null && page.body.includes(`<html lang="${addressLocale(page.loc)}"`)),
+      JSON.stringify(served.filter((page) => addressLocale(page.loc) === null || !page.body.includes(`<html lang="${addressLocale(page.loc)}"`)).map((page) => [path(page.loc), addressLocale(page.loc)])),
     );
 
     const home = served.find((page) => page.body.includes("Foundation Uno"));
@@ -1144,10 +1158,15 @@ async function assertInstallation(report, target, label, expectedDigest) {
     );
   }
     report.check(`${label} the current Page is marked in navigation`, navigation.includes('aria-current="page"'));
-    const otherPaths = served.filter((page) => page !== home).map((page) => path(page.loc));
+    // Scoped to the Site that publishes the carrier Page: the shell draws one Site's navigation, so a root-Site Page cannot be expected to offer a
+    // link to a sibling Site's Page — and must not, because each Site is independently deployable and navigates only its own Pages.
+    const homeSite = home === undefined ? "" : addressSite(home.loc);
+    const otherPaths = served
+      .filter((page) => page !== home && addressSite(page.loc) === homeSite)
+      .map((page) => path(page.loc));
     report.check(
       `${label} navigation links every other published Page`,
-      otherPaths.every((address) => navigation.includes(`href="${address}"`)),
+      otherPaths.length > 0 && otherPaths.every((address) => navigation.includes(`href="${address}"`)),
       otherPaths.join(", "),
     );
 
