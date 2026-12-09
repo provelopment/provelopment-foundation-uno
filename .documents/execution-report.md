@@ -1,59 +1,79 @@
-# Execution report — three endpoints now authorise the authority they arrived on
+# Execution report — a media locator names one public Page address
 
-**Tested technical revision `5dc3c86`.** Product and deployment inputs unchanged at
-`c2c1d638dc9db63c36e53b885b48db66224c024c`; `deployment/` is byte-identical to it. Verdict: **not qualified.** Bootstrap passes on both
-hosts; Baseline now reaches step 35 and stops there. No main publication, release, tag, donor change or provider activation; nine Sites,
+**Tested technical revision `49f3ec5`** (harness, serving, one application module, two routes). Product and deployment inputs unchanged
+at `c2c1d638dc9db63c36e53b885b48db66224c024c`; `deployment/` byte-identical to it. Verdict: **not qualified.** Hosted Baseline now
+reaches step 36; media is green on both hosts. No main publication, release, tag, donor change or provider activation; nine Sites,
 149 Pages, starter, branding and navigation intact.
 
-## What was wrong, and what changed
+## The media defect, confirmed and corrected
 
-**One defect class, three endpoints.** Each resolved its authority from something other than the request it was answering, so behind the
-declared platform edge every one of them refused traffic that had legitimately arrived.
+The MCA's hypothesis was right, and the ambiguity was structural. Nine Sites answer one authority — `foundation/main` at the root and
+eight under prefixes such as `/demo-1/` — and several publish a Home at the same Site-local path. The emitter wrote the **Site-local**
+path (`/uno-media/en-001/1`), and the route turned it back into a Page by asking *every* binding that shares the authority and refusing
+unless exactly one answered. With several Homes named `en-001`, more than one always answered, so the locator was refused even though
+the Page had already passed media preflight.
 
-- **Analytics collector** (`src/app/api/analytics/route.ts`) was handed the raw `Request`. That object has no `host` property, so
-  `readRequestInput` returned `null`, `resolveUnoServingRequest` refused as `serving:input-invalid`, and every collection answered the
-  bodyless `403` — with the Site opted in and the endpoint configured. It now resolves for `origin.host`, the authority its own origin
-  check verified, exactly as the contact endpoint always has. Proven first by a bounded in-process diagnostic (six request shapes, all
-  `analytics:publication-unproven`) and separately by a new guard test that the committed presentation validates and that the served
-  Site (`foundation/main`) is the Site that declares the opt-in.
-- **Media route** (`src/app/uno-media/[...segments]/route.ts`) authorised from `request.headers.get("host")`, the socket address, in both
-  `GET` and `HEAD`. One `originHost()` resolver now derives the authority from the connection, or from forwarded headers **only** under a
-  declared trust, and both handlers use it.
+Both halves are corrected, coherently:
 
-**The edge fixture** (`scripts/support/authority-edge.mjs`) no longer buffers whole bodies: it pipes them, so a stalled, oversized or
-cancelled body reaches the application with its real shape. It strips every caller-supplied `x-forwarded-*`, `x-real-ip` and `forwarded`
-claim and writes the authority it presents plus the peer address it observed; it answers `421` to any arrival on a name it does not
-present. `U05_EDGE` proves both halves each run. Certificate trust remains scoped to the single launched browser process.
+- **Emitter** — `planUnoPageAssets(page, publicPath)` now takes the address the Page was actually served at, so a locator carries the
+  public address (`/uno-media/demo-1/en-001/0`). A Page at the authority root keeps its existing form, so valid single-Site locators are
+  unchanged. The address is validated against the very segment alphabet the route parses, so the emitter can never publish a locator
+  that could not resolve.
+- **Consumer** — `readUnoServingMedia` resolves the locator's address through `planUnoServingPage({ host, pathname: address })`, the same
+  authoritative routing a Page request uses, and the sibling-probing resolver is gone. Ownership, occurrence, visibility, MIME, size,
+  integrity and every refusal are untouched: nothing but the resolution of the address changed.
 
-**Process lifetime.** A wedged run cost this campaign two distribution attempts and once distorted a timing measurement. The earlier
-retry on 9 December sat for two hours with flat CPU and an empty log, so it was terminated and is disclosed rather than transferred.
-`scripts/support/durable-run.mjs` now runs such work with synchronous log writes, a 15-second heartbeat and a final verdict line.
+Runtime-owned media is preserved: the bytes are still read from confined physical files at request time by `readUnoOwnedMedia`, after
+the same preflight the Page itself passed. No build-only asset, no public path, no arbitrary read.
 
-## Measured
+**Evidence.** `pnpm test:media` **65 passed, 0 failed** locally, and the hosted F2 step passes on ubuntu-24.04 and windows-2025. New
+regression tests (`tests/unit/uno-media-address.test.ts`) pin the defect and the fix: the locator carries the prefix; the root Site keeps
+its form; an unparseable address is refused; `/en-001/0` and `/demo-1/en-001/0` both get past publication; `london/en-001/0` — a
+Site-local spelling that is not an address — refuses; an undeclared authority and an out-of-range occurrence refuse.
 
-- `pnpm test:contact:states`: **97 passed, 0 failed** (was 88/7), all analytics assertions included.
-- `pnpm test:actions` (F1): **52 passed, 0 failed** (was "server did not start"), migrated to the declared authority through the edge.
-- `pnpm test:media` (F2): **61 passed, 4 failed** — poster and caption-track assertions answer `404` with an empty body. The media
-  authorisation fix did not change this, which places the residual in the fixture/build boundary: the gate installs its media after the
-  production build, and this route is served from a built artifact.
-- `pnpm test`: **81 files, 1968 tests, 0 failures** (14–20 s on an idle machine). Last cycle's 6.1 s discovery failure was a wedged local
-  run competing for CPU, not code.
-- Hosted, on `5dc3c86`: Bootstrap [48248271460](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/48248271460)
-  **success on both hosts**; Baseline
-  [48248271505](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/48248271505) fails **only** at step 35 (F2).
-  Earlier: Baseline [48245730954](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/48245730954) failed only at
-  step 34 (F1) — fixed since — and at step 32 before that; Bootstrap `48245731365` passed.
+## The latency, attributed
+
+Measured in-process, no HTTP, on an idle machine: page plan **48 ms cold / 15 ms warm**, media **15–24 ms**, navigation **39–59 ms**,
+discovery **1836 ms cold and 1771 ms warm**. Discovery was rebuilt on *every* request: nine Sites, every candidate Page read and
+validated. It is now memoised per declaration snapshot (`WeakMap` keyed by the authority object, which `readAuthority()` replaces
+whenever the snapshot changes, so invalidation is unchanged).
+
+- Discovery: **1923 ms → 1 ms** warm.
+- Page time-to-first-byte over HTTP: **9076 ms → 100 ms** warm; a prefixed Site **304 ms**.
+- **Remaining limitation, disclosed:** the *first* render after boot still pays ≈9 s (the discovery computation itself, slower under the
+  built server than in-process). It is one-time, not per-request, and it is measured rather than assumed.
+
+## Verification and process lifetime
+
+`scripts/support/durable-run.mjs` now records the exact revision with the run, writes output synchronously, and writes its verdict on
+`close` — after the child's streams drain, not at `exit`. `scripts/verify-u06-distribution.mjs` streams a `start` and a `packaged`
+marker and every failure the moment it happens, because the gate reports once at the end: three runs were lost to an empty log, and a
+long run must leave evidence before it finishes.
+
+The distribution run at `49f3ec5` is in flight with `start` and `packaged` recorded and its first streamed failures visible — **U06_UPGRADE**
+locale and navigation completeness expectations. Those are evidence, not a verdict, and no earlier run's result is transferred.
+
+## Hosted and local, measured
+
+| Gate | Result |
+|---|---|
+| Bootstrap `49f3ec5` ([48254037493](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/48254037493)) | **success, both hosts** |
+| Baseline `b728a2e` ([48253981589](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/48253981589)) | 41 steps pass, fails at **step 36** (SEO); F1 and F2 now pass on both hosts |
+| Baseline `49f3ec5` ([48254037508](https://github.com/provelopment/provelopment-foundation-uno/actions/runs/48254037508)) | pending when written |
+| `pnpm test` | **82 files, 1975 tests, 0 failures** |
+| `test:contact:states` | **97 / 0** |
+| `test:actions` (F1) | **52 / 0** |
+| `test:media` (F2) | **65 / 0** |
+| `test:locale` (F4) | migrated to the declared authority; the committed Page now serves, next gaps below |
 
 ## Open, in order
 
-1. **F2 media assets** — four assertions. The route authorises correctly now; the remaining question is how a fixture-supplied asset
-   reaches a built artifact. Either the gate builds after installing its media, or the media zone is read from disk at request time;
-   that decision belongs with the media-zone design, not with the gate.
-2. **Everything behind step 35** — U03/U04, readiness, presentation, responsive and distribution steps have not run on this revision.
-3. **Distribution verdict for `5dc3c86`** — the durable run (`.temp/dist-final.log`, heartbeat still advancing) had not finished; nothing
-   from the terminated run is claimed.
-4. **A disclosed characteristic, not a defect to fix blind**: a declared-authority Page render costs ≈8 s per request while a loopback
-   refusal answers in ≈10 ms, by design — `uno-serving.ts:162` states that nothing beyond the authority is memoised and every request
-   re-reads and re-validates its Page.
+1. **F3 (SEO)** — the authored `og:image` is absent, so `view.openGraph.image` is `null` and the authored card assertions cannot run. The
+   default-card assertion expects `https://uno-starter.example/og/en-001`; the authored case expects a fixture-supplied image. The next
+   step is the SEO projection's image decision, not the gate.
+2. **F4 (locale)** — `/en-001/about` answers `404` under the authority, and the reader lists `["en-001","en-gb"]` where the gate expects
+   the authored set.
+3. **Behind them** — presentation, responsive, U03/U04 and the distribution steps have not run on this revision.
+4. **Distribution verdict for `49f3ec5`**, whose streamed `U06_UPGRADE` failures are the current evidence.
 
-Prior reports by revision: `11e5903`, `59ea420`, `1d26a37`.
+Prior reports by revision: `93dd7f4`, `11e5903`, `59ea420`.
