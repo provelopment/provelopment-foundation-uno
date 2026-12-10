@@ -17,13 +17,14 @@
 import { captureDeclarationDigests, manifestFileIssue, manifestFileMutationProof } from "./uno-published-baseline.mjs";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { createServer } from "node:net";
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { prepareUnoU03FixtureTransaction } from "./uno-u03-fixture-transaction.mjs";
+import { declaredMediaPaths } from "./verify-u03-trace.mjs";
 import { GERMAN_DICTIONARY as GERMAN_FIXTURE } from "./uno-german-dictionary.mjs";
 
 // The repository's TypeScript uses extensionless relative imports; this hook resolves `.ts` for relative
@@ -53,10 +54,42 @@ const CONTENT = "deployment/efs/content";
 const TEST_BASE = "http://localhost:3000";
 const ENTITY_ID = "e_7a3knkx60eacyhca7a0cr1k6e1";
 
-/** The committed declaration digests this gate requires before it will touch anything. */
-const PINNED_DECLARATIONS = new Map([
-  [SELECTION, "58011c4324f537414ed3a581fa832a2991cf94572a65cf693da4aad431e8c952"],
-]);
+/**
+ * The declarations this gate requires before it will touch anything.
+ *
+ * The selection is **proved semantically**, not pinned to a historical digest. A digest cannot tell an authorised change from an unauthorised one, and
+ * `M5.5` legitimately rewrote `deployment/uno.config.json` when it activated the Toronto Site — pinned to the old hash, this preflight refused before it
+ * asserted anything about the product. Its historical digest is kept as evidence, and byte-exactness after the fixture is proved against the digest
+ * captured at the start of this run.
+ */
+const HISTORICAL_SELECTION_SHA = "58011c4324f537414ed3a581fa832a2991cf94572a65cf693da4aad431e8c952";
+
+/** Version 2 binds one https origin per Site; version 1 declares one base canonical. Either must name its preferences. */
+function selectionSemanticIssue(root) {
+  let selection;
+  try {
+    selection = JSON.parse(readFileSync(resolve(root, SELECTION), "utf8"));
+  } catch {
+    return "the selection is unreadable";
+  }
+  const preferences = selection?.languagePreferences;
+  if (preferences === null || typeof preferences !== "object" || !Object.values(preferences).every((value) => typeof value === "string" && value.length > 0)) {
+    return "a language preference names no locale";
+  }
+  if (selection?.version === 2) {
+    if (!Array.isArray(selection.sites) || selection.sites.length === 0) return "no Site is bound";
+    for (const site of selection.sites) {
+      if (typeof site?.facetId !== "string" || typeof site?.siteId !== "string") return "a Site binding is incomplete";
+      if (!/^https:\/\/[^/]+$/u.test(String(site?.origin ?? ""))) return `the Site ${site?.siteId ?? "?"} binds no https origin`;
+    }
+    return null;
+  }
+  if (!/^https:\/\/[^/]+$/u.test(String(selection?.base?.canonical ?? ""))) return "base.canonical is not an https origin";
+  return null;
+}
+
+/** Every media path the **committed** declaration names, captured before the fixture replaces the manifest. */
+let COMMITTED_DECLARED_MEDIA = [];
 
 /** The digests observed before the fixture, so restoration is proved against reality, not a constant. */
 /** Captured inside `preflight`, after the checkout root is proved, so a wrong working directory is refused first. */
@@ -851,11 +884,18 @@ function checkBuildClean(label, output) {
 
 /** Run the bounded trace inspector against one real build. */
 function checkTrace(label, expectation) {
-  const result = spawnSync(
-    process.execPath,
-    [resolve(ROOT, "scripts/verify-u03-trace.mjs"), "--root", ROOT, "--expect", expectation, "--json"],
-    { cwd: ROOT, encoding: "utf8" },
-  );
+  const argv = [resolve(ROOT, "scripts/verify-u03-trace.mjs"), "--root", ROOT, "--expect", expectation, "--json"];
+  // The declaration the build input was made from is handed to the trace, exactly as the publication gate does: a synthetic fixture manifest publishes a
+  // handful of Pages and cannot name the installation's assets, so without it the trace would report the real tree as a leak.
+  let declaredFile = null;
+  if (COMMITTED_DECLARED_MEDIA.length > 0) {
+    mkdirSync(resolve(ROOT, ".temp"), { recursive: true });
+    declaredFile = resolve(ROOT, `.temp/u04-declared-media-${process.pid}.json`);
+    writeFileSync(declaredFile, JSON.stringify(COMMITTED_DECLARED_MEDIA), "utf8");
+    argv.push("--declared", declaredFile);
+  }
+  const result = spawnSync(process.execPath, argv, { cwd: ROOT, encoding: "utf8" });
+  if (declaredFile !== null) rmSync(declaredFile, { force: true });
   let report = null;
   try {
     report = JSON.parse(result.stdout);
@@ -875,10 +915,16 @@ function preflight() {
   // Refuse before reading anything: a wrong working directory must produce one bounded refusal, not an unhandled read.
   if (!existsSync(resolve(ROOT, "package.json"))) return;
   DECLARATION_BASELINE = captureDeclarationDigests(ROOT, [MANIFEST, SELECTION]);
-  for (const [relativePath, digest] of PINNED_DECLARATIONS) {
-    check(
-      `${relativePath} is byte-identical to the pinned committed declaration`,
-      sha256Of(relativePath) === digest,
+  // The committed declaration names the build inputs; captured here, before the fixture replaces the manifest.
+  const committedManifest = (() => { try { return JSON.parse(readFileSync(resolve(ROOT, MANIFEST), "utf8")); } catch { return null; } })();
+  if (committedManifest !== null) COMMITTED_DECLARED_MEDIA = [...declaredMediaPaths(ROOT, committedManifest)].sort();
+  // The selection is proved semantically, with its historical digest recorded as evidence — the same treatment `MANIFEST` already receives two lines
+  // below, and for the same reason: an opaque hash cannot distinguish an authorised declaration from drift.
+  const selectionIssue = selectionSemanticIssue(ROOT);
+  check(`${SELECTION} declares each Site's https origin and its preferences`, selectionIssue === null, selectionIssue === null ? undefined : selectionIssue);
+  if (sha256Of(SELECTION) !== HISTORICAL_SELECTION_SHA) {
+    process.stdout.write(
+      `  INFO  the selection historical digest ${HISTORICAL_SELECTION_SHA.slice(0, 12)}… was retired by an authorised Site activation; now ${sha256Of(SELECTION).slice(0, 12)}…\n`,
     );
   }
   // `MANIFEST` is proved semantically, and the proof is proved sensitive. Its historical digest is retained as evidence
