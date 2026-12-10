@@ -3535,15 +3535,21 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
           ["an acknowledgement written by another attempt is refused", "wrongNonce", "not-this-attempt-nonce", "acknowledgement"],
           ["a checkpoint started outside this attempt's window is refused", "stale", "outside-this-attempt", "checkpoint"],
           ["an acknowledgement nominating its own child as the installer is refused", "selfAncestry", "self-ancestry", "ownership"],
-          ["an acknowledgement outside the owned process tree is refused", "unowned", "unknown-ancestry", "ownership"],
+          ["an acknowledgement outside the owned process tree is refused", "unowned", ["unknown-ancestry", "ancestry-too-deep"], "ownership"],
           ["an acknowledgement that omits the grandchild is refused", "noGrandchild", "grandchild-unknown", "ownership"],
           ["an acknowledgement that reuses the child as its grandchild is refused", "reusedPid", "not-distinct", "ownership"],
         ];
         for (const [label, key, reason, layer] of refusalCases) {
           const decision = decisions[key];
+          // `reason` may name one acceptable refusal or several. The live outsider case names two, because *which* fail-closed ownership reason a real
+          // process chain produces is a fact about this machine: a machine whose ancestry is deeper than the bounded walk legitimately exhausts the
+          // bound (`ancestry-too-deep`) rather than meeting a pid the platform cannot describe (`unknown-ancestry`). Neither is permission, and the
+          // acceptance is of *two refusals*, never of an unknown owner — so the bound is not raised and the question is not weakened. Each reason has
+          // its own deterministic proof immediately below.
+          const accepted = Array.isArray(reason) ? reason : reason === null ? null : [reason];
           report.check(
             `U06_CONTINUOUS ${label}`,
-            decision.ok === false && decision.layer === layer && (reason === null || decision.reason === reason),
+            decision.ok === false && decision.layer === layer && (accepted === null || accepted.includes(decision.reason)),
             JSON.stringify({ layer: decision.layer, reason: decision.reason, detail: decision.detail }).slice(0, 240),
           );
           // The same refusal, observed at the boundary rather than inferred from the returned object.
@@ -3553,6 +3559,22 @@ console.log(`verify-u06-distribution: ${report.passes.length} passed, ${report.f
             JSON.stringify({ invoked: probes[key].outcome.invoked, performed: probes[key].performed }),
           );
         }
+
+        // Both fail-closed ownership reasons, proved deterministically rather than depending on where this machine's process table happens to end.
+        // NOT PROVED is the only third answer, and it is never a pass.
+        const noSuchPid = descendsFrom(0, Number(process.pid));
+        report.check(
+          "U06_CONTINUOUS a pid the platform cannot describe is refused as unknown ancestry",
+          noSuchPid.ok === false && noSuchPid.reason === "unknown-ancestry",
+          JSON.stringify({ chain: noSuchPid.chain, reason: noSuchPid.reason }),
+        );
+        const grandparent = processParentOf(processParentOf(process.pid));
+        const exhausted = grandparent === null ? null : descendsFrom(process.pid, grandparent, 0);
+        report.check(
+          "U06_CONTINUOUS an ancestry walk that exhausts its bound is refused as too deep",
+          exhausted !== null && exhausted.ok === false && exhausted.reason === "ancestry-too-deep",
+          JSON.stringify({ grandparent, chain: exhausted?.chain ?? null, reason: exhausted?.reason ?? null }),
+        );
 
         if (linkedCreated) {
           report.check(

@@ -9,6 +9,7 @@
  * still on disk. The preflight is the fail-closed gate: an interrupted run cannot be made transactional, so it must not be allowed to contribute
  * evidence.
  */
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
@@ -45,10 +46,27 @@ const paths = Object.keys(files);
 
 if (mode === "preflight") {
   const residue = paths.filter((path) => RESIDUE.some((pattern) => pattern.test(path.replace(/^deployment\/|^public\//u, ""))));
+  // NAME PATTERNS ARE NOT ENOUGH. A cancelled run can leave an *existing* declaration modified rather than leaving a new file, and a name scan cannot see
+  // that. The preflight therefore also requires the working tree to be exactly the candidate's own for both roots: git reports a modified, deleted or
+  // untracked path in either root, and any of those is residue that would silently change what the gate proves. Authored locales are not filtered —
+  // they are committed, so they are part of the candidate and pass; only a *difference from the candidate* fails here.
+  const status = spawnSync("git", ["status", "--porcelain", "--", "deployment", "public"], { cwd: ROOT, encoding: "utf8" });
+  const altered = String(status.stdout ?? "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+  const gitUsable = status.status === 0;
   console.log(
-    JSON.stringify({ label: "fixture-integrity preflight", files: paths.length, clean: residue.length === 0, residue: residue.slice(0, 20) }),
+    JSON.stringify({
+      label: "fixture-integrity preflight",
+      files: paths.length,
+      clean: residue.length === 0 && gitUsable && altered.length === 0,
+      residue: residue.slice(0, 20),
+      candidateExact: gitUsable ? altered.length === 0 : null,
+      altered: altered.slice(0, 20),
+    }),
   );
-  if (residue.length > 0) process.exitCode = 1;
+  if (residue.length > 0 || !gitUsable || altered.length > 0) process.exitCode = 1;
 } else if (mode === "before") {
   writeFileSync(String(out), `${JSON.stringify(files, null, 2)}\n`, "utf8");
   console.log(JSON.stringify({ label: "fixture-integrity baseline", files: paths.length, written: String(out) }));

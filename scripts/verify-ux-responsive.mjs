@@ -88,7 +88,16 @@ async function startServer(port) {
   }
 }
 
-const base = (port) => `http://${AUTHORITY}:${port}`;
+/**
+ * The address every navigation uses: the declared authority, with no port in it.
+ *
+ * The installation compares a request's `Host` **exactly** against the origins its declaration binds, and a port is part of an authority — so
+ * `uno-starter.example:4173` is not `uno-starter.example`. Navigating to `http://<authority>:<port>` therefore sent a `Host` the installation does
+ * not declare and every phase measured the **refusal document**: at 1280px the rail does not exist in it, so `.uno-rail__toggle-button` never appeared
+ * and the click timed out after 30s. The browser is mapped onto the loopback port instead (`--host-resolver-rules`), so the address names the
+ * authority and the socket is reached without the port ever entering the header. `port` is kept in the signature because the mapping needs it.
+ */
+const base = () => `http://${AUTHORITY}`;
 
 
 /** Everything one rendered shell can be asked about itself, without leaving the page. */
@@ -467,7 +476,7 @@ function judgeRailSurface(seen, options) {
 /** One composed cell: a viewport, a composition and a rail state, measured and photographed. */
 async function measure(context, port, cell) {
   const page = await context.newPage();
-  await page.goto(`${base(port)}${cell.path}`, { waitUntil: "load" });
+  await page.goto(`${base()}${cell.path}`, { waitUntil: "load" });
   const seen = await observe(page);
   const tag = `${cell.path} ${cell.width}x${cell.height} ${cell.mode}/${cell.rail}`;
   const name = `${cell.path.replace(/\//gu, "_")}-${cell.width}x${cell.height}-${cell.mode}-${cell.rail}`;
@@ -559,9 +568,10 @@ async function main() {
   const server = await startServer(port);
   const browser = await chromium.launch({
     headless: true,
-    // The Site is served by its own authority, so the browser is told where that authority lives rather than the product being asked to answer on another
-    // name — the same technique the accepted capture uses, and the reason a `Host` header cannot be spoofed into the assertion.
-    args: [`--host-resolver-rules=MAP ${AUTHORITY} ${HOST}`],
+    // The Site is served by its own authority, so the browser is told where that authority lives — including the port the process actually owns —
+    // rather than the product being asked to answer on another name, and rather than the port being sent in the `Host` header. The same technique the
+    // accepted capture uses, and the reason a `Host` header cannot be spoofed into the assertion.
+    args: [`--host-resolver-rules=MAP ${AUTHORITY} ${HOST}:${port}`],
   });
   try {
     // 1. The matrix: every width, both compositions, both rail states, at a normal window height.
@@ -570,8 +580,8 @@ async function main() {
         for (const width of WIDTHS) {
           const context = await browser.newContext({ viewport: { width, height: 900 } });
           await context.addCookies([
-            { name: "uno-nav", value: mode, url: base(port) },
-            { name: "uno-rail", value: rail, url: base(port) },
+            { name: "uno-nav", value: mode, url: base() },
+            { name: "uno-rail", value: rail, url: base() },
           ]);
           await measure(context, port, { path: "/en-001", width, height: 900, mode, rail });
           await context.close();
@@ -582,7 +592,7 @@ async function main() {
     // 2. Short and landscape windows, where the rail's own scroll and the bottom bar's reach are decided.
     for (const [width, height] of [[320, 320], [390, 400], [768, 400], [1280, 400], [896, 412]]) {
       const railContext = await browser.newContext({ viewport: { width, height } });
-      await railContext.addCookies([{ name: "uno-nav", value: "sidebar", url: base(port) }]);
+      await railContext.addCookies([{ name: "uno-nav", value: "sidebar", url: base() }]);
       await measure(railContext, port, { path: "/en-001", width, height, mode: "sidebar", rail: "compact" });
       await railContext.close();
       const barContext = await browser.newContext({ viewport: { width, height } });
@@ -593,9 +603,9 @@ async function main() {
     // 3. The other authored surfaces: the nested Page, the Page of disclosures, and the second locale at both ends of the range.
     for (const [path, width] of [["/en-001/about", 320], ["/en-001/components", 320], ["/en-001/about", 1280], ["/en-001/components", 1280]]) {
       const context = await browser.newContext({ viewport: { width, height: 800 } });
-      await context.addCookies([{ name: "uno-nav", value: "sidebar", url: base(port) }]);
+      await context.addCookies([{ name: "uno-nav", value: "sidebar", url: base() }]);
       const page = await context.newPage();
-      const response = await page.goto(`${base(port)}${path}`, { waitUntil: "load" });
+      const response = await page.goto(`${base()}${path}`, { waitUntil: "load" });
       if (response === null || response.status() !== 200) {
         check(`${path} ${width}px: the surface is served`, false, String(response?.status()));
         await context.close();
@@ -612,9 +622,9 @@ async function main() {
 
     // 4. Interaction: the small-band panel is reached by keyboard, entered by Tab, and gone once a destination is followed.
     const small = await browser.newContext({ viewport: { width: 390, height: 800 } });
-    await small.addCookies([{ name: "uno-nav", value: "sidebar", url: base(port) }]);
+    await small.addCookies([{ name: "uno-nav", value: "sidebar", url: base() }]);
     const smallPage = await small.newPage();
-    await smallPage.goto(`${base(port)}/en-001`, { waitUntil: "load" });
+    await smallPage.goto(`${base()}/en-001`, { waitUntil: "load" });
     await smallPage.evaluate(() => document.body.focus());
     let reachedSummary = false;
     for (let step = 0; step < 30 && !reachedSummary; step += 1) {
@@ -659,7 +669,7 @@ async function main() {
         for (const direction of ["forward", "reverse"]) {
           const label = `${walkWidth}x${walkHeight} ${direction} from the panel`;
           await smallPage.setViewportSize({ width: walkWidth, height: walkHeight });
-          await smallPage.goto(`${base(port)}/en-001`, { waitUntil: "load" });
+          await smallPage.goto(`${base()}/en-001`, { waitUntil: "load" });
           await smallPage.evaluate(() => {
             const disclosure = document.querySelector("details.uno-rail__disclosure");
             if (disclosure instanceof HTMLDetailsElement) disclosure.open = true;
@@ -797,7 +807,7 @@ async function main() {
         },
       ]) {
         await smallPage.setViewportSize({ width: 390, height: 900 });
-        await smallPage.goto(`${base(port)}/en-001`, { waitUntil: "load" });
+        await smallPage.goto(`${base()}/en-001`, { waitUntil: "load" });
         await smallPage.evaluate(() => {
           const disclosure = document.querySelector("details.uno-rail__disclosure");
           if (disclosure instanceof HTMLDetailsElement) disclosure.open = true;
@@ -823,7 +833,7 @@ async function main() {
 
       // `Escape` dismisses the transient panel and returns focus to the control that opened it — dismissal, not a focus trap.
       await smallPage.setViewportSize({ width: 390, height: 900 });
-      await smallPage.goto(`${base(port)}/en-001`, { waitUntil: "load" });
+      await smallPage.goto(`${base()}/en-001`, { waitUntil: "load" });
       await smallPage.evaluate(() => {
         const disclosure = document.querySelector("details.uno-rail__disclosure");
         if (disclosure instanceof HTMLDetailsElement) {
@@ -850,7 +860,7 @@ async function main() {
       // which is not the Page already open, so the first stop is a destination that will actually replace the document. The proof is threefold — the URL
       // the browser reports, the heading the new document carries, and where focus sits on arrival (not inside a panel that no longer exists).
       const startPath = "/en-001/about";
-      await smallPage.goto(`${base(port)}${startPath}`, { waitUntil: "load" });
+      await smallPage.goto(`${base()}${startPath}`, { waitUntil: "load" });
       await smallPage.evaluate(() => document.body.focus());
       let openedAgain = false;
       for (let step = 0; step < 30 && !openedAgain; step += 1) {
@@ -921,29 +931,36 @@ async function main() {
 
     // 5. Continuity: a desktop disclosure survives navigation and reload, and resizing in both directions does not lose it.
     const desktop = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-    await desktop.addCookies([{ name: "uno-nav", value: "sidebar", url: base(port) }]);
+    await desktop.addCookies([{ name: "uno-nav", value: "sidebar", url: base() }]);
     const desktopPage = await desktop.newPage();
-    await desktopPage.goto(`${base(port)}/en-001`, { waitUntil: "load" });
+    await desktopPage.goto(`${base()}/en-001`, { waitUntil: "load" });
     const collapsed = await observe(desktopPage);
     check("1280px: the rail starts compact", collapsed.toggleExpanded === "false", String(collapsed.toggleExpanded));
     const compactWidth = collapsed.rail?.width ?? 0;
-    await desktopPage.locator(".uno-rail__toggle-button").click();
-    await desktopPage.waitForLoadState("load");
-    const expanded = await observe(desktopPage);
-    check("1280px: the toggle submits and the rail expands", expanded.toggleExpanded === "true", String(expanded.toggleExpanded));
-    check("1280px: expanding widens the rail", (expanded.rail?.width ?? 0) > compactWidth, `${compactWidth} -> ${expanded.rail?.width}`);
-    await desktopPage.goto(`${base(port)}/en-001/about`, { waitUntil: "load" });
-    const afterVisit = await observe(desktopPage);
-    check("1280px: following a destination preserves the disclosure", afterVisit.toggleExpanded === "true", String(afterVisit.toggleExpanded));
-    await desktopPage.reload({ waitUntil: "load" });
-    const afterReload = await observe(desktopPage);
-    check("1280px: a reload preserves the disclosure", afterReload.toggleExpanded === "true", String(afterReload.toggleExpanded));
-    // The other direction, or the control would only be proven to latch one way.
-    await desktopPage.locator(".uno-rail__toggle-button").click();
-    await desktopPage.waitForLoadState("load");
-    const collapsedAgain = await observe(desktopPage);
-    check("1280px: the toggle collapses again", collapsedAgain.toggleExpanded === "false", String(collapsedAgain.toggleExpanded));
-    await desktopPage.goto(`${base(port)}/en-001/components`, { waitUntil: "load" });
+    // The shell this phase interacts with is asserted before it is interacted with. A selector that never appears is a statement about the document
+    // that was served, so it is recorded as one, and the interactions are then skipped rather than burning 30s and discarding every assertion made
+    // before this point.
+    const togglePresent = await desktopPage.locator(".uno-rail__toggle-button").count();
+    check("1280px: the served shell renders the rail toggle", togglePresent > 0, `${togglePresent} on ${desktopPage.url()}`);
+    if (togglePresent > 0) {
+      await desktopPage.locator(".uno-rail__toggle-button").click();
+      await desktopPage.waitForLoadState("load");
+      const expanded = await observe(desktopPage);
+      check("1280px: the toggle submits and the rail expands", expanded.toggleExpanded === "true", String(expanded.toggleExpanded));
+      check("1280px: expanding widens the rail", (expanded.rail?.width ?? 0) > compactWidth, `${compactWidth} -> ${expanded.rail?.width}`);
+      await desktopPage.goto(`${base()}/en-001/about`, { waitUntil: "load" });
+      const afterVisit = await observe(desktopPage);
+      check("1280px: following a destination preserves the disclosure", afterVisit.toggleExpanded === "true", String(afterVisit.toggleExpanded));
+      await desktopPage.reload({ waitUntil: "load" });
+      const afterReload = await observe(desktopPage);
+      check("1280px: a reload preserves the disclosure", afterReload.toggleExpanded === "true", String(afterReload.toggleExpanded));
+      // The other direction, or the control would only be proven to latch one way.
+      await desktopPage.locator(".uno-rail__toggle-button").click();
+      await desktopPage.waitForLoadState("load");
+      const collapsedAgain = await observe(desktopPage);
+      check("1280px: the toggle collapses again", collapsedAgain.toggleExpanded === "false", String(collapsedAgain.toggleExpanded));
+    }
+    await desktopPage.goto(`${base()}/en-001/components`, { waitUntil: "load" });
     const afterCollapsedVisit = await observe(desktopPage);
     check(
       "1280px: following a destination preserves a collapsed rail",
@@ -977,7 +994,7 @@ async function main() {
     // 6. Composition switching, both ways, preserving everything it must not change.
     const switcher = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: "dark" });
     const switchPage = await switcher.newPage();
-    await switchPage.goto(`${base(port)}/en-001/about`, { waitUntil: "load" });
+    await switchPage.goto(`${base()}/en-001/about`, { waitUntil: "load" });
     const before = await observe(switchPage);
     const beforeTheme = await switchPage.evaluate(() => document.documentElement.getAttribute("data-theme"));
     const beforeLayout = await switchPage.evaluate(() => document.documentElement.getAttribute("data-layout"));
@@ -1004,9 +1021,9 @@ async function main() {
 
     // 7. Degraded contexts: no script at all, and no stored preference.
     const noScript = await browser.newContext({ viewport: { width: 390, height: 800 }, javaScriptEnabled: false });
-    await noScript.addCookies([{ name: "uno-nav", value: "sidebar", url: base(port) }]);
+    await noScript.addCookies([{ name: "uno-nav", value: "sidebar", url: base() }]);
     const noScriptPage = await noScript.newPage();
-    await noScriptPage.goto(`${base(port)}/en-001`, { waitUntil: "load" });
+    await noScriptPage.goto(`${base()}/en-001`, { waitUntil: "load" });
     const noScriptBody = await noScriptPage.content();
     check("no script: the Page is served", noScriptPage.url().endsWith("/en-001"), noScriptPage.url());
     check("no script: the navigation is in the document", noScriptBody.includes("uno-rail__list") || noScriptBody.includes("uno-nav__list"));
@@ -1014,9 +1031,9 @@ async function main() {
     await noScript.close();
 
     const noStore = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-    await noStore.addCookies([{ name: "uno-nav", value: "sidebar", url: base(port) }]);
+    await noStore.addCookies([{ name: "uno-nav", value: "sidebar", url: base() }]);
     const noStorePage = await noStore.newPage();
-    await noStorePage.goto(`${base(port)}/en-001`, { waitUntil: "load" });
+    await noStorePage.goto(`${base()}/en-001`, { waitUntil: "load" });
     const noStoreSeen = await observe(noStorePage);
     check(
       "no stored preference: the compact rail is the deterministic default",
@@ -1043,9 +1060,9 @@ async function main() {
       for (const zoom of [1, 2, 4]) {
         const layoutWidth = Math.round(1280 / zoom);
         const reflowed = await browser.newContext({ viewport: { width: layoutWidth, height: 900 }, deviceScaleFactor: zoom });
-        await reflowed.addCookies([{ name: "uno-nav", value: mode, url: base(port) }]);
+        await reflowed.addCookies([{ name: "uno-nav", value: mode, url: base() }]);
         const page = await reflowed.newPage();
-        await page.goto(`${base(port)}/en-001`, { waitUntil: "load" });
+        await page.goto(`${base()}/en-001`, { waitUntil: "load" });
         const seen = await page.evaluate(OBSERVE);
         check(
           `equivalent reflow ${zoom * 100}% ${mode}: no sideways scrolling`,
@@ -1060,9 +1077,9 @@ async function main() {
 
     for (const mode of ["sidebar", "bar"]) {
       const reflow = await browser.newContext({ viewport: { width: 320, height: 900 } });
-      await reflow.addCookies([{ name: "uno-nav", value: mode, url: base(port) }]);
+      await reflow.addCookies([{ name: "uno-nav", value: mode, url: base() }]);
       const page = await reflow.newPage();
-      await page.goto(`${base(port)}/en-001`, { waitUntil: "load" });
+      await page.goto(`${base()}/en-001`, { waitUntil: "load" });
       const seen = await page.evaluate(OBSERVE);
       check(`viewport reflow 320px ${mode}: no sideways scrolling`, seen.overflow <= 1, `${seen.overflow}px`);
       check(
@@ -1077,9 +1094,9 @@ async function main() {
 
     for (const mode of ["sidebar", "bar"]) {
       const zoomed = await browser.newContext({ viewport: { width: 640, height: 900 } });
-      await zoomed.addCookies([{ name: "uno-nav", value: mode, url: base(port) }]);
+      await zoomed.addCookies([{ name: "uno-nav", value: mode, url: base() }]);
       const page = await zoomed.newPage();
-      await page.goto(`${base(port)}/en-001`, { waitUntil: "load" });
+      await page.goto(`${base()}/en-001`, { waitUntil: "load" });
       const before = await page.evaluate(OBSERVE);
       // CSS `zoom` multiplies the element's layout box, so the page re-lays out against a narrower layout width. It is NOT browser zoom, and naming it
       // browser zoom is how a report ends up claiming a reflow result it never measured.
@@ -1103,9 +1120,9 @@ async function main() {
     // has to be *identical* afterwards and the visual scale has to be the factor asked for.
     for (const mode of ["sidebar", "bar"]) {
       const zoomed = await browser.newContext({ viewport: { width: 320, height: 900 } });
-      await zoomed.addCookies([{ name: "uno-nav", value: mode, url: base(port) }]);
+      await zoomed.addCookies([{ name: "uno-nav", value: mode, url: base() }]);
       const page = await zoomed.newPage();
-      await page.goto(`${base(port)}/en-001`, { waitUntil: "load" });
+      await page.goto(`${base()}/en-001`, { waitUntil: "load" });
       const before = await page.evaluate(OBSERVE);
       const cdp = await zoomed.newCDPSession(page);
       await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
@@ -1128,9 +1145,9 @@ async function main() {
 
     for (const mode of ["sidebar", "bar"]) {
       const enlarged = await browser.newContext({ viewport: { width: 320, height: 900 } });
-      await enlarged.addCookies([{ name: "uno-nav", value: mode, url: base(port) }]);
+      await enlarged.addCookies([{ name: "uno-nav", value: mode, url: base() }]);
       const page = await enlarged.newPage();
-      await page.goto(`${base(port)}/en-001`, { waitUntil: "load" });
+      await page.goto(`${base()}/en-001`, { waitUntil: "load" });
       await page.addStyleTag({ content: "html { font-size: 64px !important; }" });
       await page.waitForTimeout(150);
       const seen = await page.evaluate(OBSERVE);
@@ -1147,9 +1164,9 @@ async function main() {
     //    the panel's own focus behaviour. These are the cases a shell meets with content it did not author.
     for (const mode of ["sidebar", "bar"]) {
       const stress = await browser.newContext({ viewport: { width: 320, height: 900 } });
-      await stress.addCookies([{ name: "uno-nav", value: mode, url: base(port) }]);
+      await stress.addCookies([{ name: "uno-nav", value: mode, url: base() }]);
       const page = await stress.newPage();
-      await page.goto(`${base(port)}/en-001`, { waitUntil: "load" });
+      await page.goto(`${base()}/en-001`, { waitUntil: "load" });
 
       // The floor has to be the same on every host, and hosts choose different fallback fonts. A monospace fallback has the tightest line metrics of the
       // families a machine is likely to pick, which is why the first version of this rule passed on one host at 25px and failed on another at 23px. The
@@ -1187,7 +1204,7 @@ async function main() {
       // aria-current would report a duplicate that no reader can encounter.
       const duplicatePage = await stress.newPage();
       await duplicatePage.setViewportSize({ width: 390, height: 900 });
-      await duplicatePage.goto(`${base(port)}/en-001`, { waitUntil: "load" });
+      await duplicatePage.goto(`${base()}/en-001`, { waitUntil: "load" });
       await duplicatePage.evaluate(() => {
         const summary = document.querySelector(".uno-nav details summary, details.uno-nav__disclosure summary");
         if (summary !== null && summary.parentElement !== null && !summary.parentElement.open) summary.click();
@@ -1259,11 +1276,11 @@ async function main() {
         for (const state of ["compact", "expanded"]) {
           const context = await browser.newContext({ viewport: { width, height: 900 } });
           await context.addCookies([
-            { name: "uno-nav", value: "sidebar", url: base(port) },
-            { name: "uno-rail", value: state, url: base(port) },
+            { name: "uno-nav", value: "sidebar", url: base() },
+            { name: "uno-rail", value: state, url: base() },
           ]);
           const page = await context.newPage();
-          await page.goto(`${base(port)}${path}`, { waitUntil: "load" });
+          await page.goto(`${base()}${path}`, { waitUntil: "load" });
           const narrow = width < SMALL_BAND;
           const expectsLabels = !narrow && state === "expanded";
           const tag = `rail refinement ${kind} ${width}px ${state}`;
@@ -1336,9 +1353,9 @@ async function main() {
     // light Page behind it.
     for (const scheme of ["light", "dark"]) {
       const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: scheme });
-      await context.addCookies([{ name: "uno-nav", value: "sidebar", url: base(port) }]);
+      await context.addCookies([{ name: "uno-nav", value: "sidebar", url: base() }]);
       const page = await context.newPage();
-      await page.goto(`${base(port)}/en-001`, { waitUntil: "load" });
+      await page.goto(`${base()}/en-001`, { waitUntil: "load" });
       const paint = await page.evaluate(() => {
         const rail = document.querySelector("nav.uno-rail");
         const icon = document.querySelector(".uno-rail__list .uno-nav__icon");
@@ -1374,11 +1391,11 @@ async function main() {
     {
       const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
       await context.addCookies([
-        { name: "uno-nav", value: "sidebar", url: base(port) },
-        { name: "uno-rail", value: "expanded", url: base(port) },
+        { name: "uno-nav", value: "sidebar", url: base() },
+        { name: "uno-rail", value: "expanded", url: base() },
       ]);
       const page = await context.newPage();
-      await page.goto(`${base(port)}/en-001`, { waitUntil: "load" });
+      await page.goto(`${base()}/en-001`, { waitUntil: "load" });
 
       // 200% root text: the drawings scale with the rail, the surface still spans the Page, and nothing scrolls sideways.
       await page.addStyleTag({ content: "html { font-size: 32px !important; }" });
@@ -1483,11 +1500,11 @@ async function main() {
     ]) {
       const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
       await context.addCookies([
-        { name: "uno-nav", value: "sidebar", url: base(port) },
-        { name: "uno-rail", value: control.state, url: base(port) },
+        { name: "uno-nav", value: "sidebar", url: base() },
+        { name: "uno-rail", value: control.state, url: base() },
       ]);
       const page = await context.newPage();
-      await page.goto(`${base(port)}/en-001`, { waitUntil: "load" });
+      await page.goto(`${base()}/en-001`, { waitUntil: "load" });
       const labels = control.state === "expanded";
       const before = await page.evaluate(OBSERVE);
       const passing = judgeRailSurface(before, { labels });
@@ -1517,4 +1534,12 @@ async function main() {
   }
 }
 
-process.exitCode = await main();
+process.exitCode = await main().catch((error) => {
+  // A hard failure — a selector that never appears, a navigation that dies — must never discard the assertions already made. It becomes one recorded
+  // failure and the report still prints, so the evidence of what did work survives alongside the reason the run stopped.
+  report.failed += 1;
+  report.lines.push(`  FAIL the run ended before the matrix completed - ${String(error?.message ?? error).split("\n")[0]}`);
+  process.stdout.write(`\n${report.lines.join("\n")}\n`);
+  process.stdout.write(`\nverify-ux-responsive: ${report.passed} passed, ${report.failed} failed, ${report.cells.length} cells\n`);
+  return 1;
+});
