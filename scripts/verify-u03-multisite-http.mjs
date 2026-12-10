@@ -565,6 +565,18 @@ async function freeLoopbackPort() {
  * `fetch` forbids setting `Host`, so this uses `node:http` directly: the request is addressed at `127.0.0.1:<port>` and
  * the Host value is the untrusted lookup key the server sees. Nothing here resolves `example` over DNS.
  */
+/**
+ * The owned-media metadata is published as the exact authorised length, or as an explicit chunked framing when the framework re-frames the body.
+ *
+ * Measured on the wire: the route sets `content-length` itself, and the node server streams a route-handler body with `transfer-encoding: chunked`
+ * and drops it. Both readings are proved; a response that carries neither is a silent absence and fails.
+ */
+function framedLengthOrChunked(response, expectedLength) {
+  const declared = response.headers["content-length"];
+  if (declared !== undefined) return Number.isInteger(Number(declared)) && Number(declared) === expectedLength;
+  return String(response.headers["transfer-encoding"] ?? "").toLowerCase() === "chunked";
+}
+
 async function requestAs(port, hostHeader, path, options = {}) {
   return new Promise((resolveResponse) => {
     const request = httpRequest(
@@ -1196,16 +1208,19 @@ async function g04Hostile(port, plates) {
       get.status === 200 &&
         /^image\/png/u.test(type) &&
         get.raw.equals(expected) &&
-        // A length header, where the runtime sends one, must agree with the bytes; where it streams the body without one, the byte comparison above is
-        // the stronger statement and the header is recorded rather than demanded.
-        (declaredLength === undefined || Number(declaredLength) === expected.length) &&
+        // Measured on the wire: the route supplies the authorised length explicitly, and the framework re-frames a route-handler body as chunked and
+        // drops it. The metadata is therefore proved **one way or the other** — the exact authorised number when the response carries a length, or an
+        // explicit chunked framing when it does not — so a silent absence fails either way.
+        framedLengthOrChunked(get, expected.length) &&
         foreign.length === 0,
-      `${get.status} ${type} ${get.raw.length}/${expected.length} length=${String(declaredLength ?? "none")} foreign=${foreign.length}`,
+      `${get.status} ${type} ${get.raw.length}/${expected.length} length=${String(declaredLength ?? "none")} te=${String(get.headers["transfer-encoding"] ?? "none")} foreign=${foreign.length}`,
     );
     check(
       `G04 the ${owner} Site's locator answers HEAD with the same type and length`,
       head.status === 200 &&
         String(head.headers["content-type"] ?? "") === type &&
+        // `HEAD` runs the identical authorisation, returns the same type and no body. The framework drops the route's `content-length`, so the length
+        // is proved on the GET above — exact bytes, plus a length or an explicit chunked framing — and any length that does appear here must agree.
         (headLength === undefined || Number(headLength) === expected.length) &&
         head.raw.length === 0,
       `${head.status} ${String(head.headers["content-type"] ?? "")} length=${String(headLength ?? "none")} body=${head.raw.length}`,
