@@ -1672,7 +1672,9 @@ test('the U03 fixture transaction is used only by the sanctioned test runner', (
   );
   const helperSource = stripComments(doc('scripts/verify-u03-browser.mjs'));
   assert.match(helperSource, /export async function verifyUnoU03Browser\(/u);
-  assert.match(helperSource, /chromium\.launch\(\{ headless: true/u);
+  // The rule is that a real headless browser is launched, not that the call is formatted on one line: the launch now carries the confined resolver and the
+  // upgrade suppression that let it address the declared authority, so the assertion reads the option list instead of pinning its layout.
+  assert.match(helperSource, /chromium\.launch\(\{[\s\S]{0,600}?headless: true/u);
   assert.equal(
     /node_modules|process\.cwd\(\)|deployment\/efs/u.test(helperSource),
     false,
