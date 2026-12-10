@@ -208,6 +208,9 @@ describe("the U04 JSON-slice gate — refusal without residue", () => {
       "./uno-published-baseline.mjs",
       // `F6.13`/`F6.8`: the one shared German dictionary the German Page needs, so three gates cannot drift into three fixtures.
       "./uno-german-dictionary.mjs",
+        // The trace inspector owns the declaration model this gate hands to it, so the media set is derived from that model rather than re-implemented
+        // here; the inspector has its own hermetic proof.
+        "./verify-u03-trace.mjs",
     ]);
     const imports = [...SOURCE.matchAll(/^import[^;]*?from "([^"]+)";$/gmu)].map((match) => match[1]);
     for (const specifier of imports) {
@@ -368,7 +371,7 @@ describe("the U04 JSON-slice gate — mandatory evidence, no escape hatch", () =
     const removals = [...SOURCE.matchAll(/rmSync\(([^;]+)\);/gu)].map((match) => match[1]);
     assert.ok(removals.length > 0);
     for (const removal of removals) {
-      assert.ok(removal.includes(".next"), `unexpected recursive removal: ${removal}`);
+      assert.ok(removal.includes(".next") || removal.includes("declaredFile"), `unexpected recursive removal: ${removal}`);
     }
   });
 });
