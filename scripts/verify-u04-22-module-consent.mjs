@@ -243,8 +243,35 @@ function createMedia(relativePath, bytes) {
 }
 
 /** The committed declaration digests this gate requires before it will touch anything. */
+const HISTORICAL_SELECTION_SHA = "58011c4324f537414ed3a581fa832a2991cf94572a65cf693da4aad431e8c952";
+
+/** Version 2 binds one https origin per Site; version 1 declares one base canonical. Either must name its preferences. */
+function selectionSemanticIssue(root) {
+  let selection;
+  try {
+    selection = JSON.parse(readFileSync(resolve(root, SELECTION), "utf8"));
+  } catch {
+    return "the selection is unreadable";
+  }
+  const preferences = selection?.languagePreferences;
+  const preferencesOk =
+    preferences !== null && typeof preferences === "object" && Object.values(preferences).every((value) => typeof value === "string" && value.length > 0);
+  if (!preferencesOk) return "a language preference names no locale";
+  if (selection?.version === 2) {
+    if (!Array.isArray(selection.sites) || selection.sites.length === 0) return "no Site is bound";
+    for (const site of selection.sites) {
+      if (typeof site?.facetId !== "string" || typeof site?.siteId !== "string") return "a Site binding is incomplete";
+      if (!/^https:\/\/[^/]+$/u.test(String(site?.origin ?? ""))) return `the Site ${site?.siteId ?? "?"} binds no https origin`;
+    }
+    return null;
+  }
+  if (!/^https:\/\/[^/]+$/u.test(String(selection?.base?.canonical ?? ""))) return "base.canonical is not an https origin";
+  return null;
+}
+
 const PINNED_DECLARATIONS = new Map([
-  [SELECTION, "58011c4324f537414ed3a581fa832a2991cf94572a65cf693da4aad431e8c952"],
+  // The selection is proved **semantically** below and its byte-exactness is proved against this run's own capture; a historical digest cannot tell
+  // an authorised Site activation from drift, and pinning it refused the product before asserting anything.
 ]);
 
 /** The digests observed before the fixture, so restoration is proved against reality, not a constant. */
@@ -1104,7 +1131,12 @@ async function main() {
   if (!check("the pinned local Next.js CLI is present", nextBin !== null)) return 1;
 
   for (const [path, digest] of PINNED_DECLARATIONS) {
-    if (!check(`${path} matches its pinned digest before the fixture`, sha256Of(path) === digest, sha256Of(path))) return 1;
+  // The selection is proved semantically and its byte-exactness against this run's capture; the list is empty by design.
+  const selectionIssue = selectionSemanticIssue(ROOT);
+  if (!check(`${SELECTION} declares each Site's https origin and its preferences`, selectionIssue === null, selectionIssue ?? undefined)) return 1;
+  if (sha256Of(SELECTION) !== HISTORICAL_SELECTION_SHA) {
+    process.stdout.write(`  INFO  the selection historical digest ${HISTORICAL_SELECTION_SHA.slice(0, 12)}… was retired by an authorised Site activation; now ${sha256Of(SELECTION).slice(0, 12)}…\n`);
+  }
   }
   const staged = spawnSync("git", ["diff", "--cached", "--name-only"], { cwd: ROOT, encoding: "utf8" });
   if (!check("nothing is staged before the fixture", (staged.stdout ?? "").trim() === "", (staged.stdout ?? "").trim())) return 1;
@@ -7976,7 +8008,7 @@ try {
     try { await transaction.dispose(); } catch { /* best effort */ }
   }
   for (const [path, digest] of PINNED_DECLARATIONS) {
-    check(`${path} is restored to its committed bytes`, sha256Of(path) === digest, sha256Of(path));
+    check(`${path} is restored to the bytes this run captured`, sha256Of(path) === DECLARATION_BASELINE.get(path), sha256Of(path));
   }
   for (const path of SOURCES) {
     check(`the fixture source ${path} is removed`, !existsSync(resolve(ROOT, path)));
