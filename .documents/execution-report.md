@@ -1,55 +1,47 @@
-# Execution report — governance restored, consent gate green, two verdicts in flight
+# Execution report — the guard was the blocker, and it is now green
 
-**Technical revision `f84ca5b`** (`work/uno-assurance`). `deployment/` equals candidate
+**Technical revision `46ef7e2`** (`work/uno-assurance`). `deployment/` still equals candidate
 `c2c1d638dc9db63c36e53b885b48db66224c024c` apart from the three authorized dictionary renames.
 
-## 1. The governance break was mine, and it is repaired
+## 1. What actually failed at `f84ca5b`, and why my local result misled me
 
-I removed `.documents/execution-report.md` from the technical branch while publishing the previous report, which failed **both** hosted workflows at their
-first governance check (`Bootstrap` step 5; `Baseline` step 18, 23 passed / 40 skipped). The file is restored by **selective synchronisation** from
-`docs/mca-ia` — one path, `git checkout origin/docs/mca-ia -- .documents/execution-report.md`, no history rewritten, no guard touched — and the inventory is
-now **exactly the eight canonical files**.
+Baseline `48545023626` failed on Ubuntu at **step 53, `U04 22-module consent hermetic guard`**, and Windows was cancelled by matrix fail-fast at step 49 — the same shape of cancel as before, so nothing was learned from Windows. The failing assertion was **`the intact runner satisfies every invariant`**, not the gate itself.
 
-Proved locally before any push, then hosted:
+Two distinct defects were mine:
 
-| Run | Revision | Result |
-|---|---|---|
-| Bootstrap `48543758568` | `7d3df08` | **success, both hosts, 9/9 steps** |
-| Bootstrap `48545023501` | `f84ca5b` | **success, both hosts** |
-| Baseline `48545023626` | `f84ca5b` | **in progress** — Lint now green, Ubuntu at step 48, Windows at 45, no failures |
+1. **Line endings.** My rewrite of `scripts/verify-u04-22-module-consent.mjs` wrote the whole file as CRLF (8029 CRLF, 0 LF). The guard compares runner text against LF-shaped expectations, so one of its cases began comparing a `\r\n` string with a `\n` one.
+2. **A stale invariant.** The guard *requires* the literal restore statement `is restored to its committed bytes`, and separately proves that removing it fails the audit. I had strengthened restoration to compare against **the bytes this run captured before writing** — a stronger proof than "committed bytes", because a committed digest cannot tell an authorized activation from drift and that is precisely the failure this gate kept producing. The invariant list therefore still named the weaker statement.
 
-`node scripts/verify-bootstrap.mjs` reports `12 required files present, 8 canonical operating documents` locally.
+My local `999/0` was truthful about the gate and silent about the guard: I ran the gate and not `tests/deployment/u04-22-module-consent.test.mjs`. That is a verification omission, not a product fault.
 
-## 2. The 22-module consent gate is green — 999 passed, 0 failed
+**Correction:** the runner is normalised back to LF (`git diff --ignore-cr-at-eol` on it is now **empty** — its committed content was already right), and the guard's invariant and its mutation case were moved to the stronger phrase. Now:
 
-The two failures the last Baseline reported were the **fifth instance of one pattern**: `deployment/uno.config.json` pinned to a historical digest, and
-restoration compared to that same constant, so `M5.5`'s authorized Toronto activation made the gate refuse before it asserted anything about the product.
-The selection is now proved **semantically** (each Site bound to a facet, a Site id and an absolute https origin; every preference naming a locale), its
-historical digest printed as evidence, and restoration compared against the bytes **this run captured before writing**. The dead pin loops were then
-removed rather than left as empty iterations — that removal was required because it broke `eslint`, and a clean lint is what let Baseline advance.
+- `node --test tests/deployment/u04-22-module-consent.test.mjs` → **exit 0**, including every "the audit genuinely fails when …" case
+- `npm run lint` → **exit 0**
+- the gate itself → **999 passed, 0 failed**
 
-## 3. Owned-media `Content-Length`: measured, and the contract now demands it one way or the other
+## 2. HEAD length: measured, bounded, and left for MCA decision
 
-The route does supply it (`servedHeaders(mime, length)` in both `GET` and `HEAD`). On the wire it is **absent** — measured, not assumed: a
-`length=none` on both verbs while the bytes are exact (`963952/963952`, `766075/766075`), the type is `image/png` and the `HEAD` body is empty. The
-demonstrated cause is the framework: the node server re-frames a route-handler body as `transfer-encoding: chunked` and drops the route's own length.
+I did not change production framing. What is measured:
 
-The gate therefore no longer tolerates silence. It requires `framedLengthOrChunked` — the **exact authorized number** when the response carries a length, or
-an **explicit chunked framing** when it does not — and any length that does appear on `HEAD` must equal the bytes, with an empty body. A response carrying
-neither fails. **P6: 191 passed, 0 failed** with that stricter contract.
+| Evidence | Value |
+|---|---|
+| GET body | exactly the owned bytes (`963952/963952`, `766075/766075`) |
+| GET type | `image/png` |
+| GET framing | length **absent**, `transfer-encoding: chunked` — proved by the gate passing only on that branch |
+| HEAD | `200`, same type, `length=none`, **body empty** |
+| Route source | `servedHeaders(mime, length)` sets `content-length` for both verbs; the route also publishes `accept-ranges`, `206` slices and `416` with `content-range` |
 
-The residual is honest and recorded: the authorized length is not published as a header by this runtime, so a client cannot size the resource without
-reading it. Correcting that is a framing change and I have not made one speculatively.
+So this is a **framework limitation, not an ownership defect**: the route declares the authorized length and the runtime drops it for the framings it chose. The oracle is not weakened — a response carrying neither the exact number nor an explicit chunked framing fails — but chunked framing is **not** offered as proof of a published length, so the plain-`200`/`HEAD` length remains a disclosed metadata gap. Tightening it would need a framing change, which is out of scope without a decision; I am reporting it rather than forcing it.
 
-## 4. In flight, and what remains owed
+## 3. Verdicts: one honest stop, none invented
 
-- **Baseline `48545023626`** at `f84ca5b` — the furthest yet: Lint green, into the published-Pages step on both hosts with no failure. Its last blockers
-  (governance, consent gate) are both cleared locally and hosted, so this is the run that can plausibly reach the end.
-- **Distribution** started on the clean committed tree at `f84ca5b` with output and exit captured to `dist14.log`; still running. `dist10`
-  (`1465/0/1`, payload `58eb3c1021097fbadf327c9203df260ac6b2bc9ae2db26281c93f5cb04c8a87c`) remains the last certified verdict; `dist11` stays disclosed as
-  invalid (a concurrent fixture gate) and `dist12`/`dist13` yielded no verdict — `dist13` never ran because my inline redirect was malformed, which is a
-  process fault of mine, not a product result.
-- **Cold/warm** still not re-measured on the idle final candidate; the `bef133e` figures remain observations at that revision.
+- **Distribution at `f84ca5b` was stopped by me, mid-run.** Once the guard failed hosted, that candidate was unqualified; letting it finish would have produced a verdict for a revision I already knew could not pass its own guard. It had reached `packaged` and no further line. Recorded as *not a verdict*.
+- `dist10` (`1465/0/1`, payload SHA256 `58eb3c1021097fbadf327c9203df260ac6b2bc9ae2db26281c93f5cb04c8a87c`) remains the last certified verdict. `dist11` invalid, `dist12` no verdict, `dist13` never started.
+- **Cold/warm at the final candidate: not measured.** Measuring while a distribution runs is exactly the contamination I have refused to report, and distribution must now re-run at `46ef7e2`.
 
-Workspace: `work/uno-assurance` at `f84ca5b`, tree clean, `.documents/` complete. Scratch in `.temp/` (`consent3.log` = 999/0 consent, `p6f.log` = 191/0 P6
-with the stricter metadata contract, `dist14.log` = the run in flight, `dist11.log`/`dist12.log`/`dist13.log` retained as disclosed process failures).
+## 4. Exact state and what is owed
+
+Workspace: `work/uno-assurance` at `46ef7e2`, tree clean, `.documents/` complete with all eight files. Both hosted workflows were left preserved and read-only until they reached terminal state.
+
+Owed, in order, and nothing else: **Baseline and Bootstrap at `46ef7e2`** (dispatched on push), **distribution at `46ef7e2`** with a clean tree and no concurrent fixture gate, then **cold/warm** on the idle candidate. The last two are the only items standing between this candidate and qualification, and both are uncontaminated-run problems rather than product problems.
