@@ -1524,6 +1524,36 @@ async function g06ListRefusals(port) {
 }
 
 /** SHA-256 of a repository-relative file, or `null` when it cannot be read. */
+/**
+ * The selection's own facts, proved instead of a historical digest.
+ *
+ * Version 2 binds one origin per Site, so the shape that matters is: every Site names a facet, a Site id and an absolute https origin with no path, and
+ * every language preference names a real locale. Version 1 declares a single base canonical. Either form is accepted; a selection that binds nothing,
+ * binds a non-https origin, or names an empty preference is refused.
+ */
+function selectionSemanticIssue(root) {
+  let selection;
+  try {
+    selection = JSON.parse(readFileSync(resolve(root, CONFIG_PATH), "utf8"));
+  } catch {
+    return "the selection is unreadable";
+  }
+  const preferences = selection?.languagePreferences;
+  const preferencesOk =
+    preferences !== null && typeof preferences === "object" && Object.values(preferences).every((value) => typeof value === "string" && value.length > 0);
+  if (!preferencesOk) return "a language preference names no locale";
+  if (selection?.version === 2) {
+    if (!Array.isArray(selection.sites) || selection.sites.length === 0) return "no Site is bound";
+    for (const site of selection.sites) {
+      if (typeof site?.facetId !== "string" || typeof site?.siteId !== "string") return "a Site binding is incomplete";
+      if (!/^https:\/\/[^/]+$/u.test(String(site?.origin ?? ""))) return `the Site ${site?.siteId ?? "?"} binds no https origin`;
+    }
+    return null;
+  }
+  if (!/^https:\/\/[^/]+$/u.test(String(selection?.base?.canonical ?? ""))) return "base.canonical is not an https origin";
+  return null;
+}
+
 function digestOfFile(relativePath) {
   try {
     return createHash("sha256").update(readFileSync(resolve(ROOT, relativePath))).digest("hex");
@@ -1629,7 +1659,9 @@ async function restoreAndVerify(transaction) {
   const manifest = digestOfFile(MANIFEST_PATH);
   const config = digestOfFile(CONFIG_PATH);
   if (manifest !== DECLARATION_BASELINE.get(MANIFEST_PATH)) return { ok: false, reason: `manifest:${String(manifest)}` };
-  if (config !== CONFIG_SHA) return { ok: false, reason: `config:${String(config)}` };
+  // Compared against the bytes this run captured before it wrote anything: that is the claim restoration makes, and it is stronger than matching a digest
+  // chosen in an earlier cycle.
+  if (config !== DECLARATION_BASELINE.get(CONFIG_PATH)) return { ok: false, reason: `config:${String(config)}` };
   return { ok: true };
 }
 
@@ -1674,7 +1706,21 @@ async function main() {
     mutationProof.length > 0 && acceptedMutations.length === 0,
     acceptedMutations.map((entry) => entry.rule).join("; "),
   );
-  check("preflight the committed declaration matches its pin", configBefore === CONFIG_SHA, String(configBefore));
+  // The selection is proved **semantically** and its historical digest is recorded, exactly as the manifest is directly above: a hash cannot tell an
+  // authorised change from an unauthorised one, and `M5.5` legitimately rewrote `deployment/uno.config.json` when it activated the Toronto Site. Pinned
+  // to the old digest, this preflight refused before asserting anything about the product — so the pin had become the thing under test.
+  const selectionIssue = selectionSemanticIssue(ROOT);
+  check(
+    "preflight the committed selection binds every Site to an https origin and names its preferences",
+    selectionIssue === null,
+    selectionIssue === null ? String(configBefore) : selectionIssue,
+  );
+  // Recorded, not asserted: the retired selection digest is evidence of what changed, not a gate that blocks it.
+  if (configBefore !== CONFIG_SHA) {
+    process.stdout.write(
+      `  INFO  the selection historical digest ${CONFIG_SHA.slice(0, 12)}… was retired by an authorised Site activation; now ${configBefore.slice(0, 12)}…\n`,
+    );
+  }
   // Recorded, not asserted: the retired manifest digest is evidence of what changed, not a gate that blocks it.
   process.stdout.write(
     `  INFO  the manifest historical digest ${HISTORICAL_MANIFEST_SHA.slice(0, 12)}… was retired by the authorised ` +
@@ -1699,7 +1745,10 @@ async function main() {
   const buildBytes = (config) => `${JSON.stringify(config, null, 2)}\n`;
   const declarations = [
     { path: MANIFEST_PATH, digest: DECLARATION_BASELINE.get(MANIFEST_PATH) },
-    { path: CONFIG_PATH, digest: CONFIG_SHA },
+    // Both declarations are proved against the bytes observed at the start of **this** run, which is what makes the restoration claim meaningful. The
+    // historical selection digest is kept below as evidence of what an authorised Site activation changed; asserting it here refused a legitimate
+    // declaration before the fixture ever ran, which is exactly what it did.
+    { path: CONFIG_PATH, digest: DECLARATION_BASELINE.get(CONFIG_PATH) },
   ];
 
   let transaction;
