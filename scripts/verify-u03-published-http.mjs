@@ -29,6 +29,7 @@ import {
   mkdirSync,
   readFileSync,
   rmSync,
+  writeFileSync,
 } from "node:fs";
 import { registerHooks } from "node:module";
 import { createServer } from "node:net";
@@ -37,6 +38,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { GERMAN_DICTIONARY as GERMAN_FIXTURE } from "./uno-german-dictionary.mjs";
 import { prepareUnoU03FixtureTransaction } from "./uno-u03-fixture-transaction.mjs";
+import { declaredMediaPaths } from "./verify-u03-trace.mjs";
 import {
   HISTORICAL_DECLARATION_DIGESTS,
   captureDeclarationDigests,
@@ -95,6 +97,15 @@ const ENTITY_ID = "e_7a3knkx60eacyhca7a0cr1k6e1";
  * after the fixture run is proved against the digest captured at process start — which is what actually protects the operator's file.
  */
 const PINNED_DECLARATIONS = new Map([]);
+
+/**
+ * Every media path the **committed** declaration names, captured before the fixture replaces the manifest.
+ *
+ * The trace proves nothing under the owned media root goes unnamed, and the declaration that governs a build input is the committed one. A synthetic
+ * fixture manifest publishes a handful of Pages and cannot name the installation's assets, so without this the trace would report the real tree as a
+ * leak — a false finding that would either block every fixture run or tempt someone to weaken the check.
+ */
+let COMMITTED_DECLARED_MEDIA = [];
 
 /** The digests observed before any stateful runner, so restoration is proved against reality, not a constant. */
 /** Captured inside `preflight`, after the checkout root is proved, so a wrong working directory is refused first. */
@@ -964,11 +975,18 @@ function checkBuildClean(label, output) {
  * build (every published source must be shipped) and `committed` for the restored unpublished build.
  */
 function checkTrace(label, expectation) {
-  const result = spawnSync(
-    process.execPath,
-    [resolve(ROOT, "scripts/verify-u03-trace.mjs"), "--root", ROOT, "--expect", expectation, "--json"],
-    { cwd: ROOT, encoding: "utf8" },
-  );
+  const argv = [resolve(ROOT, "scripts/verify-u03-trace.mjs"), "--root", ROOT, "--expect", expectation, "--json"];
+  // The declaration the build input was made from is supplied to the trace rather than assumed from the manifest currently on disk, which the fixture
+  // replaces. Written to a bounded temporary file and removed immediately, so nothing accumulates.
+  let declaredFile = null;
+  if (COMMITTED_DECLARED_MEDIA.length > 0) {
+    declaredFile = resolve(ROOT, `.temp/u03-declared-media-${process.pid}.json`);
+    mkdirSync(resolve(ROOT, ".temp"), { recursive: true });
+    writeFileSync(declaredFile, JSON.stringify(COMMITTED_DECLARED_MEDIA), "utf8");
+    argv.push("--declared", declaredFile);
+  }
+  const result = spawnSync(process.execPath, argv, { cwd: ROOT, encoding: "utf8" });
+  if (declaredFile !== null) rmSync(declaredFile, { force: true });
   let report = null;
   try {
     report = JSON.parse(result.stdout);
@@ -1980,6 +1998,7 @@ function preflight() {
   } catch {
     parsedManifest = null;
   }
+  if (parsedManifest !== null) COMMITTED_DECLARED_MEDIA = [...declaredMediaPaths(ROOT, parsedManifest)].sort();
   const semanticIssue = manifestSemanticIssue(parsedManifest);
   check(
     `${MANIFEST} declares exactly the authorised graph, locales, publications and exposed properties`,

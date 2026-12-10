@@ -175,7 +175,7 @@ const OWNED_MEDIA_THEME_ROOT = "deployment/content/assets/";
  * allowance is paired with a declaration check rather than replacing it. Only the declared `asset` objects are read, never the
  * bytes.
  */
-function declaredMediaPaths(root, manifest) {
+export function declaredMediaPaths(root, manifest) {
   const declared = new Set();
   for (const source of publishedSources(manifest)) {
     if (!source.endsWith(".json")) continue;
@@ -206,7 +206,7 @@ function declaredMediaPaths(root, manifest) {
  *
  * Returns counters plus closed reasons. Nothing here decides publication or reads source bytes.
  */
-export function inspectTrace({ root, buildDir, expectPublishedSources = false }) {
+export function inspectTrace({ root, buildDir, expectPublishedSources = false, declaredElsewhere = new Set() }) {
   const reasons = [];
   const physicalRoot = resolve(root);
   const physicalBuild = resolve(buildDir);
@@ -281,6 +281,9 @@ export function inspectTrace({ root, buildDir, expectPublishedSources = false })
     const manifest = readJson(resolve(physicalRoot, DECLARATION_PATHS[0]));
     if (manifest !== null) {
       const declaredMedia = declaredMediaPaths(physicalRoot, manifest);
+      // Assets the committed declaration names are build inputs, never leaks: a synthetic fixture manifest publishes a handful
+      // of Pages and cannot name them, so the declaration the build was actually made from is unioned in.
+      for (const entry of declaredElsewhere) declaredMedia.add(String(entry));
       for (const entry of [...project].sort()) {
         if (entry.startsWith(OWNED_MEDIA_THEME_ROOT) && !declaredMedia.has(entry)) reasons.push(`trace:undeclared-media:${entry}`);
       }
@@ -323,9 +326,9 @@ export function inspectTrace({ root, buildDir, expectPublishedSources = false })
 }
 
 
-/** Parse the closed CLI surface: `--root`, `--build`, `--expect`, `--json`. */
+/** Parse the closed CLI surface: `--root`, `--build`, `--expect`, `--declared`, `--json`. */
 function parseArguments(argv) {
-  const options = { root: process.cwd(), buildDir: null, expectPublishedSources: false, json: false };
+  const options = { root: process.cwd(), buildDir: null, expectPublishedSources: false, json: false, declaredElsewhere: new Set() };
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
     if (argument === "--root") options.root = resolve(argv[(index += 1)]);
@@ -335,6 +338,11 @@ function parseArguments(argv) {
       if (value === "fixture") options.expectPublishedSources = true;
       else if (value === "committed") options.expectPublishedSources = false;
       else throw new Error(`unknown --expect value: ${value}`);
+    } else if (argument === "--declared") {
+      // The declaration the *build input* was made from. A synthetic fixture manifest publishes a handful of Pages, so on its own it would call every
+      // committed asset undeclared — a false leak. The committed declaration is what names those files, and it is supplied here rather than assumed.
+      const declared = JSON.parse(readFileSync(resolve(argv[(index += 1)]), "utf8"));
+      for (const entry of declared) options.declaredElsewhere.add(String(entry));
     } else if (argument === "--json") options.json = true;
     else throw new Error(`unknown argument: ${argument}`);
   }
