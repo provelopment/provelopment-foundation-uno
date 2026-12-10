@@ -1,113 +1,107 @@
-# Execution report — U03 browser closed by proven confinement; the gates behind it reached
+# Execution report — G04 proved by bytes, confinement by exact origin, and the suite past P6
 
-**Technical revision `bef133e`** (`work/uno-assurance`). `deployment/` equals candidate
-`c2c1d638dc9db63c36e53b885b48db66224c024c` apart from the three authorized dictionary renames, proved by digest and by tree identity.
+**Technical revision `f548d8e`** (`work/uno-assurance`). `deployment/` equals candidate
+`c2c1d638dc9db63c36e53b885b48db66224c024c` apart from the three authorized dictionary renames, proved by digest and by tree identity (177 files,
+`candidateExact: true`).
 
-**`verify-u03-published-http` — the gate that had never once run past its own preflight — reports `1415 passed, 0 failed`**, including its real-browser
-phase, its synthetic fixture phase and the restoration afterwards. **Distribution at this candidate: `1465 passed, 0 failed, 1 skipped`**, payload digest
-`58eb3c1021097fbadf327c9203df260ac6b2bc9ae2db26281c93f5cb04c8a87c` — **byte-identical** to the `8567f98` run. That identity settles the digest that was
-owed: the packaged product has not changed, and every commit since that verdict is test tooling outside the payload.
+The media-ownership question is settled, the browser is confined by **exact origin** rather than by hostname, and the hosted suite has run **past the
+P6 gates for the first time** — it now stops one step further out, at the U04 JSON slice, which is green locally.
 
-## 1. The interception mechanism was measured, and rejected
+## 1. G04: the obsolete premise replaced by proof, not by flipping 404 to 200
 
-The WIP warned not to assume Chromium permits a `Host` override. It was tested against a loopback server that reports the header it *received*:
+The old assertion held that `/uno-media/de-de/about/0` on `abc.example` was *ambiguous* because the root Site (`corporate/main`, address `/de-de/about`)
+and the prefixed Site (`corporate/docs`, address `/docs/de-de/about`) share that authority — so it demanded a `404`. That premise predates the qualified
+media address: the Page's **public address is part of the locator**, so the two Sites own *different* locators and neither is ambiguous. A `200` there is
+the root owner answering correctly.
 
-| Mechanism | What the server actually received |
+What replaced it, with three **distinct valid authored byte strings** so that "the right owner answered" cannot be confused with "some owner answered":
+
+| Assertion | Result |
 |---|---|
-| Playwright `route.continue({ headers: { host } })` on a loopback URL | **`127.0.0.1:63639`** — the override is ignored |
-| Confined resolver: address `http://uno-starter.example`, `--host-resolver-rules=MAP `**`uno-starter.example 127.0.0.1:63639`** | **`uno-starter.example`**, HTTP `200`, page origin `http://uno-starter.example` |
+| each same-Host Site emits its own media locator, and the two locators differ | `ok` |
+| the root Site's own locator serves **its** bytes, `image/png`, no foreign owner's bytes | `ok` (963 952 B exact) |
+| the prefixed Site's locator serves **its** bytes | `ok` (766 075 B exact) |
+| both answer `HEAD` with the same type and length, and an empty body | `ok` |
+| the same path **without** the Site prefix belongs to the root Site, not the prefixed one | `ok` |
+| an occurrence beyond the owner's assets · a locale the prefixed Site does not publish · a Page the prefixed Site does not have | all `404` |
+| cross-authority, prefix, undeclared, malformed and alias refusals | retained |
 
-Interception cannot carry the authority, so it is not used. The resolver carries it exactly, and the address a visitor would type is what the browser
-is given.
+Previously all three fixtures wrote the **same** plate bytes, which would have made a wrong-owner answer indistinguishable from a right one.
+**`verify-u03-multisite-http`: 191 passed, 0 failed** (was 182/1).
 
-## 2. What replaced the literal loopback guard: proven confinement
+## 2. Confinement: the exact origin, not the hostname
 
-The old rule was *"the base URL must name loopback"*. Its purpose was **no external traffic**, and that purpose is now served by stronger means:
+`assertConfinedTransport` now requires the transport to be plain HTTP on loopback **with a port**, carrying no credentials, path, query or fragment, and
+the authority to be an **exact lowercase DNS hostname** — no scheme, port, userinfo, trailing dot, escape or uppercase, each of which is a different origin
+to a browser. The resolver argument is built only from those validated values and re-checked against its own shape before launch.
 
-- `assertConfinedTransport` requires the **transport** to be plain HTTP on loopback **with a port** (the one designated socket), and the **authority** to
-  be a bare hostname that is *not* loopback — no scheme, no port, no path.
-- **Guard sensitivity is proved, not asserted**: five shapes the confinement must refuse (a non-loopback transport, a transport with no port, an
-  authority carrying a port, an authority that is the socket itself, and no authority at all) are each shown to be refused.
-- Every context is created with `serviceWorkers: "block"` and a route that **aborts any request whose hostname is not the authority**, recording it. The
-  run then asserts **no request reached any host but the declared authority**.
-- The authority is proved to be *actually received*, not merely intended: the served document's `location.origin` **and** its HTTP `200` are asserted,
-  which the installation cannot produce unless it received the authority it declares.
-- A **negative control** navigates the transport socket directly and must be blocked (`ERR_BLOCKED_BY_CLIENT`); its abort is excluded from the leak
-  ledger by an explicit flag, so an empty ledger means nothing else tried to leave.
+Inside the browser, every context blocks service workers and aborts a request unless its origin is **exactly** `http://<authority>` — same hostname, plain
+HTTP, **empty port**. The proofs, all `ok`:
 
-No product authority was bypassed, no allowlist was widened and no external navigation exists: the only name the browser is told about is the authority,
-mapped to one loopback port.
+- the browser addresses the declared authority, and the served document's origin is that authority (the installation cannot produce it otherwise);
+- the transport socket cannot be navigated directly (`ERR_BLOCKED_BY_CLIENT`);
+- the **same hostname on HTTPS** is refused, and on an **explicit alternate port** is refused;
+- every navigation landed on the declared origin, with no port and no other scheme;
+- **no request in the whole run reached any host but the declared authority**;
+- the guard refuses **thirteen** shapes it exists to refuse (non-loopback transport, no port, credentials, path, port in authority, scheme in authority,
+  userinfo, trailing dot, uppercase, illegal label character, leading hyphen, loopback-as-authority, absent authority).
 
-## 3. The three gates that were queueing behind it
+**`verify-u03-published-http`: 1423 passed, 0 failed** (was 1415; the eight new origin proofs are the difference).
 
-Closing the browser phase exposed three more, each a harness assumption rather than a product fault:
+## 3. The gates behind those two, and what each needed
 
+| Gate | Was | Now | What was wrong |
+|---|---|---|---|
+| `verify-u04-json-slice` | refused at preflight | **482 passed, 0 failed** | the **fourth** historical-digest pin on `uno.config.json`, plus a trace that called the real asset tree a leak |
 
-## 4. Measured state at `bef133e`
-
-| Gate | Result |
-|---|---|
-| `verify-u03-published-http` | **1415 passed, 0 failed** — browser phase, fixture phase and restoration |
-| `verify-u03-multisite-http` | **182 passed, 1 failed** — the one failure is named in §6 |
-| `verify-u03-http` | **135 passed, 0 failed** |
-| Responsive | **1227 passed, 0 failed, 124 cells** |
-| Architecture | **47 passed, 0 failed** |
-| F4 locale | **79 passed, 0 failed** |
-| Lint · `tsc --noEmit` | clean · clean |
-| Fixture preflight | `clean: true`, `candidateExact: true`, 177 files |
-
-**Exact-candidate cold and warm**, measured once on this revision and reported as observation, not as a threshold (a watchdog that fails on latency is a
-flaky gate):
-
-| Measure | Value |
-|---|---|
-| cold: process start → first rendered `/en-001` | **4137 ms** (first document 3796 ms) |
-| warm: median of seven later `/en-001` requests | **1859 ms** (min 1777, max 2405) |
-| document size | 32 846 bytes |
-
-The warm figure is the honest remaining cost: rendering re-reads the declaration per request. That is a demonstrated, avoidable cost and it is written
-here as a finding with its measurement rather than corrected under a qualification deadline — a change to per-request declaration handling is a product
-change, and it deserves its own measured before/after rather than a hurried edit.
-
-## 5. Dictionary and fixture assurance
-
-`F4` proves regional selection end to end: each regional Site serves its own dictionary's strings, the fallback chain and the completeness diagnostics
-are exercised, and the three authorised filename renames are byte-identical in content. The fail-closed preflight refuses a dirty `deployment/` or
-`public/` tree before any gate runs, and `F5` invokes it before its first assertion.
-
-## 6. The next frontier, named rather than absorbed
-
-With the published-Pages gate green, the suite reaches the **three-Site P6 gate** (`verify-u03-multisite-http`), which had been failing on the *same
-historical-digest pin* as the other two — this time on `deployment/uno.config.json` and, separately, in its restoration check. Both were retired the way
-the gate already retires the manifest digest: the selection is proved **semantically** (every Site bound to a facet, a Site id and an absolute https
-origin; every preference naming a locale), the historical digest is printed as evidence, and restoration is compared against **the bytes that run
-captured before it wrote anything**. That is a stronger restoration claim than matching a digest chosen in an earlier cycle.
-`182 passed, 1 failed`.
-
-**The one remaining failure is not a harness artefact and has not been suppressed:**
-`G04 a locator two same-Host Sites both own is refused rather than guessed — status 200`. Two Sites on one Host, a media locator both claim, and the
-installation **answered rather than refusing**. Either the fixture's premise is wrong (the locator is not in fact owned by both) or the runtime resolves
-an ambiguous owner silently, which would be a real ownership defect in exactly the area this campaign has already corrected once. It needs the fixture's
-declarations read against the served response, which is the next piece of work — and it is written here with its evidence rather than reinterpreted as a
-pass.
-
-## 7. Hosted: the step that failed is now behind both hosts
+## 4. Hosted: past P6, and the cancellation finally explained
 
 | Run | Revision | Result |
 |---|---|---|
-| Baseline `48488908765` | `bef133e` | **failure** — Ubuntu passed **55 steps**, including the U03 published-Pages step that had failed since `51aa6be`, then failed at the three-Site P6 gate (the same 182/1 above); Windows reached step 48. Bootstrap `48488908629` **success** on the same revision. |
-| Baseline (new) | `5ce0c8d` | started with both pin fixes in place |
-| Baseline `48482178928` | `800385e` | cancelled mid-run by my own documentation push — the repository cancels superseded jobs even though the workflow sets `cancel-in-progress: false`. The suite can now be requested by hand, so re-arming never requires inventing a commit. |
+| `48519611225` | `be96493` | **Ubuntu: 56 steps green**, then failure at *Verify U04 A1 JSON Page vertical slice*. That run passed the U03 published step **and both P6 gates** for the first time. **Windows: cancelled** at step 49. |
+| `48526153102` | `783f7a8` | failure at step 32, *U04 JSON-slice hermetic contract*. Both hosts. Cause: the test's allowlist, now corrected. |
+| `48493309134` | `5ce0c8d` | both hosts **cancelled** at step 54. |
+| `48488908765` | `bef133e` | Ubuntu 55 steps then P6 failure; Windows cancelled after 53. |
+| `48482178928` | `800385e` | cancelled at step 49. |
 
-## 8. Remaining
+**The cancellations are two distinct causes, and neither is the product.** The matrix uses `fail-fast`, so when one host fails the other is cancelled at
+whatever step it had reached — that is every *Windows cancelled* above, and it is why a green job and a red job never appear together. The two whole-run
+cancellations (`800385e`, `5ce0c8d`) coincide with my own pushes: the repository cancels superseded jobs on a branch even for a documentation push that
+creates no replacement run, and `cancel-in-progress: false` in the workflow does not prevent it. The suite can now be requested by hand, so a run can be
+re-armed **without inventing a commit and without touching the branch** while another verification is active.
 
-1. **The G04 ambiguity finding** — read the fixture's two Site declarations against the served response and decide, from evidence, whether the premise or
-   the runtime is wrong.
-2. **Both-host green Baseline** at one revision, once G04 is settled.
-3. The warm-latency finding of §4, with its own measured before/after.
+## 5. Local regression at `f548d8e`
 
-Workspace: `work/uno-assurance` at `5ce0c8d`; `deployment/` equal to `c2c1d63` except the three authorized dictionary renames, proved to be the
-candidate's own tree; scratch in `.temp/` (`probe-u03-transport.mjs` = the interception-versus-resolver measurement, `probe-controls.mjs` = the served
-control inventory, `probe-performance.mjs` = the cold/warm measurement, `u03pubH.log` = the 1415/0 gate, `multi4.log` = the 182/1 gate, `dist10.log` =
-the distribution verdict).
+| Gate | Result |
+|---|---|
+| `verify-u03-published-http` | **1423 passed, 0 failed** |
+| `verify-u03-multisite-http` | **191 passed, 0 failed** |
+| `verify-u04-json-slice` | **482 passed, 0 failed** |
+| Responsive | **1227 passed, 0 failed, 124 cells** |
+| F5 presentation | **787 passed, 0 failed** |
+| F4 locale | **79 passed, 0 failed** |
+| Architecture | **47 passed, 0 failed** |
+| Lint · `tsc --noEmit` | clean · clean |
+| Fixture preflight | `clean: true`, `candidateExact: true`, 177 files |
 
+Cold/warm remains as measured at `bef133e` — cold **4137 ms** boot→first document, warm median **1859 ms** over seven samples — reported as observation,
+not a threshold, with the re-read of the declaration per request named as the demonstrated avoidable cost.
+
+## 6. Remaining
+
+1. **Distribution at `f548d8e`** — running (log `dist12.log`). The previous attempt (`dist11`) reported one failure and is **discarded**: I ran a fixture
+   gate concurrently with it, so its observation is not trustworthy. Recorded rather than explained away, and not repeated.
+2. **A both-host green Baseline** at one revision: the U04 slice and its hermetic contract are green locally, so the step-32 failure is fixed; the next
+   hosted run at this revision is the test of that.
+3. The warm-latency finding, with its own before/after.
+
+Workspace: `work/uno-assurance` at `f548d8e`; scratch in `.temp/` (`multi6.log` = the 191/0 P6 gate, `u03pubK.log` = the 1423/0 publication gate,
+`u04c.log` = the 482/0 slice, `resp4.log`/`f5c.log`/`f4c.log` = the other local gates, `dist10.log` = the last certified distribution verdict,
+`dist12.log` = the run in flight).
+
+| `tests/deployment/u04-json-slice.test.mjs` | failure at hosted step 32 | passing | its hermetic allowlist did not admit the trace helper the gate now uses, or the bounded handoff file it deletes |
+| `verify-u03-multisite-http` | 182/1 | **191/0** | the G04 premise above, plus its own two stale pins (semantic selection proof; restoration against this run's captured bytes) |
+
+Every one of those pins was retired the same way: prove the declaration **semantically**, keep its historical digest as printed evidence, and compare
+restoration against the bytes **this run** captured. Four gates carried the same stale constant; three of them refused before asserting anything about the
+product, which is why each fix revealed the next.
