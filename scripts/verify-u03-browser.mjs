@@ -703,6 +703,9 @@ export async function verifyUnoU03Browser({
         probeResponse !== null && probeResponse.status() === 200 && observed.origin === visitBase,
         `${probeResponse?.status() ?? "no response"} ${observed.origin}`,
       );
+      // Recorded **before** the deliberate refusals below, which leave the tab on Chromium's error document: the question is where a real navigation
+      // landed, not where a refused one ended up.
+      const landedBeforeRefusals = probePage.url();
       // The negative control: the transport socket itself must be unreachable from a confined context, or the confinement is vacuous.
       expectBlocked = true;
       const direct = await probePage
@@ -724,11 +727,10 @@ export async function verifyUnoU03Browser({
       check("the same hostname on HTTPS is refused as a different origin", secure === "blocked", secure);
       check("the same hostname on an explicit alternate port is refused", altPort === "blocked", altPort);
       // A redirect off the origin must not carry the proof with it.
-      const landed = probePage.url();
       check(
         "every navigation landed on the declared origin, with no port and no other scheme",
-        new URL(landed).origin === visitBase && new URL(landed).port === "",
-        landed,
+        new URL(landedBeforeRefusals).origin === visitBase && new URL(landedBeforeRefusals).port === "",
+        landedBeforeRefusals,
       );
     } finally {
       await probeContext.close();
