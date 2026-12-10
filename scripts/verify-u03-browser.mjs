@@ -33,16 +33,33 @@ async function gotoLoaded(page, url, options = {}) {
 }
 const VIEWPORT_TOLERANCE_PX = 2;
 
-/** Only a loopback origin is ever visited; anything else is refused before a browser is launched. */
-function assertLoopbackBase(base) {
+/**
+ * The browser is confined by **transport**, not by the literal spelling of its address.
+ *
+ * A port is part of an authority, and this installation compares the `Host` it receives against the origins its declaration binds, exactly. So a
+ * browser sent to `http://127.0.0.1:<port>` arrives as an authority the installation does not declare and is answered with its refusal document —
+ * every Page reading as *Page not found*, which is what this gate used to report. The declared authority must therefore be the address, and the
+ * loopback socket must be only the destination.
+ *
+ * WHAT REPLACES THE LITERAL LOOPBACK ADDRESS. The old rule was "the base URL must name loopback". Its purpose was to guarantee **no external network
+ * traffic**, and this gate preserves that purpose more strongly than the rule did: the transport is still proven to be one loopback socket on one port,
+ * the declared authority is proven to be a bare hostname that is *not* loopback, and the browser context is confined so that a request to any host other
+ * than that authority is aborted before it leaves — with a negative control proving the confinement actually blocks the loopback address itself.
+ * Nothing here can reach an external origin: the only DNS name the browser is told about is the authority, and it is mapped to that socket.
+ */
+function assertConfinedTransport({ base, authority }) {
   let parsed;
   try {
     parsed = new URL(base);
   } catch {
-    return "the base URL is not a valid absolute URL";
+    return "the transport URL is not a valid absolute URL";
   }
-  if (parsed.protocol !== "http:") return "the base URL is not plain HTTP on loopback";
-  if (!ALLOWED_HOSTS.has(parsed.hostname)) return "the base URL does not name loopback";
+  if (parsed.protocol !== "http:") return "the transport is not plain HTTP on loopback";
+  if (!ALLOWED_HOSTS.has(parsed.hostname)) return "the transport does not name loopback";
+  if (parsed.port === "") return "the transport names no port, so no designed socket can be proven";
+  if (typeof authority !== "string" || authority === "") return "no declared authority was supplied";
+  if (/[:/]/u.test(authority)) return "the declared authority carries a port, a scheme or a path";
+  if (ALLOWED_HOSTS.has(authority)) return "the declared authority is the loopback socket";
   return null;
 }
 
@@ -455,14 +472,14 @@ function readShellFocus() {
  * `options.requireNavigation` says the caller knows the configuration names these Pages, so absence is a failure.
  * `options.excludedPaths` are addresses the run proved must never be advertised (refused or unlisted).
  */
-async function assertShellNavigation(browser, base, pages, options, check) {
+async function assertShellNavigation(openContext, base, pages, options, check) {
   const excluded = new Set(options.excludedPaths ?? []);
   const publicPathnames = new Set(pages.map((page) => page.pathname));
   const titleOf = new Map(pages.map((page) => [page.pathname, page.title]));
   const requireNavigation = options.requireNavigation === true;
 
   for (const pageCase of pages) {
-    const context = await browser.newContext();
+    const context = await openContext();
     try {
       const tab = await context.newPage();
       for (const width of SHELL_NAV_WIDTHS) {
@@ -556,6 +573,8 @@ export async function verifyUnoU03Browser({
   durableFamilyIds = null,
   requireNavigation = false,
   excludedPaths = [],
+  /** The exact authority the declaration publishes on. It becomes the browser's address; the loopback socket becomes only the transport. */
+  authority,
 }) {
   const passes = [];
   const failures = [];
@@ -567,13 +586,55 @@ export async function verifyUnoU03Browser({
     failures.push(detail ? `${name} (${detail})` : name);
     return false;
   };
-  const report = { check, base, publicCanonicals: pages.map((page) => page.canonical) };
 
-  const baseProblem = assertLoopbackBase(base);
-  if (baseProblem !== null) {
-    check("the browser proof only navigates a loopback origin", false, baseProblem);
+  const transportProblem = assertConfinedTransport({ base, authority });
+  if (transportProblem !== null) {
+    check("the browser proof confines itself to one declared authority over one loopback socket", false, transportProblem);
     return { passes, failures };
   }
+
+  // The guard is proved **sensitive** before it is relied on: each of these is a shape the confinement must refuse, and a guard that accepted any of them
+  // would be protecting nothing.
+  const guardSensitivity = [
+    ["a non-loopback transport", assertConfinedTransport({ base: `http://example.com:${new URL(base).port}`, authority })],
+    ["a transport with no port", assertConfinedTransport({ base: "http://127.0.0.1", authority })],
+    ["an authority carrying a port", assertConfinedTransport({ base, authority: `${authority}:${new URL(base).port}` })],
+    ["an authority that is the loopback socket", assertConfinedTransport({ base, authority: "127.0.0.1" })],
+    ["no authority at all", assertConfinedTransport({ base, authority: undefined })],
+  ];
+  check(
+    "the confinement guard refuses every shape it exists to refuse",
+    guardSensitivity.every(([, problem]) => typeof problem === "string" && problem.length > 0),
+    guardSensitivity.filter(([, problem]) => typeof problem !== "string").map(([name]) => name).join("; "),
+  );
+
+  const transportPort = Number(new URL(base).port);
+  // The address the browser visits: the declared authority, with no port anywhere in it. The port lives only in the resolver.
+  const visitBase = `http://${authority}`;
+  /** Every request the confinement aborted, so the proof is that nothing left the authority rather than that nothing tried to. */
+  const blocked = [];
+  /** Set only while the deliberate negative control runs, so its expected refusal is not counted as a leak. */
+  let expectBlocked = false;
+
+  /** One context, confined: no service worker can outlive the route, and only the declared authority may be reached. */
+  const openContext = async (options = {}) => {
+    const context = await browser.newContext({ serviceWorkers: "block", ...options });
+    await context.route("**/*", (route) => {
+      let hostname = "";
+      try {
+        hostname = new URL(route.request().url()).hostname;
+      } catch {
+        if (!expectBlocked) blocked.push("<unparseable>");
+        return route.abort("blockedbyclient");
+      }
+      if (hostname !== authority) {
+        if (!expectBlocked) blocked.push(route.request().url());
+        return route.abort("blockedbyclient");
+      }
+      return route.continue();
+    });
+    return context;
+  };
 
   let chromium;
   try {
@@ -585,12 +646,53 @@ export async function verifyUnoU03Browser({
 
   let browser = null;
   try {
-    browser = await chromium.launch({ headless: true, timeout: LOAD_TIMEOUT_MS });
+    browser = await chromium.launch({
+      headless: true,
+      timeout: LOAD_TIMEOUT_MS,
+      // The declared authority is mapped onto the one socket this run owns, and nothing else is resolvable by name. The upgrade suppression is required
+      // because Chromium would otherwise rewrite a plain-HTTP navigation to a non-localhost name into HTTPS before it reached the mapped address.
+      args: [
+        `--host-resolver-rules=MAP ${authority} 127.0.0.1:${transportPort}`,
+        "--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable",
+      ],
+    });
     check("a real headless Chromium process launches", typeof browser.version() === "string");
   } catch (error) {
     check("a real headless Chromium process launches", false, String(error.message ?? error).slice(0, 200));
     return { passes, failures };
   }
+
+  // The address really is the authority, end to end: the document's own origin and the canonical it declares must both name it, which the installation
+  // cannot produce unless it received the authority it declares.
+  try {
+    const probeContext = await openContext();
+    try {
+      const probePage = await probeContext.newPage();
+      const probeResponse = await gotoLoaded(probePage, `${visitBase}${pages[0].pathname}`);
+      const observed = await probePage.evaluate(() => ({ origin: location.origin }));
+      check(
+        "the browser addresses the declared authority, not the transport socket",
+        probeResponse !== null && probeResponse.status() === 200 && observed.origin === visitBase,
+        `${probeResponse?.status() ?? "no response"} ${observed.origin}`,
+      );
+      // The negative control: the transport socket itself must be unreachable from a confined context, or the confinement is vacuous.
+      expectBlocked = true;
+      const direct = await probePage
+        .goto(`${base}${pages[0].pathname}`, { waitUntil: "load", timeout: 8000 })
+        .then((response) => `answered ${response?.status() ?? "null"}`)
+        .catch(() => "blocked");
+      expectBlocked = false;
+      check("the transport socket cannot be navigated directly", direct === "blocked", direct);
+    } finally {
+      await probeContext.close();
+    }
+  } catch (error) {
+    check("the browser addresses the declared authority, not the transport socket", false, String(error.message ?? error).slice(0, 200));
+  }
+
+  // From here every helper keeps using `base`, and `base` is the authority: the address a visitor types, with the socket only behind it.
+  base = visitBase;
+  const report = { check, base, publicCanonicals: pages.map((page) => page.canonical) };
 
   const viewports = [
     { name: "desktop 1280x720", width: 1280, height: 720 },
@@ -599,7 +701,7 @@ export async function verifyUnoU03Browser({
 
   try {
     for (const viewport of viewports) {
-      const context = await browser.newContext({
+      const context = await openContext({
         viewport: { width: viewport.width, height: viewport.height },
         deviceScaleFactor: 1,
         reducedMotion: "no-preference",
@@ -644,7 +746,7 @@ export async function verifyUnoU03Browser({
 
 
     // Reduced motion must not hide content: the fixture Pages stay readable with animation suppressed.
-    const reducedContext = await browser.newContext({
+    const reducedContext = await openContext({
       viewport: { width: 1280, height: 720 },
       reducedMotion: "reduce",
     });
@@ -667,7 +769,7 @@ export async function verifyUnoU03Browser({
     }
 
     // Keyboard reachability of the two authored focusable controls, plus the real refusal document.
-    const keyboardContext = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const keyboardContext = await openContext({ viewport: { width: 1280, height: 720 } });
     try {
       const demo = await keyboardContext.newPage();
       try {
@@ -803,7 +905,7 @@ export async function verifyUnoU03Browser({
         { viewport: { width: 1280, height: 720 }, name: "1280x720", colorScheme: "light", reducedMotion: "reduce" },
       ];
       for (const condition of conditions) {
-        const context = await browser.newContext({
+        const context = await openContext({
           viewport: condition.viewport,
           deviceScaleFactor: 1,
           colorScheme: condition.colorScheme,
@@ -828,10 +930,19 @@ export async function verifyUnoU03Browser({
     }
     // `U04` navigation: the shell's primary navigation on every served public Page, at four widths, in both colour
     // schemes and with reduced motion, with destinations, labels, current-Page indication and keyboard reach all read back.
-    await assertShellNavigation(browser, base, pages, { requireNavigation, excludedPaths }, check);
+    await assertShellNavigation(openContext, base, pages, { requireNavigation, excludedPaths }, check);
   } finally {
     await browser.close();
   }
+
+  // The confinement, stated as a fact about what the browser did rather than about what it was told: no request in the whole run reached a host other
+  // than the declared authority. The one deliberate aborted navigation (the negative control in the transport probe) is excluded by the flag it sets,
+  // so an empty list here means nothing else tried to leave.
+  check(
+    "no request in the browser proof reached any host but the declared authority",
+    blocked.length === 0,
+    blocked.slice(0, 5).join(", "),
+  );
 
   return { passes, failures };
 }

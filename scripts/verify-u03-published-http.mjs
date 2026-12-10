@@ -1927,6 +1927,7 @@ async function committedStarterPhase(nextBin) {
       // navigation here is a failure rather than an acceptable "not configured" state.
       requireNavigation: true,
       excludedPaths: COMMITTED_REFUSALS,
+      authority: new URL(SAMPLE_ORIGIN).hostname,
       // The declared origin and the port the committed-starter server owns, so the browser's requests name the authority rather than the socket.
     });
     for (const name of browserProof.passes) check(name, true);
@@ -2193,6 +2194,7 @@ async function assertOverHttp(base, child) {
     base,
     pages: PUBLIC_PAGES,
     refusedPaths: REFUSED_PAGES,
+    authority: new URL(SAMPLE_ORIGIN).hostname,
     // The fixture Site's published Pages are all public, while the same Site also authors a draft, an unlisted Page and
     // malformed sources: none of those addresses may ever appear as a navigation destination.
     excludedPaths: REFUSED_PAGES,
