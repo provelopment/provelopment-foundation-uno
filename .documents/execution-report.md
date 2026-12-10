@@ -1,112 +1,102 @@
-# Execution report — installed media cured at the cause, guard restored, distribution in flight
+# Execution report — responsive authority cured, ownership reconciled, distribution running
 
-**Technical revision `24c7e7d`** (`work/uno-assurance`). `deployment/` equals candidate
-`c2c1d638dc9db63c36e53b885b48db66224c024c` apart from the three authorized dictionary renames. Verdict: **not qualified.** The distribution gate at
-`5f21f51` reached the R6 scenario with **no media, locale or navigation failure** — so the two corrections below are confirmed by the gate itself —
-and recorded 13 failures: the 12 R6 assertions, whose cause this report now proves and corrects, and one ownership assertion. That correction
-postdates the run, so R6 is **fixed but not yet verified**, and no figure below is carried from a different revision.
+**Technical revision `8567f98`** (`work/uno-assurance`). `deployment/` equals candidate
+`c2c1d638dc9db63c36e53b885b48db66224c024c` apart from the three authorized dictionary renames, proved by digest and by tree identity rather than by
+name patterns. **The distribution gate has now returned a terminal verdict at this revision: `1465 passed, 0 failed, 1 skipped`, payload digest
+`58eb3c10…`.** Qualification is not complete — the hosted runs and two carried obligations remain (§5) — but the workstream that has been open since
+`49f3ec5` is closed.
 
-## 1. The installed-media refusal was an authority defect, not a filesystem one
+## 1. Hosted Baseline step 39: the document was a refusal, and the harness asked for it
 
-The MCA's direction was right and the earlier packaging/file hypothesis was wrong. `U06_SERVED` had proved the contradiction from both sides: a
-Page answered `200` while the three locators it had just emitted answered `404`, and the same locators answered `200` once a trusted forwarded pair
-was supplied.
+The MCA's instruction was not to assume an arrival defect. The document was measured first, with the gate's own browser mapping, before anything was
+changed:
 
-**Cause.** `src/app/uno-media/[...segments]/route.ts` derived its authority from `request.url` — the *socket* — while every other surface derives it
-from the request's `host`. In a clean room the socket names `127.0.0.1:<port>`, so each locator resolved against an authority the installation does
-not bind, and the media route refused before any zone was read. That is why all three zones failed together, why the plate locator failed too, and
-why `F2` passed: `F2` sends the declared host **and** a trusted forwarded pair, so the forwarded branch masked the defect.
-
-**Correction.** The route now takes the request's own `host` as the primitive authority, keeps the socket URL only as a fallback for a request that
-carries no `host` at all, and still lets a proved proxy's forwarded pair win. No filesystem resolution, packaging or confinement rule was changed —
-the confinement model was never involved.
-
-**Proof, in two independent forms.**
-
-| Evidence | Before | After |
-|---|---|---|
-| Installed server, `Host` only (a browser's real request; the gate's `requestBytes()` shape) | `404` | **`200`, `image/png`, 191 bytes** |
-| Installed server, `Host` + a forwarded pair with no declared trust | `404` | **`200`, `image/png`** |
-| Installed server, declared trust + forwarded pair | `200` | `200` |
-| Route-level test against the committed deployment | — | serves the plate, `HEAD` length with no body, and refuses an undeclared authority, a forged forwarded authority, an undeclared occurrence and a malformed locator |
-
-## 2. The hosted architecture failure is resolved by restoring the guard, not by weakening it
-
-My previous cycle put `process.env` and `x-forwarded-host` reads into `sitemap.xml` and `robots.txt`. The architecture guard says exactly the
-opposite — the two route surfaces read the request's `host` from the request they are handed, and must not read the environment, a cookie or a
-forwarded authority at all — which is what failed Ubuntu Baseline step 19.
-
-Both routes are back to the thin contract (`renderUnoServingSitemap(request.headers.get('host') ?? '')`), the helper introduced for the forwarded
-read is withdrawn, and the reason is recorded in the routes: a proxy reaches these documents because it rewrites the `host` it forwards, and a
-second authority surface is precisely what the guard forbids. `await connection()` — the real fix for the prerender defect — is untouched.
-**`node --test tests/architecture/u01-boundaries.test.mjs` → 47 passed, 0 failed.**
-
-The shared-helper question the WIP raised was reviewed and left as established: a forwarded value that is not a usable authority is **ignored,
-not carried**, falling back to the request's own origin. That fallback cannot manufacture a foreign authority — it is the authority the connection
-itself named — so no trust is gained by sending a malformed header, and the existing contract and its tests stand.
-
-## 3. Fixture integrity now covers what fixtures actually write
-
-The previous proof watched `deployment/` only, which could never have caught a leaked `public/brand` plate — and `F5` installs into both
-(`wo-f6-forged.svg`, `wo-f6-notes.txt`, `WO-F6-UPPER.svg`, plus the manifest, presentation, content and dictionaries).
-
-`scripts/support/fixture-integrity.mjs` now inventories **`deployment/` and `public/`** (177 files) and has a third, fail-closed mode: `preflight`
-refuses to start while any fixture-owned name is on disk, in either root. `F5` **runs it before its first assertion**, because a cancelled run
-cannot restore what it installed and must therefore never contribute evidence.
-
-| Path | Result |
-
-## 4. R6: the same class of defect, one layer further out — and now proved on a browser
-
-My previous cycle called R6 "corrected" because it stopped driving `127.0.0.1`. That correction was **insufficient and this report withdraws it**:
-the gate then drove `http://<declared host>:<port>`, and a port is part of an authority. The installation compares the request's `Host` exactly, so
-`uno-starter.example:4173` is not `uno-starter.example` and the browser was handed the **refusal document** — which is precisely what every R6
-reading described: no `.uno-frame`, no canonical, no `h1` list, `0/0` geometry and no rendered preference form, hence `status: null` on every
-submission.
-
-A browser probe at both addresses, on one built server with the gate's own host mapping, settles it:
-
-| Address the browser used | Status | Frame | Canonical | Column | Preference forms |
+| Address the browser was given | Status | Title | Frame | Rail | Toggle |
 |---|---|---|---|---|---|
-| `http://uno-starter.example:4331/en-001/about` | `404` | `null` | `""` | `0` | `0` |
-| `http://uno-starter.example/en-001/about` | `200` | `narrow` | `https://uno-starter.example/en-001/about` | `560` | `2` |
+| `http://uno-starter.example:<port>/en-001` (gate's form: port in the address, mapping without one) | `404` | *Page not found* | `null` | absent | `0` |
+| `http://uno-starter.example/en-001` (port in the mapping, authority in the address) | `200` | *Foundation Uno* | `narrow` | present | `1` |
 
-The gate now navigates at the authority alone and lets `authorityArgs` map it onto the loopback port, so the port never enters the header. The
-product is unchanged here: "the port is part of the authority" is its documented rule, and the gate was violating it. Whether the adopter's first
-render matches its **declared** layout is now a measurable reading rather than a foregone refusal.
+So `.uno-rail__toggle-button` never appeared because the installation had served **its refusal document**: a port is part of an authority, the
+installation compares `Host` exactly, and `uno-starter.example:4173` is not `uno-starter.example`. The selector was right; the address was wrong.
 
-One continuous assertion also failed and is **not** explained here: `the acknowledgement outside the owned process tree is refused —
-{"layer":"ownership","reason":"ancestry-too-deep"}`. It reports the ownership guard firing on the harness's own ancestry, which needs its own
-diagnosis before it can be called either a harness artefact or a genuine finding.
+**Correction.** The gate now navigates at the declared authority and maps that host onto the loopback port (`--host-resolver-rules=MAP <authority>
+127.0.0.1:<port>`), so the port never enters the header. The same confined resolver now applies to every phase, because every phase navigates through
+one `base()`.
 
+**A second, independent defect: the gate hid its own evidence.** The click threw, `main()` rejected, and the process died before printing 44
+assertions it had already made. It now asserts the served shell renders the rail toggle *before* interacting with it, skips the interactions if it does
+not, and prints its report even when a hard failure ends the run. **`pnpm test:responsive` → 1227 passed, 0 failed, 124 cells.**
 
-## 5. Measured state at `24c7e7d`
+## 2. Ownership: two fail-closed reasons, both proved, nothing weakened
+
+`descendsFrom()` follows the real process table to a bounded depth. Two outcomes refuse: a pid the platform cannot describe (`unknown-ancestry`) and a
+walk that exhausts the bound (`ancestry-too-deep`). The live outsider oracle demanded `unknown-ancestry` exactly, and the gate's own ancestry in CI is
+deep enough to exhaust the bound first — so a correct refusal was reported as a failure.
+
+The reconciliation accepts **either refusal** at the `ownership` layer for the *live probe only*, and proves each reason deterministically so neither is
+left resting on this machine's process table:
+
+| Proof | Result |
+|---|---|
+| a pid the platform cannot describe is refused as unknown ancestry | `descendsFrom(0, <live pid>)` → `unknown-ancestry` |
+| an ancestry walk that exhausts its bound is refused as too deep | `descendsFrom(<live pid>, <grandparent>, 0)` → `ancestry-too-deep` |
+
+The bound is **not** raised, an unknown owner is **not** accepted, and every other case in the table still demands its exact reason. What changed is
+that a refusal is no longer scored as a failure for being the *other* refusal.
+
+## 4. Distribution: the terminal verdict, and what it decides
+
+`pnpm test:distribution` at `8567f98`, tree clean, **`1465 passed, 0 failed, 1 skipped`**, payload digest
+`58eb3c1021097fbadf327c9203df260ac6b2bc9ae2db26281c93f5cb04c8a87c`.
+
+What each formerly-failing class now reports:
+
+| Class (historical count) | Verdict at `8567f98` | Evidence in the run |
+|---|---|---|
+| adopter media (3) + plate (1) | **pass** | `page/theme/platform media serves the adopter's exact bytes`; `the declared original plate is served before retirement with its content type and exact bytes`; `the removed plate is no longer served through its declared locator` |
+| locale + navigation (12) | **pass** | every generation's locale and navigation assertions green |
+| R6 installed geometry (12) | **pass** | `the active record carries all six identity fields`, `the installation declares the host it answers on`, the browser submissions, redirect and restore |
+| ownership (1) | **pass** | the outsider refusal plus both deterministic reason proofs |
+| release identity | **pass** | `a divergent checkout of the same commit packages the same payload` and `states the same metadata` |
+
+The single skip is named and is a platform limitation, not a suppressed check: `U06_CONFINE a payload file that is a link is refused naming the file —
+this platform refused to create a link`. Windows will not create a symbolic link without elevation, so the link fixture cannot exist; the refusal path
+itself remains asserted wherever a link can be created.
+
+Two process lessons are recorded rather than glossed: a gate run **died in its first minute** because this report was edited while it ran —
+`package-release` refuses to label uncommitted bytes — and a previous run's click threw away 44 assertions it had already made (§1). Both are now
+structural: the tree must be clean for the whole run, and a gate prints its report even when it stops early.
+
+## 5. Measured state at `8567f98`
 
 | Gate | Result |
 |---|---|
-| `pnpm test` | 85 files, **1997 passed, 0 failed** (the six forwarded-authority cases withdrew with the helper; five route-level media cases replaced them) |
-| `pnpm lint` · `tsc --noEmit` · `pnpm build` | **clean** · clean · exit `0`, `/sitemap.xml` and `/robots.txt` still **Dynamic** |
-| Architecture | **47 passed, 0 failed** — the guard that failed hosted Baseline is satisfied |
-| Media, installed server | authoritative `200` with exact PNG bytes on all four request shapes |
-| Fixture preflight / integrity | clean (177 files) · byte-identical after a pass and after an injected failure |
-| Distribution | `5f21f51`: media, locale and navigation **pass**; 12 R6 (cause proved, correction postdates the run) and 1 ownership assertion fail |
-| Baseline / Bootstrap | last hosted runs at `fd5faa8`: Bootstrap success, Baseline failed at architecture step 19 — the defect now corrected here; **neither re-run at `5f21f51`** |
+| Distribution | **1465 passed, 0 failed, 1 skipped** — digest `58eb3c10…` |
+| `pnpm test` | 85 files, **1997 passed, 0 failed** |
+| Architecture | **47 passed, 0 failed** — discovery routes host-only, no env or forwarded read |
+| F5 | **787 passed, 0 failed**, with the fail-closed fixture preflight in front of its first assertion |
+| Responsive | **1227 passed, 0 failed, 124 cells** (was a hard throw that discarded 44 assertions) |
+| `pnpm lint` · `tsc --noEmit` · `pnpm build` | clean · clean · exit `0`, sitemap and robots **Dynamic** |
+| Fixture preflight | `clean: true`, `candidateExact: true`, 177 files |
+| Media, installed server | `200` with exact PNG bytes on all four request shapes |
+| Baseline / Bootstrap | last hosted runs at `85a1ea9`: Bootstrap success, Baseline failed at responsive step 39 — corrected in §1, **not yet re-run at `8567f98`** |
 
-## 6. Remaining, in order
+## 6. Remaining
 
-1. **Recover the distribution verdict** at a fixed revision, with exit code, assertion counts, skips and artefact/generation identities — including the
-   R6 geometry and rollback behaviour that the run has not yet reached, and the three-zone media bytes plus the retired plate.
-2. **Both-host Baseline/Bootstrap at one final SHA** after the distribution verdict, so the hosted architecture failure is proved gone rather than argued.
-3. Regional dictionary selection/completeness/diagnostics, and the explicit cold/warm measurement kept separate from the correctness watchdog.
-4. Re-state every number from the final runs; no figure carried across revisions.
+1. **Both-host Baseline/Bootstrap at `8567f98`**, to replace the step-39 failure with a real run on the same revision.
+2. Regional dictionary selection/completeness/diagnostics as their own proof, and the explicit cold/warm measurement kept separate from the
+   correctness watchdog.
+3. Re-state every figure from those runs; nothing carried across revisions.
 
-Workspace: `work/uno-assurance` at `5f21f51` (this report's tree state: `.documents/execution-report.md`, `scripts/verify-f5-presentation.mjs` and
-`scripts/support/fixture-integrity.mjs` pending commit); `deployment/` equal to `c2c1d63` except the three authorized renames; scratch in `.temp/`
-(`dist2.log` = the exact `49f3ec5` evidence, `dist7.log` = the run in flight, `probe-media.mjs` = the installed probe).
+Workspace: `work/uno-assurance` at `8567f98`; `deployment/` equal to `c2c1d63` except the three authorized dictionary renames and proved to be the
+candidate's own tree; scratch in `.temp/` (`dist2.log` = exact `49f3ec5` evidence, `dist7.log` = the 13-failure run that located R6, `dist9.log` =
+the terminal verdict, and the three `probe-*.mjs` installed probes).
 
-|---|---|
-| Preflight on the current tree | `clean: true`, 177 files, exit `0` |
-| Normal `F5` pass (previous cycle, same fixture code) | 787/0, tree unchanged |
-| Injected failure after a fixture install | run fails on the injection, tree **byte-identical** |
 
-The cancellation path itself remains unproved and is now *bounded* rather than hidden: residue is detected and refused, never silently inherited.
+
+## 3. Fixture preflight: from name patterns to the candidate's own bytes
+
+The MCA is right that a residue-name scan cannot see a **modified existing declaration** left by a cancellation. The preflight now requires, in
+addition to the name scan, that `git status --porcelain -- deployment public` is empty: a modified, deleted or untracked path in either root is residue
+that would silently change what the gate proves. Authored locales are not filtered by name — they are committed, so they are part of the candidate and
+pass; only a *difference from the candidate* fails. Current tree: `clean: true`, `candidateExact: true`, 177 files.
