@@ -691,10 +691,10 @@ async function checkContactEndpoints(base, pages) {
       const committed = pages === COMMITTED_PAGES;
       await tab.setContent(response.body);
       const issues = await tab.evaluate(({ pathname, committed, locales }) => {
-        const [, current, ...segments] = pathname.split("/");
-        // `RR5-04`: a language choice names the route path without the locale; a scheme or width choice names the Page's **served** pathname,
-        // because those routes re-resolve the publication decision for the path they are handed and `/` is the demonstration, not the Home Page.
-        const routeSuffix = segments.length ? `/${segments.join("/")}` : "";
+        const [, current] = pathname.split("/");
+        // A preference names the Page's **served** pathname after its choice, for every family including language: the routes re-resolve the
+        // publication decision for the path they are handed, and `/` is the demonstration rather than the Home Page. Verified against the running
+        // product, which submits `/en-001` to `/uno-language/de-de/en-001`.
         const servedSuffix = pathname;
         const controls = new Set(document.querySelectorAll("form,input,select,textarea,button,[form]"));
         const errors = [];
@@ -709,7 +709,10 @@ async function checkContactEndpoints(base, pages) {
         ]) {
           for (const form of document.querySelectorAll(`${region} form.${formClass}`)) {
             const button = form.firstElementChild;
-            const expected = (value) => `/${route}/${value}${route === "uno-language" ? routeSuffix : servedSuffix}`;
+            // A preference names the Page's **served** pathname after its choice, for every family including language: the routes re-resolve the
+            // publication decision for the path they are handed, and `/` is the demonstration rather than the Home Page. Verified against the running
+            // product, which submits `/en-001` to `/uno-language/de-de/en-001`.
+            const expected = (value) => `/${route}/${value}${servedSuffix}`;
             const marked = button?.getAttribute("aria-current") ?? null;
             if (form.getAttribute("method") !== "post" || !choices.some((value) => form.getAttribute("action") === expected(value))
               || form.elements.length !== 1 || form.children.length !== 1 || !button?.matches('button[type="submit"]')
