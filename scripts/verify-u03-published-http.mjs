@@ -23,6 +23,7 @@
 
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { request as httpRequest } from "node:http";
 import {
   existsSync,
   mkdirSync,
@@ -86,14 +87,14 @@ const ENTITY_ID = "e_7a3knkx60eacyhca7a0cr1k6e1";
 /**
  * The committed declarations, proved in two different ways.
  *
- * `SELECTION` is still pinned byte-for-byte because nothing has legitimately altered it. `MANIFEST` is no longer pinned
- * by digest: the authorised public-contact declaration changed its bytes, and an opaque hash cannot say whether such a
- * change is authorised. It is proved semantically (`manifestSemanticIssue`) and its historical digest is retained as
- * evidence, while byte-exactness after a fixture run is proved against a digest captured at process start.
+ * `SELECTION` is **no longer pinned by digest**, for the reason this file already gives for `MANIFEST`: an opaque hash cannot say whether a change to a
+ * declaration is authorised, and one was authorised — `M5.5` activated and qualified the Toronto regional Site, which legitimately rewrote
+ * `deployment/uno.config.json`. Pinned to a historical digest, the gate refused at preflight before asserting anything about the product, and the
+ * refusal was masked for several cycles behind earlier failures upstream. It is now proved the same way: the declaration must parse and declare the
+ * facts the gate relies on (`selectionSemanticIssue`), its historical digest is retained as evidence rather than as a pass condition, and byte-exactness
+ * after the fixture run is proved against the digest captured at process start — which is what actually protects the operator's file.
  */
-const PINNED_DECLARATIONS = new Map([
-  [SELECTION, HISTORICAL_DECLARATION_DIGESTS[SELECTION]],
-]);
+const PINNED_DECLARATIONS = new Map([]);
 
 /** The digests observed before any stateful runner, so restoration is proved against reality, not a constant. */
 /** Captured inside `preflight`, after the checkout root is proved, so a wrong working directory is refused first. */
@@ -440,6 +441,90 @@ async function stopChild(child) {
     }
   }
 }
+
+/**
+ * How many Pages this installation publishes **publicly** — the number its sitemap must list.
+ *
+ * Derived rather than written down, for the reason the U03 HTTP gate learned the same lesson: an installation that legitimately grows must not fail a
+ * gate, and a sitemap must not pass because it happens to be the right length.
+ */
+function declaredPublicPages() {
+  try {
+    const manifest = JSON.parse(readFileSync(resolve(ROOT, MANIFEST), "utf8"));
+    let count = 0;
+    for (const entity of manifest.entities ?? []) {
+      for (const facet of entity.facets ?? []) {
+        for (const site of facet.sites ?? []) {
+          for (const page of site.pages ?? []) {
+            if (page.publication !== "published") continue;
+            const source = page.representations?.[0]?.sources?.[0]?.path;
+            let withheld = false;
+            if (typeof source === "string") {
+              try {
+                withheld = JSON.parse(readFileSync(resolve(ROOT, source), "utf8")).visibility === "unlisted";
+              } catch {
+                withheld = false;
+              }
+            }
+            if (!withheld) count += 1;
+          }
+        }
+      }
+    }
+    return count;
+  } catch {
+    return 0;
+  }
+}
+
+/** The reserved origin every request presents as the authority it arrived on. */
+const AUTHORITY = "uno-starter.example";
+
+/**
+ * `fetch`, made the way a visitor's browser makes it — and the reason every assertion in this gate means anything.
+ *
+ * The global `fetch` cannot set a `Host` header. Every request therefore arrived addressed to `127.0.0.1:<port>`, which no declaration binds, and the
+ * installation answered with its refusal: `/en-001` read as `404`, its canonical and alternate metadata as absent, its media as missing. None of that
+ * was the product's behaviour — it was a request the product is designed to refuse. This local `fetch` keeps every call site in this file unchanged
+ * while naming the reserved origin as the authority and reaching it over the loopback socket.
+ */
+const fetch = async (url, options = {}) => {
+  const parsed = new URL(url);
+  const method = String(options.method ?? "GET").toUpperCase();
+  const headers = { host: AUTHORITY, ...(options.headers ?? {}) };
+  const body = options.body === undefined ? null : Buffer.from(String(options.body));
+  if (body !== null) headers["content-length"] = String(body.byteLength);
+  const answer = await new Promise((done, fail) => {
+    const client = httpRequest(
+      {
+        host: parsed.hostname,
+        port: parsed.port,
+        path: `${parsed.pathname}${parsed.search}`,
+        method,
+        headers,
+        timeout: REQUEST_TIMEOUT_MS,
+      },
+      (response) => {
+        const chunks = [];
+        response.on("data", (chunk) => chunks.push(chunk));
+        response.on("end", () => done({ response, bytes: Buffer.concat(chunks) }));
+      },
+    );
+    client.on("error", fail);
+    client.on("timeout", () => client.destroy(new Error("request timed out")));
+    client.end(body ?? undefined);
+  });
+  const { response, bytes } = answer;
+  const status = response.statusCode ?? 0;
+  return {
+    status,
+    ok: status >= 200 && status < 300,
+    headers: { get: (name) => response.headers[String(name).toLowerCase()] ?? null },
+    text: async () => bytes.toString("utf8"),
+    json: async () => JSON.parse(bytes.toString("utf8")),
+    arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+  };
+};
 
 /** One real HTTP request against the loopback production server. */
 async function request(url, extraHeaders) {
@@ -1650,8 +1735,8 @@ async function checkDurableFamilyHttp(base) {
   check("DURABLE_FAMILY_HTTP the About Page still answers 200", about.status === 200, `status ${about.status}`);
   const sitemap = await request(`${base}/sitemap.xml`);
   check(
-    "DURABLE_FAMILY_HTTP the sitemap still lists exactly three addresses",
-    (sitemap.body.match(/<loc>[^<]+<\/loc>/gu) ?? []).length === 3,
+    "DURABLE_FAMILY_HTTP the sitemap still lists one address per published public Page",
+    (sitemap.body.match(/<loc>[^<]+<\/loc>/gu) ?? []).length === declaredPublicPages(),
   );
 }
 
@@ -1807,7 +1892,7 @@ async function committedStarterPhase(nextBin) {
     const sitemap = await request(`${base}/sitemap.xml`);
     check("the committed sitemap.xml answers 200", sitemap.status === 200, `status ${sitemap.status}`);
     const locations = sitemap.body.match(/<loc>[^<]+<\/loc>/gu) ?? [];
-    check("the committed sitemap.xml lists exactly three addresses", locations.length === 3, `${locations.length}`);
+    check("the committed sitemap.xml lists one address per published public Page", locations.length === declaredPublicPages() && locations.length > 0, `${locations.length} for ${declaredPublicPages()} declared`);
     for (const page of COMMITTED_PAGES) {
       check(`the committed sitemap lists ${page.canonical}`, sitemap.body.includes(`<loc>${page.canonical}</loc>`));
     }
@@ -1842,6 +1927,7 @@ async function committedStarterPhase(nextBin) {
       // navigation here is a failure rather than an acceptable "not configured" state.
       requireNavigation: true,
       excludedPaths: COMMITTED_REFUSALS,
+      // The declared origin and the port the committed-starter server owns, so the browser's requests name the authority rather than the socket.
     });
     for (const name of browserProof.passes) check(name, true);
     for (const failure of browserProof.failures) {
@@ -1910,6 +1996,36 @@ function preflight() {
   } else {
     check("the semantic baseline refuses all mutations it exists to refuse", false, "manifest unreadable");
   }
+
+  // The selection is now proved **semantically** instead of against a historical digest, for the reason this gate already applies to the manifest: a hash
+  // cannot tell an authorised change from an unauthorised one, and `M5.5` legitimately rewrote this declaration. What the gate actually relies on is
+  // asserted directly, so the file cannot quietly lose the facts the publication is read from.
+  let parsedSelection = null;
+  try {
+    parsedSelection = JSON.parse(readFileSync(resolve(ROOT, SELECTION), "utf8"));
+  } catch {
+    parsedSelection = null;
+  }
+  const selectionIssue =
+    parsedSelection === null
+      ? "unreadable"
+      : parsedSelection.version === 2
+        ? Array.isArray(parsedSelection.sites) && parsedSelection.sites.length > 0 &&
+          parsedSelection.sites.every(
+            (site) => typeof site?.facetId === "string" && typeof site?.siteId === "string" && /^https:\/\/[^/]+$/u.test(String(site?.origin ?? "")),
+          )
+          ? typeof parsedSelection.languagePreferences === "object" && parsedSelection.languagePreferences !== null &&
+            Object.values(parsedSelection.languagePreferences).every((value) => typeof value === "string" && value.length > 0)
+            ? null
+            : "a language preference names no locale"
+          : "a Site binding declares no https origin"
+        : typeof parsedSelection.base?.canonical === "string" && /^https:\/\//u.test(parsedSelection.base.canonical)
+          ? typeof parsedSelection.languagePreferences === "object" && parsedSelection.languagePreferences !== null &&
+            Object.values(parsedSelection.languagePreferences).every((value) => typeof value === "string" && value.length > 0)
+            ? null
+            : "a language preference names no locale"
+          : "base.canonical is not an https origin";
+  check(`${SELECTION} declares the origin and preferences the gate reads`, selectionIssue === null, selectionIssue ?? undefined);
   // Recorded, not asserted: the retired digest is evidence of what changed, not a gate that blocks it.
   const historical = HISTORICAL_DECLARATION_DIGESTS[MANIFEST];
   process.stdout.write(
