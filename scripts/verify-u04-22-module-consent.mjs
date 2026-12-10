@@ -269,11 +269,7 @@ function selectionSemanticIssue(root) {
   return null;
 }
 
-const PINNED_DECLARATIONS = new Map([
-  // The selection is proved **semantically** below and its byte-exactness is proved against this run's own capture; a historical digest cannot tell
-  // an authorised Site activation from drift, and pinning it refused the product before asserting anything.
-]);
-
+// No digests are pinned: every declaration is proved by meaning here, and by its own captured bytes after the fixture.
 /** The digests observed before the fixture, so restoration is proved against reality, not a constant. */
 /** Captured inside `main`, after the checkout root is proved, so a wrong working directory is refused first. */
 let DECLARATION_BASELINE = null;
@@ -1130,13 +1126,11 @@ async function main() {
   const nextBin = nextBinPath(ROOT);
   if (!check("the pinned local Next.js CLI is present", nextBin !== null)) return 1;
 
-  for (const [path, digest] of PINNED_DECLARATIONS) {
   // The selection is proved semantically and its byte-exactness against this run's capture; the list is empty by design.
   const selectionIssue = selectionSemanticIssue(ROOT);
   if (!check(`${SELECTION} declares each Site's https origin and its preferences`, selectionIssue === null, selectionIssue ?? undefined)) return 1;
   if (sha256Of(SELECTION) !== HISTORICAL_SELECTION_SHA) {
     process.stdout.write(`  INFO  the selection historical digest ${HISTORICAL_SELECTION_SHA.slice(0, 12)}… was retired by an authorised Site activation; now ${sha256Of(SELECTION).slice(0, 12)}…\n`);
-  }
   }
   const staged = spawnSync("git", ["diff", "--cached", "--name-only"], { cwd: ROOT, encoding: "utf8" });
   if (!check("nothing is staged before the fixture", (staged.stdout ?? "").trim() === "", (staged.stdout ?? "").trim())) return 1;
@@ -8007,7 +8001,7 @@ try {
     try { await transaction.restore(); } catch (error) { check("the fixture restores", false, String(error)); }
     try { await transaction.dispose(); } catch { /* best effort */ }
   }
-  for (const [path, digest] of PINNED_DECLARATIONS) {
+  for (const path of [MANIFEST, SELECTION]) {
     check(`${path} is restored to the bytes this run captured`, sha256Of(path) === DECLARATION_BASELINE.get(path), sha256Of(path));
   }
   for (const path of SOURCES) {
