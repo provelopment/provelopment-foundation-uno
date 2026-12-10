@@ -48,6 +48,7 @@ Closing the browser phase exposed three more, each a harness assumption rather t
 | Gate | Result |
 |---|---|
 | `verify-u03-published-http` | **1415 passed, 0 failed** — browser phase, fixture phase and restoration |
+| `verify-u03-multisite-http` | **182 passed, 1 failed** — the one failure is named in §6 |
 | `verify-u03-http` | **135 passed, 0 failed** |
 | Responsive | **1227 passed, 0 failed, 124 cells** |
 | Architecture | **47 passed, 0 failed** |
@@ -74,17 +75,39 @@ change, and it deserves its own measured before/after rather than a hurried edit
 are exercised, and the three authorised filename renames are byte-identical in content. The fail-closed preflight refuses a dirty `deployment/` or
 `public/` tree before any gate runs, and `F5` invokes it before its first assertion.
 
-## 6. Remaining
+## 6. The next frontier, named rather than absorbed
 
-1. **Both-host Baseline at `bef133e`** — run `48488908765` is in progress; Bootstrap `48488908629` on the same revision is **success**. The U03
-   published-Pages step that failed at `51aa6be` is green locally (1415/0), which is what these two hosts have to confirm. An earlier attempt at
-   `800385e` reached that very step with **48 steps already green on both hosts and no failure**, and was **cancelled by my own documentation push
-   mid-run** — the repository cancels superseded jobs even though the workflow sets `cancel-in-progress: false`, and its prose paths create no
-   replacement run. The suite can now also be requested by hand, so re-arming it never requires inventing a commit.
-2. The warm-latency finding of §4, with its own measured before/after.
+With the published-Pages gate green, the suite reaches the **three-Site P6 gate** (`verify-u03-multisite-http`), which had been failing on the *same
+historical-digest pin* as the other two — this time on `deployment/uno.config.json` and, separately, in its restoration check. Both were retired the way
+the gate already retires the manifest digest: the selection is proved **semantically** (every Site bound to a facet, a Site id and an absolute https
+origin; every preference naming a locale), the historical digest is printed as evidence, and restoration is compared against **the bytes that run
+captured before it wrote anything**. That is a stronger restoration claim than matching a digest chosen in an earlier cycle.
+`182 passed, 1 failed`.
 
-Workspace: `work/uno-assurance` at `bef133e`; `deployment/` equal to `c2c1d63` except the three authorized dictionary renames, proved to be the
+**The one remaining failure is not a harness artefact and has not been suppressed:**
+`G04 a locator two same-Host Sites both own is refused rather than guessed — status 200`. Two Sites on one Host, a media locator both claim, and the
+installation **answered rather than refusing**. Either the fixture's premise is wrong (the locator is not in fact owned by both) or the runtime resolves
+an ambiguous owner silently, which would be a real ownership defect in exactly the area this campaign has already corrected once. It needs the fixture's
+declarations read against the served response, which is the next piece of work — and it is written here with its evidence rather than reinterpreted as a
+pass.
+
+## 7. Hosted: the step that failed is now behind both hosts
+
+| Run | Revision | Result |
+|---|---|---|
+| Baseline `48488908765` | `bef133e` | **failure** — Ubuntu passed **55 steps**, including the U03 published-Pages step that had failed since `51aa6be`, then failed at the three-Site P6 gate (the same 182/1 above); Windows reached step 48. Bootstrap `48488908629` **success** on the same revision. |
+| Baseline (new) | `5ce0c8d` | started with both pin fixes in place |
+| Baseline `48482178928` | `800385e` | cancelled mid-run by my own documentation push — the repository cancels superseded jobs even though the workflow sets `cancel-in-progress: false`. The suite can now be requested by hand, so re-arming never requires inventing a commit. |
+
+## 8. Remaining
+
+1. **The G04 ambiguity finding** — read the fixture's two Site declarations against the served response and decide, from evidence, whether the premise or
+   the runtime is wrong.
+2. **Both-host green Baseline** at one revision, once G04 is settled.
+3. The warm-latency finding of §4, with its own measured before/after.
+
+Workspace: `work/uno-assurance` at `5ce0c8d`; `deployment/` equal to `c2c1d63` except the three authorized dictionary renames, proved to be the
 candidate's own tree; scratch in `.temp/` (`probe-u03-transport.mjs` = the interception-versus-resolver measurement, `probe-controls.mjs` = the served
-control inventory, `probe-performance.mjs` = the cold/warm measurement, `u03pubH.log` = the 1415/0 gate run, `dist10.log` = the distribution verdict at
-this candidate).
+control inventory, `probe-performance.mjs` = the cold/warm measurement, `u03pubH.log` = the 1415/0 gate, `multi4.log` = the 182/1 gate, `dist10.log` =
+the distribution verdict).
 
