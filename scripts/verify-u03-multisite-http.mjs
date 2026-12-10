@@ -71,6 +71,17 @@ const SERVICES_MAIN = "https://xyz.example";
 const HOST_ABC = "abc.example";
 const HOST_XYZ = "xyz.example";
 
+/**
+ * Three **distinct** authored PNGs, one per fixture Site.
+ *
+ * The ownership proof rests on bytes: if every Site served the same plate, a locator answered from the wrong owner would be indistinguishable from a
+ * correct answer, and the assertion would pass while proving nothing. These are real assets of the installation, copied into Site-owned plate paths, so
+ * each Site's media is valid, distinct, and unambiguously its own.
+ */
+const MAIN_PLATE_SOURCE = "deployment/content/assets/landscapes/offerings-garden-maintenance.png";
+const DOCS_PLATE_SOURCE = "deployment/content/assets/cleaning/offerings-deep-cleaning.png";
+const SERVICES_PLATE_SOURCE = "deployment/content/assets/cleaning/offerings-end-of-tenancy-cleaning.png";
+
 /** The committed plate whose exact bytes the fixture reuses at its own owned paths. */
 const PLATE_PATH = `deployment/efs/capsule/${ENTITY_ID}/foundation/main/wo078-family-plate.png`;
 
@@ -295,7 +306,12 @@ const CONFIG_NO_DEFAULT = {
 
 /** The one synthetic publication the three Sites share: tiny, Site-specific, and never a demonstration Page. */
 async function buildFixtureSources() {
-  const plate = readFileSync(resolve(ROOT, PLATE_PATH));
+  // DISTINCT, VALID, OWNED BYTES PER SITE. Copied from three different authored PNGs rather than the same plate: if every Site carried identical
+  // bytes, a locator could be served from the wrong owner and no assertion would notice — the ownership claim would be untestable by construction.
+  // Kept for the refusals that still compare against the committed plate.
+  const mainPlateBytes = readFileSync(resolve(ROOT, MAIN_PLATE_SOURCE));
+  const docsPlateBytes = readFileSync(resolve(ROOT, DOCS_PLATE_SOURCE));
+  const servicesPlateBytes = readFileSync(resolve(ROOT, SERVICES_PLATE_SOURCE));
   const mainPlate = `deployment/efs/capsule/${ENTITY_ID}/corporate/main/wo096-main-plate.png`;
   const docsPlate = `deployment/efs/capsule/${ENTITY_ID}/corporate/docs/wo096-docs-plate.png`;
   const servicesPlate = `deployment/efs/capsule/${ENTITY_ID}/services/main/wo096-services-plate.png`;
@@ -463,9 +479,9 @@ async function buildFixtureSources() {
       "wo096-svc-broken.en-001.md",
       markdownDocument("The fallback that must not rescue", "A valid Markdown sibling must never rescue invalid preferred JSON."),
     ),
-    { path: mainPlate, bytes: plate },
-    { path: docsPlate, bytes: plate },
-    { path: servicesPlate, bytes: plate },
+    { path: mainPlate, bytes: mainPlateBytes },
+    { path: docsPlate, bytes: docsPlateBytes },
+    { path: servicesPlate, bytes: servicesPlateBytes },
   ];
 }
 
@@ -1079,8 +1095,14 @@ async function g03Discovery(port) {
   return { addressAliasStatus: addressAlias.status, addressAliasLocation };
 }
 
-/** G04 — hostile authorities, ambiguous authorities and media ownership. */
-async function g04Hostile(port, plateBytes) {
+/**
+ * G04 — hostile authorities and media ownership across three Sites that share one process.
+ *
+ * `plates` carries **three distinct byte strings**, one per Site. Ownership is proved by bytes, because that is the only thing that can distinguish
+ * "the right owner answered" from "some owner answered": the root Site and the prefixed Site publish different public addresses for their Pages, so
+ * their media locators differ, and each must serve its own bytes and nobody else's.
+ */
+async function g04Hostile(port, plates) {
   const forwarded = await requestAs(port, HOST_XYZ, "/de-de", { headers: { "x-forwarded-host": HOST_ABC } });
   check(
     "G04 a forwarded Host header never selects the other Site",
@@ -1131,14 +1153,88 @@ async function g04Hostile(port, plateBytes) {
     uniqueMedia.status === 200 && /image\/png/u.test(String(uniqueMedia.headers["content-type"] ?? "")),
     `status ${uniqueMedia.status} type ${String(uniqueMedia.headers["content-type"] ?? "")}`,
   );
-  check("G04 the served media bytes are the owned plate", uniqueMedia.raw.equals(plateBytes), `${uniqueMedia.raw.length} bytes`);
+  check("G04 the served media bytes are the owned plate", uniqueMedia.raw.equals(plates.services), `${uniqueMedia.raw.length} bytes`);
 
-  const ambiguousMedia = await requestAs(port, HOST_ABC, "/uno-media/de-de/about/0");
+  // --- Ownership, proved by bytes rather than assumed from an address -------------------------------------------------------------------------
+  // The root Site publishes `/de-de/about`, the prefixed Site publishes `/docs/de-de/about`. Under the qualified media address the Page's **public
+  // address** is part of the locator, so the two Sites own different locators and neither is ambiguous. What must be proved is that each locator
+  // serves its own owner's bytes, that stripping the prefix changes the owner, and that unknown occurrences are refused.
+
+  /** Every media locator the served Page actually emits, exactly as emitted. */
+  const emittedMedia = (body) => [...body.matchAll(/(?:src|href)="(\/uno-media\/[^"]+)"/gu)].map((match) => match[1]);
+
+  const corpAbout = await requestAs(port, HOST_ABC, "/de-de/about");
+  const docsAbout = await requestAs(port, HOST_ABC, "/docs/de-de/about");
+  const corpLocators = corpAbout.status === 200 ? emittedMedia(corpAbout.body) : [];
+  const docsLocators = docsAbout.status === 200 ? emittedMedia(docsAbout.body) : [];
   check(
-    "G04 a locator two same-Host Sites both own is refused rather than guessed",
-    ambiguousMedia.status === 404,
-    `status ${ambiguousMedia.status}`,
+    "G04 each same-Host Site emits its own media locator",
+    corpAbout.status === 200 && docsAbout.status === 200 && corpLocators.length === 1 && docsLocators.length === 1,
+    `corp ${corpAbout.status}/${corpLocators.length} docs ${docsAbout.status}/${docsLocators.length}`,
   );
+  check(
+    "G04 the root and prefixed Sites emit different locators for their own Pages",
+    corpLocators.length === 1 && docsLocators.length === 1 && corpLocators[0] !== docsLocators[0],
+    `${corpLocators[0] ?? "-"} vs ${docsLocators[0] ?? "-"}`,
+  );
+
+  const ownership = [];
+  for (const [owner, locator, expected] of [
+    ["root", corpLocators[0], plates.main],
+    ["prefixed", docsLocators[0], plates.docs],
+  ]) {
+    if (locator === undefined) continue;
+    const get = await requestAs(port, HOST_ABC, locator);
+    const head = await requestAs(port, HOST_ABC, locator, { method: "HEAD" });
+    const type = String(get.headers["content-type"] ?? "");
+    const declaredLength = get.headers["content-length"];
+    const headLength = head.headers["content-length"];
+    const foreign = Object.values(plates).filter((bytes) => bytes !== expected && get.raw.equals(bytes));
+    ownership.push({ owner, locator, status: get.status, bytes: get.raw.length, declaredLength: declaredLength ?? null });
+    check(
+      `G04 the ${owner} Site's own locator serves its own distinct bytes`,
+      get.status === 200 &&
+        /^image\/png/u.test(type) &&
+        get.raw.equals(expected) &&
+        // A length header, where the runtime sends one, must agree with the bytes; where it streams the body without one, the byte comparison above is
+        // the stronger statement and the header is recorded rather than demanded.
+        (declaredLength === undefined || Number(declaredLength) === expected.length) &&
+        foreign.length === 0,
+      `${get.status} ${type} ${get.raw.length}/${expected.length} length=${String(declaredLength ?? "none")} foreign=${foreign.length}`,
+    );
+    check(
+      `G04 the ${owner} Site's locator answers HEAD with the same type and length`,
+      head.status === 200 &&
+        String(head.headers["content-type"] ?? "") === type &&
+        (headLength === undefined || Number(headLength) === expected.length) &&
+        head.raw.length === 0,
+      `${head.status} ${String(head.headers["content-type"] ?? "")} length=${String(headLength ?? "none")} body=${head.raw.length}`,
+    );
+  }
+
+  // Stripping a Site's prefix must change the owner, not fall through to the same bytes: this is the assertion that replaces the obsolete
+  // "two Sites both own this locator, so it must be a 404" premise.
+  if (docsLocators[0] !== undefined && docsLocators[0].startsWith("/uno-media/docs/")) {
+    const stripped = docsLocators[0].replace("/uno-media/docs/", "/uno-media/");
+    const asRoot = await requestAs(port, HOST_ABC, stripped);
+    check(
+      "G04 the same path without the Site prefix belongs to the root Site, not the prefixed one",
+      asRoot.status === 200 && asRoot.raw.equals(plates.main) && !asRoot.raw.equals(plates.docs),
+      `${asRoot.status} ${asRoot.raw.length} bytes`,
+    );
+  } else {
+    check("G04 the same path without the Site prefix belongs to the root Site, not the prefixed one", false, `no prefixed locator: ${docsLocators[0] ?? "-"}`);
+  }
+
+  // An occurrence the owner does not have, and a locale it does not publish, are both refusals — the address is proved, not merely prefixed.
+  for (const [label, locator] of [
+    ["an occurrence beyond the owner's assets", `${corpLocators[0] ?? "/uno-media/de-de/about/0"}9`],
+    ["a locale the prefixed Site does not publish", "/uno-media/docs/en-001/about/0"],
+    ["a Page the prefixed Site does not have", "/uno-media/docs/de-de/privacy/0"],
+  ]) {
+    const refused = await requestAs(port, HOST_ABC, locator);
+    check(`G04 ${label} is refused`, refused.status === 404, `status ${refused.status} for ${locator}`);
+  }
 
   const crossOwnerMedia = await requestAs(port, HOST_ABC, "/uno-media/en-001/0");
   check("G04 another Host's media locator is refused", crossOwnerMedia.status === 404, `status ${crossOwnerMedia.status}`);
@@ -1160,7 +1256,6 @@ async function g04Hostile(port, plateBytes) {
     ["unsupported locale", unsupported],
     ["punycode", punycode],
     ["cross-owner media", crossOwnerMedia],
-    ["ambiguous media", ambiguousMedia],
   ];
   for (const [label, response] of refusals) {
     check(
@@ -1168,7 +1263,7 @@ async function g04Hostile(port, plateBytes) {
       !/deployment\/efs/iu.test(response.body) && !/[A-Za-z]:\\/u.test(response.body) && !/secret/iu.test(response.body),
     );
   }
-  return { uniqueMediaBytes: uniqueMedia.raw.length };
+  return { uniqueMediaBytes: uniqueMedia.raw.length, ownership };
 }
 
 /** The response headers a fulfilled route may keep; hop-by-hop and encoding headers are dropped. */
@@ -1735,7 +1830,11 @@ async function main() {
     return;
   }
 
-  const plateBytes = readFileSync(resolve(ROOT, PLATE_PATH));
+    const plates = {
+      main: readFileSync(resolve(ROOT, MAIN_PLATE_SOURCE)),
+      docs: readFileSync(resolve(ROOT, DOCS_PLATE_SOURCE)),
+      services: readFileSync(resolve(ROOT, SERVICES_PLATE_SOURCE)),
+    };
   // Both transaction phases publish German-default Sites. A missing dictionary must refuse,
   // not silently substitute English; install the fixture's catalogue just like its Page sources.
   const sources = [...await buildFixtureSources(), {
@@ -1808,7 +1907,7 @@ async function main() {
     await guard("G01 refusals", () => g01Refusals(port));
     await guard("G02 publication", () => g02Publication(port));
     const discovery = await guard("G03 discovery", () => g03Discovery(port));
-    const hostile = await guard("G04 hostile", () => g04Hostile(port, plateBytes));
+    const hostile = await guard("G04 hostile", () => g04Hostile(port, plates));
     await guard("G05 Chromium", () => g05Browser(port));
     // `UNO-WO-111 / R01`: the authored List destinations, first as served HTTP for every Site, then one whole-Page refusal
     // per invalid or unauthorised target. Both groups run after G05 because the refusal probes temporarily rewrite one
@@ -1846,7 +1945,7 @@ async function main() {
       ),
     );
     check("G03 the declared address alias is recorded truthfully", true, `status ${String(discovery.addressAliasStatus)}`);
-    check("G04 the owned media length is the committed plate length", hostile.uniqueMediaBytes === plateBytes.length);
+    check("G04 the uniquely owned media length is that Site's own plate length", hostile.uniqueMediaBytes === plates.services.length);
 
     await stopChild(child);
     child = null;

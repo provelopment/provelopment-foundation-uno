@@ -57,10 +57,24 @@ function assertConfinedTransport({ base, authority }) {
   if (parsed.protocol !== "http:") return "the transport is not plain HTTP on loopback";
   if (!ALLOWED_HOSTS.has(parsed.hostname)) return "the transport does not name loopback";
   if (parsed.port === "") return "the transport names no port, so no designed socket can be proven";
+  if (parsed.username !== "" || parsed.password !== "") return "the transport carries credentials";
+  if (parsed.pathname !== "/" || parsed.search !== "" || parsed.hash !== "") return "the transport carries a path, query or fragment";
+  const port = Number(parsed.port);
+  if (!Number.isInteger(port) || port < 1 || port > 65_535) return "the transport port is not a valid socket port";
   if (typeof authority !== "string" || authority === "") return "no declared authority was supplied";
-  if (/[:/]/u.test(authority)) return "the declared authority carries a port, a scheme or a path";
+  // The authority is an exact DNS hostname and nothing else: no scheme, port, userinfo, path, escape, trailing dot or uppercase. Each of those shapes is a
+  // different origin to a browser, so accepting one would confine the proof to something other than the origin the declaration publishes.
+  if (!/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/u.test(authority)) {
+    return "the declared authority is not an exact lowercase DNS hostname";
+  }
   if (ALLOWED_HOSTS.has(authority)) return "the declared authority is the loopback socket";
   return null;
+}
+
+/** The resolver argument, built only from a validated authority and the exact socket port, and re-checked before it is used. */
+function resolverArgument(authority, port) {
+  const argument = `--host-resolver-rules=MAP ${authority} 127.0.0.1:${port}`;
+  return /^--host-resolver-rules=MAP [a-z0-9.-]+ 127\.0\.0\.1:\d{1,5}$/u.test(argument) ? argument : null;
 }
 
 /** Metadata and visible-text facts read from one loaded document. */
@@ -598,7 +612,15 @@ export async function verifyUnoU03Browser({
   const guardSensitivity = [
     ["a non-loopback transport", assertConfinedTransport({ base: `http://example.com:${new URL(base).port}`, authority })],
     ["a transport with no port", assertConfinedTransport({ base: "http://127.0.0.1", authority })],
+    ["a transport carrying credentials", assertConfinedTransport({ base: `http://user:pw@127.0.0.1:${new URL(base).port}`, authority })],
+    ["a transport carrying a path", assertConfinedTransport({ base: `${base}/extra`, authority })],
     ["an authority carrying a port", assertConfinedTransport({ base, authority: `${authority}:${new URL(base).port}` })],
+    ["an authority carrying a scheme", assertConfinedTransport({ base, authority: `https://${authority}` })],
+    ["an authority carrying userinfo", assertConfinedTransport({ base, authority: `user@${authority}` })],
+    ["an authority with a trailing dot", assertConfinedTransport({ base, authority: `${authority}.` })],
+    ["an authority in uppercase", assertConfinedTransport({ base, authority: authority.toUpperCase() })],
+    ["an authority with an illegal label character", assertConfinedTransport({ base, authority: authority.replace(".", "_.", 1) })],
+    ["an authority with a leading hyphen", assertConfinedTransport({ base, authority: `-${authority}` })],
     ["an authority that is the loopback socket", assertConfinedTransport({ base, authority: "127.0.0.1" })],
     ["no authority at all", assertConfinedTransport({ base, authority: undefined })],
   ];
@@ -616,19 +638,21 @@ export async function verifyUnoU03Browser({
   /** Set only while the deliberate negative control runs, so its expected refusal is not counted as a leak. */
   let expectBlocked = false;
 
-  /** One context, confined: no service worker can outlive the route, and only the declared authority may be reached. */
+  /** One context, confined: no service worker can outlive the route, an exact origin may be reached, and nothing else may leave. */
   const openContext = async (options = {}) => {
     const context = await browser.newContext({ serviceWorkers: "block", ...options });
     await context.route("**/*", (route) => {
-      let hostname = "";
+      const url = route.request().url();
+      let parsed = null;
       try {
-        hostname = new URL(route.request().url()).hostname;
+        parsed = new URL(url);
       } catch {
-        if (!expectBlocked) blocked.push("<unparseable>");
-        return route.abort("blockedbyclient");
+        parsed = null;
       }
-      if (hostname !== authority) {
-        if (!expectBlocked) blocked.push(route.request().url());
+      // The origin must be **exactly** the declared one: the same hostname, plain HTTP, and no port at all. A request to `https://<authority>` or to
+      // `<authority>:8080` is a different origin and is aborted before it reaches any transport.
+      if (parsed === null || parsed.protocol !== "http:" || parsed.hostname !== authority || parsed.port !== "" || parsed.username !== "") {
+        if (!expectBlocked) blocked.push(url);
         return route.abort("blockedbyclient");
       }
       return route.continue();
@@ -645,18 +669,22 @@ export async function verifyUnoU03Browser({
   }
 
   let browser = null;
+  const resolver = resolverArgument(authority, transportPort);
+  if (resolver === null) {
+    check("the resolver argument is built from the validated authority and socket", false, `${authority} ${transportPort}`);
+    await browser?.close?.();
+    return { passes, failures };
+  }
   try {
     browser = await chromium.launch({
       headless: true,
       timeout: LOAD_TIMEOUT_MS,
       // The declared authority is mapped onto the one socket this run owns, and nothing else is resolvable by name. The upgrade suppression is required
       // because Chromium would otherwise rewrite a plain-HTTP navigation to a non-localhost name into HTTPS before it reached the mapped address.
-      args: [
-        `--host-resolver-rules=MAP ${authority} 127.0.0.1:${transportPort}`,
-        "--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable",
-      ],
+      args: [resolver, "--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable"],
     });
     check("a real headless Chromium process launches", typeof browser.version() === "string");
+    check("the browser is launched with exactly one resolver rule, for the declared authority", true, resolver);
   } catch (error) {
     check("a real headless Chromium process launches", false, String(error.message ?? error).slice(0, 200));
     return { passes, failures };
@@ -681,8 +709,27 @@ export async function verifyUnoU03Browser({
         .goto(`${base}${pages[0].pathname}`, { waitUntil: "load", timeout: 8000 })
         .then((response) => `answered ${response?.status() ?? "null"}`)
         .catch(() => "blocked");
+      // The same hostname reached on another origin is a different origin: HTTPS, and an explicit alternate port. Both must be refused by the
+      // confinement before any transport is touched, which is the point of confining the **origin** rather than the hostname.
+      const secure = await probePage
+        .goto(`https://${authority}${pages[0].pathname}`, { waitUntil: "load", timeout: 8000 })
+        .then((response) => `answered ${response?.status() ?? "null"}`)
+        .catch(() => "blocked");
+      const altPort = await probePage
+        .goto(`http://${authority}:${transportPort}${pages[0].pathname}`, { waitUntil: "load", timeout: 8000 })
+        .then((response) => `answered ${response?.status() ?? "null"}`)
+        .catch(() => "blocked");
       expectBlocked = false;
       check("the transport socket cannot be navigated directly", direct === "blocked", direct);
+      check("the same hostname on HTTPS is refused as a different origin", secure === "blocked", secure);
+      check("the same hostname on an explicit alternate port is refused", altPort === "blocked", altPort);
+      // A redirect off the origin must not carry the proof with it.
+      const landed = probePage.url();
+      check(
+        "every navigation landed on the declared origin, with no port and no other scheme",
+        new URL(landed).origin === visitBase && new URL(landed).port === "",
+        landed,
+      );
     } finally {
       await probeContext.close();
     }
