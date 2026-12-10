@@ -739,7 +739,7 @@ async function checkContactEndpoints(base, pages) {
             else errors.push(`missing inert ${selector}`);
           }
         }
-        if (controls.size) errors.push(`unexpected controls: ${[...controls].map((e) => e.tagName)}`);
+          if (controls.size) errors.push(`unexpected controls: ${[...controls].map((e) => `${e.tagName}.${String(e.className ?? "").split(" ")[0]}|${e.getAttribute("action") ?? "-"}|${e.closest("header,footer,nav")?.tagName ?? "-"}.${String(e.closest("header,footer,nav")?.className ?? "").split(" ")[0]}|children=${e.children.length}|text=${(e.textContent ?? "").trim().length}`).join(", ")}`);
         const contactLinks = [...document.links].filter((link) => /^(tel|mailto):$/i.test(link.protocol));
         for (const destination of ["tel:+41441234567", "mailto:hello@example.com"]) {
           const links = contactLinks.filter((link) => link.protocol === destination.split(":")[0] + ":");
