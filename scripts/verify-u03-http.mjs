@@ -22,9 +22,16 @@
 
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
+import { request as httpRequest } from "node:http";
 import { createServer } from "node:net";
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+
+/** The reserved origin the committed declaration carries; every request names it as the authority it arrived on. */
+const AUTHORITY = "uno-starter.example";
+
+/** This checkout: the committed declaration the served installation was built from. */
+const ROOT = resolve(import.meta.dirname, "..");
 
 const HOST = "127.0.0.1";
 const READY_TIMEOUT_MS = 60_000;
@@ -151,21 +158,83 @@ async function stopChild(child) {
   }
 }
 
+/**
+ * One request, made the way a visitor's browser makes it.
+ *
+ * `fetch` cannot set a `Host` header, so it asks the installation a question it never receives in practice: the request arrives addressed to
+ * `127.0.0.1:<port>`, which no declaration binds, and every Page answers with its refusal. This gate then read those refusals as `404`s and reported 32
+ * failures against a product that was answering correctly. `node:http` can name the authority, so it does — the reserved origin the declaration
+ * carries — while the connection still goes to the loopback port.
+ */
 async function request(url, method = "GET") {
-  const response = await fetch(url, {
-    method,
-    redirect: "manual",
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  const parsed = new URL(url);
+  const answer = await new Promise((done, fail) => {
+    const client = httpRequest(
+      {
+        host: parsed.hostname,
+        port: parsed.port,
+        path: `${parsed.pathname}${parsed.search}`,
+        method,
+        headers: { host: AUTHORITY, accept: "*/*" },
+        timeout: REQUEST_TIMEOUT_MS,
+      },
+      (response) => {
+        const chunks = [];
+        response.on("data", (chunk) => chunks.push(chunk));
+        response.on("end", () => done({ response, body: Buffer.concat(chunks).toString("utf8") }));
+      },
+    );
+    client.on("error", fail);
+    client.on("timeout", () => client.destroy(new Error("request timed out")));
+    client.end();
   });
-  const body = await response.text();
+  const { response, body } = answer;
   return {
-    status: response.status,
-    contentType: response.headers.get("content-type") ?? "",
-    location: response.headers.get("location"),
-    robotsTag: response.headers.get("x-robots-tag"),
-    cacheControl: response.headers.get("cache-control") ?? "",
+    status: response.statusCode ?? 0,
+    contentType: String(response.headers["content-type"] ?? ""),
+    location: (response.headers.location ?? null) === undefined ? null : (response.headers.location ?? null),
+    robotsTag: (response.headers["x-robots-tag"] ?? null) === undefined ? null : (response.headers["x-robots-tag"] ?? null),
+    cacheControl: String(response.headers["cache-control"] ?? ""),
     body,
   };
+}
+
+/**
+ * How many Pages this installation publishes **publicly** — the number its sitemap must list.
+ *
+ * Read from the committed declaration rather than written down: a Page is listed when it is published *and* its own representation document does not
+ * withhold it (`visibility: "unlisted"`), which is the rule the discovery planner applies. A constant here would have to be edited whenever the
+ * installation legitimately grows, and would accept any sitemap of the right length.
+ */
+function declaredPublicPageCount() {
+  let count = 0;
+  try {
+    const manifest = JSON.parse(readFileSync(resolve(ROOT, "deployment/efs/manifest.json"), "utf8"));
+    for (const entity of manifest.entities ?? []) {
+      for (const facet of entity.facets ?? []) {
+        for (const site of facet.sites ?? []) {
+          for (const page of site.pages ?? []) {
+            if (page.publication !== "published") continue;
+            // Only a document that is *read* and *withholds itself* is excluded. A published Page whose document is a Markdown file, or cannot be
+            // read here, is still listed — otherwise one unreadable source would silently collapse the whole expectation to zero.
+            const source = page.representations?.[0]?.sources?.[0]?.path;
+            let unlisted = false;
+            if (typeof source === "string") {
+              try {
+                unlisted = JSON.parse(readFileSync(resolve(ROOT, source), "utf8")).visibility === "unlisted";
+              } catch {
+                unlisted = false;
+              }
+            }
+            if (!unlisted) count += 1;
+          }
+        }
+      }
+    }
+  } catch {
+    return 0;
+  }
+  return count;
 }
 
 /** The preserved English demonstration homepage, asserted only enough to prove it was not broken. */
@@ -293,7 +362,16 @@ async function checkDiscovery(base) {
   check("/sitemap.xml returns 200", sitemap.status === 200, `status ${sitemap.status}`);
   check("/sitemap.xml is XML", /xml/i.test(sitemap.contentType), sitemap.contentType);
   const locations = sitemap.body.match(/<loc>[^<]+<\/loc>/gu) ?? [];
-  check("/sitemap.xml lists exactly three addresses", locations.length === 3, `${locations.length} loc elements`);
+  // The sitemap lists every **published public** Page of the installation that is serving, which is not a constant: the qualified installation publishes
+  // nine Sites and 149 Pages while the neutral starter published three. The expectation is derived from the committed declaration, so this cannot be
+  // passed by a sitemap that merely happens to be the right length, and cannot fail because the installation grew legitimately. The three starter
+  // addresses are still asserted individually below.
+  const declaredPublic = declaredPublicPageCount();
+  check(
+    "/sitemap.xml lists exactly one address per published public Page",
+    locations.length === declaredPublic && declaredPublic > 0,
+    `${locations.length} loc elements for ${declaredPublic} declared public Pages`,
+  );
   for (const entry of PUBLISHED_PAGES) {
     check(`/sitemap.xml lists ${entry.canonical}`, sitemap.body.includes(`<loc>${entry.canonical}</loc>`));
   }
