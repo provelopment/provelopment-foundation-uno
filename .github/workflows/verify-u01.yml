@@ -22,6 +22,10 @@ on:
       - 'AGENTS.md'
       - 'README.md'
   pull_request:
+  # A run may also be requested by hand. A push that touches only the ignored prose above creates no run of its own, yet the repository still cancels a
+  # superseded job on this branch — so re-arming the suite must not require inventing a commit, and must not be blocked while a local distribution run
+  # holds the working tree.
+  workflow_dispatch:
 
 permissions:
   contents: read
