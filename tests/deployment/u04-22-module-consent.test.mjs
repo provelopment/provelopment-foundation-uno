@@ -40,7 +40,7 @@ const REQUIRED = Object.freeze([
   "the fixture carries all",
   "an unregistered module ID refuses the whole Page",
   "the unregistered-module Page answers HTTP 404",
-  "is restored to its committed bytes",
+  "is restored to the bytes this run captured",
   "nothing was staged by the gate",
   // `UNO-WO-048 / R01`: the owned-media HTTP proof must survive any future edit.
   "the served Page advertises an owned-media locator",
@@ -709,7 +709,7 @@ describe("verify-u04-22-module-consent — hermetic guard", () => {
   });
 
   it("the audit genuinely fails when the restoration check is removed", () => {
-    const mutated = source.replace("is restored to its committed bytes", "is whatever");
+    const mutated = source.replace("is restored to the bytes this run captured", "is whatever");
     assert.notDeepEqual(audit(mutated), []);
   });
 
