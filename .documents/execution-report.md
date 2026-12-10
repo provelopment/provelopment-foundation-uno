@@ -1,119 +1,95 @@
-# Execution report — distribution closed, one family of harness defects found and cured
+# Execution report — U03 browser closed by proven confinement; the gates behind it reached
 
-**Technical revision `51aa6be`** (`work/uno-assurance`). `deployment/` equals candidate
-`c2c1d638dc9db63c36e53b885b48db66224c024c` apart from the three authorized dictionary renames, proved by digest and by tree identity rather than by
-name patterns.
+**Technical revision `800385e`** (`work/uno-assurance`). `deployment/` equals candidate
+`c2c1d638dc9db63c36e53b885b48db66224c024c` apart from the three authorized dictionary renames, proved by digest and by tree identity.
 
-**The distribution verdict is in: `1465 passed, 0 failed, 1 skipped` at `8567f98`**, payload digest
-`58eb3c1021097fbadf327c9203df260ac6b2bc9ae2db26281c93f5cb04c8a87c`. The workstream that has been open since `49f3ec5` is closed.
+**`verify-u03-published-http` — the gate that had never once run past its own preflight — reports `1415 passed, 0 failed`**, including its real-browser
+phase, its synthetic fixture phase and the restoration afterwards. The last distribution verdict remains **`1465 passed, 0 failed, 1 skipped` at
+`8567f98`**; a run at this revision is in progress (§6), so no verdict is claimed for it here.
 
-Qualification is not complete: the hosted Baseline at `f77840e` failed at the U03 published‑Pages step, and §7 says exactly why and what cures it.
+## 1. The interception mechanism was measured, and rejected
 
-## 1. One family of defects, not five separate ones
+The WIP warned not to assume Chromium permits a `Host` override. It was tested against a loopback server that reports the header it *received*:
 
-Every failure this cycle had the same shape: **a gate addressed the installation by something other than the authority it declares, and then read the
-refusal document as a product failure.**
+| Mechanism | What the server actually received |
+|---|---|
+| Playwright `route.continue({ headers: { host } })` on a loopback URL | **`127.0.0.1:63639`** — the override is ignored |
+| Confined resolver: address `http://uno-starter.example`, `--host-resolver-rules=MAP `**`uno-starter.example 127.0.0.1:63639`** | **`uno-starter.example`**, HTTP `200`, page origin `http://uno-starter.example` |
 
-| Gate | What was being measured | Cure |
-|---|---|---|
-| Baseline step 39 (responsive) | the refusal — `404`, *Page not found*, no rail, `toggle: 0` — so a click waited 30 s for a control that could not exist | navigate at the declared authority; port in the resolver |
-| `verify-u03-http` (103/32 in CI) | 32 refusals: `fetch` cannot set `Host`, so every request went to `127.0.0.1:<port>` | `node:http`, naming the reserved origin |
-| R6 installed geometry (12 failures) | the same refusal, with the port in the address | navigate at the authority |
-| `verify-u03-published-http` | a **historical digest pin** on a declaration `M5.5` legitimately rewrote | semantic proof; historical digest kept as evidence |
-| sitemap `exactly three addresses` (3 gates) | the neutral starter's count against a 149‑Page installation | derived from the committed declaration |
+Interception cannot carry the authority, so it is not used. The resolver carries it exactly, and the address a visitor would type is what the browser
+is given.
 
-## 2. Step 39: the document was measured before any selector was touched
+## 2. What replaced the literal loopback guard: proven confinement
 
-| Address the browser was given | Status | Title | Frame | Rail | Toggle |
-|---|---|---|---|---|---|
-| `http://uno-starter.example:<port>/en-001` (the gate's form) | `404` | *Page not found* | `null` | absent | `0` |
-| `http://uno-starter.example/en-001` (port in the mapping) | `200` | *Foundation Uno* | `narrow` | present | `1` |
+The old rule was *"the base URL must name loopback"*. Its purpose was **no external traffic**, and that purpose is now served by stronger means:
 
-A port is part of an authority, the installation compares `Host` exactly, and `uno-starter.example:4173` is not `uno-starter.example`. The selector was
-right and the address was wrong. **A second defect in the same gate: it hid its own evidence** — the click threw, `main()` rejected, and 44 assertions
-already made were never printed. It now asserts the shell renders the toggle before using it, skips the interactions if it does not, and prints its
-report even when a hard failure ends the run. **`pnpm test:responsive` → 1227 passed, 0 failed, 124 cells.**
+- `assertConfinedTransport` requires the **transport** to be plain HTTP on loopback **with a port** (the one designated socket), and the **authority** to
+  be a bare hostname that is *not* loopback — no scheme, no port, no path.
+- **Guard sensitivity is proved, not asserted**: five shapes the confinement must refuse (a non-loopback transport, a transport with no port, an
+  authority carrying a port, an authority that is the socket itself, and no authority at all) are each shown to be refused.
+- Every context is created with `serviceWorkers: "block"` and a route that **aborts any request whose hostname is not the authority**, recording it. The
+  run then asserts **no request reached any host but the declared authority**.
+- The authority is proved to be *actually received*, not merely intended: the served document's `location.origin` **and** its HTTP `200` are asserted,
+  which the installation cannot produce unless it received the authority it declares.
+- A **negative control** navigates the transport socket directly and must be blocked (`ERR_BLOCKED_BY_CLIENT`); its abort is excluded from the leak
+  ledger by an explicit flag, so an empty ledger means nothing else tried to leave.
 
-## 3. Downstream U03 HTTP: reached for the first time, cured
+No product authority was bypassed, no allowlist was widened and no external navigation exists: the only name the browser is told about is the authority,
+mapped to one loopback port.
 
-`verify-u03-http` failed **103 passed, 32 failed** in CI and reproduced locally: `fetch` cannot set `Host`, so every request arrived addressed to the
-loopback socket. It now uses `node:http` and names the reserved origin. Its sitemap assertion also demanded *exactly three addresses* against a 149‑Page
-installation; the expectation is now derived from the committed declaration. **→ 135 passed, 0 failed.**
+## 3. The three gates that were queueing behind it
 
-## 4. Ownership: two fail-closed reasons, both proved, nothing weakened
+Closing the browser phase exposed three more, each a harness assumption rather than a product fault:
 
-`descendsFrom()` refuses in two ways — a pid the platform cannot describe (`unknown-ancestry`) and a walk that exhausts its bound
-(`ancestry-too-deep`). The live outsider oracle demanded the first exactly, while CI's own ancestry is deep enough to produce the second, so a correct
-refusal was scored as a failure. The oracle now accepts **either refusal** at the `ownership` layer for the live probe only, and each reason is proved
-deterministically: `descendsFrom(0, <live pid>)` → `unknown-ancestry`, and `descendsFrom(<live pid>, <grandparent>, 0)` → `ancestry-too-deep`. The
-bound is not raised and an unknown owner is not accepted.
 
-## 5. Fixture preflight: from name patterns to the candidate's own bytes
+## 4. Measured state at `800385e`
 
-A residue‑name scan cannot see a **modified existing declaration** left by a cancellation. The preflight now also requires
-`git status --porcelain -- deployment public` to be empty, so a modified, deleted or untracked path in either root is refused. Authored locales are not
-filtered by name — they are committed, so they pass. Current tree: `clean: true`, `candidateExact: true`, 177 files. `F5` runs this preflight before
+| Gate | Result |
+|---|---|
+| `verify-u03-published-http` | **1415 passed, 0 failed** — browser phase, fixture phase and restoration |
+| `verify-u03-http` | **135 passed, 0 failed** |
+| Responsive | **1227 passed, 0 failed, 124 cells** |
+| Architecture | **47 passed, 0 failed** |
+| F4 locale | **79 passed, 0 failed** |
+| Lint · `tsc --noEmit` | clean · clean |
+| Fixture preflight | `clean: true`, `candidateExact: true`, 177 files |
 
-## 6. Distribution: the terminal verdict
+**Exact-candidate cold and warm**, measured once on this revision and reported as observation, not as a threshold (a watchdog that fails on latency is a
+flaky gate):
 
-`pnpm test:distribution` at `8567f98`, tree clean — **`1465 passed, 0 failed, 1 skipped`**, digest `58eb3c10…`.
+| Measure | Value |
+|---|---|
+| cold: process start → first rendered `/en-001` | **4137 ms** (first document 3796 ms) |
+| warm: median of seven later `/en-001` requests | **1859 ms** (min 1777, max 2405) |
+| document size | 32 846 bytes |
 
-| Class (historical count) | Verdict | Evidence |
-|---|---|---|
-| adopter media (3) + plate (1) | **pass** | `page/theme/platform media serves the adopter's exact bytes`; `the declared original plate is served before retirement with its content type and exact bytes`; `the removed plate is no longer served through its declared locator` |
-| locale + navigation (12) | **pass** | every generation's locale and navigation assertions green |
-| R6 geometry (12) | **pass** | `the active record carries all six identity fields`, `the installation declares the host it answers on`, the browser submissions, the redirect and the restore |
-| ownership (1) | **pass** | the outsider refusal plus both deterministic reason proofs |
-| release identity | **pass** | `a divergent checkout of the same commit packages the same payload` and `states the same metadata` |
+The warm figure is the honest remaining cost: rendering re-reads the declaration per request. That is a demonstrated, avoidable cost and it is written
+here as a finding with its measurement rather than corrected under a qualification deadline — a change to per-request declaration handling is a product
+change, and it deserves its own measured before/after rather than a hurried edit.
 
-The single skip is named and is a platform limitation, not a suppressed check: `U06_CONFINE a payload file that is a link is refused naming the file —
-this platform refused to create a link`. Windows will not create a symbolic link without elevation; the refusal is still asserted wherever one can
-exist.
+## 5. Dictionary and fixture assurance
 
-## 7. `verify-u03-published-http`: what is fixed, and the one blocker left
+`F4` proves regional selection end to end: each regional Site serves its own dictionary's strings, the fallback chain and the completeness diagnostics
+are exercised, and the three authorised filename renames are byte-identical in content. The fail-closed preflight refuses a dirty `deployment/` or
+`public/` tree before any gate runs, and `F5` invokes it before its first assertion.
 
-This gate had never run past its own preflight: it pinned `deployment/uno.config.json` to a **historical digest**, and `M5.5` had legitimately
-rewritten that file when it activated the Toronto Site. A hash cannot tell an authorised change from an unauthorised one — the gate already said so
-about the manifest — so `SELECTION` is now proved the way the manifest is: it must declare the origin and preferences the gate reads (both the
-version‑1 and version‑2 forms), its historical digest is retained as evidence, and byte-exactness after the fixture is proved against a digest captured
-at process start.
+## 6. Remaining
 
-That change is verified by what happened next: the semantic check passes, `INFO … historical digest … retired` prints, and the gate now walks its
-entire committed‑starter HTTP phase — including `DURABLE_FAMILY_MEDIA occurrence 0/1/2 is the exact owned bytes`, `HEAD agrees with GET`, and all seven
-denial cases — before reaching the browser.
+1. **A distribution run at `800385e`** — in progress; the digest for this revision is not yet certified by a run of its own.
+2. **Both-host Baseline/Bootstrap at `800385e`** — running; the U03 published-Pages step that failed at `51aa6be` is now green locally, which is what
+   those runs have to confirm on Ubuntu and Windows.
+3. The warm-latency finding of §4, with its own before/after.
 
-**The blocker, stated exactly.** The browser phase navigates the **loopback address**, so requests arrive as `127.0.0.1:<port>` and the installation
-refuses them: `/en-001 @ desktop 1280x720` reads *Page not found*. The gate also carries a deliberate safety guard — *"the browser proof only navigates
-a loopback origin"* — which must not be weakened, and that is exactly why the authority‑mapping cure used elsewhere does not transfer. The cure that
-keeps both properties is Playwright **request interception** setting `host` while the URL stays loopback. I tried the mapping first and **reverted it**
-when it tripped the guard, which was the guard doing its job. The fix belongs in the next cycle, tested, not guessed.
+Workspace: `work/uno-assurance` at `800385e`; scratch in `.temp/` (`probe-u03-transport.mjs` = the interception-versus-resolver measurement,
+`probe-controls.mjs` = the served control inventory, `probe-performance.mjs` = the cold/warm measurement, `u03pubH.log` = the 1415/0 gate run,
+`dist9.log` = the last terminal distribution verdict).
 
-## 8. Measured state
-
-| Gate | Revision | Result |
-|---|---|---|
-| Distribution | `8567f98` | **1465 passed, 0 failed, 1 skipped** — digest `58eb3c10…` |
-| Responsive | `f77840e` | **1227 passed, 0 failed, 124 cells** |
-| U03 HTTP | `51aa6be` | **135 passed, 0 failed** |
-| F5 | `8567f98` | **787 passed, 0 failed**, fail‑closed preflight in front |
-| Unit · architecture | `24c7e7d`…`51aa6be` | 1997/0 · **47/0** |
-| Lint · typecheck · build | `51aa6be` | clean · clean · `exit 0`, sitemap and robots **Dynamic** |
-| Fixture preflight | `51aa6be` | `clean: true`, `candidateExact: true`, 177 files |
-| `verify-u03-published-http` | `51aa6be` | preflight and the whole HTTP/media phase pass; **browser phase blocked** (§7) |
-| Hosted | `f77840e` | **Bootstrap `48460151848` success**; **Baseline `48460151870` failed** at the U03 published‑Pages step — a gate masked behind step 39 for several cycles |
-
-## 9. Remaining
-
-1. **The U03 browser phase** — Playwright request interception setting `host`, with the loopback guard intact, then both sitemap constants it still
-   carries re‑checked.
-2. **Both‑host Baseline/Bootstrap on one final technical SHA**, to replace the step‑39 and U03 failures with real runs.
-3. **A distribution run at that final SHA.** The verdict belongs to `8567f98`; commits after it are gate scripts only — not part of the served product —
-   but they *are* part of the packaged payload, so the new digest is owed a run rather than inferred.
-4. Regional dictionary selection/completeness/diagnostics as their own proof, and the explicit cold/warm measurement kept separate from the correctness
-   watchdog.
-
-Workspace: `work/uno-assurance` at `51aa6be`; `deployment/` equal to `c2c1d63` except the three authorized dictionary renames and proved to be the
-candidate's own tree; scratch in `.temp/` (`dist2.log` = exact `49f3ec5` evidence, `dist7.log` = the 13‑failure run that located R6, `dist9.log` = the
-terminal distribution verdict, `resp3.log` / `u03e.log` / `u03pubB.log` = the cured and blocked U03 gates, and three `probe-*.mjs` installed probes).
-
-its first assertion and fails closed.
+1. **A historical digest pin** on `deployment/uno.config.json`. `M5.5` legitimately rewrote that file when it activated the Toronto Site, and the gate
+   then refused before asserting anything. It is now proved **semantically** — the declaration must name its origin and preferences in either the
+   version‑1 or version‑2 form — with byte-exactness after the fixture still proved against a digest captured at process start.
+2. **The trace called the real asset tree a leak.** `trace:undeclared-media` fired because the *fixture* manifest publishes a handful of Pages and cannot
+   name the installation's assets. The declared set is now the union of the manifest on disk and the **committed** declaration the build input was made
+   from, supplied explicitly on a new closed `--declared` argument. A file named by neither still fails, and the refusal now names the file.
+3. **The contact-surface check refused the product's own language control.** It expected a language preference to submit the route path alone; the
+   running product submits the **served pathname** (`/en-001` → `/uno-language/de-de/en-001`). The expectation now matches the verified submission, and
+   the refusal names the control with its class, action, landmark and shape instead of printing `FORM,BUTTON`.
