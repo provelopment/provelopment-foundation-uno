@@ -1,11 +1,12 @@
 # Execution report — U03 browser closed by proven confinement; the gates behind it reached
 
-**Technical revision `800385e`** (`work/uno-assurance`). `deployment/` equals candidate
+**Technical revision `bef133e`** (`work/uno-assurance`). `deployment/` equals candidate
 `c2c1d638dc9db63c36e53b885b48db66224c024c` apart from the three authorized dictionary renames, proved by digest and by tree identity.
 
 **`verify-u03-published-http` — the gate that had never once run past its own preflight — reports `1415 passed, 0 failed`**, including its real-browser
-phase, its synthetic fixture phase and the restoration afterwards. The last distribution verdict remains **`1465 passed, 0 failed, 1 skipped` at
-`8567f98`**; a run at this revision is in progress (§6), so no verdict is claimed for it here.
+phase, its synthetic fixture phase and the restoration afterwards. **Distribution at this candidate: `1465 passed, 0 failed, 1 skipped`**, payload digest
+`58eb3c1021097fbadf327c9203df260ac6b2bc9ae2db26281c93f5cb04c8a87c` — **byte-identical** to the `8567f98` run. That identity settles the digest that was
+owed: the packaged product has not changed, and every commit since that verdict is test tooling outside the payload.
 
 ## 1. The interception mechanism was measured, and rejected
 
@@ -42,7 +43,7 @@ mapped to one loopback port.
 Closing the browser phase exposed three more, each a harness assumption rather than a product fault:
 
 
-## 4. Measured state at `800385e`
+## 4. Measured state at `bef133e`
 
 | Gate | Result |
 |---|---|
@@ -75,21 +76,15 @@ are exercised, and the three authorised filename renames are byte-identical in c
 
 ## 6. Remaining
 
-1. **A distribution run at `800385e`** — in progress; the digest for this revision is not yet certified by a run of its own.
-2. **Both-host Baseline/Bootstrap at `800385e`** — running; the U03 published-Pages step that failed at `51aa6be` is now green locally, which is what
-   those runs have to confirm on Ubuntu and Windows.
-3. The warm-latency finding of §4, with its own before/after.
+1. **Both-host Baseline at `bef133e`** — run `48488908765` is in progress; Bootstrap `48488908629` on the same revision is **success**. The U03
+   published-Pages step that failed at `51aa6be` is green locally (1415/0), which is what these two hosts have to confirm. An earlier attempt at
+   `800385e` reached that very step with **48 steps already green on both hosts and no failure**, and was **cancelled by my own documentation push
+   mid-run** — the repository cancels superseded jobs even though the workflow sets `cancel-in-progress: false`, and its prose paths create no
+   replacement run. The suite can now also be requested by hand, so re-arming it never requires inventing a commit.
+2. The warm-latency finding of §4, with its own measured before/after.
 
-Workspace: `work/uno-assurance` at `800385e`; scratch in `.temp/` (`probe-u03-transport.mjs` = the interception-versus-resolver measurement,
-`probe-controls.mjs` = the served control inventory, `probe-performance.mjs` = the cold/warm measurement, `u03pubH.log` = the 1415/0 gate run,
-`dist9.log` = the last terminal distribution verdict).
+Workspace: `work/uno-assurance` at `bef133e`; `deployment/` equal to `c2c1d63` except the three authorized dictionary renames, proved to be the
+candidate's own tree; scratch in `.temp/` (`probe-u03-transport.mjs` = the interception-versus-resolver measurement, `probe-controls.mjs` = the served
+control inventory, `probe-performance.mjs` = the cold/warm measurement, `u03pubH.log` = the 1415/0 gate run, `dist10.log` = the distribution verdict at
+this candidate).
 
-1. **A historical digest pin** on `deployment/uno.config.json`. `M5.5` legitimately rewrote that file when it activated the Toronto Site, and the gate
-   then refused before asserting anything. It is now proved **semantically** — the declaration must name its origin and preferences in either the
-   version‑1 or version‑2 form — with byte-exactness after the fixture still proved against a digest captured at process start.
-2. **The trace called the real asset tree a leak.** `trace:undeclared-media` fired because the *fixture* manifest publishes a handful of Pages and cannot
-   name the installation's assets. The declared set is now the union of the manifest on disk and the **committed** declaration the build input was made
-   from, supplied explicitly on a new closed `--declared` argument. A file named by neither still fails, and the refusal now names the file.
-3. **The contact-surface check refused the product's own language control.** It expected a language preference to submit the route path alone; the
-   running product submits the **served pathname** (`/en-001` → `/uno-language/de-de/en-001`). The expectation now matches the verified submission, and
-   the refusal names the control with its class, action, landmark and shape instead of printing `FORM,BUTTON`.
