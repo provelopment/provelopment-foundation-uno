@@ -282,7 +282,7 @@ export function inspectTrace({ root, buildDir, expectPublishedSources = false })
     if (manifest !== null) {
       const declaredMedia = declaredMediaPaths(physicalRoot, manifest);
       for (const entry of [...project].sort()) {
-        if (entry.startsWith(OWNED_MEDIA_THEME_ROOT) && !declaredMedia.has(entry)) reasons.push("trace:undeclared-media");
+        if (entry.startsWith(OWNED_MEDIA_THEME_ROOT) && !declaredMedia.has(entry)) reasons.push(`trace:undeclared-media:${entry}`);
       }
       notes.declaredMedia = declaredMedia.size;
     }
