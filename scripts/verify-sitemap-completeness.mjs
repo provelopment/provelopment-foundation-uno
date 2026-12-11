@@ -6,7 +6,7 @@
  * their routes, publication state and representation locales). No serving machinery is consulted, so the oracle cannot agree with the sitemap merely by
  * sharing its implementation. The comparison is exact set equality in both directions and is proved mutation-sensitive first.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 
 const args = process.argv.slice(2);
@@ -26,12 +26,12 @@ const DECLARED = new URL(config.sites[0].origin).origin;
 const AUTHORITY = option("authority", new URL(DECLARED).hostname);
 
 /** The eligible canonical addresses the committed declaration publishes at the authority asked about. */
-function expectedAddresses(onlyAuthority) {
+function expectedAddresses(onlyAuthority, inputs = { manifest, config }) {
   const addresses = new Set();
-  for (const entity of manifest.entities) {
+  for (const entity of inputs.manifest.entities) {
     for (const facet of entity.facets ?? []) {
       for (const site of facet.sites ?? []) {
-        const configured = config.sites.find((entry) => entry.facetId === facet.id && entry.siteId === site.id);
+        const configured = inputs.config.sites.find((entry) => entry.facetId === facet.id && entry.siteId === site.id);
         if (configured === undefined) continue;
         const origin = new URL(configured.origin).origin;
         if (onlyAuthority !== undefined && new URL(origin).hostname !== onlyAuthority) continue;
@@ -40,7 +40,18 @@ function expectedAddresses(onlyAuthority) {
           if (page.publication !== "published") continue;
           const route = (page.route ?? []).filter((segment) => segment !== "home");
           const suffix = route.length === 0 ? "" : `/${route.join("/")}`;
-          const locales = new Set((page.representations ?? []).map((representation) => String(representation.locale).toLowerCase()));
+          const PRECEDENCE = ["json", "markdown"];
+          const locales = new Set(
+            (page.representations ?? [])
+              .filter((representation) => {
+                const sources = [...(representation.sources ?? [])].sort(
+                  (left, right) => PRECEDENCE.indexOf(left.kind) - PRECEDENCE.indexOf(right.kind),
+                );
+                const chosen = sources.find((source) => PRECEDENCE.includes(source.kind));
+                return chosen !== undefined && existsSync(new URL(`../${chosen.path}`, import.meta.url));
+              })
+              .map((representation) => String(representation.locale).toLowerCase()),
+          );
           for (const locale of locales) addresses.add(`${origin}${prefix}/${locale}${suffix}`);
         }
       }
@@ -82,6 +93,42 @@ const actual = new Set([...served.body.matchAll(/<loc>([^<]+)</gu)].map((match) 
 const delta = diff(expected, actual);
 check("nothing the declaration publishes is omitted from the sitemap", delta.missing.length === 0, delta.missing.slice(0, 8).join(", "));
 check("the sitemap carries no address the declaration does not publish", delta.extra.length === 0, delta.extra.slice(0, 8).join(", "));
+
+// --- duplicates, and the neutral starter as its own legitimate three-Page case -------------------------------------
+const duplicates = [...served.body.matchAll(/<loc>([^<]+)</gu)].map((match) => match[1]);
+check("the sitemap lists no address twice", new Set(duplicates).size === duplicates.length, `${duplicates.length - new Set(duplicates).size} repeated`);
+
+const starter = expectedAddresses("starter.example", {
+  config: { sites: [{ facetId: "foundation", siteId: "main", origin: "https://starter.example" }] },
+  manifest: {
+    entities: [
+      {
+        facets: [
+          {
+            id: "foundation",
+            sites: [
+              {
+                id: "main",
+                locales: { supportedLocales: ["en-001"] },
+                pages: ["home", "about", "components"].map((id) => ({
+                  id,
+                  route: [id],
+                  publication: "published",
+                  representations: [{ locale: "en-001", sources: [{ kind: "json", path: "deployment/efs/content/home.en-001.json" }] }],
+                })),
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+});
+check(
+  "the neutral starter still yields exactly its three Pages",
+  starter.size === 3 && [...starter].every((url) => url.startsWith("https://starter.example/en-001")),
+  JSON.stringify([...starter]),
+);
 
 // --- every claimed address proves itself ---------------------------------------------------------------------------
 const unproven = [];
