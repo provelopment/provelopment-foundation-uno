@@ -820,6 +820,21 @@ async function capturePublication(browser) {
     const sitemap = await probeAs(`/sitemap.xml`);
     const sitemapBody = await sitemap.text().catch(() => "");
     const locations = [...sitemapBody.matchAll(/<loc>([^<]+)</gu)].map((match) => match[1]);
+    const unproven = [];
+    for (const location of locations) {
+      const path = location.startsWith(DECLARED) ? location.slice(DECLARED.length) : null;
+      if (path === null) {
+        unproven.push({ location, reason: "foreign-origin" });
+        continue;
+      }
+      const answer = await probeAs(path === "" ? "/" : path, { headers: { accept: "text/html" } });
+      const body = await answer.text();
+      const canonical = /<link rel="canonical" href="([^"]+)"/u.exec(body)?.[1] ?? null;
+      const indexable = !/<meta name="robots" content="[^"]*noindex/iu.test(body);
+      if (answer.status() !== 200 || canonical !== location || !indexable) {
+        unproven.push({ location, status: answer.status(), canonical, indexable });
+      }
+    }
     result.discovery.sitemap = {
       status: sitemap.status(),
       locations,
@@ -830,7 +845,9 @@ async function capturePublication(browser) {
         locations.length >= PAGES.length &&
         PAGES.every((path) => locations.includes(`${DECLARED}${path}`)) &&
         locations.every((location) => location.startsWith(`${DECLARED}/`)) &&
-        new Set(locations).size === locations.length,
+        new Set(locations).size === locations.length &&
+        unproven.length === 0,
+      unproven,
       excludesRootDemonstration: !locations.includes(`${DECLARED === "" ? BASE : DECLARED}/`) && !locations.includes(`${DECLARED === "" ? BASE : DECLARED}`),
     };
     const alias = await probeAs(`/en`);
@@ -949,21 +966,11 @@ async function capturePublication(browser) {
 async function captureDeploymentMarker(browser) {
   const context = await browser.newContext();
   try {
-    const page = await context.newPage();
-    const probe = async (path) => {
-      const response = await probeAs(`${path}`);
-      const body = await response.text().catch(() => "");
-      return {
-        path,
-        status: response.status(),
-        bytes: body.length,
-        contentSecurityPolicy: response.headers()["content-security-policy"] ?? null,
-        location: response.headers().location ?? null,
-      };
-    };
     const probes = [];
+    // The probes go over the same confined native transport as every other direct observation: a browser context is opened only so the marker is
+    // captured in a session comparable with the recorded surfaces, and it makes no request of its own.
     for (const path of ["/brand/zzz.txt", "/brand/uno-logo.svg", "/brand", "/brand/mediation/notes.txt"]) {
-      probes.push(await probeAs(path));
+      probes.push({ path, ...(await probeAs(path)) });
     }
     return {
       deploymentId: null,
