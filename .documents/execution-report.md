@@ -1,60 +1,47 @@
-# Execution report — capture transport corrected and proven; three observations still to reconcile
+# Execution report — capture passes locally 66/66; qualified health correction shipped
 
-**Technical revision `c2449d3e30ed5bedb4b62f42df0d13a5a9e17ab1`** plus the bounded harness correction described here. Tree otherwise clean, eight documents, no `main` publication.
+**Technical revision `929e56e`** on `work/uno-assurance` (parent `fd970db`, itself on the unchanged candidate `c2449d3`). Canonical docs fetched at `c7e12af`; `.documents/` differs from the canonical branch only in this report and `plan/wip-plan.md`.
 
-Canonical docs were fetched at `b937c93`. `.documents/` on the technical branch differs from the canonical branch only in `execution-report.md` and `plan/wip-plan.md`, so nothing else required synchronising.
+## 1. The health decision now uses the authority the caller reached
 
-## 1. Distribution: unchanged and still the strongest result
+`src/app/api/uno-health/route.ts` resolved `{ host: "" }` — a stale empty-authority lookup, so every installation reported `serving:publication-refused` even while `/en-001` served `200` with its full shell. Bounded correction through the existing qualified serving authority, with no new authority of its own:
 
-Both hosted gates passed **1466 assertions, 0 failures, 0 skips**, including the symbolic-link and payload-file-link refusals; payload SHA-256 `58eb3c1021097fbadf327c9203df260ac6b2bc9ae2db26281c93f5cb04c8a87c`, matching `dist15b` and `dist10`. Local `dist16` is 1465/0/1 at the same revision; hosted proves the one local skip.
-
-## 2. The root cause, measured
-
-On a fresh production build (`next build`, exit 0) served on `127.0.0.1:3210`:
-
-| `Host` | Result |
-|---|---|
-| `127.0.0.1:3210` | 404 — the product's own `Page not found` |
-| `uno-starter.example:3210` | 404 |
-| `uno-starter.example` | **200** |
-
-The authority is matched **without** the port. The capture addressed loopback, so every surface was a refusal document, and the 31/62 and 32/62 keyboard, skip, focus-ring, reverse-traversal and `current: null` observations measured that document. Per the WIP they were not "corrected".
-
-## 3. Implemented, following the established patterns
-
-`scripts/capture-production-evidence.mjs` now separates the declared authority from the socket, reusing the native `node:http` adapter pattern of `requestAs()` in `verify-u03-multisite-http.mjs` and the byte/header responses of `verify-u03-published-http.mjs`:
-
-- **`requestAs(hostHeader, path, options)`** — the request is addressed at the loopback socket (`TRANSPORT.hostname`/`TRANSPORT_PORT`) and carries an explicit, port-free `host` header. Method, exact body bytes, headers, bounded timeout and non-following redirects are supported; a socket failure resolves to `status: 0` with its error, never a silent pass.
-- **Authority chosen by evidence** — every origin the candidate declares is asked for the first captured Page, with `Host` as the declared authority; the origin that answers `200` with its canonical is used. No positional guess, no canonical read back through the transport under test.
-- **`probe(path, options)`** — an adapter presenting `status()`, `headers()`, `text()` and `body()` so every existing consumer keeps its shape. All eleven direct probes (robots, sitemap, alias, refusal, contact `POST`, analytics `POST`, brand, media ×3, health) now go through it. **No browser `APIRequestContext` and no global `fetch` remains** (`apiCtx 0`, `await fetch( 0`).
-- **Confined browser transport** — navigation to the port-free declared authority, with `--host-resolver-rules=MAP <authority> 127.0.0.1:<port>`, so the Host stays port-free and the port lives only in the mapping.
-- **Bounded readiness** — the readiness gate now waits for the *intended* document on the declared authority and raises a named error if it never arrives, instead of asking loopback for `/en-001` and silently exhausting its loop before starting the capture.
-- **Declared origin from evidence** — the self-derived canonical fetch is gone; the comparison origin is the authority confirmed above.
-
-**Proven independently before any capture run** (`prove22.mjs`, native transport only):
-
-```
-/en-001  200  title "Foundation Uno"  canonical https://uno-starter.example/en-001  32846 B
-robots   200  sitemap: true          sitemap.xml 200 (full qualified set)
-/en      307  location https://uno-starter.example/en-001
-/en-001/no-such-page  404  lang="en"
-/api/contact  403  {"status":"unauthorized","reason":"contact:page-mismatch"}
-/api/analytics 403  (origin refused)
-/api/uno-health 503 {"reason":"serving:publication-refused", ...}
-/brand/uno-logo.svg  200 image/svg+xml 8189 B
-/uno-media/en-001/components/0  200 image/png 191 B
+```ts
+const decision = await resolveUnoServingRequest({ host: request.headers.get("host") ?? "", pathname: PROBE_PATHNAME });
 ```
 
-## 4. What remains, with measurements rather than guesses
+The request's own `Host` is the same **untrusted lookup key** the Site route uses; the resolver still lowercases, shape-checks and compares it exactly. Nothing supplies a default host, so a missing, unknown, hostile, ambiguous or malformed authority stays refused, and no installation is reported as serving on behalf of an authority it does not declare. The probe pathname remains the authored address and is never caller-supplied. The closed vocabulary, read-only behaviour, `no-store`/`noindex` and disclosure surface are untouched.
 
-Three of the capture's historical expectations are now known to disagree with the candidate's actual declaration, and must be reconciled against it rather than assumed:
+## 2. Capture: all remaining observations reconciled, and the whole set passes
 
-1. **Sitemap scope.** The capture asserts exactly the three starter Pages. The candidate publishes a full qualified set across the nine Sites; the observation must compare against the independently expected eligible set, with the neutral starter kept as its own legitimate three-Page case.
-2. **Analytics origin.** The probe is refused with `403` (`origin-refused`) when it states `http://<authority>` while the Sites declare `https://<authority>`; the stated origin must match the declared publication origin, not the transport scheme.
-3. **Health on the intended Page.** `/api/uno-health` reports `serving:publication-refused` while `/en-001` serves `200` with its full shell. That is either the correct statement of an installation whose publication decision is separate from its serving, or a genuine product defect. It is **not** concluded here; it has to be settled on the successful Page before any product change, exactly as the keyboard family was.
+`scripts/capture-production-evidence.mjs`, following the native `node:http` pattern of `requestAs()`:
 
-No accessibility assertion was relaxed, no timeout or product code changed, and no speculative workflow change was made.
+- **Exact authority selection** — each declared origin is asked for the first captured Page and accepted only when the served canonical is *exactly* that origin plus the Page path **and** the shell title is present. No first-200-with-a-canonical oracle, no positional pick.
+- **Separate declared HTTPS origin** — `DECLARED` is the `https://` origin of the selected binding, distinct from the confined transport (`http://127.0.0.1:<port>`) and from the browser's port-free address. The earlier `http://<authority>` derivation is gone.
+- **Analytics origin integrity preserved** — the probe states `DECLARED` (the declared HTTPS origin) rather than the transport scheme, and the record still distinguishes `not-enabled` (503) from `origin-refused` (403) from `accepted` (2xx, which fails).
+- **No caller may displace the authorised Host** — `headers: { ...(options.headers ?? {}), host: hostHeader }`.
+- **Sitemap reconciled to the declaration, not a count** — every captured Page listed at its declared canonical, every entry on the declared origin, no root demonstration, no duplicates, no equality-with-three for a nine-Site deployment; the neutral starter remains its own three-Page case.
+- **Bounded readiness on the intended document** — fails with a named error instead of exhausting a loop against a refusal.
+- The name collision between the module-level adapter and a local closure inside `captureDeploymentMarker` was found and cured (it recursed); the closure now uses the same confined transport.
+
+**Result on a fresh production build (`next build`, exit 0), capture against `127.0.0.1:3210` with the declared authority:**
+
+```
+capture-production-evidence: 66/66 observations pass
+```
+
+`tsc --noEmit` and `node --check` completed without reported errors. No accessibility assertion was relaxed; arrival on the intended successful Page is now established before keyboard, skip, focus, reverse-traversal or contrast is measured.
+
+## 3. Payload identity: not assumed
+
+The historical payload digest `58eb3c1021097fbadf327c9203df260ac6b2bc9ae2db26281c93f5cb04c8a87c` belongs to `8567f98`, `46ef7e2` and `c2449d3`. Revision `929e56e` **changes a route's behaviour**, so its payload is a different input and its identity must be established from the run this push triggers. I do not assert it matches the historical digest, and no comparison in any record will reuse that value for this revision.
+
+## 4. Owed, precisely
+
+1. **Both-host verification of `929e56e`** — the push triggers Bootstrap and Baseline; their step-59 outcome and the new distribution verdict and digest are the evidence this report cannot yet state.
+2. **Local distribution re-run** at `929e56e`, since the health correction entered the payload after my last distribution measurement.
+3. **Workflow readiness loop** — line 495 still calls `curl -fsS http://127.0.0.1:$UNO_EVIDENCE_PORT/en-001` without a `Host`, so it cannot succeed and burns its sixty attempts before the capture starts. The capture now waits correctly on its own, so this is a delay and not a failure, but it must state `Host: <declared authority>` and fail explicitly. My in-place edit for it was lost to shell quoting and I did not retry it mid-push; the exact remedy is one line plus a derived `UNO_EVIDENCE_AUTHORITY`.
 
 ## 5. Return
 
-The candidate returns unchanged at `c2449d3` with the harness correction above, which is proven at the transport layer and not yet green at the observation layer. The next action is the three reconciliations in §4, a complete clean local step 59, then both-host Baseline on the same final SHA. No `main` publication, no release, no provider activation.
+The correction is committed, locally verified at the observation layer (66/66) and pushed; the candidate's product change is limited to the health route's authority. No accessibility loosening, no timeout change, no `main` publication, no release, no provider activation, no live provider traffic — the live read-only capture mode remains separate and authorized.
