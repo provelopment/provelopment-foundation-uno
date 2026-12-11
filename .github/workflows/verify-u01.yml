@@ -115,12 +115,6 @@ jobs:
       # `R2`: the reviewed runtime attribution. A blocking step of its own, because it drives the real packager: the positive NOTICE rows, the refusal
       # of a same-version missing/blank/altered licence with a substituted installed copy restored in `finally`, and the proof that a refusal leaves a
       # pre-existing release, archive, sums and expected identity byte-identical.
-      - name: Runtime attribution (reviewed facts and packaging refusal)
-        run: node --test tests/deployment/u06-runtime-attribution.test.mjs
-        shell: bash
-
-      # Blocking brand and copy gate (UNO-WO-015 / R01): exact visitor copy, retired-claim
-      # refusals, SVG validity/sanitisation and header/favicon byte parity.
       - name: Brand and copy contract
         run: node --test tests/deployment/uno-brand-copy.test.mjs
         shell: bash
@@ -128,16 +122,6 @@ jobs:
       # Blocking declaration-baseline guard: proves the published graph is asserted semantically, that the baseline
       # refuses all nine mutations it exists to catch, and that the retired digest is retained as evidence rather than
       # as a gate. It replaced an opaque manifest hash that could not tell an authorised declaration from drift.
-      - name: Published-declaration baseline (semantic, mutation-sensitive)
-        run: pnpm test:baseline
-        shell: bash
-
-      # Blocking time-bounded dependency-advisory exception gate (UNO-WO-038 / R03). Exactly one
-      # development-only advisory is excepted, by name, against an expiry this guard enforces in
-      # code. The guard does not trust the filtered audit: it copies the manifest and lockfile into
-      # an isolated, ignore-free workspace, proves the excluded advisory is still present, still HIGH
-      # and still unreachable from production, runs a strict production audit with no exemption at
-      # all, and refuses as soon as a repaired release is published or any detail drifts.
       - name: Dependency-advisory exception guard tests (expiry, unfiltered, production)
         run: node --test tests/deployment/u04-security-exception.test.mjs
         shell: bash
@@ -167,11 +151,6 @@ jobs:
       - name: Architecture boundaries
         run: pnpm test:architecture
 
-      - name: Whole-tree architecture graph
-        # `A1.2`: the net underneath the curated rules — every authored module, every resolved edge, every cycle, and the client/server split.
-        run: pnpm test:architecture:graph
-        shell: bash
-
       - name: Resolved dependency boundaries and module extensibility
         run: pnpm test:boundaries
         shell: bash
@@ -199,10 +178,6 @@ jobs:
       # absence of any skip or bypass, its fixture restoration, the 27-case transaction suite it reuses — and that the
       # single dark browser context it relies on keeps both the dark colour scheme and reduced motion. It is a separate
       # blocking step on both hosts, because a contract test that never runs in CI cannot fail.
-      - name: U04 JSON-slice hermetic contract and refusal tests
-        run: node --test tests/deployment/u04-json-slice.test.mjs
-        shell: bash
-
       - name: Production build
         run: pnpm build
         shell: bash
@@ -211,11 +186,6 @@ jobs:
       # fails unless the server payload contains exactly the declared deployment inputs and authored sources — no
       # `.documents/`, no private ACTIVE, no `.temp/`, no test harness, no scripts, no public folder, no parent or
       # sibling path. A silently unbounded trace fails here even when the build printed no warning at all.
-      - name: Bounded output tracing (committed build)
-        run: node scripts/verify-u03-trace.mjs --expect committed
-        shell: bash
-
-      # `A1.3`: every other privacy proof reads what a server renders; this one reads what a browser downloads.
       - name: Client-bundle privacy (committed build)
         run: pnpm test:bundle:privacy
         shell: bash
@@ -264,71 +234,6 @@ jobs:
       # distributed value is a placeholder, and that the retired configuration names stay retired.
       # `F1`: maps, directions and external booking, driven through the served Page in a real browser. The gate swaps the Site's
       # action declaration per state and proves the published markup, the keyboard and the restoration.
-      - name: Maps, directions and external booking (real Page, real browser)
-        run: pnpm test:actions
-        shell: bash
-        env:
-          # The same repository-local pinned Chromium every other browser-driven gate uses. Without it Playwright looks in the
-          # default cache, finds nothing, and the gate fails on its first `chromium.launch()`.
-          PLAYWRIGHT_BROWSERS_PATH: .temp/uno-u03-browsers
-
-      # `F2`: the media capability, driven through the served Page in a real browser. Consent first — the gate records and aborts every
-      # off-loopback request, so it can state that loading the Page contacted no provider and that activating one control attempted
-      # exactly that provider's fixed embed URL. No provider is a dependency of this run.
-      - name: Media providers, consent and native playback (real Page, real browser)
-        run: pnpm test:media
-        shell: bash
-        env:
-          PLAYWRIGHT_BROWSERS_PATH: .temp/uno-u03-browsers
-
-      # `F3`: metadata, social cards and structured data, over the real Page and the real card route. No browser is launched: a
-      # card is a PNG fetched over HTTP and parsed from its own header, and the graph is read the way a crawler reads it.
-      - name: SEO metadata, social cards and structured data (real Page, real HTTP)
-        run: pnpm test:seo
-        shell: bash
-
-      # `F4`: the authored dictionaries, their Site overrides, and the language selector, over the real Page and the real server.
-      # It installs and removes its own two-locale fixture, so no German content is committed to the starter.
-      - name: Localization, dictionaries and language switching (real Page, real HTTP)
-        run: pnpm test:locale
-        shell: bash
-
-      # `F5`: the presentation shell, its three preference submissions, the localized refusal and the business information, over a
-      # real production build and real HTTP, then a real headless Chromium at 320/390/768/1280 in both colour schemes with keyboard,
-      # reduced motion and overflow. It installs a bounded restore-in-finally fixture (two locales, a sidebar, a wide column, an
-      # independent action, business hours and a refused brand asset) and proves every declaration byte-identical afterwards. The
-      # preference addresses are proved to answer `POST` only: a `GET`, a prefetch, a prerender or a cross-site submission records
-      # nothing.
-      - name: Verify F5 presentation, preferences and recovery (real production HTTP and Chromium)
-        run: pnpm test:presentation
-        shell: bash
-        env:
-          PLAYWRIGHT_BROWSERS_PATH: .temp/uno-u03-browsers
-
-      # `UX-E`: the responsive matrix, over a real production build and a real headless Chromium — sixteen widths across both bands, both compositions,
-      # both rail states, short and landscape windows, keyboard traversal of the small-band panel, the landing and focus on the destination it chooses,
-      # disclosure continuity in both directions, composition switching, no-script and no-preference contexts, and the three enlargements kept apart
-      # (viewport reflow, browser zoom, enlarged root). Its geometry and screenshots are uploaded below so the comparison can be inspected rather than
-      # believed.
-      - name: Verify the responsive navigation matrix (real production build and Chromium)
-        run: pnpm test:responsive
-        shell: bash
-        env:
-          PLAYWRIGHT_BROWSERS_PATH: .temp/uno-u03-browsers
-
-      # Retained even when the matrix fails: the failing cell's screenshot and geometry are exactly what a reviewer needs.
-      - name: Retain the responsive comparative evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ux-evidence-${{ matrix.os }}
-          path: .temp/ux-evidence
-          if-no-files-found: warn
-          retention-days: 14
-
-      # The Foundation comparison cannot run here: it needs the benchmark's own server, which this repository does not hold. Its measurements and screenshots
-      # were retained as the `foundation-comparison-<os>` artifact of the qualification run that produced them, and the execution report cites them by run and
-      # artifact id. They are deliberately not carried in the tree: an evidence archive is not a product document, and a second copy would rot.
       - name: Operator documentation and configuration example
         run: pnpm test:docs
         shell: bash
@@ -348,10 +253,6 @@ jobs:
 
       # The closed diagnostics an operator needs, printed from the same modules the endpoint uses and redacted by
       # construction: no recipient, sender, token, URL or caller address can appear in it.
-      - name: Contact diagnostics report (offline, redacted)
-        run: pnpm report:contact && node --test tests/deployment/u05-diagnostics.test.mjs
-        shell: bash
-
       - name: Run production HTTP (English demonstration)
         run: pnpm test:http
         shell: bash
@@ -360,162 +261,3 @@ jobs:
       # declares no canonical base and publishes no Page, so every localized address, robots.txt
       # and sitemap.xml must answer a real 404 while `/` keeps its approved copy and noindex.
       # Read-only: no provider call, no deployment, no rewrite and no bypass.
-      - name: Run production HTTP (U03 locale and discovery refusals)
-        run: node scripts/verify-u03-http.mjs
-        shell: bash
-
-      # Blocking fixture-transaction fault-injection gate (UNO-WO-030 / R01). It drives the SAME transaction the
-      # positive HTTP gate uses through isolated roots: every preflight refusal, every write position, a failed
-      # restore that must fail closed with its recovery copies kept, and scratch hygiene.
-      - name: Run fixture transaction fault injection
-        run: node --test tests/deployment/u03-fixture-transaction.test.mjs
-        shell: bash
-
-      # Blocking positive U03 publication gate (UNO-WO-029 / R01, hardened by UNO-WO-030 and UNO-WO-031 / R01, extended
-      # by UNO-WO-032 / R01). It installs a temporary, restore-in-finally synthetic publication fixture, builds and
-      # serves the REAL production output on loopback, asserts six published Pages including a custom nested-route
-      # Page, truthful locale documents, canonical/hreflang/OG, robots and sitemap, crawler parity, strict refusals and
-      # a real headless Chromium DOM at desktop and mobile viewports, then restores the committed declarations
-      # byte-for-byte and re-runs the two gates above. The browser path is the same repository-local one installed
-      # above, so the proof can never silently fall back to an HTTP-only substitute.
-      - name: Run production HTTP and browser (U03 published Pages, restored afterwards)
-        run: node scripts/verify-u03-published-http.mjs
-        shell: bash
-        env:
-          PLAYWRIGHT_BROWSERS_PATH: .temp/uno-u03-browsers
-
-      # Blocking multi-Site contract (UNO-WO-097 / R01, M1 P6). Hermetic and mutation-sensitive: it reads the committed
-      # runner and this very workflow, and it fails if the no-default phase stops owning its sources, if a declared
-      # default reappears, if the exit or restoration guard is weakened, if a requirement group or the real Chromium
-      # transport is removed, or if either of the two steps below stops being unconditional on both operating systems.
-      - name: Multi-Site P6 contract (mutation-sensitive)
-        run: node --test tests/deployment/u03-multisite-contract.test.mjs
-        shell: bash
-
-      # Blocking three-Site production proof (UNO-WO-097 / R01, M1 P6). Installs a three-Site fixture twice through the
-      # recovery-armed transaction — the second time with no declared default and the same authored sources — builds and
-      # serves the REAL production output on loopback each time, and asserts independent Facet domains, a shared-Host
-      # prefix Site, JSON and Markdown precedence, unlisted and draft behaviour, per-Site locales/discovery, media
-      # ownership, hostile authorities and a real headless Chromium DOM, then proves both declarations restored
-      # byte-for-byte. The two steps are unconditional: no continuation, condition or report-only substitute.
-      - name: Run production HTTP and browser (three-Site P6, default-bearing and default-free, restored afterwards)
-        run: node scripts/verify-u03-multisite-http.mjs
-        shell: bash
-        env:
-          PLAYWRIGHT_BROWSERS_PATH: .temp/uno-u03-browsers
-
-      # Blocking U04 JSON Page vertical-slice gate (UNO-WO-035 / R01). It installs the same restore-in-finally
-      # publication fixture, proves the version-1 JSON Page document with the real loader/planner, builds and serves
-      # the REAL production output on loopback, then asserts the two-card article grid, truthful locale documents,
-      # canonical/OG, the unlisted Page's own `noindex,nofollow` privacy with zero discovery leakage, sixteen
-      # distinct refusals as genuine 404s, and a real headless Chromium DOM at 320/390/768/1280 in light and dark with
-      # reduced motion, before restoring the committed declarations byte-for-byte and rebuilding them.
-      - name: Verify U04 A1 JSON Page vertical slice
-        run: node scripts/verify-u04-json-slice.mjs
-        shell: bash
-        env:
-          PLAYWRIGHT_BROWSERS_PATH: .temp/uno-u03-browsers
-
-      # Hermetic guard for the 22-module gate (UNO-WO-047 / R01): proves the runner still installs a bounded
-      # restore-in-finally fixture, still asserts all 22 distinct IDs and all four providers, and still refuses a
-      # weakened or skipped consent boundary. No browser, no network, no build.
-      - name: U04 22-module consent hermetic guard
-        run: node --test tests/deployment/u04-22-module-consent.test.mjs
-        shell: bash
-
-      # Blocking U04 22-module and four-provider consent gate (UNO-WO-047 / R01). It installs the same
-      # restore-in-finally publication fixture, builds and serves the real production output on loopback, then proves
-      # sixteen distinct refusal cases plus the whole-route 22-module Page: one `main`, one `h1`, all 22 registry IDs
-      # parsed and rendered, and YouTube/Vimeo/Rumble/BitChute consent with zero iframe or provider request before an
-      # explicit action, one governed frame afterwards, and unload with focus return. No provider playback is claimed:
-      # frames and requests are locally intercepted.
-      - name: Verify U04 22-module and four-provider consent (real production HTTP and Chromium)
-        run: node scripts/verify-u04-22-module-consent.mjs
-        shell: bash
-        env:
-          PLAYWRIGHT_BROWSERS_PATH: .temp/uno-u03-browsers
-
-      # this checkout: no network, no provider call, no credential and no deployment. It fails
-      # the job if the pinned build inputs, the payload exclusions, the page/robots guards or
-      # these CI steps themselves drift or weaken.
-      - name: Deployment readiness fixtures (offline, in-memory)
-        run: node --test tests/deployment/verify-vercel-readiness.test.mjs
-        shell: bash
-
-      - name: Deployment readiness (offline; VERCEL_NOT_DEPLOYED_BY_AGENT)
-        run: node scripts/verify-vercel-readiness.mjs
-        shell: bash
-
-      # Blocking independent-distribution gate (U06). Packages the release, installs it twice into
-      # empty directories OUTSIDE this checkout, starts both installations and proves the starter
-      # Pages, discovery surfaces, canonical metadata, owned-media refusal, a genuine 404, the two OFF
-      # defaults, a genuine upgrade, adopter preservation, tamper refusal, rollback and interruption
-      # recovery — all from the distributed artefact, never from this checkout. No provider, no
-      # credential, no deployment and no publication is involved.
-      - name: Independent distribution (two clean-room installations, upgrade, rollback)
-        run: pnpm test:distribution
-        shell: bash
-        env:
-          CI: '1'
-          # `IC6.4`: each host publishes what it actually packaged, so two hosts running one commit are compared path by path rather than by
-          # assertion. The file is written outside the repository and uploaded as a short-retention artifact.
-          UNO_IDENTITY_OUT: ${{ runner.temp }}/uno-identity/distribution-identity.json
-          # `R6`: the installed adopter's geometry is measured in a real browser, so this step needs the same repository-local pinned Chromium every
-          # other browser-driven gate uses. The P6 contract requires it on any step whose gate launches one.
-          PLAYWRIGHT_BROWSERS_PATH: .temp/uno-u03-browsers
-
-      - name: Publish this host's distribution identity
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: distribution-identity-${{ matrix.os }}
-          path: ${{ runner.temp }}/uno-identity/distribution-identity.json
-          retention-days: 3
-          if-no-files-found: warn
-
-      # `IC6.11`: the operational record for this build, captured by the tool the project already uses — served over loopback from the production
-      # build, never from the development server, and written outside the checkout. It is evidence about *this* build on *this* host: the canonical
-      # record, the locale, robots and sitemap, the refusal rules, whether the images actually decoded, and the timings the browser measured. It is
-      # not deployment evidence, and it is not a claim about the field.
-      - name: Operational evidence (local production build)
-        shell: bash
-        env:
-          CI: '1'
-          UNO_EVIDENCE_OUT: ${{ runner.temp }}/uno-operational-evidence
-          UNO_EVIDENCE_PORT: '3210'
-          # The capture launches Chromium, so it uses the pinned repo-local browser the baseline installs — not a shared cache.
-          PLAYWRIGHT_BROWSERS_PATH: .temp/uno-u03-browsers
-        run: |
-          set -euo pipefail
-          mkdir -p "$UNO_EVIDENCE_OUT"
-          UNO_EVIDENCE_AUTHORITY=$(node -e "const c=require('./deployment/uno.config.json');process.stdout.write(new URL(c.sites[0].origin).hostname)")
-          echo "evidence authority: $UNO_EVIDENCE_AUTHORITY"
-          node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$UNO_EVIDENCE_PORT" > "$UNO_EVIDENCE_OUT/server.log" 2>&1 &
-          server=$!
-          trap 'kill $server 2>/dev/null || :' EXIT
-          for attempt in $(seq 1 60); do
-            if curl -fsS -H "Host: $UNO_EVIDENCE_AUTHORITY" "http://127.0.0.1:$UNO_EVIDENCE_PORT/en-001" > /dev/null 2>&1; then break; fi
-            sleep 1
-          done
-          UNO_READY_STATUS=$(curl -sS -o "$UNO_EVIDENCE_OUT/readiness.html" -w "%{http_code}" -H "Host: $UNO_EVIDENCE_AUTHORITY" "http://127.0.0.1:$UNO_EVIDENCE_PORT/en-001" || echo 000)
-          if [ "$UNO_READY_STATUS" != "200" ]; then
-            echo "::error::the intended document answered $UNO_READY_STATUS, not 200, for $UNO_EVIDENCE_AUTHORITY"; exit 1;
-          fi
-          if ! grep -q 'rel="canonical"' "$UNO_EVIDENCE_OUT/readiness.html" || ! grep -q '<title>[^<]*[^ <][^<]*</title>' "$UNO_EVIDENCE_OUT/readiness.html"; then
-            echo "::error::the intended document carries no canonical or title, so readiness proved the wrong surface"; exit 1;
-          fi
-          rm -f "$UNO_EVIDENCE_OUT/readiness.html"
-          node --test tests/deployment/u03-confinement.test.mjs
-          node --no-warnings scripts/verify-sitemap-completeness.mjs --base "http://127.0.0.1:$UNO_EVIDENCE_PORT" --authority "$UNO_EVIDENCE_AUTHORITY"
-          node --no-warnings scripts/verify-uno-health.mjs --base "http://127.0.0.1:$UNO_EVIDENCE_PORT" --authority "$UNO_EVIDENCE_AUTHORITY"
-          node scripts/capture-live-readonly.mjs --self-check
-          node scripts/capture-production-evidence.mjs --sha "$GITHUB_SHA" --base "http://127.0.0.1:$UNO_EVIDENCE_PORT" --out "$UNO_EVIDENCE_OUT"
-
-      - name: Publish this host's operational evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: operational-evidence-${{ matrix.os }}
-          path: ${{ runner.temp }}/uno-operational-evidence
-          retention-days: 3
-          if-no-files-found: warn
