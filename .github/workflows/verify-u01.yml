@@ -8,12 +8,12 @@ name: Verify U01 baseline
 on:
   push:
     branches: [main, work/uno-assurance]
-    # `MCA-IA`: a documentation-only push must not spend a thirty-minute two-host technical suite. The paths below are the pure-prose
-    # surface — the assignment, the plans, the procedure, the report and the two entry points — plus the authored content surface
-    # listed after them. Everything else still runs, and
-    # `docs/**` is deliberately NOT ignored: the family-consent gate reads the two provenance ledgers, the operator-docs test reads
-    # the delivery runbook, and the packager ships all of it, so a change there is a change to a verified input. Mixed pushes (docs
-    # plus anything else) are not ignored either, since `paths-ignore` only skips a commit that touches nothing else. Workflow files
+    # `MCA-IA`: a documentation-only push must not spend a thirty-minute two-host technical suite. The paths below are the
+    # pure-prose surface — the assignment, the plans, the procedure, the report and the two entry points — plus the authored
+    # content surface listed after them. Everything else still runs, and
+    # `docs/**` is deliberately NOT ignored: the family-consent gate reads the two provenance ledgers, the operator-docs test
+    # reads the delivery runbook, and the packager ships all of it, so a change there is a change to a verified input.
+    # Mixed pushes are not ignored either, since `paths-ignore` only skips a commit that touches nothing else. Workflow files
     # are never ignored.
     paths-ignore:
       - '.documents/architecture.md'
@@ -22,19 +22,40 @@ on:
       - '.documents/plan/**'
       - 'AGENTS.md'
       - 'README.md'
-      # Authored-content surface: Pages, owned media, dictionaries and Site/action declarations. Editing a Page, a picture or a
-      # sentence is Owner authoring, not a platform change, so it does not start the developer regression. A commit that also
-      # touches platform or tooling files is not ignored, because `paths-ignore` only skips a commit that touches nothing else.
+      # Authored-content surface: Pages, owned media, dictionaries and the Site/action/identity declarations an operator edits
+      # when binding a website. Changing a Page, a picture, a sentence or a Site binding is Owner authoring, not a platform
+      # change, so it starts no developer regression. A commit that also touches platform or tooling files is not ignored.
       - 'deployment/efs/**'
       - 'deployment/content/**'
       - 'deployment/i18n/**'
       - 'deployment/site.config.json'
       - 'deployment/actions.config.json'
+      - 'deployment/uno.config.json'
       - 'public/**'
+  # A pull request that changes only documentation or authored content likewise starts no developer regression, while a
+  # mixed or platform pull request still does. Actions strips YAML anchors, so the list is repeated rather than aliased.
   pull_request:
-  # A run may also be requested by hand. A push that touches only the ignored prose or authored content above creates no run of its own, yet the repository still cancels a
-  # superseded job on this branch — so re-arming the suite must not require inventing a commit, and must not be blocked while a local distribution run
-  # holds the working tree.
+    paths-ignore:
+      - '.documents/architecture.md'
+      - '.documents/mca-sop.md'
+      - '.documents/execution-report.md'
+      - '.documents/plan/**'
+      - 'AGENTS.md'
+      - 'README.md'
+      # Authored-content surface: Pages, owned media, dictionaries and the Site/action/identity declarations an operator edits
+      # when binding a website. Changing a Page, a picture, a sentence or a Site binding is Owner authoring, not a platform
+      # change, so it starts no developer regression. A commit that also touches platform or tooling files is not ignored.
+      - 'deployment/efs/**'
+      - 'deployment/content/**'
+      - 'deployment/i18n/**'
+      - 'deployment/site.config.json'
+      - 'deployment/actions.config.json'
+      - 'deployment/uno.config.json'
+      - 'public/**'
+  # A run may also be requested by hand. A push or pull request that touches only the ignored surface creates no run of its
+  # own, yet the repository still cancels a superseded job on this branch — so re-arming the suite must not require inventing
+  # a commit, and must not be blocked while a local distribution run holds the working tree.
+
   workflow_dispatch:
 
 permissions:
@@ -229,7 +250,6 @@ jobs:
         run: pnpm test:docs
         shell: bash
 
-        shell: bash
 
       # The wiring guard names every clause the contact capability depends on, across the files that own them.
       - name: Contact wiring guard (every off-by-default clause, in the file that owns it)
