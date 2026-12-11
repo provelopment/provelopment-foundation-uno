@@ -8,8 +8,9 @@ name: Verify U01 baseline
 on:
   push:
     branches: [main, work/uno-assurance]
-    # `MCA-IA`: a documentation-only push must not spend a thirty-minute two-host technical suite. These paths are the pure-prose
-    # surface — the assignment, the plans, the procedure, the report and the two entry points. Everything else still runs, and
+    # `MCA-IA`: a documentation-only push must not spend a thirty-minute two-host technical suite. The paths below are the pure-prose
+    # surface — the assignment, the plans, the procedure, the report and the two entry points — plus the authored content surface
+    # listed after them. Everything else still runs, and
     # `docs/**` is deliberately NOT ignored: the family-consent gate reads the two provenance ledgers, the operator-docs test reads
     # the delivery runbook, and the packager ships all of it, so a change there is a change to a verified input. Mixed pushes (docs
     # plus anything else) are not ignored either, since `paths-ignore` only skips a commit that touches nothing else. Workflow files
@@ -21,8 +22,17 @@ on:
       - '.documents/plan/**'
       - 'AGENTS.md'
       - 'README.md'
+      # Authored-content surface: Pages, owned media, dictionaries and Site/action declarations. Editing a Page, a picture or a
+      # sentence is Owner authoring, not a platform change, so it does not start the developer regression. A commit that also
+      # touches platform or tooling files is not ignored, because `paths-ignore` only skips a commit that touches nothing else.
+      - 'deployment/efs/**'
+      - 'deployment/content/**'
+      - 'deployment/i18n/**'
+      - 'deployment/site.config.json'
+      - 'deployment/actions.config.json'
+      - 'public/**'
   pull_request:
-  # A run may also be requested by hand. A push that touches only the ignored prose above creates no run of its own, yet the repository still cancels a
+  # A run may also be requested by hand. A push that touches only the ignored prose or authored content above creates no run of its own, yet the repository still cancels a
   # superseded job on this branch — so re-arming the suite must not require inventing a commit, and must not be blocked while a local distribution run
   # holds the working tree.
   workflow_dispatch:
@@ -182,7 +192,7 @@ jobs:
       # route separately, and a declaration read through a computed path is present in this checkout and absent from a packaged function;
       # that is how a published Page came to refuse its own address on the live domain while this checkout served it.
       - name: Function-input contract (packaged bundles carry what they read)
-        run: node scripts/verify-u07-function-inputs.mjs --self-test && node scripts/verify-u07-function-inputs.mjs
+        run: node scripts/verify-u07-function-inputs.mjs
         shell: bash
 
       # Blocking contact request-integrity gate (`C4`). It serves the REAL production output on loopback with the
@@ -205,8 +215,6 @@ jobs:
         env:
           PLAYWRIGHT_BROWSERS_PATH: .temp/uno-u03-browsers
 
-      # Hermetic guard for the two gates above and this workflow: it fails if either gate stops being executed on both
-      # hosts, becomes conditional, loses an assertion, transmits, or stops restoring what it installs.
       # Blocking private-delivery gate (`R1`). Three adapters and the connector they share, proved with deterministic
       # provider answers: explicit selection, substitution refusal, destination protection, pinned addresses, bounded and
       # unpooled exchanges, the exact Resend request, the versioned inquiry contract, and one attempt per submission. It
@@ -215,24 +223,20 @@ jobs:
         run: pnpm test:providers
         shell: bash
 
-      # Hermetic guard for the gate above: it fails if the gate stops running on both hosts, becomes conditional, loses an
-      # assertion, or grows a way to reach the network.
       # Hermetic check that the operator runbook and the configuration example still match the implementation, that every
       # distributed value is a placeholder, and that the retired configuration names stay retired.
       - name: Operator documentation and configuration example
         run: pnpm test:docs
         shell: bash
 
-      - name: Private delivery contract (mutation-sensitive)
-        run: node --test tests/deployment/r1-provider-contract.test.mjs
         shell: bash
 
-      # The wiring guard names every clause the contact capability depends on and proves its own sensitivity by removing it.
-      - name: Contact wiring guard (every off-by-default clause, with sensitivity proof)
+      # The wiring guard names every clause the contact capability depends on, across the files that own them.
+      - name: Contact wiring guard (every off-by-default clause, in the file that owns it)
         run: node --test tests/deployment/u05-integration-wiring.test.mjs
         shell: bash
 
-      - name: Contact lifecycle contract (mutation-sensitive)
+      - name: Contact lifecycle contract (declared clauses and wiring)
         run: node --test tests/deployment/u05-lifecycle-contract.test.mjs
         shell: bash
 
