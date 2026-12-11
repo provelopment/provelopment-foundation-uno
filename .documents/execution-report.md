@@ -1,63 +1,38 @@
-# Execution report — eligibility, confinement, health and live mode implemented and verified locally; hosted Baseline still in flight
+# Execution report — capture safety and verification gaps closed; local candidate verified at `e74ae9f`
 
-**Technical revision `16744bdaf011aa62f59755a1d20391cf9dbfeb75`** on `work/uno-assurance` (parent `0ff12e0`), one push for the whole set. Canonical docs fetched at `0476b19`; `.documents/` differs from the canonical branch only in this report.
+**Technical revision `e74ae9f`** on `work/uno-assurance` (parent `16744bd`), one push for the whole set. Canonical docs synchronized at `7d8d570`; `.documents/` differs from the canonical branch only in this report.
 
-## 1. Sitemap oracle — authored eligibility, not existence
+## 1. Capture safety — the four gaps the WIP named
 
-`scripts/verify-sitemap-completeness.mjs`, still derived only from `deployment/uno.config.json` and `deployment/efs/manifest.json`:
+- **Arrivals are actual, not vacuous.** The support module records every main-frame navigation as it happens, so `arrived` is produced by the run rather than by a caller remembering to call `observe`. The capture now **fails** if it observed no arrival at all, and fails if any arrival was outside the declared origin.
+- **Strict local mode, before any network.** A non-loopback `--base` is refused outright, and an explicit `--authority` is accepted only when the committed declaration qualifies that hostname — the harness cannot be aimed at an authority the product does not publish.
+- **Bounded native responses.** The bound is enforced while the body arrives (`4 MiB`), so an unbounded document is a failed observation rather than a large one.
+- **Redirects are confined at the resolver, not the route.** The socket proof showed the route callback is never given a followed redirect's URL: with the route alone, a redirect **did** open the foreign socket. The capture now maps every non-declared name to a closed port, so a followed redirect cannot connect even though it cannot be recorded. The proof is a pair of real servers and the foreign server's own request log: **nothing reached it**.
 
-- **Actual source eligibility**: the *selected* source's own `visibility` decides. `unlisted` is published and deliberately absent; only `public` is listed. A file on disk publishes nothing.
-- **Precedence with a bounded fallback**: `json` then `markdown`; Markdown stands in **only when the preferred source is absent**.
-- **Malformed preferred source refused**: an existing but unreadable JSON source yields no address and is recorded as `malformed-json`, never demoted to its Markdown sibling.
-- **Exact Home normalisation**: Home is the prefix root exactly when the route *is* Home; `home` elsewhere is an ordinary segment and is never stripped.
-- **Qualified binding validation**: duplicate bindings, non-absolute or non-http(s) origins, unclean `pathPrefix` values, unclean route segments, and configuration entries the manifest does not declare are all fatal rather than silently skipped.
-- **Neutral starter as its own declaration**: its own fixture sources (two locales, a Markdown-only Page, an `unlisted` Page, a malformed preferred source) with an exact expected URL list — `en-001`, `en-001/about`, `de-001/about`, `en-001/components` — plus mutation cases: omitted eligible regional, extra address, duplicate source.
-- **Transport discipline**: loopback-only transport, clean-path guard and a bounded response before any comparison.
+Verified at `e74ae9f`: **confinement 8/8** (same-origin clean; foreign, other port, other scheme, sibling host all refused and recorded; a redirect never arrives *and* never connects; a service worker never controls a page), and the confined capture **66/66** observations pass. `node --test tests/deployment/u03-confinement.test.mjs` now runs in the blocking evidence job, before the gates.
 
-```
-PASS the neutral starter yields exactly its authored addresses
-PASS an unlisted Page is authored out of the listing
-PASS Markdown stands in only because the preferred source is absent
-PASS a malformed preferred source is refused rather than demoted
-PASS mutation: an omitted eligible regional address is reported missing
-PASS mutation: an extra address is reported extra
-PASS mutation: a duplicate source cannot list an address twice
-PASS the committed declaration authors no refused source
-PASS every listed address serves its own canonical and is indexable
+## 2. Live read-only mode — complete destination refusal
 
-sitemap completeness: expected 149, served 149, missing 0, extra 0, unproven 0
-```
+The private-range test was illustrative; it is now complete: loopback, `10/8`, `172.16/12`, `192.168/16`, `169.254/16`, carrier-grade `100.64/10`, IPv6 loopback, unique-local and link-local. The name is also **resolved** and refused if any address is private, so a public name pointed inward is still refused. Still `GET`-only, no body, no credentials, no `Host` override, redirects recorded and never followed. **14/14** boundaries hold with no request made. No public origin was contacted; that remains an MCA post-publication activity.
 
-## 2. Browser confinement — enforcement, with negative proofs
+## 3. Health regression — exact identity and a genuine refusal
 
-`scripts/support/confined-browser.mjs` is now the single construction path: `serviceWorkers: "block"`, a route handler that aborts **and records** any request whose origin is not exactly the declared one, and an arrived-origin record taken after navigation. The construction is spelled `browser["newContext"]` so a mechanical conversion of call sites can never rewrite it into a call to itself — the defect that made the withdrawn draft recurse.
+The canonical must equal `${origin}/en-001` exactly, not merely carry the right prefix. The reason must be a member of the **closed vocabulary** (`serving:redirect`, `serving:publication-refused`, `serving:input-invalid`) rather than anything that merely looks like a code. And a **second declared authority** — valid, but whose own first Page is not the probe address — is proven to refuse with a code from that vocabulary and to disclose no canonical. Unknown, hostile, port-bearing, scheme-bearing and blank authorities remain refused. **All cases hold.**
 
-All eight capture contexts are built through it, and the run asserts confinement **before** the record is written. `tests/deployment/u03-confinement.test.mjs`: **7/7** proofs — same-origin permitted with nothing recorded; foreign authority, declared authority on another port, declared authority over another scheme, and a sibling host all refused and recorded by origin; a redirect out of the origin never arrives; a service worker never comes to control a page. The scheme/port/foreign cases use a top-level navigation, so the refusal is the confinement's and not the browser's mixed-content policy.
+## 4. Sitemap oracle — one fixture corrected, one proof added
 
-Confined capture at `16744bd`: **66/66 observations pass**, 18 surfaces, 23 screenshots — the first capture in this cycle with confinement actually enforced.
+The Markdown case now declares a preferred JSON source that **does not exist** and falls back for that reason alone, which is the contract rather than a Markdown-only convenience. Duplicate sensitivity is proved on a served body (`mutation: a served duplicate is reported`) in addition to the served document's own zero. Live expectation unchanged and exact: `expected 149, served 149, missing 0, extra 0, unproven 0`, with every listed address serving its own canonical and staying indexable.
 
-## 3. Health regression coverage
+## 5. Preserved, and honest about the rest
 
-`scripts/verify-uno-health.mjs`, against a running build: the declared authority answers `200`/`serving` with the authored probe address, its own canonical origin, `no-store`, `noindex` and JSON; no filesystem path and no environment value is disclosed; unknown, hostile, port-bearing, scheme-bearing and blank authorities are all refused `503` with a closed kebab-cased reason code and no fallback canonical. **All cases hold** for the declared authority.
+- **Baseline `48723478174` at `16744bd` — completed, success**, on both hosts. That is the terminal verdict for the previous revision, and the parent of this candidate.
+- **This candidate's own runs are in flight**: Baseline `48737277543` and Bootstrap `48737277341` at `e74ae9f`, both `in_progress` at handback. **No verdict and no payload digest is claimed for `e74ae9f`**; the fresh distribution identity and both-host qualification at this exact SHA remain outstanding.
+- Earlier **Baseline `48713407072`** at `2ae36ea` completed on both hosts with 64/64, distribution `1466/0/0` and payload `0950c5b9…7c3f` — historical proof at `2ae36ea`, not this candidate's payload.
 
-## 4. Separate HTTPS live read-only mode
+## 6. Residuals
 
-`scripts/capture-live-readonly.mjs` is a distinct mode: `https:` only, loopback and private addresses refused, credentials refused, origin-only targets, `GET` only (no method argument exists, no body, no cookie, no `Host` override), redirects recorded rather than followed, bodies bounded. `--self-check` proves the boundaries without a request: **9/9**. It has **not** been pointed at a public origin, so no live traffic has been generated.
+1. Both-host Baseline/Bootstrap verdicts and the fresh distribution digest at `e74ae9f`.
+2. Public-origin observation for the live read-only mode — assigned to the MCA after publication.
+3. Prior performance and bounded plain-`200`/`HEAD` length dispositions unchanged.
 
-## 5. Blocking integration
-
-`test:sitemap`, `test:health`, `test:confinement` and `test:live:selfcheck` are npm scripts, and the evidence job runs the sitemap gate, the health gate and the live-mode self-check **before** capture, so a candidate cannot record a green capture over documents the declaration does not authorise. Readiness now asserts an exact `200` plus a canonical and a title, so it can no longer prove the wrong surface.
-
-## 6. Hosted state — one verdict, one still running
-
-- **`Uno Bootstrap Verify` `48723478181` — success**, 23s, at `16744bd`.
-- **`Verify U01 baseline` `48723478174` — still in progress** on `windows-2025` and `ubuntu-24.04` at handback. **No verdict is claimed**, and no distribution digest is claimed: the local packaging run had not completed either, so the fresh payload identity and both-host final qualification remain outstanding at this revision.
-
-## 7. Residuals
-
-1. Both-host Baseline verdict and the fresh distribution digest at `16744bd` — only a completed run can supply them.
-2. The live read-only mode has proof of its boundaries but no published-origin observation; running it needs an authorised public origin.
-3. Prior performance and bounded plain-`200`/`HEAD` length dispositions are unchanged.
-
-No accessibility loosening, no timeout change, no `main` publication, no release, no provider activation, no external traffic.
-
+No authored or donor change, no accessibility loosening, no timeout change, no `main` publication, no release, no provider activation, no external traffic.
