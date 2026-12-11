@@ -5,8 +5,16 @@ business information — and which parts of a reference "starter shell" were **a
 **reconciled** with this product's contracts, or **refused** outright.
 
 The contract lives in `src/core/efs/uno-presentation-shell.ts`; the composition is
-`src/components/uno-site-shell.tsx`; the planner is `src/application/plan-uno-site-navigation.ts`;
-the facts are `src/config/uno-shell-facts.ts` and `src/config/uno-public-locations.ts`.
+`src/components/uno-site-shell.tsx`; the planner is `src/application/plan-uno-site-navigation.ts`; the
+facts are `src/config/uno-shell-facts.ts` and `src/config/uno-public-locations.ts`. The website
+switcher (`R1`) is `src/application/plan-uno-site-switch.ts`, proved per request by
+`planUnoServingSiteSwitch` in `src/config/uno-serving.ts`.
+
+The header is two regions and never three: the **identity** (mark, authored name, authored return
+path) and the **controls** (primary action, website switcher, composition, colour scheme, language).
+Navigation is never one of them — the `bar` is its own landmark at the foot of the window and the
+`sidebar` is a landmark beside the content — so neither composition can rewrap the identity or move
+the Page heading.
 
 ## What one Site may declare
 
@@ -34,7 +42,7 @@ section wins** and the disagreement is named.
 
 | The earlier text said | What is implemented, and why |
 |---|---|
-| The band is 56rem; below it a sidebar's landmark "sits above the content". | The band is **48rem**. Below it the rail is a **compact fixed strip beside the Page** whose labelled panel opens **over** the Page, so the reading column is never narrowed by navigation it did not ask for. Above it the rail is an in-flow, sticky column that collapses to the same strip. `bar` gains a persistent bottom bar below the band and a sticky header row above it. |
+| The band is 56rem; below it a sidebar's landmark "sits above the content". | The band is **48rem**. Below it the rail is a **compact fixed strip beside the Page** whose labelled panel opens **over** the Page, so the reading column is never narrowed by navigation it did not ask for. Above it the rail is an in-flow, sticky column that collapses to the same strip. `bar` is a single **persistent menu bar at every width** — the same landmark, placed at the foot of the window in both bands — and the header carries no navigation at all, so no composition can rewrap the identity or move the Page heading. |
 | Three preference addresses. | **Five**: the three below, plus `POST /uno-rail/<compact\|expanded>/<path>` and `POST /uno-nav/<bar\|sidebar>/<path>`. Each is `POST`-only (`GET` → `405`, `Allow: POST`), deliberate-intent gated, answered `303` with a **relative** `Location` and `no-store`. |
 | The layout "states the two attribute preferences on `<html>`". | The scheme and the width are still attributes on `<html>`. The **composition and the rail state are not attributes**: they change *what is rendered*, so they are resolved by the shell (`src/app/(site)/[...segments]/site-shell.tsx`) as it composes the document. The Page still reads no cookie — `tests/architecture/u01-boundaries.test.mjs` holds unchanged. |
 | Nothing about enablement. | Both new addresses are **gated on the Site's own declaration**: a composition is recorded only where the Site enabled the chooser (`unoCompositionChoiceOffered`), and a rail state only where a rail can appear at all (`unoRailChoiceOffered`). A Site that offered neither is refused, so no dormant preference is left to apply later on a visitor's behalf. |
@@ -159,7 +167,8 @@ hides the panel. Locations are unaffected either way: their grant lives in the p
 
 | Reference expectation | Disposition | Reason |
 |---|---|---|
-| Sticky header with brand, links, language and theme controls | **Adopted** | The same landmarks, in the same order. |
+| Sticky header with brand, links, language and theme controls | **Reconciled** | The same brand, controls and (for a `bar` Site) destinations, in the same reading order — but the header holds the identity and the controls and the navigation is its own landmark, and nothing in it is sticky, because a header that pinned itself in one composition and not the other would answer the same question two ways. |
+| A selector that moves between the websites of one installation | **Adopted** (`R1`) | One accessible disclosure in the controls region, listing only Sites this build binds and publishes, with the current one marked. It is a separate landmark from the language control, and a single-Site installation renders none. |
 | A burger or collapsible drawer below a breakpoint | **Refused** | A second navigation architecture invented by a viewport. The authored mode survives; only its placement adapts. |
 | Sidebar as a vertical list inside the header | **Refused** | A sidebar must be a real navigation region beside the content, or the declaration means nothing. |
 | A "wide" mode that also widens the navigation | **Reconciled** | Width is a reading measure, not an architecture: `layout` and `mode` are separate declarations. |
