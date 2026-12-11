@@ -7,7 +7,8 @@
  *
  * USAGE. `node scripts/verify-uno-health.mjs [--base http://127.0.0.1:3210] [--authority <declared>]`
  */
-import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 
 const args = process.argv.slice(2);
@@ -116,6 +117,28 @@ if (SECOND !== null) {
   check("a second declared authority does not report serving", refusal.body?.status !== "serving", JSON.stringify(refusal.body?.status));
   check("it refuses with a closed reason code", REASONS.has(String(refusal.body?.reason)), String(refusal.body?.reason));
   check("it discloses no canonical when refusing", refusal.body?.canonical === undefined, String(refusal.body?.canonical));
+}
+
+// --- a genuine publication refusal at a valid *declared* authority, from a controlled fixture that is undone byte-for-byte -----------------
+// All nine Sites share one origin, so no second authority can refuse on publication grounds. The refusal is therefore produced by making the intended
+// document genuinely unpublished for the declaration's own authority, and the declaration is restored and re-hashed afterwards.
+const MANIFEST = new URL("../deployment/efs/manifest.json", import.meta.url);
+const manifestBytes = readFileSync(MANIFEST);
+const manifestHash = createHash("sha256").update(manifestBytes).digest("hex");
+try {
+  const declaration = JSON.parse(manifestBytes.toString("utf8"));
+  const home = declaration.entities[0].facets[0].sites[0].pages.find((page) => (page.route ?? []).length === 1 && page.route[0] === "home");
+  home.publication = "draft";
+  writeFileSync(MANIFEST, `${JSON.stringify(declaration, null, 2)}\n`);
+  const answer = await health(AUTHORITY);
+  check("a valid authority whose intended Page is unpublished refuses", answer.status === 503, `status ${answer.status}`);
+  check("the refusal names the publication decision", String(answer.body?.reason) === "serving:publication-refused", String(answer.body?.reason));
+  check("the refusal discloses no canonical", answer.body?.canonical === undefined, String(answer.body?.canonical));
+  check("the refusal discloses no filesystem path", !/([A-Za-z]:\\|\/Users\/|\/home\/)/u.test(answer.text), String(answer.text).slice(0, 60));
+} finally {
+  writeFileSync(MANIFEST, manifestBytes);
+  const restored = createHash("sha256").update(readFileSync(MANIFEST)).digest("hex");
+  check("the declaration is restored byte-for-byte", restored === manifestHash, `${restored} ≠ ${manifestHash}`);
 }
 
 console.log(`\nhealth regression: ${failures.length === 0 ? "all cases hold" : `${failures.length} failure(s)`} for authority ${AUTHORITY} at ${BASE}`);

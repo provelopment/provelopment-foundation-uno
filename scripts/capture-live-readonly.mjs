@@ -15,6 +15,7 @@
 import { lookup } from "node:dns/promises";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { request as httpRequest } from "node:http";
 import { request } from "node:https";
 
 const args = process.argv.slice(2);
@@ -35,7 +36,30 @@ const isPrivateAddress = (value) => {
   if (/^172\.(1[6-9]|2\d|3[01])\./u.test(address)) return true;
   if (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./u.test(address)) return true;
   if (/^f[cd][0-9a-f]{2}:/u.test(address) || /^fe[89ab][0-9a-f]:/u.test(address) || address.startsWith("fe80:")) return true;
+  if (/^ff[0-9a-f]{2}:/u.test(address)) return true; // multicast
+  if (/^2001:db8:/u.test(address)) return true; // documentation
+  if (/^::ffff:/u.test(address)) return isPrivateAddress(address.slice("::ffff:".length)); // IPv4-mapped
+  if (/^198\.(18|19)\./u.test(address) || /^192\.0\.2\./u.test(address) || /^198\.51\.100\./u.test(address) || /^203\.0\.113\./u.test(address)) return true;
+  if (/^24\d\./u.test(address) || address === "255.255.255.255") return true;
   return false;
+};
+
+/**
+ * A lookup that can only ever answer with the addresses already validated. The request is therefore bound to the destination that was checked: a name that
+ * changes between validation and dial cannot re-point the connection, because the answer does not come from the resolver at request time.
+ */
+const pinnedLookup = (addresses) => (hostname, options, callback) => {
+  const family = typeof options === "number" ? options : (options?.family ?? 0);
+  const chosen = addresses.filter((entry) => family === 0 || entry.family === family);
+  if (chosen.length === 0) {
+    callback(new Error(`no validated address for ${hostname}`), "", 0);
+    return;
+  }
+  if (typeof options === "object" && options !== null && options.all === true) {
+    callback(null, chosen);
+    return;
+  }
+  callback(null, chosen[0].address, chosen[0].family);
 };
 
 /** The live target, or a refusal naming why it is not one. */
@@ -61,7 +85,7 @@ const validatePath = (value) => {
 };
 
 /** One bounded, redirect-preserving, read-only GET. A body beyond the bound is a refusal, not a truncated success. */
-const read = (origin, path) =>
+const read = (origin, path, addresses) =>
   new Promise((settle) => {
     const req = request(
       {
@@ -71,6 +95,9 @@ const read = (origin, path) =>
         port: origin.port === "" ? 443 : Number(origin.port),
         path,
         method: "GET",
+        // Pinned destination: only the addresses already validated can be dialled, and each request gets a fresh socket.
+        lookup: pinnedLookup(addresses),
+        agent: false,
         headers: { accept: "text/html,application/xml,text/plain;q=0.9", "user-agent": "foundation-uno-live-readonly" },
         timeout: 20_000,
       },
@@ -122,6 +149,9 @@ if (args.includes("--self-check")) {
     ["a unique-local IPv6 target is refused", validateTarget("https://[fd00::1]").refusal !== undefined],
     ["a carrier-grade NAT target is refused", validateTarget("https://100.64.0.9").refusal !== undefined],
     ["a public name resolving privately is refused", isPrivateAddress("172.16.0.9") && isPrivateAddress("fe80::1") && !isPrivateAddress("93.184.216.34")],
+    ["an IPv4-mapped private address is refused", isPrivateAddress("::ffff:127.0.0.1") && isPrivateAddress("::ffff:10.0.0.1")],
+    ["a multicast or documentation address is refused", isPrivateAddress("ff02::1") && isPrivateAddress("2001:db8::1") && isPrivateAddress("192.0.2.10")],
+    ["a benchmark or reserved address is refused", isPrivateAddress("198.18.0.1") && isPrivateAddress("240.0.0.1")],
     ["a target carrying credentials is refused", validateTarget("https://user:pass@published.example").refusal !== undefined],
     ["a target carrying a path is refused", validateTarget("https://published.example/admin").refusal !== undefined],
     ["an https origin is accepted", validateTarget("https://published.example").url?.origin === "https://published.example"],
@@ -130,6 +160,38 @@ if (args.includes("--self-check")) {
     ["a relative path is refused", validatePath("en-001").refusal !== undefined],
     ["a declared path is accepted", validatePath("/en-001").path === "/en-001"],
   ];
+  // Destination binding, proved locally and without any public traffic: a local server stands in for the destination, and the request is dialled with the
+  // pinned lookup. The hostname must survive (TLS verification depends on it), the socket must follow the validated address, and an empty validation set must
+  // connect nowhere at all.
+  const { createServer } = await import("node:http");
+  const seen = [];
+  const server = createServer((request, response) => {
+    seen.push(request.headers.host ?? "");
+    response.end("ok");
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const localPort = Number(server.address().port);
+  const dial = (addresses) =>
+    new Promise((settle) => {
+      const req = httpRequest({ host: "live.test", port: localPort, path: "/", method: "GET", agent: false, lookup: pinnedLookup(addresses), timeout: 5_000 }, (res) => {
+        res.resume();
+        res.on("end", () => settle("reached"));
+      });
+      req.on("timeout", () => req.destroy(new Error("timeout")));
+      req.on("error", () => settle("refused"));
+      req.end();
+    });
+  try {
+    const bound = await dial([{ address: "127.0.0.1", family: 4 }]);
+    cases.push(["the connection follows the validated address and keeps the hostname", bound === "reached" && (seen[0] ?? "").startsWith("live.test")]);
+    const before = seen.length;
+    const unbound = await dial([]);
+    cases.push(["an empty validation set opens no connection", unbound === "refused" && seen.length === before]);
+  } finally {
+    server.closeAllConnections?.();
+    await new Promise((resolve) => server.close(resolve));
+  }
+
   let failed = 0;
   for (const [label, ok] of cases) {
     if (!ok) failed += 1;
@@ -173,7 +235,7 @@ if (resolved.length === 0 || resolved.some((entry) => isPrivateAddress(entry.add
 }
 
 const observations = [];
-for (const path of paths) observations.push(await read(origin, path));
+for (const path of paths) observations.push(await read(origin, path, resolved));
 
 const reachable = observations.filter((entry) => entry.status === 200);
 const record = {
