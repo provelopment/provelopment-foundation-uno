@@ -56,7 +56,6 @@ import {
 import { planUnoSiteNavigation, type UnoSiteNavigationOutcome } from "../application/plan-uno-site-navigation";
 import {
   planUnoSiteSwitch,
-  UNO_SITE_SWITCH_LIMITS,
   type UnoSiteSwitchAbsence,
   type UnoSiteSwitchCandidate,
   type UnoSiteSwitchPlan,
@@ -1982,8 +1981,16 @@ export type UnoServingSiteSwitchOutcome =
 const HOME_ROUTE_PATH = "";
 
 /**
+ * Where one sibling Site should be offered: the Page being read, when the caller has one, or its Home when the caller is a directory that has
+ * no Page of its own.
+ */
+type UnoSiteDestinationIntent =
+  | { readonly localeTag: string; readonly routePath: string }
+  | null;
+
+/**
  * Prove one declared Site's destination: the same Page in the same locale when that Site publishes it, else its Home in its own declared
- * default locale.
+ * default locale. A `null` intent asks for the Home only, which is what the project introduction needs.
  *
  * Both attempts are ordinary publications, proved by the same confined read and the same planner every other surface uses. A route that
  * resolves to no candidate, or to more than one representation, is not a single destination and is skipped rather than chosen between.
@@ -1993,10 +2000,9 @@ async function proveSiteDestination(input: {
   readonly binding: UnoSiteAddressBinding;
   readonly candidates: readonly UnoSiteRouteCandidate[];
   readonly host: string;
-  readonly localeTag: string;
-  readonly routePath: string;
+  readonly intent: UnoSiteDestinationIntent;
 }): Promise<string | null> {
-  const { authority, binding, candidates, host, localeTag, routePath } = input;
+  const { authority, binding, candidates, host, intent } = input;
   const stored = resolveUnoCommittedLocales({
     manifest: authority.manifest,
     selection: authority.selection,
@@ -2008,7 +2014,9 @@ async function proveSiteDestination(input: {
     (candidate) => candidate.facetId === binding.facetId && candidate.siteId === binding.siteId,
   );
   const attempts: readonly { readonly localeTag: string; readonly routePath: string }[] = [
-    ...(stored.localePolicy.supportedLocales.includes(localeTag) ? [{ localeTag, routePath }] : []),
+    ...(intent !== null && stored.localePolicy.supportedLocales.includes(intent.localeTag)
+      ? [{ localeTag: intent.localeTag, routePath: intent.routePath }]
+      : []),
     { localeTag: stored.localePolicy.defaultLocale, routePath: HOME_ROUTE_PATH },
   ];
 
@@ -2036,24 +2044,19 @@ async function proveSiteDestination(input: {
 }
 
 /**
- * Plan the Site switcher for one served Page.
+ * Prove every declared Site of this Installation, in the presentation file's own order.
  *
- * The declared Sites are read in the presentation file's own order, so the control is stable across Pages and releases. A Site that is
- * declared but not bound to this Installation's address authority contributes nothing, and neither does one whose destination cannot be
- * proven — the control simply offers what is really there.
+ * One collector, so the switcher and the project introduction cannot disagree about which websites exist or where they lead: the only thing
+ * that differs between them is the destination intent. A Site that is declared but not bound to this Installation's address authority
+ * contributes nothing, and neither does one whose destination cannot be proven — the caller offers what is really there.
  */
-export async function planUnoServingSiteSwitch(
-  request: UnoServingSiteSwitchRequest,
-): Promise<UnoServingSiteSwitchOutcome> {
-  const host = readHost(request.host);
-  if (host === null) return { status: "absent", reason: "site-switch:not-configured" };
-  if (typeof request.localeTag !== "string" || typeof request.routePath !== "string") {
-    return { status: "absent", reason: "site-switch:not-configured" };
-  }
-
+async function collectProvenSites(intent: UnoSiteDestinationIntent): Promise<
+  | { readonly status: "planned"; readonly candidates: readonly UnoSiteSwitchCandidate[] }
+  | { readonly status: "absent"; readonly reason: UnoServingSiteSwitchAbsence }
+> {
   const authority = readAuthority();
   if (authority.mode === "refused") return { status: "absent", reason: "site-switch:authority-unavailable" };
-  // One Site is not a choice: the honest answer is no control at all.
+  // A declaration that names one Site has nothing to switch between; the introduction still reaches it by its own address.
   if (authority.mode === "legacy") return { status: "absent", reason: "site-switch:single-site" };
 
   const presentation = readPresentation(authority.root);
@@ -2064,7 +2067,6 @@ export async function planUnoServingSiteSwitch(
 
   const candidates: UnoSiteSwitchCandidate[] = [];
   for (const declared of presentation.config.sites) {
-    if (candidates.length >= UNO_SITE_SWITCH_LIMITS.options) break;
     const binding = authority.bindings.find(
       (candidate) => candidate.facetId === declared.site.facetId && candidate.siteId === declared.site.siteId,
     );
@@ -2079,8 +2081,7 @@ export async function planUnoServingSiteSwitch(
       binding,
       candidates: index.candidates,
       host: targetHost,
-      localeTag: request.localeTag,
-      routePath: request.routePath,
+      intent,
     });
     if (href === null) continue;
     candidates.push(
@@ -2091,9 +2092,49 @@ export async function planUnoServingSiteSwitch(
       }),
     );
   }
+  return { status: "planned", candidates: Object.freeze(candidates) };
+}
 
-  const planned = planUnoSiteSwitch({ current: request.site, candidates });
+/**
+ * Plan the Site switcher for one served Page: the same Page route in the same locale where a sibling publishes it, else that sibling's Home.
+ *
+ * The declared Sites are read in the presentation file's own order, so the control is stable across Pages and releases. One Site is not a
+ * choice, so it yields `single-site` and no control at all.
+ */
+export async function planUnoServingSiteSwitch(
+  request: UnoServingSiteSwitchRequest,
+): Promise<UnoServingSiteSwitchOutcome> {
+  const host = readHost(request.host);
+  if (host === null) return { status: "absent", reason: "site-switch:not-configured" };
+  if (typeof request.localeTag !== "string" || typeof request.routePath !== "string") {
+    return { status: "absent", reason: "site-switch:not-configured" };
+  }
+
+  const collected = await collectProvenSites({ localeTag: request.localeTag, routePath: request.routePath });
+  if (collected.status === "absent") return collected;
+
+  const planned = planUnoSiteSwitch({ current: request.site, candidates: collected.candidates });
   return planned.status === "planned" ? { status: "planned", plan: planned.plan } : { status: "absent", reason: planned.reason };
+}
+
+/** The directory the project introduction offers: one proven Home per declared Site, or nothing at all. */
+export type UnoServingSiteDirectoryOutcome =
+  | { readonly status: "planned"; readonly entries: readonly UnoSiteSwitchCandidate[] }
+  | { readonly status: "absent"; readonly reason: UnoServingSiteSwitchAbsence };
+
+/**
+ * Plan the directory of published websites, for the page that introduces the Installation rather than any one Site.
+ *
+ * There is no Page to mirror and no current Site to mark, so each entry is that Site's **Home in its own declared default locale** — the same
+ * proven destination the switcher falls back to. No request header is read: each candidate is addressed from the origin its own binding
+ * declares, which is why this can be composed without a request at all.
+ */
+export async function planUnoServingSiteDirectory(): Promise<UnoServingSiteDirectoryOutcome> {
+  const collected = await collectProvenSites(null);
+  if (collected.status === "absent") return collected;
+  return collected.candidates.length === 0
+    ? { status: "absent", reason: "site-switch:no-eligible-site" }
+    : { status: "planned", entries: collected.candidates };
 }
 
 /**

@@ -2,13 +2,18 @@
  * Foundation Uno — the Site-switch planner (`R1`, presentation completion).
  *
  * WHAT THIS IS. One pure use case that turns the Sites this Installation could truthfully offer a visitor into exactly what the shell may
- * render: an ordered list of `{facetId, siteId, label, href, current}` options, or nothing at all.
+ * render: an ordered list of `{site, label, href, current}` options, or nothing at all.
  *
  * THE BOUNDARY IS THE INSTALLATION. Every candidate arrives already proven: its Site is declared in this Installation's address authority,
  * it has a public destination this build actually publishes, and its `href` is that Site's own canonical URL. This planner therefore *selects
  * and orders* — it never resolves, never guesses a route and never invents a label. A Site the authority does not bind, a Site whose Home is
  * draft or unlisted, and a Site that failed to plan are all simply absent, which is a presentation outcome and never a refusal of the Page
  * being served.
+ *
+ * WHY THERE IS NO COUNT LIMIT. How many websites an installation may offer is decided by the declarations that already bound them — the
+ * address authority's bindings and the presentation's Sites, each validated inside its own source budget. Repeating a number here would make
+ * the control refuse a Site the installation legitimately publishes, so this planner bounds the *values* (an absolute HTTP(S) address, a
+ * displayable label) and lets the declarations bound the set.
  *
  * WHY "CURRENT" MATTERS. A Site selector that does not say which Site the visitor is reading is a list of destinations, not a control. So the
  * current Site must be one of the options for a control to exist at all: if this Site's own destination could not be proven, offering its
@@ -18,13 +23,6 @@
  * translate, and it carries no request authority: the caller supplies the already-resolved candidates.
  */
 import type { UnoPresentationSiteKey } from "../core/efs/uno-presentation";
-
-/** Declared bounds: a wider label or href is dropped rather than truncated, and the offered list is finite. */
-export const UNO_SITE_SWITCH_LIMITS = Object.freeze({
-  options: 64,
-  labelLength: 96,
-  hrefLength: 512,
-});
 
 /** Why a Site has no switcher. Each literal is an ordinary outcome, not a refusal of the Page. */
 export type UnoSiteSwitchAbsence =
@@ -60,18 +58,24 @@ export type UnoSiteSwitchOutcome =
   | { readonly status: "planned"; readonly plan: UnoSiteSwitchPlan }
   | { readonly status: "absent"; readonly reason: UnoSiteSwitchAbsence };
 
-/** One absolute HTTP(S) address, spelled by a validated authority, inside the declared bound. */
+/** One absolute HTTP(S) address: it parses, and it names no scheme but the two a visitor's browser may follow. */
 function isServableHref(value: string): boolean {
-  if (value.length === 0 || value.length > UNO_SITE_SWITCH_LIMITS.hrefLength) return false;
-  return /^https?:\/\/[^/?#\s]+(?:[/?#][^\s]*)?$/u.test(value);
+  try {
+    const address = new URL(value);
+    return (address.protocol === "https:" || address.protocol === "http:") && address.hostname.length > 0;
+  } catch {
+    return false;
+  }
 }
 
-/** One displayable label: a non-empty, trimmed, control-character-free string inside the declared bound. */
+/** One displayable label: a non-empty, trimmed string with no control character. Its length is the presentation contract's business. */
 function isDisplayLabel(value: string): boolean {
-  return value.length > 0
-    && value.length <= UNO_SITE_SWITCH_LIMITS.labelLength
-    && value.trim() === value
-    && !/[\u0000-\u001f\u007f]/u.test(value);
+  return (
+    typeof value === "string" &&
+    value.length > 0 &&
+    value.trim() === value &&
+    !/[\u0000-\u001f\u007f]/u.test(value)
+  );
 }
 
 /** Whether two keys name the same Site. */
@@ -93,7 +97,6 @@ export function planUnoSiteSwitch(input: {
   const options: UnoSiteSwitchOption[] = [];
   const seen = new Set<string>();
   for (const candidate of input.candidates) {
-    if (options.length >= UNO_SITE_SWITCH_LIMITS.options) break;
     if (!isDisplayLabel(candidate.label)) continue;
     if (!isServableHref(candidate.href)) continue;
     if (typeof candidate.site?.facetId !== "string" || typeof candidate.site.siteId !== "string") continue;

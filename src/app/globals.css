@@ -786,8 +786,13 @@ html:has(.uno-frame[data-nav="bar"]) {
     padding-block: 0.5rem;
   }
 
-  /* The strip is beside the Page: the whole document keeps its space, so no header, control or footer link hides underneath it. */
-  .uno-frame[data-nav="sidebar"] {
+  /* The strip is beside the Page and must not hide a header control or a footer link — but the clearance belongs to the REGIONS, not to the
+     frame. Padding the frame narrowed every child, so in this composition alone the header's own box (its background and its bottom rule) stopped
+     short of the inline start edge and the identity began somewhere else than in `bar`. An inset on the three regions keeps their boxes
+     identical in both compositions and moves only the content that has to clear the strip. */
+  .uno-frame[data-nav="sidebar"] > .uno-header,
+  .uno-frame[data-nav="sidebar"] > .uno-frame__body,
+  .uno-frame[data-nav="sidebar"] > .uno-footer {
     padding-inline-start: var(--uno-rail-compact);
   }
 
@@ -1388,6 +1393,14 @@ html[data-layout="wide"] main.uno-narrow {
   flex-wrap: wrap;
   gap: 0.75rem;
   margin-top: 2rem;
+}
+
+/* The same row as a list of destinations: the markers and the list's own inset are removed, so an introduction that names one entry per
+   published website reads exactly like the row of controls it sits beside. */
+.uno-actions--list {
+  margin-inline: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .uno-button {

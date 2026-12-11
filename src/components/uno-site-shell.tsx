@@ -426,19 +426,20 @@ export function UnoSiteFrame({
  * that has no sibling publishes no switcher at all — the planner answers `single-site` and the header renders nothing here.
  */
 export function UnoSiteSwitcher({
-  copy,
+  label,
   plan,
 }: {
-  readonly copy: UnoDictionary;
+  /** The dictionary's own word for this control. Absent when the locale predates the key, in which case the header renders no control. */
+  readonly label: string;
   readonly plan: UnoSiteSwitchPlan;
 }) {
   const current = plan.options.find((option) => option.current) ?? null;
   return (
-    <nav aria-label={copy["site.label"]} className="uno-sites">
+    <nav aria-label={label} className="uno-sites">
       <details className="uno-sites__disclosure">
         <summary className="uno-sites__summary">
           {/* The visible caption names the control; the current Site is its value, so the closed control states where the visitor is. */}
-          <span className="uno-sites__caption">{copy["site.label"]}</span>
+          <span className="uno-sites__caption">{label}</span>
           {current === null ? null : <span className="uno-sites__current">{current.label}</span>}
           <svg aria-hidden="true" className="uno-sites__glyph" fill="none" focusable="false" viewBox="0 0 24 24">
             <path d="M6 9.5 12 15.5 18 9.5" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} />
@@ -478,6 +479,9 @@ export function UnoSiteHeader({
   theme,
   themeHrefOf,
 }: UnoSiteHeaderProps) {
+  // The website switcher needs a word for itself. A locale that predates the optional key renders no control rather than an unnamed landmark,
+  // which is the same outcome as a Site that publishes no sibling.
+  const siteLabel = copy["site.label"];
   return (
     <header className="uno-header" data-nav={mode ?? "bar"} data-theme={theme ?? undefined}>
       <div className="uno-shell uno-header__row">
@@ -506,7 +510,9 @@ export function UnoSiteHeader({
               {action.label}
             </a>
           )}
-          {siteSwitch === null ? null : <UnoSiteSwitcher copy={copy} plan={siteSwitch} />}
+          {siteSwitch === null || siteLabel === undefined ? null : (
+            <UnoSiteSwitcher label={siteLabel} plan={siteSwitch} />
+          )}
           {modeChooser && modeHrefOf !== null ? (
             <CompositionControl copy={copy} mode={mode ?? "bar"} modeHrefOf={modeHrefOf} />
           ) : null}

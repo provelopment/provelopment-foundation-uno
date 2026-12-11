@@ -107,6 +107,37 @@ export const UNO_DICTIONARY_CATALOGUE = Object.freeze({
 /** Every key of the catalogue. */
 export type UnoDictionaryKey = keyof typeof UNO_DICTIONARY_CATALOGUE;
 
+/**
+ * The keys a dictionary **may** omit without being refused (`R1`).
+ *
+ * WHY ANY KEY IS OPTIONAL. A key that arrived after a dictionary was authored must not turn an otherwise complete translation into a refused
+ * Page: the product would stop serving a website whose only fault is that it predates one word. So a key may be declared **optional**, and the
+ * omission has a defined effect — the capability that would say that word is simply not rendered, exactly as if the Site had not offered it.
+ * Nothing is invented and no other language stands in: the dictionary stays the adopter's words, and the audit in `OPERATIONS.md` still names
+ * the missing key so it can be added deliberately.
+ *
+ * A key that is **not** listed here stays required, so the original guarantee is intact: one missing required key is still a refusal.
+ */
+export const UNO_DICTIONARY_OPTIONAL_KEYS = Object.freeze(["site.label"] as const);
+
+/** One key a dictionary may omit. */
+export type UnoDictionaryOptionalKey = (typeof UNO_DICTIONARY_OPTIONAL_KEYS)[number];
+
+/** One key a dictionary must supply. */
+export type UnoDictionaryRequiredKey = Exclude<UnoDictionaryKey, UnoDictionaryOptionalKey>;
+
+/** Whether a catalogue key may be omitted. */
+function isOptionalKey(key: UnoDictionaryKey): key is UnoDictionaryOptionalKey {
+  return (UNO_DICTIONARY_OPTIONAL_KEYS as readonly string[]).includes(key);
+}
+
+/** The required keys, in declaration order: what the upgrade audit asks an authored dictionary to supply. */
+export const UNO_DICTIONARY_REQUIRED_KEYS: readonly UnoDictionaryRequiredKey[] = Object.freeze(
+  (Object.keys(UNO_DICTIONARY_CATALOGUE) as UnoDictionaryKey[]).filter(
+    (key): key is UnoDictionaryRequiredKey => !isOptionalKey(key),
+  ),
+);
+
 /** The declared bounds. Each refuses rather than truncating. */
 export const UNO_DICTIONARY_LIMITS = Object.freeze({
   textLength: 300,
@@ -128,8 +159,12 @@ export interface UnoDictionaryIssue {
   readonly key?: string;
 }
 
-/** One complete dictionary. Every catalogue key is present, so a component can never meet a hole. */
-export type UnoDictionary = Readonly<Record<UnoDictionaryKey, string>>;
+/**
+ * One complete dictionary: every **required** catalogue key is present, so a component can never meet a hole where it needs a word, and an
+ * optional key is present only when the dictionary's author wrote it.
+ */
+export type UnoDictionary = Readonly<Record<UnoDictionaryRequiredKey, string>> &
+  Readonly<Partial<Record<UnoDictionaryOptionalKey, string>>>;
 
 /** A partial translation: only keys the catalogue already defines may appear. */
 export type UnoDictionaryOverride = Readonly<Partial<Record<UnoDictionaryKey, string>>>;
@@ -199,11 +234,16 @@ export function readUnoDictionary(value: unknown): UnoDictionaryResult {
     if (!isDictionaryKey(key)) return refuse({ reason: "i18n:unknown-key", key });
   }
   for (const key of CATALOGUE_KEYS) {
+    // An optional key may be absent; a required one may not. This is the whole of the migration compatibility: a dictionary authored before
+    // the key existed is complete without it, and the one capability that would have said that word stays silent instead of the Page vanishing.
+    if (isOptionalKey(key)) continue;
     if (!Object.prototype.hasOwnProperty.call(value, key)) return refuse({ reason: "i18n:missing-key", key });
   }
   // A plain object, not a null-prototype record: this value crosses the client boundary, and React can only serialise an ordinary object.
   const dictionary: Record<string, string> = {};
   for (const key of CATALOGUE_KEYS) {
+    // A key that is present is judged exactly as a required one: an optional key that is supplied badly is still a refusal, not a silent drop.
+    if (!Object.prototype.hasOwnProperty.call(value, key)) continue;
     const text = value[key];
     if (!isCopy(text)) return refuse({ reason: "i18n:invalid-text", key });
     if (!placeholdersMatch(key, text)) return refuse({ reason: "i18n:placeholder-mismatch", key });
@@ -278,7 +318,11 @@ export function formatUnoDictionaryText(
   key: UnoDictionaryKey,
   values: Readonly<Record<string, string | number>> = {},
 ): string {
-  return formatUnoDictionaryTemplate(dictionary[key], values);
+  // An optional key this dictionary omits has no text to format. The empty string is the honest answer — no fallback wording, no other
+  // language standing in — and a caller that reads an optional key already treats "no text" as "render nothing".
+  const template = dictionary[key];
+  if (template === undefined) return "";
+  return formatUnoDictionaryTemplate(template, values);
 }
 
 /**
@@ -297,8 +341,14 @@ export function formatUnoDictionaryText(
  */
 export const UNO_DICTIONARY_REFERENCE_LOCALE = "en-001";
 
-/** The complete set of product words, in the reference locale. Complete by construction: the catalogue and this object are checked together. */
-export const UNO_DICTIONARY_REFERENCE: UnoDictionary = Object.freeze({
+/**
+ * The complete set of product words, in the reference locale.
+ *
+ * Typed as **every** catalogue key rather than as a dictionary, because this object is complete by construction — the catalogue and this object
+ * are checked together — and because it is the baseline an incomplete authored dictionary is measured against. A dictionary may omit an optional
+ * key; the reference never does.
+ */
+export const UNO_DICTIONARY_REFERENCE: Readonly<Record<UnoDictionaryKey, string>> = Object.freeze({
   "a11y.skipToContent": "Skip to main content",
   "nav.primary": "Primary",
   "nav.rail.label": "Navigation",

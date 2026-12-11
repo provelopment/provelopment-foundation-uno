@@ -169,8 +169,12 @@ The interface catalogue grows as the product does, and a dictionary must be comp
 
 ```text
 node -e "import('./scripts/uno-i18n-migration.mjs').then(async (m) => {
-  const { UNO_DICTIONARY_CATALOGUE } = await import('./src/core/i18n/uno-dictionary.ts');
-  const report = m.auditUnoDictionaries({ root: process.cwd(), keys: Object.keys(UNO_DICTIONARY_CATALOGUE) });
+  const { UNO_DICTIONARY_CATALOGUE, UNO_DICTIONARY_OPTIONAL_KEYS } = await import('./src/core/i18n/uno-dictionary.ts');
+  const report = m.auditUnoDictionaries({
+    root: process.cwd(),
+    keys: Object.keys(UNO_DICTIONARY_CATALOGUE),
+    optionalKeys: [...UNO_DICTIONARY_OPTIONAL_KEYS],
+  });
   console.log(JSON.stringify(report, null, 2));
 })"
 ```
@@ -194,12 +198,20 @@ serve the Page (the audit above names yours by exact key):
 | `nav.composition.label` | `UX-05` | the name of the group that offers the visitor a choice of navigation composition |
 | `nav.composition.sidebar` | `UX-05` | the name of the `sidebar` composition inside that group |
 | `nav.composition.bar` | `UX-05` | the name of the `bar` composition inside that group |
-| `site.label` | `R1` | the name of the control that moves a visitor between the published websites of this one Entity |
+| `site.label` | `R1` | **optional** — the name of the control that moves a visitor between the published websites of this one Entity. A dictionary written before this key is still complete: the switcher is simply not rendered in that locale, and nothing else is affected |
 
 The four navigation keys are the ones this release adds, and they behave like every other key: a dictionary that predates them is incomplete, and the
 product **refuses** to render a Page in that locale rather than showing it with English labels. That refusal is deliberate and was proved end to end — a
 three-Site fixture whose default locale was `de-DE` answered `404` for every one of its own Pages until its catalogue carried the four keys. If your Site
 authors a composition control or a rail, run the audit above after upgrading.
+**One key is optional on purpose.** `site.label` is the exception to the paragraph above: an installation that upgrades without it is **not**
+refused. The website switcher is the only thing that says that word, so a locale that does not carry the key renders no switcher — the same
+outcome as a Site with no sibling — and every Page, every other control and every authored word is unaffected. Add the key when you want the
+control; the audit above names it as absent-but-optional either way, so an upgrade never has to choose between a stale dictionary and an
+unpublished website. The same rule is why the key is listed in `UNO_DICTIONARY_OPTIONAL_KEYS`: a key that is present is judged exactly as a
+required one, so a badly spelled translation is still refused rather than silently dropped.
+
+
 
 **The starter's composition default.** The shipped `deployment/site.config.json` sets `"modeChooser": true`, so a fresh installation demonstrates the
 visitor choice rather than hiding it behind an unset flag — the capability is visible, reachable and covered by the responsive matrix on every installation.
