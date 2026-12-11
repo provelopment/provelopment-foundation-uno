@@ -20,6 +20,12 @@ const BASE = option("base", "http://127.0.0.1:3210").replace(/\/+$/u, "");
 const TRANSPORT = new URL(BASE);
 const config = JSON.parse(readFileSync(new URL("../deployment/uno.config.json", import.meta.url), "utf8"));
 const AUTHORITY = option("authority", new URL(config.sites[0].origin).hostname);
+/** The declared origin the canonical must identify exactly, not merely prefix. */
+const ORIGIN = new URL(config.sites[0].origin).origin;
+/** The closed vocabulary the endpoint may answer with, so a new code cannot appear unnoticed. */
+const REASONS = new Set(["serving:redirect", "serving:publication-refused", "serving:input-invalid"]);
+/** A second declared authority, whose first Page is not the probe address: a genuinely valid authority that genuinely refuses. */
+const SECOND = (config.sites ?? []).map((site) => new URL(site.origin)).find((origin) => origin.origin !== ORIGIN) ?? null;
 
 // --- the transport is validated before a single request is made -----------------------------------------------------
 if (TRANSPORT.protocol !== "http:" && TRANSPORT.protocol !== "https:") throw new Error(`verify-uno-health: unsupported scheme ${TRANSPORT.protocol}`);
@@ -75,9 +81,9 @@ check("the declared authority answers 200", serving.status === 200, `status ${se
 check("it reports serving", serving.body?.status === "serving", JSON.stringify(serving.body?.status));
 check("it reports the authored probe address", serving.body?.address === "/en-001", String(serving.body?.address));
 check(
-  "the canonical it reports belongs to the declared origin",
-  [`https://${AUTHORITY}`, `http://${AUTHORITY}`].some((origin) => String(serving.body?.canonical ?? "").startsWith(origin)),
-  String(serving.body?.canonical),
+  "the canonical it reports is exactly the authored address on the declared origin",
+  String(serving.body?.canonical ?? "") === `${ORIGIN}/en-001`,
+  `${String(serving.body?.canonical)} ≠ ${ORIGIN}/en-001`,
 );
 check("the report is never cached", String(serving.headers["cache-control"] ?? "") === "no-store", String(serving.headers["cache-control"]));
 check("the report is never indexed", String(serving.headers["x-robots-tag"] ?? "").includes("noindex"), String(serving.headers["x-robots-tag"]));
@@ -98,10 +104,18 @@ for (const [label, host] of [
   check(`${label} reports no page`, answer.body?.status !== "serving", JSON.stringify(answer.body?.status));
   check(
     `${label} reports a closed reason code`,
-    typeof answer.body?.reason === "string" && /^[a-z][A-Za-z-]*(:[a-z][A-Za-z-]*)?$/u.test(answer.body.reason),
+    REASONS.has(String(answer.body?.reason)),
     String(answer.body?.reason),
   );
   check(`${label} reports no fallback canonical`, answer.body?.canonical === undefined, String(answer.body?.canonical));
+}
+
+// --- and a valid declared authority whose own first Page is not the probe address refuses, with a reason from the same closed vocabulary ----
+if (SECOND !== null) {
+  const refusal = await health(SECOND.hostname);
+  check("a second declared authority does not report serving", refusal.body?.status !== "serving", JSON.stringify(refusal.body?.status));
+  check("it refuses with a closed reason code", REASONS.has(String(refusal.body?.reason)), String(refusal.body?.reason));
+  check("it discloses no canonical when refusing", refusal.body?.canonical === undefined, String(refusal.body?.canonical));
 }
 
 console.log(`\nhealth regression: ${failures.length === 0 ? "all cases hold" : `${failures.length} failure(s)`} for authority ${AUTHORITY} at ${BASE}`);

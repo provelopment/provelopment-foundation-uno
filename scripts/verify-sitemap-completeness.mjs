@@ -184,8 +184,10 @@ const starterInputs = {
                     { locale: "en-001", sources: [source("json", "about.en-001.json", '{"visibility":"public"}')] },
                     { locale: "de-001", sources: [source("json", "about.de-001.json", '{"visibility":"public"}')] },
                   ]),
-                  // The preferred source is absent, so the authored Markdown legitimately stands in.
-                  published(["components"], [{ locale: "en-001", sources: [source("markdown", "components.en-001.md", "# Components\n")] }]),
+                  // The declaration names a preferred JSON source that does not exist, so the authored Markdown legitimately stands in.
+                  published(["components"], [
+                    { locale: "en-001", sources: [{ kind: "json", path: ".temp/oracle-fixtures/absent/components.en-001.json" }, source("markdown", "components.en-001.md", "# Components\n")] },
+                  ]),
                   // Published but deliberately unlisted: served, and never listed.
                   published(["unlisted"], [{ locale: "en-001", sources: [source("json", "unlisted.en-001.json", '{"visibility":"unlisted"}')] }]),
                   // The preferred source exists and cannot be read: refused, with no fallback to its Markdown sibling.
@@ -259,7 +261,13 @@ const actual = new Set(locations);
 const delta = diff(expected, actual);
 check("nothing the declaration publishes is omitted from the sitemap", delta.missing.length === 0, delta.missing.slice(0, 8).join(", "));
 check("the sitemap carries no address the declaration does not publish", delta.extra.length === 0, delta.extra.slice(0, 8).join(", "));
-check("the sitemap lists no address twice", new Set(locations).size === locations.length, `${locations.length - new Set(locations).size} repeated`);
+/** The repeated locators in a served document, so the duplicate check is itself proved against a body known to repeat one. */
+const duplicatesIn = (body) => {
+  const listed = [...body.matchAll(/<loc>([^<]+)</gu)].map((match) => match[1]);
+  return listed.length - new Set(listed).size;
+};
+check("mutation: a served duplicate is reported", duplicatesIn(`<loc>${DECLARED}/en-001</loc><loc>${DECLARED}/en-001</loc>`) === 1);
+check("the sitemap lists no address twice", duplicatesIn(served.body) === 0, `${duplicatesIn(served.body)} repeated`);
 
 // --- every claimed address proves itself ------------------------------------------------------------------------------
 const unproven = [];

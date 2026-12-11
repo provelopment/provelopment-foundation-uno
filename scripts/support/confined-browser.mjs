@@ -27,6 +27,19 @@ export const createConfinement = (declaredOrigin) => {
      */
     async context(browser, options = {}) {
       const created = await browser["newContext"]({ ...options, serviceWorkers: "block" });
+      // Every navigation is recorded as it happens, so the arrival evidence is produced by the run rather than by a caller remembering to ask for it:
+      // an empty `arrived` list must mean "nothing was observed", never "nobody called observe".
+      created.on("page", (page) => {
+        page.on("framenavigated", (frame) => {
+          if (frame !== page.mainFrame()) return;
+          const url = page.url();
+          try {
+            arrived.push(new URL(url).origin);
+          } catch {
+            arrived.push(`unparseable:${url.slice(0, 64)}`);
+          }
+        });
+      });
       await created.route("**/*", (route) => {
         const requested = route.request().url();
         let url = null;
@@ -40,6 +53,9 @@ export const createConfinement = (declaredOrigin) => {
           attempts.push(`${url.origin}${url.pathname}`);
           return route.abort("blockedbyclient").catch(() => {});
         }
+        // The route records and refuses what it sees. A redirect is enforced one layer lower, at the resolver, because the browser chooses the socket for a
+        // followed redirect without consulting this callback — `route.fetch` cannot be used here without losing the resolver mapping that makes the declared
+        // authority resolvable at all.
         return route.continue().catch(() => {});
       });
       return created;

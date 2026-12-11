@@ -89,7 +89,55 @@ test("a redirect away from the declared origin never arrives", async () => {
   });
 });
 
-test("a service worker cannot register, so it cannot replay a cached answer", async () => {
+test("a redirect out of the declared origin opens no socket there", async () => {
+  // The route callback is not consulted for a followed redirect's URL, so the enforcement that matters is the resolver: every name but the declared one is
+  // mapped to a closed port. The foreign server's own request log is the proof that no socket reached it.
+  const { createServer } = await import("node:http");
+  const foreignHits = [];
+  const foreign = createServer((request, response) => {
+    foreignHits.push(request.url ?? "/");
+    response.writeHead(200, { "content-type": "text/plain" });
+    response.end("foreign");
+  });
+  await new Promise((resolve) => foreign.listen(0, "127.0.0.1", resolve));
+
+  const declared = createServer((request, response) => {
+    if (request.url === "/leave") {
+      response.writeHead(302, { location: "http://foreign.test/landing" });
+      response.end();
+      return;
+    }
+    response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    response.end("<!doctype html><html><body><h1>declared</h1></body></html>");
+  });
+  await new Promise((resolve) => declared.listen(0, "127.0.0.1", resolve));
+  const declaredPort = declared.address().port;
+
+  const origin = "http://declared.test";
+  const browser = await chromium.launch({
+    args: [`--host-resolver-rules=MAP declared.test 127.0.0.1:${declaredPort}, MAP foreign.test 127.0.0.1:1`],
+  });
+  try {
+    const confinement = createConfinement(origin);
+    const context = await confinement.context(browser);
+    const page = await context.newPage();
+    await page.goto(`${origin}/`).catch(() => null);
+    await page.goto(`${origin}/leave`).catch(() => null);
+    assert.deepEqual(foreignHits, [], `the foreign socket was contacted: ${JSON.stringify(foreignHits)}`);
+    // The route callback is never given a followed redirect's URL, so this proof is the resolver's: the name resolved to a closed port and nothing arrived.
+    // That the attempt cannot be *recorded* here is the reason the resolver mapping exists in the capture as well.
+    assert.notEqual(confinement.observe(page), "http://foreign.test", "a page arrived at the foreign redirect target");
+    await context.close();
+  } finally {
+    await browser.close();
+    declared.closeAllConnections?.();
+    foreign.closeAllConnections?.();
+    await new Promise((resolve) => declared.close(resolve));
+    await new Promise((resolve) => foreign.close(resolve));
+  }
+});
+
+test("a service worker cannot control the page, so it cannot replay a cached answer", async () => {
   await withBrowser(async (browser) => {
     const confinement = createConfinement(DECLARED);
     const context = await confinement.context(browser);

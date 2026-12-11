@@ -12,6 +12,7 @@
  * USAGE. `node scripts/capture-live-readonly.mjs --url https://<published-origin> [--paths /,/en-001] [--out <file>]`
  *        `node scripts/capture-live-readonly.mjs --self-check`   (validates these boundaries without any network)
  */
+import { lookup } from "node:dns/promises";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { request } from "node:https";
@@ -23,7 +24,19 @@ const option = (name, fallback) => {
 };
 
 const BOUND = 2 * 1024 * 1024;
-const PRIVATE = /^(localhost|127\.|0\.0\.0\.0|10\.|192\.168\.|169\.254\.|::1$|\[::1\])/iu;
+/**
+ * Whether an address is anything but publicly routable. Complete rather than illustrative: loopback, the RFC1918 blocks including 172.16/12, link-local
+ * IPv4, carrier-grade NAT, IPv6 loopback, unique-local and link-local.
+ */
+const isPrivateAddress = (value) => {
+  const address = String(value).replace(/^\[|\]$/gu, "").toLowerCase();
+  if (address === "" || address === "localhost" || address === "::1" || address === "::" || address === "0.0.0.0") return true;
+  if (/^127\./u.test(address) || /^10\./u.test(address) || /^192\.168\./u.test(address) || /^169\.254\./u.test(address)) return true;
+  if (/^172\.(1[6-9]|2\d|3[01])\./u.test(address)) return true;
+  if (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./u.test(address)) return true;
+  if (/^f[cd][0-9a-f]{2}:/u.test(address) || /^fe[89ab][0-9a-f]:/u.test(address) || address.startsWith("fe80:")) return true;
+  return false;
+};
 
 /** The live target, or a refusal naming why it is not one. */
 const validateTarget = (value) => {
@@ -35,7 +48,7 @@ const validateTarget = (value) => {
   }
   if (url.protocol !== "https:") return { refusal: `${url.protocol} is not https; the live mode reads a published installation only` };
   if (url.username !== "" || url.password !== "") return { refusal: "credentials are not permitted in a live target" };
-  if (PRIVATE.test(url.hostname)) return { refusal: `${url.hostname} is loopback or private; use the published origin` };
+  if (isPrivateAddress(url.hostname)) return { refusal: `${url.hostname} is loopback or private; use the published origin` };
   if (url.pathname !== "/" || url.search !== "" || url.hash !== "") return { refusal: "the target must be an origin, without a path, query or fragment" };
   return { url };
 };
@@ -104,6 +117,11 @@ if (args.includes("--self-check")) {
   const cases = [
     ["an http target is refused", validateTarget("http://published.example").refusal !== undefined],
     ["a loopback target is refused", validateTarget("https://127.0.0.1:3000").refusal !== undefined],
+    ["a 172.16/12 target is refused", validateTarget("https://172.20.5.4").refusal !== undefined],
+    ["a link-local IPv6 target is refused", validateTarget("https://[fe80::1]").refusal !== undefined],
+    ["a unique-local IPv6 target is refused", validateTarget("https://[fd00::1]").refusal !== undefined],
+    ["a carrier-grade NAT target is refused", validateTarget("https://100.64.0.9").refusal !== undefined],
+    ["a public name resolving privately is refused", isPrivateAddress("172.16.0.9") && isPrivateAddress("fe80::1") && !isPrivateAddress("93.184.216.34")],
     ["a target carrying credentials is refused", validateTarget("https://user:pass@published.example").refusal !== undefined],
     ["a target carrying a path is refused", validateTarget("https://published.example/admin").refusal !== undefined],
     ["an https origin is accepted", validateTarget("https://published.example").url?.origin === "https://published.example"],
@@ -139,6 +157,19 @@ for (const path of paths) {
     console.error(`capture-live-readonly: ${checked.refusal}`);
     process.exit(1);
   }
+}
+
+// The name must also resolve outside every private range: a public name pointed at a private address is still a private destination.
+let resolved = [];
+try {
+  resolved = await lookup(origin.hostname, { all: true });
+} catch (error) {
+  console.error(`capture-live-readonly: ${origin.hostname} does not resolve — ${String(error.message)}`);
+  process.exit(1);
+}
+if (resolved.length === 0 || resolved.some((entry) => isPrivateAddress(entry.address))) {
+  console.error(`capture-live-readonly: ${origin.hostname} resolves to ${resolved.map((entry) => entry.address).join(", ") || "nothing public"}`);
+  process.exit(1);
 }
 
 const observations = [];

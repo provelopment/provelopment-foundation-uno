@@ -56,6 +56,8 @@ const TRANSPORT = new URL(BASE);
 const LOOPBACK = ["127.0.0.1", "::1", "localhost"].includes(TRANSPORT.hostname);
 const TRANSPORT_PORT = Number(TRANSPORT.port === "" ? (TRANSPORT.protocol === "https:" ? 443 : 80) : TRANSPORT.port);
 const REQUEST_TIMEOUT_MS = 30_000;
+/** No single response may grow without limit: an unbounded document is a failed observation, not a large one. */
+const RESPONSE_BOUND = 4 * 1024 * 1024;
 
 /** One real request over the loopback socket with an explicit declared `Host`, as `verify-u03-multisite-http` proves it. */
 async function requestAs(hostHeader, path, options = {}) {
@@ -72,7 +74,15 @@ async function requestAs(hostHeader, path, options = {}) {
       },
       (response) => {
         const chunks = [];
-        response.on("data", (chunk) => chunks.push(Buffer.from(chunk)));
+        let received = 0;
+        response.on("data", (chunk) => {
+          received += chunk.length;
+          if (received > RESPONSE_BOUND) {
+            request.destroy(new Error(`capture: the response to ${path} exceeded ${RESPONSE_BOUND} bytes`));
+            return;
+          }
+          chunks.push(Buffer.from(chunk));
+        });
         response.on("end", () => {
           const raw = Buffer.concat(chunks);
           settle({ status: response.statusCode ?? 0, headers: response.headers, body: raw.toString("utf8"), raw });
@@ -116,6 +126,16 @@ const PUBLIC = AUTHORITY !== "" ? `http://${AUTHORITY}` : BASE;
 
 /** The exact-origin enforcement every context below is built through; `attempts` stays empty or the run fails. */
 const confinement = createConfinement(PUBLIC);
+
+/**
+ * Strict local mode. This capture drives a production build over loopback; it is not the live mode and must never reach a published origin. An explicit
+ * `--authority` is accepted only when the committed declaration qualifies that hostname, so the harness cannot be pointed at an authority the product
+ * does not publish.
+ */
+if (!LOOPBACK) throw new Error(`capture: ${TRANSPORT.hostname} is not a loopback transport; the live mode is a separate, read-only instrument`);
+if (AUTHORITY !== "" && !declaredOrigins.some((origin) => new URL(origin).hostname === AUTHORITY)) {
+  throw new Error(`capture: the explicit authority ${AUTHORITY} is not qualified by the committed declaration`);
+}
 
 /** The response interface the observations already consume, over the native transport. */
 const probeAs = async (path, options = {}) => {
@@ -1138,7 +1158,16 @@ async function main() {
   await awaitIntendedDocument();
   const browser = await chromium.launch({
     args:
-      AUTHORITY !== "" && LOOPBACK ? ["--host-resolver-rules=MAP " + AUTHORITY + " " + TRANSPORT.hostname + ":" + TRANSPORT_PORT] : [],
+      AUTHORITY !== "" && LOOPBACK
+        ? [
+            // The declared authority resolves to the loopback socket, and every other name is mapped to a closed port: a redirect the route callback never
+            // sees still cannot open a foreign connection, which is the confinement's lowest layer.
+            `--host-resolver-rules=${[
+              `MAP ${AUTHORITY} ${TRANSPORT.hostname}:${TRANSPORT_PORT}`,
+              "MAP * 127.0.0.1:1",
+            ].join(", ")}`,
+          ]
+        : [],
   });
   record.browser = { name: "chromium", version: browser.version() };
   try {
@@ -1155,7 +1184,10 @@ async function main() {
     record.publication = await capturePublication(browser);
     record.deployment = await captureDeploymentMarker(browser);
   } finally {
-    if (!confinement.confined) {
+    if (confinement.arrived.length === 0) {
+  throw new Error("capture: no navigation arrival was observed, so confinement is unproven rather than proved");
+}
+if (!confinement.confined) {
   throw new Error(
     `capture: browser confinement violated — refused ${JSON.stringify(confinement.attempts.slice(0, 5))}, arrived ${JSON.stringify(confinement.arrived.filter((origin) => origin !== PUBLIC).slice(0, 5))}`,
   );

@@ -505,6 +505,7 @@ jobs:
             echo "::error::the intended document carries no canonical or title, so readiness proved the wrong surface"; exit 1;
           fi
           rm -f "$UNO_EVIDENCE_OUT/readiness.html"
+          node --test tests/deployment/u03-confinement.test.mjs
           node --no-warnings scripts/verify-sitemap-completeness.mjs --base "http://127.0.0.1:$UNO_EVIDENCE_PORT" --authority "$UNO_EVIDENCE_AUTHORITY"
           node --no-warnings scripts/verify-uno-health.mjs --base "http://127.0.0.1:$UNO_EVIDENCE_PORT" --authority "$UNO_EVIDENCE_AUTHORITY"
           node scripts/capture-live-readonly.mjs --self-check
