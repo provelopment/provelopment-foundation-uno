@@ -2,6 +2,12 @@
 
 Owner-approved A1 product and technical contract (A1, R1–R4, P01–P08), preserved in this repository; the implementation must satisfy it, not merely describe it. GitHub is canonical; current scope is in [master plan](plan/master-plan.md) and [delivery plan](plan/delivery-plan.md). A contract is not a claim that implementation or acceptance has occurred. Material product changes require Owner direction.
 
+## Owner direction — completion, sealing and ordinary authoring (2026-12-11)
+
+Foundation Uno is a generic website platform, to be completed and sealed as a reusable template. Exactly ONE Entity is the identity of an Installation: edit/rebrand/configure that Entity, never add another or treat removing it as ordinary authoring. Removing it ends the Installation. Beneath it, the Owner may add, remove or edit Facets, Sites, Pages, representations, graphics, copy and supported presentation through authored configuration/content, subject only to existing generic valid-graph and runtime integrity/security contracts. No platform source, test, workflow or packaging-tool changes are required for ordinary valid authoring. No developer qualification or deterministic content/visual acceptance gate for ordinary authoring; the Owner judges the websites. Existing generic validation protects the runtime, not editorial choices.
+
+The demonstration Sites exist solely to establish that ordinary website creation is easy, quick and requires minimal effort. Their counts, routes, brands, copy and images are not platform requirements. Do not develop a secondary testing system or make the template depend on the demonstration. Test generic platform functionality when developing/fixing the platform, independently of mutable Owner content. Reuse existing proportionate verification; no new assurance tooling, features or refactors without specific Owner approval. If valid authoring requires code changes, record the actual platform defect and seek bounded Owner direction rather than expanding the authoring task. Complete the approved template, obtain Owner acceptance and seal it; thereafter use it without reopening platform development for content edits. Release/sealing remains an Owner decision. This direction governs any earlier evidence requirements: historical developer qualification is not a recurring content-edit obligation.
+
 ## 1. Installation and dependency direction
 
 One independent, rebrandable Apache-2.0 **Next.js/TypeScript** Installation publishes a validated graph:
