@@ -1,34 +1,25 @@
-# Execution report — cleanup closure at `551e10a`
+# Execution report — final mechanical cleanup at `f19bcfb`
 
-One correction commit on `work/uno-assurance`, parent `ba5f38d`, pushed once. Docs base `1501448`. Authored content, declarations and product behaviour unchanged.
-
-## Restored as direct platform proof (on demand, not content gates)
-
-- `scripts/verify-u06-distribution.mjs` — packages, installs into clean rooms, upgrades, rolls back and recovers. Runs as `pnpm test:distribution`; **not** added to CI.
-- `scripts/uno-u03-fixture-transaction.mjs` + `scripts/support/fixture-integrity.mjs` — the existing fixture-integrity support that keeps any fixture-mutating run restoring captured bytes. Restoring it also resolves the real broken dependency the MCA found: `scripts/verify-u04-module-extension.mjs` imports the harness, and its exports now resolve (`armUnoFixtureInterruptionGuard`, `fixtureResidue`, `prepareUnoU03FixtureTransaction`).
-- `tests/unit/uno-discovery-isolation.test.ts` + `scripts/support/uno-discovery-matrix-driver.mjs` — live authored-source edits, visibility and Site isolation on an isolated copy. Runs in the unit suite (10 cases).
-
-Not reinstated: the F1–F5, U03 HTTP/browser, U06 distribution-in-CI, sitemap, health, capture, readiness and trace gates, nor any CI step. Historical evidence remains in Git.
+One commit on `work/uno-assurance` (parent `551e10a`), pushed once. Docs base `47c963c`. Two files changed: `.github/workflows/verify-u01.yml` and `package.json`. No product source, authored content, declaration or test file was touched.
 
 ## Removed
 
-- `tests/deployment/r1-provider-contract.test.mjs` — its subject was another gate's source and the CI wiring; the direct provider contract is still proved by `verify-r1-provider-contracts.mjs`.
-- `u05-integration-wiring`: the two mutation self-audits ("fails the same audit when any clause is removed / when the OFF default is neutered"). The direct clause audit and the committed-off checks remain.
-- `node26-security-floor`: the capability-gate wiring list and the pinned-Chromium path requirement. Node 26 pin, exact `@vercel/analytics` pin, no other provider, approved-engine absence of bypass markers, lockfile security floors and the blocking audit remain.
-- `u07-deployment-origin`: only the `declaration.base.canonical === "https://uno-starter.example"` assertion. Engine neutrality, profile exclusion and the packaging safeguards remain.
+- **Obsolete provider-contract step** in `verify-u01.yml`, which still invoked the deleted `tests/deployment/r1-provider-contract.test.mjs`, together with the two guard comments that described it. The direct provider contract remains proved by `pnpm test:providers` (`scripts/verify-r1-provider-contracts.mjs`).
+- **Verification-tool self-tests**: `--self-test` removed from `test:bundle:privacy`, `test:boundaries`, `test:extension` and from the function-input gate step. Each command now runs only its direct check.
+- **Stale labels and comments**: the wiring guard is now labelled for the clauses it actually checks (no removed sensitivity proof), the lifecycle contract label no longer claims mutation, and the trigger comments describe the ignored surface truthfully.
 
-## Stale references corrected
+## Trigger scoping
 
-`next.config.ts` (three comments citing `verify-u03-trace.mjs`) and `scripts/uno-server-only-specifiers.mjs` (citing the deleted `uno-architecture-graph.mjs`), `src/components/uno-page-sections.tsx` and `tests/unit/uno-connect-contact.test.ts` (citing `verify-f4-locale.mjs`). Workflow comments naming removed gates corrected; the job comment now describes the retained suite truthfully.
+`push` now ignores the authored-content surface as well as the documentation prose: `deployment/efs/**`, `deployment/content/**`, `deployment/i18n/**`, `deployment/site.config.json`, `deployment/actions.config.json`, `public/**`. Ordinarary Page, media, dictionary or Site/action edits therefore start no developer regression. `paths-ignore` only skips a commit that touches nothing else, so a mixed or platform/tooling change still runs the full suite, and `deployment/uno.config.json`, `deployment/uno.deploy.json`, `docs/**` and the workflows stay verified inputs. `pull_request` and `workflow_dispatch` are unchanged, so normal build/publication and deliberate re-arming still work.
 
-## Measured at `551e10a`
+## Measured at `f19bcfb`
 
-Lint clean; `tsc --noEmit` clean; `next build` succeeded; unit suite **1989 passed / 82 files**; deployment suites **224 passed, 0 failed** (was 230/6). Not executed: `test:distribution` (long clean-room run), `verify-u04-module-extension.mjs` end-to-end (needs build + browser), and no workflow dispatch at this SHA.
+`eslint .` clean · `tsc --noEmit` clean · deployment suites **224 passed, 0 failed** (rerun after the edit) · unit suite unchanged at **1989 passed / 82 files** (no test or source file changed) · `next build` last succeeded at `551e10a`. Not run: `test:distribution`, `test:extension` end-to-end (build + browser), and no manual dispatch.
 
 ## Hosted evidence
 
-Bootstrap `48751509198` success and Baseline `48751509283` (pending at MCA review) belong to `ba5f38d`; nothing was dispatched for `551e10a`, so this candidate carries local verification only.
+Bootstrap `48754886465` success and Baseline `48754886557` (pending at review) belong to `551e10a`; the push of `f19bcfb` touches workflow and package scripts, so GitHub will start its own run — no dispatch was issued by hand. Older Bootstrap `48751509198` / Baseline `48751509283` remain valid only within their `ba5f38d` revision limit.
 
 ## Blockers
 
-No known generic platform blocker is open. The retained failing assertions identified at review are resolved: `node26-security-floor` and `u07-deployment-origin` now pass with their real protections intact. Remaining work is Owner review, acceptance and the sealing decision. Main remains `25a0982`; no release, tag, provider activation or live traffic.
+None known. The only remaining items are administrative: Owner visual/content review, acceptance and sealing preparation. Main stays `25a0982`; no release, tag, provider activation or live traffic.
