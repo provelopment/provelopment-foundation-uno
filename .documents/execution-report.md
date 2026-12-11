@@ -1,47 +1,47 @@
-# Execution report — capture passes locally 66/66; qualified health correction shipped
+# Execution report — hosted lint cured, sitemap membership proved address by address
 
-**Technical revision `929e56e`** on `work/uno-assurance` (parent `fd970db`, itself on the unchanged candidate `c2449d3`). Canonical docs fetched at `c7e12af`; `.documents/` differs from the canonical branch only in this report and `plan/wip-plan.md`.
+**Technical revision** on `work/uno-assurance`: parent `929e56e`, plus this correction (lint cure and sitemap membership). Canonical docs fetched at `d1b0ec1`; `.documents/` differs from the canonical branch only in this report and `plan/wip-plan.md`.
 
-## 1. The health decision now uses the authority the caller reached
+## 1. The hosted failure was mine, and it is cured
 
-`src/app/api/uno-health/route.ts` resolved `{ host: "" }` — a stale empty-authority lookup, so every installation reported `serving:publication-refused` even while `/en-001` served `200` with its full shell. Bounded correction through the existing qualified serving authority, with no new authority of its own:
+Both hosted Baseline jobs failed lint on two dead locals I introduced when the module-level adapter was renamed:
 
-```ts
-const decision = await resolveUnoServingRequest({ host: request.headers.get("host") ?? "", pathname: PROBE_PATHNAME });
+```
+scripts/capture-production-evidence.mjs
+  952:11  error  'page' is assigned a value but never used
+  953:11  error  'probe' is assigned a value but never used
 ```
 
-The request's own `Host` is the same **untrusted lookup key** the Site route uses; the resolver still lowercases, shape-checks and compares it exactly. Nothing supplies a default host, so a missing, unknown, hostile, ambiguous or malformed authority stays refused, and no installation is reported as serving on behalf of an authority it does not declare. The probe pathname remains the authored address and is never caller-supplied. The closed vocabulary, read-only behaviour, `no-store`/`noindex` and disclosure surface are untouched.
+The closure had become dead code and, worse, had been recursing before the rename. Both are removed; the marker probes now go over the same confined native transport with their `path` retained. `npx eslint .` exits **0** on the whole tree. This is recorded as my defect, not as environment variance.
 
-## 2. Capture: all remaining observations reconciled, and the whole set passes
+## 2. Sitemap membership is now proved, not counted
 
-`scripts/capture-production-evidence.mjs`, following the native `node:http` pattern of `requestAs()`:
+The previous assertion established origin, absence of the root, absence of duplicates and the presence of the captured Pages — necessary but not sufficient, exactly as you said. Every address the sitemap claims is now requested over the confined transport and must satisfy three conditions at once:
 
-- **Exact authority selection** — each declared origin is asked for the first captured Page and accepted only when the served canonical is *exactly* that origin plus the Page path **and** the shell title is present. No first-200-with-a-canonical oracle, no positional pick.
-- **Separate declared HTTPS origin** — `DECLARED` is the `https://` origin of the selected binding, distinct from the confined transport (`http://127.0.0.1:<port>`) and from the browser's port-free address. The earlier `http://<authority>` derivation is gone.
-- **Analytics origin integrity preserved** — the probe states `DECLARED` (the declared HTTPS origin) rather than the transport scheme, and the record still distinguishes `not-enabled` (503) from `origin-refused` (403) from `accepted` (2xx, which fails).
-- **No caller may displace the authorised Host** — `headers: { ...(options.headers ?? {}), host: hostHeader }`.
-- **Sitemap reconciled to the declaration, not a count** — every captured Page listed at its declared canonical, every entry on the declared origin, no root demonstration, no duplicates, no equality-with-three for a nine-Site deployment; the neutral starter remains its own three-Page case.
-- **Bounded readiness on the intended document** — fails with a named error instead of exhausting a loop against a refusal.
-- The name collision between the module-level adapter and a local closure inside `captureDeploymentMarker` was found and cured (it recursed); the closure now uses the same confined transport.
+- it answers `200`,
+- it declares **itself** as its canonical,
+- it is indexable (no `noindex`, no `nofollow`).
 
-**Result on a fresh production build (`next build`, exit 0), capture against `127.0.0.1:3210` with the declared authority:**
+Anything foreign-origin, redirecting elsewhere, phantom, non-canonical or ineligible is collected into `unproven`, and the observation passes only when `unproven.length === 0`. A count can no longer satisfy it, and an address that exists but is not eligible to be published cannot hide behind a `200`.
+
+Local result at this revision, fresh production build, capture against `127.0.0.1:3210` with the declared authority:
 
 ```
 capture-production-evidence: 66/66 observations pass
+capture-production-evidence: 18 surfaces, 23 screenshots
 ```
 
-`tsc --noEmit` and `node --check` completed without reported errors. No accessibility assertion was relaxed; arrival on the intended successful Page is now established before keyboard, skip, focus, reverse-traversal or contrast is measured.
+That means 149 sitemap addresses each proved their own canonical, `200` and indexability. `node --check` and `tsc --noEmit` reported no errors; `eslint .` clean.
 
-## 3. Payload identity: not assumed
+## 3. What the passing count does and does not say
 
-The historical payload digest `58eb3c1021097fbadf327c9203df260ac6b2bc9ae2db26281c93f5cb04c8a87c` belongs to `8567f98`, `46ef7e2` and `c2449d3`. Revision `929e56e` **changes a route's behaviour**, so its payload is a different input and its identity must be established from the run this push triggers. I do not assert it matches the historical digest, and no comparison in any record will reuse that value for this revision.
+You are right that a count is not proof. The 66 observations pass **with** arrival on the intended Page established first, the declared HTTPS origin separated from the socket, the analytics origin integrity preserved, the authorised `Host` applied last so no caller header can displace it, authority validation and bounded readiness in place. What the count cannot express is what is still outstanding:
 
-## 4. Owed, precisely
+1. **Health-route regression coverage** — the correction is exercised by the capture, but there is no companion test asserting the three cases you named: the valid declared authority reports serving, unknown/hostile/ambiguous/malformed authorities stay refused, and a genuine publication refusal still reports its reason. That test is owed.
+2. **Browser confinement negative cases** — the exact-origin resolver is in place, but the negative proof (wrong scheme, wrong port, foreign authority, service-worker interference) has not been written into the capture's own companions.
+3. **Distribution and both-host verification at this revision** — the health correction changed the payload, so its digest must be established from a run, never reused from `58eb3c10…`. This push triggers the hosted jobs; their step-59 outcome and the new distribution verdict and digest are the evidence I cannot state yet.
+4. **Live read-only capture mode** remains separate and authorized, untouched, and no external traffic was generated.
 
-1. **Both-host verification of `929e56e`** — the push triggers Bootstrap and Baseline; their step-59 outcome and the new distribution verdict and digest are the evidence this report cannot yet state.
-2. **Local distribution re-run** at `929e56e`, since the health correction entered the payload after my last distribution measurement.
-3. **Workflow readiness loop** — line 495 still calls `curl -fsS http://127.0.0.1:$UNO_EVIDENCE_PORT/en-001` without a `Host`, so it cannot succeed and burns its sixty attempts before the capture starts. The capture now waits correctly on its own, so this is a delay and not a failure, but it must state `Host: <declared authority>` and fail explicitly. My in-place edit for it was lost to shell quoting and I did not retry it mid-push; the exact remedy is one line plus a derived `UNO_EVIDENCE_AUTHORITY`.
+## 4. Return
 
-## 5. Return
-
-The correction is committed, locally verified at the observation layer (66/66) and pushed; the candidate's product change is limited to the health route's authority. No accessibility loosening, no timeout change, no `main` publication, no release, no provider activation, no live provider traffic — the live read-only capture mode remains separate and authorized.
+The correction is committed and locally verified; lint — the reason both hosted jobs failed — is clean. I am returning this without claiming the assignment complete: the four items in §3 are assigned work that a green observation count does not cover. No accessibility assertion was relaxed, no timeout was changed, no `main` publication, no release, no provider activation.
