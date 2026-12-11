@@ -1,86 +1,100 @@
-# Execution report — neutral template preparation at `106d54e`
+# Execution report — presentation completion at `b433f57`
 
-Owner-approved separation of the demonstration deployment from the reusable neutral template. Two revisions now exist, and neither replaces the other:
+One coherent implementation handback for the Owner's live review of 2026-12-11. The Owner rejected four things, and this revision answers them: no website switcher, an unstable tagline/header/content position between the two navigation compositions, business websites below the quality of the Web-1 reference, and authored Home pages that did not use the platform's own capabilities.
 
-| Purpose | Branch | Revision |
-| --- | --- | --- |
-| Demonstration deployment (preserved, untouched) | `work/uno-assurance` | `e050c1a15f60b10476bd3b1f55c5f23e7da3a24d` |
-| Neutral reusable template (new) | `template/neutral` | `106d54ef8ed3315432265e8892ad12d235d43d25` (parent `e050c1a`) |
+| | |
+| --- | --- |
+| Technical candidate | `b433f57` on `work/uno-assurance`, parent `a42a7ac` |
+| Canonical documentation reconciled | `.documents/` taken verbatim from `origin/docs/mca-ia` at `35c04acfb4fddb1ff63a19a51a3fec338b6b7763` (commit `a42a7ac`) |
+| Neutral template | untouched at `106d54ef8ed3315432265e8892ad12d235d43d25` |
+| `main` | untouched (`25a0982`); no release, tag, provider activation, DNS change or deployment of this work by me |
 
-Docs base `e416ffd3ea5e2439699c578c5273c05b3893479e`. One commit on `template/neutral`, pushed once; no force, no other branch written. `main` stays at `25a0982`; no release, tag, provider activation or live traffic.
+21 files changed, 1 448 insertions, 224 deletions. No test, workflow, packaging tool, dependency or lockfile change. No new script, fixture or acceptance gate.
 
-## What the neutral template is
+## 1. What I could and could not inspect, stated first
 
-One Entity (`e_7a3knkx60eacyhca7a0cr1k6e1`), one Facet (`foundation`), one Site (`main`), three public `en-001` Pages: **Home** (JSON modules), **About** (Markdown), **Components** (JSON modules). Address declared in `deployment/uno.config.json` version 2 with the reserved, non-routable origin `https://uno-starter.example`; no `pathPrefix`; no second Site, so no prefix is needed to disambiguate.
+**Compared against.** The pinned Web-1 reference source at `cf7596ff96e4d47ee74a7f8fc4ef8de216b76314` — `src/components/site/site-header.tsx`, `src/components/site/spoke-switcher.tsx` and the header sections of `src/app/globals.css` — plus the **served HTML of the live reference** at `demo-1.provelopment.com` and of the live Uno demonstration at `uno.provelopment.com/en-001`.
 
-The earlier neutral starter at `25a0982` was used as content reference only, never as a runtime rollback. Measured against today's schema, its Page sources, `en-001` dictionary, brand mark and manifest are directly reusable: `deployment/efs/manifest.json` re-serialised to `cdeb28f0bf425cca3be7050f471977a99ad2fb50`, byte-identical to that starter's manifest, and `home.en-001.json`, `about.en-001.md`, `components.en-001.json`, `deployment/i18n/en-001.json` and `public/brand/uno-logo.svg` are byte-identical to it. Where the schema has moved, the neutral declarations were authored in the current form: `uno.config.json` is version 2 (the earlier starter used version 1 `selectedSite` + `base`), and `site.config.json` keeps the current version 1 `sites[]` presentation with the demonstration `returnLink` removed.
+**Limitation, and it is the important one.** This checkout has **no browser transport available** (both the Playwright and Chrome DevTools bridges answered `Not connected`), so I could not take screenshots, measure geometry, or exercise the pages in a real window. Everything below was established from the reference's own source, the served documents of both products, the CSS cascade and one local production server. That is enough to identify the causes and to state what the documents now contain; it is **not** a pixel comparison, and I claim no visual acceptance. The Owner's live review is the acceptance step.
 
-`deployment/actions.config.json` needed no edit: it already declared exactly one Site (`foundation/main`) with placeholder maps, booking and place values.
+## 2. Root causes of the reported defects
 
-## Changed paths against the demonstration
+1. **The tagline and the Page heading moved because the navigation shared the header's row.** The bar landmark was a third flex child of `.uno-header__row` beside the identity and the controls, in a wrapping row. Adding the navigation — which is exactly what choosing `bar` does — changed how the authored name wrapped and how tall the header was, so the `h1` and the sentence under it moved. A long authored name, "Ashcombe Landscapes & Gardens", made this visible on every page.
+2. **There was no website switcher at all.** Navigation is derived per Site from that Site's own published Pages, and nothing above it could name a sibling Site. Web-1 offers the equivalent control on every page it serves; Uno offered nothing.
+3. **Every Page was a narrow text column.** `.uno-json` capped the *whole document* at `64ch` and `layout: narrow` capped the column at `40rem`, so cards, galleries and heroes could never use the width the Page had. The authored business Home pages were therefore two prose paragraphs at 40rem, with the same paragraph printed twice — once truncated to a 320-character description ending in "take…".
+4. **The module presentation was thinner than the reference's.** Card images had no ratio (three tiles, three heights); a section heading, its lede and its list had no rhythm between them; the hero lede was body-text size; and every authored action rendered as the same neutral grey box.
+5. **Regional Sites were indistinguishable.** All six Landscaping Sites published the identical `seo.title`, so any selector built from authored names would have offered six identical labels.
 
-167 paths, all inside `deployment/` and `public/`. **Nothing else changed** — `git diff --stat e050c1a 106d54e -- . ':(exclude)deployment' ':(exclude)public'` is empty, so platform source, tests, workflows, `next.config.ts`, `vercel.json`, `package.json`, lockfile, packager and installer are byte-identical to `e050c1a`.
+## 3. Shared platform corrections (generic — no Site, Facet, Page or demo identity in them)
 
-- **4 modified:** `deployment/uno.config.json`, `deployment/site.config.json`, `deployment/efs/manifest.json`, `deployment/uno.deploy.json`.
-- **146 Page sources deleted:** 16 `cleaning-ww-*`, 126 `landscapes-*` (seven Sites × their own locale), 4 `foundation-germany-*`.
-- **11 demonstration photographs deleted** from `deployment/content/assets/**` (the two fictional businesses' offerings, projects and gallery plates).
-- **4 locale dictionaries deleted:** `en-au`, `en-ca`, `en-gb`, `en-us`, whose Sites no longer exist. `en-001` remains complete.
-- **2 fictional business marks deleted:** `public/brand/ashcombe-cleaning.svg`, `public/brand/ashcombe-landscapes.svg`.
-- **0 added, 0 renamed.**
+**The header is two regions and never three** (`src/components/uno-site-shell.tsx`, `globals.css`). `.uno-header__identity` owns the mark, the authored name and the authored return path; `.uno-header__controls` owns the primary action, the website switcher, the composition, the colour scheme and the language, anchored to the right edge by an auto margin. The navigation is no longer a child of the header, so **no composition can rewrap the identity or move the heading**: the header markup is identical in both compositions apart from the inert `data-nav` attribute the stylesheet reads.
 
-Kept deliberately, with reasons stated rather than assumed:
+**The `bar` composition is one persistent menu bar at every width.** It was already the bottom bar below `48rem`; it is now the same landmark above it, centred inside the same 68rem measure, exactly as the reference presents its menu bar. That removes the last cause of content displacement: in `sidebar` the rail is beside the Page, in `bar` the menu is at the foot of the window, and in neither does the Page begin at a different height. `--uno-bar-reserve` remains the single declared relationship between the bar and the document, and is now also declared on `html`, where `scroll-padding` is actually read, so a focused control can no longer settle behind the bar.
 
-- `deployment/efs/content/home.en-001.md` — not referenced by the neutral manifest, but retained unit tests read it as the committed Markdown Home candidate (`tests/unit/efs-confined-source-reader.test.ts:38`, `tests/unit/efs-uno-route-address.test.ts:36`). Deleting it would have required the test change this assignment excludes.
-- `deployment/efs/capsule/.../foundation/main/wo078-family-plate.png` — the Components Page names this owned image (`deployment/efs/content/components.en-001.json` `media.image` / `media.gallery`). It is an original synthetic sample plate, not demonstration business art.
-- `public/uno-logo.svg` — the historical root demonstration document renders it; that source is unchanged by direction.
-- `deployment/uno.deploy.json` — retained because a retained deployment test asserts the hosting profile exists in the repository (`tests/deployment/u07-deployment-origin.test.mjs:57`). Its canonical is now the reserved example origin, so the neutral snapshot claims no live host; the packager excludes this file from every distributable (`scripts/package-release.mjs:61`), and it is absent from the release below.
+**A new Site-switching capability, proved end to end** (`src/application/plan-uno-site-switch.ts`, `src/config/uno-serving.ts`, `UnoSiteSwitcher`):
 
-## Proportionate verification (actual outcomes)
+- `planUnoSiteSwitch` is pure and only selects and orders what it is given: at least two options, a truthful label, an absolute HTTP(S) destination, one option per Site, and the current Site among them and marked. Otherwise it answers `site-switch:single-site`, `…:current-unproven` or `…:no-eligible-site` — an absence of the control, never a refusal of the Page.
+- `planUnoServingSiteSwitch` is the composition root's half: the declared Sites in the presentation file's own order, each bound to this Installation's address authority, each destination **proved by the same confined read, the same publication planner and the same identity check this Page passed**. The target is the same Page route in the same locale when that Site publishes it publicly, otherwise that Site's Home in its own declared default locale. Nothing is guessed, no unlisted or draft Page is offered, and no request header is consulted.
+- The control is a native `<details>` disclosure in the controls region: a visible caption, the current Site as its value, and a panel of ordinary links. It needs no script, every option is a real link a crawler may read, `aria-current` marks the current website, and it is a **separate landmark from the language control** — choosing a website changes the whole context, choosing a language does not.
+- One Site renders no control at all.
 
-**Build.** `pnpm build` on the committed neutral snapshot (working tree clean at `106d54e`): success — compiled, TypeScript finished, 3 static pages generated, every declared route and the proxy emitted. No configuration refusal.
+**Page head and reading measure** (`page.tsx`, `globals.css`). The title and description now sit in one `.uno-page-head` region inside the one `<main>` (a `header` there is not a banner landmark), with a fluid display scale for the title and a lede size for the sentence under it. `.uno-json` is no longer capped at `64ch`: the **text** carries the declared measure, the compositions do not — so a wide Page is a wide Page. `main` gains block padding for `wide` Pages, which previously began flush against the header rule.
 
-**Serving, once.** `next start` on the built output, requested with `Host: uno-starter.example`:
+**Module presentation** (`globals.css`), all from the existing `--uno-*` tokens:
 
-- `/en-001` 200, `/en-001/about` 200, `/en-001/components` 200 — each rendering its authored heading and copy (Home lede, “About this starter”, “A sample of authored sections”).
-- `/api/uno-health` 200, `/robots.txt` 200, `/sitemap.xml` 200 with **exactly three** `<loc>` entries, all on `https://uno-starter.example`.
-- `/demo-1/en-001`, `/germany/en-001`, `/en-001/nope` all 404: the removed Sites are genuinely unreachable, not merely unlisted.
-- Home HTML contains no `Ashcombe`, `landscapes`, `cleaning`, `demo-1` or `provelopment.com` string.
+- card rows are sized by the **section's** own width through a named container query, so `columns: 4` is four across on a full-width Page and two across beside an expanded rail, with the viewport queries kept as the fallback;
+- card images take one 16/10 ratio and gallery entries one 4/3 ratio, so a row reads as a row;
+- card and gallery sections gain the rhythm between heading, lede and list that only a `<div>` of blocks had before;
+- section headings scale with the viewport while card titles stay smaller; the hero lede, statistic values and testimonial text sit at their own sizes;
+- the three authored action variants (`primary`, `secondary`, `link`) now have closed, token-based treatments, and `.uno-json-card-action` stops naming a colour token that never existed (`--uno-on-accent` → `--uno-accent-contrast`);
+- the brand lockup is a wordmark rather than an uppercase, letter-spaced label, with `object-fit: contain` so a non-square adopter mark cannot be stretched.
 
-**Packaging, once.** `node scripts/package-release.mjs` on the clean committed snapshot: 218 files, digest `43ec3f72991a23bfa2ff517022e20cd6cc6ee7c5f6e44fa453d1a22e840a5081`, `RELEASE.json` recording commit `106d54e`, with `MANIFEST.sha256`, `SHA256SUMS`, `EXPECTED.sha256` and a generated `NOTICE.md`. Payload check: `deployment/` carries only the three Pages, `home.en-001.md`, `en-001.json`, the three neutral declarations, `uno.env.example` and the sample plate; `public/` carries only the two emblem files; `deployment/uno.deploy.json` and every deleted path are absent.
+**One interface key.** `site.label` is added to the catalogue, the five shipped English dictionaries and the upgrade table in `OPERATIONS.md`. A dictionary authored before this release is incomplete until it declares the key — the same deliberate refusal the four navigation keys already carry, documented in the same place.
 
-**Limitation.** The optional `.tar.gz` convenience archive was **not** produced: this Windows host's `tar.exe` aborted on the deterministic flags the packager uses (exit `-1073741819`), and the packager records that as `archived: false` rather than failing. The directory payload and digests are complete; `SHA256SUMS` lists `RELEASE-DIGEST` and `RELEASE-METADATA` only. Packaging again on a host with a working `tar` would add the archive; nothing else would change.
+## 4. Authored corrections (configuration and content only)
 
-**Not run, deliberately.** No unit, deployment, distribution or HTTP-qualification suite, no installer execution, no manual workflow dispatch, no second packaging run. `template/neutral` is outside the workflow's trigger list, so this assignment produced no new automated campaign.
+- **Seven business Home pages rebuilt** from existing modules and the eleven owned photographs: hero, a four-card service grid with prices, a statistics band, and a primary/secondary action pair. The two Worldwide Homes also carry a testimonial; the five regional Homes carry a two-paragraph local note instead. Titles and descriptions are authored per Site, and the truncated duplicate paragraph is gone.
+- **Regional Sites became distinguishable**: `seo.title` now reads "Ashcombe Landscapes & Gardens — London" and so on, which is the label the switcher shows.
+- **Every Site's Home navigation entry carries an authored "Home" label**, so the menu bar reads `Home · Services · Our Work · About · FAQs · Request a free quote` instead of printing the Home page's headline.
+- **The seven business Sites declare `layout: "wide"`.** The two Foundation Sites keep `narrow` deliberately: they are the short project Sites, and they now demonstrate the other reading width.
 
-## Rights, notice and source-authored exceptions
+No bespoke template, no Site-specific CSS, no hardcoded route, no demonstration identity and no unrelated capability was added. Removing any one authored Site leaves the platform and the remaining Sites working.
 
-The notice is rendered from the reviewed attribution table; it makes no copied-source claim the payload cannot substantiate, and the payload now carries no third-party photograph, icon, font or business mark. The only images shipped are Uno's own emblem and the one original synthetic sample plate described above.
+## 5. Proportionate checks actually run
 
-The historical demonstration remains in `src/` as source: `src/app/(demo)/page.tsx` and `layout.tsx`, `src/app/global-not-found.tsx`, and the not-found copy in `src/config/uno-not-found-response.ts` still describe the Foundation Uno demonstration, and `/` still answers 200 with that page in this snapshot. They do not obstruct the three published Pages, and removing them would be a platform source change, which this assignment excludes. Recorded here as a known demonstration-specific surface of the neutral snapshot, for Owner/MCA disposition — not edited, and not a packaging problem: no demonstration content travels in the release.
+| Check | Result |
+| --- | --- |
+| `pnpm lint` | clean |
+| `pnpm typecheck` | clean |
+| `pnpm test` (existing unit suite, unchanged) | 82 files, **1 989 tests passed** |
+| `pnpm build` | success; every declared route plus the proxy emitted |
+| Local production server, `Host: uno-starter.example` | `/en-001`, `/germany/en-001`, `/demo-1/en-001`, `/demo-1/en-001/{offerings,portfolio,faqs,contact}`, `/demo-1-london/en-gb`, `/demo-1-los-angeles/en-us`, `/demo-1-new-york/en-us`, `/demo-1-sydney/en-au`, `/demo-1-toronto/en-ca`, `/demo-2/en-001`, `/demo-2/en-001/{offerings,contact}`, `/` — **all 200** |
+| Exactly one navigation landmark per composition | `bar`: one `aria-label="Primary"` nav and no rail. `sidebar` (after the real preference POST): one rail and **no** bar. |
+| The switcher on `/demo-1/en-001` | nine options, absolute canonical targets, the current Site marked: `/en-001`, `/germany/en-001`, `/demo-1/en-001`, `/demo-1-london/en-gb`, `/demo-1-los-angeles/en-us`, `/demo-1-new-york/en-us`, `/demo-1-sydney/en-au`, `/demo-1-toronto/en-ca`, `/demo-2/en-001` |
+| Same-route switching | on `/demo-1/en-001/contact` the Cleaning Site is offered at `/demo-2/en-001/contact`; a Site that does not publish that route is offered at its Home |
+| Authored prose | the regional note renders as two separate paragraphs (`markdown: true`) |
+| Container-query CSS | `@container uno-sections` survives the production build |
 
-## Hosted evidence
+Nothing was added to the test suite, and no screenshot matrix, distribution run, installer run, workflow dispatch or packaging run was performed. No evidence directory was created.
 
-No hosted verdict exists for `106d54e`, and none is claimed: the branch is outside the workflow's trigger list by design, and no dispatch was issued. For the preserved demonstration candidate `e050c1a`, the last recorded results are Bootstrap `48759638379` (9/9) and Baseline `48759638338`, which was still pending when this preparation was approved; I have not observed a later result and therefore state none.
+## 6. Before and after, as the documents now serve them
 
-## Local viewing
+- **Before**: a header whose identity rewrapped depending on the composition; one `h1`; the same paragraph twice, once truncated; no image; no call to action; a 40rem column; and no way to reach the other eight websites.
+- **After**, the same address serves a stable identity line and one control cluster in both compositions; a display-scale headline over a one-sentence lede; a hero band; four service cards with photographs, prices and copy; four statistics; a testimonial or a local note; and a `Book a free visit` / `See recent work` pair — inside a wide column whose prose is still measured at 64ch.
+- **Foundation Sites** keep their authored content and narrow reading width, and gain the Page head, the module rhythm and the switcher.
+- **The neutral starter** is untouched on its own branch and will receive only these generic platform corrections once the Owner accepts them.
 
-Demonstration (unchanged, existing checkout, on `work/uno-assurance` at `e050c1a`):
+## 7. Remaining limitations and known costs
 
-```powershell
-cd C:\Users\Sean\Documents\Provelopment\00.foundation-uno
-pnpm dev     # open http://localhost:3000/en-001, /germany/en-001, /demo-1/en-001, /demo-2/en-001
-```
+- **No pixel evidence from this environment**, as stated in §1. Nothing here is a claim about how the live pages look on the Owner's screen; the CSS is reviewed against the reference's own rules, not rendered.
+- **Locally the deployment statement is not applied.** `deployment/uno.deploy.json` names `https://uno.provelopment.com`, but a local `next start` keeps the reserved example origin — the neutral declaration stands unless the process is hosted. So the switcher's absolute targets read `https://uno-starter.example/…` locally and will read the real origin in the hosted build. The hosted behaviour is the one the Owner will see, and I could not exercise it before publication.
+- **Render cost.** A page render now plans up to two candidates per sibling Site to prove the switcher's destinations. Those plans are memoised by source digest and are the same plans discovery already makes, but on this nine-Site demonstration the extra work is real and I did not measure it. If it proves material live, the honest fix is to prove only Home destinations — the documented safe fallback — and drop the same-route attempt.
+- **Content was replaced, not preserved in place.** The five regional Home pages no longer carry their long local essay; the detail remains on each Site's `service-area`, `offering` and `about` pages, and the previous text remains in Git. If the Owner wants that essay back on Home, it belongs below the cards rather than in place of them.
+- **Invented figures.** The statistics bands and the Cleaning testimonial are new illustrative copy for a fictional demonstration business, in the same spirit as the prices and testimonials already there. The Sites' fictional notices are unchanged.
+- **The new dictionary key** must be added to any dictionary authored before this release, per `OPERATIONS.md`; a dictionary that stays incomplete refuses its Pages, as designed.
+- **The switcher lists what the authority binds.** A Site declared in presentation but absent from `uno.config.json` is silently not offered: a mis-declared address looks like a missing website rather than an error.
 
-Neutral template (separate worktree, already installed and built):
+## 8. Status
 
-```powershell
-cd C:\Users\Sean\Documents\Provelopment\00.foundation-uno-neutral
-pnpm dev     # open http://localhost:3000/en-001, /en-001/about, /en-001/components
-pnpm build; pnpm start   # production view of the same three Pages
-```
+Implementation handback only. `work/uno-assurance` at `b433f57` is pushed as a stable, verified candidate; `main`, `template/neutral`, releases, tags, DNS and providers are untouched, and every integration remains OFF. I claim no Owner visual acceptance and no publication: the next step is MCA inspection of this revision and the existing hosted results, then the qualified publication the Owner has authorized so the corrected websites can be judged **live** — the only review that settles whether the presentation now matches or beats the reference.
 
-That checkout is clean at `106d54e`; its ignored `node_modules/`, `.next/` and `release/provelopment-foundation-uno-0.1.0/` are the state needed to view and inspect the packaged candidate, and can be deleted at any time without touching the branch.
-
-## Status
-
-The separation is prepared, not published. Both configurations remain independently viewable, no genuine configuration blocker was found, and no platform code change was required or made. What remains is Owner visual/content review of both configurations, then the acceptance and sealing decision; `main` remains at `25a0982`.
