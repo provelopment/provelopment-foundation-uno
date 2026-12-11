@@ -1,9 +1,10 @@
-# Master plan — finish and seal Foundation Uno
+# Master plan — complete presentation, then seal Foundation Uno
 
-Owner direction 2026-12-11: complete approved generic single-Entity platform and seal for ordinary configuration/content use. No additional functionality approved. Demonstrations solely check easy, quick, minimal-effort authoring; nine Sites/149 representations are historical example inventory, not platform acceptance requirements.
+Owner direction 2026-12-11: one Entity per Installation; finished reusable platform, configuration/content-only ordinary authoring, no secondary verification project. Demos exist solely to assess ease, speed and quality of creating websites. Prior cleanup and neutral separation remain accepted; live Owner review rejects current visual/navigation outcome, so sealing is held.
 
-1. Cleanup and scoped independent review accepted; separate authored demo e050c1a and neutral 106d54e prepared and accepted, identical platform code; exact common-platform hosted Baseline/Bootstrap green.
-2. Owner reviews websites and decides explicit acceptance/publication/sealing and neutral delivery form; MCA coordinates only authorized completion. No release/tag/provider activation by implication.
-3. After sealing, ordinary valid content/configuration changes require no platform or developer-test changes; Owner accepts websites. New platform work requires separate Owner scope.
+1. Reference-led bounded correction of shared Site switching and common shell/page presentation; no bespoke business template or unrelated functionality.
+2. Apply existing authored presentation/modules to demonstrate reference-quality websites; review all existing demo Sites, not fixed acceptance inventories. Reuse existing proportionate developer checks only, no new assurance machinery.
+3. MCA reviews actual changes, independent focused review as appropriate under SOP, publish qualified corrected demonstration through existing main/Vercel path within Owner authorization; Owner reviews actual live websites. No local Owner setup.
+4. Carry identical approved generic platform corrections into neutral template while preserving distinct neutral content; no new packaging mechanism. Owner accepts and explicitly seals/releases. After sealing ordinary authoring remains configuration/content only.
 
-Historical migration and qualification evidence retained in Git; no new demo inventory requirement.
+Historical cleanup, evidence and content separation preserved in Git.
