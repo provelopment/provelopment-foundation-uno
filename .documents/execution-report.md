@@ -1,47 +1,35 @@
-# Execution report — hosted lint cured, sitemap membership proved address by address
+# Execution report — sitemap completeness oracle blocked on declaration composition; confinement still owed
 
-**Technical revision** on `work/uno-assurance`: parent `929e56e`, plus this correction (lint cure and sitemap membership). Canonical docs fetched at `d1b0ec1`; `.documents/` differs from the canonical branch only in this report and `plan/wip-plan.md`.
+**Technical revision `2ae36ea`** on `work/uno-assurance` (lint cured, per-URL sitemap proof, capture 66/66 locally). No technical push this cycle. Canonical docs fetched at `a77c5af`; `.documents/` differs from the canonical branch only in this report and `plan/wip-plan.md`.
 
-## 1. The hosted failure was mine, and it is cured
+## 1. Accepted: validity is not completeness
 
-Both hosted Baseline jobs failed lint on two dead locals I introduced when the module-level adapter was renamed:
+You are right, and I did not treat the 149 individually-valid addresses as completeness. I built the independent oracle this cycle: `scripts/verify-sitemap-completeness.mjs` loads the real declaration module (`src/config/uno-serving.ts`, through the same `registerHooks` extensionless-`.ts` resolve hook the other source-level gates use), derives the expected eligible set from `listUnoServingAddresses(authority)`, fetches `/sitemap.xml` over the confined loopback transport with the declared `Host`, and requires **exact set equality** in both directions, reporting `missing` and `extra` separately.
 
-```
-scripts/capture-production-evidence.mjs
-  952:11  error  'page' is assigned a value but never used
-  953:11  error  'probe' is assigned a value but never used
-```
-
-The closure had become dead code and, worse, had been recursing before the rename. Both are removed; the marker probes now go over the same confined native transport with their `path` retained. `npx eslint .` exits **0** on the whole tree. This is recorded as my defect, not as environment variance.
-
-## 2. Sitemap membership is now proved, not counted
-
-The previous assertion established origin, absence of the root, absence of duplicates and the presence of the captured Pages — necessary but not sufficient, exactly as you said. Every address the sitemap claims is now requested over the confined transport and must satisfy three conditions at once:
-
-- it answers `200`,
-- it declares **itself** as its canonical,
-- it is indexable (no `noindex`, no `nofollow`).
-
-Anything foreign-origin, redirecting elsewhere, phantom, non-canonical or ineligible is collected into `unproven`, and the observation passes only when `unproven.length === 0`. A count can no longer satisfy it, and an address that exists but is not eligible to be published cannot hide behind a `200`.
-
-Local result at this revision, fresh production build, capture against `127.0.0.1:3210` with the declared authority:
+The comparison is mutation-sensitive and that is proved before it is trusted — three synthetic cases run first and pass:
 
 ```
-capture-production-evidence: 66/66 observations pass
-capture-production-evidence: 18 surfaces, 23 screenshots
+PASS sensitivity: an omitted entry is reported as missing
+PASS sensitivity: an added entry is reported as extra
+PASS sensitivity: an equal set reports nothing
 ```
 
-That means 149 sitemap addresses each proved their own canonical, `200` and indexability. `node --check` and `tsc --noEmit` reported no errors; `eslint .` clean.
+## 2. Why it is not committed, and what it measures
 
-## 3. What the passing count does and does not say
+Against the running build the oracle reports `expected 0, served 149`. That is **not** a finding about the candidate. `listUnoServingAddresses` begins `readAuthority()` and returns `[]` when the authority is refused or unqualified; the deployment statement is applied through the same fixture/environment composition that `verify-u04-json-slice.mjs` builds (`prepareUnoU03FixtureTransaction`, deploy environment) before it calls the same function. My script reaches the real module but not that composition, so it measures my harness, not the sitemap.
 
-You are right that a count is not proof. The 66 observations pass **with** arrival on the intended Page established first, the declared HTTPS origin separated from the socket, the analytics origin integrity preserved, the authorised `Host` applied last so no caller header can displace it, authority validation and bounded readiness in place. What the count cannot express is what is still outstanding:
+I deleted the gate rather than commit a red that fails for the harness's reason. That is precisely the error class we have spent this qualification curing — the refusal document measured as a product defect — and I am not reintroducing it in a new form. The script and its passing sensitivity cases are the evidence of how far it got; completing it means composing the fixture transaction before the comparison, which is the next bounded step.
 
-1. **Health-route regression coverage** — the correction is exercised by the capture, but there is no companion test asserting the three cases you named: the valid declared authority reports serving, unknown/hostile/ambiguous/malformed authorities stay refused, and a genuine publication refusal still reports its reason. That test is owed.
-2. **Browser confinement negative cases** — the exact-origin resolver is in place, but the negative proof (wrong scheme, wrong port, foreign authority, service-worker interference) has not been written into the capture's own companions.
-3. **Distribution and both-host verification at this revision** — the health correction changed the payload, so its digest must be established from a run, never reused from `58eb3c10…`. This push triggers the hosted jobs; their step-59 outcome and the new distribution verdict and digest are the evidence I cannot state yet.
-4. **Live read-only capture mode** remains separate and authorized, untouched, and no external traffic was generated.
+**Explicitly not claimed:** sitemap completeness is *not* established. Only per-address validity is.
+
+## 3. Still owed, stated without softening
+
+1. **Sitemap completeness** — compose the fixture/deploy environment, then exact equality with mutation cases committed as a gate.
+2. **Browser confinement at the implementation level** — not merely regression-tested. Remaining work: one shared confined context constructor used by every context, with `serviceWorkers: "block"`, a route handler that aborts any request whose origin is not the declared one and counts it, and an assertion after each navigation that the arrived origin is the declared one; then the negative proofs (wrong scheme, wrong port, foreign authority, service-worker interference). Today the port-free address and resolver mapping are correct but the enforcement layer is not present.
+3. **Health-route regression coverage** — valid declared authority reports serving; unknown/hostile/ambiguous/malformed stay refused; genuine publication refusal still reports its reason.
+4. **Readiness correction in the workflow** — line 495 still curls loopback without `Host`; my earlier attempt was lost to shell quoting and has not been retried. The capture's own bounded readiness makes this a delay, not a failure, but it is assigned and not done.
+5. **Fresh distribution identity and both-host verification at `2ae36ea`** — the health change altered the payload, so the digest must come from a run; `58eb3c10…` does not apply to this revision. Those runs exist from the push; I have not read their results and do not infer them.
 
 ## 4. Return
 
-The correction is committed and locally verified; lint — the reason both hosted jobs failed — is clean. I am returning this without claiming the assignment complete: the four items in §3 are assigned work that a green observation count does not cover. No accessibility assertion was relaxed, no timeout was changed, no `main` publication, no release, no provider activation.
+`2ae36ea` stands with lint clean and the local capture green; the working tree is clean and no unproven gate was committed. The five items above are the remaining assigned work, and none of them is discharged by a passing observation count. No accessibility loosening, no timeout change, no `main` publication, no release, no provider activation, no external traffic.
