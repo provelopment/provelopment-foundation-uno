@@ -21,8 +21,11 @@ export const dynamic = "force-dynamic";
 /** The authored address the check exercises: the first published Page of the starter installation. */
 const PROBE_PATHNAME = "/en-001";
 
-export async function GET(): Promise<NextResponse> {
-  const decision = await resolveUnoServingRequest({ host: "", pathname: PROBE_PATHNAME });
+export async function GET(request: Request): Promise<NextResponse> {
+  // The address is looked up under the authority the caller actually reached, which is the same untrusted key the Site route uses. A missing or unknown
+  // authority stays refused by that resolver: nothing here supplies a default host, so an installation is never reported as serving on behalf of an
+  // authority it does not declare. The probe pathname remains the authored address, never a caller-supplied one.
+  const decision = await resolveUnoServingRequest({ host: request.headers.get("host") ?? "", pathname: PROBE_PATHNAME });
   const environment = readUnoDeployEnvironment();
 
   const body =

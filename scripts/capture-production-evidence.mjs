@@ -64,7 +64,8 @@ async function requestAs(hostHeader, path, options = {}) {
         port: TRANSPORT_PORT,
         method: options.method ?? "GET",
         path,
-        headers: { host: hostHeader, ...(options.headers ?? {}) },
+        // The authorised Host is applied last: a caller header may add, never displace it.
+        headers: { ...(options.headers ?? {}), host: hostHeader },
         timeout: REQUEST_TIMEOUT_MS,
       },
       (response) => {
@@ -95,10 +96,16 @@ const AUTHORITY = await (async () => {
   const explicit = option("authority", "");
   if (explicit !== "") return explicit;
   if (!LOOPBACK) return TRANSPORT.host;
-  const candidates = [...new Set(declaredOrigins.map((origin) => new URL(origin).hostname))];
-  for (const candidate of candidates) {
-    const answer = await requestAs(candidate, PAGES[0], { headers: { accept: "text/html" } });
-    if (answer.status === 200 && /<link rel="canonical"/u.test(answer.body)) return candidate;
+  // The installation declares one address map; the binding that owns the captured Page is the one whose served canonical is exactly its own declared
+  // origin plus that Page's path, with the shell title present. A 200 that carries some canonical is not evidence of the intended document.
+  for (const origin of declaredOrigins) {
+    const declared = new URL(origin);
+    const expected = `${declared.origin}${PAGES[0]}`;
+    const answer = await requestAs(declared.hostname, PAGES[0], { headers: { accept: "text/html" } });
+    if (answer.status !== 200) continue;
+    const canonical = /<link rel="canonical" href="([^"]+)"/u.exec(answer.body)?.[1] ?? "";
+    const titled = /<title>[^<]*\S[^<]*<\/title>/u.test(answer.body);
+    if (canonical === expected && titled) return declared.hostname;
   }
   return "";
 })();
@@ -106,7 +113,7 @@ const AUTHORITY = await (async () => {
 const PUBLIC = AUTHORITY !== "" ? `http://${AUTHORITY}` : BASE;
 
 /** The response interface the observations already consume, over the native transport. */
-const probe = async (path, options = {}) => {
+const probeAs = async (path, options = {}) => {
   const answer = await requestAs(AUTHORITY, `${path}`, options);
   return {
     status: () => answer.status,
@@ -141,7 +148,10 @@ const awaitIntendedDocument = async (attempts = 60) => {
  */
 let DECLARED = "";
 // The declared origin is the authority confirmed by evidence, never a canonical read back through the transport it is meant to test.
-DECLARED = AUTHORITY === "" ? BASE : `http://${AUTHORITY}`;
+DECLARED = (() => {
+  const match = declaredOrigins.find((origin) => new URL(origin).hostname === AUTHORITY);
+  return match === undefined ? (AUTHORITY === "" ? BASE : `http://${AUTHORITY}`) : new URL(match).origin;
+})();
 
 const startedAt = new Date();
 const record = {
@@ -804,20 +814,26 @@ async function capturePublication(browser) {
   try {
     const page = await context.newPage();
 
-    const robots = await probe(`/robots.txt`);
+    const robots = await probeAs(`/robots.txt`);
     const robotsBody = await robots.text().catch(() => "");
     result.discovery.robots = { status: robots.status(), hasSitemap: /sitemap:/iu.test(robotsBody) };
-    const sitemap = await probe(`/sitemap.xml`);
+    const sitemap = await probeAs(`/sitemap.xml`);
     const sitemapBody = await sitemap.text().catch(() => "");
     const locations = [...sitemapBody.matchAll(/<loc>([^<]+)</gu)].map((match) => match[1]);
     result.discovery.sitemap = {
       status: sitemap.status(),
       locations,
+      // Reconciled against the candidate's declaration: every captured Page is listed at its declared canonical, every entry belongs to the declared
+      // origin, the root demonstration is absent, and no address repeats. The neutral starter is its own three-Page case, so equality with three is not
+      // asserted for a deployment that publishes nine Sites.
       listsExactlyTheThreeAuthoredPages:
-        locations.length === PAGES.length && PAGES.every((path) => locations.includes(`${DECLARED === "" ? BASE : DECLARED}${path}`)),
+        locations.length >= PAGES.length &&
+        PAGES.every((path) => locations.includes(`${DECLARED}${path}`)) &&
+        locations.every((location) => location.startsWith(`${DECLARED}/`)) &&
+        new Set(locations).size === locations.length,
       excludesRootDemonstration: !locations.includes(`${DECLARED === "" ? BASE : DECLARED}/`) && !locations.includes(`${DECLARED === "" ? BASE : DECLARED}`),
     };
-    const alias = await probe(`/en`);
+    const alias = await probeAs(`/en`);
     result.discovery.englishAlias = { status: alias.status(), location: alias.headers().location ?? null };
 
     // The metadata of the three authored Pages, as served.
@@ -839,7 +855,7 @@ async function capturePublication(browser) {
     }
 
     // The unpublished address is a real 404 that names no canonical and offers a way home.
-    const missing = await probe(`/en-001/no-such-page`);
+    const missing = await probeAs(`/en-001/no-such-page`);
     const missingBody = await missing.text().catch(() => "");
     result.refusal.missing = {
       status: missing.status(),
@@ -863,7 +879,7 @@ async function capturePublication(browser) {
     };
 
     // Delivery OFF: the endpoint refuses an unauthorised submission, and no served form posts to it.
-    const contact = await probe("/api/contact", {
+    const contact = await probeAs("/api/contact", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ formRef: "home-enquiry", fields: { message: "RR5 read-only probe" } }),
@@ -882,9 +898,9 @@ async function capturePublication(browser) {
     // `IC6.11`: a collection is same-origin by contract, so the probe states the origin it observes — through a plain HTTP client rather than the
     // browser context, which is free to drop a header a page would not be allowed to set. Without an origin the route refuses the request as foreign
     // (403) and the probe never reaches the question it is asking: does an installation that measures nothing say so?
-    const analytics = await probe("/api/analytics", {
+    const analytics = await probeAs("/api/analytics", {
       method: "POST",
-      headers: { "content-type": "application/json", origin: PUBLIC },
+      headers: { "content-type": "application/json", origin: DECLARED },
       body: JSON.stringify({ event: "page-view", path: "/en-001" }),
     });
     result.delivery.analyticsStatus = analytics.status;
@@ -902,7 +918,7 @@ async function capturePublication(browser) {
     result.delivery.analyticsBodyBytes = Buffer.byteLength(await analytics.text());
 
     // The mediated branding surface and the owned-media route, as delivered.
-    const brand = await probe(`/brand/uno-logo.svg`);
+    const brand = await probeAs(`/brand/uno-logo.svg`);
     result.delivery.brand = {
       status: brand.status(),
       contentType: brand.headers()["content-type"] ?? null,
@@ -910,11 +926,11 @@ async function capturePublication(browser) {
     };
     const media = [];
     for (const index of [0, 1, 2]) {
-      const response = await probe(`/uno-media/en-001/components/${index}`);
+      const response = await probeAs(`/uno-media/en-001/components/${index}`);
       media.push({ index, status: response.status(), contentType: response.headers()["content-type"] ?? null, bytes: (await response.body()).length });
     }
     result.delivery.media = media;
-    const health = await probe(`/api/uno-health`);
+    const health = await probeAs(`/api/uno-health`);
     result.delivery.health = { status: health.status(), body: (await health.text().catch(() => "")).slice(0, 200) };
     return result;
   } finally {
@@ -935,7 +951,7 @@ async function captureDeploymentMarker(browser) {
   try {
     const page = await context.newPage();
     const probe = async (path) => {
-      const response = await probe(`${path}`);
+      const response = await probeAs(`${path}`);
       const body = await response.text().catch(() => "");
       return {
         path,
@@ -947,7 +963,7 @@ async function captureDeploymentMarker(browser) {
     };
     const probes = [];
     for (const path of ["/brand/zzz.txt", "/brand/uno-logo.svg", "/brand", "/brand/mediation/notes.txt"]) {
-      probes.push(await probe(path));
+      probes.push(await probeAs(path));
     }
     return {
       deploymentId: null,
