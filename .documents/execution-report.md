@@ -96,5 +96,5 @@ Nothing was added to the test suite, and no screenshot matrix, distribution run,
 
 ## 8. Status
 
-Implementation handback only. `work/uno-assurance` at `b433f57` is pushed as a stable, verified candidate; `main`, `template/neutral`, releases, tags, DNS and providers are untouched, and every integration remains OFF. I claim no Owner visual acceptance and no publication: the next step is MCA inspection of this revision and the existing hosted results, then the qualified publication the Owner has authorized so the corrected websites can be judged **live** — the only review that settles whether the presentation now matches or beats the reference.
+Implementation handback only. `work/uno-assurance` at `b433f57` is pushed as a stable, verified candidate, and the branch head is a documentation-only commit on top of it; `main`, `template/neutral`, releases, tags, DNS and providers are untouched, and every integration remains OFF. I claim no Owner visual acceptance and no publication: the next step is MCA inspection of this revision and the existing hosted results, then the qualified publication the Owner has authorized so the corrected websites can be judged **live** — the only review that settles whether the presentation now matches or beats the reference.
 
