@@ -38,12 +38,8 @@ jobs:
   verify:
     name: verify (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    # This job runs the whole local regression suite twice, on both hosts, including the real
-    # production build, the 1423-assertion U03 published Pages gate, the 124-cell responsive
-    # matrix and the P6 three-Site HTTP proof. That exceeded the former 30-minute cap, so the
-    # job was being cancelled mid-suite (later steps reported as `skipped`, never as failures)
-    # before the consent guard and the remaining gates could report at all. The cap is a
-    # resource limit, not an oracle: it bounds how long a gate may take, never what it asserts.
+    # This job runs the retained local regression suite twice, on both hosts, including the real production build.
+    # The timeout is a resource limit, not an oracle: it bounds how long a gate may take, never what it asserts.
     timeout-minutes: 90
     strategy:
       fail-fast: false
@@ -173,24 +169,15 @@ jobs:
         run: pnpm test
         shell: bash
 
-      # Blocking hermetic U04 contract gate (UNO-WO-036 / R02). The browser runner below proves what the product
-      # actually renders; this dependency-free test proves that runner's own contract — its mandatory evidence, the
-      # absence of any skip or bypass, its fixture restoration, the 27-case transaction suite it reuses — and that the
-      # single dark browser context it relies on keeps both the dark colour scheme and reduced motion. It is a separate
-      # blocking step on both hosts, because a contract test that never runs in CI cannot fail.
       - name: Production build
         run: pnpm build
         shell: bash
 
-      # Blocking bounded-payload gate (UNO-WO-033 / R01). It reads the build's own `.nft.json` tracing evidence and
-      # fails unless the server payload contains exactly the declared deployment inputs and authored sources — no
-      # `.documents/`, no private ACTIVE, no `.temp/`, no test harness, no scripts, no public folder, no parent or
-      # sibling path. A silently unbounded trace fails here even when the build printed no warning at all.
       - name: Client-bundle privacy (committed build)
         run: pnpm test:bundle:privacy
         shell: bash
 
-      # Blocking function-input contract gate (U07). The trace gate above proves the payload is *bounded*; this one proves every
+      # Blocking function-input contract gate (U07). It proves every
       # consuming bundle physically *carries* the declarations and authored sources it reads at request time. A platform packages each
       # route separately, and a declaration read through a computed path is present in this checkout and absent from a packaged function;
       # that is how a published Page came to refuse its own address on the live domain while this checkout served it.
@@ -232,8 +219,6 @@ jobs:
       # assertion, or grows a way to reach the network.
       # Hermetic check that the operator runbook and the configuration example still match the implementation, that every
       # distributed value is a placeholder, and that the retired configuration names stay retired.
-      # `F1`: maps, directions and external booking, driven through the served Page in a real browser. The gate swaps the Site's
-      # action declaration per state and proves the published markup, the keyboard and the restoration.
       - name: Operator documentation and configuration example
         run: pnpm test:docs
         shell: bash
@@ -256,8 +241,3 @@ jobs:
       - name: Run production HTTP (English demonstration)
         run: pnpm test:http
         shell: bash
-
-      # Blocking U03 fail-closed integration gate (UNO-WO-028 / R01). The committed deployment
-      # declares no canonical base and publishes no Page, so every localized address, robots.txt
-      # and sitemap.xml must answer a real 404 while `/` keeps its approved copy and noindex.
-      # Read-only: no provider call, no deployment, no rewrite and no bypass.

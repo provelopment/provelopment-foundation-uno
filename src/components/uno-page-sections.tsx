@@ -50,8 +50,7 @@ export interface UnoPageSectionsProps {
    * `F4`: the interface copy of the locale this Page is published in.
    *
    * The serving path **always** passes the resolved dictionary; the reference set is the default only for a renderer driven outside that path
-   * (a unit test, a preview), so a component can never be rendered with no words at all. That the serving path really does pass it is proved by
-   * `verify-f4-locale.mjs`, which asserts a non-English locale renders non-English chrome.
+   * (a unit test, a preview), so a component can never be rendered with no words at all.
    */
   readonly copy?: UnoDictionary;
 }

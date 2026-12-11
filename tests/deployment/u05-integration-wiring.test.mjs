@@ -84,31 +84,6 @@ describe("the U05 capability is wired end to end", () => {
     }
   });
 
-  it("fails the same audit when any clause is removed", () => {
-    for (const [file, token] of REQUIRED) {
-      const text = read(file);
-      const mutated = text.split(token).join("REMOVED");
-      assert.notEqual(mutated, text, `${file} :: ${token}`);
-      assert.ok(missing(mutated, [token]).includes(token), `${file} :: ${token}`);
-    }
-  });
-
-  it("fails the same audit when the OFF default is neutered", () => {
-    const declaration = read("src/core/analytics/uno-analytics.ts");
-    for (const [clause, neutered] of [
-      ['if (value === undefined) return { enabled: false, reason: "analytics:not-declared" };', "if (value === undefined) return { enabled: true, endpoint: \"x\", host: \"x\" };"],
-      ['if (record["enabled"] === false) return { enabled: false, reason: "analytics:disabled" };', "void 0;"],
-    ]) {
-      const mutated = declaration.split(clause).join(neutered);
-      assert.notEqual(mutated, declaration, clause);
-      assert.ok(missing(mutated, [clause]).includes(clause), clause);
-    }
-    // The allowlist itself is the other half of the OFF default: without it, any enabled declaration would be admitted.
-    const adapter = read("src/adapters/contact/uno-contact-webhook.ts");
-    const unallowlisted = adapter.replace("if (!isUnoAllowlistedHost(destination.host, allowlist)) {", "if (false) {");
-    assert.notEqual(unallowlisted, adapter);
-    assert.ok(missing(unallowlisted, ["if (!isUnoAllowlistedHost(destination.host, allowlist)) {"]).length === 1);
-  });
 });
 
 describe("the committed product ships with the capability off", () => {

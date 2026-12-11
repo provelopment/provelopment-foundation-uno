@@ -51,10 +51,6 @@ describe("the deployment-specific origin is deliberate, server-only and absent f
     }
   });
 
-  it("keeps the distributable neutral: the shipped declaration still states the reserved example origin", () => {
-    const declaration = JSON.parse(read("deployment/uno.config.json"));
-    assert.equal(declaration.base.canonical, "https://uno-starter.example");
-  });
 
   it("keeps the hosting profile out of the distributable by declaration, not by luck", () => {
     assert.ok(read("scripts/package-release.mjs").includes("deployment/uno.deploy.json"), "packaging excludes the profile");

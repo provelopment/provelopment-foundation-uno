@@ -1,8 +1,8 @@
 /**
  * Foundation Uno — the one definition of a *server-only import terminal*.
  *
- * WHAT THIS IS. Two dependency scanners answer a client/server question: `uno-architecture-graph.mjs` and
- * `verify-uno-module-boundaries.mjs`. Both must agree on what "the server" means at the end of an import chain, or one
+ * WHAT THIS IS. The dependency scanners answer a client/server question: `verify-uno-module-boundaries.mjs` and the
+ * per-capability scanners that compose it. They must agree on what "the server" means at the end of an import chain, or one
  * of them will keep reporting a clean bundle for a chain the other knows is a leak. This module is that one definition.
  *
  * THE THREE TERMINALS.

@@ -19,8 +19,8 @@ import type { NextConfig } from 'next';
  * authored content are then no longer discovered by static analysis either. They are therefore listed
  * here, explicitly and narrowly, for exactly the three server routes that read them at runtime. Nothing
  * else is included: no `.documents/`, no private ACTIVE, no `.temp/`, no test harness, no parent or
- * sibling path, and no wildcard that could reach them. `scripts/verify-u03-trace.mjs` refuses a build
- * where this list is missing, widened or ineffective.
+ * sibling path, and no wildcard that could reach them. A build whose tracing misses this list is
+ * refused rather than shipped.
  */
 const UNO_DEPLOYMENT_INPUTS = [
   './deployment/efs/manifest.json',
@@ -33,8 +33,8 @@ const UNO_DEPLOYMENT_INPUTS = [
 /**
  * The four owned-media zone roots (`UNO-WO-040 / R01`). Each is a *named* root, not a wildcard over `deployment/**` or
  * `public/**`: the page route needs them to render an accepted JSON Page's media, and the media route needs them to read
- * one already-authorised occurrence. `scripts/verify-u03-trace.mjs` refuses a build where this list is missing, widened
- * or ineffective, so the bounded tracing stays provable rather than promised.
+ * one already-authorised occurrence. A build where this list is missing, widened or ineffective is refused,
+ * so the bounded tracing stays provable rather than promised.
  */
 const UNO_MEDIA_ZONE_INPUTS = [
   './deployment/efs/capsule/**/*',
@@ -70,8 +70,8 @@ const nextConfig: NextConfig = {
    * step, so *every* `/brand/**` request reaches the one route that validates the bytes, and it can only leave as a proved asset or a
    * bodiless 404. The route receives the whole remainder as one parameter and refuses anything that is not a single flat admitted name.
    *
-   * This is the only routing rule the product declares: `scripts/verify-vercel-readiness.mjs` refuses any other `rewrites` or
-   * `redirects` entry, and refuses a second rule inside this one.
+   * This is the only routing rule the product declares: any other `rewrites` or `redirects` entry, or a second rule
+   * inside this one, is refused.
    */
   async rewrites() {
     return {

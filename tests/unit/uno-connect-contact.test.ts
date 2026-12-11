@@ -315,7 +315,7 @@ describe("the composed message and the localized copy", () => {
 
   // `F4`: the contact surface reads the one interface dictionary. What this file can still assert on its own is that the reference set is
   // *complete* — every catalogue key has words — and that its single bound is formatted rather than concatenated. Which language a served
-  // Page reads is decided by the authored dictionaries, and `verify-f4-locale.mjs` proves that against the real server.
+  // Page reads is decided by the authored dictionaries.
   it("holds a complete interface dictionary, so no contact state can fall back to an empty sentence", () => {
     for (const key of Object.keys(UNO_DICTIONARY_CATALOGUE) as UnoDictionaryKey[]) {
       expect(UNO_DICTIONARY_REFERENCE[key].length, key).toBeGreaterThan(0);
