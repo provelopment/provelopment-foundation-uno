@@ -21,6 +21,7 @@
  * source file names the hosting repository's domain. An operator (or a CI job) states the alias it is actually observing.
  */
 import { createHash } from "node:crypto";
+import { request as httpRequest } from "node:http";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -43,6 +44,95 @@ const VIEWPORTS = [320, 390, 768, 1280];
 const PAGES = ["/en-001", "/en-001/about", "/en-001/components"];
 
 /**
+ * The installation's declared publication authority, held apart from the socket that carries the capture.
+ *
+ * Measured on a fresh production build: `Host: 127.0.0.1:3210` answers the product's own 404, `Host: <authority>:3210` answers 404 as well, and
+ * `Host: <authority>` answers 200. The authority is matched **without** the port, so the port belongs to the transport and never to `Host`. The
+ * authority is confirmed by evidence — the declared origin that answers the first captured Page — rather than by position or a self-derived canonical.
+ */
+const TRANSPORT = new URL(BASE);
+const LOOPBACK = ["127.0.0.1", "::1", "localhost"].includes(TRANSPORT.hostname);
+const TRANSPORT_PORT = Number(TRANSPORT.port === "" ? (TRANSPORT.protocol === "https:" ? 443 : 80) : TRANSPORT.port);
+const REQUEST_TIMEOUT_MS = 30_000;
+
+/** One real request over the loopback socket with an explicit declared `Host`, as `verify-u03-multisite-http` proves it. */
+async function requestAs(hostHeader, path, options = {}) {
+  return new Promise((settle) => {
+    const request = httpRequest(
+      {
+        host: TRANSPORT.hostname,
+        port: TRANSPORT_PORT,
+        method: options.method ?? "GET",
+        path,
+        headers: { host: hostHeader, ...(options.headers ?? {}) },
+        timeout: REQUEST_TIMEOUT_MS,
+      },
+      (response) => {
+        const chunks = [];
+        response.on("data", (chunk) => chunks.push(Buffer.from(chunk)));
+        response.on("end", () => {
+          const raw = Buffer.concat(chunks);
+          settle({ status: response.statusCode ?? 0, headers: response.headers, body: raw.toString("utf8"), raw });
+        });
+      },
+    );
+    request.on("timeout", () => request.destroy(new Error("request:timeout")));
+    request.on("error", (error) => settle({ status: 0, headers: {}, body: "", raw: Buffer.alloc(0), error: String(error.message) }));
+    request.end(options.body === undefined ? undefined : options.body);
+  });
+}
+
+const declaredOrigins = (() => {
+  try {
+    const config = JSON.parse(readFileSync(new URL("../deployment/uno.config.json", import.meta.url), "utf8"));
+    return (config.sites ?? []).map((site) => site.origin).filter((origin) => typeof origin === "string" && origin !== "");
+  } catch {
+    return [];
+  }
+})();
+
+const AUTHORITY = await (async () => {
+  const explicit = option("authority", "");
+  if (explicit !== "") return explicit;
+  if (!LOOPBACK) return TRANSPORT.host;
+  const candidates = [...new Set(declaredOrigins.map((origin) => new URL(origin).hostname))];
+  for (const candidate of candidates) {
+    const answer = await requestAs(candidate, PAGES[0], { headers: { accept: "text/html" } });
+    if (answer.status === 200 && /<link rel="canonical"/u.test(answer.body)) return candidate;
+  }
+  return "";
+})();
+/** What the product must see: the declared authority, port-free. */
+const PUBLIC = AUTHORITY !== "" ? `http://${AUTHORITY}` : BASE;
+
+/** The response interface the observations already consume, over the native transport. */
+const probe = async (path, options = {}) => {
+  const answer = await requestAs(AUTHORITY, `${path}`, options);
+  return {
+    status: () => answer.status,
+    statusCode: answer.status,
+    headers: () => answer.headers,
+    text: async () => answer.body,
+    body: async () => answer.raw,
+    error: answer.error ?? null,
+  };
+};
+
+/**
+ * Bounded readiness on the intended successful document. The previous readiness asked loopback for `/en-001`, which never answers 200, so it
+ * exhausted its loop and started the capture against a refusal document. This waits for the declared authority to answer the first Page, and fails
+ * as a named error rather than proceeding on the wrong document.
+ */
+const awaitIntendedDocument = async (attempts = 60) => {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    const answer = await requestAs(AUTHORITY, PAGES[0], { headers: { accept: "text/html" } });
+    if (answer.status === 200 && /<html/u.test(answer.body)) return true;
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+  }
+  throw new Error(`capture: ${PAGES[0]} did not answer 200 for authority ${AUTHORITY === "" ? "(none discovered)" : AUTHORITY} at ${PUBLIC}`);
+};
+
+/**
  * The origin the product **declares**, which is not necessarily the address it was captured from.
  *
  * `IC6.11`: a capture against a local production build observes loopback while the pages declare the Site's own canonical origin, so comparing a
@@ -50,20 +140,16 @@ const PAGES = ["/en-001", "/en-001/about", "/en-001/components"];
  * the canonical and sitemap comparisons; `--base` remains the address that was actually observed.
  */
 let DECLARED = "";
-try {
-  const probe = await fetch(`${BASE}/en-001`, { redirect: "manual" });
-  const html = await probe.text();
-  const canonical = /<link rel="canonical" href="([^"]+)"/u.exec(html)?.[1] ?? "";
-  if (canonical !== "") DECLARED = new URL(canonical).origin;
-} catch {
-  DECLARED = "";
-}
+// The declared origin is the authority confirmed by evidence, never a canonical read back through the transport it is meant to test.
+DECLARED = AUTHORITY === "" ? BASE : `http://${AUTHORITY}`;
 
 const startedAt = new Date();
 const record = {
   purpose: "RR5 production evidence for the exact candidate",
   candidateCommit: SHA,
   base: BASE,
+  authority: AUTHORITY === "" ? null : AUTHORITY,
+  publicBase: PUBLIC,
   deploymentId: null,
   observation: { startedAtUtc: startedAt.toISOString(), finishedAtUtc: null },
   browser: null,
@@ -194,7 +280,7 @@ async function captureSurface(browser, path, width, scheme) {
   const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme });
   try {
     const page = await context.newPage();
-    const response = await page.goto(`${BASE}${path}`, { waitUntil: "load", timeout: 60_000 });
+    const response = await page.goto(`${PUBLIC}${path}`, { waitUntil: "load", timeout: 60_000 });
     await page.waitForTimeout(250);
     const seen = await readSurface(page, response);
     const name = `${path.replaceAll("/", "_").replace(/^_/u, "") || "root"}-${width}-${scheme}.png`;
@@ -218,7 +304,7 @@ async function captureKeyboard(browser, width) {
   };
   try {
     const page = await context.newPage();
-    await page.goto(`${BASE}/en-001`, { waitUntil: "load", timeout: 60_000 });
+    await page.goto(`${PUBLIC}/en-001`, { waitUntil: "load", timeout: 60_000 });
 
     // 1. The skip affordance: first Tab reaches it, Enter moves focus into the main landmark.
     await page.keyboard.press("Tab");
@@ -261,7 +347,7 @@ async function captureKeyboard(browser, width) {
     // 2. Forward traversal: the authored keyboard sequence, in document order, every stop a real control with a visible, unobscured ring inside the viewport.
     // The sequence is enumerated from the served document rather than assumed at a fixed length: a count is a guess about the page, and this Page authored
     // twenty-five stops. What is asserted is that nothing authored is skipped, nothing un-authored is reached, and the order is the document's own.
-    await page.goto(`${BASE}/en-001`, { waitUntil: "load", timeout: 60_000 });
+    await page.goto(`${PUBLIC}/en-001`, { waitUntil: "load", timeout: 60_000 });
     const expectedStops = await page.evaluate(() =>
       [...document.querySelectorAll('a[href], button, input:not([type="hidden"]), select, textarea, summary, [tabindex]:not([tabindex="-1"])')]
         .filter((element) => {
@@ -490,12 +576,12 @@ async function capturePreferences(browser, width) {
     await page.waitForTimeout(200);
     // The choice is recorded in a cookie, and the document that carries it is the reader's **next** navigation. Measuring straight after the 303
     // compares a document rendered before the choice with the choice itself — which is how a working preference reads as a broken one.
-    await page.goto(`${BASE}${new URL(page.url()).pathname}`, { waitUntil: "load", timeout: 30_000 }).catch(() => null);
+    await page.goto(`${PUBLIC}${new URL(page.url()).pathname}`, { waitUntil: "load", timeout: 30_000 }).catch(() => null);
     return action;
   };
   try {
     const page = await context.newPage();
-    await page.goto(`${BASE}/en-001`, { waitUntil: "load", timeout: 60_000 });
+    await page.goto(`${PUBLIC}/en-001`, { waitUntil: "load", timeout: 60_000 });
     const light = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
     const darkAction = await submitPreference(page, "/uno-theme/dark");
@@ -563,7 +649,7 @@ async function captureComponents(browser, width) {
   };
   try {
     const page = await context.newPage();
-    await page.goto(`${BASE}/en-001/components`, { waitUntil: "load", timeout: 60_000 });
+    await page.goto(`${PUBLIC}/en-001/components`, { waitUntil: "load", timeout: 60_000 });
 
     // Disclosure: a native summary is focusable, toggles from the keyboard, and keeps focus where the visitor put it.
     const disclosure = await page.evaluate(() => {
@@ -674,7 +760,7 @@ async function capturePerformance(browser, path) {
       window.__unoMetrics = state;
     });
     const page = await context.newPage();
-    const response = await page.goto(`${BASE}${path}`, { waitUntil: "load", timeout: 60_000 });
+    const response = await page.goto(`${PUBLIC}${path}`, { waitUntil: "load", timeout: 60_000 });
     await page.waitForTimeout(2000);
     const measured = await page.evaluate(() => {
       const navigation = performance.getEntriesByType("navigation")[0] ?? null;
@@ -718,10 +804,10 @@ async function capturePublication(browser) {
   try {
     const page = await context.newPage();
 
-    const robots = await page.request.get(`${BASE}/robots.txt`, { maxRedirects: 0, timeout: 30_000 });
+    const robots = await probe(`/robots.txt`);
     const robotsBody = await robots.text().catch(() => "");
     result.discovery.robots = { status: robots.status(), hasSitemap: /sitemap:/iu.test(robotsBody) };
-    const sitemap = await page.request.get(`${BASE}/sitemap.xml`, { maxRedirects: 0, timeout: 30_000 });
+    const sitemap = await probe(`/sitemap.xml`);
     const sitemapBody = await sitemap.text().catch(() => "");
     const locations = [...sitemapBody.matchAll(/<loc>([^<]+)</gu)].map((match) => match[1]);
     result.discovery.sitemap = {
@@ -731,12 +817,12 @@ async function capturePublication(browser) {
         locations.length === PAGES.length && PAGES.every((path) => locations.includes(`${DECLARED === "" ? BASE : DECLARED}${path}`)),
       excludesRootDemonstration: !locations.includes(`${DECLARED === "" ? BASE : DECLARED}/`) && !locations.includes(`${DECLARED === "" ? BASE : DECLARED}`),
     };
-    const alias = await page.request.get(`${BASE}/en`, { maxRedirects: 0, timeout: 30_000 });
+    const alias = await probe(`/en`);
     result.discovery.englishAlias = { status: alias.status(), location: alias.headers().location ?? null };
 
     // The metadata of the three authored Pages, as served.
     for (const path of PAGES) {
-      const response = await page.goto(`${BASE}${path}`, { waitUntil: "load", timeout: 60_000 });
+      const response = await page.goto(`${PUBLIC}${path}`, { waitUntil: "load", timeout: 60_000 });
       const seen = await readSurface(page, response);
       result.pages[path] = {
         status: seen.status,
@@ -753,7 +839,7 @@ async function capturePublication(browser) {
     }
 
     // The unpublished address is a real 404 that names no canonical and offers a way home.
-    const missing = await page.request.get(`${BASE}/en-001/no-such-page`, { maxRedirects: 0, timeout: 30_000 });
+    const missing = await probe(`/en-001/no-such-page`);
     const missingBody = await missing.text().catch(() => "");
     result.refusal.missing = {
       status: missing.status(),
@@ -763,7 +849,7 @@ async function capturePublication(browser) {
     };
 
     // The root demonstration is distinct from the authored Pages: English, unindexed, no canonical of its own.
-    const rootResponse = await page.goto(`${BASE}/`, { waitUntil: "load", timeout: 60_000 });
+    const rootResponse = await page.goto(`${PUBLIC}/`, { waitUntil: "load", timeout: 60_000 });
     const rootSeen = await readSurface(page, rootResponse);
     result.root = {
       status: rootSeen.status,
@@ -777,13 +863,12 @@ async function capturePublication(browser) {
     };
 
     // Delivery OFF: the endpoint refuses an unauthorised submission, and no served form posts to it.
-    const contact = await page.request.post(`${BASE}/api/contact`, {
-      data: { formRef: "home-enquiry", fields: { message: "RR5 read-only probe" } },
+    const contact = await probe("/api/contact", {
+      method: "POST",
       headers: { "content-type": "application/json" },
-      maxRedirects: 0,
-      timeout: 30_000,
+      body: JSON.stringify({ formRef: "home-enquiry", fields: { message: "RR5 read-only probe" } }),
     });
-    await page.goto(`${BASE}/en-001`, { waitUntil: "load", timeout: 60_000 });
+    await page.goto(`${PUBLIC}/en-001`, { waitUntil: "load", timeout: 60_000 });
     result.delivery = {
       contactStatus: contact.status(),
       ...(await page.evaluate(() => ({
@@ -797,28 +882,27 @@ async function capturePublication(browser) {
     // `IC6.11`: a collection is same-origin by contract, so the probe states the origin it observes — through a plain HTTP client rather than the
     // browser context, which is free to drop a header a page would not be allowed to set. Without an origin the route refuses the request as foreign
     // (403) and the probe never reaches the question it is asking: does an installation that measures nothing say so?
-    const analytics = await fetch(`${BASE}/api/analytics`, {
+    const analytics = await probe("/api/analytics", {
       method: "POST",
-      headers: { "content-type": "application/json", origin: BASE },
+      headers: { "content-type": "application/json", origin: PUBLIC },
       body: JSON.stringify({ event: "page-view", path: "/en-001" }),
-      redirect: "manual",
     });
     result.delivery.analyticsStatus = analytics.status;
     // `IC6.12`: which refusal it was, named rather than collapsed into a status code. `503` is the destination stage — the installation has nowhere to
     // send and says so — and is proved end to end in `verify-u05-enabled-states`. `403` is the collector refusing earlier, because it cannot establish
     // that the request came from its own origin. A `2xx` would be acceptance, and must fail this record.
     result.delivery.analyticsRefusal =
-      analytics.status === 503
+      analytics.statusCode === 503
         ? "not-enabled"
-        : analytics.status === 403
+        : analytics.statusCode === 403
           ? "origin-refused"
-          : analytics.status >= 200 && analytics.status < 300
+          : analytics.statusCode >= 200 && analytics.statusCode < 300
             ? "accepted"
-            : `unexpected-${analytics.status}`;
+            : `unexpected-${analytics.statusCode}`;
     result.delivery.analyticsBodyBytes = Buffer.byteLength(await analytics.text());
 
     // The mediated branding surface and the owned-media route, as delivered.
-    const brand = await page.request.get(`${BASE}/brand/uno-logo.svg`, { maxRedirects: 0, timeout: 30_000 });
+    const brand = await probe(`/brand/uno-logo.svg`);
     result.delivery.brand = {
       status: brand.status(),
       contentType: brand.headers()["content-type"] ?? null,
@@ -826,14 +910,11 @@ async function capturePublication(browser) {
     };
     const media = [];
     for (const index of [0, 1, 2]) {
-      const response = await page.request.get(`${BASE}/uno-media/en-001/components/${index}`, {
-        maxRedirects: 0,
-        timeout: 30_000,
-      });
+      const response = await probe(`/uno-media/en-001/components/${index}`);
       media.push({ index, status: response.status(), contentType: response.headers()["content-type"] ?? null, bytes: (await response.body()).length });
     }
     result.delivery.media = media;
-    const health = await page.request.get(`${BASE}/api/uno-health`, { maxRedirects: 0, timeout: 30_000 });
+    const health = await probe(`/api/uno-health`);
     result.delivery.health = { status: health.status(), body: (await health.text().catch(() => "")).slice(0, 200) };
     return result;
   } finally {
@@ -854,7 +935,7 @@ async function captureDeploymentMarker(browser) {
   try {
     const page = await context.newPage();
     const probe = async (path) => {
-      const response = await page.request.get(`${BASE}${path}`, { maxRedirects: 0, timeout: 30_000 });
+      const response = await probe(`${path}`);
       const body = await response.text().catch(() => "");
       return {
         path,
@@ -892,7 +973,7 @@ async function captureReducedMotion(browser) {
   const mark = (name, ok, detail = "") => steps.push({ name, ok, detail });
   try {
     const page = await context.newPage();
-    await page.goto(`${BASE}/en-001/components`, { waitUntil: "load", timeout: 60_000 });
+    await page.goto(`${PUBLIC}/en-001/components`, { waitUntil: "load", timeout: 60_000 });
     const motion = await page.evaluate(() => {
       const animated = [...document.querySelectorAll("*")]
         .filter((node) => {
@@ -1026,7 +1107,11 @@ async function main() {
     process.exitCode = 2;
     return;
   }
-  const browser = await chromium.launch();
+  await awaitIntendedDocument();
+  const browser = await chromium.launch({
+    args:
+      AUTHORITY !== "" && LOOPBACK ? ["--host-resolver-rules=MAP " + AUTHORITY + " " + TRANSPORT.hostname + ":" + TRANSPORT_PORT] : [],
+  });
   record.browser = { name: "chromium", version: browser.version() };
   try {
     for (const path of [...PAGES, "/"]) {
