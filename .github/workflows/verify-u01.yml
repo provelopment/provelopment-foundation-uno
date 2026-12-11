@@ -38,7 +38,13 @@ jobs:
   verify:
     name: verify (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    # This job runs the whole local regression suite twice, on both hosts, including the real
+    # production build, the 1423-assertion U03 published Pages gate, the 124-cell responsive
+    # matrix and the P6 three-Site HTTP proof. That exceeded the former 30-minute cap, so the
+    # job was being cancelled mid-suite (later steps reported as `skipped`, never as failures)
+    # before the consent guard and the remaining gates could report at all. The cap is a
+    # resource limit, not an oracle: it bounds how long a gate may take, never what it asserts.
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
