@@ -488,13 +488,18 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$UNO_EVIDENCE_OUT"
+          UNO_EVIDENCE_AUTHORITY=$(node -e "const c=require('./deployment/uno.config.json');process.stdout.write(new URL(c.sites[0].origin).hostname)")
+          echo "evidence authority: $UNO_EVIDENCE_AUTHORITY"
           node node_modules/next/dist/bin/next start -H 127.0.0.1 -p "$UNO_EVIDENCE_PORT" > "$UNO_EVIDENCE_OUT/server.log" 2>&1 &
           server=$!
           trap 'kill $server 2>/dev/null || :' EXIT
           for attempt in $(seq 1 60); do
-            if curl -fsS "http://127.0.0.1:$UNO_EVIDENCE_PORT/en-001" > /dev/null 2>&1; then break; fi
+            if curl -fsS -H "Host: $UNO_EVIDENCE_AUTHORITY" "http://127.0.0.1:$UNO_EVIDENCE_PORT/en-001" > /dev/null 2>&1; then break; fi
             sleep 1
           done
+          if ! curl -fsS -H "Host: $UNO_EVIDENCE_AUTHORITY" "http://127.0.0.1:$UNO_EVIDENCE_PORT/en-001" > /dev/null 2>&1; then
+            echo "::error::the intended document never answered 200 for $UNO_EVIDENCE_AUTHORITY"; exit 1;
+          fi
           node scripts/capture-production-evidence.mjs --sha "$GITHUB_SHA" --base "http://127.0.0.1:$UNO_EVIDENCE_PORT" --out "$UNO_EVIDENCE_OUT"
 
       - name: Publish this host's operational evidence
