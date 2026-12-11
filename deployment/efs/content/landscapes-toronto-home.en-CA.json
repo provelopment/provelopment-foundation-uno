@@ -1,52 +1,118 @@
 {
   "version": 1,
-  "title": "Garden maintenance in Toronto",
+  "title": "Garden care in Toronto",
+  "description": "Owner-operated garden maintenance and planting for Toronto homes — established front and back gardens looked after through a short, busy season and a long winter.",
   "visibility": "public",
   "sections": [
     {
-      "id": "s0-prose",
-      "module": "content.prose",
+      "id": "home-hero",
+      "module": "content.hero",
       "props": {
-        "text": "## Garden maintenance and landscaping in Toronto\n\nAshcombe Landscapes & Gardens is a fictional, owner-operated garden maintenance and landscaping business with a demonstration operating location in **Toronto, Ontario, Canada**.\n\nCreated to showcase Provelopment Foundation, the Toronto location represents a small local team providing garden maintenance, planting and practical landscaping improvements for residential properties and smaller commercial outdoor spaces across **Toronto and selected communities in the Greater Toronto Area (GTA)**.\n\nFrom compact downtown courtyards and established neighbourhood gardens to shared condominium grounds and larger suburban properties, Toronto offers a wide variety of outdoor spaces.\n\nThe approach is straightforward: understand the property, retain what already works and recommend improvements suited to local growing conditions, available space and realistic maintenance requirements.\n\nToronto gardens experience pronounced seasonal changes. Cold winters, spring thaw, summer heat, variable rainfall and autumn leaf fall all influence how outdoor spaces should be maintained and improved.\n\nGood gardening should respond to those conditions rather than follow the same routine throughout the year.\n\nNot every garden needs a complete redesign. Sometimes better planting choices, improved soil conditions, more suitable groundcover or a few carefully planned changes can make a substantial difference.\n\n## What we cover in Toronto\n\n## Residential garden maintenance\n\nThe demonstration business represents regular and occasional garden maintenance services for residential properties.\n\nTypical work includes:\n\n- Lawn mowing and edging where lawns are present.\n- Weeding and maintenance of garden beds.\n- Routine pruning of suitable shrubs and smaller plants.\n- Hedge trimming and manageable vegetation clearance.\n- Spring garden preparation and appropriate seasonal cleanup.\n- Autumn leaf management and preparation for colder weather.\n- Care of established ornamental planting.\n- Maintenance of suitable existing planters and container gardens.\n- Practical improvements to planting beds and garden layouts.\n\nMaintenance requirements vary with the property, plants, weather and time of year.\n\nDuring spring and summer, lawns and actively growing plants may require more frequent attention.\n\nAutumn often brings leaf management and preparation for winter.\n\nDuring winter, routine growing-season maintenance is generally limited, although suitable planning, inspections and other work may still be appropriate when conditions allow.\n\nA sensible maintenance plan should reflect the garden's actual needs rather than recommend unnecessary visits.\n\n## Shared and small commercial outdoor spaces\n\nThe fictional Toronto location also represents maintenance services for smaller commercial properties and shared outdoor areas.\n\nExamples include:\n\n- Condominium courtyards and communal gardens.\n- Townhouse development planting areas.\n- Small office courtyards and landscaped entrances.\n- Shopfront planters and planted forecourts.\n- Smaller commercial outdoor seating areas.\n- Manageable landscaped grounds associated with community properties.\n\nThese spaces often benefit from dependable routine maintenance rather than elaborate landscaping.\n\nThe emphasis is on maintaining healthy planting, keeping accessible outdoor areas tidy and establishing clear responsibilities.\n\nFor condominium-managed and shared properties, it is particularly useful to determine who authorizes work, which areas are included, how access is provided and how additional costs are approved.\n\nLarger one-time improvements should normally be considered separately from ongoing maintenance arrangements.\n\n## Planting and practical garden improvements",
-        "markdown": true
+        "eyebrow": "Ashcombe Landscapes & Gardens · Toronto",
+        "lede": "A garden season that starts late and ends quickly needs a plan: spring clean-up, steady care through summer, and proper preparation for winter.",
+        "support": "Tell us what you'd like, and we'll come and take a look."
       }
     },
     {
-      "id": "s1-prose",
-      "module": "content.prose",
+      "id": "home-offerings",
+      "module": "layout.grid",
       "props": {
-        "text": "Many Toronto gardens can be improved without replacing everything.\n\nThe demonstration business includes:\n\n- Refreshing existing garden beds while retaining healthy established plants.\n- Selecting plants suited to local sunlight, soil, drainage and winter conditions.\n- Improving planting in shaded courtyards and exposed sunny areas.\n- Introducing suitable native and pollinator-friendly planting.\n- Replacing unsuitable plants with more manageable alternatives.\n- Improving existing paths, patios and outdoor seating areas.\n- Making compact gardens easier to use and maintain.\n- Planning improvements in manageable stages.\n- Reducing unnecessary maintenance through practical planting choices.\n\nHealthy established trees, shrubs and useful landscape features should be considered for retention before major changes are recommended.\n\nPlant selection should account for mature size, root competition, summer moisture requirements and winter hardiness.\n\nProjects involving major tree work, substantial structural construction, specialist drainage engineering or other regulated activities should be referred to appropriately qualified professionals.\n\n## Understanding Toronto's gardening conditions\n\n## Cold winters and spring thaw\n\nToronto winters can bring freezing temperatures, snow, ice and repeated periods of freezing and thawing.\n\nThese conditions influence plant selection, soil conditions, paving and the maintenance of outdoor spaces.\n\nPlants should be selected for their suitability to the property's winter exposure and growing conditions.\n\nGardeners may also need to consider:\n\n- The winter hardiness of trees, shrubs and perennials.\n- Wind exposure in open gardens and elevated locations.\n- The vulnerability of roots in containers and raised planters.\n- Snow accumulation around garden beds and shrubs.\n- Potential damage from winter road salt.\n- Soil moisture and drainage during spring thaw.\n- Whether frozen or saturated ground is suitable for planned work.\n\nSpring gardening should respond to actual soil and weather conditions.\n\nWorking heavily saturated soil can cause compaction and damage its structure.\n\nIt may be better to wait until the ground is suitable rather than begin every activity on a fixed calendar date.\n\n## Summer growth and watering\n\nToronto summers can bring warm or hot weather, periods of heavy rainfall and occasional dry conditions.\n\nLawns, garden beds, newly installed plants and exposed containers can have different watering requirements.\n\nPractical improvements may include:\n\n- Choosing plants suited to the available sunlight and soil.\n- Retaining established vegetation that provides useful shade.\n- Applying appropriate mulch to reduce unnecessary moisture loss.\n- Grouping plants with similar watering needs.\n- Improving soil conditions where appropriate.\n- Avoiding excessive irrigation and runoff.\n- Using suitable groundcovers in areas where conventional lawns struggle.\n\nNew planting generally requires additional care while roots become established.\n\nWatering should respond to actual weather and soil conditions rather than automatically following the same schedule throughout summer.\n\n## Autumn maintenance and winter preparation\n\nAutumn is an important period for many Toronto gardens.\n\nDepending on the plants and conditions, appropriate activities may include:\n\n- Managing accumulated leaves on paths and lawns.\n- Preparing suitable planting beds for colder weather.\n- Planting appropriate trees, shrubs or perennials where conditions permit.\n- Checking vulnerable containers and existing planters.\n- Reviewing drainage before winter.\n- Protecting suitable plants from exposure or salt-related damage.\n\nHowever, not every perennial should be cut back or every leaf removed.",
-        "markdown": true
+        "columns": 4,
+        "heading": "What we do",
+        "level": 2,
+        "lede": "The same four services everywhere we work, planned around the garden that is actually there.",
+        "cards": [
+          {
+            "title": "Garden Maintenance",
+            "meta": "From $70 per visit",
+            "body": "Regular, reliable care — mowing and edging, weeding, pruning, hedge trimming and the seasonal work that keeps a garden looking its best.",
+            "asset": {
+              "zone": "theme",
+              "path": "landscapes/offerings-garden-maintenance.png"
+            },
+            "alt": "A freshly mown striped lawn bordered by flowering beds, clipped hedges and a gravel path with a wooden bench"
+          },
+          {
+            "title": "Landscaping & Design",
+            "meta": "Quoted after a free visit",
+            "body": "Patios, paths, lawns, fencing and planting — planned around frost, drainage and how you actually want to use the space.",
+            "asset": {
+              "zone": "theme",
+              "path": "landscapes/offerings-landscaping-design.png"
+            },
+            "alt": "A stone-paved terrace with curved steps up to a lawn, a large planter with an olive tree and two wooden chairs"
+          },
+          {
+            "title": "Planting & Plant Care",
+            "meta": "From $140 for planting plans",
+            "body": "Beds and containers planted for a cold winter and a short season, with aftercare that helps new planting survive its first year.",
+            "asset": {
+              "zone": "theme",
+              "path": "landscapes/offerings-planting-care.png"
+            },
+            "alt": "A densely planted bed of purple alliums, salvia and pale perennials beside a mulched path and low stone wall"
+          },
+          {
+            "title": "Seasonal & Commercial",
+            "meta": "Quoted per job",
+            "body": "Spring clean-ups, autumn cut-backs, one-off improvements and upkeep for shared gardens and small commercial grounds.",
+            "asset": {
+              "zone": "theme",
+              "path": "landscapes/offerings-seasonal-commercial.png"
+            },
+            "alt": "A landscaped courtyard with clipped topiary, a mown lawn, seasonal planting and a gravel path before a stone building"
+          }
+        ]
       }
     },
     {
-      "id": "s2-prose",
-      "module": "content.prose",
+      "id": "home-facts",
+      "module": "content.stats",
       "props": {
-        "text": "Leaving suitable plant stems and some leaf litter in garden beds can provide valuable overwintering habitat for beneficial insects and pollinators.\n\nThe appropriate approach should balance garden appearance, safety, plant health and ecological value.\n\n## Native plants and pollinator-friendly gardens\n\nToronto has increasing interest in sustainable landscaping and planting that supports local biodiversity.\n\nNative plants can provide food and habitat for bees, butterflies, birds and other wildlife.\n\nWhere suited to the property, native perennials, shrubs and groundcovers can also offer practical alternatives to conventional high-maintenance planting.\n\nA pollinator-friendly garden may include:\n\n- Native flowering plants with different bloom periods.\n- Suitable host plants for butterflies and other insects.\n- Appropriate shrubs and groundcovers.\n- Areas of soil or vegetation that provide nesting habitat.\n- Planting arrangements that remain manageable over time.\n- Seasonal maintenance that protects suitable overwintering habitat.\n\nNative planting should still be selected according to sunlight, soil, drainage and available space.\n\nNot every native plant is appropriate for every garden.\n\nA successful garden should balance environmental benefits with the property owner's practical needs.\n\nThe City of Toronto provides guidance through its [Native Plants, Trees and Shrubs resources](https://www.toronto.ca/services-payments/water-environment/live-green-toronto/help-native-bees-pollinators/native-plants-trees-shrubs/).\n\n## Urban soil, shade and drainage\n\nToronto's older residential neighbourhoods and compact urban properties can present particular growing challenges.\n\nSome gardens have limited sunlight, compacted soil, restricted growing depth or competition from established tree roots.\n\nHeavy rainfall and spring thaw can also reveal drainage problems.\n\nBefore replacing large areas of planting, it is useful to understand:\n\n- How much direct sunlight the garden receives.\n- Whether existing soil is compacted or drains poorly.\n- Whether tree roots compete with planting beds.\n- Where surface water accumulates.\n- Whether existing paving affects runoff.\n- Whether plants are suited to the available growing space.\n\nSome problems can be improved through appropriate soil preparation, plant selection and smaller landscaping changes.\n\nSubstantial drainage alterations or work affecting structures should be assessed by suitably qualified professionals.\n\n## Compact gardens and condominium properties\n\nToronto's downtown and surrounding neighbourhoods contain townhouses, narrow residential gardens, courtyards, balconies and condominium-managed outdoor spaces.\n\nThese properties may have limited planting areas or restricted access for tools and materials.\n\nElevated terraces and containers can also be more exposed to wind and freezing temperatures than plants growing directly in the ground.\n\nThe fictional business represents routine maintenance of suitable existing terrace planting and containers.\n\nSignificant rooftop or balcony alterations may involve structural loading, waterproofing, drainage and building approval requirements.\n\nSuch work should be assessed by appropriately qualified professionals rather than treated as ordinary gardening.\n\n## Our Toronto operating location\n\n**Toronto is an independent demonstration operating location** of Ashcombe Landscapes & Gardens.\n\nThe information displayed for this location illustrates how Provelopment Foundation supports businesses operating across different cities, provinces and countries.\n\nEach operating location maintains its own contact information, local schedule and configuration.\n\nThe Toronto location has its own:",
-        "markdown": true
+        "items": [
+          {
+            "value": "15+",
+            "label": "Years gardening locally",
+            "detail": "One owner-run team, not a franchise"
+          },
+          {
+            "value": "$70",
+            "label": "Maintenance from, per visit"
+          },
+          {
+            "value": "48h",
+            "label": "Typical reply time"
+          },
+          {
+            "value": "Every size",
+            "label": "From front yards to grounds"
+          }
+        ]
       }
     },
     {
-      "id": "s3-prose",
+      "id": "home-local",
       "module": "content.prose",
       "props": {
-        "text": "- **Office address:** The example address associated with the Toronto operating location.\n- **Telephone number:** Location-specific contact details displayed independently of other operating locations.\n- **Opening hours:** A weekly operating schedule configured specifically for Toronto.\n- **Live Open/Closed indicator:** A status display calculated using the location's configured opening hours, local time zone and holiday calendar.\n- **Languages:** The Toronto demonstration location publishes its website content in **English and French**.\n\nThe Toronto location uses the **America/Toronto** time zone, accounting for the applicable changes between Eastern Standard Time (EST) and Eastern Daylight Time (EDT).\n\nIts weekly schedule and holiday calendar are configured independently of other operating locations.\n\nThe live Open/Closed indicator demonstrates Provelopment Foundation's location-aware functionality. It does not indicate that a genuine business is staffed or available to receive enquiries.\n\nOther operating locations can maintain their own addresses, telephone numbers, schedules, languages and availability information.\n\n## English and French language support\n\nThe Toronto location provides content in **both English and French**.\n\nVisitors can use the website's **Language menu** to switch between the available versions.\n\nEach language version is intended to communicate naturally with its audience while preserving consistent information about the fictional business and its demonstration services.\n\nEnglish and French content may use different expressions for local gardening practices, property types and customer communication, rather than relying on literal word-for-word translation.\n\nToronto's bilingual demonstration capability illustrates how Provelopment Foundation supports multilingual websites within a single operating location.\n\n## Where we work\n\nThe fictional Toronto location represents gardening and landscaping services across **Toronto and selected communities within the Greater Toronto Area**.\n\nThe GTA contains a wide variety of residential and commercial landscapes, including compact urban gardens, established neighbourhood properties, condominium grounds and larger suburban gardens.\n\nFor a genuine small landscaping business, service availability would depend on travel time, property access, the type of work required and existing scheduling commitments.\n\nRegular maintenance is generally easier to organize within a concentrated operating area.\n\nLarger planting or landscaping projects may justify travelling farther when the scope, access arrangements and scheduling make sense.\n\nSpecific service availability should be established before promising a site visit or preparing a detailed quote.\n\n## Explore the demonstration\n\nVisit the demonstration quotation form to see how a local Toronto gardening and landscaping business might handle customer enquiries.\n\nYou can also read more about how the business works, including its approach to maintaining established gardens, retaining useful existing features and recommending practical improvements suited to each property.\n\nThe Toronto location publishes content in English and French. Use the Language menu to explore the available language versions.",
-        "markdown": true
+        "heading": "How we work in Toronto",
+        "markdown": true,
+        "text": "Toronto gardens do most of their growing in a short window, and the work that matters most happens just outside it: the spring clean-up that sets the season up, and the autumn cut-back and protection that decide what comes through winter.\n\nEstablished trees, hedges and shrubs are worth looking after properly, so we assess what is already healthy before suggesting anything new. Ashcombe Landscapes & Gardens is a fictional demonstration business: the operating location named here is illustrative, and nothing on this website is a real offer."
       }
     },
     {
-      "id": "s4-actions",
+      "id": "home-actions",
       "module": "content.actions",
       "props": {
         "items": [
           {
-            "label": "demonstration quotation form",
-            "routeTarget": "contact"
+            "label": "Book a free visit",
+            "routeTarget": "contact",
+            "variant": "primary"
           },
           {
-            "label": "about how the business works",
-            "routeTarget": "about"
+            "label": "See recent work",
+            "routeTarget": "portfolio",
+            "variant": "secondary"
           }
         ]
       }

@@ -54,6 +54,13 @@ import {
   type UnoPresentationSiteKey,
 } from "../core/efs/uno-presentation";
 import { planUnoSiteNavigation, type UnoSiteNavigationOutcome } from "../application/plan-uno-site-navigation";
+import {
+  planUnoSiteSwitch,
+  UNO_SITE_SWITCH_LIMITS,
+  type UnoSiteSwitchAbsence,
+  type UnoSiteSwitchCandidate,
+  type UnoSiteSwitchPlan,
+} from "../application/plan-uno-site-switch";
 import { resolveUnoContactWebhookConfig } from "../adapters/contact/uno-contact-webhook";
 import { inspectUnoPublicContact } from "../application/project-uno-public-contact";
 import { authorizeUnoContactRender } from "../core/contact/uno-contact-authorization";
@@ -1946,6 +1953,148 @@ export function readUnoServingPresentationFacts(
   return { analyticsPath, contactDelivery: resolveUnoContactWebhookConfig().status === "configured" };
 }
 
+
+/**
+ * The request one Site-switch plan is made for: the authority asked, the Site and Page being read, and that Page's own site-local route.
+ *
+ * `routePath` is the publication's own spelling (`""` for the reserved Home Page), so the planner can ask every other Site the same question
+ * without deriving a path of its own.
+ */
+export interface UnoServingSiteSwitchRequest {
+  readonly host: string;
+  readonly site: UnoPresentationSiteKey;
+  readonly localeTag: string;
+  readonly routePath: string;
+}
+
+/** The closed reasons a Site switcher is absent. Every literal is an ordinary outcome, never a refusal of the Page. */
+export type UnoServingSiteSwitchAbsence =
+  | UnoSiteSwitchAbsence
+  | "site-switch:not-configured"
+  | "site-switch:authority-unavailable";
+
+/** The Site-switch outcome the shell consumes. */
+export type UnoServingSiteSwitchOutcome =
+  | { readonly status: "planned"; readonly plan: UnoSiteSwitchPlan }
+  | { readonly status: "absent"; readonly reason: UnoServingSiteSwitchAbsence };
+
+/** The reserved Home Page's route path, exactly as the route index spells it. */
+const HOME_ROUTE_PATH = "";
+
+/**
+ * Prove one declared Site's destination: the same Page in the same locale when that Site publishes it, else its Home in its own declared
+ * default locale.
+ *
+ * Both attempts are ordinary publications, proved by the same confined read and the same planner every other surface uses. A route that
+ * resolves to no candidate, or to more than one representation, is not a single destination and is skipped rather than chosen between.
+ */
+async function proveSiteDestination(input: {
+  readonly authority: QualifiedAuthority;
+  readonly binding: UnoSiteAddressBinding;
+  readonly candidates: readonly UnoSiteRouteCandidate[];
+  readonly host: string;
+  readonly localeTag: string;
+  readonly routePath: string;
+}): Promise<string | null> {
+  const { authority, binding, candidates, host, localeTag, routePath } = input;
+  const stored = resolveUnoCommittedLocales({
+    manifest: authority.manifest,
+    selection: authority.selection,
+    site: { facetId: binding.facetId, siteId: binding.siteId },
+  });
+  if (!stored.accepted) return null;
+
+  const own = candidates.filter(
+    (candidate) => candidate.facetId === binding.facetId && candidate.siteId === binding.siteId,
+  );
+  const attempts: readonly { readonly localeTag: string; readonly routePath: string }[] = [
+    ...(stored.localePolicy.supportedLocales.includes(localeTag) ? [{ localeTag, routePath }] : []),
+    { localeTag: stored.localePolicy.defaultLocale, routePath: HOME_ROUTE_PATH },
+  ];
+
+  for (const attempt of attempts) {
+    const matches = own.filter(
+      (candidate) => candidate.localeTag === attempt.localeTag && candidate.routePath === attempt.routePath,
+    );
+    if (matches.length !== 1) continue;
+    const candidate = matches[0];
+    if (candidate === undefined) continue;
+    const pathname = requestPathOf(binding, candidate.pathname);
+    const planned = await planCandidateSource({
+      authority,
+      site: { facetId: binding.facetId, siteId: binding.siteId },
+      host,
+      pathname,
+    });
+    if (planned === null) continue;
+    if (!sameQualifiedPage(planned, candidate)) continue;
+    // A destination offered to a visitor must be one this build actually publishes and is willing to advertise.
+    if (!planned.delivery.public || planned.document.visibility !== "public") continue;
+    return planned.delivery.canonicalUrl;
+  }
+  return null;
+}
+
+/**
+ * Plan the Site switcher for one served Page.
+ *
+ * The declared Sites are read in the presentation file's own order, so the control is stable across Pages and releases. A Site that is
+ * declared but not bound to this Installation's address authority contributes nothing, and neither does one whose destination cannot be
+ * proven — the control simply offers what is really there.
+ */
+export async function planUnoServingSiteSwitch(
+  request: UnoServingSiteSwitchRequest,
+): Promise<UnoServingSiteSwitchOutcome> {
+  const host = readHost(request.host);
+  if (host === null) return { status: "absent", reason: "site-switch:not-configured" };
+  if (typeof request.localeTag !== "string" || typeof request.routePath !== "string") {
+    return { status: "absent", reason: "site-switch:not-configured" };
+  }
+
+  const authority = readAuthority();
+  if (authority.mode === "refused") return { status: "absent", reason: "site-switch:authority-unavailable" };
+  // One Site is not a choice: the honest answer is no control at all.
+  if (authority.mode === "legacy") return { status: "absent", reason: "site-switch:single-site" };
+
+  const presentation = readPresentation(authority.root);
+  if (presentation.status !== "accepted") return { status: "absent", reason: "site-switch:not-configured" };
+
+  const index = buildUnoSiteRouteIndex(authority.manifest, authority.selection);
+  if (!index.accepted) return { status: "absent", reason: "site-switch:authority-unavailable" };
+
+  const candidates: UnoSiteSwitchCandidate[] = [];
+  for (const declared of presentation.config.sites) {
+    if (candidates.length >= UNO_SITE_SWITCH_LIMITS.options) break;
+    const binding = authority.bindings.find(
+      (candidate) => candidate.facetId === declared.site.facetId && candidate.siteId === declared.site.siteId,
+    );
+    if (binding === undefined) continue;
+    // The authored display label: a Site's own title, else the brand name it publishes. Never its id.
+    const label = declared.seo?.title ?? declared.brand?.name ?? null;
+    if (label === null) continue;
+    const targetHost = hostOfOrigin(binding.origin);
+    if (targetHost === null) continue;
+    const href = await proveSiteDestination({
+      authority,
+      binding,
+      candidates: index.candidates,
+      host: targetHost,
+      localeTag: request.localeTag,
+      routePath: request.routePath,
+    });
+    if (href === null) continue;
+    candidates.push(
+      Object.freeze({
+        site: Object.freeze({ facetId: declared.site.facetId, siteId: declared.site.siteId }),
+        label,
+        href,
+      }),
+    );
+  }
+
+  const planned = planUnoSiteSwitch({ current: request.site, candidates });
+  return planned.status === "planned" ? { status: "planned", plan: planned.plan } : { status: "absent", reason: planned.reason };
+}
 
 /**
  * Plan the shell navigation for one served Page.

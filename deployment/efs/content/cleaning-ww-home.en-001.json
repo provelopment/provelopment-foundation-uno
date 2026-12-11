@@ -1,22 +1,120 @@
 {
   "version": 1,
   "title": "A cleaner home, without you lifting a finger",
-  "description": "Ashcombe Cleaning Co. is your local, owner-run cleaning company. We look after homes and small offices across Ashcombe and the surrounding villages — regular housekeeping, deep cleans, end-of-tenancy cleans and tidy commercial spaces — handled by a careful, trustworthy team you'll be happy to have in your home.",
+  "description": "Owner-run cleaning for homes and small offices around Ashcombe: regular housekeeping, deep cleans and end-of-tenancy cleans, done by a careful team you're glad to have in your home.",
   "visibility": "public",
   "sections": [
     {
-      "id": "s0-prose",
-      "module": "content.prose",
+      "id": "home-hero",
+      "module": "content.hero",
       "props": {
-        "text": "Ashcombe Cleaning Co. is your local, owner-run cleaning company. We look after homes and small offices across Ashcombe and the surrounding villages — regular housekeeping, deep cleans, end-of-tenancy cleans and tidy commercial spaces — handled by a careful, trustworthy team you'll be happy to have in your home."
+        "eyebrow": "Local, owner-run cleaning",
+        "lede": "Regular housekeeping, a proper deep clean, or a flat left spotless for handover — by the same small, trustworthy team each time.",
+        "support": "Tell us about your home and how often you'd like us. We'll come and quote, and you can change the plan whenever you need to."
       }
     },
     {
-      "id": "s1-prose",
-      "module": "content.prose",
+      "id": "home-offerings",
+      "module": "layout.grid",
       "props": {
-        "text": "Ashcombe Cleaning Co. is your local, owner-run cleaning company. We look after homes and small offices across Ashcombe and the surrounding villages — regular housekeeping, deep cleans, end-of-tenancy cleans and tidy commercial spaces — handled by a careful, trustworthy team you'll be happy to have in your home.",
-        "heading": "About"
+        "columns": 4,
+        "heading": "What we clean",
+        "level": 2,
+        "lede": "Four ways to have your home looked after. Every one of them starts with a visit, a clear price and no long contract.",
+        "cards": [
+          {
+            "title": "Regular Home Cleaning",
+            "meta": "From £34 per visit",
+            "body": "Weekly or fortnightly cleaning that keeps a home consistently clean, tidy and fresh rather than needing a rescue every few months.",
+            "asset": {
+              "zone": "theme",
+              "path": "cleaning/offerings-regular-home-cleaning.png"
+            },
+            "alt": "A tidy living room with a sofa, coffee table and bookshelves beside an open-plan kitchen"
+          },
+          {
+            "title": "Deep Cleaning",
+            "meta": "From £180 for a full deep clean",
+            "body": "A thorough one-off clean of the places regular cleaning doesn't reach — ovens, appliances, skirting boards, fittings and overlooked surfaces.",
+            "asset": {
+              "zone": "theme",
+              "path": "cleaning/offerings-deep-cleaning.png"
+            },
+            "alt": "A freshly cleaned kitchen with an oven, hob and sink"
+          },
+          {
+            "title": "End-of-Tenancy Cleaning",
+            "meta": "From £140",
+            "body": "A detailed clean that leaves a property ready for handover, with kitchens, bathrooms and the whole home done to one standard.",
+            "asset": {
+              "zone": "theme",
+              "path": "cleaning/offerings-end-of-tenancy-cleaning.png"
+            },
+            "alt": "An empty flat with herringbone wooden flooring, white walls and an open-plan kitchen"
+          },
+          {
+            "title": "Small Office Cleaning",
+            "meta": "From £40 per visit",
+            "body": "Reliable cleaning for small offices and managed properties, scheduled outside working hours so nobody is disrupted.",
+            "asset": {
+              "zone": "theme",
+              "path": "cleaning/offerings-small-office-cleaning.png"
+            },
+            "alt": "A clean small office with desks, monitors and a kitchenette"
+          }
+        ]
+      }
+    },
+    {
+      "id": "home-facts",
+      "module": "content.stats",
+      "props": {
+        "items": [
+          {
+            "value": "£34",
+            "label": "Regular clean from, per visit"
+          },
+          {
+            "value": "Same team",
+            "label": "Every visit, wherever we can",
+            "detail": "So you're not explaining the house each time"
+          },
+          {
+            "value": "Own products",
+            "label": "Or yours, if you prefer"
+          }
+        ]
+      }
+    },
+    {
+      "id": "home-quote",
+      "module": "content.testimonials",
+      "props": {
+        "items": [
+          {
+            "quote": "They arrive when they say they will, they're careful with everything in the house, and the standard never slips. It's the first time I haven't had to check the work afterwards.",
+            "attribution": "A local homeowner",
+            "role": "Fortnightly clean"
+          }
+        ]
+      }
+    },
+    {
+      "id": "home-actions",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "Get a quote",
+            "routeTarget": "contact",
+            "variant": "primary"
+          },
+          {
+            "label": "See all offerings",
+            "routeTarget": "offerings",
+            "variant": "secondary"
+          }
+        ]
       }
     }
   ]

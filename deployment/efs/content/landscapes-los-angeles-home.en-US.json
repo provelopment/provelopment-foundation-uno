@@ -1,36 +1,118 @@
 {
   "version": 1,
-  "title": "Garden maintenance in Los Angeles",
+  "title": "Garden care in Los Angeles",
+  "description": "Owner-operated garden maintenance and planting for Los Angeles homes — low-water planting, irrigation checks, pruning and practical improvements for courtyards, gardens and shared grounds.",
   "visibility": "public",
   "sections": [
     {
-      "id": "s0-prose",
-      "module": "content.prose",
+      "id": "home-hero",
+      "module": "content.hero",
       "props": {
-        "text": "## Landscaping and garden maintenance in Los Angeles\n\nAshcombe Landscapes & Gardens is a fictional, owner-operated landscaping and garden maintenance business with a demonstration operating location in **Los Angeles, California**.\n\nThis location represents a small landscaping team serving residential gardens, shared outdoor spaces, and smaller commercial properties across **Los Angeles and selected surrounding communities**.\n\nFrom compact city courtyards and established neighborhood gardens to larger residential landscapes, the approach is practical: understand the property, retain what already works, and recommend improvements suited to Southern California's growing conditions.\n\nLos Angeles landscapes face particular challenges involving summer heat, water availability, varied soil conditions, and differences between coastal and inland environments.\n\nGood garden care should respond to those conditions rather than follow the same maintenance routine everywhere.\n\n## What we cover in Los Angeles\n\n## Residential garden and landscape maintenance\n\nThe demonstration business represents regular and occasional maintenance services for residential properties.\n\nTypical work includes:\n\n- Lawn mowing and edging where lawns are present.\n- Weeding and maintenance of planting beds.\n- Routine pruning of suitable shrubs and smaller plants.\n- Hedge trimming and manageable vegetation clearance.\n- Garden cleanups and removal of routine green waste.\n- Care of established planting and practical advice on improvements.\n\nMaintenance frequency should reflect plant growth, weather, property size, and the amount of attention the landscape actually requires.\n\nSome established, climate-appropriate gardens need relatively little intervention, while lawns, containers, and intensively maintained planting may benefit from more frequent visits.\n\n## Shared and small commercial outdoor spaces\n\nThe fictional Los Angeles location also represents maintenance services for smaller commercial properties and shared outdoor areas.\n\nThese include office courtyards, landscaped entrances, shared residential gardens, condominium courtyards, and planted areas around smaller business premises.\n\nThe emphasis is on keeping outdoor spaces tidy, accessible, and manageable without introducing unnecessary maintenance complexity.\n\nFor shared properties, clear arrangements for scheduling, access, responsibilities, and approval of additional work are especially useful.\n\n## Planting and practical landscape improvements\n\nMany Los Angeles gardens can be improved without replacing the entire landscape.\n\nThe demonstration business includes:\n\n- Refreshing existing planting beds while retaining healthy plants.\n- Selecting plants suited to local sunlight, soil, drainage, and water availability.\n- Improving planting in shaded courtyards or exposed, sunny areas.\n- Introducing more water-conscious planting where appropriate.\n- Improving paths, patios, and smaller outdoor living areas.\n- Planning practical changes in manageable stages.\n\nHealthy established trees, shrubs, and useful garden features should be considered for retention before major changes are recommended.\n\nProjects requiring specialist engineering, major tree work, or regulated construction activities should be referred to appropriately qualified professionals.\n\n## Landscaping for Southern California conditions\n\nLos Angeles includes a variety of growing environments.\n\nCoastal properties may experience cooler temperatures and greater marine influence, while inland neighborhoods and valleys can face significantly higher summer temperatures.\n\nWater-efficient planting, suitable mulch, healthy soil, and appropriate watering practices can help create attractive landscapes with more manageable maintenance requirements.",
-        "markdown": true
+        "eyebrow": "Ashcombe Landscapes & Gardens · Los Angeles",
+        "lede": "A small team caring for Los Angeles gardens that have to work hard: courtyards, terraces and established plots, planted for the water and light they actually get.",
+        "support": "Tell us what you'd like, and we'll come and take a look."
       }
     },
     {
-      "id": "s1-prose",
-      "module": "content.prose",
+      "id": "home-offerings",
+      "module": "layout.grid",
       "props": {
-        "text": "However, water-conscious landscaping does not mean every garden must look the same.\n\nThe right approach depends on the property, existing vegetation, available shade, soil conditions, and how the outdoor space is used.\n\nFor established landscapes, small improvements to planting and maintenance practices may be more useful than a complete redesign.\n\nAny watering arrangements should respect the requirements of the water provider serving the property.\n\n## Our Los Angeles operating location\n\n**Los Angeles is a separate demonstration operating location** of Ashcombe Landscapes & Gardens.\n\nThe information displayed for this location illustrates how Provelopment Foundation supports businesses with multiple operating locations, each with its own details and local configuration.\n\nThe Los Angeles location has its own:\n\n- **Office address:** The example address associated with the Los Angeles operating location.\n- **Telephone number:** Location-specific contact information displayed independently of other operating locations.\n- **Opening hours:** A weekly operating schedule configured for the Los Angeles location.\n- **Live Open/Closed indicator:** An availability display calculated from the location's configured opening hours, local time zone, and holiday calendar.\n- **Language:** The Los Angeles demonstration location publishes its website content in **English**.\n\nThe location uses the **America/Los_Angeles** time zone, which accounts for the applicable changes between Pacific Standard Time and Pacific Daylight Time.\n\nThe live Open/Closed indicator demonstrates the location-aware functionality of Provelopment Foundation. It does not indicate that a real office is staffed or available to receive customer enquiries.\n\nOther operating locations can maintain their own contact details, schedules, languages, and availability information.\n\n## Where we work\n\nThe fictional Los Angeles location represents landscape maintenance and gardening services across **Los Angeles and selected surrounding communities**.\n\nFor a genuine small landscaping business, service availability would depend on travel time, property access, the type of work required, and existing scheduling commitments.\n\nRegular maintenance is often more practical within a concentrated local area, while larger planting or landscaping projects may justify traveling farther.\n\nSpecific coverage should be confirmed before promising a visit or preparing a detailed quotation.\n\n## Explore the demonstration\n\nSee how a local landscaping business might handle enquiries by visiting the demonstration quotation form.\n\nYou can also read more about how the business works, including its approach to practical garden care, retaining established planting, and making thoughtful landscaping improvements.",
-        "markdown": true
+        "columns": 4,
+        "heading": "What we do",
+        "level": 2,
+        "lede": "The same four services everywhere we work, planned around the garden that is actually there.",
+        "cards": [
+          {
+            "title": "Garden Maintenance",
+            "meta": "From $75 per visit",
+            "body": "Regular, reliable care — mowing and edging, weeding, pruning, tidy-ups and the seasonal work that keeps a garden looking its best.",
+            "asset": {
+              "zone": "theme",
+              "path": "landscapes/offerings-garden-maintenance.png"
+            },
+            "alt": "A freshly mown striped lawn bordered by flowering beds, clipped hedges and a gravel path with a wooden bench"
+          },
+          {
+            "title": "Landscaping & Design",
+            "meta": "Quoted after a free visit",
+            "body": "Patios, paths, lawns and planting — planned around shade, drainage and how you actually want to use the space.",
+            "asset": {
+              "zone": "theme",
+              "path": "landscapes/offerings-landscaping-design.png"
+            },
+            "alt": "A stone-paved terrace with curved steps up to a lawn, a large planter with an olive tree and two wooden chairs"
+          },
+          {
+            "title": "Planting & Plant Care",
+            "meta": "From $150 for planting plans",
+            "body": "Beds, containers and shrubs chosen for heat, dry spells and the soil you have, with practical care to help them establish.",
+            "asset": {
+              "zone": "theme",
+              "path": "landscapes/offerings-planting-care.png"
+            },
+            "alt": "A densely planted bed of purple alliums, salvia and pale perennials beside a mulched path and low stone wall"
+          },
+          {
+            "title": "Seasonal & Commercial",
+            "meta": "Quoted per job",
+            "body": "Clear-ups, one-off improvements, and straightforward upkeep for shared gardens, managed properties and small commercial grounds.",
+            "asset": {
+              "zone": "theme",
+              "path": "landscapes/offerings-seasonal-commercial.png"
+            },
+            "alt": "A landscaped courtyard with clipped topiary, a mown lawn, seasonal planting and a gravel path before a stone building"
+          }
+        ]
       }
     },
     {
-      "id": "s2-actions",
+      "id": "home-facts",
+      "module": "content.stats",
+      "props": {
+        "items": [
+          {
+            "value": "15+",
+            "label": "Years gardening locally",
+            "detail": "One owner-run team, not a franchise"
+          },
+          {
+            "value": "$75",
+            "label": "Maintenance from, per visit"
+          },
+          {
+            "value": "48h",
+            "label": "Typical reply time"
+          },
+          {
+            "value": "Every size",
+            "label": "From courtyards to grounds"
+          }
+        ]
+      }
+    },
+    {
+      "id": "home-local",
+      "module": "content.prose",
+      "props": {
+        "heading": "How we work in Los Angeles",
+        "markdown": true,
+        "text": "Los Angeles gardens are varied, but most share the same two questions: how much water is really available, and how much sun or shade does each corner get. Planting that suits those answers needs far less replacing, and looks better through a dry summer than planting chosen for a photograph.\n\nBefore replanting or changing a garden, we check irrigation, drainage and soil, because most problems that look like a plant problem start there. Ashcombe Landscapes & Gardens is a fictional demonstration business: the operating location named here is illustrative, and nothing on this website is a real offer."
+      }
+    },
+    {
+      "id": "home-actions",
       "module": "content.actions",
       "props": {
         "items": [
           {
-            "label": "demonstration quotation form",
-            "routeTarget": "contact"
+            "label": "Book a free visit",
+            "routeTarget": "contact",
+            "variant": "primary"
           },
           {
-            "label": "about how the business works",
-            "routeTarget": "about"
+            "label": "See recent work",
+            "routeTarget": "portfolio",
+            "variant": "secondary"
           }
         ]
       }

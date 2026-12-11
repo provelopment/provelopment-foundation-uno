@@ -1,22 +1,124 @@
 {
   "version": 1,
   "title": "A garden you're proud of, without lifting a finger",
-  "description": "Ashcombe Landscapes & Gardens is your local, owner-run garden maintenance and landscaping team. We look after gardens of every size across Ashcombe and the surrounding villages — regular maintenance, planting and pruning, lawn care, and thoughtful garden improvements. Tell us what you'd like, and we'll come and take…",
+  "description": "Owner-run garden maintenance and landscaping around Ashcombe and the surrounding villages: regular care, planting and pruning, lawn care, and thoughtful improvements.",
   "visibility": "public",
   "sections": [
     {
-      "id": "s0-prose",
-      "module": "content.prose",
+      "id": "home-hero",
+      "module": "content.hero",
       "props": {
-        "text": "Ashcombe Landscapes & Gardens is your local, owner-run garden maintenance and landscaping team. We look after gardens of every size across Ashcombe and the surrounding villages — regular maintenance, planting and pruning, lawn care, and thoughtful garden improvements. Tell us what you'd like, and we'll come and take a look."
+        "eyebrow": "Local, owner-run garden care",
+        "lede": "We look after gardens of every size — regular maintenance, seasonal tidy-ups, planting and the occasional larger project.",
+        "support": "Tell us what you'd like and we'll come and take a look. No obligation, and no charge for the visit."
       }
     },
     {
-      "id": "s1-prose",
-      "module": "content.prose",
+      "id": "home-offerings",
+      "module": "layout.grid",
       "props": {
-        "text": "Ashcombe Landscapes & Gardens is your local, owner-run garden maintenance and landscaping team. We look after gardens of every size across Ashcombe and the surrounding villages — regular maintenance, planting and pruning, lawn care, and thoughtful garden improvements. Tell us what you'd like, and we'll come and take a look.",
-        "heading": "About"
+        "columns": 4,
+        "heading": "What we do",
+        "level": 2,
+        "lede": "The four things we're asked for most often. Each one starts with a visit, a proper look at the garden and an honest quote.",
+        "cards": [
+          {
+            "title": "Garden Maintenance",
+            "meta": "From £60 per visit",
+            "body": "Regular, reliable garden care — mowing and weeding, pruning, tidying and the seasonal work that keeps everything looking its best.",
+            "asset": {
+              "zone": "theme",
+              "path": "landscapes/offerings-garden-maintenance.png"
+            },
+            "alt": "A freshly mown striped lawn bordered by flowering beds, clipped hedges and a gravel path with a wooden bench"
+          },
+          {
+            "title": "Landscaping & Design",
+            "meta": "Quoted after a free visit",
+            "body": "From new patios and lawns to a complete redesign — planned, properly prepared and built to suit the way you want to use the space.",
+            "asset": {
+              "zone": "theme",
+              "path": "landscapes/offerings-landscaping-design.png"
+            },
+            "alt": "A stone-paved terrace with curved steps up to a lawn, a large planter with an olive tree and two wooden chairs"
+          },
+          {
+            "title": "Planting & Plant Care",
+            "meta": "From £120 for planting plans",
+            "body": "Beds, containers, trees and shrubs chosen for the conditions you actually have, with practical care to help them establish.",
+            "asset": {
+              "zone": "theme",
+              "path": "landscapes/offerings-planting-care.png"
+            },
+            "alt": "A densely planted bed of purple alliums, salvia and pale perennials beside a mulched path and low stone wall"
+          },
+          {
+            "title": "Seasonal & Commercial",
+            "meta": "Quoted per job",
+            "body": "Seasonal clear-ups, one-off improvements and straightforward grounds maintenance for small businesses and shared outdoor spaces.",
+            "asset": {
+              "zone": "theme",
+              "path": "landscapes/offerings-seasonal-commercial.png"
+            },
+            "alt": "A landscaped courtyard with clipped topiary, a mown lawn, seasonal planting and a gravel path before a stone building"
+          }
+        ]
+      }
+    },
+    {
+      "id": "home-facts",
+      "module": "content.stats",
+      "props": {
+        "items": [
+          {
+            "value": "15+",
+            "label": "Years gardening locally",
+            "detail": "One owner-run team, not a franchise"
+          },
+          {
+            "value": "£60",
+            "label": "Maintenance from, per visit"
+          },
+          {
+            "value": "48h",
+            "label": "Typical reply time"
+          },
+          {
+            "value": "Every size",
+            "label": "From courtyards to grounds"
+          }
+        ]
+      }
+    },
+    {
+      "id": "home-quote",
+      "module": "content.testimonials",
+      "props": {
+        "items": [
+          {
+            "quote": "We'd almost given up on the garden, but the difference has been remarkable. The quote was clear, the work was tidy, and Dan even suggested we leave out something he didn't think we needed.",
+            "attribution": "Sarah M.",
+            "role": "Homeowner"
+          }
+        ]
+      }
+    },
+    {
+      "id": "home-actions",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "Book a free visit",
+            "routeTarget": "contact",
+            "variant": "primary"
+          },
+          {
+            "label": "See recent work",
+            "routeTarget": "portfolio",
+            "variant": "secondary"
+          }
+        ]
       }
     }
   ]

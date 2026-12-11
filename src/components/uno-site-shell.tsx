@@ -27,6 +27,7 @@ import type {
   UnoSiteNavigationEntry,
 } from "../application/plan-uno-site-navigation";
 import type { UnoSiteLanguageEntry } from "../application/plan-uno-language-options";
+import type { UnoSiteSwitchPlan } from "../application/plan-uno-site-switch";
 import type { UnoNavigationIcon } from "../core/efs/uno-navigation-icon";
 import type {
   UnoBusiness,
@@ -62,14 +63,12 @@ export type UnoSiteThemeValue = "light" | "dark" | "auto";
 /** What the header was given, all of it already planned and already resolved. */
 export interface UnoSiteHeaderProps {
   readonly action: UnoSiteNavigationEntry | null;
-  readonly ariaLabel?: string;
   readonly brand: UnoSiteNavigationBrand | null;
   readonly brandMark: UnoSiteBrandMark | null;
   readonly choiceHrefOf: (localeTag: string) => string;
   readonly copy: UnoDictionary;
   readonly currentLocaleTag: string;
   readonly currentTheme: UnoSiteThemeValue | null;
-  readonly entries: readonly UnoSiteNavigationEntry[];
   readonly languages: readonly UnoSiteLanguageEntry[];
   readonly mode: "bar" | "sidebar" | null;
   /** Whether this Site lets the visitor choose the other composition (`UX-05`). */
@@ -79,6 +78,12 @@ export interface UnoSiteHeaderProps {
   readonly preferredLocaleTag: string | null;
   /** `M1`: the optional authored return path to the installation's own introduction, or `null` when the Site published none. */
   readonly returnLink: { readonly href: string; readonly label: string } | null;
+  /**
+   * The proven websites of this one Entity, or `null` when this Installation publishes only one Site. It sits in the controls region
+   * beside the other preferences and never inside a navigation landmark, because it chooses the whole context rather than a destination
+   * of the current one.
+   */
+  readonly siteSwitch: UnoSiteSwitchPlan | null;
   readonly theme: UnoTheme | null;
   /** The one address that records a colour-scheme choice, or `null` when this Site fixed the scheme and offers no control. */
   readonly themeHrefOf: ((theme: UnoSiteThemeValue) => string) | null;
@@ -143,7 +148,14 @@ function ThemeControl({
   );
 }
 
-/** One navigation landmark for the `bar` composition: the header row at wide widths, the persistent bottom bar below them. */
+/**
+ * One navigation landmark for the `bar` composition: the persistent bottom bar the reference calls a menu bar.
+ *
+ * WHY IT IS NOT IN THE HEADER. A bar placed in the header shares its row with the identity, so the width a long authored name needs decides
+ * how the brand wraps — and adding or removing the navigation (which is exactly what changing composition does) then moves the identity
+ * and everything under it. This landmark is therefore its own region at every width: the header keeps one stable identity line in both
+ * compositions, and the Page below never shifts because the visitor tried the other navigation.
+ */
 export function UnoSiteNavigation({
   ariaLabel,
   copy,
@@ -401,47 +413,100 @@ export function UnoSiteFrame({
   );
 }
 
-/** The header landmark: brand, the primary action, and the two controls. The navigation joins it only in `bar` mode. */
+/**
+ * The Site switcher: the other websites of this one Entity, in the authored order the planner proved.
+ *
+ * WHY A DISCLOSURE AND NOT A `<select>`. A `select` needs script to act on a change; Uno's shell has no client boundary. A native `<details>`
+ * is the platform's own disclosure: it opens with a keystroke or a click, exposes its own expanded state, needs no script, and every option is
+ * an ordinary link — so the control works with scripting unavailable, a crawler reading it finds real destinations, and the current Site is
+ * marked with `aria-current` rather than by colour alone.
+ *
+ * WHY IT IS NOT THE LANGUAGE CONTROL. Choosing a website changes the whole context (its Pages, its navigation, its labels); choosing a
+ * language stays inside one website. They are two controls with two names, never one list, so neither can be mistaken for the other. A Site
+ * that has no sibling publishes no switcher at all — the planner answers `single-site` and the header renders nothing here.
+ */
+export function UnoSiteSwitcher({
+  copy,
+  plan,
+}: {
+  readonly copy: UnoDictionary;
+  readonly plan: UnoSiteSwitchPlan;
+}) {
+  const current = plan.options.find((option) => option.current) ?? null;
+  return (
+    <nav aria-label={copy["site.label"]} className="uno-sites">
+      <details className="uno-sites__disclosure">
+        <summary className="uno-sites__summary">
+          {/* The visible caption names the control; the current Site is its value, so the closed control states where the visitor is. */}
+          <span className="uno-sites__caption">{copy["site.label"]}</span>
+          {current === null ? null : <span className="uno-sites__current">{current.label}</span>}
+          <svg aria-hidden="true" className="uno-sites__glyph" fill="none" focusable="false" viewBox="0 0 24 24">
+            <path d="M6 9.5 12 15.5 18 9.5" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} />
+          </svg>
+        </summary>
+        <ul className="uno-sites__panel">
+          {plan.options.map((option) => (
+            <li key={`${option.site.facetId}/${option.site.siteId}`}>
+              {/* The current Site is a real destination too: it is marked, not disabled, so the list stays one list of websites. */}
+              <a aria-current={option.current ? "true" : undefined} href={option.href}>
+                {option.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </nav>
+  );
+}
+
+/** The header landmark: the identity, the optional return path and the controls. The navigation never shares this row. */
 export function UnoSiteHeader({
   action,
-  ariaLabel,
   brand,
   brandMark,
   choiceHrefOf,
   copy,
   currentLocaleTag,
   currentTheme,
-  entries,
   languages,
   mode,
   modeChooser,
   modeHrefOf,
   preferredLocaleTag,
   returnLink,
+  siteSwitch,
   theme,
   themeHrefOf,
 }: UnoSiteHeaderProps) {
   return (
     <header className="uno-header" data-nav={mode ?? "bar"} data-theme={theme ?? undefined}>
       <div className="uno-shell uno-header__row">
-        {brand === null ? null : <Brand brand={brand} mark={brandMark} />}
-        {/* `M1`: the authored return path. It sits beside the brand — outside every navigation landmark — so it is present in
-            both compositions, at every width, in the mobile panel state and with scripting unavailable. It is a plain
-            document link: it writes no preference, changes no address and is not part of the navigation plan. */}
-        {returnLink === null ? null : (
-          <a className="uno-header__return" href={returnLink.href}>
-            {returnLink.label}
-          </a>
-        )}
-        {/* The `bar` composition is one landmark at every width: a row here at wide widths, and — by the stylesheet alone — a persistent bottom bar
-            below them. It is absent entirely while the `rail` composition is the active one, so the document never carries two navigation landmarks. */}
-        {mode === "sidebar" ? null : <UnoSiteNavigation ariaLabel={ariaLabel} copy={copy} entries={entries} variant="bar" />}
+        {/* ── THE IDENTITY REGION ────────────────────────────────────────────────────────────────────────────────────────────
+            ONE region, ONE owner, at every width and in both compositions: the mark, the authored name and the authored return path. It is
+            laid out as its own flex line rather than sharing a wrapping row with the navigation, so switching composition cannot rewrap it,
+            resize it or move the reading region below it. */}
+        <div className="uno-header__identity">
+          {brand === null ? null : <Brand brand={brand} mark={brandMark} />}
+          {/* `M1`: the authored return path. It sits beside the brand — outside every navigation landmark — so it is present in
+              both compositions, at every width, in the mobile panel state and with scripting unavailable. It is a plain
+              document link: it writes no preference, changes no address and is not part of the navigation plan. */}
+          {returnLink === null ? null : (
+            <a className="uno-header__return" href={returnLink.href}>
+              {returnLink.label}
+            </a>
+          )}
+        </div>
+        {/* ── THE CONTROLS REGION ────────────────────────────────────────────────────────────────────────────────────────────
+            Every control that chooses the *context or presentation* a Page is read in: the independent primary action, the other websites
+            of this Entity, the composition, the colour scheme and the language. None of them is a destination of the current Site's
+            navigation, so none of them belongs in a navigation landmark. */}
         <div className="uno-header__controls">
           {action === null ? null : (
             <a className="uno-header__action" href={action.href}>
               {action.label}
             </a>
           )}
+          {siteSwitch === null ? null : <UnoSiteSwitcher copy={copy} plan={siteSwitch} />}
           {modeChooser && modeHrefOf !== null ? (
             <CompositionControl copy={copy} mode={mode ?? "bar"} modeHrefOf={modeHrefOf} />
           ) : null}

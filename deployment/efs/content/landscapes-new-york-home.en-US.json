@@ -1,44 +1,118 @@
 {
   "version": 1,
-  "title": "Garden maintenance in New York",
+  "title": "Garden care in New York",
+  "description": "Owner-operated garden maintenance and planting for New York homes — brownstone back gardens, stoop planting, roof terraces and shared courtyards, looked after properly.",
   "visibility": "public",
   "sections": [
     {
-      "id": "s0-prose",
-      "module": "content.prose",
+      "id": "home-hero",
+      "module": "content.hero",
       "props": {
-        "text": "## Landscaping and garden maintenance in New York City\n\nAshcombe Landscapes & Gardens is a fictional, owner-operated landscaping and garden maintenance business with a demonstration operating location in **New York City, New York**.\n\nCreated to showcase Provelopment Foundation, the New York location represents a small landscaping team providing garden maintenance, planting, and practical outdoor improvements for residential and smaller commercial properties across **New York City and selected communities in the wider metropolitan area**.\n\nFrom compact townhouse gardens and shaded courtyards to rooftop terraces, shared residential grounds, and larger neighborhood gardens, New York offers a wide variety of outdoor spaces.\n\nThe approach is straightforward: understand the property, retain what already works, and recommend improvements suited to the space, local growing conditions, and the amount of maintenance the owner can realistically manage.\n\nNot every outdoor area needs a complete redesign. Sometimes better planting, improved drainage, appropriate container care, or a few carefully chosen changes can make a garden considerably more practical and enjoyable.\n\n## What we cover in New York\n\n## Residential garden and landscape maintenance\n\nThe demonstration business represents regular and occasional maintenance services for residential properties.\n\nTypical work includes:\n\n- Lawn mowing and edging where lawns are present.\n- Weeding and maintenance of garden beds.\n- Routine pruning of suitable shrubs and smaller plants.\n- Hedge trimming and manageable vegetation clearance.\n- Seasonal garden cleanups and leaf removal.\n- Care of established ornamental planting.\n- Maintenance of suitable container gardens and planters.\n- Preparation of planting areas for changing weather conditions.\n\nMaintenance requirements vary considerably throughout the year.\n\nSpring often brings renewed growth and opportunities for planting and soil preparation. Summer may require more frequent watering, weeding, and attention to heat-sensitive plants.\n\nFall is an important period for managing leaves, assessing planting, and preparing suitable gardens for colder conditions.\n\nWinter maintenance is generally more limited, although certain tasks may remain appropriate when weather, plant dormancy, and site conditions allow.\n\nA sensible maintenance plan should follow the needs of the plants and property rather than assume every garden requires the same frequency of visits.\n\n## Shared and small commercial outdoor spaces\n\nThe fictional New York location also represents maintenance services for smaller commercial properties and shared outdoor areas.\n\nThese may include:\n\n- Townhouse and apartment building courtyards.\n- Shared residential gardens and communal planting areas.\n- Small office courtyards and landscaped entrances.\n- Planters and accessible planted areas at storefronts.\n- Smaller commercial terraces and outdoor seating areas.\n- Manageable landscaped grounds associated with residential or community properties.\n\nIn New York, outdoor spaces are frequently shared by residents, tenants, property managers, or commercial occupants.\n\nA clear maintenance arrangement helps establish which areas are included, how often visits are required, who provides access, and who authorizes additional work.\n\nThe aim is to keep these spaces tidy, healthy, and usable without introducing unnecessary maintenance complexity.\n\n## Planting and practical garden improvements\n\nMany New York gardens can be improved without replacing everything.\n\nThe demonstration business includes:",
-        "markdown": true
+        "eyebrow": "Ashcombe Landscapes & Gardens · New York",
+        "lede": "Small gardens, carefully looked after. We work on brownstone back gardens, stoop and front-of-house planting, roof terraces and shared courtyards.",
+        "support": "Tell us what you'd like, and we'll come and take a look."
       }
     },
     {
-      "id": "s1-prose",
-      "module": "content.prose",
+      "id": "home-offerings",
+      "module": "layout.grid",
       "props": {
-        "text": "- Refreshing existing planting beds while retaining healthy plants.\n- Selecting plants suited to local sunlight, soil, and seasonal temperatures.\n- Improving planting in shaded courtyards and narrow urban gardens.\n- Creating more manageable container planting arrangements.\n- Improving paths, patios, and smaller outdoor seating areas.\n- Planning practical changes to established garden layouts.\n- Preparing suitable planting areas for winter conditions.\n- Developing improvements in manageable stages.\n\nPlant selection should consider mature size, available root space, soil conditions, drainage, sunlight, wind exposure, and winter hardiness.\n\nFor rooftop terraces and elevated spaces, additional considerations may include exposure, container weight, water access, drainage, and building restrictions.\n\nAny work involving structural loading, roof waterproofing, major alterations, or other specialist requirements should be assessed by appropriately qualified professionals.\n\n## Understanding New York's gardening conditions\n\nNew York City has particular growing conditions that influence garden maintenance and landscape design.\n\n## Distinct seasons and winter conditions\n\nNew York experiences substantial changes in temperature and plant growth throughout the year.\n\nCold winters can bring freezing temperatures, snow, and periods of repeated freezing and thawing.\n\nThese conditions can affect plants, exposed roots, containers, soil, paving, and drainage.\n\nPlants that perform well during summer may not survive winter exposure unless they are appropriately hardy.\n\nFor containers and raised planters, winter protection can be especially important because roots may be more exposed to cold temperatures than those growing in the ground.\n\nA practical planting plan should account for both summer conditions and winter survival rather than focus only on how a garden looks during its main growing season.\n\n## Shade and restricted growing space\n\nMany New York gardens sit between buildings or are surrounded by walls, fences, and mature trees.\n\nA courtyard may receive only a few hours of direct sunlight, while an exposed terrace nearby receives strong sun and substantial wind.\n\nThese differences can affect plant selection, watering requirements, and growth.\n\nIn compact gardens, it is also important to consider mature plant size, root competition, and access for routine maintenance.\n\nGood planting design should work with the available conditions rather than repeatedly replace plants that struggle in unsuitable locations.\n\n## Rooftops, terraces, and container planting\n\nRooftop and terrace gardens are an important feature of New York's urban environment.\n\nHowever, planting above ground presents challenges that differ from traditional gardens.\n\nContainers may dry out quickly during hot or windy weather, while inadequate drainage can cause problems after heavy rain.\n\nExposed roots may also be vulnerable to freezing during winter.\n\nSuccessful container planting requires appropriate growing media, drainage, water access, suitable plant choices, and realistic maintenance.\n\nBefore undertaking significant rooftop improvements, property owners should also consider structural capacity, building rules, access, waterproofing, and any necessary professional approvals.\n\nA small gardening team can represent routine care of suitable existing planters, but structural rooftop construction and specialist building work fall outside the fictional business's normal scope.\n\n## Urban soil and drainage\n\nNew York's urban history means soil conditions can differ substantially between properties.\n\nSome gardens contain compacted ground, construction debris, restricted soil depth, or drainage problems.\n\nIn certain locations, previous land uses may also create concerns about soil contamination.",
-        "markdown": true
+        "columns": 4,
+        "heading": "What we do",
+        "level": 2,
+        "lede": "The same four services everywhere we work, planned around the garden that is actually there.",
+        "cards": [
+          {
+            "title": "Garden Maintenance",
+            "meta": "From $75 per visit",
+            "body": "Regular, reliable care — weeding, pruning, containers, tidy-ups and the seasonal work that keeps a small garden looking after itself.",
+            "asset": {
+              "zone": "theme",
+              "path": "landscapes/offerings-garden-maintenance.png"
+            },
+            "alt": "A freshly mown striped lawn bordered by flowering beds, clipped hedges and a gravel path with a wooden bench"
+          },
+          {
+            "title": "Landscaping & Design",
+            "meta": "Quoted after a free visit",
+            "body": "Decking, paving, lighting, screening and planting — planned around access, shade and the way a small outdoor room actually gets used.",
+            "asset": {
+              "zone": "theme",
+              "path": "landscapes/offerings-landscaping-design.png"
+            },
+            "alt": "A stone-paved terrace with curved steps up to a lawn, a large planter with an olive tree and two wooden chairs"
+          },
+          {
+            "title": "Planting & Plant Care",
+            "meta": "From $150 for planting plans",
+            "body": "Containers, window boxes and beds planted for the light, wind and soil a city garden really offers, with care through the season.",
+            "asset": {
+              "zone": "theme",
+              "path": "landscapes/offerings-planting-care.png"
+            },
+            "alt": "A densely planted bed of purple alliums, salvia and pale perennials beside a mulched path and low stone wall"
+          },
+          {
+            "title": "Seasonal & Commercial",
+            "meta": "Quoted per job",
+            "body": "Spring and autumn clear-ups, one-off improvements, and upkeep for shared courtyards, managed buildings and small commercial spaces.",
+            "asset": {
+              "zone": "theme",
+              "path": "landscapes/offerings-seasonal-commercial.png"
+            },
+            "alt": "A landscaped courtyard with clipped topiary, a mown lawn, seasonal planting and a gravel path before a stone building"
+          }
+        ]
       }
     },
     {
-      "id": "s2-prose",
-      "module": "content.prose",
+      "id": "home-facts",
+      "module": "content.stats",
       "props": {
-        "text": "Before major planting changes, it can be useful to assess the soil and determine whether testing, improvement, or clean growing media is appropriate.\n\nA successful garden begins with suitable growing conditions, not simply an attractive selection of plants.\n\n## Access and project logistics\n\nNew York properties can present significant practical challenges for landscaping work.\n\nRear gardens may be accessible only through narrow passages or buildings. Rooftop terraces may require elevator access or carefully coordinated movement of equipment and materials.\n\nLarger projects can also involve restrictions on deliveries, working hours, waste removal, and the use of shared spaces.\n\nThese considerations should be assessed before substantial work begins.\n\nFor small gardens, thoughtful planning and manageable improvements are often more practical than extensive reconstruction.\n\n## Our New York operating location\n\n**New York is an independent demonstration operating location** of Ashcombe Landscapes & Gardens.\n\nThe information displayed for this location illustrates how Provelopment Foundation supports businesses operating across different cities and regions.\n\nEach operating location can have its own contact information, operating schedule, and local configuration.\n\nThe New York location has its own:\n\n- **Office address:** The example address associated with the New York operating location.\n- **Telephone number:** Location-specific contact information displayed independently of other operating locations.\n- **Opening hours:** A weekly operating schedule configured specifically for New York.\n- **Live Open/Closed indicator:** A status display calculated using the location's configured opening hours, local time zone, and holiday calendar.\n- **Language:** The New York demonstration location publishes its website content in **English**.\n\nThe location uses the **America/New_York** time zone, accounting for the applicable changes between Eastern Standard Time and Eastern Daylight Time.\n\nIts weekly schedule and holiday calendar are configured independently of other demonstration operating locations.\n\nThe live Open/Closed indicator demonstrates Provelopment Foundation's location-aware functionality. It does not indicate that a genuine business is staffed or available to receive enquiries.\n\nOther operating locations can maintain their own addresses, telephone numbers, schedules, languages, and availability information.\n\n## Where we work\n\nThe fictional New York location represents landscaping and garden maintenance services across **New York City and selected communities in the wider metropolitan area**.\n\nNew York's five boroughs and surrounding communities contain a wide range of residential and commercial properties, with considerable differences in travel time, access, and site conditions.\n\nFor a genuine small landscaping business, regular maintenance visits are generally easier to organize within a concentrated operating area.\n\nLarger planting or landscaping projects may justify traveling farther when the scope, access arrangements, and scheduling make sense.\n\nSpecific service availability should be confirmed before promising a property visit or preparing a detailed quotation.\n\n## Explore the demonstration\n\nVisit the demonstration quotation form to see how a local landscaping business might handle customer enquiries.\n\nYou can also read more about how the business works, including its approach to maintaining established gardens, retaining useful existing features, and recommending practical improvements.",
-        "markdown": true
+        "items": [
+          {
+            "value": "15+",
+            "label": "Years gardening locally",
+            "detail": "One owner-run team, not a franchise"
+          },
+          {
+            "value": "$75",
+            "label": "Maintenance from, per visit"
+          },
+          {
+            "value": "48h",
+            "label": "Typical reply time"
+          },
+          {
+            "value": "Every size",
+            "label": "From terraces to courtyards"
+          }
+        ]
       }
     },
     {
-      "id": "s3-actions",
+      "id": "home-local",
+      "module": "content.prose",
+      "props": {
+        "heading": "How we work in New York",
+        "markdown": true,
+        "text": "Most New York gardens are small, shaded by the buildings around them, and reached through a building rather than a side gate. That changes everything about what can be planted, how materials get in and out, and how much water a garden receives.\n\nWe plan around those limits instead of fighting them: containers and raised beds where soil is shallow, screening where the neighbours are close, and plants chosen for the hours of sun a space genuinely gets. Ashcombe Landscapes & Gardens is a fictional demonstration business: the operating location named here is illustrative, and nothing on this website is a real offer."
+      }
+    },
+    {
+      "id": "home-actions",
       "module": "content.actions",
       "props": {
         "items": [
           {
-            "label": "demonstration quotation form",
-            "routeTarget": "contact"
+            "label": "Book a free visit",
+            "routeTarget": "contact",
+            "variant": "primary"
           },
           {
-            "label": "about how the business works",
-            "routeTarget": "about"
+            "label": "See recent work",
+            "routeTarget": "portfolio",
+            "variant": "secondary"
           }
         ]
       }

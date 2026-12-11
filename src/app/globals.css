@@ -284,13 +284,24 @@ main,
   background-color: var(--uno-background);
 }
 
+/* The header is TWO regions and never more: the identity (mark, authored name, authored return path) and the controls. Both compositions
+   render exactly the same header, because the navigation is not in it — so nothing here can decide where the Page heading begins. */
 .uno-header__row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem 1.5rem;
+  gap: 0.5rem 1.75rem;
   padding-block: 0.9rem;
+}
+
+/* The identity region: one line, wrapping inside itself only when the authored name genuinely does not fit. */
+.uno-header__identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1.1rem;
+  min-inline-size: 0;
 }
 
 /* Every item of the header may shrink below its own longest word, and every control group wraps: at 400% text size the row is narrower than one
@@ -337,23 +348,27 @@ main,
 .uno-brand {
   display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
-  font-size: 0.95rem;
+  gap: 0.6rem;
+  font-size: 1.0625rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  color: inherit;
+  text-decoration: none;
 }
 
-/* The Uno mark is a single static SVG: fixed intrinsic size, no background, no filter. */
+/* The Uno mark is a single static SVG: fixed intrinsic size, no background, no filter. `object-fit: contain` keeps a non-square adopter
+   mark from being stretched inside the square box the box model gives it. */
 .uno-brand__mark {
   display: block;
-  inline-size: 1.875rem;
-  block-size: 1.875rem;
+  inline-size: 2rem;
+  block-size: 2rem;
   flex: none;
+  object-fit: contain;
 }
 
 .uno-brand__name {
-  line-height: 1.2;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
 }
 
 .uno-nav ul {
@@ -657,6 +672,49 @@ main,
   outline-offset: 2px;
 }
 
+/* --- The `bar` composition: one persistent menu bar, at every width -------------
+ 
+   WHY IT IS NOT A HEADER ROW. A bar that lives inside the header shares its line with the identity, so a long authored Site name decides
+   how the brand wraps — and adding or removing the navigation (which is exactly what choosing the other composition does) then moves the
+   identity, the Page heading and everything under it. The reference solves this with a menu bar pinned to the foot of the window, and so
+   does this one: the header keeps ONE stable identity line in both compositions and the Page below never shifts.
+ 
+   The row is centred inside the same 68rem content measure the rest of the shell uses, so on a wide screen the destinations sit under the
+   Page rather than stretching across it. `--uno-bar-reserve` is the single declared relationship between the bar and the document: the
+   same sum is reserved at the end of the frame, asked of the scrolling box, and given to every focusable control as an inset — so a
+   focused control is never left behind the bar. */
+.uno-nav[data-variant="bar"] {
+  position: fixed;
+  inset-block-end: 0;
+  inset-inline: 0;
+  z-index: 15;
+  padding-inline: 0.5rem;
+  border-block-start: 1px solid var(--uno-border);
+  background-color: var(--uno-background);
+}
+
+.uno-nav[data-variant="bar"] ul {
+  justify-content: center;
+  max-inline-size: 68rem;
+  margin-inline: auto;
+}
+
+.uno-frame[data-nav="bar"] {
+  --uno-bar-reserve: calc(2.75rem + 1.25rem);
+  padding-block-end: var(--uno-bar-reserve);
+}
+
+/* The token is declared on `html` as well, because `scroll-padding` is read by the scrolling box — which is the document, not the frame.
+   Without this the value is unresolvable there and the declaration is dropped, leaving a focused control under the bar. */
+html:has(.uno-frame[data-nav="bar"]) {
+  --uno-bar-reserve: calc(2.75rem + 1.25rem);
+  scroll-padding-block-end: var(--uno-bar-reserve);
+}
+
+.uno-frame[data-nav="bar"] :is(a, button, input, textarea, select, summary) {
+  scroll-margin-block-end: var(--uno-bar-reserve);
+}
+
 /* --- The bands (`UX-01`, `UX-02`, `UX-06`, `UX-07`) ---------------------------
 
    Below 48rem there is no room for a rail column beside a readable Page, so the rail becomes a strip on the Page's edge and its
@@ -839,15 +897,8 @@ main,
     display: none;
   }
 
-  /* A `bar` below the band is the bottom bar: pinned, scrollable when there are many destinations, and out of the flow. */
+  /* A `bar` below the band wraps its destinations rather than scrolling them, and takes the bar's reserved space from the base rules. */
   .uno-nav[data-variant="bar"] {
-    position: fixed;
-    inset-block-end: 0;
-    inset-inline: 0;
-    z-index: 15;
-    padding-inline: 0.5rem;
-    border-block-start: 1px solid var(--uno-border);
-    background-color: var(--uno-background);
     overflow-x: auto;
     overscroll-behavior-x: contain;
   }
@@ -857,36 +908,12 @@ main,
        even though the bar reported 387px of content in a 320px slot. The destinations wrap instead of scrolling: nothing can be clipped, at any root size,
        because a label that would not fit wraps inside its own item. */
     flex-wrap: wrap;
-    justify-content: center;
     align-content: center;
   }
 
   .uno-nav[data-variant="bar"] a {
     white-space: normal;
     overflow-wrap: anywhere;
-  }
-
-  /* One declared relationship between the bar and the content viewport. The bar is a row of controls of a known minimum block size plus its own padding and
-     border, and that same sum is what the document reserves at its end *and* what the browser is asked to leave free when it brings a focused control into
-     view. Neither figure is a per-control margin invented to satisfy a measurement: both follow from the control height the bar is built from, so raising a
-     target raises the room the page keeps for it. */
-  /* One declared relationship between the bar and the content viewport. The bar is a row of controls of a known minimum block size plus its own padding and
-     border, and that same sum is what the document reserves at its end *and* what the scrolling box keeps clear of the bar, so the region a focused control is
-     scrolled into is the region a reader can actually see. `scroll-padding` is the property that describes that region; a per-control `scroll-margin` would
-     repeat the figure at every control and still miss anything focused without a Tab. */
-  .uno-frame[data-nav="bar"] {
-    --uno-bar-reserve: calc(2.75rem + 1.25rem);
-    padding-block-end: var(--uno-bar-reserve);
-  }
-
-  html:has(.uno-frame[data-nav="bar"]) {
-    scroll-padding-block-end: var(--uno-bar-reserve);
-  }
-
-  /* The same figure as the control's own inset: a control that is already inside the viewport would otherwise be left exactly where it sits, which — with a
-     band across the bottom — is behind the band. Measured at 320 and 390 px: without this the footer's width controls settle at 817–861 behind the bar. */
-  .uno-frame[data-nav="bar"] :is(a, button, input, textarea, select, summary) {
-    scroll-margin-block-end: var(--uno-bar-reserve);
   }
 }
 
@@ -905,18 +932,8 @@ main,
     max-block-size: calc(100dvh - 2rem);
   }
 
-  /* `UX-06`: the `bar` composition is persistent at every width — the row here, the bottom bar below the small band — so a reader halfway down a Page keeps
-     its navigation instead of losing it. The scroll margin is what keeps that persistence from becoming an obstruction: the browser leaves room for the row
-     when it brings a focused control into view, so no control is ever painted under it. */
-  .uno-frame[data-nav="bar"] > .uno-header {
-    position: sticky;
-    inset-block-start: 0;
-    z-index: 12;
-  }
-
-  .uno-frame[data-nav="bar"] :is(a, button, input, textarea, select, summary) {
-    scroll-margin-block-start: 5rem;
-  }
+  /* No rule makes the header sticky in either composition: the bar composition already keeps its destinations in reach at the foot of the window,
+     and a header that pinned itself in one composition but not the other would be a second, contradictory answer to the same question. */
 
   /* At and above the band the disclosure is the persisted state, and the transient panel does not exist. */
   .uno-rail__disclosure {
@@ -1023,12 +1040,121 @@ html[data-layout="wide"] main.uno-narrow {
 
 
 
-/* A control group: the primary action, the colour scheme and the language list share one row and wrap together. */
+/* A control group: the primary action, the other websites, the composition, the colour scheme and the language list share one region and wrap
+   together. It is anchored to the right edge with an auto margin, so it keeps that anchor whether it sits beside the identity or on its own line. */
 .uno-header__controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem 0.75rem;
+  min-inline-size: 0;
+  margin-inline-start: auto;
+}
+
+/* --- The Site switcher (`R1`) -------------------------------------------------
+   One disclosure per published multi-Site installation: the caption names the control, the current Site is its visible value, and the panel is a
+   plain list of real links. Everything here is the same box the composition control uses, so the header keeps one control rhythm. */
+.uno-sites {
+  display: inline-flex;
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.uno-sites__disclosure {
+  position: relative;
+  min-inline-size: 0;
+}
+
+.uno-sites__summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-block-size: 2.75rem;
+  max-inline-size: 100%;
+  padding-inline: 0.6rem;
+  border: 1px solid var(--uno-border);
+  border-radius: var(--uno-radius);
+  color: var(--uno-muted);
+  font-size: 0.85rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.uno-sites__summary::-webkit-details-marker {
+  display: none;
+}
+
+.uno-sites__summary:hover {
+  background-color: var(--uno-surface-strong);
+  color: var(--uno-foreground);
+}
+
+.uno-sites__summary:focus-visible {
+  outline: 3px solid var(--uno-focus);
+  outline-offset: 2px;
+}
+
+.uno-sites__caption {
+  color: var(--uno-muted);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.uno-sites__current {
+  color: var(--uno-foreground);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.uno-sites__glyph {
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+/* The panel is a popover: it sits under its own control, scrolls by itself when long, and never reflows the Page. */
+.uno-sites__panel {
+  position: absolute;
+  inset-block-start: calc(100% + 0.35rem);
+  inset-inline-end: 0;
+  z-index: 18;
+  display: grid;
+  gap: 0.1rem;
+  min-inline-size: min(16rem, calc(100vw - 2rem));
+  max-block-size: min(24rem, 60vh);
+  margin: 0;
+  padding: 0.4rem;
+  border: 1px solid var(--uno-border);
+  border-radius: var(--uno-radius);
+  background-color: var(--uno-background);
+  box-shadow: var(--uno-shadow);
+  list-style: none;
+  overflow-block: auto;
+  overscroll-behavior: contain;
+}
+
+.uno-sites__panel a {
+  display: block;
+  padding: 0.5rem 0.6rem;
+  border-radius: calc(var(--uno-radius) / 1.5);
+  color: var(--uno-muted);
+  font-size: 0.9rem;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.uno-sites__panel a:hover {
+  background-color: var(--uno-surface-strong);
+  color: var(--uno-foreground);
+}
+
+/* The current website is marked three ways at once: the attribute, the weight and the foreground token — never colour alone. */
+.uno-sites__panel a[aria-current="true"] {
+  background-color: var(--uno-accent-soft);
+  color: var(--uno-foreground);
+  font-weight: 600;
 }
 
 /* The primary action is independent placement, so it is a filled control rather than a fourth link in the list. */
@@ -1491,6 +1617,45 @@ main {
   }
 }
 
+/* --- The Page head -----------------------------------------------------------------
+ 
+   The one place a Page says what it is: its authored title and the sentence under it. It is a region of its own — never the first module, never
+   something a composition or a saved preference can move — so the reader always knows where the Page starts, and a long authored title can
+   scale down without the modules below inheriting its size.
+ 
+   The measure is bounded here rather than by the column, because a title set across 68rem is unreadable while the cards below it are not. */
+.uno-page-head {
+  display: grid;
+  gap: 0.9rem;
+  max-inline-size: 52rem;
+  margin-block-end: clamp(1.75rem, 3.5vw, 2.75rem);
+}
+
+.uno-page-head__title {
+  margin: 0;
+  font-size: clamp(1.9rem, 1.15rem + 2.8vw, 3rem);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.uno-page-head__lede {
+  margin: 0;
+  max-inline-size: var(--uno-measure);
+  color: var(--uno-muted);
+  font-size: clamp(1.05rem, 1rem + 0.35vw, 1.2rem);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+/* The reading column's own breathing room. `narrow` keeps the larger figure it declares above; a `wide` Page would otherwise start flush
+   against the header's rule, which reads as a rendering fault rather than as a decision. */
+main {
+  padding-block: clamp(2rem, 4.5vw, 3.5rem);
+}
+
 /*
  * JSON Page sections (`UNO-WO-035 / R01`, U04). Every rule is scoped to `.uno-json` so the Owner-accepted
  * demonstration language, focus treatment and typography remain byte-for-byte intact. Only existing palette
@@ -1500,8 +1665,30 @@ main {
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
-  margin-top: 1.5rem;
-  max-width: var(--uno-measure);
+  margin-top: clamp(1.5rem, 2.5vw, 2rem);
+  /* The SECTION box is the content width the Page declared; the reading measure belongs to the text inside it — the cards, the gallery and the
+     hero band are compositions, not prose. Capping the whole document at 64ch is what turned every `wide` Page back into a narrow column. */
+  max-width: 100%;
+  /* A named inline-size container, so a grid can decide how many cards fit the space the section actually has. */
+  container-type: inline-size;
+  container-name: uno-sections;
+}
+
+/* The authored text keeps a readable measure wherever it sits. Each module that carries a headline or a paragraph applies the declared measure
+   to itself, so a card body, a caption or a statistic inside a grid is untouched by it. */
+.uno-json-prose,
+.uno-json-prose-text,
+.uno-json-prose-heading,
+.uno-json-prose-lede,
+.uno-json-callout,
+.uno-json-hero-lede,
+.uno-json-hero-support,
+.uno-json-testimonial-quote,
+.uno-json-cards-lede,
+.uno-json-gallery-lede,
+.uno-json-list-lede,
+.uno-json-table-lede {
+  max-inline-size: var(--uno-measure);
 }
 
 .uno-json-stack {
@@ -1580,12 +1767,13 @@ main {
 .uno-json-card {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  padding: 1.25rem;
+  gap: 0.55rem;
+  padding: 1.35rem;
   border: 1px solid var(--uno-border);
-  border-radius: var(--uno-radius);
+  border-radius: var(--uno-radius-lg);
   background-color: var(--uno-surface);
   box-shadow: var(--uno-shadow);
+  overflow-wrap: anywhere;
 }
 
 @media (min-width: 640px) {
@@ -1610,23 +1798,30 @@ main {
 
 .uno-json-heading {
   margin: 0;
-  font-size: 1.25rem;
-  line-height: 1.3;
+  font-size: clamp(1.35rem, 1.1rem + 0.9vw, 1.85rem);
+  font-weight: 680;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
   overflow-wrap: anywhere;
 }
 
 .uno-json-card .uno-json-heading {
-  font-size: 1.125rem;
+  font-size: 1.0625rem;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: 0;
 }
 
 /* `UNO-WO-124 / R01`: an authored card image keeps its own aspect ratio inside the card's own box and never overflows it. A card
-   that authored no image emits no element, so the card's flex column simply closes up around the text it does carry. */
+   that authored no image emits no element, so the card's flex column simply closes up around the text it does carry. The uniform
+   ratio is what makes a row of cards read as a row: a grid whose tiles are three different heights looks broken, not considered. */
 .uno-json-card-image {
   display: block;
   width: 100%;
+  aspect-ratio: 16 / 10;
   height: auto;
-  border-radius: calc(var(--uno-radius) / 2);
   object-fit: cover;
+  border-radius: calc(var(--uno-radius) / 1.5);
 }
 
 .uno-json-prose {
@@ -1917,6 +2112,38 @@ main {
   background-color: var(--uno-accent-soft);
 }
 
+/* The three authored action presentations, from the shared tokens: a filled primary, an outlined secondary and a plain text link. An action
+   that declares no variant keeps the neutral box it has always had, so no existing document changes appearance. */
+.uno-json-action[data-uno-variant="primary"] {
+  border-color: var(--uno-accent);
+  background-color: var(--uno-accent);
+  color: var(--uno-accent-contrast);
+}
+
+.uno-json-action[data-uno-variant="primary"]:hover {
+  border-color: var(--uno-foreground);
+  background-color: var(--uno-foreground);
+  color: var(--uno-background);
+}
+
+.uno-json-action[data-uno-variant="secondary"] {
+  background-color: transparent;
+}
+
+.uno-json-action[data-uno-variant="link"] {
+  padding-inline: 0;
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--uno-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+}
+
+.uno-json-action[data-uno-variant="link"]:hover {
+  background-color: transparent;
+  text-decoration-thickness: 2px;
+}
+
 .uno-json-action:focus-visible {
   outline: 2px solid var(--uno-focus);
   outline-offset: 2px;
@@ -1957,9 +2184,9 @@ main {
 .uno-json-testimonials {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.85rem;
   min-width: 0;
-  padding: 1.5rem;
+  padding: clamp(1.5rem, 2.6vw, 2.25rem);
   border-radius: var(--uno-radius-lg);
   overflow-wrap: anywhere;
 }
@@ -2001,16 +2228,18 @@ main {
 .uno-json-hero-lede {
   margin: 0;
   color: var(--uno-foreground);
-  font-size: 1.125rem;
-  line-height: 1.5;
+  font-size: clamp(1.15rem, 1.02rem + 0.7vw, 1.5rem);
+  font-weight: 500;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
   white-space: pre-line;
 }
 
 .uno-json-hero-support {
   margin: 0;
   color: var(--uno-muted);
-  font-size: 0.9375rem;
-  line-height: 1.6;
+  font-size: 1rem;
+  line-height: 1.65;
   white-space: pre-line;
 }
 
@@ -2051,9 +2280,10 @@ main {
 .uno-json-stat-value {
   margin: 0;
   color: var(--uno-foreground);
-  font-size: 1.75rem;
+  font-size: clamp(1.75rem, 1.4rem + 1.2vw, 2.35rem);
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
 }
 
 .uno-json-stat-detail {
@@ -2467,6 +2697,8 @@ main {
    therefore collapses every intent to a single column rather than overflowing, and an unauthored intent is never given an
    attribute: the default lives here, in the stylesheet, not in the document. */
 .uno-json-gallery-section {
+  display: grid;
+  gap: 1rem;
   min-width: 0;
 }
 
@@ -2486,11 +2718,17 @@ main {
 .uno-json-gallery-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.75rem;
+  gap: 1rem;
   min-width: 0;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* A gallery is a run of equal tiles: one ratio for every entry, so the grid reads as a grid however the authored photographs were cropped. */
+.uno-json-gallery-entry .uno-json-media-image {
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
 }
 
 .uno-json-gallery-entry {
@@ -2533,6 +2771,8 @@ main {
  * all: the default lives here, in the stylesheet, not in the document.
  */
 .uno-json-cards-section {
+  display: grid;
+  gap: 1rem;
   min-width: 0;
 }
 
@@ -2552,7 +2792,7 @@ main {
 .uno-json-cards {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
+  gap: 1.25rem;
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -2588,7 +2828,7 @@ main {
   border: 1px solid var(--uno-accent, currentColor);
   border-radius: 0.375rem;
   background: var(--uno-accent, currentColor);
-  color: var(--uno-on-accent, #fff);
+  color: var(--uno-accent-contrast);
   font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.4;
@@ -2730,6 +2970,26 @@ main {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .uno-json-cards[data-uno-columns="3"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .uno-json-cards[data-uno-columns="4"] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* A card row is sized by the SECTION's own width, not the window's: `columns: 4` is four across on a full-width Page and two across beside an
+   expanded sidebar, without either arrangement being a different document. The viewport queries above stay as the fallback for a browser without
+   container queries; a browser with them uses these, which come later and describe the same intent more truthfully. */
+@container uno-sections (min-width: 40rem) {
+  .uno-json-cards[data-uno-columns="3"],
+  .uno-json-cards[data-uno-columns="4"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container uno-sections (min-width: 56rem) {
   .uno-json-cards[data-uno-columns="3"] {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

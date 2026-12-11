@@ -200,10 +200,18 @@ async function renderPage(
   // `F5`: the shell owns everything a saved preference can change — the composition, the rail, the scheme, the width, the language list and the footer's
   // facts — because it is composed at the edge, where a cookie may be read. This Page renders the same document for every visitor: its own heading,
   // description and body, and nothing that a preference could move.
+  //
+  // WHY THE HEADING IS ITS OWN REGION. The title and the sentence under it are what a visitor reads first, and their position must not depend on
+  // which navigation composition happens to be on screen. One `<header>` inside the one `<main>` keeps a single `h1` (it is not a banner landmark
+  // there), gives the stylesheet one block to size and space, and leaves the authored modules below untouched.
   const content = (
     <>
-      <h1>{page.document.title}</h1>
-      {page.document.description !== undefined ? <p>{page.document.description}</p> : null}
+      <header className="uno-page-head">
+        <h1 className="uno-page-head__title">{page.document.title}</h1>
+        {page.document.description !== undefined ? (
+          <p className="uno-page-head__lede">{page.document.description}</p>
+        ) : null}
+      </header>
       {body}
     </>
   );

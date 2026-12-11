@@ -194,6 +194,7 @@ serve the Page (the audit above names yours by exact key):
 | `nav.composition.label` | `UX-05` | the name of the group that offers the visitor a choice of navigation composition |
 | `nav.composition.sidebar` | `UX-05` | the name of the `sidebar` composition inside that group |
 | `nav.composition.bar` | `UX-05` | the name of the `bar` composition inside that group |
+| `site.label` | `R1` | the name of the control that moves a visitor between the published websites of this one Entity |
 
 The four navigation keys are the ones this release adds, and they behave like every other key: a dictionary that predates them is incomplete, and the
 product **refuses** to render a Page in that locale rather than showing it with English labels. That refusal is deliberate and was proved end to end — a

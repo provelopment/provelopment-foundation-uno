@@ -35,6 +35,8 @@ export const UNO_DICTIONARY_CATALOGUE = Object.freeze({
   "nav.composition.label": Object.freeze([]),
   "nav.composition.sidebar": Object.freeze([]),
   "nav.composition.bar": Object.freeze([]),
+  /** The name of the control that moves a visitor between the published Sites of this one Entity: interface words, never an authored label. */
+  "site.label": Object.freeze([]),
   "language.label": Object.freeze([]),
   "language.name": Object.freeze([]),
   "language.current": Object.freeze([]),
@@ -303,6 +305,7 @@ export const UNO_DICTIONARY_REFERENCE: UnoDictionary = Object.freeze({
   "nav.composition.label": "Navigation style",
   "nav.composition.sidebar": "Sidebar",
   "nav.composition.bar": "Menu bar",
+  "site.label": "Website",
   "language.label": "Language",
   "language.name": "English",
   "language.current": "Current language",

@@ -20,12 +20,17 @@ import {
   UnoSiteFrame,
   UnoSiteHeader,
   UnoSiteMain,
+  UnoSiteNavigation,
   UnoSiteRail,
 } from '../../../components/uno-site-shell';
 import { readUnoServingDictionary } from '../../../config/uno-dictionaries';
 import { unoPreferenceHref, unoPreferenceReturnPath } from '../../../config/uno-preference-href';
 import { readUnoServingPublicLocations } from '../../../config/uno-public-locations';
-import { planUnoServingDiscovery, planUnoServingNavigation } from '../../../config/uno-serving';
+import {
+  planUnoServingDiscovery,
+  planUnoServingNavigation,
+  planUnoServingSiteSwitch,
+} from '../../../config/uno-serving';
 import { readUnoServingBrandMark, readUnoServingContactLinks } from '../../../config/uno-shell-facts';
 import { UnoFocusVisibility } from '../../../components/uno-focus-visibility';
 import { resolveUnoLanguagePreference } from '../../../core/i18n/uno-language-preference';
@@ -148,6 +153,15 @@ export async function renderSiteShell(input: UnoSiteShellInput): Promise<ReactNo
   const contactLinks = readUnoServingContactLinks(page, copy);
   const locations = readUnoServingPublicLocations(page);
 
+  // The other websites of this one Entity, each destination proved by the same publication gate this Page passed. `null` is the honest answer
+  // for an installation with one Site, and the header then renders no switcher rather than a control with one option in it.
+  const siteSwitch = await planUnoServingSiteSwitch({
+    host,
+    site: { facetId: page.identity.facetId, siteId: page.identity.siteId },
+    localeTag: page.identity.localeTag,
+    routePath: page.identity.routePath,
+  });
+
   const content = <UnoSiteMain layout={navigation.plan.layout}>{children}</UnoSiteMain>;
   // `F3`/`U05`: the structured-data graph and the analytics beacon describe this Page without being part of it, so they are the one thing that belongs after
   // `</main>` and before the footer. The Page below cannot place them itself — it renders the children this shell wraps — and a `script` inside the landmark
@@ -166,20 +180,19 @@ export async function renderSiteShell(input: UnoSiteShellInput): Promise<ReactNo
       <UnoSiteFrame layout={navigation.plan.layout} mode={mode} modeChooser={modeChooser}>
       <UnoSiteHeader
         action={navigation.plan.action}
-        ariaLabel={navigation.plan.ariaLabel}
         brand={navigation.plan.brand}
         brandMark={brandMark}
         choiceHrefOf={languageChoiceHref}
         copy={copy}
         currentLocaleTag={page.identity.localeTag}
         currentTheme={null}
-        entries={navigation.plan.entries}
         languages={languages}
         mode={mode}
         modeChooser={modeChooser}
         modeHrefOf={modeChooser ? modeHrefOf : null}
         preferredLocaleTag={preferredLocaleTag}
         returnLink={navigation.plan.returnLink}
+        siteSwitch={siteSwitch.status === 'planned' ? siteSwitch.plan : null}
         theme={navigation.plan.theme}
         themeHrefOf={themeHrefOf}
       />
@@ -195,7 +208,18 @@ export async function renderSiteShell(input: UnoSiteShellInput): Promise<ReactNo
           {content}
         </div>
       ) : (
-        content
+        <>
+          {/* `bar`: one navigation landmark, persistent at every width, outside the header and outside the reading column. It precedes the
+              Page in the document so a keyboard visitor meets the destinations before the content, and it is placed by the stylesheet at the
+              foot of the window in both bands. */}
+          <UnoSiteNavigation
+            ariaLabel={navigation.plan.ariaLabel}
+            copy={copy}
+            entries={navigation.plan.entries}
+            variant="bar"
+          />
+          {content}
+        </>
       )}
       {trailer}
       <UnoSiteFooter
