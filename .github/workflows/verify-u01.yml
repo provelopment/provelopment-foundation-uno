@@ -497,9 +497,17 @@ jobs:
             if curl -fsS -H "Host: $UNO_EVIDENCE_AUTHORITY" "http://127.0.0.1:$UNO_EVIDENCE_PORT/en-001" > /dev/null 2>&1; then break; fi
             sleep 1
           done
-          if ! curl -fsS -H "Host: $UNO_EVIDENCE_AUTHORITY" "http://127.0.0.1:$UNO_EVIDENCE_PORT/en-001" > /dev/null 2>&1; then
-            echo "::error::the intended document never answered 200 for $UNO_EVIDENCE_AUTHORITY"; exit 1;
+          UNO_READY_STATUS=$(curl -sS -o "$UNO_EVIDENCE_OUT/readiness.html" -w "%{http_code}" -H "Host: $UNO_EVIDENCE_AUTHORITY" "http://127.0.0.1:$UNO_EVIDENCE_PORT/en-001" || echo 000)
+          if [ "$UNO_READY_STATUS" != "200" ]; then
+            echo "::error::the intended document answered $UNO_READY_STATUS, not 200, for $UNO_EVIDENCE_AUTHORITY"; exit 1;
           fi
+          if ! grep -q 'rel="canonical"' "$UNO_EVIDENCE_OUT/readiness.html" || ! grep -q '<title>[^<]*[^ <][^<]*</title>' "$UNO_EVIDENCE_OUT/readiness.html"; then
+            echo "::error::the intended document carries no canonical or title, so readiness proved the wrong surface"; exit 1;
+          fi
+          rm -f "$UNO_EVIDENCE_OUT/readiness.html"
+          node --no-warnings scripts/verify-sitemap-completeness.mjs --base "http://127.0.0.1:$UNO_EVIDENCE_PORT" --authority "$UNO_EVIDENCE_AUTHORITY"
+          node --no-warnings scripts/verify-uno-health.mjs --base "http://127.0.0.1:$UNO_EVIDENCE_PORT" --authority "$UNO_EVIDENCE_AUTHORITY"
+          node scripts/capture-live-readonly.mjs --self-check
           node scripts/capture-production-evidence.mjs --sha "$GITHUB_SHA" --base "http://127.0.0.1:$UNO_EVIDENCE_PORT" --out "$UNO_EVIDENCE_OUT"
 
       - name: Publish this host's operational evidence

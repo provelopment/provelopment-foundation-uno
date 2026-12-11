@@ -27,6 +27,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
 
+import { createConfinement } from "./support/confined-browser.mjs";
+
 const args = process.argv.slice(2);
 const option = (name, fallback) => {
   const index = args.indexOf(`--${name}`);
@@ -111,6 +113,9 @@ const AUTHORITY = await (async () => {
 })();
 /** What the product must see: the declared authority, port-free. */
 const PUBLIC = AUTHORITY !== "" ? `http://${AUTHORITY}` : BASE;
+
+/** The exact-origin enforcement every context below is built through; `attempts` stays empty or the run fails. */
+const confinement = createConfinement(PUBLIC);
 
 /** The response interface the observations already consume, over the native transport. */
 const probeAs = async (path, options = {}) => {
@@ -287,7 +292,7 @@ async function readSurface(page, response) {
 
 /** Capture one Page at one width in one scheme, and retain the screenshot with its digest. */
 async function captureSurface(browser, path, width, scheme) {
-  const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme });
+  const context = await confinement.context(browser, { viewport: { width, height: 900 }, colorScheme: scheme });
   try {
     const page = await context.newPage();
     const response = await page.goto(`${PUBLIC}${path}`, { waitUntil: "load", timeout: 60_000 });
@@ -306,7 +311,7 @@ async function captureSurface(browser, path, width, scheme) {
 
 /** The keyboard path on the Home Page: skip activation, forward and reverse traversal, focus visibility and contrast. */
 async function captureKeyboard(browser, width) {
-  const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: "light" });
+  const context = await confinement.context(browser, { viewport: { width, height: 900 }, colorScheme: "light" });
   const result = { width, steps: [], passes: [], failures: [] };
   const mark = (name, ok, detail = "") => {
     result.steps.push({ name, ok, detail });
@@ -557,7 +562,7 @@ async function captureKeyboard(browser, width) {
 
 /** The preference controls: theme and width are real submissions whose result is observable, then restored. */
 async function capturePreferences(browser, width) {
-  const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: "light" });
+  const context = await confinement.context(browser, { viewport: { width, height: 900 }, colorScheme: "light" });
   const result = { width, steps: [], passes: [], failures: [] };
   const mark = (name, ok, detail = "") => {
     result.steps.push({ name, ok, detail });
@@ -651,7 +656,7 @@ async function capturePreferences(browser, width) {
 
 /** The Components Page: disclosure activation with focus, and the declared media occurrences painted. */
 async function captureComponents(browser, width) {
-  const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: "light" });
+  const context = await confinement.context(browser, { viewport: { width, height: 900 }, colorScheme: "light" });
   const result = { width, steps: [], passes: [], failures: [] };
   const mark = (name, ok, detail = "") => {
     result.steps.push({ name, ok, detail });
@@ -735,7 +740,7 @@ async function captureComponents(browser, width) {
  * A measurement the browser did not produce is `null` with the reason — never zero, and never reported as a pass.
  */
 async function capturePerformance(browser, path) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: "light" });
+  const context = await confinement.context(browser, { viewport: { width: 1280, height: 900 }, colorScheme: "light" });
   try {
     await context.addInitScript(() => {
       const state = { cls: 0, fcp: null, lcp: null, shifts: 0 };
@@ -809,7 +814,7 @@ async function capturePerformance(browser, path) {
 
 /** Publication, discovery and refusal, read from the responses rather than from a report. */
 async function capturePublication(browser) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const context = await confinement.context(browser, { viewport: { width: 1280, height: 900 } });
   const result = { pages: {}, discovery: {}, refusal: {}, root: {}, delivery: {} };
   try {
     const page = await context.newPage();
@@ -964,7 +969,7 @@ async function capturePublication(browser) {
  * behaviour, not an identity claim, and the record says exactly that.
  */
 async function captureDeploymentMarker(browser) {
-  const context = await browser.newContext();
+  const context = await confinement.context(browser);
   try {
     const probes = [];
     // The probes go over the same confined native transport as every other direct observation: a browser context is opened only so the marker is
@@ -991,7 +996,7 @@ async function captureDeploymentMarker(browser) {
  * running animation. Transition durations are recorded as data: a colour transition is not motion, and the record says what was measured.
  */
 async function captureReducedMotion(browser) {
-  const context = await browser.newContext({ viewport: { width: 390, height: 900 }, reducedMotion: "reduce" });
+  const context = await confinement.context(browser, { viewport: { width: 390, height: 900 }, reducedMotion: "reduce" });
   const steps = [];
   const mark = (name, ok, detail = "") => steps.push({ name, ok, detail });
   try {
@@ -1150,7 +1155,13 @@ async function main() {
     record.publication = await capturePublication(browser);
     record.deployment = await captureDeploymentMarker(browser);
   } finally {
-    await browser.close();
+    if (!confinement.confined) {
+  throw new Error(
+    `capture: browser confinement violated — refused ${JSON.stringify(confinement.attempts.slice(0, 5))}, arrived ${JSON.stringify(confinement.arrived.filter((origin) => origin !== PUBLIC).slice(0, 5))}`,
+  );
+}
+
+await browser.close();
   }
 
   record.limitations.push(

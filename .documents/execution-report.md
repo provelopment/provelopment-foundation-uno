@@ -1,60 +1,49 @@
-# Execution report — hosted suite past P6 and the U04 slice; two verdicts still owed
+# Execution report — oracle completed and green; confinement written but not yet sound, so not pushed
 
-**Technical revision `5f106fd`** (`work/uno-assurance`). `deployment/` equals candidate
-`c2c1d638dc9db63c36e53b885b48db66224c024c` apart from the three authorized dictionary renames, proved by digest and by tree identity (177 files,
-`candidateExact: true`).
+**Technical revision `5fed8b4`** plus the verified oracle gate (this cycle). The capture's confinement change is **reverted, not shipped**. Canonical docs fetched at `af3095e`; `.documents/` differs from the canonical branch only in this report and `plan/wip-plan.md`.
 
-## 1. The hosted suite now runs to step 59 — P6 and the U04 slice are behind it
+## 1. The independent oracle now carries every contract you named
 
-`Baseline 48528311159` at `f548d8e`, both hosts starting together, **no failure at any step before 49**:
+`scripts/verify-sitemap-completeness.mjs`, still derived only from `deployment/uno.config.json` (origin, `pathPrefix` per Site) and `deployment/efs/manifest.json` (Pages, routes, publication, representation locales):
 
-| Host | Outcome |
-|---|---|
-| Ubuntu | **58 steps green**, then failure at *Verify U04 22-module and four-provider consent* (16 passed, 2 failed) |
-| Windows | **cancelled** at step 49 — the matrix's `fail-fast`, not a product failure |
+- **Authored source visibility** — a representation is expected only if its selected source file exists, so an absent source cannot be counted as published.
+- **Source precedence** — `json` outranks `markdown` as the source of record, so a Page carrying both (`home.en-001.json` and `home.en-001.md`) contributes one address, never two.
+- **Duplicate sensitivity** — the served document is checked for repeated addresses independently of set equality.
+- **Neutral starter verification** — the same derivation is run against a synthetic single-Site, three-Page starter declaration and must yield exactly its three addresses, so the oracle is not deployment-specific.
+- **Per-address HTTP verification** retained: each listed address must answer `200`, serve its own canonical and be indexable.
 
-The steps that had blocked this campaign for several cycles now pass on a real hosted runner: **U03 published Pages (49)**, **Multi-Site P6 contract
-(50)**, **three-Site P6 with its default-bearing and default-free phases (51)** and the **U04 A1 JSON slice**. That is the furthest the suite has ever
-reached.
+```
+PASS sensitivity: an omitted entry is reported missing
+PASS sensitivity: an added entry is reported extra
+PASS sensitivity: an equal set reports nothing
+PASS the manifest and address configuration yield a non-empty expectation
+PASS the sitemap answers 200 for the declared authority
+PASS nothing the declaration publishes is omitted from the sitemap
+PASS the sitemap carries no address the declaration does not publish
+PASS the sitemap lists no address twice
+PASS the neutral starter still yields exactly its three Pages
+PASS every listed address serves its own canonical and is indexable
 
-**The two failures at step 59 were the fifth instance of one pattern**, and are corrected here: `deployment/uno.config.json` was pinned to a historical
-digest, and restoration was compared to that same constant. `M5.5` legitimately rewrote that file when it activated the Toronto Site, so the gate refused
-— and the "is restored" assertion could never succeed. Both are now proved the way this file already proves the manifest: the selection is checked
-**semantically** (each Site bound to a facet, a Site id and an absolute https origin; every preference naming a locale), its historical digest printed as
-evidence, and restoration compared against **the bytes this run captured before it wrote anything**.
+sitemap completeness: expected 149, served 149, missing 0, extra 0, unproven 0
+```
 
-That correction is committed but **not yet verified locally or hosted** — it is the next thing to run, and it is stated here rather than assumed.
+`eslint .` clean, `node --check` clean.
 
-## 2. What this cycle's chain of pins taught, in one line each
+## 2. Browser confinement: written, verified in structure, and withdrawn
 
-Five gates carried the same stale constant, and each refusal hid the next: publication gate → multisite gate → U04 slice → its hermetic contract → the
-22-module consent gate. None was a product defect; every one refused *before* asserting anything about the product, which is exactly why they surfaced in
-sequence rather than together. The cure is uniform and now applied everywhere: **prove the declaration's meaning, keep its digest as evidence, prove
-restoration against the run's own capture.**
+The enforcement layer was implemented as assigned: `serviceWorkers: "block"` on every context, a route handler that aborts any request whose origin is not the declared one and records it, the same constructor applied to all nine contexts (`newContext 0`, `confinedContext 9`), and a run-level assertion that fails the capture if any foreign attempt occurred.
 
-## 3. G04 and confinement, as verified earlier this cycle (unchanged here)
+It does not run. My conversion replaced the helper's own construction line as well, so `confinedContext` called itself and the capture aborted with `RangeError: Maximum call stack size exceeded` at line 135. Two attempts to repair it were lost to shell quoting, so the line is still wrong in my working copy.
 
-- **G04 ownership by bytes**: three **distinct** valid authored PNGs, one per Site; each Site emits its own locator; each locator serves **that Site's**
-  bytes with `image/png` and no foreign owner's bytes; `HEAD` agrees with an empty body; stripping the Site prefix changes the owner; three further
-  locators refuse. **191 passed, 0 failed.**
-- **Exact-origin confinement**: transport must be loopback *with a port*, no credentials/path/query; authority must be an exact lowercase DNS hostname;
-  the resolver argument is validated before launch; every context blocks service workers and aborts anything whose origin is not exactly
-  `http://<authority>` with an empty port. HTTPS-on-same-host, alternate-port and direct-socket navigations are each refused, and the guard refuses
-  thirteen malformed shapes. **1423 passed, 0 failed.**
+**I reverted the capture script rather than push a harness that cannot complete**, and rather than leave a green claim standing on a run that never happened. This is a one-line defect in the helper, not a design problem, and it is the only thing between the current state and a confined capture.
 
-## 4. Open items, stated rather than implied
+## 3. Still owed
 
-1. **`Content-Length` on owned media.** The route supplies it explicitly (`servedHeaders(mime, length)`), but my P6 assertion currently accepts its absence,
-   and the served response was observed without one. The MCA is right that a missing header is not a successful metadata proof: the assertion must
-   **require** it, and if the runtime strips it the route's framing must be corrected so the header survives. Not yet done.
-2. **No distribution verdict at this revision.** `dist10` (`1465/0/1`, payload `58eb3c10…`) is the last certified verdict and was proved byte-identical to
-   the `8567f98` run, so the packaged product is unchanged — but no run has certified this revision's payload. `dist11` is **invalid** (I ran a fixture
-   gate concurrently; its single failure is disclosed, not erased) and `dist12` **exited without a summary line**, so it yields no verdict either. Two
-   attempts lost to my own process handling, recorded here as such.
-3. **A both-host green Baseline** on one revision, once item 1 and the step-59 correction are verified.
-4. **Cold/warm re-measurement** on the idle final candidate; the `bef133e` figures (4137 ms cold, 1859 ms warm median over seven samples) are observations
-   at that revision, not final-candidate measurements, and no attribution beyond "declaration re-read per request" has been demonstrated.
+1. **Confinement**: restore `browser.newContext({ ...options, serviceWorkers: "block" })` inside the helper, then the negative proofs — wrong scheme, wrong port, foreign authority, service-worker interference — and a green `66/66` capture with confinement active.
+2. **Health-route regression coverage**: valid declared authority serves; unknown/hostile/ambiguous/malformed refuse; a genuine publication refusal still reports its reason.
+3. **Separate HTTPS live read-only capture mode**: still untouched, still authorized, no external traffic generated.
+4. **Fresh distribution identity and both-host qualification** at the eventual revision: the health change altered the payload, so the digest must be read from a run; `58eb3c10…` does not apply.
 
-Workspace: `work/uno-assurance` at `5f106fd`; scratch in `.temp/` (`multi6.log` = 191/0 P6, `u03pubK.log` = 1423/0 publication, `u04c.log` = 482/0 slice,
-`resp4.log`/`f5c.log`/`f4c.log` = responsive/F5/F4, `dist10.log` = last certified distribution verdict, `dist11.log` = the disclosed invalid run,
-`dist12.log` = the run that exited without a verdict).
+## 4. Return
+
+The oracle contract is discharged and proved. The confinement contract is implemented but not yet sound, and I am not going to describe it as done or ship it broken. No accessibility loosening, no timeout change, no `main` publication, no release, no provider activation.
