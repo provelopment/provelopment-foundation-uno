@@ -2,6 +2,12 @@
 
 Owner-adopted MCA–IA operating model, effective 2026-12-03. GitHub alone is authoritative for project direction, product documentation, execution reports and accepted history. No external planning or documentation source participates in execution. The MCA curates documents and independently reviews; the IA owns implementation, tests, tooling, CI and the replacement report.
 
+## Scope control — permanent Owner direction (2026-12-11)
+
+Classify every assignment before execution: (1) ordinary Owner authoring, or (2) explicitly approved platform development/correction. Authoring changes only configuration/content/assets, with existing generic runtime safeguards; Owner accepts copy, graphics, presentation and usability. No new tests, fixed demo expectations, script changes, full platform regression, packaging qualification or RA cycle merely because valid content changes. Normal build/publication mechanisms may run; do not turn them into content approval. Platform development uses existing relevant developer checks, proportionate to changed functionality; no secondary assurance project. A discovered platform defect is reported with concrete impact and the smallest proposed correction; stop that expansion until Owner specifically authorizes it. Passing tests do not justify scope expansion. MCA must stop repeated verification-tool churn, preserve existing evidence, and escalate instead of issuing successive corrective work orders for tooling unrelated to the Owner outcome. Demo Sites are solely a quick/easy authoring exercise, never a permanent software specification. Exactly one Entity per Installation; removing it ends the Installation. Seal only with Owner approval; post-seal authoring does not unseal the platform.
+
+This classification controls the review standard and branch/check requirements below: full appropriate technical qualification and independent RA apply to platform changes, not routine authored content. Preserve the existing generic security contracts and reserved Owner decisions; do not disable safeguards indiscriminately.
+
 ## Cycle
 
 1. Read the exact latest IA report and inspect repository, diff, relevant source, actual hosted jobs, warnings, security and operational evidence. Separate reported local evidence, hosted proof and independent acceptance.
