@@ -8,6 +8,8 @@ Classify every assignment before execution: (1) ordinary Owner authoring, or (2)
 
 This classification controls the review standard and branch/check requirements below: full appropriate technical qualification and independent RA apply to platform changes, not routine authored content. Preserve the existing generic security contracts and reserved Owner decisions; do not disable safeguards indiscriminately.
 
+**Owner prohibition — recursive verification (2026-12-11):** Remove redundant tests of tests, source-text audits of verification assertions, mutation/self-check suites whose sole subject is bespoke test machinery, and demo-content acceptance restrictions. Do not recreate them under other names or add tests to verify their removal. Retain direct tests of approved generic platform behavior, real runtime/security safeguards and actual installation/upgrade/recovery functionality. A mixed test file must retain its direct platform assertions while removing redundant meta-tests. Retire exclusively dependent test-only helpers, fixtures, commands and CI references coherently, preserving useful historical evidence in Git. Never run a fixture-mutating test after removing its safeguards; retire the unnecessary harness or preserve safe isolation/restoration in retained direct tests. No new verification framework, new features or indiscriminate removal of security controls.
+
 ## Cycle
 
 1. Read the exact latest IA report and inspect repository, diff, relevant source, actual hosted jobs, warnings, security and operational evidence. Separate reported local evidence, hosted proof and independent acceptance.
