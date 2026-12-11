@@ -13,54 +13,6 @@
       "facetId": "foundation",
       "siteId": "main",
       "origin": "https://uno-starter.example"
-    },
-    {
-      "facetId": "foundation",
-      "siteId": "germany",
-      "origin": "https://uno-starter.example",
-      "pathPrefix": "/germany/"
-    },
-    {
-      "facetId": "landscapes",
-      "siteId": "ww",
-      "origin": "https://uno-starter.example",
-      "pathPrefix": "/demo-1/"
-    },
-    {
-      "facetId": "landscapes",
-      "siteId": "london",
-      "origin": "https://uno-starter.example",
-      "pathPrefix": "/demo-1-london/"
-    },
-    {
-      "facetId": "landscapes",
-      "siteId": "los-angeles",
-      "origin": "https://uno-starter.example",
-      "pathPrefix": "/demo-1-los-angeles/"
-    },
-    {
-      "facetId": "landscapes",
-      "siteId": "new-york",
-      "origin": "https://uno-starter.example",
-      "pathPrefix": "/demo-1-new-york/"
-    },
-    {
-      "facetId": "landscapes",
-      "siteId": "sydney",
-      "origin": "https://uno-starter.example",
-      "pathPrefix": "/demo-1-sydney/"
-    },
-    {
-      "facetId": "landscapes",
-      "siteId": "toronto",
-      "origin": "https://uno-starter.example",
-      "pathPrefix": "/demo-1-toronto/"
-    },
-    {
-      "facetId": "cleaning",
-      "siteId": "ww",
-      "origin": "https://uno-starter.example",
-      "pathPrefix": "/demo-2/"
     }
   ]
 }
