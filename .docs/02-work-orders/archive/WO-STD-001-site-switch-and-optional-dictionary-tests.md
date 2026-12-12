@@ -1,11 +1,11 @@
 ---
 id: WO-STD-001
 class: Standard
-status: Approved with Conditions
+status: Closed
 milestone: M-02
 branch: wo/001-site-switch-and-optional-dictionary-tests
 rework_cycle: 0
-base_commit: 4398d606952a5f35033d18a14cf371b4c1e32b3c
+base_commit: bc0136de09c69965356aeaddbed70b25c148900e
 updated_by: REV-Tier2
 ---
 
