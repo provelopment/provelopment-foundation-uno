@@ -1,11 +1,11 @@
 ---
 id: WO-LTW-000
 class: Lightweight
-status: Approved with Conditions
+status: Closed
 milestone: M-02
 branch: wo/000-governance-polish
 rework_cycle: 0
-base_commit: 4398d606952a5f35033d18a14cf371b4c1e32b3c
+base_commit: e14806c63f5314528d86ab7aac2b8c10e0bc6540
 updated_by: REV-Tier2
 ---
 
