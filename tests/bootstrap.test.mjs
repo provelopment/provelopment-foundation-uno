@@ -210,6 +210,22 @@ test('a README that reintroduces a superseded stage claim, published-website cla
   }
 });
 
+test('an obsolete README claim emits exactly one diagnostic, not a duplicate pair', () => {
+  for (const claim of ['not implemented yet', 'U03 is open', 'Node.js 24']) {
+    const name = claim.replace(/[^a-z0-9]+/gi, '-');
+    const root = makeFixture(`readme-single-diagnostic-${name}`, {
+      override: { 'README.md': `${VALID_README}\n${claim}\n` },
+    });
+    const issues = validateBootstrap(root);
+    const matching = issues.filter((i) => i.includes(claim));
+    assert.equal(
+      matching.length,
+      1,
+      `${claim}: expected exactly one diagnostic, got: ${JSON.stringify(issues)}`,
+    );
+  }
+});
+
 test('a missing AGENTS.md is refused', () => {
   const root = makeFixture('no-agents', { omit: ['AGENTS.md'] });
   const issues = validateBootstrap(root);
@@ -268,6 +284,22 @@ test('a missing state ledger or template is refused', () => {
   );
 });
 
+test('a missing governance template is refused by its own path', () => {
+  for (const rel of [
+    '.docs/templates/execution-report-template.md',
+    '.docs/templates/review-report-template.md',
+    '.docs/templates/audit-report-template.md',
+  ]) {
+    const name = rel.replace(/[^a-z0-9]+/gi, '-');
+    const root = makeFixture(`no-template-${name}`, { omit: [rel] });
+    const issues = validateBootstrap(root);
+    assert.ok(
+      issues.some((i) => i.includes(rel)),
+      `${rel}: expected a missing-template diagnostic, got: ${JSON.stringify(issues)}`,
+    );
+  }
+});
+
 test('an over-broad .gitignore that screens the .docs governance tree is refused', () => {
   const root = makeFixture('docs-ignored', {
     override: {
@@ -279,6 +311,22 @@ test('an over-broad .gitignore that screens the .docs governance tree is refused
     issues.some((i) => i.includes('.docs tree must stay trackable')),
     `expected a whole-tree ignore refusal, got: ${JSON.stringify(issues)}`,
   );
+});
+
+test('a wildcard .gitignore rule that screens the .docs governance tree is refused', () => {
+  for (const rule of ['/.docs/**', '/.docs/*', '/.docs*']) {
+    const name = rule.replace(/[^a-z0-9]+/gi, '-');
+    const root = makeFixture(`docs-wildcard-${name}`, {
+      override: {
+        '.gitignore': `${rule}\n/.temp/\n/.working-trees/\n`,
+      },
+    });
+    const issues = validateBootstrap(root);
+    assert.ok(
+      issues.some((i) => i.includes('.docs tree must stay trackable')),
+      `${rule}: expected a whole-tree ignore refusal, got: ${JSON.stringify(issues)}`,
+    );
+  }
 });
 
 test('a missing required governance directory is refused', () => {

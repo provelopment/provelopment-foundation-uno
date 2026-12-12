@@ -165,15 +165,14 @@ export const README_TRUTH_RULES = Object.freeze([
     label: 'pinned-commit',
     ok: (body) => !/(?=[0-9a-f]*[0-9])[0-9a-f]{7,40}/.test(body),
   },
-  {
-    label: 'obsolete-claim',
-    ok: (body) =>
-      !OBSOLETE_README_CLAIMS.some((claim) => body.toLowerCase().includes(claim.toLowerCase())),
-  },
 ]);
 
 /**
  * Evaluate the durable README truth rules against one README body.
+ *
+ * The superseded-claim screen is deliberately evaluated here and nowhere in `README_TRUTH_RULES`:
+ * a rule would repeat the same finding, so a README carrying one obsolete phrase would report two
+ * diagnostics for one defect. Each superseded claim is named exactly once, by its own wording.
  *
  * @param {string} body normalised README text
  * @returns {Array<{ label: string, issue: string }>} violations; empty when the README is truthful
@@ -219,6 +218,23 @@ function gitignoreRules(text) {
     .map((line) => line.trim())
     .filter((line) => line.length > 0 && !line.startsWith('#'))
     .map((line) => line.replace(/^\/+/, '').replace(/\/+$/, ''));
+}
+
+/**
+ * True when one `.gitignore` rule screens the whole `.docs` governance tree.
+ *
+ * An exact `.docs` rule is not the only shape that hides the tree: a wildcard rule such as
+ * `.docs/**`, `.docs/*` or `/.docs/**` screens every document inside it just as completely, and a
+ * prefix wildcard (`.docs*`) screens it too. Only the leading path segment is matched, so a rule
+ * that targets one named document (`.docs/templates/*.md`) is left alone — it hides a file, it does
+ * not hide the authority.
+ */
+function screensGovernanceTree(rule) {
+  const [head, ...tail] = rule.split('/');
+  const namesGovernanceTree = head === '.docs' || /^\.docs\*+$/u.test(head);
+  if (!namesGovernanceTree) return false;
+  const remainder = tail.join('/');
+  return remainder === '' || /^\*+(?:\/\*+)*$/u.test(remainder);
 }
 
 /**
@@ -288,9 +304,11 @@ export function validateBootstrap(root) {
   if (isNonEmptyFile(at('.gitignore'))) {
     const rules = gitignoreRules(text('.gitignore'));
 
-    if (rules.includes('.docs')) {
+    const screenings = rules.filter(screensGovernanceTree);
+    if (screenings.length > 0) {
       issues.push(
-        'the .docs tree must stay trackable: nothing may screen the internal governance tree wholesale',
+        'the .docs tree must stay trackable: nothing may screen the internal governance tree wholesale ' +
+          `(found ${screenings.map((rule) => `"${rule}"`).join(', ')})`,
       );
     }
     if (!rules.includes('.temp')) {

@@ -78,7 +78,7 @@ The operational model structures execution across five distinct AI agent roles m
 
 * **Purpose:** Perform objective, diff-first verification of executed work against authorised work orders.  
 * **Responsibilities:**  
-  * Execute deterministic scope boundary checks using `git diff --name-only <base-sha>` before conducting qualitative reviews.  
+  * Execute deterministic scope boundary checks using `git diff --name-only <base-sha>..HEAD` before conducting qualitative reviews.  
   * Validate that all verification commands executed cleanly locally with zero warnings or errors.  
   * Verify absolute absence of tautological "tests on tests".  
   * Enforce the 2-cycle rework circuit breaker strictly.  
@@ -151,10 +151,10 @@ The execution lifecycle comprises eight discrete stages. Progression between sta
 ## **Stage details**
 
 * **Stage 1: Master Plan (MCA):** Establishes the unfragmented sequence of milestones in `.docs/00-master-plan/master-plan.md` to drive Uno to release readiness.  
-* **Stage 2: Execution Planning (EP):** Decomposes the active milestone into bounded work orders saved to `.docs/02-work-orders/active/WO-<id>-<slug>.md`.  
+* **Stage 2: Execution Planning (EP):** Decomposes the active milestone into bounded work orders saved to `.docs/02-work-orders/active/WO-<CLASS>-<NUM>-<slug>.md`.  
 * **Stage 3: Work-Order Review & Authorisation (REV):** Assesses the work order for bounded scope, unambiguous instructions, and explicit verification criteria. Standard work orders require formal approval before implementation; lightweight work orders may bypass this stage if pre-authorised.  
-* **Stage 4: Implementation (EX):** Branch initialised (`wo/<id>-<slug>`). Executor applies code changes, runs full local verification suites, captures raw outputs and diff statistics, and submits an Execution Report (`.docs/03-execution/reports/EXEC-<id>.md`).  
-* **Stage 5: Execution Review (REV):** Reviewer validates the diff boundary via `git diff --name-only`, confirms local test outputs, verifies absence of meta-tests, and determines whether criteria are met. Applies the 2-cycle circuit breaker: if rework fails twice, the task escalates immediately to the MCA. Upon acceptance, moves work order to `.docs/02-work-orders/archive/` and updates `.docs/state-ledger.md`.  
+* **Stage 4: Implementation (EX):** Branch initialised (`wo/<id>-<slug>`). Executor applies code changes, runs full local verification suites, captures raw outputs and diff statistics, and submits an Execution Report (`.docs/03-execution/reports/EXEC-<NUM>-r<cycle>.md`).  
+* **Stage 5: Execution Review (REV):** Reviewer validates the diff boundary via `git diff --name-only <base-sha>..HEAD`, confirms local test outputs, verifies absence of meta-tests, and determines whether criteria are met. Applies the 2-cycle circuit breaker: if rework fails twice, the task escalates immediately to the MCA. Upon acceptance, moves work order to `.docs/02-work-orders/archive/` and updates `.docs/state-ledger.md`.  
 * **Stage 6: Independent Audit (AUD):** Auditor inspects Git history and archived artefacts to evaluate milestone integrity, architectural adherence, and cross-cutting stability.  
 * **Stage 7: Corrective Action & Plan Refinement (MCA):** MCA evaluates audit findings, authors corrective work orders or ADRs, and burns down completed scope from the active Master Plan.  
 * **Stage 8: Milestone Completion & Owner Sealing:** The human repository Owner performs final live web visual verification, reviews audit results, and seals the milestone or release.
@@ -358,7 +358,7 @@ Every agent handoff must conclude by printing an unedited, copy-pasteable handof
 * **Base Commit SHA:** [e.g. c44e29c8f12a3d4e5b6c7d8e9f0a1b2c3d4e5f6a]
 * **Head Commit SHA:** [e.g. a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0]
 * **Artefacts Produced:**
-  * `.docs/03-execution/reports/EXEC-014.md`
+  * `.docs/03-execution/reports/EXEC-014-r0.md`
 * **Local Verification Status:**
   * `pnpm lint`: PASS (0 errors, 0 warnings)
   * `pnpm typecheck`: PASS (0 errors)
@@ -485,7 +485,8 @@ provelopment-foundation-uno/
 │   └── state-ledger.md                  # Active queue tracking ledger
 ├── docs/                                # Public Product Documentation (Tested & Packaged)
 │   ├── architecture/
-│   └── runbooks/
+│   ├── operations/
+│   └── provenance/
 ├── .temp/                               # Ephemeral scratch workspace (Gitignored)
 └── .working-trees/                      # Isolated worktrees if Owner-authorised (Gitignored)
 ```

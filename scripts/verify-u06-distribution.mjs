@@ -1870,7 +1870,7 @@ function assertReleaseContents(report, releaseDir) {
   notice.includes("Owner-owned Connect module") && notice.includes("Apache-2.0") && notice.includes("PROVENANCE.md"),
 );
   report.check("U06_RELEASE the release records its version, commit and digest", /^[0-9a-f]{64}$/u.test(facts.digest) && typeof facts.commit === "string");
-  for (const forbidden of ["node_modules", ".next", ".git", ".temp", "tests", ".github"]) {
+  for (const forbidden of ["node_modules", ".next", ".git", ".temp", ".working-trees", "tests", ".github"]) {
     report.check(`U06_RELEASE ships no ${forbidden}`, existsSync(join(releaseDir, forbidden)) === false, forbidden);
   }
   const selfCheck = runCli(join(releaseDir, "scripts/install-release.mjs"), ["verify", releaseDir], dirname(releaseDir));
