@@ -2,12 +2,11 @@
 id: M-02
 title: Presentation & Shared Navigation Completion
 gate: Gate 2
-status: Open
+status: Active
 owner: MCA-Tier1
 baseline_commit: c44e29c8cc113a233d1e79d5fc6d42304dbb31ce
+gate1_signoff_audit: AUD-M01-gate1 (820f522c5fc59c964eee4d081be4bb1828addcf7)
 production_baseline: e050c1a15f60b10476bd3b1f55c5f23e7da3a24d
-dependencies:
-  - M-01 (Gate 1 Audit PASS)
 ---
 
 # Milestone M-02 — Presentation & Shared Navigation Completion
@@ -30,10 +29,11 @@ Commits `b433f575`, `e6c20ef`, and `c44e29c8` on `work/uno-assurance` already in
 3. **Serving-time Site-switch cost & hosted origin check:** `planUnoServingSiteSwitch` currently plans up to two candidate destinations (same-route + Home fallback) per sibling Site on render; its memoised behaviour and canonical origin formatting (`uno.deploy.json` vs. fallback authority) must be verified under realistic multi-Site HTTP serving.
 4. **Unreviewed non-Home demo page families:** Only the 7 business Home pages were updated in `b433f575` (removing regional Home essays in the process); secondary page families (`offerings`, offering details, `portfolio`, project details, `about`, `service-area`, `testimonials`, `faqs`, `contact`, plus Foundation `main` and `germany`) have not yet been inspected in a real browser for visual cohesion and shared module rhythm.
 
-## Planned Work-Order Decomposition (for EP — Stage 2)
+## Authorised Work-Order Decomposition (Stage 2 Execution Planning — EP Tier 2)
 
 | Planned ID | Class | Target Scope Boundary | Core Deliverable |
 | --- | --- | --- | --- |
+| `WO-LTW-000` | Lightweight | `.docs/templates/review-report-template.md`, `.docs/operating-procedure.md`, `scripts/verify-bootstrap.mjs`, `tests/bootstrap.test.mjs`, `scripts/verify-u06-distribution.mjs` | Non-blocking Gate 1 routine maintenance (`AUD-M01-03..06`): add Stage 3/5 review states & `class`/`status` frontmatter to `review-report-template.md`, harmonise illustrative examples in `.docs/operating-procedure.md`, tighten `.docs*` prefix check & deduplicate `OBSOLETE_README_CLAIMS` in `verify-bootstrap.mjs`, and add `".working-trees"` symmetry in `verify-u06-distribution.mjs:1873`. |
 | `WO-STD-001` | Standard | `tests/unit/**` (read-only against `src/application/plan-uno-site-switch.ts`, `src/core/i18n/uno-dictionary.ts`) | Direct behavioural unit tests for `planUnoSiteSwitch` (single-site, unproven-current, malformed URL/label filtering, duplicate site keys, authored ordering, >64 unbounded scaling) and `UNO_DICTIONARY_OPTIONAL_KEYS` (`site.label` present, omitted, malformed). Zero meta-tests. |
 | `WO-STD-002` | Standard | `src/app/globals.css`, `src/components/uno-site-shell.tsx`, `src/app/(site)/[...segments]/**`, `src/app/(demo)/page.tsx`, `src/config/uno-serving.ts`, `docs/architecture/connect-shell.md` | Real-browser Playwright/Chromium inspection across desktop (`1440x900`, `1280x800`) and mobile (`390x844`, `360x800`), `bar` and `sidebar` (`compact`/`expanded`), `light`/`dark`, zoom/keyboard focus, and multi-Site origin switching; minimal generic shared CSS/shell/serving corrections for any reproduced geometry jump, overflow, clipping, or render-cost defect. |
 | `WO-STD-003` | Standard | `deployment/efs/content/**`, `deployment/site.config.json`, `deployment/i18n/**` | Rendered inspection and authored JSON/presentation refinement across representative non-Home page families (Offerings, Portfolio, Detail pages, About, Service Area, Testimonials, FAQs, Contact, Foundation Main/Germany, and regional Home local-context balance) using existing modules and owned media only. |

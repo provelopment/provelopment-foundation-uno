@@ -31,6 +31,16 @@ Provelopment Foundation Uno previously operated under a two-role (`docs/mca-ia`)
 5. **Toolchain & CI Controls:**
    - Exclude `.temp/` and `.working-trees/` across `.gitignore`, `.vercelignore`, `tsconfig.json`, `eslint.config.mjs`, and Vitest (`package.json`).
    - Enforce top-level workflow `concurrency` (`cancel-in-progress: true`), `timeout-minutes: 10`, and `paths-ignore` in `.github/workflows/verify-bootstrap.yml` and `.github/workflows/verify-u01.yml`.
+   - **Protected Integration Branch Authorisation (`AUD-M01-02`):** `work/uno-assurance` is explicitly authorised alongside `main` in `on.push.branches` as the repository's pre-sealing integration branch so accepted milestone integration candidates receive full hosted two-host verification prior to `main` publication. All individual work-order execution remains isolated on local `wo/<id>-<slug>` branches (never pushed unverified, and never added to `on.push.branches`).
+
+## Gate 1 Audit Sign-Off & Finding Disposition (`AUD-M01-gate1`)
+
+Independent Gate 1 Audit (`.docs/05-audits/reports/AUD-M01-gate1.md`, commit `820f522c5fc59c964eee4d081be4bb1828addcf7`) returned **`PASS`** (`0 Critical`, `0 Major`, `2 Moderate`, `3 Minor`, `1 Observation`). MCA Stage 7 disposition:
+
+- **`AUD-M01-01` (`Moderate` — Closed in Stage 7):** All 15 relative product-doc links in `.docs/01-architecture/architecture.md:180-183` updated from `../` to `../../` and verified to resolve cleanly against repository root.
+- **`AUD-M01-02` (`Moderate` — Closed in Stage 7):** Resolved in Decision §5 above by formally designating `work/uno-assurance` as the pre-sealing integration branch alongside `main`, with optional draft-PR job suppression included in routine maintenance `WO-LTW-000`.
+- **`AUD-M01-03`, `AUD-M01-04`, `AUD-M01-05` (`Minor` — Non-blocking):** Scheduled into bounded Lightweight Work Order `WO-LTW-000` under `M-02` (`review-report-template.md` Stage 3/5 states & `class`/`status` frontmatter, `.docs/operating-procedure.md` example harmonisation, and `verify-bootstrap.mjs` `.docs*` prefix/dedup polish) so modifications occur within `EP`/`EX`/`REV` RBAC boundaries.
+- **`AUD-M01-06` (`Observation`):** Carried forward in `M-02`..`M-04` work-order hygiene constraints (`.temp/` pre-closure sanitisation and hosted `windows-2025` timeout monitoring).
 
 ## Observations & Operational Notes
 
