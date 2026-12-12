@@ -1,6 +1,6 @@
 # Foundation Uno — architecture
 
-Owner-approved A1 product and technical contract (A1, R1–R4, P01–P08), preserved in this repository; the implementation must satisfy it, not merely describe it. GitHub is canonical; current scope is in [master plan](plan/master-plan.md) and [delivery plan](plan/delivery-plan.md). A contract is not a claim that implementation or acceptance has occurred. Material product changes require Owner direction.
+Owner-approved A1 product and technical contract (A1, R1–R4, P01–P08), preserved in this repository; the implementation must satisfy it, not merely describe it. GitHub is canonical; current scope is in the [master plan](../00-master-plan/master-plan.md) and [state ledger](../state-ledger.md). A contract is not a claim that implementation or acceptance has occurred. Material product changes require Owner direction.
 
 ## Owner direction — completion, sealing and ordinary authoring (2026-12-11)
 
@@ -107,7 +107,7 @@ Use the **current Uno `package.json`/lockfile/workflows** for actual toolchain. 
 
 Proof is stage-specific: exact committed candidate, pure architecture, deterministic content, route/canonical/locale/unlisted SEO, public/internal facts, asset rights, accessibility/keyboard/mobile, security/negative cases, production HTTP/browser where applicable, clean-room install/upgrade integrity, local-first then exact-head Ubuntu/Windows CI. `UNVERIFIED` is not PASS. Green scaffolding is not a website or stage acceptance.
 
-**Separate gates:** committed source → immutable release → independent Installation → provider deployment. Follow [MCA procedure](mca-sop.md) for current branch and review authority. Substantive verified publication, final release/tags, live provider activation and material scope changes retain their separate authorization boundaries. Complete independent Cline Plan-mode audit, remediation and targeted re-review before final acceptance.
+**Separate gates:** committed source → immutable release → independent Installation → provider deployment. Follow the [Project Operating Procedure](../operating-procedure.md) for current role, branch, review, and audit authority. Substantive verified publication, final release/tags, live provider activation and material scope changes retain their separate authorization boundaries. Complete independent Auditor verification, remediation and targeted re-review before final acceptance.
 
 
 ## 11. Durable completion contracts (Owner direction 2026-11-28)
@@ -175,7 +175,7 @@ The whole-tree dependency graph complements curated guards: enforce the current 
 
 ## Product technical documents
 
-The eight files in .documents are the sole current governance and planning set. Product-maintenance and distribution documents belong in docs, with no parallel planning authority. The durable specialist contracts below supplement this architecture; dated readings, old counts and previously open findings inside historical source ledgers are not current status. Where an older statement conflicts with this architecture or the approved remaining obligations, reconcile against the actual current source rather than silently weakening either requirement.
+The `.docs/` burn-down tree is the sole current internal governance and planning set. Product-maintenance and distribution documents belong in `docs/`, with no parallel planning authority. The durable specialist contracts below supplement this architecture; dated readings, old counts and previously open findings inside historical source ledgers are not current status. Where an older statement conflicts with this architecture or the approved remaining obligations, reconcile against the actual current source rather than silently weakening either requirement.
 
 - [Module framework](../docs/architecture/module-framework.md), [governed properties](../docs/architecture/governed-properties.md), [contact enquiry](../docs/architecture/contact-enquiry.md).
 - [Actions](../docs/architecture/connect-actions.md), [locale](../docs/architecture/connect-locale.md), [media](../docs/architecture/connect-media.md), [SEO](../docs/architecture/connect-seo.md), [shell](../docs/architecture/connect-shell.md).

@@ -5,13 +5,14 @@
 # products that later stages will produce. An ignore rule screens a path from Git; it
 # never deletes, moves or rewrites a file.
 
-# --- Documentation tree: published authority, never screened wholesale -----
-# `.documents/` is the canonical documentation and is published with the repository. No rule here
-# may screen the whole tree: a hidden document is a direction nobody can read. Task scratch is
-# bounded to `/.temp/` instead, and a temporary artefact never outlives the task that made it.
+# --- Governance tree: published authority, never screened wholesale -------
+# `.docs/` is the canonical internal governance tree and is tracked with the repository. No rule
+# here may screen the whole tree: a hidden document is a direction nobody can read. Task scratch is
+# bounded to `/.temp/` and Owner-authorised worktrees to `/.working-trees/` instead.
 
-# --- Agent task scratch and disposable local evidence ----------------------
+# --- Agent task scratch, disposable local evidence and worktrees -----------
 /.temp/
+/.working-trees/
 
 # --- Node.js / pnpm / Next.js build products ------------------------------
 /node_modules/

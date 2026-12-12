@@ -77,6 +77,7 @@ export default defineConfig([
     '.next/**',
     'node_modules/**',
     '.temp/**',
+    '.working-trees/**',
     'next-env.d.ts',
     '*.tsbuildinfo',
   ]),

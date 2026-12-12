@@ -19,16 +19,16 @@ pnpm test:http
 
 See [OPERATIONS.md](OPERATIONS.md) and the [private delivery runbook](docs/operations/connect-mail.md) for operator requirements. Specialist [architecture contracts](docs/architecture), [operator material](docs/operations) and [provenance ledgers](docs/provenance) are product documentation, not planning authorities. Provider configuration is OFF by default; never infer actual delivery from an acknowledgement.
 
-## Project direction and evidence
+## Project direction and governance
 
-The standalone distribution ships the product documents and operator guide above, not the project operating files or development tests. The following links open the canonical GitHub project documents.
+The standalone distribution ships the product documents and operator guide above, not internal governance files or development tests. The following links open the canonical GitHub project governance documents.
 
-The [Uno repository](https://github.com/provelopment/provelopment-foundation-uno) is the sole authoritative communication channel. During the transition, [docs/mca-ia](https://github.com/provelopment/provelopment-foundation-uno/tree/docs/mca-ia) holds current project documents; current `main` is the published technical baseline, not the current planning authority. The assigned technical branch is `work/uno-assurance`. A technical baseline or passing test does not establish a published website and does not authorize release or deployment.
+The [Uno repository](https://github.com/provelopment/provelopment-foundation-uno) is the sole authoritative communication channel. Current `main` is the published technical baseline; active project governance operates under the `.docs/` burn-down model (`.docs/operating-procedure.md`) and active technical work proceeds on assigned branches (`work/uno-assurance` and `wo/<id>-<slug>`). A technical baseline or passing test does not establish a published website and does not authorize release or deployment.
 
-- [Agent entry point](https://github.com/provelopment/provelopment-foundation-uno/blob/docs/mca-ia/AGENTS.md)
-- [Architecture](https://github.com/provelopment/provelopment-foundation-uno/blob/docs/mca-ia/.documents/architecture.md)
-- [Master plan](https://github.com/provelopment/provelopment-foundation-uno/blob/docs/mca-ia/.documents/plan/master-plan.md) · [Delivery plan](https://github.com/provelopment/provelopment-foundation-uno/blob/docs/mca-ia/.documents/plan/delivery-plan.md) · [Current assignment](https://github.com/provelopment/provelopment-foundation-uno/blob/docs/mca-ia/.documents/plan/wip-plan.md)
-- [Latest IA execution report](https://github.com/provelopment/provelopment-foundation-uno/blob/docs/mca-ia/.documents/execution-report.md) · [Accepted history](https://github.com/provelopment/provelopment-foundation-uno/blob/docs/mca-ia/.documents/plan/history/accepted.md)
-- [MCA operating procedure](https://github.com/provelopment/provelopment-foundation-uno/blob/docs/mca-ia/.documents/mca-sop.md) · [Future ideas](https://github.com/provelopment/provelopment-foundation-uno/blob/docs/mca-ia/.documents/plan/future-plan.md)
+- [Agent entry point](https://github.com/provelopment/provelopment-foundation-uno/blob/main/AGENTS.md)
+- [Project Operating Procedure](https://github.com/provelopment/provelopment-foundation-uno/blob/main/.docs/operating-procedure.md)
+- [Master plan](https://github.com/provelopment/provelopment-foundation-uno/blob/main/.docs/00-master-plan/master-plan.md) · [State ledger](https://github.com/provelopment/provelopment-foundation-uno/blob/main/.docs/state-ledger.md)
+- [Architecture contract](https://github.com/provelopment/provelopment-foundation-uno/blob/main/.docs/01-architecture/architecture.md) · [ADRs](https://github.com/provelopment/provelopment-foundation-uno/tree/main/.docs/01-architecture/adrs)
+- [Work orders](https://github.com/provelopment/provelopment-foundation-uno/tree/main/.docs/02-work-orders) · [Audits](https://github.com/provelopment/provelopment-foundation-uno/tree/main/.docs/05-audits/reports)
 
-Use exact implementation commits, actual hosted checks and independently reviewed evidence to establish maturity. No release or live-provider activation is implied by a report.
+Use exact implementation commits, actual hosted checks and independently reviewed audit evidence to establish maturity. No release or live-provider activation is implied by a report.

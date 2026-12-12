@@ -1,14 +1,10 @@
 /**
- * Foundation Uno — U00 bootstrap tests.
+ * Foundation Uno — bootstrap governance tests.
  *
  * Dependency-free: Node's built-in test runner and assertions only, no packages.
  *
  * Every fixture is created inside this repository's own ignored `.temp/` directory and
- * removed when the suite ends. Nothing is written outside the Uno root, and never into
- * the read-only upstream reference.
- *
- * The suite proves both directions: a complete minimal scaffold is accepted, and each
- * specific defect is refused with a diagnostic.
+ * removed when the suite ends. Nothing is written outside the Uno root.
  */
 
 import { after, test } from 'node:test';
@@ -17,64 +13,53 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { validateBootstrap } from '../scripts/verify-bootstrap.mjs';
+import { REQUIRED_GOVERNANCE_DIRS, validateBootstrap } from '../scripts/verify-bootstrap.mjs';
 
-/** The real repository root (the parent of tests/). */
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-
-/** All fixtures live here, inside the ignored task-scratch directory. */
 const FIXTURE_BASE = join(REPO_ROOT, '.temp', 'bootstrap-tests');
 
-/**
- * A complete, minimal, valid U00 scaffold, with sample planning notes.
- *
- * The README fixture carries only the durable public truth: baseline, progress authority
- * (current `main` + the single report), and the publication/release disclaimer. It pins no
- * stage, no commit and no implementation-status claim.
- */
 const VALID_FILES = {
   'README.md':
     '# Foundation Uno\n\n' +
     'Foundation Uno is a **technical baseline**, adapted from audited Foundation code. ' +
-    'Read current `main` and the [single execution report](.documents/execution-report.md) ' +
+    'Read current `main` and the [state ledger](.docs/state-ledger.md) ' +
     'for progress; the repository is https://github.com/provelopment/provelopment-foundation-uno. ' +
     'A technical baseline or passing test does not establish a published website and does not ' +
     'authorize release or deployment without separate Owner authorization.\n',
-  'AGENTS.md': '# Local work',
+  'AGENTS.md': '# Local work\n',
   LICENSE:
     '\n                                 Apache License\n' +
     '                           Version 2.0, January 2004\n',
-  '.gitignore': '/.temp/\n',
-  '.documents/architecture.md': '# Architecture\n\nFixture contract.\n',
-  '.documents/mca-sop.md': '# MCA procedure\n\nNever self-accept.\n',
-  '.documents/execution-report.md': '# Execution report\n\nFixture evidence.\n',
-  '.documents/plan/master-plan.md': '# Master plan\n\nFixture outcomes.\n',
-  '.documents/plan/wip-plan.md': '# Current run\n\nFixture assignment.\n',
-  '.documents/plan/delivery-plan.md': '# Delivery plan\n\nFixture.\n',
-  '.documents/plan/future-plan.md': '# Future plan\n\nFixture ideas.\n',
-  '.documents/plan/history/accepted.md': '# Accepted history\n\nFixture ledger.\n',
+  '.gitignore': '/.temp/\n/.working-trees/\n',
+  '.docs/operating-procedure.md': '# Operating Procedure\n\nFixture procedure.\n',
+  '.docs/00-master-plan/master-plan.md': '# Master Plan\n\nFixture milestones.\n',
+  '.docs/01-architecture/architecture.md': '# Architecture\n\nFixture contract.\n',
+  '.docs/state-ledger.md': '# State Ledger\n\nFixture queue.\n',
+  '.docs/templates/master-plan-template.md': '# Master Plan Template\n',
+  '.docs/templates/milestone-template.md': '# Milestone Template\n',
+  '.docs/templates/work-order-template.md': '# Work Order Template\n',
+  '.docs/templates/execution-report-template.md': '# Execution Report Template\n',
+  '.docs/templates/review-report-template.md': '# Review Report Template\n',
+  '.docs/templates/audit-report-template.md': '# Audit Report Template\n',
   'docs/operations/connect-mail.md': '# Private delivery\n\nFixture runbook.\n',
-  'docs/provenance/source-inventory.md': '# Source inventory\n\nU00 fixture.\n',
+  'docs/provenance/source-inventory.md': '# Source inventory\n\nFixture ledger.\n',
   'docs/provenance/u04-family-parity.md': '# Family parity\n\nFixture ledger.\n',
   '.github/workflows/verify-bootstrap.yml':
     'name: Uno Bootstrap Verify\non:\n  push:\n    branches: [main]\npermissions:\n  contents: read\n',
   'tests/bootstrap.test.mjs': '// fixture placeholder for the bootstrap test file\n',
 };
 
-/**
- * Materialise a disposable fixture.
- *
- * @param {string} name unique fixture directory name
- * @param {{omit?: string[], override?: Record<string,string>, extra?: Record<string,string>}} [plan]
- * @returns {string} the fixture root
- */
 function makeFixture(name, plan = {}) {
-  const { omit = [], override = {}, extra = {} } = plan;
+  const { omit = [], omitDirs = [], override = {}, extra = {} } = plan;
   const root = join(FIXTURE_BASE, name);
 
   rmSync(root, { recursive: true, force: true });
   mkdirSync(root, { recursive: true });
 
+  for (const dir of REQUIRED_GOVERNANCE_DIRS) {
+    if (omitDirs.includes(dir)) continue;
+    mkdirSync(join(root, dir), { recursive: true });
+  }
   for (const [rel, content] of Object.entries(VALID_FILES)) {
     if (omit.includes(rel)) continue;
     const body = Object.hasOwn(override, rel) ? override[rel] : content;
@@ -92,7 +77,6 @@ function write(fullPath, body) {
 }
 
 after(() => {
-  // Remove only the test-owned fixture directory, never the whole .temp/.
   rmSync(FIXTURE_BASE, { recursive: true, force: true });
 });
 
@@ -123,12 +107,13 @@ test('a LICENSE that is not Apache-2.0 is refused', () => {
   assert.ok(issues.some((i) => i.includes('Apache License')), JSON.stringify(issues));
 });
 
-test('a missing .temp ignore pattern is refused', () => {
+test('missing .temp or .working-trees ignore patterns are refused', () => {
   const root = makeFixture('no-temp-ignore', {
     override: { '.gitignore': '# nothing is screened\n' },
   });
   const issues = validateBootstrap(root);
   assert.ok(issues.some((i) => i.includes('.temp')), JSON.stringify(issues));
+  assert.ok(issues.some((i) => i.includes('.working-trees')), JSON.stringify(issues));
 });
 
 test('a stray Hub/Spoke deployment file is refused', () => {
@@ -139,6 +124,17 @@ test('a stray Hub/Spoke deployment file is refused', () => {
   assert.ok(
     issues.some((i) => i.includes('deployment/spokes.json')),
     `expected a Hub/Spoke diagnostic, got: ${JSON.stringify(issues)}`,
+  );
+});
+
+test('reintroducing legacy .documents/ governance directory is refused', () => {
+  const root = makeFixture('legacy-documents', {
+    extra: { '.documents/mca-sop.md': '# Legacy\n' },
+  });
+  const issues = validateBootstrap(root);
+  assert.ok(
+    issues.some((i) => i.includes('legacy .documents/')),
+    `expected a legacy .documents/ refusal, got: ${JSON.stringify(issues)}`,
   );
 });
 
@@ -170,8 +166,8 @@ test('a README without the baseline, progress authority or disclaimer is refused
     ],
     ['missing-current-main', VALID_README.replace('current `main`', 'the default branch')],
     [
-      'missing-report-link',
-      VALID_README.replace('.documents/execution-report.md', 'the report'),
+      'missing-governance-link',
+      VALID_README.replace('.docs/state-ledger.md', 'the ledger'),
     ],
     [
       'missing-publication-disclaimer',
@@ -229,7 +225,6 @@ test('an empty required file is refused', () => {
 });
 
 test('a credential in a published document is refused', () => {
-  // Assembled at runtime: a token-shaped literal must never appear in this repository.
   const sampleToken = ['ghp', '0123456789abcdefghijABCDEFGHIJ012345'].join('_');
   const root = makeFixture('secret-leak', {
     override: {
@@ -264,52 +259,38 @@ test('a non-existent root is reported rather than thrown', () => {
   assert.ok(issues[0].includes('does not exist'), issues[0]);
 });
 
-test('a missing current assignment is refused', () => {
-  const root = makeFixture('no-assignment', { omit: ['.documents/plan/wip-plan.md'] });
+test('a missing state ledger or template is refused', () => {
+  const root = makeFixture('no-ledger', { omit: ['.docs/state-ledger.md'] });
   const issues = validateBootstrap(root);
   assert.ok(
-    issues.some((i) => i.includes('wip-plan.md')),
-    `expected a missing-assignment diagnostic, got: ${JSON.stringify(issues)}`,
+    issues.some((i) => i.includes('state-ledger.md')),
+    `expected a missing state-ledger diagnostic, got: ${JSON.stringify(issues)}`,
   );
 });
 
-test('an over-broad .gitignore that screens the whole documentation tree is refused', () => {
-  const root = makeFixture('documents-ignored', {
+test('an over-broad .gitignore that screens the .docs governance tree is refused', () => {
+  const root = makeFixture('docs-ignored', {
     override: {
-      '.gitignore': '/.documents/\n/.temp/\n',
+      '.gitignore': '/.docs/\n/.temp/\n/.working-trees/\n',
     },
   });
   const issues = validateBootstrap(root);
   assert.ok(
-    issues.some((i) => i.includes('.documents tree must stay trackable')),
+    issues.some((i) => i.includes('.docs tree must stay trackable')),
     `expected a whole-tree ignore refusal, got: ${JSON.stringify(issues)}`,
   );
 });
 
-test('a legacy subtree or an extra file under .documents is refused by name', () => {
-  const root = makeFixture('stray-documents', {
-    extra: {
-      '.documents/Reports/evidence/run.json': '{}\n',
-      '.documents/Architecture/source-inventory.md': '# moved to docs/provenance\n',
-    },
-  });
+test('a missing required governance directory is refused', () => {
+  const root = makeFixture('no-audits-dir', { omitDirs: ['.docs/05-audits/reports'] });
   const issues = validateBootstrap(root);
-  for (const rel of ['.documents/Reports/evidence/run.json', '.documents/Architecture/source-inventory.md']) {
-    assert.ok(
-      issues.some((issue) => issue.includes('exactly the 8 canonical files') && issue.includes(rel)),
-      `${rel}: ${JSON.stringify(issues)}`,
-    );
-  }
+  assert.ok(
+    issues.some((i) => i.includes('.docs/05-audits/reports')),
+    `expected missing governance directory diagnostic, got: ${JSON.stringify(issues)}`,
+  );
 });
 
-test('a missing canonical plan is refused', () => {
-  const root = makeFixture('no-future-plan', { omit: ['.documents/plan/future-plan.md'] });
-  const issues = validateBootstrap(root);
-  assert.ok(issues.some((i) => i.includes('future-plan.md')), JSON.stringify(issues));
-});
-
-test('a credential or a private path in product documentation is refused', () => {
-  // Assembled at runtime: a token-shaped literal must never appear in this repository.
+test('a credential or a private path in product or governance documentation is refused', () => {
   const sampleToken = ['ghp', '0123456789abcdefghijABCDEFGHIJ012345'].join('_');
   const root = makeFixture('product-doc-secret', {
     override: { 'docs/provenance/u04-family-parity.md': `# Family parity\n\nExample token: ${sampleToken}\n` },
@@ -321,9 +302,9 @@ test('a credential or a private path in product documentation is refused', () =>
 
   const separator = String.fromCharCode(92);
   const privatePath = 'C:' + separator + 'Users' + separator + 'someone' + separator + 'repo';
-  write(join(root, 'docs/architecture/connect-actions.md'), `# Actions\n\nLocal path: ${privatePath}\n`);
+  write(join(root, '.docs/05-audits/reports/AUD-test.md'), `# Audit\n\nLocal path: ${privatePath}\n`);
   assert.ok(
     validateBootstrap(root).some((issue) => issue.includes('private path')),
-    'a machine-specific path in a product contract must be refused',
+    'a machine-specific path in a governance document must be refused',
   );
 });

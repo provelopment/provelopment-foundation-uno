@@ -6,9 +6,9 @@
  * `RELEASE.json` naming the version, the git commit and the tree digest, and the licence and attribution notices the distribution
  * must carry.
  *
- * WHAT IT DELIBERATELY EXCLUDES. The development workspace: `node_modules`, `.next`, `.git`, `.temp`, the test suites, the CI
- * configuration and the `.documents/` operating tree (the MCA procedure, the current assignment, the plans and the execution
- * report direct this project; they are not the product). An installation therefore cannot borrow anything from the environment
+ * WHAT IT DELIBERATELY EXCLUDES. The development workspace: `node_modules`, `.next`, `.git`, `.temp`, `.working-trees`, the test suites, the CI
+ * configuration and the `.docs/` internal governance tree (the operating procedure, master plan, work orders, reports and audits
+ * direct this project; they are not the product). An installation therefore cannot borrow anything from the environment
  * the release was built in, and an adopter receives a product rather than a checkout.
  *
  * DETERMINISM. File order is sorted, the archive is written with the timestamp and ownership pinned, and — `IC6.4` — the payload bytes
@@ -43,8 +43,8 @@ const INCLUDE = Object.freeze([
   // `MCA-IA`: an adopter receives the *product* documentation and nothing else. `docs/` carries the specialist architecture
   // contracts, the tested operator runbook and the provenance ledgers that substantiate the notice's no-copied-source claim;
   // every one of them is linked from the `README.md` and `OPERATIONS.md` this release already ships, so omitting them would
-  // document a file the adopter does not have. The operating tree (`.documents/`) stays out: the MCA procedure, the current
-  // assignment, the plans and the execution report direct *this* project, and a distribution that carried them would ship a
+  // document a file the adopter does not have. The internal governance tree (`.docs/`) stays out: the operating procedure,
+  // master plan, work orders and reports direct *this* project, and a distribution that carried them would ship a
   // moving authority rather than a product.
   "docs",
   // `CR4`: the installer travels **inside** the release. `OPERATIONS.md` tells an adopter to run it, so a handoff that omitted it would
@@ -59,7 +59,7 @@ const EXCLUDE_NAMES = Object.freeze([".DS_Store", "Thumbs.db", "tsconfig.tsbuild
 // The hosting repository declares the origin it is served on in this profile. It is a deployment fact, never part of the
 // distributable: an adopter states its own origin, and the neutral declaration must not be silently overwritten by ours.
 const EXCLUDE_PATHS = Object.freeze(["deployment/uno.deploy.json"]);
-const EXCLUDE_SEGMENTS = Object.freeze(["node_modules", ".next", ".git", ".temp", ".vercel", ".pnpm-store"]);
+const EXCLUDE_SEGMENTS = Object.freeze(["node_modules", ".next", ".git", ".temp", ".working-trees", ".docs", ".vercel", ".pnpm-store"]);
 
 /** Every file under one path, in sorted order, skipping the excluded material. */
 function collect(path) {

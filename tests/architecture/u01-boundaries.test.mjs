@@ -10,7 +10,7 @@ import { README_TRUTH_ISSUES } from '../../scripts/verify-bootstrap.mjs';
  * Foundation Uno — U01 architecture boundary tests (Node-native, dependency-free).
  *
  * These tests scan only the authored U01 surfaces: `src/core/**`, `src/application/**`,
- * `src/app/**` and `package.json`. Documentation elsewhere — the operating tree `.documents/**` and
+ * `src/app/**` and `package.json`. Documentation elsewhere — the governance tree `.docs/**` and
  * the product contracts under `docs/**` — is deliberately NOT treated as active source, so the
  * upstream references recorded there cannot create a false violation.
  *
@@ -789,18 +789,18 @@ test('README and AGENTS describe the current technical baseline truthfully', () 
   }
   // The local policy files state the real authority boundary, not a frozen historical status line.
   assert.match(agents, /Owner request authorizes/i);
-  // Standing Owner direction: routine pushes and their automatic production deployment are authorized; release tagging, provider
+  // Standing Owner direction: routine pushes of stable, verified work are authorized; release tagging, provider
   // activation, expenditure and unrelated infrastructure keep their own boundary.
-  assert.match(agents, /Routine pushes of stable, verified work/i);
-  assert.match(agents, /public release tagging, live provider activation, expenditure and unrelated infrastructure/i);
-  // `MCA-IA`: the report is evidence, not authorization — and the procedure says so where an agent will read it.
-  assert.match(agents, /is evidence, not authorization/i);
-  assert.match(doc('.documents/mca-sop.md'), /self-accept/i);
+  assert.match(agents, /Routine pushes of stable, locally verified work/i);
+  assert.match(agents, /public release tagging, live provider activation, expenditure, unrelated infrastructure/i);
+  // Governance independence: reports are evidence, not self-acceptance, and the operating procedure enforces it.
+  assert.match(agents, /evidence, not self-acceptance/i);
+  assert.match(doc('.docs/operating-procedure.md'), /2-cycle rework circuit breaker/i);
 
   // The README must point progress at GitHub instead of freezing a stage or a commit.
   assert.match(readme, /github\.com\/provelopment\/provelopment-foundation-uno/);
   assert.match(readme, /current\s+`?main\b/i);
-  assert.match(readme, /execution-report\.md/);
+  assert.match(readme, /\.docs\/state-ledger\.md/);
   assert.match(readme, /does not establish a published website/i);
   assert.match(readme, /does not authorize (a )?release or deployment/i);
 
@@ -824,7 +824,7 @@ test('a README that drops the disclaimer, its progress authority, reintroduces s
   const mutations = [
     ['removed publication disclaimer', readme.replace('does not establish a published website', 'is not finished')],
     ['removed release disclaimer', readme.replace('does not authorize release or deployment', 'is not released')],
-    ['missing report link', readme.replaceAll('.documents/execution-report.md', 'the report')],
+    ['missing governance link', readme.replaceAll('.docs/state-ledger.md', 'the ledger')],
     ['missing current main', readme.replaceAll(/current\s+`main`/giu, 'the default branch')],
     ['missing progress-authority repository', readme.replaceAll('provelopment/provelopment-foundation-uno', 'the repository')],
     ['missing baseline', readme.replaceAll(/technical baseline/giu, 'repository')],
