@@ -1,11 +1,11 @@
 ---
 id: WO-STD-002
 class: Standard
-status: Approved with Conditions
+status: Escalated
 milestone: M-02
 branch: wo/002-browser-geometry-and-shared-shell-verification
 rework_cycle: 0
-base_commit: 4398d606952a5f35033d18a14cf371b4c1e32b3c
+base_commit: 6504e5822b49c1ba0d1ac782ff3be60881ec126d
 updated_by: REV-Tier2
 ---
 

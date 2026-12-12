@@ -17,7 +17,7 @@ This ledger tracks **only active milestones, open audit gates, and in-flight wor
 
 | Milestone | Gate | Status | Blocking Dependency | Next Action / Owner |
 | --- | --- | --- | --- | --- |
-| `M-02` Presentation & Shared Nav Completion | **Gate 2** | `In Progress` | Stage 4–5 execution & closure of `WO-STD-002`..`004` | Executor (`EX — Tier 3`) begins Stage 4 with `WO-STD-002` (`WO-LTW-000` & `WO-STD-001` closed & archived) |
+| `M-02` Presentation & Shared Nav Completion | **Gate 2** | `In Progress` | MCA disposition of `F-1` (`scripts/verify-u01-http.mjs:370`) blocking `WO-STD-002` closure | Master Chief Architect (`MCA — Tier 1`) resolves `WO-STD-002` escalation (`REV-002-r0.md`) before `WO-STD-003` begins |
 | `M-03` Neutral Template Synchronisation | **Gate 3** | `Open` | Gate 2 Audit `PASS` & Owner live visual review | `EP` / `EX` execute `WO-STD-005` on `wo/005-neutral-template-sync` from `106d54ef` |
 | `M-04` Final Sealing & Release Readiness | **Gate 4** | `Open` | Gate 3 Audit `PASS` | `WO-STD-006` release dossier -> Gate 4 Sealing Audit (`AUD`) -> Stage 8 Owner Sealing |
 
@@ -25,7 +25,7 @@ This ledger tracks **only active milestones, open audit gates, and in-flight wor
 
 | Work Order | Class | Milestone | Status | Target Branch | Dependencies | File |
 | --- | --- | --- | --- | --- | --- | --- |
-| `WO-STD-002` | Standard | `M-02` | `Approved with Conditions` | `wo/002-browser-geometry-and-shared-shell-verification` | None | [WO-STD-002-browser-geometry-and-shared-shell-verification.md](02-work-orders/active/WO-STD-002-browser-geometry-and-shared-shell-verification.md) |
+| `WO-STD-002` | Standard | `M-02` | `Escalated` | `wo/002-browser-geometry-and-shared-shell-verification` | None (blocked by out-of-scope `F-1`; implementation verified at `ff165a7b`) | [WO-STD-002-browser-geometry-and-shared-shell-verification.md](02-work-orders/active/WO-STD-002-browser-geometry-and-shared-shell-verification.md) |
 | `WO-STD-003` | Standard | `M-02` | `Approved with Conditions` | `wo/003-secondary-demo-page-families-and-composition` | `WO-STD-002` | [WO-STD-003-secondary-demo-page-families-and-composition.md](02-work-orders/active/WO-STD-003-secondary-demo-page-families-and-composition.md) |
 | `WO-STD-004` | Standard | `M-02` | `Approved with Conditions` | `wo/004-gate2-full-regression-and-candidate-readiness` | `WO-STD-002`, `WO-STD-003` | [WO-STD-004-gate2-full-regression-and-candidate-readiness.md](02-work-orders/active/WO-STD-004-gate2-full-regression-and-candidate-readiness.md) |
 
