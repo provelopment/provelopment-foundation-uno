@@ -1,12 +1,12 @@
 ---
 id: WO-LTW-000
 class: Lightweight
-status: Submitted for Review
+status: Approved with Conditions
 milestone: M-02
 branch: wo/000-governance-polish
 rework_cycle: 0
 base_commit: 4398d606952a5f35033d18a14cf371b4c1e32b3c
-updated_by: EP-Tier2
+updated_by: REV-Tier2
 ---
 
 # WO-LTW-000: Gate 1 Routine Governance, Template & Validator Polish
