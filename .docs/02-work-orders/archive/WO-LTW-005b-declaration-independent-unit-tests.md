@@ -1,12 +1,12 @@
 ---
 id: WO-LTW-005b
 class: Lightweight
-status: Approved
+status: Closed
 milestone: M-03
 branch: wo/005b-declaration-independent-unit-tests
 rework_cycle: 0
-base_commit: 95f3f0d8da2989101b3beb83ce0b368b1f9125d7
-updated_by: EP-Tier2
+base_commit: d2e3c8ede092e481a34a71a5f869f927493ee0a9
+updated_by: REV-Tier2
 ---
 
 # WO-LTW-005b: Remove Demo-Topology Hardcodes from Five Unit Test Suites
