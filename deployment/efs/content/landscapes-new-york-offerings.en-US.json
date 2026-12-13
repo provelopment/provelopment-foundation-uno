@@ -1,6 +1,7 @@
 {
   "version": 1,
   "title": "Services",
+  "description": "Garden maintenance, redesigns and builds, planting and plant care for New York — brownstone back gardens, stoop planting, roof terraces and shared courtyards.",
   "visibility": "public",
   "sections": [
     {
@@ -58,20 +59,24 @@
       "props": {
         "items": [
           {
-            "label": "Learn more",
-            "routeTarget": "garden-maintenance"
+            "label": "Garden maintenance",
+            "routeTarget": "garden-maintenance",
+            "variant": "link"
           },
           {
-            "label": "Learn more",
-            "routeTarget": "landscaping-design"
+            "label": "Landscaping & design",
+            "routeTarget": "landscaping-design",
+            "variant": "link"
           },
           {
-            "label": "Learn more",
-            "routeTarget": "planting-and-care"
+            "label": "Planting & plant care",
+            "routeTarget": "planting-and-care",
+            "variant": "link"
           },
           {
-            "label": "Learn more",
-            "routeTarget": "seasonal-commercial"
+            "label": "Seasonal & commercial",
+            "routeTarget": "seasonal-commercial",
+            "variant": "link"
           }
         ]
       }

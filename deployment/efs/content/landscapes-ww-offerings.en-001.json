@@ -1,6 +1,7 @@
 {
   "version": 1,
   "title": "Services",
+  "description": "The four things we're asked for most: regular garden maintenance, redesigns and builds, planting and plant care, and seasonal or commercial grounds work around Ashcombe.",
   "visibility": "public",
   "sections": [
     {
@@ -58,20 +59,24 @@
       "props": {
         "items": [
           {
-            "label": "Learn more",
-            "routeTarget": "offerings/garden-maintenance"
+            "label": "Garden maintenance",
+            "routeTarget": "offerings/garden-maintenance",
+            "variant": "link"
           },
           {
-            "label": "Learn more",
-            "routeTarget": "offerings/landscaping-design"
+            "label": "Landscaping & design",
+            "routeTarget": "offerings/landscaping-design",
+            "variant": "link"
           },
           {
-            "label": "Learn more",
-            "routeTarget": "offerings/planting-and-care"
+            "label": "Planting & plant care",
+            "routeTarget": "offerings/planting-and-care",
+            "variant": "link"
           },
           {
-            "label": "Learn more",
-            "routeTarget": "offerings/seasonal-commercial"
+            "label": "Seasonal & commercial",
+            "routeTarget": "offerings/seasonal-commercial",
+            "variant": "link"
           }
         ]
       }

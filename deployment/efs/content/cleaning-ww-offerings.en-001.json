@@ -1,6 +1,7 @@
 {
   "version": 1,
   "title": "Offerings",
+  "description": "Four ways to keep a home or small office clean: regular housekeeping visits, deep cleans, end-of-tenancy cleans and small-office cleaning around Ashcombe.",
   "visibility": "public",
   "sections": [
     {
@@ -58,20 +59,24 @@
       "props": {
         "items": [
           {
-            "label": "Learn more",
-            "routeTarget": "offerings/regular-home-cleaning"
+            "label": "Regular home cleaning",
+            "routeTarget": "offerings/regular-home-cleaning",
+            "variant": "link"
           },
           {
-            "label": "Learn more",
-            "routeTarget": "offerings/deep-cleaning"
+            "label": "Deep cleaning",
+            "routeTarget": "offerings/deep-cleaning",
+            "variant": "link"
           },
           {
-            "label": "Learn more",
-            "routeTarget": "offerings/end-of-tenancy-cleaning"
+            "label": "End-of-tenancy cleaning",
+            "routeTarget": "offerings/end-of-tenancy-cleaning",
+            "variant": "link"
           },
           {
-            "label": "Learn more",
-            "routeTarget": "offerings/small-office-cleaning"
+            "label": "Small office cleaning",
+            "routeTarget": "offerings/small-office-cleaning",
+            "variant": "link"
           }
         ]
       }

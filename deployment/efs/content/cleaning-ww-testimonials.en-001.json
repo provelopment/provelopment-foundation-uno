@@ -1,6 +1,7 @@
 {
   "version": 1,
   "title": "Testimonials",
+  "description": "Three accounts of regular cleaning with us around Ashcombe: a family home, a rental property between tenancies and an office on the high street.",
   "visibility": "public",
   "sections": [
     {
@@ -38,6 +39,24 @@
             "quote": "Our small office is cleaned every Thursday evening. It's ready for Monday, the team are discreet, and it's one less thing the directors have to think about. Brilliant value.",
             "attribution": "Office manager",
             "role": "Small business, Ashcombe high street"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s-next",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "Get a cleaning quote",
+            "routeTarget": "contact",
+            "variant": "primary"
+          },
+          {
+            "label": "See what we clean",
+            "routeTarget": "offerings",
+            "variant": "secondary"
           }
         ]
       }

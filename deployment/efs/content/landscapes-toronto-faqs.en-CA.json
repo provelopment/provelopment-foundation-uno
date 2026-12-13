@@ -41,8 +41,9 @@
       "props": {
         "items": [
           {
-            "label": "contact page",
-            "routeTarget": "contact"
+            "label": "Request a quotation",
+            "routeTarget": "contact",
+            "variant": "primary"
           }
         ]
       }
@@ -61,8 +62,9 @@
       "props": {
         "items": [
           {
-            "label": "contact page",
-            "routeTarget": "contact"
+            "label": "Ask about your area",
+            "routeTarget": "contact",
+            "variant": "link"
           }
         ]
       }

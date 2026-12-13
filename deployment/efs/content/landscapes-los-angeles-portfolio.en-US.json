@@ -1,6 +1,7 @@
 {
   "version": 1,
   "title": "Our Work",
+  "description": "Four recent projects across Los Angeles: a Silver Lake courtyard, a Pasadena family garden, a hillside restoration and a neighbourhood retail courtyard.",
   "visibility": "public",
   "sections": [
     {
@@ -9,7 +10,7 @@
       "props": {
         "cards": [
           {
-            "title": "Courtyard garden revamp — Ashcombe town",
+            "title": "Courtyard garden revamp — Silver Lake courtyard",
             "meta": "2026",
             "body": "A heavily paved town courtyard transformed into a calm, usable garden with improved drainage, a new patio, raised beds and planting suited to the sheltered setting.",
             "asset": {
@@ -19,7 +20,7 @@
             "alt": "A walled courtyard garden at dusk with raised brick beds planted with lavender and ferns, a paved patio, wooden armchairs and string lights overhead"
           },
           {
-            "title": "Residential garden design & build — the old rectory plot",
+            "title": "Residential garden design & build — Pasadena family garden",
             "meta": "2025",
             "body": "A complete design-and-build project for a large family garden, combining new terraces, durable lawn areas and generous planting designed for everyday use and manageable maintenance.",
             "asset": {
@@ -29,7 +30,7 @@
             "alt": "A curving gravel path beside a flowering border and mown lawn, with a stone house and a village church spire visible across the fields"
           },
           {
-            "title": "Countryside garden restoration — Mellford Green",
+            "title": "Country garden restoration — Altadena hillside",
             "meta": "2025",
             "body": "A neglected half-acre garden restored with renewed borders, improved lawn care, better light beneath mature trees and a practical long-term maintenance plan.",
             "asset": {
@@ -39,7 +40,7 @@
             "alt": "A curving gravel path beside a flowering border and mown lawn, with a stone house and a village church spire visible across the fields"
           },
           {
-            "title": "Small commercial grounds — Ashcombe high street",
+            "title": "Small commercial grounds — neighbourhood retail courtyard",
             "meta": "2026",
             "body": "A practical monthly grounds-maintenance plan for a shared shop-and-office courtyard, combining low-maintenance planting with a clear seasonal schedule.",
             "asset": {
@@ -58,20 +59,24 @@
       "props": {
         "items": [
           {
-            "label": "Learn more",
-            "routeTarget": "courtyard-revamp"
+            "label": "Courtyard revamp",
+            "routeTarget": "courtyard-revamp",
+            "variant": "link"
           },
           {
-            "label": "Learn more",
-            "routeTarget": "rectory-plot-design-build"
+            "label": "Garden design & build",
+            "routeTarget": "rectory-plot-design-build",
+            "variant": "link"
           },
           {
-            "label": "Learn more",
-            "routeTarget": "countryside-restoration"
+            "label": "Garden restoration",
+            "routeTarget": "countryside-restoration",
+            "variant": "link"
           },
           {
-            "label": "Learn more",
-            "routeTarget": "commercial-grounds"
+            "label": "Commercial grounds",
+            "routeTarget": "commercial-grounds",
+            "variant": "link"
           }
         ]
       }

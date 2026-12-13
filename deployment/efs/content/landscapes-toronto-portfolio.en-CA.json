@@ -1,6 +1,7 @@
 {
   "version": 1,
   "title": "Our Work",
+  "description": "Four recent projects across Toronto: a downtown townhouse courtyard, a West Toronto family garden, a Caledon acreage restoration and a neighbourhood retail courtyard.",
   "visibility": "public",
   "sections": [
     {
@@ -58,20 +59,24 @@
       "props": {
         "items": [
           {
-            "label": "Learn more",
-            "routeTarget": "courtyard-revamp"
+            "label": "Courtyard revamp",
+            "routeTarget": "courtyard-revamp",
+            "variant": "link"
           },
           {
-            "label": "Learn more",
-            "routeTarget": "rectory-plot-design-build"
+            "label": "Garden design & build",
+            "routeTarget": "rectory-plot-design-build",
+            "variant": "link"
           },
           {
-            "label": "Learn more",
-            "routeTarget": "countryside-restoration"
+            "label": "Garden restoration",
+            "routeTarget": "countryside-restoration",
+            "variant": "link"
           },
           {
-            "label": "Learn more",
-            "routeTarget": "commercial-grounds"
+            "label": "Commercial grounds",
+            "routeTarget": "commercial-grounds",
+            "variant": "link"
           }
         ]
       }

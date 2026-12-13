@@ -1,6 +1,7 @@
 {
   "version": 1,
   "title": "Testimonials",
+  "description": "Three accounts of working with us across Sydney: a North Shore garden, an Inner West restaurant courtyard and a Hills District front border replanted.",
   "visibility": "public",
   "sections": [
     {
@@ -38,6 +39,24 @@
             "quote": "Our front garden beds had looked tired for years. Dan redesigned and replanted them, then explained what needed regular watering, what to prune and what could be left alone once it settled in. The whole front of the house looks different now, and neighbours regularly stop to comment on the planting.",
             "attribution": "James & Priya",
             "role": "Homeowners, Hills District"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s-next",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "Request a free quote",
+            "routeTarget": "contact",
+            "variant": "primary"
+          },
+          {
+            "label": "See recent work",
+            "routeTarget": "portfolio",
+            "variant": "secondary"
           }
         ]
       }

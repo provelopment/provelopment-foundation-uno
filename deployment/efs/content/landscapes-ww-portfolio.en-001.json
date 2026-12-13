@@ -1,6 +1,7 @@
 {
   "version": 1,
   "title": "Our Work",
+  "description": "Four recent projects around Ashcombe: a courtyard revamp, a family garden designed and built from scratch, a rural restoration and a shared retail courtyard.",
   "visibility": "public",
   "sections": [
     {
@@ -58,20 +59,24 @@
       "props": {
         "items": [
           {
-            "label": "Learn more",
-            "routeTarget": "portfolio/courtyard-revamp"
+            "label": "Courtyard revamp",
+            "routeTarget": "portfolio/courtyard-revamp",
+            "variant": "link"
           },
           {
-            "label": "Learn more",
-            "routeTarget": "portfolio/rectory-plot-design-build"
+            "label": "Garden design & build",
+            "routeTarget": "portfolio/rectory-plot-design-build",
+            "variant": "link"
           },
           {
-            "label": "Learn more",
-            "routeTarget": "portfolio/countryside-restoration"
+            "label": "Garden restoration",
+            "routeTarget": "portfolio/countryside-restoration",
+            "variant": "link"
           },
           {
-            "label": "Learn more",
-            "routeTarget": "portfolio/commercial-grounds"
+            "label": "Commercial grounds",
+            "routeTarget": "portfolio/commercial-grounds",
+            "variant": "link"
           }
         ]
       }

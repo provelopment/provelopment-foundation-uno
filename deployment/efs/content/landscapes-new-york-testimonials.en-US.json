@@ -1,6 +1,7 @@
 {
   "version": 1,
   "title": "Testimonials",
+  "description": "Three accounts of working with us across New York: a Westchester garden, a Brooklyn restaurant courtyard and a Queens front border replanted.",
   "visibility": "public",
   "sections": [
     {
@@ -38,6 +39,24 @@
             "quote": "Our front planting beds had looked tired for years. Dan redesigned and replanted them, then explained what needed regular watering, what to prune and what to leave alone while everything settled in. The whole front of the house looks different now, and neighbors regularly stop to comment on the planting.",
             "attribution": "James & Priya",
             "role": "Homeowners, Queens"
+          }
+        ]
+      }
+    },
+    {
+      "id": "s-next",
+      "module": "content.actions",
+      "props": {
+        "items": [
+          {
+            "label": "Request a free quote",
+            "routeTarget": "contact",
+            "variant": "primary"
+          },
+          {
+            "label": "See recent work",
+            "routeTarget": "portfolio",
+            "variant": "secondary"
           }
         ]
       }

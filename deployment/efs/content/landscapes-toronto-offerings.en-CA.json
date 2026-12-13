@@ -1,6 +1,7 @@
 {
   "version": 1,
   "title": "Services",
+  "description": "Garden maintenance, planting, redesigns and shared-grounds work across Toronto — front and back gardens cared for through a short growing season and a long winter.",
   "visibility": "public",
   "sections": [
     {
@@ -58,20 +59,24 @@
       "props": {
         "items": [
           {
-            "label": "Learn more",
-            "routeTarget": "garden-maintenance"
+            "label": "Garden maintenance",
+            "routeTarget": "garden-maintenance",
+            "variant": "link"
           },
           {
-            "label": "Learn more",
-            "routeTarget": "landscaping-design"
+            "label": "Landscaping & design",
+            "routeTarget": "landscaping-design",
+            "variant": "link"
           },
           {
-            "label": "Learn more",
-            "routeTarget": "planting-and-care"
+            "label": "Planting & plant care",
+            "routeTarget": "planting-and-care",
+            "variant": "link"
           },
           {
-            "label": "Learn more",
-            "routeTarget": "seasonal-commercial"
+            "label": "Seasonal & commercial",
+            "routeTarget": "seasonal-commercial",
+            "variant": "link"
           }
         ]
       }

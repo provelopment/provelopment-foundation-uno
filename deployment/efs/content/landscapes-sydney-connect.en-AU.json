@@ -25,12 +25,9 @@
       "props": {
         "items": [
           {
-            "label": "contact page",
-            "routeTarget": "contact"
-          },
-          {
-            "label": "contact page",
-            "routeTarget": "contact"
+            "label": "Go to the contact page",
+            "routeTarget": "contact",
+            "variant": "primary"
           }
         ]
       }
