@@ -20,15 +20,14 @@ This ledger tracks **only active milestones, open audit gates, and in-flight wor
 | Milestone | Gate | Status | Blocking Dependency | Next Action / Owner |
 | --- | --- | --- | --- | --- |
 | `M-02` Presentation & Shared Nav Completion | **Gate 2** (`PASSED` — `AUD-M02-gate2.md`) | `Gate 2 Signed Off (Awaiting Owner Live Review)` | Owner-authorised `main`/Vercel publication & live visual acceptance on `uno.provelopment.com` | Human Owner live review checkpoint prior to `M-03` closure (zero open engineering WOs) |
-| `M-03` Neutral Template Synchronisation | **Gate 3** | `In Progress` | Execute `WO-LTW-005a` -> `WO-STD-005` -> Gate 3 Audit (`AUD-M03-gate3.md`) | Executor (`EX — Tier 3`) implements `WO-LTW-005a` (`REV-M03-stage3.md` `C-1`) |
+| `M-03` Neutral Template Synchronisation | **Gate 3** | `In Progress` | Execute `WO-STD-005` on `wo/005-neutral-template-sync` -> Gate 3 Audit (`AUD-M03-gate3.md`) | Executor (`EX — Tier 3`) implements `WO-STD-005` from `106d54ef` (`REV-M03-stage3.md` `C-2`) |
 | `M-04` Final Sealing & Release Readiness | **Gate 4** | `Open` | Gate 3 Audit `PASS` & Owner live review | `WO-STD-006` release dossier -> Gate 4 Sealing Audit (`AUD`) -> Stage 8 Owner Sealing |
 
 ## 2. Active Work-Order Queue (`.docs/02-work-orders/active/`)
 
 | Work Order | Class | Milestone | Status | Branch | Depends On | Specification |
 | --- | --- | --- | --- | --- | --- | --- |
-| `WO-LTW-005a` | Lightweight | `M-03` | `Approved with Conditions` | `wo/005a-generic-http-preference-control-target` | None (pre-sync prerequisite) | [WO-LTW-005a](02-work-orders/active/WO-LTW-005a-generic-http-preference-control-target.md) |
-| `WO-STD-005` | Standard | `M-03` | `Approved with Conditions` | `wo/005-neutral-template-sync` (from `106d54ef`) | `WO-LTW-005a` (`Closed`) | [WO-STD-005](02-work-orders/active/WO-STD-005-neutral-template-sync.md) |
+| `WO-STD-005` | Standard | `M-03` | `Approved with Conditions` | `wo/005-neutral-template-sync` (from `106d54ef`) | None (`WO-LTW-005a` `Closed`) | [WO-STD-005](02-work-orders/active/WO-STD-005-neutral-template-sync.md) |
 
 ## 3. Active Operational Precautions
 

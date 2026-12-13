@@ -1,11 +1,11 @@
 ---
 id: WO-LTW-005a
 class: Lightweight
-status: Approved with Conditions
+status: Closed
 milestone: M-03
 branch: wo/005a-generic-http-preference-control-target
 rework_cycle: 0
-base_commit: 284a4387323825fb3c49c97b48910d462f067837
+base_commit: 088d3c915bf9f296eb11e1e7a95c00ddbb068406
 updated_by: REV-Tier2
 ---
 
