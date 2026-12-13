@@ -29,6 +29,16 @@ Owner live review of `uno.provelopment.com` (`e050c1a1`) held repository sealing
    - `src/**` must contain zero demo Facet/Site/Page identifiers, zero per-Site CSS overrides, and zero fixed demo-inventory assertions.
 4. **Byte-Identical Platform Parity for Neutral Template Synchronisation (`M-03`):**
    - Upon Gate 2 passage and live Owner review acceptance, `template/neutral` (`106d54ef`) must be synchronised so that **every tracked file outside `deployment/**` is byte-identical** to the approved platform commit, while its 12 neutral `deployment/**` files remain strictly neutral (1 Entity, 1 Facet `foundation`, 1 Site `main`, `Home`/`About`/`Components`, zero demo assets or business copy).
+5. **Introduction Website Directory HTTP Confinement Contract (`F-1` Escalation Ruling — `M-02` & `M-03`):**
+   - On the `(demo)` introduction route (`GET /`), `planUnoServingSiteDirectory()` renders one absolute canonical Home link per proven public Site declared by the Installation alongside the two `SOURCE_URL` GitHub repository anchors.
+   - `scripts/verify-u01-http.mjs` must verify that **every** absolute `http(s)://` anchor on `GET /` is either one of the two `SOURCE_URL` anchors or a declared canonical Site Home URL derived generically from the active Installation's committed declarations (`deployment/efs/manifest.json`, `deployment/uno.config.json`, `deployment/site.config.json`).
+   - Hardcoding a demo Site count (`11` or `9`) is prohibited so the identical `scripts/verify-u01-http.mjs` gate passes unchanged across the 9-Site demo (`M-02`), the 1-Site `template/neutral` starter (`M-03`), and any N-Site adopter installation while continuing to fail closed on any unapproved external URL.
+
+## MCA Escalation Disposition (`WO-STD-002` / `REV-002-r0`)
+
+1. **`F-1` (`Major`, pre-existing out-of-scope gate mismatch at `scripts/verify-u01-http.mjs:369-373`):** Authorised bounded Lightweight Work Order **`WO-LTW-002a`** (pre-authorised by EP under §5.1, subject to mandatory Stage 5 diff-first Closure Review) scoping exclusively `scripts/verify-u01-http.mjs` + `EXEC-002a-r*.md` to implement Decision §5 above.
+2. **`WO-STD-002` (`wo/002-browser-geometry-and-shared-shell-verification` @ `ff165a7b73a961864d3f52a3df4c73358c6ed600`):** Implementation verified clean with zero defects (`rework_cycle: 0`). Once `WO-LTW-002a` passes Stage 5 review and merges into `work/uno-assurance`, `REV` is authorised to merge `wo/002-browser-geometry-and-shared-shell-verification` (`ff165a7b`), re-confirm `pnpm build` + `pnpm test:http` exit `0` on the integrated tree, and archive `WO-STD-002` as `Closed` (`REV-002-r1.md`) without requiring Executor re-run.
+3. **`O-1` (`Observation` at `360x800` viewport):** The `7.1–9.9px` header text reflow at `360px` width when the `48px` mobile rail clearance is active (while `390x844`, `1280x800`, and `1440x900` remain pixel-identical across all three compositions with zero overlap or clipping) constitutes legitimate responsive reflow permitted by [`.docs/01-architecture/architecture.md`](../architecture.md) and requires no artificial `bar`-mode empty gutter.
 
 ## Consequences
 
