@@ -1,7 +1,7 @@
 ---
 id: WO-STD-005
 class: Standard
-status: Approved with Conditions
+status: Closed
 milestone: M-03
 branch: wo/005-neutral-template-sync
 rework_cycle: 0
