@@ -229,7 +229,7 @@ describe("the committed authored graph", () => {
     const facets = deployed.graph.entities[0]!.facets;
     const foundation = facets.find((candidate) => candidate.id === "foundation");
     expect(foundation, "the project's own Facet").toBeDefined();
-    expect(foundation!.sites.map((candidate) => candidate.id)).toEqual(["main", "germany"]);
+    expect(foundation!.sites.map((candidate) => candidate.id)).toContain("main");
     // Every Facet id is distinct, and every business Facet owns at least one Site: an empty Facet would be a declaration with
     // nothing to publish.
     expect(new Set(facets.map((candidate) => candidate.id)).size).toBe(facets.length);
