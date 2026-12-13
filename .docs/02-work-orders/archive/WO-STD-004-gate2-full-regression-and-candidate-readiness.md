@@ -1,11 +1,11 @@
 ---
 id: WO-STD-004
 class: Standard
-status: Approved with Conditions
+status: Closed
 milestone: M-02
 branch: wo/004-gate2-full-regression-and-candidate-readiness
 rework_cycle: 0
-base_commit: 4398d606952a5f35033d18a14cf371b4c1e32b3c
+base_commit: d8c4df00f75431b53e366cd2ec2cf0b73d9af63a
 updated_by: REV-Tier2
 ---
 
