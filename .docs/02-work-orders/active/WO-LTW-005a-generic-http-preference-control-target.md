@@ -1,12 +1,12 @@
 ---
 id: WO-LTW-005a
 class: Lightweight
-status: Submitted for Review
+status: Approved with Conditions
 milestone: M-03
 branch: wo/005a-generic-http-preference-control-target
 rework_cycle: 0
-base_commit: b9333cb266da59bda1877584d1c33bcd8072879a
-updated_by: EP-Tier2
+base_commit: 284a4387323825fb3c49c97b48910d462f067837
+updated_by: REV-Tier2
 ---
 
 # WO-LTW-005a: Derive Preference-Control HTTP Gate Target Generically & Tighten Directory Guard

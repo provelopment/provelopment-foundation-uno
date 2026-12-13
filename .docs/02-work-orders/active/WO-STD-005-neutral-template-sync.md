@@ -1,12 +1,12 @@
 ---
 id: WO-STD-005
 class: Standard
-status: Submitted for Review
+status: Approved with Conditions
 milestone: M-03
 branch: wo/005-neutral-template-sync
 rework_cycle: 0
 base_commit: 106d54ef8ed3315432265e8892ad12d235d43d25
-updated_by: EP-Tier2
+updated_by: REV-Tier2
 ---
 
 # WO-STD-005: Neutral Template Synchronisation & Verification
