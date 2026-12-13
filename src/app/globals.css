@@ -779,6 +779,14 @@ html:has(.uno-frame[data-nav="bar"]) {
     overscroll-behavior: contain;
   }
 
+  /* A persisted `expanded` rail is a fact about the in-flow rail above the band, where there is a column to expand into. Below
+     the band the strip is fixed over the Page, so a 13.75rem expansion covered the header's own controls — the Site-switch
+     summary was unclickable and its labels unreadable — and left the reading column a sliver. The strip therefore stays at the
+     compact width at any persisted state; the panel, not the width, is how a visitor reads a label on a phone. */
+  .uno-rail[data-state="expanded"] {
+    inline-size: var(--uno-rail-compact);
+  }
+
   /* The strip is fixed for the whole window height, so its inner region is ordinary flow: nothing inside it needs to stick. */
   .uno-rail__inner {
     position: static;
@@ -895,6 +903,17 @@ html:has(.uno-frame[data-nav="bar"]) {
   /* While the panel is open the strip's destinations are not a second focusable copy of the same navigation. */
   .uno-rail__disclosure[open] ~ .uno-rail__list {
     display: none;
+  }
+
+  /* The header's control group begins at the Page's own inline-start edge on a phone, so a Site-switch panel aligned to its
+     control's trailing edge opened past the inline-start edge of the window and its first characters were clipped — at 390px the
+     panel began 41px off-screen. Anchoring both inline edges to the window keeps every label readable at any width, and the panel
+     keeps opening under its own control because an unset block inset leaves it at the summary's static position. */
+  .uno-sites__panel {
+    position: fixed;
+    inset-block-start: auto;
+    inset-inline: 0.5rem;
+    margin-block-start: 0.35rem;
   }
 
   /* The persisted disclosure belongs to the in-flow rail; here the panel above is the disclosure. */

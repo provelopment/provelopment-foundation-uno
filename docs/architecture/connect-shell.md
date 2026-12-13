@@ -56,6 +56,14 @@ Two properties are worth stating because they are the ones a reader of the old t
   that survives navigation and reload in both directions.
 - **Composition is an architecture, rail state is a comfort.** Choosing `bar` or `sidebar` moves where the landmark sits; it never changes what it contains,
   because both compositions render the same planned list. Which composition is in force can be the visitor's only where the Site offered the choice.
+- **Below the band the strip is one width, whatever the visitor saved.** The persisted `expanded` state widens the in-flow rail above the band, where there
+  is a column to expand into. Below it the rail is fixed over the Page, so the strip keeps the compact width: measured in Chromium at 390×844 and 360×800, a
+  13.75rem strip covered the header's own controls — the website switcher could not be clicked, and its `<li>` covered the summary's centre — and left the
+  reading column a sliver. The labelled panel, not the strip's width, is how a phone reads a destination's name.
+- **The website switcher's panel is held inside the window, not to its control's trailing edge.** A panel aligned to that edge opened past the inline-start
+  edge of a phone window — measured at 390px it began 41.3px off-screen and at 360px 42.5px, clipping the first characters of every label — so below the band
+  both inline edges are held to a 0.5rem window inset while the unset block inset keeps the panel opening under its own summary. It reached 23.6px from the
+  inline-start edge at 390px and stayed fully visible with all nine destinations.
 
 The measured behaviour of both is held by `scripts/verify-ux-responsive.mjs` (123 cells: the two compositions at sixteen widths, four enlargements kept apart by mechanism, the long-label, duplicate-label and panel-open stress cases, and the `S1`/`S2` rail refinement — both states at 320/390/768/1280 on a long and a short Page, at the top, middle and footer of each, in both colour schemes, with three injected faults judged by the same function the passing rails pass) and by `tests/unit/uno-rail-contract.test.tsx` and `tests/unit/uno-rail-icons.test.tsx`.
 
