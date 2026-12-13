@@ -3,12 +3,20 @@
  * Visitor copy describes the intended finished product in direct, forward-looking language.
  * Illustrative scenarios are examples, not assertions of live customers or delivered features.
  * This static page is NOT an authored EFS Page, and it does not serve a locale route.
+ *
+ * The Websites section is the directory of what this installation actually publishes: every entry is proved by the same authority read and the
+ * same publication planner a published Page goes through, so this page can never advertise a website that a visitor would not reach. It is the
+ * page's one piece of live state, and it needs no request: each destination is addressed from the origin its own declaration binds.
  */
 import Image from 'next/image';
 
+import { planUnoServingSiteDirectory } from '../../config/uno-serving';
+
 const SOURCE_URL = 'https://github.com/provelopment/provelopment-foundation-uno';
 
-export default function Page() {
+export default async function Page() {
+  const directory = await planUnoServingSiteDirectory();
+
   return (
     <div className="uno-page">
       <a className="uno-skip-link" href="#main">
@@ -30,6 +38,7 @@ export default function Page() {
           </p>
           <nav className="uno-nav" aria-label="On this page">
             <ul>
+              <li><a href="#websites">Websites</a></li>
               <li><a href="#how-it-is-organized">Approach</a></li>
               <li><a href="#status">Examples</a></li>
               <li><a href="#explore">Open source</a></li>
@@ -72,6 +81,39 @@ export default function Page() {
               {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
               <a href="/en-001/components">Components</a> are published by the same authoring and
               validation rules this page describes.
+            </p>
+          </div>
+        </section>
+
+        <section id="websites" className="uno-section" aria-labelledby="websites-title">
+          <div className="uno-shell">
+            <h2 id="websites-title">The websites published today</h2>
+            <p className="uno-section__lede">
+              One organisation, several websites. Each of these is a Site of the same Entity, authored and published separately and
+              reachable from the others, so a visitor can move between them without being told which address belongs to which business.
+            </p>
+            {directory.status === 'planned' ? (
+              <ul className="uno-actions uno-actions--list">
+                {directory.entries.map((entry) => (
+                  <li key={`${entry.site.facetId}/${entry.site.siteId}`}>
+                    {/* A document navigation is correct here: every entry is a published Site's own address. */}
+                    <a className="uno-button uno-button--quiet" href={entry.href}>
+                      {entry.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>
+                {/* An absent directory is an ordinary state, not an error: this installation publishes one website, and the link above is it. */}
+                This installation publishes one website. {directory.reason === 'site-switch:not-configured'
+                  ? 'Its declarations are not readable here, so it is reached by its own address.'
+                  : 'It is reached by the link above, and it publishes its own navigation.'}
+              </p>
+            )}
+            <p className="uno-note uno-note--inline">
+              The list is not written into this page. It is read from the same declarations the published websites are built from, and every
+              destination in it was proved to be publicly served before it was shown.
             </p>
           </div>
         </section>

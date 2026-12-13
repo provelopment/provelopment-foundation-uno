@@ -9,7 +9,9 @@ import { describe, expect, it } from "vitest";
 import { planUnoLanguageOptions } from "../../src/application/plan-uno-language-options";
 import {
   UNO_DICTIONARY_CATALOGUE,
+  UNO_DICTIONARY_OPTIONAL_KEYS,
   UNO_DICTIONARY_REFERENCE,
+  UNO_DICTIONARY_REQUIRED_KEYS,
   applyUnoDictionaryOverride,
   formatUnoDictionaryTemplate,
   formatUnoDictionaryText,
@@ -320,5 +322,66 @@ describe("the language destinations", () => {
       },
     });
     expect(entries.map((entry) => entry.name)).toEqual(["en-001", "de-CH", "fr-CH"]);
+  });
+});
+
+describe("the optional dictionary keys", () => {
+  /** The reference set with one key removed, which is what an older authored dictionary looks like. */
+  const without = (key: UnoDictionaryKey): Record<string, string> => {
+    const partial = reference();
+    delete partial[key];
+    return partial;
+  };
+
+  it("keeps `site.label` optional, and the reference set complete anyway", () => {
+    // The optional list is the migration contract: exactly the keys a dictionary authored before the key existed may omit.
+    expect([...UNO_DICTIONARY_OPTIONAL_KEYS]).toEqual(["site.label"]);
+    expect(UNO_DICTIONARY_REQUIRED_KEYS).not.toContain("site.label");
+    expect(Object.keys(UNO_DICTIONARY_REFERENCE)).toContain("site.label");
+    expect(UNO_DICTIONARY_REQUIRED_KEYS).toHaveLength(Object.keys(UNO_DICTIONARY_CATALOGUE).length - 1);
+  });
+
+  it("accepts a dictionary authored before the key existed, and renders no text for it", () => {
+    const read = readUnoDictionary(without("site.label"));
+    expect(read.ok, read.ok ? "" : read.issue.reason).toBe(true);
+    if (!read.ok) return;
+    expect(read.dictionary["site.label"]).toBeUndefined();
+    // An omitted optional key has no fallback: it formats to nothing rather than to another language's word.
+    expect(formatUnoDictionaryText(read.dictionary, "site.label")).toBe("");
+    // Every required key survived the round trip, so the capability that says this one word is the only thing switched off.
+    expect(read.dictionary["nav.primary"]).toBe(UNO_DICTIONARY_REFERENCE["nav.primary"]);
+  });
+
+  it("accepts and formats authored wording for the optional key", () => {
+    const read = readUnoDictionary({ ...reference(), "site.label": "Standort" });
+    expect(read.ok, read.ok ? "" : read.issue.reason).toBe(true);
+    if (!read.ok) return;
+    expect(read.dictionary["site.label"]).toBe("Standort");
+    expect(formatUnoDictionaryText(read.dictionary, "site.label")).toBe("Standort");
+  });
+
+  it("refuses a malformed optional value instead of dropping it silently", () => {
+    // An optional key that *is* present is judged exactly like a required one: omission is allowed, a bad value is not.
+    for (const malformed of ["", "   ", 42, null, "Web\u0000site", "Website\nlabel", "Website\u007f"]) {
+      const supplied: Record<string, unknown> = { ...reference(), "site.label": malformed };
+      expect(readUnoDictionary(supplied), JSON.stringify(malformed)).toEqual({
+        ok: false,
+        issue: { reason: "i18n:invalid-text", key: "site.label" },
+      });
+    }
+    // `site.label` declares no placeholder, so wording that names one is a mismatch rather than a printed brace.
+    expect(readUnoDictionary({ ...reference(), "site.label": "Site {name}" })).toEqual({
+      ok: false,
+      issue: { reason: "i18n:placeholder-mismatch", key: "site.label" },
+    });
+  });
+
+  it("still refuses a dictionary that omits any required key", () => {
+    for (const key of ["nav.primary", "error.title", "contact.submit"] as const) {
+      expect(readUnoDictionary(without(key)), key).toEqual({
+        ok: false,
+        issue: { reason: "i18n:missing-key", key },
+      });
+    }
   });
 });

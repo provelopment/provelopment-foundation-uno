@@ -261,8 +261,134 @@ function request(url, { method = "GET", headers: extraHeaders = null } = {}) {
   });
 }
 
+/**
+ * Every canonical Home address this installation's own declarations publish, derived from the same committed files the rest of
+ * this gate already reads: the address bindings (`uno.config.json`), the presentation order (`site.config.json`) and each Site's
+ * stored default locale in the manifest.
+ *
+ * NOTHING HERE NAMES A SITE OR COUNTS THEM. A legacy v1 authority declares no bindings and contributes an empty set; a Site that
+ * is declared but unbound, that carries no usable origin, or that publishes no Home in its default locale contributes nothing —
+ * the same rule `planUnoServingSiteDirectory()` applies when it decides which websites the introduction may advertise. Adding,
+ * renaming or removing a Site therefore moves the expected set with it, and the gate keeps refusing any absolute link the
+ * installation did not declare.
+ */
+function declaredSiteHomeUrls({ manifest, siteAddresses, presentation }) {
+  const bindings = Array.isArray(siteAddresses?.sites) ? siteAddresses.sites : [];
+  const declared = Array.isArray(presentation?.sites) ? presentation.sites : [];
+  const sites = (manifest?.entities ?? []).flatMap((entity) =>
+    (entity?.facets ?? []).flatMap((facet) =>
+      (facet?.sites ?? []).map((site) => ({ facetId: facet.id, siteId: site.id, site })),
+    ),
+  );
+
+  const urls = new Set();
+  for (const entry of declared) {
+    const facetId = entry?.site?.facetId;
+    const siteId = entry?.site?.siteId;
+    if (typeof facetId !== "string" || typeof siteId !== "string") continue;
+
+    const binding = bindings.find((candidate) => candidate?.facetId === facetId && candidate?.siteId === siteId);
+    if (binding === undefined || typeof binding.origin !== "string") continue;
+
+    let origin;
+    try {
+      origin = new URL(binding.origin);
+    } catch {
+      continue;
+    }
+    // A destination is an address, not a query: anything carrying a search or a fragment is not a Home a visitor can be sent to.
+    if (!/^https?:$/u.test(origin.protocol) || origin.search !== "" || origin.hash !== "") continue;
+
+    const site = sites.find((candidate) => candidate.facetId === facetId && candidate.siteId === siteId)?.site;
+    const defaultLocale = site?.locales?.defaultLocale;
+    if (typeof defaultLocale !== "string" || defaultLocale.length === 0) continue;
+    const publishesHome = (site?.pages ?? []).some(
+      (page) =>
+        Array.isArray(page?.route) && page.route.length === 1 && page.route[0] === "home" && page.publication === "published",
+    );
+    if (!publishesHome) continue;
+
+    const prefix = String(binding.pathPrefix ?? "").replace(/\/$/u, "");
+    urls.add(`${origin.origin}${origin.pathname.replace(/\/$/u, "")}${prefix}/${defaultLocale.toLowerCase()}`);
+  }
+  return urls;
+}
+
+/**
+ * The Site and Page the preference-control proof targets, derived from the same committed declarations everything else here reads.
+ *
+ * WHY THIS IS DERIVED. A preference control only exists where a Site declares the whole set — `theme: "auto"`, the mode chooser and a
+ * layout — and the redirect property that regressed is only observable on a Site whose address carries a path prefix: it was a
+ * *prefixed* Site that answered with a Site-local redirect and dropped a visitor into the entry Site's Page. Naming one Site here would
+ * make this gate describe one demonstration instead of the installation, and would break the moment that Site is renamed, re-prefixed
+ * or removed. So the target is chosen from the declarations: the first bound Site, in the presentation's own order, that declares every
+ * control and publishes a Page — preferring a prefixed Site, because a prefix is the thing that can be got wrong.
+ *
+ * WHAT IT NEVER DOES. It names no Site, spells no prefix and invents no locale: every value comes from `manifest`, `uno.config.json` and
+ * `site.config.json`. A legacy version-1 authority declares no bindings at all, and the single-Site shape such an installation serves —
+ * its default locale's `about` Page — is the only target available to it.
+ */
+function selectPreferenceControlTarget({ manifest, siteAddresses, presentation }) {
+  // The legacy one-Site form declares no bindings, so there is no Site to choose between and no prefix to get wrong.
+  const singleSite = { controlSite: "default", controlPage: "/en-001/about", controlLocale: "en-001" };
+  const bindings = Array.isArray(siteAddresses?.sites) ? siteAddresses.sites : [];
+  if (bindings.length === 0) return singleSite;
+
+  const declared = Array.isArray(presentation?.sites) ? presentation.sites : [];
+  const sites = (manifest?.entities ?? []).flatMap((entity) =>
+    (entity?.facets ?? []).flatMap((facet) =>
+      (facet?.sites ?? []).map((site) => ({ facetId: facet.id, siteId: site.id, site })),
+    ),
+  );
+
+  const candidates = [];
+  for (const entry of declared) {
+    const facetId = entry?.site?.facetId;
+    const siteId = entry?.site?.siteId;
+    if (typeof facetId !== "string" || typeof siteId !== "string") continue;
+    // Every control must be live on this Site, or the proof would assert a control the visitor cannot see.
+    if (entry.theme !== "auto" || entry.modeChooser !== true) continue;
+    if (entry.layout === null || entry.layout === undefined) continue;
+
+    const binding = bindings.find((candidate) => candidate?.facetId === facetId && candidate?.siteId === siteId);
+    if (binding === undefined) continue;
+
+    const site = sites.find((candidate) => candidate.facetId === facetId && candidate.siteId === siteId)?.site;
+    const locale = site?.locales?.defaultLocale;
+    if (typeof locale !== "string" || locale.length === 0) continue;
+
+    // A Page, not a promise of one: only a published route can receive the POST and answer it with a same-Page redirect.
+    const isHome = (page) => page.route.length === 1 && page.route[0] === "home";
+    const published = (site?.pages ?? []).filter(
+      (page) => page?.publication === "published" && Array.isArray(page?.route) && page.route.length > 0,
+    );
+    const page =
+      published.find((candidate) => candidate.route.length === 1 && candidate.route[0] === "about")
+      ?? published.find((candidate) => !isHome(candidate))
+      ?? published.find(isHome);
+    if (page === undefined) continue;
+
+    candidates.push({
+      controlSite: `${facetId}/${siteId}`,
+      // A declared prefix is spelled slash-delimited; the address it contributes is not.
+      prefix: String(binding.pathPrefix ?? "").replace(/\/$/u, ""),
+      locale: locale.toLowerCase(),
+      routePath: isHome(page) ? "" : page.route.join("/"),
+    });
+  }
+
+  const target = candidates.find((candidate) => candidate.prefix !== "") ?? candidates[0];
+  if (target === undefined) return singleSite;
+  // A Home Page is the Site root itself: `${prefix}/${locale}`, with no `/home` segment to invent.
+  const controlPage =
+    target.routePath === ""
+      ? `${target.prefix}/${target.locale}`
+      : `${target.prefix}/${target.locale}/${target.routePath}`;
+  return { controlSite: target.controlSite, controlPage, controlLocale: target.locale };
+}
+
 /** Assert the visitor-facing content of the served homepage. */
-function checkHomePage(home) {
+function checkHomePage(home, declaredHomes) {
   const raw = home.body;
   const text = normalise(visibleHtml(raw));
   const headings = raw.match(/<h1\b[^>]*>[\s\S]*?<\/h1>/gi) ?? [];
@@ -366,10 +492,28 @@ function checkHomePage(home) {
     "exactly two approved GitHub source anchors are present",
     (raw.match(new RegExp('href="' + SOURCE_URL + '"', "g")) ?? []).length === 2,
   );
+  // `R1`: the introduction now renders a Website Directory beside the two repository anchors, so an absolute link here is one of
+  // exactly two things — an approved anchor, or a Site Home this installation itself declares. Both sides of that comparison are
+  // derived (the anchors from the constant above, the destinations from the committed declarations), so the assertion moves with
+  // the installation instead of counting it. Any other address is still a failure, never a tolerated extra.
+  const absoluteLinks = [...raw.matchAll(/href="(https?:\/\/[^"]*)"/gu)].map((match) => match[1]);
+  const siteHomeLinks = absoluteLinks.filter((href) => href !== SOURCE_URL);
+  const unexpected = siteHomeLinks.filter((href) => !declaredHomes.has(href));
   check(
-    "the only absolute links are the two approved repository anchors",
-    (raw.match(/href="https?:\/\//g) ?? []).length === 2,
-    (raw.match(/href="https?:\/\//g) ?? []).length + " absolute links",
+    "every other absolute link is a Site Home this installation declares",
+    unexpected.length === 0,
+    unexpected.length === 0
+      ? `${siteHomeLinks.length} declared Site Home link(s)`
+      : `unexpected: ${unexpected.slice(0, 3).join(", ")}`,
+  );
+  const uniqueSiteHomeLinks = new Set(siteHomeLinks);
+  const missingSiteHomeLinks = [...declaredHomes].filter((href) => !uniqueSiteHomeLinks.has(href));
+  check(
+    "the Website Directory lists each declared Site Home exactly once",
+    uniqueSiteHomeLinks.size === siteHomeLinks.length &&
+      missingSiteHomeLinks.length === 0 &&
+      siteHomeLinks.length === declaredHomes.size,
+    `rendered=${siteHomeLinks.length} unique=${uniqueSiteHomeLinks.size} declared=${declaredHomes.size} missing=${missingSiteHomeLinks.length}`,
   );
 
   const anchors = [...raw.matchAll(/<a\b[^>]*href="#([^"]+)"/g)].map((match) => match[1]);
@@ -484,15 +628,18 @@ async function main() {
       return 1;
     }
 
+    // The declarations are read before the introduction is judged: that page advertises these Sites, so the gate must know which
+    // destinations the installation itself declares before it can say an absolute link on it is one of them.
+    const manifest = JSON.parse(readFileSync("deployment/efs/manifest.json", "utf8"));
+    const siteAddresses = JSON.parse(readFileSync("deployment/uno.config.json", "utf8"));
+    const presentation = JSON.parse(readFileSync("deployment/site.config.json", "utf8"));
+
     const home = await fetchText(`${base}/`);
-    checkHomePage(home);
+    checkHomePage(home, declaredSiteHomeUrls({ manifest, siteAddresses, presentation }));
 
     // --- Every declared published Page, over real HTTP ---------------------------------
     // The manifest is a claim and the response is the fact. Each Page is addressed from its own Site's binding and stored
     // default locale, so this qualifies the whole deployment rather than one Site, and keeps doing so as Sites are added.
-    const manifest = JSON.parse(readFileSync("deployment/efs/manifest.json", "utf8"));
-    const siteAddresses = JSON.parse(readFileSync("deployment/uno.config.json", "utf8"));
-    const presentation = JSON.parse(readFileSync("deployment/site.config.json", "utf8"));
 
     /** The published address of one declared Page, inside its own Site. */
     const addressOf = (facetId, site, routePath) => {
@@ -594,10 +741,15 @@ async function main() {
 
     // --- Preference controls: real activation, same-Page return, deliberate POST, hostiles -------------------------------
     // The controls on a PREFIXED Site are the case that was broken: the form submitted a Site-local path and the route answered
-    // a Site-local redirect, so a visitor on `/demo-2/...` was sent to the entry Site's Page. Each control is exercised here the
-    // way a browser exercises it: a POST whose target is the Page's own served path, with the fetch metadata a click carries.
-    const controlPage = "/demo-2/en-001/about";
-    const controlSite = "cleaning/ww";
+    // a Site-local redirect, so a visitor reading a prefixed Site was sent to the entry Site's Page. Each control is exercised here
+    // the way a browser exercises it: a POST whose target is the Page's own served path, with the fetch metadata a click carries.
+    // Neither the Site nor the Page is named here: `selectPreferenceControlTarget` reads both from the same declarations the rest of
+    // this gate already trusts, so the proof follows the installation instead of one demonstration's spelling of it.
+    const { controlSite, controlPage, controlLocale } = selectPreferenceControlTarget({
+      manifest,
+      siteAddresses,
+      presentation,
+    });
     const deliberate = {
       origin: `https://${AUTHORITY}`,
       "sec-fetch-dest": "document",
@@ -615,7 +767,7 @@ async function main() {
       ["layout", `/uno-layout/wide${controlPage}`, "uno-layout", "wide"],
       ["rail", `/uno-rail/expanded${controlPage}`, "uno-rail", "expanded"],
       ["nav", `/uno-nav/sidebar${controlPage}`, "uno-nav", "sidebar"],
-      ["language", `/uno-language/en-001${controlPage}`, "uno-language", "en-001"],
+      ["language", `/uno-language/${controlLocale}${controlPage}`, "uno-language", controlLocale],
     ]) {
       // A `GET` on a preference address must never record anything: no-script clients can never change a preference by following
       // a link. The property is "no cookie and no recorded choice", which holds whether the address answers `405` (the route's own

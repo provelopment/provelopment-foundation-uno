@@ -1,16 +1,14 @@
 #!/usr/bin/env node
 /**
- * Foundation Uno — U00 bootstrap validator.
+ * Foundation Uno — bootstrap governance validator.
  *
  * Dependency-free. `validateBootstrap(root)` is a pure function over the filesystem:
  * it reads, never writes, and returns an array of human-readable issue strings. An
  * empty array means the scaffold is correct.
  *
- * This validator answers one question only: "is this repository still the intended
- * U00 project scaffold, and has nothing private or out-of-scope slipped in?"
- *
- * It does NOT build, test or evaluate a Next.js application. There is no application
- * at U00. It proves a governance scaffold, nothing about runtime behaviour.
+ * This validator verifies the `.docs/` 5-role burn-down governance scaffold, the
+ * tested `docs/` product documentation entry points, licence, workspace hygiene
+ * exclusions, and credential/private-path screening.
  *
  * Usage:
  *   node scripts/verify-bootstrap.mjs          # validates this checkout
@@ -23,22 +21,23 @@ import { pathToFileURL } from 'node:url';
 
 /**
  * Files that must exist, be ordinary files, and be non-empty.
- *
- * `MCA-IA`: the required set is the canonical documentation entry points — the agent entry point, the durable architecture, the
- * current assignment and the MCA procedure — not the retired U00 SOP and plan slots. A validator that insisted on a retired path
- * would have to be satisfied by a compatibility stub, which turns a check into an obstacle.
  */
 export const REQUIRED_FILES = Object.freeze([
   'README.md',
   'AGENTS.md',
   'LICENSE',
   '.gitignore',
-  '.documents/architecture.md',
-  '.documents/mca-sop.md',
-  '.documents/plan/wip-plan.md',
-  // `MCA-IA`: the product documents a *gate* reads. The operator runbook is asserted by the R2 test, the two provenance ledgers by
-  // the family-consent gate and its unit test, so a release or a checkout that dropped them would fail verification rather than
-  // quietly lose the record of what was adopted and on what terms.
+  '.docs/operating-procedure.md',
+  '.docs/00-master-plan/master-plan.md',
+  '.docs/01-architecture/architecture.md',
+  '.docs/state-ledger.md',
+  '.docs/templates/master-plan-template.md',
+  '.docs/templates/milestone-template.md',
+  '.docs/templates/work-order-template.md',
+  '.docs/templates/execution-report-template.md',
+  '.docs/templates/review-report-template.md',
+  '.docs/templates/audit-report-template.md',
+  // Product documents that gates read: the operator runbook (R2) and the two provenance ledgers.
   'docs/operations/connect-mail.md',
   'docs/provenance/source-inventory.md',
   'docs/provenance/u04-family-parity.md',
@@ -47,52 +46,48 @@ export const REQUIRED_FILES = Object.freeze([
 ]);
 
 /**
- * The operating documentation, exactly.
- *
- * `AGENTS.md` states the model: `.documents/` holds these eight files and nothing else, while product design, operator and
- * provenance documents live under `docs/`. The rule is checked in both directions — a missing entry is refused, and so is any
- * additional file, because a legacy subtree (a retired plan slot, an SOP stub, a report/evidence folder) is exactly how the
- * structure decays back into an archive nobody reads.
+ * Required directories under the `.docs/` burn-down governance tree.
  */
-export const CANONICAL_DOCUMENTS = Object.freeze([
-  '.documents/architecture.md',
-  '.documents/mca-sop.md',
-  '.documents/execution-report.md',
-  '.documents/plan/master-plan.md',
-  '.documents/plan/delivery-plan.md',
-  '.documents/plan/wip-plan.md',
-  '.documents/plan/future-plan.md',
-  '.documents/plan/history/accepted.md',
+export const REQUIRED_GOVERNANCE_DIRS = Object.freeze([
+  '.docs/00-master-plan/milestones',
+  '.docs/01-architecture/adrs',
+  '.docs/02-work-orders/active',
+  '.docs/02-work-orders/archive',
+  '.docs/03-execution/reports',
+  '.docs/04-reviews/reports',
+  '.docs/05-audits/reports',
+  '.docs/templates',
 ]);
 
-/** Product documentation trees: published, and therefore credential-screened like the operating documents. */
+/** Product documentation trees: published, and therefore credential-screened like governance documents. */
 export const PRODUCT_DOCUMENTATION_DIRS = Object.freeze(['docs']);
 
 /**
- * Public prose that must never carry secrets or a machine-specific private path.
- * Scoped to published documents, where a leak would realistically occur.
+ * Root public prose that must never carry secrets or a machine-specific private path.
  */
 export const PUBLIC_DOCUMENTS = Object.freeze([
   'README.md',
   'AGENTS.md',
   'OPERATIONS.md',
-  '.documents/architecture.md',
-  '.documents/mca-sop.md',
-  '.documents/execution-report.md',
   'docs/provenance/source-inventory.md',
 ]);
 
-/** Paths that must not exist at all: Hub/Spoke data and copied upstream runtime. */
+/** Paths that must not exist at all: retired legacy governance, Hub/Spoke data, and copied upstream runtime. */
 export const FORBIDDEN_PATHS = Object.freeze([
+  {
+    path: '.documents',
+    issue:
+      'legacy .documents/ governance tree must be retired; use .docs/ burn-down governance (found .documents)',
+  },
   {
     path: 'deployment/spokes.json',
     issue:
-      'Hub/Spoke deployment data must not enter the U00 scaffold (found deployment/spokes.json)',
+      'Hub/Spoke deployment data must not enter Uno (found deployment/spokes.json)',
   },
   {
     path: 'deployment/spokes',
     issue:
-      'the upstream Spoke deployment tree must not be copied into U00 (found deployment/spokes/)',
+      'the upstream Spoke deployment tree must not be copied into Uno (found deployment/spokes/)',
   },
   {
     path: '00.foundation-template',
@@ -102,7 +97,7 @@ export const FORBIDDEN_PATHS = Object.freeze([
   {
     path: 'src/core/efs/publication.ts',
     issue:
-      'upstream Foundation runtime source must not be copied at U00 (found src/core/efs/publication.ts)',
+      'upstream Foundation runtime source must not be copied into Uno (found src/core/efs/publication.ts)',
   },
 ]);
 
@@ -115,7 +110,6 @@ const CREDENTIAL_PATTERNS = Object.freeze([
   { label: 'GitHub token', re: /\bgh[pousr]_[A-Za-z0-9]{20,}\b/ },
   {
     label: 'GitHub fine-grained token',
-    // Assembled at runtime so no token-shaped literal appears in this file.
     re: new RegExp(['github', 'pat'].join('_') + '_[A-Za-z0-9_]{20,}'),
   },
   { label: 'Slack token', re: /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/ },
@@ -139,12 +133,6 @@ function readText(path) {
 
 /**
  * Durable public truth rules for `README.md`.
- *
- * The README is not a status log: progress authority is current `main` plus the single execution
- * report, the repository is a technical baseline, and no declaration or passing test may be read as
- * a published website, release or deployment. Both this validator and the architecture gate consume
- * this list, so the two gates cannot drift apart. Superseded stage wording is refused so an old
- * claim cannot come back and quietly contradict the current governance contract.
  */
 export const OBSOLETE_README_CLAIMS = Object.freeze([
   'not implemented yet',
@@ -163,7 +151,7 @@ export const README_TRUTH_RULES = Object.freeze([
     ok: (body) => body.includes('provelopment/provelopment-foundation-uno'),
   },
   { label: 'missing-current-main', ok: (body) => /current\s+`?main\b/i.test(body) },
-  { label: 'missing-report-link', ok: (body) => /execution-report\.md/.test(body) },
+  { label: 'missing-governance-link', ok: (body) => /\.docs\/state-ledger\.md/.test(body) },
   {
     label: 'missing-publication-disclaimer',
     ok: (body) => /does not establish a published website/i.test(body),
@@ -177,15 +165,14 @@ export const README_TRUTH_RULES = Object.freeze([
     label: 'pinned-commit',
     ok: (body) => !/(?=[0-9a-f]*[0-9])[0-9a-f]{7,40}/.test(body),
   },
-  {
-    label: 'obsolete-claim',
-    ok: (body) =>
-      !OBSOLETE_README_CLAIMS.some((claim) => body.toLowerCase().includes(claim.toLowerCase())),
-  },
 ]);
 
 /**
  * Evaluate the durable README truth rules against one README body.
+ *
+ * The superseded-claim screen is deliberately evaluated here and nowhere in `README_TRUTH_RULES`:
+ * a rule would repeat the same finding, so a README carrying one obsolete phrase would report two
+ * diagnostics for one defect. Each superseded claim is named exactly once, by its own wording.
  *
  * @param {string} body normalised README text
  * @returns {Array<{ label: string, issue: string }>} violations; empty when the README is truthful
@@ -216,6 +203,14 @@ function isNonEmptyFile(path) {
   }
 }
 
+function isDirectory(path) {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
 /** Return the ignore rules of a .gitignore as bare, slash-trimmed values. */
 function gitignoreRules(text) {
   return text
@@ -226,7 +221,24 @@ function gitignoreRules(text) {
 }
 
 /**
- * Validate the Foundation Uno U00 bootstrap scaffold.
+ * True when one `.gitignore` rule screens the whole `.docs` governance tree.
+ *
+ * An exact `.docs` rule is not the only shape that hides the tree: a wildcard rule such as
+ * `.docs/**`, `.docs/*` or `/.docs/**` screens every document inside it just as completely, and a
+ * prefix wildcard (`.docs*`) screens it too. Only the leading path segment is matched, so a rule
+ * that targets one named document (`.docs/templates/*.md`) is left alone — it hides a file, it does
+ * not hide the authority.
+ */
+function screensGovernanceTree(rule) {
+  const [head, ...tail] = rule.split('/');
+  const namesGovernanceTree = head === '.docs' || /^\.docs\*+$/u.test(head);
+  if (!namesGovernanceTree) return false;
+  const remainder = tail.join('/');
+  return remainder === '' || /^\*+(?:\/\*+)*$/u.test(remainder);
+}
+
+/**
+ * Validate the Foundation Uno governance and bootstrap scaffold.
  *
  * @param {string} root absolute path to the Uno project root
  * @returns {string[]} descriptive issues; empty when the scaffold is correct
@@ -259,10 +271,15 @@ export function validateBootstrap(root) {
     }
   };
 
-  // --- 1. Required files exist, are ordinary files, and are non-empty ----------
+  // --- 1. Required files and governance directories exist ---------------------
   for (const rel of REQUIRED_FILES) {
     if (!isNonEmptyFile(at(rel))) {
       issues.push(`missing, not a regular file, or empty: ${rel}`);
+    }
+  }
+  for (const rel of REQUIRED_GOVERNANCE_DIRS) {
+    if (!isDirectory(at(rel))) {
+      issues.push(`missing required governance directory: ${rel}`);
     }
   }
 
@@ -272,7 +289,7 @@ export function validateBootstrap(root) {
     for (const { issue } of README_TRUTH_ISSUES(readme)) issues.push(issue);
   }
 
-  // --- 4. The licence is the real Apache-2.0 text -----------------------------
+  // --- 3. The licence is the real Apache-2.0 text -----------------------------
   const license = text('LICENSE');
   if (license) {
     if (!license.includes('Apache License')) {
@@ -283,74 +300,46 @@ export function validateBootstrap(root) {
     }
   }
 
-  // --- 5. Documentation stays trackable, and task scratch stays screened ---------
+  // --- 4. Governance stays trackable; scratch and worktrees stay screened -----
   if (isNonEmptyFile(at('.gitignore'))) {
     const rules = gitignoreRules(text('.gitignore'));
 
-    // `MCA-IA`: the documentation *is* the repository's published authority, so a rule that screened the
-    // whole tree would hide exactly what the entry point tells a reader to fetch. Scratch keeps its own
-    // bounded exclusion instead, and it is the only permanent local exclusion the model needs.
-    if (rules.includes('.documents')) {
+    const screenings = rules.filter(screensGovernanceTree);
+    if (screenings.length > 0) {
       issues.push(
-        'the .documents tree must stay trackable: nothing may screen the published documentation wholesale',
+        'the .docs tree must stay trackable: nothing may screen the internal governance tree wholesale ' +
+          `(found ${screenings.map((rule) => `"${rule}"`).join(', ')})`,
       );
     }
     if (!rules.includes('.temp')) {
       issues.push('.gitignore must exclude .temp (agent task scratch)');
     }
-  }
-
-  // --- 5b. The operating documentation is exactly the canonical eight files ---
-  for (const rel of CANONICAL_DOCUMENTS) {
-    if (!isNonEmptyFile(at(rel))) {
-      issues.push(`missing, not a regular file, or empty: ${rel}`);
+    if (!rules.includes('.working-trees')) {
+      issues.push('.gitignore must exclude .working-trees (Owner-authorised worktree isolation)');
     }
   }
-  // The converse rule: nothing else may live under `.documents/`. A retired subtree is refused by name so the diagnostic says what
-  // to remove instead of leaving a reader to guess which of several historical folders is the offending one.
-  const documented = new Set(CANONICAL_DOCUMENTS);
-  const strayDocuments = [];
-  const walkDocuments = (dir) => {
-    for (const entry of readdirSync(at(dir), { withFileTypes: true })) {
-      const rel = `${dir}/${entry.name}`;
-      if (entry.isDirectory()) walkDocuments(rel);
-      else if (!documented.has(rel)) strayDocuments.push(rel);
-    }
-  };
-  try {
-    if (existsSync(at('.documents'))) walkDocuments('.documents');
-  } catch {
-    issues.push('.documents is not readable');
-  }
-  for (const rel of strayDocuments) {
-    issues.push(
-      `.documents must hold exactly the ${CANONICAL_DOCUMENTS.length} canonical files; product documentation belongs under docs/: ${rel}`,
-    );
-  }
 
-  // --- 6. No Hub/Spoke data and no copied upstream source ---------------------
+  // --- 5. No retired .documents/, no Hub/Spoke data, no copied upstream source -
   for (const { path: rel, issue } of FORBIDDEN_PATHS) {
     if (existsSync(at(rel))) {
       issues.push(issue);
     }
   }
 
-  // --- 7. Published documents carry no secrets or private machine paths -------
-  const published = [];
+  // --- 6. Published and governance documents carry no secrets or private paths -
+  const discovered = [];
   const walkMarkdown = (dir) => {
     for (const entry of readdirSync(at(dir), { withFileTypes: true })) {
       const rel = `${dir}/${entry.name}`;
       if (entry.isDirectory()) walkMarkdown(rel);
-      else if (entry.isFile() && /\.md$/i.test(entry.name)) published.push(rel);
+      else if (entry.isFile() && /\.md$/i.test(entry.name)) discovered.push(rel);
     }
   };
   try {
-    if (existsSync(at('.documents/plan'))) walkMarkdown('.documents/plan');
+    if (existsSync(at('.docs'))) walkMarkdown('.docs');
   } catch {
-    issues.push('.documents/plan is not readable');
+    issues.push('.docs is not readable');
   }
-  // `MCA-IA`: product documentation is published with the repository exactly as the operating documents are, so it is screened by the
-  // same rules. A provenance ledger is prose too, and prose is where a copied token or a local path survives review.
   for (const dir of PRODUCT_DOCUMENTATION_DIRS) {
     try {
       if (existsSync(at(dir))) walkMarkdown(dir);
@@ -359,8 +348,8 @@ export function validateBootstrap(root) {
       issues.push(`product documentation is not readable: ${dir}`);
     }
   }
-  for (const rel of [...PUBLIC_DOCUMENTS, ...published]) {
-    if (!existsSync(at(rel))) continue; // optional documents are skipped when absent
+  for (const rel of new Set([...PUBLIC_DOCUMENTS, ...discovered])) {
+    if (!existsSync(at(rel))) continue;
     const body = text(rel);
     for (const { label, re } of CREDENTIAL_PATTERNS) {
       if (re.test(body)) {
@@ -385,8 +374,8 @@ export function main(root = process.cwd()) {
   if (issues.length === 0) {
     process.stdout.write(
       'verify-bootstrap: OK - ' +
-        `${REQUIRED_FILES.length} required files present, ${CANONICAL_DOCUMENTS.length} canonical operating documents, ` +
-        'licence verified, private files screened, no Hub/Spoke data, ' +
+        `${REQUIRED_FILES.length} required files present, ${REQUIRED_GOVERNANCE_DIRS.length} governance directories verified, ` +
+        'licence verified, scratch/worktree exclusions confirmed, no legacy .documents/ or Hub/Spoke data, ' +
         'no credential or private-path leaks.\n',
     );
     return 0;
@@ -396,12 +385,10 @@ export function main(root = process.cwd()) {
   for (const issue of issues) {
     process.stderr.write(`  - ${issue}\n`);
   }
-  process.stderr.write('verify-bootstrap: FAILED - the U00 scaffold is not in its intended state.\n');
+  process.stderr.write('verify-bootstrap: FAILED - the governance scaffold is not in its intended state.\n');
   return 1;
 }
 
-// CLI entry point only when executed directly: importing this module (as the tests do)
-// must never validate the current working directory as a side effect.
 const invokedPath = process.argv[1];
 if (invokedPath && import.meta.url === pathToFileURL(resolve(invokedPath)).href) {
   process.exitCode = main();

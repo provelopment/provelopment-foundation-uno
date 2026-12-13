@@ -18,7 +18,7 @@ import type { NextConfig } from 'next';
  * no longer traces the whole repository into the server payload — but the two fixed declarations and the
  * authored content are then no longer discovered by static analysis either. They are therefore listed
  * here, explicitly and narrowly, for exactly the three server routes that read them at runtime. Nothing
- * else is included: no `.documents/`, no private ACTIVE, no `.temp/`, no test harness, no parent or
+ * else is included: no `.docs/`, no `.working-trees/`, no `.temp/`, no test harness, no parent or
  * sibling path, and no wildcard that could reach them. A build whose tracing misses this list is
  * refused rather than shipped.
  */

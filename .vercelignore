@@ -12,12 +12,12 @@
 #     `package.json`, `pnpm-lock.yaml`, `tsconfig.json` and `next-env.d.ts` stay eligible.
 #   * An ignore list never deletes, moves or rewrites anything.
 
-# --- Private Owner authority and project records ---------------------------
-# The whole documents tree, including the private ACTIVE work order, is not an upload input.
-.documents/
-
-# --- Task scratch, local evidence and logs --------------------------------
+# --- Internal governance, tests, CI and workspace scratch ------------------
+.docs/
 .temp/
+.working-trees/
+tests/
+.github/
 tmp/
 *.log
 

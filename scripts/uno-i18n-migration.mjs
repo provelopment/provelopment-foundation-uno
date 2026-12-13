@@ -23,7 +23,7 @@ const LOCALE_KEY = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/u;
 const SITE_ID = /^[a-z0-9][a-z0-9._-]{0,63}$/u;
 
 /** One authored file, as the audit sees it. `partial` is true for a Site override, which is a layer rather than a dictionary. */
-function auditFile(root, file, locale, site, keys, partial) {
+function auditFile(root, file, locale, site, keys, optionalKeys, partial) {
   let parsed;
   try {
     parsed = JSON.parse(readFileSync(join(root, file), "utf8"));
@@ -34,7 +34,9 @@ function auditFile(root, file, locale, site, keys, partial) {
     return Object.freeze({ file, locale, site, complete: false, partial, reason: "i18n:not-object", missing: [], unknown: [] });
   }
   const present = new Set(Object.keys(parsed));
-  const missing = keys.filter((key) => !present.has(key));
+  // An optional key that is absent is not missing: the runtime contract accepts the dictionary without it, so the audit must agree, or an
+  // operator would be told to repair a file that is already valid. A key that is present is judged exactly as the runtime judges it.
+  const missing = keys.filter((key) => !optionalKeys.includes(key) && !present.has(key));
   const unknown = [...present].filter((key) => !keys.includes(key)).sort();
   // A shared dictionary must be complete; a Site override is a partial layer by design and only has to name real keys — but it may
   // never name a key the catalogue does not have, because that would be copy for a word the product does not say.
@@ -79,12 +81,14 @@ function subdirectories(directory) {
  * Audit every authored dictionary and Site override of one installation.
  *
  * `keys` is the catalogue's own key list, so the audit and the runtime contract can never disagree about what "complete" means.
+ * `optionalKeys` are the catalogue keys a dictionary may omit; they are listed here rather than subtracted from `keys`, because a key that is
+ * present must still be recognised as one the catalogue declares.
  */
-export function auditUnoDictionaries({ root, keys, directory = "deployment/i18n" }) {
+export function auditUnoDictionaries({ root, keys, optionalKeys = [], directory = "deployment/i18n" }) {
   const base = join(root, directory);
   const files = [];
   for (const locale of localeFiles(base)) {
-    files.push(auditFile(root, `${directory}/${locale}.json`, locale, null, keys, false));
+    files.push(auditFile(root, `${directory}/${locale}.json`, locale, null, keys, optionalKeys, false));
   }
   const sites = join(base, "sites");
   for (const facetId of subdirectories(sites)) {
@@ -94,13 +98,22 @@ export function auditUnoDictionaries({ root, keys, directory = "deployment/i18n"
       const siteDirectory = join(sites, facetId, siteId);
       for (const locale of localeFiles(siteDirectory)) {
         files.push(
-          auditFile(root, `${directory}/sites/${facetId}/${siteId}/${locale}.json`, locale, { facetId, siteId }, keys, true),
+          auditFile(
+            root,
+            `${directory}/sites/${facetId}/${siteId}/${locale}.json`,
+            locale,
+            { facetId, siteId },
+            keys,
+            optionalKeys,
+            true,
+          ),
         );
       }
     }
   }
   return Object.freeze({
     catalogueSize: keys.length,
+    optionalKeys: Object.freeze([...optionalKeys]),
     files: Object.freeze(files),
     complete: files.every((file) => file.complete),
   });

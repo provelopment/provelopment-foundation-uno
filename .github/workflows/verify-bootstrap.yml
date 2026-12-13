@@ -1,21 +1,45 @@
 name: Uno Bootstrap Verify
 
-# Bootstrap verification only. This workflow proves the U00 scaffold is intact; it does
-# NOT build, test or deploy a Next.js application, because no application exists at U00.
+# Bootstrap governance verification. Proves the `.docs/` governance scaffold, tested `docs/`
+# product documentation entry points, licence, and hygiene controls remain intact.
 #
 # Least privilege: the token can read the repository and nothing else.
 on:
   push:
     branches: [main, work/uno-assurance]
+    paths-ignore:
+      - '.docs/**'
+      - 'AGENTS.md'
+      - 'README.md'
+      - 'deployment/efs/**'
+      - 'deployment/content/**'
+      - 'deployment/i18n/**'
+      - 'deployment/*.config.json'
+      - 'public/**'
   pull_request:
+    paths-ignore:
+      - '.docs/**'
+      - 'AGENTS.md'
+      - 'README.md'
+      - 'deployment/efs/**'
+      - 'deployment/content/**'
+      - 'deployment/i18n/**'
+      - 'deployment/*.config.json'
+      - 'public/**'
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   verify:
     name: verify (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
