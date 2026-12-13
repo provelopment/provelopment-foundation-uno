@@ -261,8 +261,61 @@ function request(url, { method = "GET", headers: extraHeaders = null } = {}) {
   });
 }
 
+/**
+ * Every canonical Home address this installation's own declarations publish, derived from the same committed files the rest of
+ * this gate already reads: the address bindings (`uno.config.json`), the presentation order (`site.config.json`) and each Site's
+ * stored default locale in the manifest.
+ *
+ * NOTHING HERE NAMES A SITE OR COUNTS THEM. A legacy v1 authority declares no bindings and contributes an empty set; a Site that
+ * is declared but unbound, that carries no usable origin, or that publishes no Home in its default locale contributes nothing —
+ * the same rule `planUnoServingSiteDirectory()` applies when it decides which websites the introduction may advertise. Adding,
+ * renaming or removing a Site therefore moves the expected set with it, and the gate keeps refusing any absolute link the
+ * installation did not declare.
+ */
+function declaredSiteHomeUrls({ manifest, siteAddresses, presentation }) {
+  const bindings = Array.isArray(siteAddresses?.sites) ? siteAddresses.sites : [];
+  const declared = Array.isArray(presentation?.sites) ? presentation.sites : [];
+  const sites = (manifest?.entities ?? []).flatMap((entity) =>
+    (entity?.facets ?? []).flatMap((facet) =>
+      (facet?.sites ?? []).map((site) => ({ facetId: facet.id, siteId: site.id, site })),
+    ),
+  );
+
+  const urls = new Set();
+  for (const entry of declared) {
+    const facetId = entry?.site?.facetId;
+    const siteId = entry?.site?.siteId;
+    if (typeof facetId !== "string" || typeof siteId !== "string") continue;
+
+    const binding = bindings.find((candidate) => candidate?.facetId === facetId && candidate?.siteId === siteId);
+    if (binding === undefined || typeof binding.origin !== "string") continue;
+
+    let origin;
+    try {
+      origin = new URL(binding.origin);
+    } catch {
+      continue;
+    }
+    // A destination is an address, not a query: anything carrying a search or a fragment is not a Home a visitor can be sent to.
+    if (!/^https?:$/u.test(origin.protocol) || origin.search !== "" || origin.hash !== "") continue;
+
+    const site = sites.find((candidate) => candidate.facetId === facetId && candidate.siteId === siteId)?.site;
+    const defaultLocale = site?.locales?.defaultLocale;
+    if (typeof defaultLocale !== "string" || defaultLocale.length === 0) continue;
+    const publishesHome = (site?.pages ?? []).some(
+      (page) =>
+        Array.isArray(page?.route) && page.route.length === 1 && page.route[0] === "home" && page.publication === "published",
+    );
+    if (!publishesHome) continue;
+
+    const prefix = String(binding.pathPrefix ?? "").replace(/\/$/u, "");
+    urls.add(`${origin.origin}${origin.pathname.replace(/\/$/u, "")}${prefix}/${defaultLocale.toLowerCase()}`);
+  }
+  return urls;
+}
+
 /** Assert the visitor-facing content of the served homepage. */
-function checkHomePage(home) {
+function checkHomePage(home, declaredHomes) {
   const raw = home.body;
   const text = normalise(visibleHtml(raw));
   const headings = raw.match(/<h1\b[^>]*>[\s\S]*?<\/h1>/gi) ?? [];
@@ -366,10 +419,29 @@ function checkHomePage(home) {
     "exactly two approved GitHub source anchors are present",
     (raw.match(new RegExp('href="' + SOURCE_URL + '"', "g")) ?? []).length === 2,
   );
+  // `R1`: the introduction now renders a Website Directory beside the two repository anchors, so an absolute link here is one of
+  // exactly two things — an approved anchor, or a Site Home this installation itself declares. Both sides of that comparison are
+  // derived (the anchors from the constant above, the destinations from the committed declarations), so the assertion moves with
+  // the installation instead of counting it. Any other address is still a failure, never a tolerated extra.
+  const absoluteLinks = [...raw.matchAll(/href="(https?:\/\/[^"]*)"/gu)].map((match) => match[1]);
+  const siteHomeLinks = absoluteLinks.filter((href) => href !== SOURCE_URL);
+  const unexpected = siteHomeLinks.filter((href) => !declaredHomes.has(href));
   check(
-    "the only absolute links are the two approved repository anchors",
-    (raw.match(/href="https?:\/\//g) ?? []).length === 2,
-    (raw.match(/href="https?:\/\//g) ?? []).length + " absolute links",
+    "every other absolute link is a Site Home this installation declares",
+    unexpected.length === 0,
+    unexpected.length === 0
+      ? `${siteHomeLinks.length} declared Site Home link(s)`
+      : `unexpected: ${unexpected.slice(0, 3).join(", ")}`,
+  );
+  const uniqueSiteHomeLinks = new Set(siteHomeLinks);
+  const missingSiteHomeLinks = [...declaredHomes].filter((href) => !uniqueSiteHomeLinks.has(href));
+  check(
+    "the Website Directory lists each declared Site Home exactly once",
+    siteHomeLinks.length === 0 ||
+      (uniqueSiteHomeLinks.size === siteHomeLinks.length &&
+        missingSiteHomeLinks.length === 0 &&
+        siteHomeLinks.length === declaredHomes.size),
+    `rendered=${siteHomeLinks.length} unique=${uniqueSiteHomeLinks.size} declared=${declaredHomes.size} missing=${missingSiteHomeLinks.length}`,
   );
 
   const anchors = [...raw.matchAll(/<a\b[^>]*href="#([^"]+)"/g)].map((match) => match[1]);
@@ -484,15 +556,18 @@ async function main() {
       return 1;
     }
 
+    // The declarations are read before the introduction is judged: that page advertises these Sites, so the gate must know which
+    // destinations the installation itself declares before it can say an absolute link on it is one of them.
+    const manifest = JSON.parse(readFileSync("deployment/efs/manifest.json", "utf8"));
+    const siteAddresses = JSON.parse(readFileSync("deployment/uno.config.json", "utf8"));
+    const presentation = JSON.parse(readFileSync("deployment/site.config.json", "utf8"));
+
     const home = await fetchText(`${base}/`);
-    checkHomePage(home);
+    checkHomePage(home, declaredSiteHomeUrls({ manifest, siteAddresses, presentation }));
 
     // --- Every declared published Page, over real HTTP ---------------------------------
     // The manifest is a claim and the response is the fact. Each Page is addressed from its own Site's binding and stored
     // default locale, so this qualifies the whole deployment rather than one Site, and keeps doing so as Sites are added.
-    const manifest = JSON.parse(readFileSync("deployment/efs/manifest.json", "utf8"));
-    const siteAddresses = JSON.parse(readFileSync("deployment/uno.config.json", "utf8"));
-    const presentation = JSON.parse(readFileSync("deployment/site.config.json", "utf8"));
 
     /** The published address of one declared Page, inside its own Site. */
     const addressOf = (facetId, site, routePath) => {
