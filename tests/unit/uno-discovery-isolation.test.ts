@@ -98,6 +98,240 @@ function mutate(relative: string, text: string | null): () => void {
   };
 }
 
+/** One published Page of one declared Site in the copy, with the address it is published at. */
+interface CopyPage {
+  readonly facetId: string;
+  readonly siteId: string;
+  readonly pageId: string;
+  /** The Site's path prefix, without a trailing slash; empty for a Site at the authority root. */
+  readonly prefix: string;
+  readonly locale: string;
+  readonly path: string;
+  readonly source: string;
+  /** Whether the Page's own document is public, which is what puts it on the discovery surfaces. */
+  readonly publicDocument: boolean;
+}
+
+/**
+ * Every published Page the copy declares, derived from the copy's manifest and address bindings.
+ *
+ * WHAT IT REPLACES. A count of the demonstration's Pages (`> 100`) described one installation. This census describes whichever
+ * installation is running: the manifest says which Pages are published, the bindings say where each Site is addressed, and each
+ * Page's own document says whether it is public — the three facts discovery itself uses.
+ */
+function declaredPages(): CopyPage[] {
+  const manifest = JSON.parse(readFileSync(inCopy("deployment/efs/manifest.json"), "utf8")) as {
+    entities: {
+      facets: {
+        id: string;
+        sites: {
+          id: string;
+          locales?: { defaultLocale?: unknown };
+          pages?: {
+            id?: unknown;
+            route?: unknown;
+            publication?: unknown;
+            representations?: { sources?: { kind?: unknown; path?: unknown }[] }[];
+          }[];
+        }[];
+      }[];
+    }[];
+  };
+  const selection = JSON.parse(readFileSync(inCopy("deployment/uno.config.json"), "utf8")) as {
+    sites?: { facetId?: unknown; siteId?: unknown; pathPrefix?: unknown }[];
+  };
+
+  const isPublicDocument = (path: string, kind: unknown): boolean => {
+    const absolute = inCopy(path);
+    if (!existsSync(absolute)) return false;
+    const text = readFileSync(absolute, "utf8");
+    if (kind === "json") {
+      try {
+        const document = JSON.parse(text) as { visibility?: unknown };
+        return document.visibility !== "unlisted";
+      } catch {
+        return false;
+      }
+    }
+    return !/^---[\s\S]*?visibility:\s*["']?unlisted/mu.test(text);
+  };
+
+  const pages: CopyPage[] = [];
+  for (const entity of manifest.entities) {
+    for (const facet of entity.facets) {
+      for (const site of facet.sites) {
+        const binding = (selection.sites ?? []).find(
+          (candidate) => candidate.facetId === facet.id && candidate.siteId === site.id,
+        );
+        const prefix = String(binding?.pathPrefix ?? "").replace(/\/$/u, "");
+        const locale = String(site.locales?.defaultLocale ?? "en-001").toLowerCase();
+        for (const page of site.pages ?? []) {
+          if (page.publication !== "published") continue;
+          const route = Array.isArray(page.route) ? (page.route as unknown[]).map(String) : [];
+          const segment = route.length === 1 && route[0] === "home" ? "" : `/${route.join("/")}`;
+          const source = page.representations?.[0]?.sources?.[0];
+          if (typeof source?.path !== "string") continue;
+          pages.push({
+            facetId: facet.id,
+            siteId: site.id,
+            pageId: String(page.id ?? ""),
+            prefix,
+            locale,
+            path: `${prefix}/${locale}${segment}`,
+            source: source.path,
+            publicDocument: isPublicDocument(source.path, source.kind),
+          });
+        }
+      }
+    }
+  }
+  return pages;
+}
+/** One Site that publishes under a path prefix, with the addresses the cases below use. */
+interface PrefixedSite {
+  readonly facetId: string;
+  readonly siteId: string;
+  readonly prefix: string;
+  readonly locale: string;
+  readonly homePath: string;
+  readonly aboutPath: string;
+  readonly aboutSource: string;
+}
+
+/** The copy's first prefixed Site that publishes a public `about` Page, or `null` when it declares none. */
+function copyPrefixedSite(): PrefixedSite | null {
+  const pages = declaredPages();
+  const about = pages.find((page) => page.prefix !== "" && page.pageId === "about" && page.publicDocument);
+  if (about === undefined) return null;
+  const home = pages.find(
+    (page) => page.facetId === about.facetId && page.siteId === about.siteId && page.pageId === "home",
+  );
+  if (home === undefined) return null;
+  return {
+    facetId: about.facetId,
+    siteId: about.siteId,
+    prefix: about.prefix,
+    locale: about.locale,
+    homePath: home.path,
+    aboutPath: about.path,
+    aboutSource: about.source,
+  };
+}
+
+/**
+ * A prefixed Site these cases can exercise on **any** installation.
+ *
+ * WHY ONE MAY BE BUILT. A one-Site installation declares no prefix, so there is nothing to exercise — and quietly skipping would
+ * drop two real contracts. Instead the copy gains a sibling Site at `/secondary/` with Pages, a binding and a presentation entry
+ * of its own, so a prefixed Site genuinely answers, is discovered, and can be withheld. Every write is registered with `mutate`,
+ * so `undo` restores the copy byte for byte and nothing reaches the committed deployment.
+ */
+function ensurePrefixedSite(): { site: PrefixedSite; undo: () => void } {
+  const existing = copyPrefixedSite();
+  if (existing !== null) return { site: existing, undo: () => {} };
+
+  const manifestPath = "deployment/efs/manifest.json";
+  const selectionPath = "deployment/uno.config.json";
+  const presentationPath = "deployment/site.config.json";
+  const homeSource = "deployment/efs/content/foundation-secondary-home.en-001.json";
+  const aboutSource = "deployment/efs/content/foundation-secondary-about.en-001.json";
+
+  const manifest = JSON.parse(committed(manifestPath)) as {
+    entities: { facets: { id: string; sites: Record<string, unknown>[] }[] }[];
+  };
+  const selection = JSON.parse(committed(selectionPath)) as Record<string, unknown> & {
+    sites?: Record<string, unknown>[];
+  };
+  const presentation = JSON.parse(committed(presentationPath)) as { sites: Record<string, unknown>[] };
+
+  const facet = manifest.entities[0]?.facets[0];
+  if (facet === undefined) throw new Error("the fixture expects the project's own Facet");
+  const entrySite = facet.sites[0] as { id?: unknown; locales?: { defaultLocale?: unknown } } | undefined;
+  if (entrySite === undefined) throw new Error("the fixture expects an entry Site");
+  const locale = String(entrySite.locales?.defaultLocale ?? "en-001");
+  const entryBinding = (selection.sites ?? []).find((binding) => binding["siteId"] === entrySite.id);
+  const origin = String(entryBinding?.["origin"] ?? `https://${HOST}`);
+
+  const page = (id: string, source: string) => ({
+    id,
+    route: [id],
+    publication: "published",
+    representations: [{ locale, sources: [{ kind: "json", path: source }] }],
+  });
+  facet.sites.push({
+    id: "secondary",
+    locales: { supportedLocales: [locale], defaultLocale: locale },
+    pages: [page("home", homeSource), page("about", aboutSource)],
+  });
+  selection.sites = [
+    ...(selection.sites ?? []),
+    { facetId: facet.id, siteId: "secondary", origin, pathPrefix: "/secondary/" },
+  ];
+
+  // The shell draws navigation from the presentation, so the sibling gets an entry of its own: the entry Site's entry, retargeted
+  // at this Site and kept to the Pages it actually publishes.
+  const entryPresentation = presentation.sites[0];
+  if (entryPresentation === undefined) throw new Error("the fixture expects an entry presentation");
+  const cloned = JSON.parse(JSON.stringify(entryPresentation)) as Record<string, unknown> & {
+    navigation?: { items?: { page?: unknown }[] };
+    footer?: { navigation?: { items?: { page?: unknown }[] } };
+  };
+  cloned["site"] = { facetId: facet.id, siteId: "secondary" };
+  const published = new Set(["home", "about"]);
+  if (cloned.navigation !== undefined) {
+    cloned.navigation = {
+      ...cloned.navigation,
+      items: (cloned.navigation.items ?? []).filter((item) => published.has(String(item.page))),
+    };
+  }
+  if (cloned.footer?.navigation !== undefined) {
+    cloned.footer = {
+      ...cloned.footer,
+      navigation: {
+        ...cloned.footer.navigation,
+        items: (cloned.footer.navigation.items ?? []).filter((item) => published.has(String(item.page))),
+      },
+    };
+  }
+  presentation.sites.push(cloned);
+
+  const document = (title: string) =>
+    `${JSON.stringify(
+      {
+        version: 1,
+        title,
+        sections: [{ id: "lede", module: "content.prose", props: { text: `${title} is published by its own Site.` } }],
+      },
+      null,
+      2,
+    )}\n`;
+
+  const undoSteps = [
+    mutate(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`),
+    mutate(selectionPath, `${JSON.stringify(selection, null, 2)}\n`),
+    mutate(presentationPath, `${JSON.stringify(presentation, null, 2)}\n`),
+    mutate(homeSource, document("Secondary home")),
+    mutate(aboutSource, document("Secondary about")),
+  ];
+
+  return {
+    site: {
+      facetId: facet.id,
+      siteId: "secondary",
+      prefix: "/secondary",
+      locale,
+      homePath: `/secondary/${locale}`,
+      aboutPath: `/secondary/${locale}/about`,
+      aboutSource,
+    },
+    undo: () => {
+      for (const step of [...undoSteps].reverse()) step();
+    },
+  };
+}
+
+
+
 /** Compile the serving graph once, and start the child that serves the copy. */
 beforeAll(async () => {
   rmSync(WORK, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
@@ -208,7 +442,10 @@ describe("the serving cache across successive mutations in one process", () => {
   it("baseline: the plan, the sitemap and one Page all answer from the copy", { timeout: 120_000 }, async () => {
     const discovery = await ask({ surface: "discovery", host: HOST });
     expect(discovery.status).toBe("planned");
-    expect((discovery.entries ?? []).length).toBeGreaterThan(100);
+    // The census is the installation's own: every published Page whose document is public is an entry, and nothing else is.
+    const census = declaredPages().filter((page) => page.publicDocument);
+    expect(census.length).toBeGreaterThanOrEqual(3);
+    expect((discovery.entries ?? []).length).toBe(census.length);
     // Both a root Site Page and a prefixed Site Page are published: the fixture is the real nine-Site installation, not a slice of it.
     expect(entryFor(discovery, "/en-001")).toBeDefined();
     expect(entryFor(discovery, "/en-001/components")).toBeDefined();
@@ -265,33 +502,39 @@ describe("the serving cache across successive mutations in one process", () => {
   });
 
   it("applies visibility to a prefixed Site's Page as well", { timeout: 180_000 }, async () => {
-    // A named prefixed Site, and a Page that is not its only one: Germany's About is published at `/germany/en-001/about`, so withholding it
-    // must remove that address from discovery without emptying the Site.
-    const relative = "deployment/efs/content/foundation-germany-about.en-001.json";
-    const document = JSON.parse(committed(relative));
-    const before = await surfaces("/germany/en-001/about", "/germany/en-001");
-    expect(before).toEqual({ discovery: true, sitemap: true, navigation: true });
-
-    const undo = mutate(relative, `${JSON.stringify({ ...document, visibility: "unlisted" }, null, 2)}\n`);
+    // The prefixed Site comes from the declarations: the installation's own when it publishes one, otherwise a sibling built for
+    // these cases. Either way the withheld Page is not its Site's only one, so the Site must survive the exclusion.
+    const ensured = ensurePrefixedSite();
     try {
-      expect(await surfaces("/germany/en-001/about", "/germany/en-001")).toEqual({
-        discovery: false,
-        sitemap: false,
-        navigation: false,
-      });
-      // The Site keeps its other Pages, and the root Site is untouched: the exclusion is one Page's.
-      const withheld = await ask({ surface: "discovery", host: HOST });
-      expect(entryFor(withheld, "/germany/en-001")).toBeDefined();
-      expect(entryFor(withheld, "/en-001")).toBeDefined();
-      // The address itself still answers, with the document's own title.
-      const direct = await ask({ surface: "page", host: HOST, pathname: "/germany/en-001/about" });
-      expect(direct.status).toBe("served");
-      expect(direct.title).toBe(document.title);
-      expect(direct.publicPage).toBe(false);
+      const { site } = ensured;
+      // The document is read from the copy, where the Page's source lives in both branches of this case.
+      const document = JSON.parse(readFileSync(inCopy(site.aboutSource), "utf8")) as { title?: string };
+      const before = await surfaces(site.aboutPath, site.homePath);
+      expect(before).toEqual({ discovery: true, sitemap: true, navigation: true });
+
+      const undo = mutate(site.aboutSource, `${JSON.stringify({ ...document, visibility: "unlisted" }, null, 2)}\n`);
+      try {
+        expect(await surfaces(site.aboutPath, site.homePath)).toEqual({
+          discovery: false,
+          sitemap: false,
+          navigation: false,
+        });
+        // The Site keeps its other Pages, and the root Site is untouched: the exclusion is one Page's.
+        const withheld = await ask({ surface: "discovery", host: HOST });
+        expect(entryFor(withheld, site.homePath)).toBeDefined();
+        expect(entryFor(withheld, "/en-001")).toBeDefined();
+        // The address itself still answers, with the document's own title.
+        const direct = await ask({ surface: "page", host: HOST, pathname: site.aboutPath });
+        expect(direct.status).toBe("served");
+        expect(direct.title).toBe(document.title);
+        expect(direct.publicPage).toBe(false);
+      } finally {
+        undo();
+      }
+      expect(await surfaces(site.aboutPath, site.homePath)).toEqual({ discovery: true, sitemap: true, navigation: true });
     } finally {
-      undo();
+      ensured.undo();
     }
-    expect(await surfaces("/germany/en-001/about", "/germany/en-001")).toEqual({ discovery: true, sitemap: true, navigation: true });
   });
 
   it("refuses a malformed source, keeps its neighbours published, and restores it", { timeout: 180_000 }, async () => {
@@ -345,23 +588,29 @@ describe("the serving cache across successive mutations in one process", () => {
   });
 
   it("separates Sites that share one authority", { timeout: 180_000 }, async () => {
-    const root = await ask({ surface: "page", host: HOST, pathname: "/en-001" });
-    const germany = await ask({ surface: "page", host: HOST, pathname: "/germany/en-001" });
-    expect(root.status).toBe("served");
-    expect(germany.status).toBe("served");
-    // Two Sites, two addresses, two documents — not one Page answering under two names.
-    expect(germany.canonicalUrl).not.toBe(root.canonicalUrl);
-    expect(germany.title).not.toBe(root.title);
-
-    // Editing one Site's source cannot reach the other's Page.
-    const relative = "deployment/efs/content/home.en-001.json";
-    const document = JSON.parse(committed(relative));
-    const undo = mutate(relative, `${JSON.stringify({ ...document, title: "Root only" }, null, 2)}\n`);
+    const ensured = ensurePrefixedSite();
     try {
-      expect((await ask({ surface: "page", host: HOST, pathname: "/en-001" })).title).toBe("Root only");
-      expect((await ask({ surface: "page", host: HOST, pathname: "/germany/en-001" })).title).toBe(germany.title);
+      const { site } = ensured;
+      const root = await ask({ surface: "page", host: HOST, pathname: "/en-001" });
+      const sibling = await ask({ surface: "page", host: HOST, pathname: site.homePath });
+      expect(root.status).toBe("served");
+      expect(sibling.status).toBe("served");
+      // Two Sites, two addresses, two documents — not one Page answering under two names.
+      expect(sibling.canonicalUrl).not.toBe(root.canonicalUrl);
+      expect(sibling.title).not.toBe(root.title);
+
+      // Editing one Site's source cannot reach the other's Page.
+      const relative = "deployment/efs/content/home.en-001.json";
+      const document = JSON.parse(committed(relative));
+      const undo = mutate(relative, `${JSON.stringify({ ...document, title: "Root only" }, null, 2)}\n`);
+      try {
+        expect((await ask({ surface: "page", host: HOST, pathname: "/en-001" })).title).toBe("Root only");
+        expect((await ask({ surface: "page", host: HOST, pathname: site.homePath })).title).toBe(sibling.title);
+      } finally {
+        undo();
+      }
     } finally {
-      undo();
+      ensured.undo();
     }
   });
 

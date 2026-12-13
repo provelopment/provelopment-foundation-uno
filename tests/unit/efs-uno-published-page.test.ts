@@ -423,14 +423,32 @@ describe("the committed starter serves its three declared Pages", () => {
     expect(discovery.status).toBe("planned");
     if (discovery.status !== "planned") return;
 
-    // Several Sites answer this authority, so the plan names no single Site — that is the honest answer, not a gap.
-    expect(discovery.plan.site).toBeUndefined();
-    expect(discovery.plan.defaultLocale).toBeUndefined();
-
-    // Every entry belongs to a declared Site and carries that Site's own locale authority; no entry spans two Sites.
+    // The plan names a single Site only when the installation publishes exactly one; with several Sites answering one
+    // authority there is no single owner to name, and inventing one would be a guess. Both answers are derived from the
+    // committed declaration rather than assumed, so this holds for the nine-Site demonstration and the one-Site starter.
     const committed = validateUnoManifestGraph(readCommittedManifest());
     expect(committed.accepted).toBe(true);
     if (!committed.accepted) return;
+    const declaredSites = committed.graph.entities
+      .flatMap((entity) => entity.facets)
+      .flatMap((facet) =>
+        facet.sites.map((site) => ({
+          facetId: facet.id,
+          siteId: site.id,
+          defaultLocale: site.locales?.defaultLocale ?? "en-001",
+        })),
+      );
+    if (declaredSites.length > 1) {
+      expect(discovery.plan.site).toBeUndefined();
+      expect(discovery.plan.defaultLocale).toBeUndefined();
+    } else {
+      // Exactly one Site: the plan may name it, and it must name the one the declaration authors.
+      expect(declaredSites).toHaveLength(1);
+      expect(discovery.plan.site).toMatchObject({ facetId: declaredSites[0]!.facetId, siteId: declaredSites[0]!.siteId });
+      expect(discovery.plan.defaultLocale).toBe(declaredSites[0]!.defaultLocale);
+    }
+
+    // Every entry belongs to a declared Site and carries that Site's own locale authority; no entry spans two Sites.
     const declared = committed.graph.entities
       .flatMap((entity) => entity.facets)
       .flatMap((facet) => facet.sites)

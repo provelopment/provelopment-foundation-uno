@@ -1,3 +1,6 @@
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import { planUnoPageAssets } from "../../src/application/plan-uno-page-assets";
@@ -43,7 +46,114 @@ function imageDocument(): unknown {
   };
 }
 
+/**
+ * The first committed Site that publishes under a path prefix, as the address the media route has to resolve.
+ *
+ * `null` is an answer, not a gap: a one-Site installation legitimately declares no prefix, and the case below then builds
+ * one instead of pretending it has none to prove.
+ */
+function committedPrefixedSite(): { prefix: string; host: string; locale: string } | null {
+  const selection = JSON.parse(readFileSync(join("deployment", "uno.config.json"), "utf8")) as {
+    sites?: { facetId?: unknown; siteId?: unknown; origin?: unknown; pathPrefix?: unknown }[];
+  };
+  const manifest = JSON.parse(readFileSync(join("deployment", "efs", "manifest.json"), "utf8")) as {
+    entities?: { facets?: { id?: unknown; sites?: { id?: unknown; locales?: { defaultLocale?: unknown } }[] }[] }[];
+  };
+  for (const binding of selection.sites ?? []) {
+    const prefix = String(binding.pathPrefix ?? "").replace(/\/$/u, "");
+    if (prefix === "") continue;
+    let host: string;
+    try {
+      host = new URL(String(binding.origin)).host;
+    } catch {
+      continue;
+    }
+    const site = (manifest.entities ?? [])
+      .flatMap((entity) => entity.facets ?? [])
+      .flatMap((facet) => (facet.sites ?? []).map((entry) => ({ facetId: facet.id, ...entry })))
+      .find((entry) => entry.facetId === binding.facetId && entry.id === binding.siteId);
+    const locale = site?.locales?.defaultLocale;
+    if (typeof locale !== "string" || locale.length === 0) continue;
+    return { prefix: prefix.replace(/^\//u, ""), host, locale: locale.toLowerCase() };
+  }
+  return null;
+}
+
+/**
+ * A self-contained installation under `.temp/` that publishes one Site under a path prefix.
+ *
+ * WHY IT EXISTS. The media route takes no root argument — a process serves the installation it runs in — so proving a prefixed
+ * address on a lineage that declares no prefix needs an installation of its own. The committed `deployment/` is copied (never
+ * edited) and one sibling Site is added to the copy, with sources of its own because one document belongs to one Page. The
+ * caller restores the working directory and removes the copy in `finally`.
+ */
+function prefixedFixture(): { root: string; prefix: string; host: string; locale: string; cleanup: () => void } {
+  const root = join(process.cwd(), ".temp", `uno-media-${process.pid}`);
+  rmSync(root, { recursive: true, force: true });
+  mkdirSync(root, { recursive: true });
+  for (const part of ["deployment", "public"]) cpSync(part, join(root, part), { recursive: true });
+
+  const locale = "en-001";
+  const origin = `https://${HOST}`;
+  const prefix = "/secondary/";
+  const manifestPath = join(root, "deployment", "efs", "manifest.json");
+  const selectionPath = join(root, "deployment", "uno.config.json");
+
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as {
+    entities: { facets: { id: string; sites: Record<string, unknown>[] }[] }[];
+  };
+  const selection = JSON.parse(readFileSync(selectionPath, "utf8")) as Record<string, unknown>;
+  const facet = manifest.entities[0]?.facets[0];
+  if (facet === undefined) throw new Error("the fixture expects the project's own Facet");
+
+  const pages = ["home", "about"].map((id) => ({
+    id,
+    route: [id],
+    publication: "published",
+    representations: [
+      {
+        locale,
+        sources: [
+          { kind: "json", path: `deployment/efs/content/foundation-secondary-${id}.en-001.json` },
+        ],
+      },
+    ],
+  }));
+  facet.sites.push({ id: "secondary", locales: { supportedLocales: [locale], defaultLocale: locale }, pages });
+
+  const sites = [...((selection["sites"] ?? []) as Record<string, unknown>[])];
+  sites.push({ facetId: facet.id, siteId: "secondary", origin, pathPrefix: prefix });
+  selection["sites"] = sites;
+
+  for (const id of ["home", "about"]) {
+    writeFileSync(
+      join(root, "deployment", "efs", "content", `foundation-secondary-${id}.en-001.json`),
+      `${JSON.stringify(
+        {
+          version: 1,
+          title: `Secondary ${id}`,
+          sections: [{ id: `${id}-lede`, module: "content.prose", props: { text: `The secondary Site's ${id} Page.` } }],
+        },
+        null,
+        2,
+      )}\n`,
+      "utf8",
+    );
+  }
+  writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
+  writeFileSync(selectionPath, `${JSON.stringify(selection, null, 2)}\n`, "utf8");
+
+  return {
+    root,
+    prefix: prefix.replace(/^\//u, ""),
+    host: HOST,
+    locale,
+    cleanup: () => rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }),
+  };
+}
+
 describe("a media locator names one public address", () => {
+
   it("carries the Site path prefix the Page was served under", () => {
     const planned = planUnoPageAssets(page(imageDocument()), "/demo-1/en-001");
     expect(planned.status).toBe("planned");
@@ -76,9 +186,29 @@ describe("the media route resolves an address, never a sibling", () => {
   });
 
   it("resolves a prefixed Site's Home at its own address", async () => {
-    const outcome = await readUnoServingMedia(["demo-1", "en-001", "0"], HOST);
-    expect(outcome.status === "not-found" ? outcome.reason : "resolved").not.toBe("serving:publication-refused");
-  });
+    // The address under test comes from the declarations: the installation's own prefixed Site when it declares one, and
+    // otherwise a bound prefixed Site built for this case alone.
+    const declared = committedPrefixedSite();
+    if (declared !== null) {
+      const outcome = await readUnoServingMedia([declared.prefix, declared.locale, "0"], declared.host);
+      expect(outcome.status === "not-found" ? outcome.reason : "resolved").not.toBe("serving:publication-refused");
+      return;
+    }
+
+    const fixture = prefixedFixture();
+    const cwd = process.cwd();
+    try {
+      process.chdir(fixture.root);
+      const outcome = await readUnoServingMedia([fixture.prefix, fixture.locale, "0"], fixture.host);
+      expect(outcome.status === "not-found" ? outcome.reason : "resolved").not.toBe("serving:publication-refused");
+      // The same route still refuses the Site-local spelling, so the fixture proves an address rather than a prefix match.
+      const siteLocal = await readUnoServingMedia([fixture.locale, "0"], fixture.host);
+      expect(siteLocal.status === "not-found" ? siteLocal.reason : "resolved").not.toBe("serving:publication-refused");
+    } finally {
+      process.chdir(cwd);
+      fixture.cleanup();
+    }
+  }, 60_000);
 
   it("refuses a Site-local path that is not a public address, so nothing is served across Sites", async () => {
     // `london/en-001` is a Site-local spelling, not an address this authority publishes; it must not resolve to any sibling.

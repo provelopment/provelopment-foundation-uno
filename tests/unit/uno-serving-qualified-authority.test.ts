@@ -33,11 +33,18 @@ function restore(): void {
 
 afterEach(restore);
 
-/** State one hosted production deployment, exactly as the platform does. */
+/**
+ * State one hosted deployment, the way an operator does.
+ *
+ * WHY THE OPERATOR STATEMENT. `resolveUnoDeployOrigin` consults the operator's `UNO_CANONICAL_ORIGIN` first, then the committed
+ * `deployment/uno.deploy.json` profile, then the platform's production URL. Both lineages ship a profile, and the neutral starter's
+ * profile names the reserved example origin — a present profile is authoritative, so a Vercel-shaped statement never reaches the
+ * platform fact there and the resolver refuses by design. Stating the origin as the operator does exercises the same production
+ * rewrite (`https://uno-starter.example` -> the declared origin) on either lineage, and the profile/platform precedence itself is
+ * proved directly in `tests/unit/u07-deploy-origin.test.ts`.
+ */
 function hosted(origin = DEPLOYED): void {
-  process.env["VERCEL"] = "1";
-  process.env["VERCEL_ENV"] = "production";
-  process.env["VERCEL_PROJECT_PRODUCTION_URL"] = origin;
+  process.env["UNO_CANONICAL_ORIGIN"] = `https://${origin}`;
 }
 
 describe("a hosted deployment statement on an address map", () => {
@@ -102,19 +109,76 @@ describe("the entry Site of an address map", () => {
     expect(selectUnoEntryBinding(address.config)).toMatchObject({ facetId: "foundation", siteId: "main" });
   });
 
+  /**
+   * The committed declarations with one extra bound Site.
+   *
+   * WHY A CLONED SIBLING. The entry rule is about authorship and position — an authored `default` outranks array order, and
+   * several Sites with no authored entry name nothing — so the proof needs a map with more than one binding and no particular
+   * Site in it. Cloning the committed entry Site and binding it under a prefix of its own supplies that on any installation,
+   * including the one-Site starter, without asserting that any demonstration Site exists.
+   */
+  const twoSite = (): { manifest: unknown; selection: Record<string, unknown> } => {
+    const graph = manifest() as { entities: { facets: { id: string; sites: unknown[] }[] }[] };
+    const committed = selection();
+    const facet = graph.entities[0]?.facets.find((candidate) => candidate.id === "foundation");
+    if (facet === undefined) throw new Error("the fixture expects the project's own Facet");
+    const entry = (committed["default"] ?? {}) as { facetId?: unknown; siteId?: unknown };
+    const entrySite = facet.sites.find((candidate) => (candidate as { id?: unknown }).id === entry.siteId) as
+      | Record<string, unknown>
+      | undefined;
+    if (entrySite === undefined) throw new Error("the fixture expects the authored entry Site");
+    const sibling = structuredClone(entrySite);
+    sibling["id"] = "secondary";
+    // One source document belongs to exactly one Page, so a sibling Site cannot inherit the entry Site's sources: each cloned
+    // Page is repointed at a path of its own. The graph validator reads no file, so a declared path is enough here.
+    const pages = Array.isArray(sibling["pages"]) ? (sibling["pages"] as Record<string, unknown>[]) : [];
+    for (const page of pages) {
+      const representations = Array.isArray(page["representations"])
+        ? (page["representations"] as Record<string, unknown>[])
+        : [];
+      for (const representation of representations) {
+        const sources = Array.isArray(representation["sources"])
+          ? (representation["sources"] as Record<string, unknown>[])
+          : [];
+        representation["sources"] = sources.map((source) => ({
+          ...source,
+          kind: "json",
+          path: `deployment/efs/content/foundation-secondary-${String(page["id"])}.en-001.json`,
+        }));
+      }
+    }
+    facet.sites.push(sibling);
+
+    const sites = [...((committed["sites"] ?? []) as Record<string, unknown>[])];
+    const entryBinding = sites.find(
+      (binding) => binding["facetId"] === entry.facetId && binding["siteId"] === entry.siteId,
+    );
+    if (entryBinding === undefined) throw new Error("the fixture expects the entry Site's binding");
+    const siblingBinding: Record<string, unknown> = { ...entryBinding, siteId: "secondary", pathPrefix: "/secondary/" };
+    // The entry binding's own aliases name the entry prefix, so they cannot be inherited by a Site on another prefix.
+    delete siblingBinding["aliases"];
+    sites.push(siblingBinding);
+    return { manifest: graph, selection: { ...committed, sites } };
+  };
+
   it("reads an authored entry that is not the first binding", () => {
-    const declaration = { ...selection(), default: { facetId: "foundation", siteId: "germany" } };
-    const address = validateUnoSiteAddressConfig(declaration, manifest());
-    expect(address.accepted).toBe(true);
+    const fixture = twoSite();
+    const address = validateUnoSiteAddressConfig(
+      { ...fixture.selection, default: { facetId: "foundation", siteId: "secondary" } },
+      fixture.manifest,
+    );
+    expect(address.accepted, `the fixture declaration was refused: ${JSON.stringify(address)}`).toBe(true);
     if (!address.accepted) return;
-    expect(selectUnoEntryBinding(address.config)).toMatchObject({ facetId: "foundation", siteId: "germany" });
+    // The authored entry is copied, and it is the last binding in the array — so array order cannot be what answered.
+    expect(selectUnoEntryBinding(address.config)).toMatchObject({ facetId: "foundation", siteId: "secondary" });
   });
 
   it("names nothing when several Sites are declared and no entry is authored", () => {
-    const declaration = { ...selection() };
+    const fixture = twoSite();
+    const declaration = { ...fixture.selection };
     delete declaration["default"];
-    const address = validateUnoSiteAddressConfig(declaration, manifest());
-    expect(address.accepted).toBe(true);
+    const address = validateUnoSiteAddressConfig(declaration, fixture.manifest);
+    expect(address.accepted, `the fixture declaration was refused: ${JSON.stringify(address)}`).toBe(true);
     if (!address.accepted) return;
     // Declaration order must never decide it: no entry means no single Site for a site-less reader.
     expect(selectUnoEntryBinding(address.config)).toBeUndefined();
