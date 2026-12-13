@@ -1,12 +1,12 @@
 ---
 id: WO-STD-006
 class: Standard
-status: Submitted for Review
+status: Approved with Conditions
 milestone: M-04
 branch: wo/006-release-packaging-and-sealing-dossier
 rework_cycle: 0
-base_commit: cc48fdd2d10d47d22d7f079daf37171be21c0d21
-updated_by: EP-Tier2
+base_commit: a50e6edb322068d47b66c2e69e1a6d3fea7db837
+updated_by: REV-Tier2
 ---
 
 # WO-STD-006: Release Packaging, Provenance/Security Verification, HTTP Dossier, & Pre-Sealing Hygiene

@@ -1,7 +1,7 @@
 ---
 id: STATE-LEDGER
 status: Active
-updated_by: EP-Tier2
+updated_by: REV-Tier2
 updated_at: 2026-12-13
 baseline_commit: c44e29c8cc113a233d1e79d5fc6d42304dbb31ce
 gate1_signoff_commit: 4398d606952a5f35033d18a14cf371b4c1e32b3c
@@ -22,13 +22,13 @@ This ledger tracks **only active milestones, open audit gates, and in-flight wor
 | Milestone | Gate | Status | Blocking Dependency | Next Action / Owner |
 | --- | --- | --- | --- | --- |
 | `M-02` Presentation & Shared Nav Completion | **Gate 2** (`PASSED` — `AUD-M02-gate2.md`) | `Gate 2 Signed Off (Stage 8 Owner Live Review Pending)` | Owner-authorised `main`/Vercel publication & live visual acceptance on `uno.provelopment.com` | Converges with Stage 8 Owner Sealing (zero open engineering WOs) |
-| `M-04` Final Sealing & Release Readiness | **Gate 4** | `In Progress` | Stage 3 `REV` approval of `WO-STD-006` -> Execution -> Gate 4 Sealing Audit (`AUD-M04-sealing.md`) -> Stage 8 Owner Sealing | Reviewer (`REV — Tier 2`) reviews `WO-STD-006` |
+| `M-04` Final Sealing & Release Readiness | **Gate 4** | `In Progress` | Execute `WO-STD-006` -> Stage 5 `REV` -> Gate 4 Sealing Audit (`AUD-M04-sealing.md`) -> Stage 8 Owner Sealing | Executor (`EX — Tier 3`) executes `WO-STD-006` (`REV-M04-stage3.md` `C-1`, `C-2`) |
 
 ## 2. Active Work-Order Queue (`.docs/02-work-orders/active/`)
 
 | Work Order | Class | Milestone | Status | Branch | Depends On | Specification |
 | --- | --- | --- | --- | --- | --- | --- |
-| `WO-STD-006` | Standard | `M-04` | `Submitted for Review` | `wo/006-release-packaging-and-sealing-dossier` | None (`M-01`..`M-03` Gates 1–3 `PASS`) | [WO-STD-006](02-work-orders/active/WO-STD-006-release-packaging-and-sealing-dossier.md) |
+| `WO-STD-006` | Standard | `M-04` | `Approved with Conditions` | `wo/006-release-packaging-and-sealing-dossier` | None (`M-01`..`M-03` Gates 1–3 `PASS`) | [WO-STD-006](02-work-orders/active/WO-STD-006-release-packaging-and-sealing-dossier.md) |
 
 ## 3. Active Operational Precautions
 
