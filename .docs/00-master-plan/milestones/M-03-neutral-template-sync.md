@@ -46,9 +46,12 @@ Synchronise all Gate 2–approved generic platform, shell, CSS, governance, test
 
 ## Authorised Work-Order Manifest
 
+> Closed & archived into `.docs/02-work-orders/archive/`: `WO-LTW-005a` (`REV-005a-r0`).
+
 | Planned ID | Class | Target Branch | Core Deliverable |
 | --- | --- | --- | --- |
-| `WO-STD-005` | Standard | `wo/005-neutral-template-sync` (based on `106d54ef`) | Retire `.documents/`, synchronise `.docs/` governance scaffold and exact Gate 2–approved non-`deployment/` platform tree (`f8e1747d`, excluding `public/brand/ashcombe-*.svg`) onto `106d54ef`, include optional `"site.label": "Website"` in `deployment/i18n/en-001.json` while keeping the other 11 neutral `deployment/` files byte-identical to `106d54ef`, verify single-Site neutral runtime omits the header Site switcher cleanly, and pass all local verification suites. |
+| `WO-LTW-005b` | Lightweight (EP pre-authorised per §5.1) | `wo/005b-declaration-independent-unit-tests` (from `work/uno-assurance`) | Remove pre-existing 9-Site demo-topology assumptions from 5 unit test files (`efs-manifest-graph`, `efs-uno-published-page`, `uno-discovery-isolation`, `uno-media-address`, `uno-serving-qualified-authority`) via declaration-derived expectations / self-contained fixtures (`ADR-002` §3 & §14 ruling) so `pnpm test` passes `83/83` byte-identically on both the 9-Site demo and 1-Site neutral starter. |
+| `WO-STD-005` | Standard (`Escalated` -> resumes at `8139e8fa` once `WO-LTW-005b` closes) | `wo/005-neutral-template-sync` (based on `106d54ef`; independent lineage per `C-2`) | Sync the 5 updated unit test files (and `.docs/` updates) from post-`WO-LTW-005b` `work/uno-assurance` HEAD onto `wo/005-neutral-template-sync`, re-confirm `0`-byte parity diff and `15/15` local gates exit `0` (including `pnpm test` `83/83`), submit `EXEC-005-r1.md`, and close in place via `REV`. |
 
 ## Acceptance Criteria (Gate 3)
 
