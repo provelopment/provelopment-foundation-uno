@@ -1,7 +1,7 @@
 ---
 id: WO-STD-002
 class: Standard
-status: Escalated
+status: Closed
 milestone: M-02
 branch: wo/002-browser-geometry-and-shared-shell-verification
 rework_cycle: 0

@@ -1,7 +1,7 @@
 ---
 id: STATE-LEDGER
 status: Active
-updated_by: EP-Tier2
+updated_by: REV-Tier2
 updated_at: 2026-12-13
 baseline_commit: c44e29c8cc113a233d1e79d5fc6d42304dbb31ce
 gate1_signoff_commit: 4398d606952a5f35033d18a14cf371b4c1e32b3c
@@ -17,7 +17,7 @@ This ledger tracks **only active milestones, open audit gates, and in-flight wor
 
 | Milestone | Gate | Status | Blocking Dependency | Next Action / Owner |
 | --- | --- | --- | --- | --- |
-| `M-02` Presentation & Shared Nav Completion | **Gate 2** | `In Progress` | Stage 4–5 execution of `WO-LTW-002a` to unblock `WO-STD-002` closure | Executor (`EX — Tier 3`) executes `WO-LTW-002a` (`ADR-002` §5), then `REV` closes `WO-LTW-002a` & `WO-STD-002` (`ff165a7b`) before `WO-STD-003` |
+| `M-02` Presentation & Shared Nav Completion | **Gate 2** | `In Progress` | Stage 4–5 execution & closure of `WO-STD-003` and `WO-STD-004` | Executor (`EX — Tier 3`) begins Stage 4 with `WO-STD-003` (`WO-LTW-000`, `WO-STD-001`, `WO-LTW-002a`, `WO-STD-002` closed & archived) |
 | `M-03` Neutral Template Synchronisation | **Gate 3** | `Open` | Gate 2 Audit `PASS` & Owner live visual review | `EP` / `EX` execute `WO-STD-005` on `wo/005-neutral-template-sync` from `106d54ef` |
 | `M-04` Final Sealing & Release Readiness | **Gate 4** | `Open` | Gate 3 Audit `PASS` | `WO-STD-006` release dossier -> Gate 4 Sealing Audit (`AUD`) -> Stage 8 Owner Sealing |
 
@@ -25,10 +25,8 @@ This ledger tracks **only active milestones, open audit gates, and in-flight wor
 
 | Work Order | Class | Milestone | Status | Target Branch | Dependencies | File |
 | --- | --- | --- | --- | --- | --- | --- |
-| `WO-LTW-002a` | Lightweight | `M-02` | `Approved` | `wo/002a-reconcile-u01-http-directory-links` | None (EP pre-authorised per §5.1 / MCA `75e9f193`) | [WO-LTW-002a-reconcile-u01-http-directory-links.md](02-work-orders/active/WO-LTW-002a-reconcile-u01-http-directory-links.md) |
-| `WO-STD-002` | Standard | `M-02` | `Escalated` | `wo/002-browser-geometry-and-shared-shell-verification` | `WO-LTW-002a` (merge & close `ff165a7b` once `pnpm test:http` exits `0`) | [WO-STD-002-browser-geometry-and-shared-shell-verification.md](02-work-orders/active/WO-STD-002-browser-geometry-and-shared-shell-verification.md) |
-| `WO-STD-003` | Standard | `M-02` | `Approved with Conditions` | `wo/003-secondary-demo-page-families-and-composition` | `WO-STD-002` | [WO-STD-003-secondary-demo-page-families-and-composition.md](02-work-orders/active/WO-STD-003-secondary-demo-page-families-and-composition.md) |
-| `WO-STD-004` | Standard | `M-02` | `Approved with Conditions` | `wo/004-gate2-full-regression-and-candidate-readiness` | `WO-STD-002`, `WO-STD-003` | [WO-STD-004-gate2-full-regression-and-candidate-readiness.md](02-work-orders/active/WO-STD-004-gate2-full-regression-and-candidate-readiness.md) |
+| `WO-STD-003` | Standard | `M-02` | `Approved with Conditions` | `wo/003-secondary-demo-page-families-and-composition` | None | [WO-STD-003-secondary-demo-page-families-and-composition.md](02-work-orders/active/WO-STD-003-secondary-demo-page-families-and-composition.md) |
+| `WO-STD-004` | Standard | `M-02` | `Approved with Conditions` | `wo/004-gate2-full-regression-and-candidate-readiness` | `WO-STD-003` | [WO-STD-004-gate2-full-regression-and-candidate-readiness.md](02-work-orders/active/WO-STD-004-gate2-full-regression-and-candidate-readiness.md) |
 
 ## 3. Active Operational Precautions
 

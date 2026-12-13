@@ -1,12 +1,12 @@
 ---
 id: WO-LTW-002a
 class: Lightweight
-status: Approved
+status: Closed
 milestone: M-02
 branch: wo/002a-reconcile-u01-http-directory-links
 rework_cycle: 0
-base_commit: 75e9f193bd396ea4cba7db9eaa6fc6a44070d00b
-updated_by: EP-Tier2
+base_commit: 6c3537e5f9dc70e6fc19cc52e58446899ad82a5f
+updated_by: REV-Tier2
 ---
 
 # WO-LTW-002a: Reconcile `verify-u01-http.mjs` Introduction Directory Absolute-Link Assertion
