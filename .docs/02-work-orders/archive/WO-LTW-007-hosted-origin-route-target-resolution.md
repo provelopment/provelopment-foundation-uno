@@ -1,12 +1,12 @@
 ---
 id: WO-LTW-007
 class: Lightweight
-status: Approved
+status: Closed
 milestone: M-04
 branch: wo/007-hosted-origin-route-target-resolution
 rework_cycle: 0
-base_commit: 99be7554c7bff3c734f00ac07ccf0919d57dced7
-updated_by: EP-Tier2
+base_commit: 1c2e364e40f354a87dc21e7e49b97d9338b19e96
+updated_by: REV-Tier2
 ---
 
 # WO-LTW-007: Pass Resolved Authority Into `projectQualifiedRouteTarget` for Hosted Deployments
