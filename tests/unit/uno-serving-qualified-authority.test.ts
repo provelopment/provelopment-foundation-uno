@@ -10,11 +10,12 @@
  * WHY THE ENVIRONMENT IS SET HERE. The statement is a deployment fact read from the environment; this is the only honest way
  * to prove the hosted branch without a hosting platform.
  */
-import { readFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { planUnoServingDiscovery, planUnoServingPage } from "../../src/config/uno-serving";
+import { planUnoServingDiscovery, planUnoServingPage, resolveUnoServingRequest } from "../../src/config/uno-serving";
 import { selectUnoEntryBinding, validateUnoSiteAddressConfig } from "../../src/core/efs/uno-config";
 
 
@@ -89,6 +90,45 @@ describe("a hosted deployment statement on an address map", () => {
     expect(served.status).toBe("served");
     if (served.status !== "served") return;
     expect(served.page.delivery.canonicalUrl).toBe(`https://${NEUTRAL}/en-001`);
+  });
+
+  it("projects authored routeTarget links under the stated hosted origin instead of falling back to disk selection", async () => {
+    const repoRoot = process.cwd();
+    const scratch = join(repoRoot, ".temp", `wo007-hosted-route-target-${process.pid}`);
+    mkdirSync(scratch, { recursive: true });
+    try {
+      cpSync(join(repoRoot, "deployment"), join(scratch, "deployment"), { recursive: true });
+      const homePath = join(scratch, "deployment", "efs", "content", "home.en-001.json");
+      const homeDoc = JSON.parse(readFileSync(homePath, "utf8")) as { sections: unknown[] };
+      writeFileSync(
+        homePath,
+        `${JSON.stringify(
+          {
+            ...homeDoc,
+            sections: [
+              ...homeDoc.sections,
+              {
+                id: "s-hosted-target",
+                module: "content.actions",
+                props: { items: [{ label: "Read about us", routeTarget: "about" }] },
+              },
+            ],
+          },
+          null,
+          2,
+        )}\n`,
+      );
+
+      hosted();
+      process.chdir(scratch);
+      const decision = await resolveUnoServingRequest({ host: DEPLOYED, pathname: "/en-001" });
+      expect(decision.kind).toBe("page");
+      if (decision.kind !== "page") return;
+      expect(decision.routeHrefs?.get("s-hosted-target:0")).toBe(`https://${DEPLOYED}/en-001/about`);
+    } finally {
+      process.chdir(repoRoot);
+      rmSync(scratch, { recursive: true, force: true });
+    }
   });
 });
 
