@@ -626,6 +626,8 @@ async function projectQualifiedRouteTarget(
     repoRoot: authority.root,
     host: candidate.host,
     pathname: storedPathname,
+    manifest: authority.manifest,
+    selection: authority.selection,
   });
   if (!loaded.accepted || !sameQualifiedCandidate(loaded.candidate, candidate)) return null;
   const planned = planUnoPublishedPage({
