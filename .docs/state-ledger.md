@@ -22,13 +22,11 @@ This ledger tracks **only active milestones, open audit gates, and in-flight wor
 | Milestone | Gate | Status | Blocking Dependency | Next Action / Owner |
 | --- | --- | --- | --- | --- |
 | `M-02` Presentation & Shared Nav Completion | **Gate 2** (`PASSED` — `AUD-M02-gate2.md`) | `Gate 2 Signed Off (Stage 8 Owner Live Review Pending)` | Owner-authorised `main`/Vercel publication & live visual acceptance on `uno.provelopment.com` | Converges with Stage 8 Owner Sealing (zero open engineering WOs) |
-| `M-04` Final Sealing & Release Readiness | **Gate 4** | `In Progress` | Execute `WO-STD-006` -> Stage 5 `REV` -> Gate 4 Sealing Audit (`AUD-M04-sealing.md`) -> Stage 8 Owner Sealing | Executor (`EX — Tier 3`) executes `WO-STD-006` (`REV-M04-stage3.md` `C-1`, `C-2`) |
+| `M-04` Final Sealing & Release Readiness | **Gate 4** | `Submitted for Gate 4 Sealing Audit` | Independent Gate 4 Sealing Audit (`AUD-M04-sealing.md`) -> Stage 7 Final Burn-Down -> Stage 8 Human Owner Sealing | Auditor (`AUD — Tier 1`) audits release dossier & candidate lineages |
 
 ## 2. Active Work-Order Queue (`.docs/02-work-orders/active/`)
 
-| Work Order | Class | Milestone | Status | Branch | Depends On | Specification |
-| --- | --- | --- | --- | --- | --- | --- |
-| `WO-STD-006` | Standard | `M-04` | `Approved with Conditions` | `wo/006-release-packaging-and-sealing-dossier` | None (`M-01`..`M-03` Gates 1–3 `PASS`) | [WO-STD-006](02-work-orders/active/WO-STD-006-release-packaging-and-sealing-dossier.md) |
+_No open work orders in flight. All 10 project work orders (`WO-LTW-000`, `WO-STD-001`, `WO-LTW-002a`, `WO-STD-002`, `WO-STD-003`, `WO-STD-004`, `WO-LTW-005a`, `WO-LTW-005b`, `WO-STD-005`, `WO-STD-006`) are closed and archived in `.docs/02-work-orders/archive/`._
 
 ## 3. Active Operational Precautions
 

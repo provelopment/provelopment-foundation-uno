@@ -1,11 +1,11 @@
 ---
 id: WO-STD-006
 class: Standard
-status: Approved with Conditions
+status: Closed
 milestone: M-04
 branch: wo/006-release-packaging-and-sealing-dossier
 rework_cycle: 0
-base_commit: a50e6edb322068d47b66c2e69e1a6d3fea7db837
+base_commit: 42cde2185ee7ca95ad3ba8f4e54ac2b46b3059f6
 updated_by: REV-Tier2
 ---
 
