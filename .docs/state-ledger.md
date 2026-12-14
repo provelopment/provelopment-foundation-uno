@@ -1,35 +1,31 @@
 ---
 id: STATE-LEDGER
-status: Active
-updated_by: REV-Tier2
-updated_at: 2026-12-13
+status: Ready for Stage 8 Owner Live Visual Inspection
+updated_by: EP-Tier2
+updated_at: 2026-12-14
 baseline_commit: c44e29c8cc113a233d1e79d5fc6d42304dbb31ce
 gate1_signoff_commit: 4398d606952a5f35033d18a14cf371b4c1e32b3c
 gate2_signoff_commit: b9333cb266da59bda1877584d1c33bcd8072879a
 gate3_signoff_commit: cc48fdd2d10d47d22d7f079daf37171be21c0d21
+gate4_signoff_commit: d16c1571d35804c85134c20346ac57753993c826
 platform_code_commit: 984eeb4ae87cf0c676fce663db60eacf537f9d24
 neutral_candidate_commit: d54c204f77a938b75ab0a5fb6fc123c0bc71306d
-production_commit: e050c1a15f60b10476bd3b1f55c5f23e7da3a24d
-neutral_template_commit: 106d54ef8ed3315432265e8892ad12d235d43d25
+release_digest_sha256: cb658ca2c3fe41040ffe1855723ef3ad8172935417fa67ab3b7bebc65c64d453
 ---
 
 # Foundation Uno — Burn-Down State Ledger
 
-This ledger tracks **only active milestones, open audit gates, and in-flight work orders**. Completed milestones (`M-01` Gate 1 `AUD-M01-gate1.md`, `M-03` Gate 3 `AUD-M03-gate3.md` on `wo/005-neutral-template-sync` @ `d54c204f`) are burned down into Git history. Closed work orders (`WO-LTW-000`, `WO-STD-001`, `WO-LTW-002a`, `WO-STD-002`, `WO-STD-003`, `WO-STD-004`, `WO-LTW-005a`, `WO-LTW-005b`, `WO-STD-005`) live permanently in `.docs/02-work-orders/archive/` and are struck from the active queue.
+All active milestones (`M-01` through `M-04`), all four calibrated independent audit gates (`Gate 1` through `Gate 4`), and all ten work orders (`WO-LTW-000`, `WO-STD-001`, `WO-LTW-002a`, `WO-STD-002`, `WO-STD-003`, `WO-STD-004`, `WO-LTW-005a`, `WO-LTW-005b`, `WO-STD-005`, `WO-STD-006`) are **complete, passed, archived, and burned down**.
 
 ## 1. Active Milestone & Audit Gate Burn-Down Queue
 
-| Milestone | Gate | Status | Blocking Dependency | Next Action / Owner |
-| --- | --- | --- | --- | --- |
-| `M-02` Presentation & Shared Nav Completion | **Gate 2** (`PASSED` — `AUD-M02-gate2.md`) | `Gate 2 Signed Off (Stage 8 Owner Live Review Pending)` | Owner-authorised `main`/Vercel publication & live visual acceptance on `uno.provelopment.com` | Converges with Stage 8 Owner Sealing (zero open engineering WOs) |
-| `M-04` Final Sealing & Release Readiness | **Gate 4** | `Submitted for Gate 4 Sealing Audit` | Independent Gate 4 Sealing Audit (`AUD-M04-sealing.md`) -> Stage 7 Final Burn-Down -> Stage 8 Human Owner Sealing | Auditor (`AUD — Tier 1`) audits release dossier & candidate lineages |
+_No open engineering milestones or audit gates remain. Published to `main` (`https://uno.provelopment.com`) and `template/neutral` for **Stage 8: Human Owner Live Visual Approval & Inspection**._
 
 ## 2. Active Work-Order Queue (`.docs/02-work-orders/active/`)
 
-_No open work orders in flight. All 10 project work orders (`WO-LTW-000`, `WO-STD-001`, `WO-LTW-002a`, `WO-STD-002`, `WO-STD-003`, `WO-STD-004`, `WO-LTW-005a`, `WO-LTW-005b`, `WO-STD-005`, `WO-STD-006`) are closed and archived in `.docs/02-work-orders/archive/`._
+_No open work orders in flight. All 10 closed work orders are permanently archived in `.docs/02-work-orders/archive/`._
 
-## 3. Active Operational Precautions
+## 3. Published Lineage Summary
 
-- **Owner Stage 8 branch/live convergence (`AUD-M03-02`):** `wo/005-neutral-template-sync` (`d54c204f77a938b75ab0a5fb6fc123c0bc71306d`) is preserved intact for Stage 8 Owner fast-forward of `template/neutral` (`106d54ef`; pre-existing prunable external worktree lock respected with zero `git worktree` commands); `origin/main` (`e050c1a1`) and live `uno.provelopment.com` remain untouched until Stage 8 Owner-authorised publication.
-- **Pre-flight branch & Stage 5 staging discipline (`REV-003-P1`, `AUD-M02-03(b)`):** Executors confirm `git branch --show-current` is the `wo/<id>-<slug>` branch BEFORE editing any file; Reviewers confirm `git status --short` is empty after committing Stage 5 archival moves.
-- **Pre-sealing workspace hygiene (`AUD-M03-01`):** `WO-STD-006` clears empty untracked `docs/evidence/`, generated `/release/`, and pre-migration transient `.temp/` scratch/log files while preserving `.temp/uno-u03-browsers` solely for Gate 4 Auditor verification.
+- **`main` (`https://uno.provelopment.com`):** Fast-forwarded to `work/uno-assurance` (product/code head `984eeb4ae87cf0c676fce663db60eacf537f9d24`; deterministic `U06` release digest `cb658ca2c3fe41040ffe1855723ef3ad8172935417fa67ab3b7bebc65c64d453`; all transmitting integrations OFF).
+- **`template/neutral`:** Fast-forwarded on `origin` to `wo/005-neutral-template-sync` (`d54c204f77a938b75ab0a5fb6fc123c0bc71306d` — `0`-byte non-`deployment/` parity diff, `0` demo pollution).
