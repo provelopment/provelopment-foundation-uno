@@ -1,7 +1,7 @@
 ---
 id: ADR-005
 title: Provider-independent Uno runtime and Railway Websites target
-status: Proposed — pending isolated MCA adoption under procedure §8
+status: Accepted
 date: 2026-12-15
 owner: MCA-Tier1
 baseline_commit: f218174935c2525c8dbc8db15051404ff28110a4
@@ -24,6 +24,10 @@ Uno serves dynamic Next.js Pages, request-time EFS reads, POST preferences, medi
 7. At first cutover keep HTML, RSC, preferences, redirects, diagnostics, errors, private and stateful responses out of shared caches. Verify effective edge headers and repeated requests, not just origin settings. Cache only verified safe public assets; check mutable names, mediated media, `Vary`, cookies, host/path isolation, revalidation, stale assets and rollback. Verify streaming, graceful shutdown and mixed-build navigation. No forced HTML caching or provider-only routing needed for correctness.
 
 ## Consequences and research basis
+
+**MCA disposition (2026-12-15, procedure §8):** Accepted for M-06/M-07. For this programme, the mandatory `pnpm build` gate in procedure §6.1 means production compilation for the ordinary dynamic Node server, not static export. Add the milestone-required startup and restart proofs; no other local or CI gate is waived. Procedure §6.4 remains applicable to Vercel while it is retained, and all transmitting integrations remain OFF on every host.
+
+The Vercel-specific live check in procedure §9 records the historical Gate 4 path; it neither qualifies the Railway candidate nor requires a new Vercel publication. For M-06/M-07, require new independent readiness and migration audits on the exact approved candidate and deployment, including live HTTP/security/browser evidence, recovery proof, and MCA disposition before applicable Owner acceptance. Vercel is only a fallback candidate until its exact deployment, domain support, TLS, health and recovery are proved. If it cannot qualify, cutover remains blocked unless a separately Owner-approved alternative is verified and rehearsed. Railway revision rollback is not DNS restoration.
 
 Use the same source and release process for generic Node, optional Vercel compatibility and Railway. Keep provider recipes and settings outside business content. The public operator runbook must describe moving back to another Node host without source edits. [M-06](../../00-master-plan/milestones/M-06-portable-hosting.md) and [M-07](../../00-master-plan/milestones/M-07-railway-cutover.md) define proof and operational authority. This does not change the historical Gate 4, procedure, protected blueprint or authorise operations.
 

@@ -1,7 +1,7 @@
 ---
 id: ADR-004
 title: Four EFS selectors, navigation placement and authored demo content
-status: Proposed — pending isolated MCA adoption under procedure §8
+status: Accepted
 date: 2026-12-15
 owner: MCA-Tier1
 ---
@@ -38,5 +38,9 @@ Allow Site presentation `barPosition: top | bottom` (omitted = bottom). One pers
 Allow validated local navigation artwork references in authored presentation, including open/close. Reuse confined asset resolution; preserve the closed built-in token vocabulary and neutral fallback. Never allow arbitrary SVG markup, remote URLs or demo token branches. Use decorative images with accessible destination and toggle names.
 
 ## Consequences
+
+**MCA disposition (2026-12-15, procedure §8):** Accepted for M-05. This supersedes ADR-003's demo-only, three-control and grouped choice model for future work. It qualifies ADR-002 decisions 1–2 only where they prescribe bottom-only bar placement, a flat Site switcher, or omission for a missing optional `site.label`. In the new selector contract, missing optional labels use compatible fallbacks; visibility follows eligible destination count and authored Page/Site settings. ADR-002's remaining invariants, including neutral asset omission and `/` as a separate directory, remain in force. Historical approvals and evidence remain tied to their original revisions.
+
+This is architectural adoption, not approval of new route bindings, authored copy, donor artwork, benchmark equivalence or a work order. EP must verify live queue availability and pin qualified destinations, fallback cases and authored content against the restored benchmark or an Owner-authorised pinned equivalent before drafting `WO-STD-008`.
 
 Use existing direct test facilities and an isolated multilingual installation for combinations not published by the demos. The [milestone](../../00-master-plan/milestones/M-05-demo-header.md) defines acceptance. This decision does not approve implementation or alter historical Gate 4.

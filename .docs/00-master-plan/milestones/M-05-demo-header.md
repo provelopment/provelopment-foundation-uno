@@ -28,7 +28,7 @@ Before drafting 008, EP maps the current three-Facet graph to four real publishe
 
 ## Planning and review checkpoints
 
-- Apply ADR-004 after isolated MCA adoption. Preserve the existing three authorities. EP identifies exact declaration, validation, planning, shell, content, asset, dictionary, style, operator documentation and direct-test paths; no blanket source or deployment whitelist. Each order requires independent Stage 3 approval and Stage 5 diff-first review.
+- Apply the accepted ADR-004. Preserve the existing three authorities. EP identifies exact declaration, validation, planning, shell, content, asset, dictionary, style, operator documentation and direct-test paths; no blanket source or deployment whitelist. Each order requires independent Stage 3 approval and Stage 5 diff-first review.
 - Complete the comparison at 360, 932 and 1280 CSS px using `https://foundation.provelopment.com/ww/en`, `https://demo-1.provelopment.com/ww/en`, `https://uno.provelopment.com/demo-1/en-001` and `https://uno.provelopment.com/demo-1-london/en-gb` as starting points. Follow rendered destinations; record final URL, measured width, control names, selections, notice location and missing-option behaviour. Distinguish unsupported reference cases from network failures and from successful tests. Do not treat Web-1 Location as Page.
 
 ### Rendered benchmark — observations, not acceptance
