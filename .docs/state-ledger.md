@@ -1,7 +1,7 @@
 ---
 id: STATE-LEDGER
-status: Stage 2 — execution package ready for planning review; 008 pre-draft gates open; Owner sealing on hold
-updated_by: EP-Tier2
+status: Stage 2 — planning review passed; independent benchmark verification next; 008 pre-draft gates open; Owner sealing on hold
+updated_by: REV-Tier2
 updated_at: 2026-12-15
 baseline_commit: c44e29c8cc113a233d1e79d5fc6d42304dbb31ce
 gate1_signoff_commit: 4398d606952a5f35033d18a14cf371b4c1e32b3c
@@ -26,6 +26,8 @@ The [Master Plan](00-master-plan/master-plan.md) remains the sole programme auth
 Critical or Major findings block progression. REV alone authorises implementation and closes orders (diff first; second closure failure escalates). AUD and MCA work in pristine sessions. Planning is read-only externally: no activation, spend, provisioning, deployment, DNS mutation, transmission, worktree operation, push, retirement, tag or seal.
 
 ### Stage 2 execution package — review and dispatch sequence
+
+**Planning review disposition (2026-12-15): PASS.** The [independent planning review](04-reviews/reports/REV-M05-stage2.md) releases step 1 below to a separate verification session. No further planning review is required to start it. This disposition is not Stage 3 approval or an EX dispatch.
 
 **Review scope:** Review this sequence and its entry, stop and acceptance gates against the Master Plan now. This package is not a Standard Work Order or a Stage 3 approval request. No order is active, no ID is reserved, and no implementation or operational action is authorised. The planning HEAD used to prepare this package is `6011a428afa4b045f5124dccda04c880b3e96905`; it is not an implementation base.
 
