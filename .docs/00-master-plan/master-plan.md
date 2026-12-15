@@ -2,13 +2,17 @@
 id: MASTER-PLAN
 status: Active — Owner sealing on hold
 owner: MCA-Tier1
-baseline_commit: e09a523a43c54ecd9a46ebab9470a491de98d82c
+baseline_commit: f218174935c2525c8dbc8db15051404ff28110a4
 updated_at: 2026-12-15
 ---
 
-# Master Plan — Foundation Uno: Facet → Site → Page → Language, navigation and release
+# Master Plan — Foundation Uno: presentation, portable hosting and controlled Railway migration
 
 ## Governing Direction
+
+Make Uno runnable on a standard Node host without either platform's account, SDK or environment markers. Target **Railway Websites → Server** for the hosted demonstration, not a static export. Retain Vercel as a verified fallback until the Owner accepts the migration. Follow [ADR-005](../01-architecture/adrs/ADR-005-portable-hosting.md). No hosting vendor becomes an EFS authority or prerequisite for ordinary authoring, tests or distribution.
+
+EP may plan the entire programme now, including read-only hosting discovery alongside M-05. Execution is sequential against accepted inputs. This plan does not authorise spending, service creation, connecting repositories, activation, DNS/TLS changes, traffic transfer, provider retirement, release tagging or sealing. Each external operation requires a named operator and written Owner authority for that scope. The former Vercel publication path is not authority for a Railway deployment.
 
 Deliver **Facet → Site → Page → Language** as four independent, cascading selectors in the reusable Uno shell. Default each to visible when there are multiple eligible choices. Auto-select a sole option without a dropdown. A designer can hide any combination per Page without changing route authority. Never put locations in the Facet list or Sites in the Page list.
 
@@ -25,7 +29,9 @@ The baseline above pins the planning input, not a release. The [historical Gate 
 | Milestone | Title | Audit gate | Status | Specification |
 | --- | --- | --- | --- | --- |
 | M-05 | Demo header and candidate reconciliation | Independent corrective audit | Open; planning only, no EX authority | [M-05](milestones/M-05-demo-header.md) |
-| M-05 exit | Live acceptance and release | Stage 8 — human Owner | Hold until corrective audit and MCA disposition | [Remaining evidence](../state-ledger.md) |
+| M-06 | Portable Node runtime, refreshed candidate pair and Railway staging | Independent readiness audit | Discovery now; execution after M-05 acceptance | [M-06](milestones/M-06-portable-hosting.md) |
+| M-07 | Controlled production migration and recovery | Independent migration audit | Blocked on M-06, healthy rollback and Owner go/no-go | [M-07](milestones/M-07-railway-cutover.md) |
+| Release | Live acceptance, provider retirement decision and sealing | Stage 8 — human Owner | Hold through M-07 and MCA disposition | [Remaining evidence](../state-ledger.md) |
 
 ## Progression Sequence
 
@@ -34,4 +40,7 @@ The baseline above pins the planning input, not a release. The [historical Gate 
 3. **Reconcile the actual neutral candidate — WO-STD-009.** Only after both presentation orders close, EP verifies live refs, obtains named Owner asset disposition and scopes the actual residual diff against the final accepted platform SHA. Repeat Stages 2–5. Preserve neutral declarations and branding; propagate generic runtime and test changes only where missing. REV alone resolves the active 005 discrepancy after proving provenance. Stop on unexpected divergence rather than overwrite a lineage.
 4. **Prove the pair before 009 closure.** EX records raw verification on both pinned trees, zero unexplained parity differences, exact neutral public inventory and two matching packages from one pinned input. Record branch, code, governance, deployment, tag and release identities separately, including verified absence. Any changed input invalidates the affected evidence. REV requires reproducible results before closure.
 5. **Commission corrective assurance — Stages 6–7.** After all three closures, commission an independent AUD session from Git history, immutable orders and committed reports. Require a new M-05 report covering browser evidence, parity, release reproducibility, licensing, provenance and regression results. Critical or Major findings block progression. MCA assigns bounded corrections, requires re-audit of affected evidence and records disposition before sign-off. EP/REV reconcile the ledger; MCA removes only completed scope from this plan.
-6. **Return to the Owner — Stage 8.** Present the accepted SHA pair, package digest, audit and verified live deployment identity. If live code differs, arrange only separately authorised publication of verified substantive work and recheck identity before visual acceptance. Obtain human visual acceptance, then explicit public tag and final seal authority. Neither audit passage nor a branch name releases the hold.
+6. **M-05 checkpoint.** Obtain Owner visual acceptance of the identified candidate on an authorised render. Do not seal or require a new Vercel production release to proceed. Carry the accepted pair, comparison record and digest into M-06 as baselines only.
+7. **M-06 — 010 → 011 → 012.** Resolve hosting assumptions and prove provider-free operation; refresh both trees and package evidence; then, only after written staging and budget approval, prove a pinned dynamic Railway Website under a separate origin. Rehearse recovery. Independent AUD reviews the readiness dossier, MCA disposes findings, Owner accepts readiness separately from production authority.
+8. **M-07 — 013 → 014.** Freeze the approved candidate. Verify the working fallback and cutover plan, secure written DNS, traffic and rollback authority, and move only the approved Uno host. Observe, recover on breach, or prove stable service. Require independent migration audit and MCA sign-off. If code, dependencies, packaging or deployment inputs change, reopen affected evidence under a new order, not a closed archive.
+9. **Stage 8 — Owner only.** Present the actual production deployment identity, final pair, digest, audit dispositions and live visual comparison. Obtain acceptance and a separate decision on retaining or retiring Vercel after the recovery window. Public tagging and final sealing each require explicit authority. No automatic teardown, publication or seal.
