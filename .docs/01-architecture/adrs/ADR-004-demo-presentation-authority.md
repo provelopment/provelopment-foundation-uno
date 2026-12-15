@@ -1,40 +1,42 @@
 ---
 id: ADR-004
-title: Demo presentation authority and destination resolution
+title: Four EFS selectors, navigation placement and authored demo content
 status: Proposed — pending isolated MCA adoption under procedure §8
 date: 2026-12-15
 owner: MCA-Tier1
 ---
 
-# ADR-004 — Demo presentation authority and destination resolution
+# ADR-004 — Facet → Site → Page → Language
 
 ## Context
 
-[ADR-003](ADR-003-demo-header-context.md) requires three independent choices. The existing Website switch proves public destinations but matches route paths. Equal paths do not prove that two Pages represent the same subject. An installation entry default is not a Facet default. Current business Sites each declare one locale, so switching between them cannot prove translation support.
+Owner correction, 2026-12-15: replace [ADR-003](ADR-003-demo-header-context.md)'s merged Site choices and demo-only controls. Qualify [ADR-002](ADR-002-presentation-and-neutral-sync-invariants.md) decisions 1–2 for bar placement and selectors. Site is an independent EFS level. The four selectors and bar placement are generic. The mandatory notice and legacy artwork belong to authored demo content only. Prior audit inputs and unrelated constraints stand.
 
 ## Decision for M-05
 
 ### Ownership and validation
 
 - Keep `deployment/efs/manifest.json` authoritative for qualified identity, publication, representations and Site locale policy. Keep `deployment/uno.config.json` authoritative for address bindings. Neither gains presentation policy. Only the existing qualified serving pipeline may supply canonical destinations.
-- Extend the closed presentation schema in `deployment/site.config.json` with optional `sites[].demo` (boolean; absent or false means ordinary) and an optional installation-level `demoContext`. Opt in the six Landscapes Sites and Cleaning worldwide in authored data only. Leave both Foundation Sites, the introduction and the separate neutral starter ordinary. Never infer opt-in from names, paths, inventory, copy or assets.
-- `demoContext.facets` is an ordered list of unique Facet references with localized display labels and optional `defaultSiteId` belonging to that Facet. Cover every published Facet reachable from the demo, including ordinary destinations. Use authored Site titles or brand names for Site groups, never identifiers. The demo inventory uses explicit named choices for multi-Site Facets without an authored default.
-- `demoContext.counterpartGroups` is an optional list of groups of qualified `{facetId, siteId, pageId}` references within the one Entity. A Page belongs to at most one group; each group has at most one Page per Site. Only group membership establishes cross-Site equivalence. No mapping means no counterpart. Never manufacture groups from equal IDs, slugs, paths or titles.
-- Validate types, closed keys, references, uniqueness, locale coverage and existing resource budgets before accepting demo configuration. Reject malformed or ambiguous declarations with an actionable diagnostic. A valid reference does not guarantee current publication: omit any destination that fails public proof. Do not broaden publication, alter preference semantics or impose demo requirements on installations without opt-in.
+- In `deployment/site.config.json`, define optional generic `context.facets` (ordered unique Facet references, localized labels and optional `defaultSiteId` within each), localized Site choice labels and per-Site `selectorVisibility` defaults with Page-ID overrides. Each of `facet`, `site`, `page`, `language` is independently boolean. Precedence: Page → Site → visible. Hidden is presentation only: never unpublish, reset selection or suppress descendants. Existing declarations remain valid; derive order from declarations, names from authored labels, Site titles/brands and Page titles. Use a localized generic numbered Facet caption if no Facet label exists; require explicit names for the demonstration. No hardcoded inventory.
+- Optional `context.counterpartGroups` associate qualified `{facetId, siteId, pageId}` identities under the one Entity. One group per participating Page, at most one Page per Site per group. No group means no cross-Site counterpart. Reject duplicates, foreign or missing references, invalid defaults and malformed options within existing budgets. Matching titles, routes, slugs and bare IDs prove nothing.
 
 ### Visitor choices
 
-1. **Facet:** show each eligible Facet once, mark the current one and keep every eligible Site reachable. Retain the active Site within its Facet unless explicitly changed. For another Facet use its only eligible Site, or its authored eligible default; otherwise expose named Site choices before navigating. Never choose by array order or installation entry preference.
-2. **Destination:** after Site selection, try the mapped Page in the exact current locale, then that Site's Home in that locale, then its Home in its declared default locale. Deduplicate attempts. Require a unique qualified route, accepted public delivery and public document visibility at every step. Use the returned canonical URL only. If all fail, offer no link. Do not apply this demo policy to the ordinary Website switch or introduction directory.
-3. **Page:** group public Pages of the active Facet by authored Site name, including Homes. Within the selected Site, list only Pages proven in the current locale. Choosing a visibly named sibling Site group destination is an explicit Site change: use that Page in the current locale if proven, otherwise offer it only in the sibling's declared default locale with the locale identified. Never silently change Site for a missing Page. Mark the current qualified Page.
-4. **Language:** use only the current Page's published same-Site discovery alternates and current representation. Retain the existing no-script POST preference flow. With one representation, keep a named, keyboard-openable disclosure showing the current language only; no fake choice or redundant submission. Ordinary Sites keep their existing omission rules.
+At every level count distinct eligible options **after** publication filtering, before presentation hiding. Zero: omit the control and never invent a target. One: select implicitly, no dropdown, focus stop or redundant submission. Multiple: show a compact, independently named dropdown by default, with the current value selected. Preserve visual, DOM and keyboard order when wrapping. Keep layout/theme choices separate. Use native server-rendered choices and explicit no-script activation; no shell hydration, storage dependency or preference writes by GET. A committed selection must not require traversing a flat intermediate directory.
 
-### Disclosure and localization
+1. **Facet:** offer each published Facet once. A change recomputes Site first; retain the current Site only in its own Facet. Use the sole eligible Site or a validated Facet default. With multiple Sites and no valid default, require explicit choice in the separate Site selector before navigation, never a nested location list or first-item guess. Use a server-rendered pending choice step, not a guessed URL. A hidden Site control may not force a guess: require a deterministic landing for that transition or reject the conflicting configuration. Never use the installation entry default as a Facet default.
+2. **Site:** offer only the selected Facet's eligible Sites using concise authored names such as Global and London. On change try an explicit counterpart in the exact current locale, then target Home in that locale, then target Home in its declared default locale. Prove a unique accepted public canonical destination for each attempt; omit unresolved targets. Recompute Page and Language from the resulting Site.
+3. **Page:** offer the selected Site's eligible public Pages, including Home and secondary Pages outside primary navigation. Never include another Site. Preserve locale where published, otherwise identify and use a proven declared default representation of the selected Page. Never substitute a different Page for an explicit Page choice.
+4. **Language:** use only the selected Page's actual public representations and same-Site discovery alternates, with existing POST preference semantics. Preserve qualified Page identity. Never treat a regional Site change as translation. After every transition mark actual served values, not stale preferences.
 
-Use the existing locale dictionaries for control names and warning. Require exact-locale copy for every served demo locale, including regional English variants. The English sentence is “This is a demo site, not a real business.” Require translated equivalents for other locales. Missing required demo copy fails demo validation, never silently omits the warning or falls back to another language. Keep these keys optional for non-demo installations.
+### Content and navigation
 
-Render the warning once in normal flow after the controls and before business content, outside any collapsible panel. Preserve the two header regions and the persistent primary navigation outside the header. Use native server-rendered controls; no hydration, additional navigation landmark duplicating the primary one, or business-specific rendering.
+Localize selector names through the existing interface dictionary mechanism with backward-compatible defaults. Author the notice **only in demo deployment content** using a reusable introductory block inherited by each demo Site's Pages. Prefer existing composition; if necessary add only a generic optional localized leading-content slot in Site presentation. No demo flag, demo-specific component, mandatory core dictionary key, hardcoded business copy or template-wide warning validation. The demo release evidence, not ordinary authoring, must prove complete localized coverage. Selector hiding cannot hide the block.
+
+Allow Site presentation `barPosition: top | bottom` (omitted = bottom). One persistent primary landmark outside the header controls: top directly below the header, or bottom with reserved clearance. Sidebar ignores placement; returning to bar restores authored position. Reserve space and scroll offsets so no focus target, notice, heading, CTA or footer is covered. Preserve skip link, identity, theme, layout and rail behaviour.
+
+Allow validated local navigation artwork references in authored presentation, including open/close. Reuse confined asset resolution; preserve the closed built-in token vocabulary and neutral fallback. Never allow arbitrary SVG markup, remote URLs or demo token branches. Use decorative images with accessible destination and toggle names.
 
 ## Consequences
 
-Use existing direct test facilities with an isolated multilingual installation to prove successful language changes, missing translations, mapped Pages with different routes, equal routes without mappings, explicit Site choice and validated defaults. Do not add production translations or permanent demo inventory assertions merely for proof. The [milestone](../../00-master-plan/milestones/M-05-demo-header.md) defines acceptance. This decision does not approve implementation or alter historical Gate 4.
+Use existing direct test facilities and an isolated multilingual installation for combinations not published by the demos. The [milestone](../../00-master-plan/milestones/M-05-demo-header.md) defines acceptance. This decision does not approve implementation or alter historical Gate 4.

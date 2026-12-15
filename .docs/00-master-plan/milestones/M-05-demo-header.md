@@ -1,51 +1,62 @@
 ---
 id: M-05
-title: Demo header and candidate reconciliation
+title: Four EFS selectors, demo parity and candidate reconciliation
 gate: Independent post-Gate-4 corrective audit
 status: Open
 owner: MCA-Tier1
 ---
 
-# Milestone M-05 — Demo header and candidate reconciliation
+# Milestone M-05 — Four EFS selectors, demo parity and candidate reconciliation
 
 ## Objective
 
-A visitor can choose a facet, page and language without confusing Sites with facets, and can see that the business is fictional before reading its content. Both release records must identify what was actually verified.
+Visitors choose **Facet → Site → Page → Language**. Deliver the legacy demo's quality or better, a top notice on every demo Page, matching sidebar artwork and optional top/bottom menu bar. Prove both candidate identities and keep demo content out of the neutral template.
 
 ## Scope Boundary
 
-Shared demo shell, declaration-derived route planning, localization, explicit demo designation, behavioural tests and neutral propagation only. Preserve identity, tagline, primary navigation, preferences, directory and Site reachability. No infrastructure, unrelated redesign, archive edits or historical audit rewrites. See [ADR-003](../../01-architecture/adrs/ADR-003-demo-header-context.md).
+Shared selector and navigation presentation, qualified planning, demo graph/content and owned assets, localization, operator instructions, direct behavioural tests and neutral propagation only. Preserve identity, tagline, primary navigation, preferences, directory and Site reachability. No infrastructure, unrelated redesign, archive edits or historical audit rewrites. [ADR-004](../../01-architecture/adrs/ADR-004-demo-presentation-authority.md) replaces the three-control approach.
 
 ## Work-Order Manifest
 
 | Proposed order (EP confirms IDs on both lineages) | Class | Status | Branch |
 | --- | --- | --- | --- |
-| WO-STD-008: demo header and warning | Standard | To specify; REV approval required | `wo/008-demo-header` |
-| WO-STD-009: neutral sync and candidate proof | Standard | Depends on accepted 008 and verified refs | `wo/009-neutral-reconciliation` |
+| WO-STD-008: EFS selectors, demo graph and authored notice | Standard | To specify; REV approval required | `wo/008-demo-header` |
+| WO-STD-008a: bar placement, legacy sidebar artwork and integrated comparison | Standard | After accepted 008 | `wo/008a-navigation-parity` |
+| WO-STD-009: neutral sync and candidate proof | Standard | After accepted 008a and verified refs | `wo/009-neutral-reconciliation` |
 
-Before drafting 008, EP compares Foundation's rendered switcher, Web-1 and Uno at named routes and widths, including a multi-Site facet and unavailable translations/pages. Record observations separately from expected behaviour; Demo 1 `/ww/en` at 932 px establishes notice placement only. Identify the demo opt-in source, published route authority, matching identity, available locales and exact file whitelist. Escalate missing authority rather than guessing. Use the 14-section template; neither order is approved for execution here.
+Before drafting 008, EP maps the current three-Facet graph to four real published Facets under the same Entity. Plan **Uno Project** as a new project information Facet with its own Site, Home, localized content and noncolliding binding; preserve `/` as introduction/directory, not a synthetic Facet. Map **Uno demo** to the Foundation examples, **Demo Business 1** to Landscapes and **Demo Business 2** to Cleaning. Preserve existing qualified URLs. Confirm the new binding and authored content before execution; never invent a live host. Author a Global default where appropriate, not a runtime `ww` assumption.
 
 ## Planning and review checkpoints
 
-- Apply [ADR-004](../../01-architecture/adrs/ADR-004-demo-presentation-authority.md) after isolated MCA adoption. Preserve the existing three authorities. EP identifies exact declaration, validation, planning, shell, dictionary, style, operator documentation and direct-test paths; no blanket source or deployment whitelist. Both orders require independent Stage 3 approval and Stage 5 diff-first review.
+- Apply ADR-004 after isolated MCA adoption. Preserve the existing three authorities. EP identifies exact declaration, validation, planning, shell, content, asset, dictionary, style, operator documentation and direct-test paths; no blanket source or deployment whitelist. Each order requires independent Stage 3 approval and Stage 5 diff-first review.
 - Complete the comparison at 360, 932 and 1280 CSS px using `https://foundation.provelopment.com/ww/en`, `https://demo-1.provelopment.com/ww/en`, `https://uno.provelopment.com/demo-1/en-001` and `https://uno.provelopment.com/demo-1-london/en-gb` as starting points. Follow rendered destinations; record final URL, measured width, control names, selections, notice location and missing-option behaviour. Distinguish unsupported reference cases from network failures and from successful tests. Do not treat Web-1 Location as Page.
+
+### Rendered benchmark — observations, not acceptance
+
+On 2026-12-15 a retained Demo 1 `/ww/en` browser document was examined at 360, 932 and 1280 × 850 CSS px. Explore our sites (4) and Layout (2) were distinct from Location (14) and Language (9). Location and Language shared a row at 932/1280 and stacked at 360. The 932 px view used compact white bordered selects (14 px type, 6 px corners), then a full-width pale notice with a semibold heading and explanatory copy (y≈143–252), then the 30 px H1 (y≈316). These are comparison points, not fixed coordinates. Uno's earlier London observation showed nine Websites in one list. Fresh requests to both deployments returned HTTP 402, Deployment Paused. Do not claim fresh interaction proof. Resume using functioning deployments or authorised equivalent renders; record actual selection timing, destination, back navigation and absent-choice behaviour. Compare functionality and documented inventory gaps; never fabricate missing locations or translations.
 
 ## Acceptance Criteria (independent M-05 corrective audit)
 
 ### 008 — Demonstration behaviour
 
-- Capture before/after screenshots for all six width × composition combinations on initial load and after switching. Include the closed controls and notice, expanded options, keyboard focus, and the resulting Page. Check both rail states where available, long labels, zoom, theme and responsive reflow. Record actual bounds for identity and heading on mode change; no overlap, clipping or unexplained displacement.
-- Verify a singleton Language disclosure on the current demo and a real same-Page switch in an isolated multilingual fixture using existing facilities. Prove exact localized warning copy, refusal of incomplete demo copy, and unchanged ordinary installations without the new keys. Do not mutate committed demo content to simulate unavailable translations.
+- At 360, 932 and 1280 px in bar and sidebar, capture before/after screenshots on initial load and after switching. Prove all four simultaneous dropdowns with a multilingual multi-Site fixture. At each level test zero, one and many eligible values, public filtering, default visibility, individual and combined Page hiding, and restoring defaults on another Page. A singleton is selected without any dropdown. No duplicate Website control.
+- Demonstrate the authored Facet order and the path Demo Business 1 → London → Services → English where published. Verify only that Facet's locations, only that Site's Pages and only that Page's languages. Switch to Demo Business 2 and prove no stale London or Portfolio. A single English option is implicit; demonstrate a real same-Page language switch separately.
 - Prove mapped Pages with different routes, unmapped equal slugs, current-locale Home before default Home, no eligible Home or counterpart, explicit sibling Site transitions, authored defaults and rejection of ambiguous mappings. Use Landscapes Portfolio → Cleaning as a missing-Page observation if still present in the live declarations, not a permanent inventory assertion.
 
-- On desktop (1280 px), reference width (932 px) and narrow mobile (360 px), in bar and sidebar modes, demonstrate Facet → Page → Language in visual and keyboard order with no clipping. Open each by keyboard with scripting off; labels and selected values agree with the rendered destination. Retain access to theme/composition and stable identity, H1 and skip navigation.
+- Demonstrate Facet → Site → Page → Language in visual and keyboard order. Open and activate each available selector with scripting off; labels and selected values must agree with the rendered destination. Retain access to theme/composition and stable identity, H1 and skip navigation.
 - Record origin URL, selection, expected/actual destination and resulting facet/Site, Page and language. Cover same-page/same-locale preservation, missing page, missing locale, ambiguous multi-Site selection, same-Site page change and language change. No dead, unpublished or cross-Entity targets.
-- With menus closed, show “This is a demo site, not a real business.” in English and its selected-language equivalent in every supported demo locale, below the controls and before business content. Capture desktop/mobile screenshots on initial load and after switching; verify no notice on ordinary pages or the neutral starter.
+- Inventory every served demo Page and locale, including secondary, legal, contact and directly accessible unlisted Pages. Prove exactly one visible localized authored notice in normal flow below the header controls before the H1, hero or business content, including when selectors are hidden. Use the legacy heading and explanatory style; business demos must say “This is a demo site, not a real business.” or its localized equivalent. Use accurate non-business demo wording for Uno demo. Cover direct entry, reload and navigation. No demo notice on Uno Project, ordinary installations or neutral. No mandatory template block, demo flag, business copy in source or core warning keys.
 - EX supplies exact base/head SHAs, raw diffs, test exits and browser evidence. REV checks paths first, applies the two-cycle limit and pins accepted code separately from the archival commit.
+
+### 008a — Navigation and integrated legacy comparison
+
+- Prove designer-selected top and bottom placement and omitted-setting bottom default. Check all nine combinations of 360/932/1280 px × top bar/bottom bar/sidebar. Exercise compact, expanded and mobile overlay rail, long labels, theme, zoom, focus, anchors, skip links, layout switches and footer reachability. No duplicate primary navigation, clipping, overlap, horizontal overflow or unexplained identity/heading movement.
+- Match the legacy files observed under `/assets/`: Home `icon-home.svg`, Services `icon-services.svg`, Our Work `icon-portfolio.svg`, About `icon-about.svg`, FAQs `icon-faq.svg`, Contact `icon-contact.svg`; include `/spokes/demo-1/assets/sidebar-open.svg` and `sidebar-close.svg`. Verify both businesses' source variants and states against the approved donor. Pin provenance, rights and hashes; use exact verified local artwork, not generic document glyphs, lookalikes or hotlinks. Stop if unavailable. Keep these assets in demo deployment content only.
+- Supply matched legacy/baseline/candidate screenshots and a task-by-task comparison for desktop and mobile, closed/open choices and navigation. Compare control density, grouping, responsive wrapping, typography, notice prominence, spacing, rail silhouettes, CTA visibility, focus order, number of actions and navigation results. Record and correct regressions before closure. Inventory differences require explicit disposition, not silent parity claims. Owner judges equal-or-better quality on the actual candidate.
 
 ### 009 — Neutral reconciliation and candidate proof
 
-- Before drafting, compare live platform and neutral trees with the accepted 008 SHA. Record per-path disposition, not an assumed replay of historical fixes. Preserve neutral configuration and content. Require exactly `public/uno-logo.svg` and `public/brand/uno-logo.svg` on neutral under the existing omission rule. Any contrary asset decision requires explicit architectural reconciliation before execution.
+- Before drafting, compare live platform and neutral trees with the accepted integrated 008a SHA. Record per-path disposition, not an assumed replay of historical fixes. Preserve neutral configuration and content. Verify generic selector and bar behaviour with no demo artwork, bindings or notices on neutral. Require exactly `public/uno-logo.svg` and `public/brand/uno-logo.svg` on neutral under the existing omission rule. Any contrary asset decision requires explicit architectural reconciliation before execution.
 - At each order run the applicable local gates. For final proof on both pinned candidates record Windows and Linux results for `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm test:bootstrap`, `pnpm test:architecture`, `pnpm test:boundaries`, `pnpm test:docs` and `pnpm test:http`, plus applicable contact, privacy and distribution checks. Require exit 0, no warnings or weakened assertions. Include raw outputs, base/head, path and statistical diffs, and clean-tree evidence. Recheck ordinary neutral behaviour directly.
 - For 009, capture live branch/tag/release identities and distinguish deployed SHA, code SHA and governance head. Compare historical `fb5a5df7..d54c204f` separately from `a88a506d..d54c204f`: outside deployment and governance the latter also changes `src/config/uno-serving.ts` and its qualified-authority test. Do not waive these as branding differences.
 - Record Owner disposition for the candidate on the two named demo SVGs (`ashcombe-cleaning.svg`, `ashcombe-landscapes.svg`); ADR-002 requires their omission from the historical neutral starter. No wildcard waiver. Preserve neutral declarations and verify exact neutral public inventory plus zero residual diff under the approved exclusions. No worktree operations without separate written authority.
