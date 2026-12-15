@@ -27,7 +27,7 @@ Critical or Major findings block progression. REV alone authorises implementatio
 
 ### Stage 2 execution package — review and dispatch sequence
 
-**Planning review disposition (2026-12-15): PASS.** The [independent planning review](04-reviews/reports/REV-M05-stage2.md) releases step 1 below to a separate verification session. No further planning review is required to start it. This disposition is not Stage 3 approval or an EX dispatch.
+**Planning review disposition (2026-12-15): PASS.** The [independent planning review](04-reviews/reports/REV-M05-stage2.md) releases step 1 below to a separate verification session. No further planning review is required to start it. The report includes the handoff addressed to the Execution Agent for 008. It takes effect only upon separate Stage 3 approval of the committed order; benchmark collection is an upstream dependency, not the EX assignment.
 
 **Review scope:** Review this sequence and its entry, stop and acceptance gates against the Master Plan now. This package is not a Standard Work Order or a Stage 3 approval request. No order is active, no ID is reserved, and no implementation or operational action is authorised. The planning HEAD used to prepare this package is `6011a428afa4b045f5124dccda04c880b3e96905`; it is not an implementation base.
 
