@@ -6,7 +6,7 @@
 **Product baseline:** `2d926f6acc1b41458f6a964f4bd8dcc7dd8c6aa1`
 **Head reviewed at Stage 5 (r0):** `786f7a83252373ef1fd552d98ff3f56c49af4600`
 **Review record:** `.docs/04-reviews/reports/REV-008-r0.md` (decision commit `66172b1`)
-**Head at resubmission:** the commit that contains this revision; its parent is the remediation commit `d85e57f`
+**Head at resubmission:** `git log -1 --format=%H` on this branch. The commits after the reviewed head are the code change `d85e57f` and the report revisions that follow it
 **Rework cycle:** 1
 
 ## 1. Provenance
@@ -654,7 +654,7 @@ Branch: wo/008-demo-header
 Governance base: 0b624315f492a6cda14b52f424cead4b0bd2c0e7
 Reviewed at r0: 786f7a83252373ef1fd552d98ff3f56c49af4600
 Remediation code commit: d85e57f (src/app/uno-context/[[...target]]/route.ts only)
-Head at resubmission: the commit containing this report
+Head at resubmission: git log -1 --format=%H on wo/008-demo-header
 Report: .docs/03-execution/reports/EXEC-008-r0.md (§8 is the remediation record)
 
 Owner authority, recorded verbatim in EXEC §8.0, granted 2026-12-16:
