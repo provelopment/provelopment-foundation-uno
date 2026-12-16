@@ -20,11 +20,30 @@ Shared selector and navigation presentation, qualified planning, demo graph/cont
 
 | Proposed order (EP confirms IDs on both lineages) | Class | Status | Branch |
 | --- | --- | --- | --- |
-| WO-STD-008: EFS selectors, demo graph and authored notice | Standard | To specify; REV approval required | `wo/008-demo-header` |
-| WO-STD-008a: bar placement, legacy sidebar artwork and integrated comparison | Standard | After accepted 008 | `wo/008a-navigation-parity` |
+| WO-STD-008: EFS selectors, demo graph and authored notice | Standard | Escalated; execution halted pending separate verification and REV closure | `wo/008-demo-header` |
+| 008b (proposed): verify unchanged 008 | EP to confirm | Planning only; close before 008 | Separate `wo/008b-demo-header-verification` proposed |
+| WO-STD-008a: bar placement, legacy sidebar artwork and integrated comparison | Standard | Blocked until REV closes 008 | `wo/008a-navigation-parity` |
 | WO-STD-009: neutral sync and candidate proof | Standard | After accepted 008a and verified refs | `wo/009-neutral-reconciliation` |
 
 Before drafting 008, EP maps the current three-Facet graph to four real published Facets under the same Entity. Plan **Uno Project** as a new project information Facet with its own Site, Home, localized content and noncolliding binding; preserve `/` as introduction/directory, not a synthetic Facet. Map **Uno demo** to the Foundation examples, **Demo Business 1** to Landscapes and **Demo Business 2** to Cleaning. Preserve existing qualified URLs. Confirm the new binding and authored content before execution; never invent a live host. Author a Global default where appropriate, not a runtime `ww` assumption.
+
+## MCA Stage 5 disposition — 2026-12-16
+
+**Decompose; do not reopen execution.** [REV-008-r0](../../04-reviews/reports/REV-008-r0.md) consumed the initial review. [REV-008-r1](../../04-reviews/reports/REV-008-r1.md) escalated the sole remediation (`rework_cycle: 1`) at `4b92184fdae1aed19b59bd4498643573d580f800`. Under the [procedure](../../operating-procedure.md) §§7–8, [008](../../02-work-orders/active/WO-STD-008-demo-header.md) remains Escalated. The record shows a chronology error and two evidence gaps, not a demonstrated implementation defect. No second EX attempt, cycle reset, promotion, waiver or approval to merge.
+
+**Authority correction.** Contrary to the timing implied by [EXEC-008-r0](../../03-execution/reports/EXEC-008-r0.md) §8.0, the Owner ratified the result **after** the `d85e57f` resolver change and initial probes. This was not advance permission. Retain the accepted locale-addressed evidence, London `offerings` titled **Services**, and `[[...target]]` using `planUnoServingPage`. Preserve the literal results and original records. REV accepted §8.14: five stripped renders and unchanged existing neutral tests; the new inventory-dependent suite did not load (83/84 files passed with environment cleared). Not a green stripped full suite; no fixture fix ordered.
+
+### Separate verification order — EP to specify, not dispatch
+
+EP rechecks both live queues, archives and history before assigning an ID. `WO-LTW-008b` is a proposal only if EP establishes low risk under §5.1; otherwise use Standard. Retain the Master Plan's 14 sections and independent Stage 3 approval either way. Pin a separate branch from reviewed governance including this ruling and the approved order. Prove no non-governance delta from `d5537ab4fce5473d15af52e32a5c3a9b3d8b31fc` before testing and at closure. Assign a fresh EX session independent of 008. Allow only its own exact new EXEC report path as a committed EX change. Use isolated loopback verification with transmissions off, scratch confined to `.temp/` and cleared. No product, configuration, test, original order, prior evidence or ledger edits by EX.
+
+1. **§8.11 / §7.3.** Preserve §8.6 traversal and Page Enter and Space evidence (Cleaning Home → About). On a page with both dropdowns, independently change Facet and Site, each with Enter and Space on its own submit button (four observations). Record keyboard steps, focus, chosen option, expected qualified target and actual navigation through final selection. Confirm visual/DOM/tab order and no trap. Static or absent fields, including Language, need no activation. Focus, markup and direct POSTs alone are insufficient.
+2. **§9.5 / §10.** Reconcile §8.5 by address, width (360/932/1280 CSS px) and scripting (on/off). Eight literal starts × six = 48 (six `/` directory 200s without controls or notice; 42 direct or redirected 404s). Seven canonical counterparts plus the extra contact override = eight listed rows × six = 48. Thus 96 enumerated cells, not proof of 102 completed cases. Identify and substantiate any ninth canonical address and its six cells or explicitly correct 54/102 and all dependent claims. Never double-count `/` or treat refusals as demo passes.
+3. **Per-cell proof.** Use fresh contexts without shared storage. Tabulate run state, verdict, ordered controls and selections, exact notice and placement or absence, initial load, chosen interaction, first navigation request and status, redirect chain, final URL and observed Back URL and restored state. Distinguish entry from submission. §8.7 covers only Cleaning Home → About at 360 px scripting off; record the restored About selection on Home, not an assumed reset. Cite reusable evidence precisely and run missing applicable cases. Explain each N/A (e.g. no controls); separately list unrun cases and reasons. Untested required behaviour blocks closure.
+
+### Closure sequence
+
+Independent REV reads the corrective raw diff before EX prose, verifies scope, reproduces the evidence and checks local gates. Only after Stage 5 acceptance and closure of the correction may independent REV resume **review only** of 008. Inspect `0b624315f492a6cda14b52f424cead4b0bd2c0e7..d5537ab4fce5473d15af52e32a5c3a9b3d8b31fc` first, account separately for subsequent governance changes, and confirm unchanged product identity. In a new REV-008 report cross-link both orders and evidence, verify every original criterion and required gate on the applicable tree, and record the authority correction. Only on full acceptance may REV integrate under normal controls, verify the integrated tree, archive 008 and update the ledger. Changed inputs, a real defect, scope conflict or unresolved proof stop closure and return to MCA for separate disposition. No 008a dispatch before 008 closes; its own approvals still apply.
 
 ## Planning and review checkpoints
 
