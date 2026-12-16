@@ -1,7 +1,7 @@
 ---
 id: WO-STD-008
 class: Standard
-status: Rework Required
+status: Escalated
 milestone: M-05
 branch: wo/008-demo-header
 rework_cycle: 1
@@ -238,6 +238,8 @@ then §8 items 4-14 against the reported evidence.
 ```
 
 ## 14. Review and Approval
+
+- **Stage 5 resubmission, 2026-12-16:** Escalated at `d5537ab` after cycle 1; see [REV-008-r1](../../04-reviews/reports/REV-008-r1.md). Branch execution halted pending MCA disposition; no further EX cycle.
 
 - **Drafted:** EP-Tier2, 2026-12-15.
 - **Stage 3 review:** `.docs/04-reviews/reports/REV-M05-stage3.md` — approved for dispatch, with the conditions recorded there.

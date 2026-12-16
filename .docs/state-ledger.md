@@ -1,6 +1,6 @@
 ---
 id: STATE-LEDGER
-status: Stage 5 — WO-STD-008 requires rework; later orders not drafted; Owner sealing on hold
+status: Stage 5 — WO-STD-008 escalated to MCA; later orders not drafted; Owner sealing on hold
 updated_by: REV-Tier2
 updated_at: 2026-12-16
 baseline_commit: c44e29c8cc113a233d1e79d5fc6d42304dbb31ce
@@ -43,7 +43,7 @@ No active work order on the planning branch. All eight IDs below are provisional
 
 ### Queue state (2026-12-16)
 
-- **`WO-STD-008` — `Rework Required`.** The [active order](02-work-orders/active/WO-STD-008-demo-header.md) remains open. [Initial closure review](04-reviews/reports/REV-008-r0.md) rejected `786f7a8`: the route is outside literal scope and the acceptance evidence is incomplete. EX has one remediation attempt on `wo/008-demo-header`; a failed resubmission escalates to MCA. The review does not widen the [approved specification](04-reviews/reports/REV-M05-stage3.md).
+- **`WO-STD-008` — `Escalated`.** The [active order](02-work-orders/active/WO-STD-008-demo-header.md) remains open for MCA. After the [r0 rejection](04-reviews/reports/REV-008-r0.md), [REV-008-r1](04-reviews/reports/REV-008-r1.md) accepted the Owner's contract and the neutral proof at `d5537ab`, but found the keyboard and per-case browser evidence incomplete. Execution halted; no further EX remediation or successor dispatch.
 - **`008a`, `009`, `010`–`014` — not drafted.** Each needs its own Stage 3 review. The remaining seven IDs are still provisional, not reserved.
 - **Benchmark evidence — deferred, not waived.** The rendered legacy benchmark is no longer an entry condition for 008, because the order fixes every mapping from committed declarations. It remains required for `008a` (placement, artwork, integrated comparison) and for the M-05 corrective audit, and no part of it may be inferred.
 
