@@ -2,7 +2,8 @@
  * Foundation Uno — the one address that resolves an explicit context choice (`WO-STD-008`).
  *
  * WHAT THIS IS. `POST /uno-context` (or `POST /uno-context/<served-path>`): the destination of every Facet, Site, Page and Language option the
- * shell renders. It resolves the named address against the publication and answers `303` to that Page's **own canonical path**.
+ * shell renders. It resolves the named address through `planUnoServingPage` — the one publication gate every Page passes — and answers `303` to
+ * that Page's **own canonical path**.
  *
  * WHY A POST AND NOT A LINK. A `<select>` has no per-option destination a browser can follow on its own: a form submits to one fixed action and
  * the chosen option arrives as a field. So the row renders `<form method="post" action="/uno-context">` with a `<select name="target">`, and this
@@ -18,14 +19,15 @@
  * because the only value it ever returns is the canonical URL the planner proved for the requested path — a caller-supplied string is a *lookup
  * key*, exactly like a request pathname, and never a destination.
  *
- * The refusal responder (`src/proxy.ts`) passes every non-GET request straight through, so this handler is reached unchanged; a `GET` on this
- * address is refused before it arrives, which is the same answer the handler itself gives.
+ * The refusal responder (`src/proxy.ts`) passes every non-GET request straight through, so this handler is reached unchanged. A `GET` is
+ * refused by that responder with the approved neutral document before it arrives; the handler's own `405` is the same answer for a caller that
+ * reaches it directly, and neither writes anything.
  */
 import { NextResponse, type NextRequest } from 'next/server';
 
 import { UNO_APPROVED_404_HEADERS, UNO_APPROVED_404_HTML } from '../../../config/uno-not-found-response';
 import { unoPreferenceReturnPath } from '../../../config/uno-preference-href';
-import { resolveUnoServingRequest } from '../../../config/uno-serving';
+import { planUnoServingPage } from '../../../config/uno-serving';
 
 /** The approved refusal: the same neutral document the rest of the product refuses with, never indexed and never cached. */
 function refusal(): NextResponse {
@@ -75,14 +77,15 @@ export async function POST(
   const pathname = await readTargetPath(request, target ?? []);
   if (pathname === null) return refusal();
 
-  const decision = await resolveUnoServingRequest({ host: request.headers.get('host') ?? '', pathname });
-  // Only a Page this authority actually publishes is a destination. An alias or a locale-less address is not the option's own proved canonical
-  // path, so it is refused rather than followed — the option the visitor chose named exactly the address that must answer.
-  if (decision.kind !== 'page') return refusal();
+  // The publication gate the document route passes: a Page this authority does not publish, a draft, an unlisted Page, a foreign Site and an
+  // unknown path are all `not-served`. Nothing here reads an alias or a locale-less entry, because the option the visitor chose named exactly the
+  // canonical address that must answer.
+  const served = await planUnoServingPage({ host: request.headers.get('host') ?? '', pathname });
+  if (served.status !== 'served') return refusal();
 
   // The destination is the planner's own same-origin path, not an absolute URL built from the runtime's idea of its origin: a relative `Location`
   // is resolved against the origin the visitor is already reading.
-  const location = unoPreferenceReturnPath(decision.page.delivery.canonicalUrl);
+  const location = unoPreferenceReturnPath(served.page.delivery.canonicalUrl);
   if (location === null) return refusal();
 
   // No cookie, no identifier and no stored choice: this response only says where the chosen destination is.
