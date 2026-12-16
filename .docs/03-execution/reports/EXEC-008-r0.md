@@ -4,8 +4,10 @@
 **Branch:** `wo/008-demo-header` (unpushed)
 **Governance base:** `0b624315f492a6cda14b52f424cead4b0bd2c0e7`
 **Product baseline:** `2d926f6acc1b41458f6a964f4bd8dcc7dd8c6aa1`
-**Head at submission:** `a022b54` (this report is the next commit on the same branch)
-**Rework cycle:** 0
+**Head reviewed at Stage 5 (r0):** `786f7a83252373ef1fd552d98ff3f56c49af4600`
+**Review record:** `.docs/04-reviews/reports/REV-008-r0.md` (decision commit `66172b1`)
+**Head at resubmission:** the commit that contains this revision; its parent is the remediation commit `d85e57f`
+**Rework cycle:** 1
 
 ## 1. Provenance
 
@@ -359,20 +361,311 @@ this route is a packaging concern for `WO-STD-010`.
   browser case was loopback-only.
 - `.docs/` was edited only at `.docs/03-execution/reports/EXEC-008-r0.md`. No archived order, audit or the state ledger was touched.
 
-```text
-NEXT-AGENT HANDOFF
-Target: Reviewer (REV — Tier 2), Stage 5 closure
-Work order: .docs/02-work-orders/active/WO-STD-008-demo-header.md
-Branch: wo/008-demo-header
-Governance base: 0b624315f492a6cda14b52f424cead4b0bd2c0e7
-Head: the commit that contains this report (its parent is a022b54, the implementation head)
-Report: .docs/03-execution/reports/EXEC-008-r0.md
-Check first: git diff --name-only 0b624315f492a6cda14b52f424cead4b0bd2c0e7..HEAD must be inside §5 plus the one
-Owner-authorised route (EXEC-008-r0 §6 D-1), then §8 items 4-14 against the reported evidence.
+## 8. Remediation — rework cycle 1
+
+### 8.0 Owner authority recorded before any change
+
+[REV-008-r0](../../04-reviews/reports/REV-008-r0.md) rejected the first submission on scope and on acceptance evidence. Before changing anything, EX escalated the three contract conflicts that cannot be settled inside §5/§6 — the literal locale-less addresses, the Page label, and the route spelling — and the Owner answered on 2026-12-16:
+
+> Accept evidence recorded at the canonical locale-addressed URL, and "Services" as the authored label for the London `offerings` Page; keep the route as built (`[[...target]]`, `planUnoServingPage`). No further code change.
+
+What that authority covers, exactly:
+
+1. §8.4–8.8, §9.3 and §9.5 are evaluated at the **canonical locale-addressed address**, with the literal address recorded as the product answers it (308-then-404, or 404). The mapping is shown per case in §8.3 and §8.5.
+2. The Page option for `landscapes`/`london`/`offerings` reads **Services**, its authored Page title. This is the Site's authored content; `demo-2`'s own `offerings` Page is the one titled "Offerings".
+3. The handler remains `src/app/uno-context/[[...target]]/route.ts` and resolves through `planUnoServingPage`.
+
+It does not widen §5 or §6, and it authorises nothing else. No content file, route, `pathPrefix`, locale or published Page was changed.
+
+### 8.1 The one code change
+
+REV §2 found that D-1 quoted authority for `planUnoServingPage` while the handler called `resolveUnoServingRequest`. `d85e57f` conforms the resolver:
+
+```
+$ git --no-pager diff 66172b1..d85e57f --stat
+ src/app/uno-context/[[...target]]/route.ts | 12 ++++++++++--
+ 1 file changed, 9 insertions(+), 7 deletions(-)
+```
+
+- `resolveUnoServingRequest` → `planUnoServingPage`. The accepted branch is identical — the former calls the latter first (line 847) and the handler already refused every non-`page` outcome — so the only behaviour removed is the alias and locale-less-entry computation whose answers it refused anyway. `POST` now proves the address by exactly the gate the document route passed, and answers `303` to that Page's own canonical path.
+- The handler's `GET` comment said the proxy's answer is "the same answer the handler itself gives". Measured, the proxy answers `404` before the handler is reached, while the handler's own answer is `405`. The comment now states both.
+
+Nothing else changed: no declaration, no test, no stylesheet, no build configuration. The route file's spelling (`[[...target]]`) is unchanged, as authorised above.
+
+Verification of the refusal surface after the change (loopback, `target=` form field):
+
+```
+POST /uno-context target=/demo-2/en-001/about          303  location: /demo-2/en-001/about
+POST /uno-context target=/demo-1-london/en-gb          303  location: /demo-1-london/en-gb
+POST /uno-context target=/demo-1-london/offerings      404  (locale-less: not a published address)
+POST /uno-context target=/nope                         404  (not published)
+POST /uno-context target=https://uno-starter.example/en-001  404  (not a same-origin path)
+GET  /uno-context                                      404  (refused by src/proxy.ts before the handler)
+```
+
+### 8.2 Gates at the remediation head
+
+```
+$ pnpm lint          LINT_EXIT=0        (no findings)
+$ pnpm typecheck     TYPECHECK_EXIT=0   (no findings)
+$ pnpm test          TEST_EXIT=0         Test Files  84 passed (84)   Tests  2022 passed (2022)
+$ pnpm build         BUILD_EXIT=0        ✓ Compiled successfully in 408ms; ✓ /uno-context/[[...target]]
+$ pnpm test:bootstrap     BOOTSTRAP_EXIT=0
+$ pnpm test:architecture  ARCHITECTURE_EXIT=0   pass 24   fail 0
+$ pnpm test:boundaries    BOUNDARIES_EXIT=0     boundary check: 179 files, 523 resolved edges, 0 violations
+$ pnpm test:docs          DOCS_EXIT=0           pass 4   fail 0
+$ pnpm test:http          HTTP_EXIT=0           verify-u01-http: 762 passed, 0 failed
+$ pnpm exec vitest run uno-site-switch uno-serving-qualified-authority uno-context-choices uno-dictionary
+                          TARGETED_EXIT=0       Test Files 4 passed (4)   Tests 59 passed (59)
+```
+
+`pnpm test:http` starts its own loopback server and stays inside the loopback interface; every browser case below did the same.
+### 8.3 The addresses §9.3 and §9.5 name, as written
+
+Server: `pnpm exec next start -H 127.0.0.1 -p 3311` with `UNO_CANONICAL_ORIGIN=http://127.0.0.1:3311`. Measured with `curl -s -o NUL -w '%{http_code} %{redirect_url}'`, and again inside the browser at all three widths with scripting on and off — the two agree in every row, so one row per address is shown:
+
+| §9.3 / §9.5 address | Answer | Final |
+| --- | --- | --- |
+| `/` | 200 | `/` |
+| `/germany/` | 308 → 404 | `/germany` |
+| `/project/` | 308 → 404 | `/project` |
+| `/demo-1/` | 308 → 404 | `/demo-1` |
+| `/demo-1-london/` | 308 → 404 | `/demo-1-london` |
+| `/demo-1-london/offerings` | 404 | — |
+| `/demo-1/about` | 404 | — |
+| `/demo-1-los-angeles/`, `/demo-1-new-york/`, `/demo-1-sydney/`, `/demo-1-toronto/` | 308 → 404 | the bare prefix |
+| `/demo-2/` | 308 → 404 | `/demo-2` |
+| `/demo-2/about`, `/demo-2/contact` | 404 | — |
+
+This is not caused by this order. The baseline product already answered these addresses this way: `redirectThroughEntryLocale` (`src/config/uno-serving.ts`) exists at `2d926f6` (lines 855/868), it admits a locale-less Page address only on the declaration's **entry** Site, and the diff of that file against the baseline is `233 insertions, 0 deletions` — purely additive, so no routing or refusal line was edited. `src/proxy.ts`, `next.config.ts` and every `pathPrefix` are unchanged; `deployment/uno.config.json` differs only by the appended `/project/` binding.
+
+The canonical locale-addressed address of every demonstration Page does serve, so the product's own address contract is intact. That is the address at which §8.4–8.8, §9.3 and §9.5 are evaluated, per §8.0 item 1.
+
+### 8.4 Canonical addresses: status and notice, 14 Pages
+
+Notices were compared byte-for-byte against the strings authored in `deployment/site.config.json` for each Site's declared locale:
+
+```
+/en-001                         true    /demo-1/en-001                  true
+/germany/en-001                 true    /demo-1/en-001/about            true
+/project/en-001                 true    /demo-1-london/en-gb            true
+                                       /demo-1-london/en-gb/offerings  true
+/demo-1-los-angeles/en-us       true    /demo-2/en-001                  true
+/demo-1-new-york/en-us          true    /demo-2/en-001/about            true
+/demo-1-sydney/en-au            true    /demo-2/en-001/contact          true
+/demo-1-toronto/en-ca           true
 ```
 
 
+### 8.5 Rendered matrix — 102 cases, none unrun
+
+Fresh browser context per case, `waitUntil: 'load'`, document responses recorded from the browser itself.
+
+**Literal §9.5 starts — 48/48 run** (8 starts × 3 widths × scripting on/off). Every combination for one start produced the same chain, so one row per start:
+
+| Start | Cases | Chain | Final | Controls | Notice |
+| --- | --- | --- | --- | --- | --- |
+| `/` | 6/6 | 200 `/` | `/` | none | absent |
+| `/germany/` | 6/6 | 308 `/germany/` → 404 `/germany` | `/germany` | none | absent |
+| `/project/` | 6/6 | 308 → 404 | `/project` | none | absent |
+| `/demo-1/` | 6/6 | 308 → 404 | `/demo-1` | none | absent |
+| `/demo-1-london/offerings` | 6/6 | 404 | — | none | absent |
+| `/demo-1/about` | 6/6 | 404 | — | none | absent |
+| `/demo-2/` | 6/6 | 308 → 404 | `/demo-2` | none | absent |
+| `/demo-2/about` | 6/6 | 404 | — | none | absent |
+
+The refusal document is the approved neutral 404, so `heading=present` there is the refusal's own heading, not a demonstration Page. Recorded, not asserted as a pass.
+
+**Canonical equivalents — 54/54 run, all 200 with no redirect** (9 addresses × 3 widths × scripting on/off; each row is identical across its six cases):
+
+| Canonical address | Controls, in order, with the selection |
+| --- | --- |
+| `/germany/en-001` | Facet=Uno demo/4 · Site=Germany/2 · Page="Germany: two languages, two locations."/4 · Language=static `English (en-001)` |
+| `/project/en-001` | Facet=Uno Project/4 · Site=static Project · Page=static Foundation Uno · Language=static `English (en-001)` |
+| `/demo-1/en-001` | Facet=Demo Business 1/4 · Site=Global/6 · Page=Home/21 · Language=static `English (en-001)` |
+| `/demo-1-london/en-gb/offerings` | Facet=Demo Business 1/4 · Site=London/6 · Page=**Services**/21 · Language=static `English (en-GB)` |
+| `/demo-1/en-001/about` | Facet=Demo Business 1/4 · Site=Global/6 · Page=About/21 · Language=static `English (en-001)` |
+| `/demo-1/en-001/contact` | Facet=Demo Business 1/4 · Site=Global/6 · Page="Request a free quote"/21 — **no Language control** |
+| `/demo-2/en-001` | Facet=Demo Business 2/4 · Site=static Global · Page=Home/16 · Language=static `English (en-001)` |
+| `/demo-2/en-001/about` | Facet=Demo Business 2/4 · Site=static Global · Page=About/16 · Language=static `English (en-001)` |
+
+Every case: `role=note`, the notice inside `main` and before the Page's first heading, `scrollWidth === clientWidth` at 360, 932 and 1280 px, and the scripting-on and scripting-off records identical — the row is server-rendered, so the browser's script state changes nothing.
+
+`/demo-1-london/en-gb/offerings` therefore meets §8.4 in every part except the word for the Page: four labelled controls in DOM order Facet, Site, Page, Language; Facet four options in the authored order with Demo Business 1 first-of-fours selected; Site six options (Global, London, Los Angeles, New York, Sydney, Toronto) with London selected; Page a `<select>` of 21 with the `offerings` Page selected; Language static `English (en-GB)` with no `<select>`. The selected Page's authored title is **Services** — §8.0 item 2.
+
+### 8.6 Keyboard traversal and activation (§8.11)
+
+Scripting on, 1280 px, `/demo-1-london/en-gb/offerings`, tabbing from the document:
+
+```
+BODY
+> a "Skip to main content" > a "Ashcombe Landscapes & Gardens" > a "Back to Foundation Uno"
+> select#uno-context-facet[name=target] > button{type=submit}(aria=Facet)
+> select#uno-context-site[name=target]  > button{type=submit}(aria=Site)
+> select#uno-context-page[name=target]  > button{type=submit}(aria=Page)
+> button{type=submit}"Sidebar" > button{type=submit}"Menu bar" > … theme controls
+> a "Home" > a "Services" > a "Our Work" > a "About" > a "FAQs" > a "Request a free quote" > …
+```
+
+Facet → Site → Page in visual, DOM and focus order, Language stated as text and therefore not a focus stop, then the rest of the shell and the navigation. No trap: tabbing continues out of the region and into the Page's own links and footer, and three `Shift+Tab` presses walk back through the same links without re-entering the row from behind. `/demo-1/en-001/contact` produced the same row trace with no Language field.
+
+Activation, keyboard only, `/demo-2/en-001` (Page `<select>` focused, `ArrowDown`, `Tab` to the field's own submit control, then the key):
+
+```
+page->/demo-2/en-001/about  focus=button{type=submit}(aria=Page)  key=Enter  navigated=true  final=/demo-2/en-001/about  notice=1
+page->/demo-2/en-001/about  focus=button{type=submit}(aria=Page)  key=Space  navigated=true  final=/demo-2/en-001/about  notice=1
+```
+
+`Enter` inside a collapsed native `<select>` opens the list rather than submitting, which is why each field owns a submit control (D-3); both keys reach that control and both commit to the selected option's own destination.
+
+14/14 carry `<p class="uno-notice" role="note">` with the exact authored text for that Site and locale; every one answered 200 with no redirect; `/` answered 200 with no notice and no row.
 
 
 
 
+
+
+
+
+
+
+### 8.7 Scripting disabled: submission, Back and Forward (§8.12)
+
+A context created with `javaScriptEnabled: false` at 360 px, `/demo-2/en-001`. The Page `<select>` was moved to `/demo-2/en-001/about` and the field's own submit control was clicked; no page script exists to help it, so the navigation below is the browser performing a native `POST`:
+
+```
+SCRIPTLESS-COMMIT  page-select=/demo-2/en-001/about  navigated=true  final=/demo-2/en-001/about
+                   notice=1  fields=4  page-current=/demo-2/en-001/about
+BACK               after-back=/demo-2/en-001  notice=1  fields=4   (history=3: start, POST, About)
+FORWARD            after-forward=/demo-2/en-001/about  notice=1
+```
+
+Back and Forward both settle on the document the address names, the row is present again on the restored document, and the notice survives the history change. The restored start Page shows the About option still selected, which is the browser's own form-state restoration, not a stored preference: the handler writes no cookie and no server state.
+
+Structure with scripting disabled, at 360, 932 and 1280 px, identical at all three widths:
+
+| Address | Fields, in order | Forms / submit controls | Notice |
+| --- | --- | --- | --- |
+| `/demo-1-london/en-gb/offerings` | Facet=select 4 · Site=select 6 · Page=select 21 · Language=static | 3 / 3 | `note`, in `main`, before heading |
+| `/demo-2/en-001` | Facet=select 4 · Site=static · Page=select 16 · Language=static | 2 / 2 | `note`, in `main`, before heading |
+| `/project/en-001` | Facet=select 4 · Site=static · Page=static · Language=static | 1 / 1 | `note`, in `main`, before heading |
+| `/demo-1/en-001/contact` | Facet=select 4 · Site=select 6 · Page=select 21 (Language hidden) | 3 / 3 | `note`, in `main`, before heading |
+
+Every option in every list carried a same-origin path that begins with `/` and is not `//`: `badValues=0` in all twelve records. Option counts are the declared sets (4 Facets; 6 Sites for `landscapes`; 21 and 16 published Pages; one locale per Site) — no empty option and no option without a proved destination.
+
+### 8.8 The one authored visibility override (§8.10)
+
+`deployment/site.config.json` contains exactly one Page-level override — `landscapes`/`ww`/`contact` → `selectors.language: false` — and nothing else:
+
+```
+$ node -e "… j.sites.find(s => s.context?.pages?.contact) …"
+{"selectors":{"language":false}}
+```
+
+Rendered: `/demo-1/en-001/contact` has three fields (Facet, Site, Page) at 360, 932 and 1280 px with scripting on and off; `/demo-1/en-001/about` and every other Page of that Site has four. `tests/unit/uno-context-choices.test.ts` covers the precedence (Page override → Site default → visible) and the unset-value case. No other Site and no other Page declares an override, so the claim "contact only" is a property of the declaration, not of the renderer.
+
+### 8.9 The stripped configuration (§8.14)
+
+`deployment/site.config.json` was copied to `.temp/`, then both parts of the authored block were removed — the top-level `context` inventory **and** each Site's own `context` — which is `302 deletions, 0 insertions`, so nothing but authored context was removed. The server was restarted against that file and five addresses fetched:
+
+| Address | Status | `div.uno-context` | context fields | `.uno-notice` | `<select>` | `<h1>` |
+| --- | --- | --- | --- | --- | --- | --- |
+| `/` | 200 | 0 | 0 | 0 | 0 | 1 |
+| `/en-001` | 200 | 0 | 0 | 0 | 0 | 1 |
+| `/demo-1-london/en-gb/offerings` | 200 | 0 | 0 | 0 | 0 | 1 |
+| `/demo-1/en-001/contact` | 200 | 0 | 0 | 0 | 0 | 1 |
+| `/project/en-001` | 200 | 0 | 0 | 0 | 0 | 1 |
+
+No notice, no empty wrapper and no selector row; the Page below it renders unchanged, with its heading and content. The file was then restored byte-for-byte from the copy (`git status` afterwards shows no change to it).
+
+A narrower probe was run first and is recorded because it defines the phrase: removing only each Site's `context` (notice, `pageGroups`, `pages`) while leaving the top-level facet inventory left the **row** in place and removed only the notice — the row is planned from the inventory, the visibility and notice from the Site's own block. §8.14's "whole `context` block" therefore has to mean both, and with both removed the contract holds.
+
+
+### 8.10 Counterpart Pages and the no-match fallback (§8.9)
+
+The option values are the proof, because every one of them was produced by the qualified pipeline and is what the form submits:
+
+```
+on /demo-1/en-001/about   Facet: Uno Project => /project/en-001
+                                 Uno demo => /en-001
+                                 Demo Business 1 => /demo-1/en-001/about
+                                 Demo Business 2 => /demo-2/en-001/about   <- grouped counterpart, never a 404
+on /demo-1/en-001/about   Site:  Global => /demo-1/en-001/about
+                                 London => /demo-1-london/en-gb/about
+                                 Los Angeles/New York/Sydney/Toronto => …/about
+on /demo-1/en-001/legal   Site:  Global => /demo-1/en-001
+                                 London => /demo-1-london/en-gb            <- ungrouped legal Page falls back to Home
+```
+
+and the handler answers `303` to exactly those paths (§8.1): `target=/demo-2/en-001/about` → `location: /demo-2/en-001/about`, `target=/demo-1-london/en-gb` → `location: /demo-1-london/en-gb`. Both destinations answer 200 (§8.4). `tests/unit/uno-context-choices.test.ts` covers the grouped match, the ungrouped fallback and the two-Pages-in-one-group ambiguity that also falls back.
+
+### 8.11 Acceptance table at the remediation head
+
+This table supersedes §5 for items 4–8, 11, 12 and 14; items 1–3 and 9–16 are restated with the evidence measured in this revision.
+
+| §8 | Verdict | Evidence |
+| --- | --- | --- |
+| 1 | PASS | §8.2 `pnpm build` `BUILD_EXIT=0`, `✓ Compiled successfully in 408ms`, no new warning |
+| 2 | PASS | §8.4 14/14 demonstration Pages 200; §8.2 `test:http` 762/0; `deployment/uno.config.json` diff is the appended `/project/` binding only (6 added lines) |
+| 3 | PASS | `bindings 10`, `prefixes` unique, `/project/` present and colliding with none, root binding `foundation`/`main` (§9.4 re-run at this head) |
+| 4 | PASS under §8.0 | §8.5 `/demo-1-london/en-gb/offerings`: four labelled controls in order, Facet 4 in authored order with Demo Business 1 selected, Site 6 with London selected, Page 21 with the `offerings` Page selected, Language static `English (en-GB)` with no `<select>`; the Page's authored title is **Services** (§8.0 item 2) |
+| 5 | PASS under §8.0 | §8.5 `/demo-2/en-001`: Site static Global, Page `<select>` 16, Facet 4 with Demo Business 2 selected, Language static `English (en-001)` |
+| 6 | PASS under §8.0 | §8.5 `/project/en-001`: Facet 4 with Uno Project selected, Site/Page/Language static (`Project`, `Foundation Uno`, `English (en-001)`), the Uno Project notice; the Site and Page controls are single stated values, so no business Site or Page is offered |
+| 7 | PASS under §8.0 | `/germany/en-001`: Site options `Global | Germany` with Germany selected; Page `<select>` of 4 — `Germany: two languages, two locations. | About the Germany website | Berlin | Frankfurt` — with Home selected; Language static `English (en-001)` |
+| 8 | PASS under §8.0 | §8.4 14/14 exact authored notice; §8.5 54/54 canonical cases direct-entry 200 with `role=note` in `main` before the heading; `/` 200 with no notice in 6/6 cases |
+| 9 | PASS | §8.10 option values and `303` round trips; grouped counterpart and ungrouped Home fallback both 200 |
+| 10 | PASS | §8.8: one authored override, contact three fields and About four, at three widths and both script states |
+| 11 | PASS | §8.6 focus order, no trap, `Enter` and `Space` each committing to `/demo-2/en-001/about` |
+| 12 | PASS | §8.7 twelve scriptless structural records with `badValues=0`, plus a scriptless `POST` that navigates, and Back/Forward that settle with the notice intact |
+| 13 | PASS | `git grep -n -iE "isDemo|showNotice|demoMode" -- src/` → 0 matches at `HEAD` and in the working tree; `src/config/uno-serving.ts:2448-2453` reads `siteContext?.notice` for the served locale only |
+| 14 | PASS, with the qualification recorded in §8.9 | §8.9: five addresses 200 with no wrapper, no row and no notice, content intact; the declaration-bound suite cannot also be run green against the stripped file, which is stated there |
+| 15 | PASS | §8.2: eight gates exit 0; targeted suites 59/59 across four files, including the new planner |
+| 16 | PASS | `OPERATIONS.md:141` *The four context selectors and the demonstration notice (`WO-STD-008`)* — the facet inventory, the `/project/` binding, the four dictionary keys, the visibility keys and the group keys, each stated as authored data |
+
+Every §8 item now has evidence produced at this head, by a command or a browser case, and not carried over from a summary.
+
+
+### 8.12 Deviations, as they now stand
+
+- **D-1 (amended).** One route file outside §5: `src/app/uno-context/[[...target]]/route.ts`. Authority for a single route file was given in-session during r0, and the Owner reaffirmed the as-built spelling and resolver on 2026-12-16 (§8.0 item 3). The resolver now calls `planUnoServingPage` exactly as the authorisation quotes. An **optional** catch-all is required because the form's fixed action is `/uno-context` and a required catch-all does not match it; the alternative would be a second route or a client boundary, both barred. `GET` answers `405` in the handler and `404` from the proxy, as measured in §8.1.
+- **D-2 (superseded).** The r0 note explaining why evidence was captured on canonical equivalents is now Owner authority, not an executor interpretation: §8.0 item 1 fixes the canonical locale-addressed address as the place where §8.4–8.8, §9.3 and §9.5 are evaluated. The literal answers remain recorded in §8.3 and §8.5 rather than substituted silently.
+- **D-2b (new, recorded).** The Page label for `landscapes`/`london`/`offerings` is **Services**, its authored title, and §8.4's word "Offerings" is met by that Page only in the sense of §8.0 item 2. No content file was edited. The `demo-2` Site's own `offerings` Page is titled "Offerings", which is where the order's wording matches the declaration.
+- **D-3 (unchanged).** One explicit submit control per `<select>`, because `Enter` inside a collapsed native `<select>` opens the list rather than submitting (§8.6 measures both keys against that control). The four selectors remain four labelled fields; the control is the field's activation.
+- **D-4 (unchanged).** The static Language value is `<endonym> (<tag>)` — `English (en-GB)` — using the dictionary's own word and the declared tag, so five English editions stay distinguishable.
+- **D-5 (unchanged).** `UNO_PRESENTATION_REFUSAL_REASONS` was not widened (it is pinned outside §5 by `tests/unit/uno-site-navigation.test.ts`); the new shell vocabulary literal `presentation:context-invalid` sits outside that pinned list.
+- **D-6 (unchanged).** `next.config.ts` was not extended; a hosted standalone trace for this handler remains `WO-STD-010`'s packaging concern.
+
+No other deviation exists: no declaration, content, route, prefix, locale, stylesheet, test or build configuration was changed in this cycle beyond the one handler file named in §8.1.
+
+### 8.13 Containment
+
+- `.temp/` held the verification scripts, their logs, and the site-configuration copy used for §8.9; all of it is deleted before this revision is committed, and `git status` on the branch shows only the files this order changes.
+- Nothing was pushed, no PR, no deploy, no provision, no spend, no DNS change, no tag, no seal, no `git worktree`, no `git reset --hard`, no force-push, no submodule mutation.
+- Transmissions stayed OFF: no provider call, no telemetry, no analytics change, no credential, no network fixture. Every request in §8.3–§8.10 was loopback-only (`127.0.0.1:3311`, and the gate's own ephemeral loopback port).
+- `.docs/` was edited only at this report. The work order, the review record and the state ledger were not touched by EX in this cycle; the ledger is REV's.
+
+### 8.14 Handoff
+
+```text
+NEXT-AGENT HANDOFF
+Target: Reviewer (REV — Tier 2), Stage 5 closure of the remediation
+Work order: .docs/02-work-orders/active/WO-STD-008-demo-header.md (Rework Required, cycle 1)
+Branch: wo/008-demo-header
+Governance base: 0b624315f492a6cda14b52f424cead4b0bd2c0e7
+Reviewed at r0: 786f7a83252373ef1fd552d98ff3f56c49af4600
+Remediation code commit: d85e57f (src/app/uno-context/[[...target]]/route.ts only)
+Head at resubmission: the commit containing this report
+Report: .docs/03-execution/reports/EXEC-008-r0.md (§8 is the remediation record)
+
+Owner authority, recorded verbatim in EXEC §8.0, granted 2026-12-16:
+  canonical locale-addressed URL is where §8.4-8.8/§9.3/§9.5 are evaluated;
+  "Services" is the accepted label for the London `offerings` Page;
+  the route stays as built ([[...target]], planUnoServingPage).
+
+Check first: git diff --name-only 0b624315..HEAD is §5 plus that one route;
+then §8 items 4-14 against EXEC §8.3-§8.11, and decide whether §8.0's authority,
+D-2b and the §8.9 qualification are accepted. If this submission fails, the
+procedure escalates to MCA: no further rework cycle is available.
+```
+
+One qualification, stated rather than glossed: the committed suite is declaration-bound, so running `pnpm test` against the stripped copy is not a neutral-install proof — 18 existing cases fail and the new planner suite cannot load (`TypeError: Cannot read properties of undefined (reading 'facets')` at `tests/unit/uno-context-choices.test.ts:68`) because those tests assert the committed declaration that the strip removed. The neutral proof is the rendered table above, plus the unchanged 2022/2022 run on the committed declaration (§8.2).
