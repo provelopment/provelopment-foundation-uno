@@ -1,12 +1,12 @@
 ---
 id: WO-STD-008
 class: Standard
-status: Ready for Execution
+status: Rework Required
 milestone: M-05
 branch: wo/008-demo-header
-rework_cycle: 0
+rework_cycle: 1
 base_commit: 2d926f6acc1b41458f6a964f4bd8dcc7dd8c6aa1
-updated_by: EP-Tier2
+updated_by: REV-Tier2
 ---
 
 # WO-STD-008: Four EFS selectors, demonstration graph and authored notices

@@ -1,8 +1,8 @@
 ---
 id: STATE-LEDGER
-status: Stage 3 — WO-STD-008 approved and ready for execution; later orders not drafted; Owner sealing on hold
+status: Stage 5 — WO-STD-008 requires rework; later orders not drafted; Owner sealing on hold
 updated_by: REV-Tier2
-updated_at: 2026-12-15
+updated_at: 2026-12-16
 baseline_commit: c44e29c8cc113a233d1e79d5fc6d42304dbb31ce
 gate1_signoff_commit: 4398d606952a5f35033d18a14cf371b4c1e32b3c
 gate2_signoff_commit: b9333cb266da59bda1877584d1c33bcd8072879a
@@ -41,9 +41,9 @@ Critical or Major findings block progression. REV alone authorises implementatio
 
 No active work order on the planning branch. All eight IDs below are provisional, not yet drafted, reserved or approved. The local MCA planning base is descended from the live platform pin and has no tree differences outside `.docs/`; it is not a verified implementation start or a deployment pin.
 
-### Queue state (2026-12-15)
+### Queue state (2026-12-16)
 
-- **`WO-STD-008` — `Ready for Execution`.** Drafted as [WO-STD-008-demo-header.md](02-work-orders/active/WO-STD-008-demo-header.md) and approved in [REV-M05-stage3.md](04-reviews/reports/REV-M05-stage3.md) for dispatch on `wo/008-demo-header` from the governance commit that carries the order, with product tree equal to `2d926f6acc1b41458f6a964f4bd8dcc7dd8c6aa1`. Every mapping, label, default, notice string and the `/project/` binding is fixed in the order; the Executor decides nothing.
+- **`WO-STD-008` — `Rework Required`.** The [active order](02-work-orders/active/WO-STD-008-demo-header.md) remains open. [Initial closure review](04-reviews/reports/REV-008-r0.md) rejected `786f7a8`: the route is outside literal scope and the acceptance evidence is incomplete. EX has one remediation attempt on `wo/008-demo-header`; a failed resubmission escalates to MCA. The review does not widen the [approved specification](04-reviews/reports/REV-M05-stage3.md).
 - **`008a`, `009`, `010`–`014` — not drafted.** Each needs its own Stage 3 review. The remaining seven IDs are still provisional, not reserved.
 - **Benchmark evidence — deferred, not waived.** The rendered legacy benchmark is no longer an entry condition for 008, because the order fixes every mapping from committed declarations. It remains required for `008a` (placement, artwork, integrated comparison) and for the M-05 corrective audit, and no part of it may be inferred.
 
