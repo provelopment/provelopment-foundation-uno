@@ -440,6 +440,116 @@ main,
   text-decoration: none;
 }
 
+/* --- The four context selectors and the authored notice (`WO-STD-008`) ---------------------------- */
+
+/* ONE ROW, FOUR FIELDS, IN READING ORDER. The row is the first thing in the controls region and the first thing after it in the document, and
+   it wraps rather than scrolling: at 360 px the four fields stack, and each keeps its own visible label, so nothing depends on placeholder text
+   or on the select's current value to be understood. */
+.uno-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.4rem 0.75rem;
+  min-inline-size: 0;
+}
+
+.uno-context__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-inline-size: 0;
+}
+
+.uno-context__label {
+  color: var(--uno-muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+/* The native control, styled rather than replaced: it keeps the platform's own keyboard handling, its own option list and its own touch
+   behaviour, which is the whole reason a `<select>` is used instead of a scripted list. */
+.uno-context__control {
+  display: flex;
+  align-items: stretch;
+  gap: 0.25rem;
+  min-inline-size: 0;
+}
+
+.uno-context__select {
+  min-block-size: 2.25rem;
+  max-inline-size: 14rem;
+  padding-block: 0.25rem;
+  padding-inline: 0.5rem 1.6rem;
+  border: 1px solid var(--uno-border);
+  border-radius: var(--uno-radius);
+  background-color: var(--uno-background);
+  color: var(--uno-foreground);
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+/* `WO-STD-008` §7.3: activation is explicit and needs no script, so each select carries one submit control. It is a 44px target, it inherits
+   the visible focus ring, and it carries the field's own name rather than an invented word. */
+.uno-context__go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.25rem;
+  border: 1px solid var(--uno-border);
+  border-radius: var(--uno-radius);
+  background-color: var(--uno-surface);
+  color: var(--uno-foreground);
+  cursor: pointer;
+}
+
+.uno-context__go svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+.uno-context__go:hover {
+  background-color: var(--uno-surface-strong);
+}
+
+.uno-context__go:focus-visible {
+  outline: 3px solid var(--uno-focus);
+  outline-offset: 2px;
+}
+
+/* A single eligible choice is text, not a control: it costs no focus stop, cannot be opened and cannot be submitted. */
+.uno-context__value {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.uno-context__current {
+  color: var(--uno-foreground);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+/* THE NOTICE IS CONTENT, NOT CHROME. One paragraph in the Page's own reading column, above its first heading, tinted just enough to read as an
+   aside that belongs to this document — never an alert, never dismissible, never conditional on a locale guess. A Site that authored no notice
+   renders no element and no wrapper, so this rule never applies to an empty slot. */
+.uno-notice {
+  margin: 0 0 1.5rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--uno-border);
+  border-inline-start: 0.35rem solid var(--uno-accent);
+  border-radius: var(--uno-radius);
+  background-color: var(--uno-accent-soft);
+  color: var(--uno-foreground);
+  font-size: 0.95rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
 /* --- The shell frame: two compositions, one reading measure (`F5`, UX-01…UX-07) -------------------
 
    ONE DOCUMENT, TWO COMPOSITIONS. `data-nav` on the frame is the composition in force — the Site's own, unless a visitor

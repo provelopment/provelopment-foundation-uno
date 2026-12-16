@@ -37,6 +37,12 @@ export const UNO_DICTIONARY_CATALOGUE = Object.freeze({
   "nav.composition.bar": Object.freeze([]),
   /** The name of the control that moves a visitor between the published Sites of this one Entity: interface words, never an authored label. */
   "site.label": Object.freeze([]),
+  /** `WO-STD-008`: the four selector names. Optional, so a dictionary authored before the selectors still renders; each falls back to the
+   * nearest generic entry, and finally to the authored value the control is showing. */
+  "context.facet": Object.freeze([]),
+  "context.site": Object.freeze([]),
+  "context.page": Object.freeze([]),
+  "context.language": Object.freeze([]),
   "language.label": Object.freeze([]),
   "language.name": Object.freeze([]),
   "language.current": Object.freeze([]),
@@ -118,7 +124,15 @@ export type UnoDictionaryKey = keyof typeof UNO_DICTIONARY_CATALOGUE;
  *
  * A key that is **not** listed here stays required, so the original guarantee is intact: one missing required key is still a refusal.
  */
-export const UNO_DICTIONARY_OPTIONAL_KEYS = Object.freeze(["site.label"] as const);
+export const UNO_DICTIONARY_OPTIONAL_KEYS = Object.freeze([
+  "site.label",
+  // `WO-STD-008`: the four selector names arrived after every shipped dictionary was written, so each is optional. An installation that has not
+  // authored them still renders — the selector falls back — instead of refusing every Page over one missing word.
+  "context.facet",
+  "context.site",
+  "context.page",
+  "context.language",
+] as const);
 
 /** One key a dictionary may omit. */
 export type UnoDictionaryOptionalKey = (typeof UNO_DICTIONARY_OPTIONAL_KEYS)[number];
@@ -356,6 +370,10 @@ export const UNO_DICTIONARY_REFERENCE: Readonly<Record<UnoDictionaryKey, string>
   "nav.composition.sidebar": "Sidebar",
   "nav.composition.bar": "Menu bar",
   "site.label": "Website",
+  "context.facet": "Facet",
+  "context.site": "Site",
+  "context.page": "Page",
+  "context.language": "Language",
   "language.label": "Language",
   "language.name": "English",
   "language.current": "Current language",

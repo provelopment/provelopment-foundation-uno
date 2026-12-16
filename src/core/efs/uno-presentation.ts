@@ -28,9 +28,11 @@ import {
   readUnoNavigationChooser,
   readUnoPageReference,
   readUnoReturnLink,
+  readUnoSiteContext,
   readUnoTheme,
   UNO_SHELL_REFUSALS,
   type UnoShellDeclaration,
+  type UnoSiteContextDeclaration,
 } from "./uno-presentation-shell";
 
 /** The one accepted version. A different version refuses rather than being read optimistically. */
@@ -129,6 +131,37 @@ export interface UnoPresentationBrand {
   readonly homePageId: string | null;
 }
 
+/** One authored Site inside a Facet: the Site id and the locale-keyed label a visitor reads (`WO-STD-008` §7.2). */
+export interface UnoPresentationContextSite {
+  readonly siteId: string;
+  readonly labels: Readonly<Record<string, string>>;
+}
+
+/**
+ * One authored Facet of the visitor-facing selector (`WO-STD-008` §7.2).
+ *
+ * The Facet's own order in the file is its order on screen, and each Facet offers the Sites it names in the order it names them. A Facet
+ * states its labels per locale, and optionally the Site that is offered first for it; nothing is derived from an id, an index or a list
+ * position.
+ */
+export interface UnoPresentationContextFacet {
+  readonly facetId: string;
+  readonly defaultSiteId: string | null;
+  readonly labels: Readonly<Record<string, string>>;
+  readonly sites: readonly UnoPresentationContextSite[];
+}
+
+/**
+ * The installation-wide selector inventory (`WO-STD-008` §7.2).
+ *
+ * It is authored data, never an inventory the product computes: the four Facets a visitor sees, their names, the Sites under each and the
+ * authored default Site are all stated by the operator. A Facet or Site named here that the committed authority does not publish simply
+ * contributes no option.
+ */
+export interface UnoPresentationContext {
+  readonly facets: readonly UnoPresentationContextFacet[];
+}
+
 /** The validated presentation of exactly one Site. */
 export interface UnoPresentationSite {
   readonly site: UnoPresentationSiteKey;
@@ -143,12 +176,22 @@ export interface UnoPresentationSite {
    * field is `null` when the Site authored none, so "absent" stays distinguishable from "authored as empty" all the way to the renderer.
    */
   readonly shell: UnoShellDeclaration;
+  /**
+   * `WO-STD-008`: this Site's own demonstration context — the authored notice, default and per-Page selector visibility, and the authored
+   * counterpart groups. `null` when the Site authored none, which is the compatibility case: no notice, no selector row.
+   */
+  readonly context: UnoSiteContextDeclaration | null;
 }
 
 /** The validated whole file. */
 export interface UnoPresentationConfig {
   readonly version: number;
   readonly sites: readonly UnoPresentationSite[];
+  /**
+   * `WO-STD-008`: the installation-wide selector inventory, or `null` when the file authors none. A file without it is a file written
+   * before the four selectors existed, and every Page it describes is presented exactly as it was.
+   */
+  readonly context: UnoPresentationContext | null;
 }
 
 /** The tagged result: a validated configuration, or one closed reason and no partial record. */
@@ -299,6 +342,7 @@ function readSite(value: unknown): UnoPresentationSite | UnoPresentationRefusal 
         "footer",
         "business",
         "returnLink",
+        "context",
       ],
       ["site"],
     )
@@ -367,6 +411,10 @@ function readSite(value: unknown): UnoPresentationSite | UnoPresentationRefusal 
   // rather than rendering a link nobody authored. Absent stays absent and changes no existing declaration.
   const returnLink = readUnoReturnLink(value.returnLink);
   if (isUnoShellRefusal(returnLink)) return "presentation:shell-invalid";
+  // `WO-STD-008`: the Site's own demonstration context. Optional, so absent stays absent; present and malformed refuses this Site entry rather
+  // than publishing half of another Site's selector policy.
+  const context = readUnoSiteContext(value.context);
+  if (isUnoShellRefusal(context)) return "presentation:shell-invalid";
 
   const shell: UnoShellDeclaration = Object.freeze({
     navigationMode: mode,
@@ -380,7 +428,83 @@ function readSite(value: unknown): UnoPresentationSite | UnoPresentationRefusal 
     returnLink,
   });
 
-  return Object.freeze({ site, brand, navigation, analytics, seo, shell });
+  return Object.freeze({ site, brand, navigation, analytics, seo, shell, context });
+}
+
+/** One label map: at least one entry, locale tags of the accepted shape, bounded authored display text. */
+function readContextLabels(value: unknown): Readonly<Record<string, string>> | null {
+  if (!isRecord(value)) return null;
+  const entries = Object.entries(value);
+  if (entries.length === 0) return null;
+  const labels: Record<string, string> = {};
+  for (const [localeTag, label] of entries) {
+    if (!LOCALE.test(localeTag)) return null;
+    if (!isUnoDisplayText(label, UNO_PRESENTATION_LIMITS.labelLength)) return null;
+    labels[localeTag] = label;
+  }
+  return Object.freeze(labels);
+}
+
+/** One authored Facet: an id, its labels, its ordered Sites, and an optional authored default that must be one of them. */
+function readContextFacet(value: unknown): UnoPresentationContextFacet | UnoPresentationRefusal {
+  if (!isRecord(value)) return "presentation:shell-invalid";
+  if (!hasExactly(value, ["facetId", "defaultSiteId", "labels", "sites"], ["facetId", "labels", "sites"])) {
+    return "presentation:shell-invalid";
+  }
+  if (typeof value.facetId !== "string" || !ID.test(value.facetId)) return "presentation:shell-invalid";
+  const labels = readContextLabels(value.labels);
+  if (labels === null) return "presentation:shell-invalid";
+  if (!Array.isArray(value.sites) || value.sites.length === 0) return "presentation:shell-invalid";
+  if (value.sites.length > UNO_PRESENTATION_LIMITS.items) return "presentation:shell-invalid";
+  const sites: UnoPresentationContextSite[] = [];
+  const seen = new Set<string>();
+  for (const candidate of value.sites) {
+    if (!isRecord(candidate)) return "presentation:shell-invalid";
+    if (!hasExactly(candidate, ["siteId", "labels"], ["siteId", "labels"])) return "presentation:shell-invalid";
+    if (typeof candidate.siteId !== "string" || !ID.test(candidate.siteId)) return "presentation:shell-invalid";
+    // One Site twice inside one Facet is two labels for one website; neither may win silently.
+    if (seen.has(candidate.siteId)) return "presentation:shell-invalid";
+    seen.add(candidate.siteId);
+    const siteLabels = readContextLabels(candidate.labels);
+    if (siteLabels === null) return "presentation:shell-invalid";
+    sites.push(Object.freeze({ siteId: candidate.siteId, labels: siteLabels }));
+  }
+  // A default that names no Site of its own Facet would offer a Site the Facet does not list, so it is refused rather than ignored.
+  let defaultSiteId: string | null = null;
+  if (value.defaultSiteId !== undefined) {
+    if (typeof value.defaultSiteId !== "string" || !seen.has(value.defaultSiteId)) {
+      return "presentation:shell-invalid";
+    }
+    defaultSiteId = value.defaultSiteId;
+  }
+  return Object.freeze({ facetId: value.facetId, defaultSiteId, labels, sites: Object.freeze(sites) });
+}
+
+/**
+ * Validate the optional installation-wide `context` inventory.
+ *
+ * `undefined` returns `null`: a file written before the four selectors existed keeps presenting exactly as it did. A present but malformed
+ * inventory refuses the whole file, because offering a Facet whose Sites nobody authored would be the product inventing the visitor's choices.
+ */
+export function readUnoPresentationContext(
+  value: unknown,
+): UnoPresentationContext | UnoPresentationRefusal | null {
+  if (value === undefined) return null;
+  if (!isRecord(value)) return "presentation:shell-invalid";
+  if (!hasExactly(value, ["facets"], ["facets"])) return "presentation:shell-invalid";
+  if (!Array.isArray(value.facets) || value.facets.length === 0) return "presentation:shell-invalid";
+  if (value.facets.length > UNO_PRESENTATION_LIMITS.items) return "presentation:shell-invalid";
+  const facets: UnoPresentationContextFacet[] = [];
+  const seen = new Set<string>();
+  for (const candidate of value.facets) {
+    const facet = readContextFacet(candidate);
+    if (typeof facet === "string") return facet;
+    // One Facet once: the order is the authored order, so a repeat is an authoring mistake rather than something to merge.
+    if (seen.has(facet.facetId)) return "presentation:shell-invalid";
+    seen.add(facet.facetId);
+    facets.push(facet);
+  }
+  return Object.freeze({ facets: Object.freeze(facets) });
 }
 
 /**
@@ -391,7 +515,7 @@ function readSite(value: unknown): UnoPresentationSite | UnoPresentationRefusal 
  */
 export function validateUnoPresentationConfig(value: unknown): UnoPresentationConfigResult {
   if (!isRecord(value)) return { accepted: false, reason: "presentation:not-object" };
-  if (!hasExactly(value, ["version", "sites"], ["version", "sites"])) {
+  if (!hasExactly(value, ["version", "sites", "context"], ["version", "sites"])) {
     return { accepted: false, reason: "presentation:unknown-key" };
   }
   if (value.version !== UNO_PRESENTATION_CONFIG_VERSION) {
@@ -414,9 +538,14 @@ export function validateUnoPresentationConfig(value: unknown): UnoPresentationCo
     sites.push(site);
   }
 
+  // `WO-STD-008`: the installation-wide selector inventory. Optional, so a file that authors none keeps its ordinary presentation; present and
+  // malformed refuses the whole file rather than dropping the inventory and silently showing no selectors.
+  const context = readUnoPresentationContext(value.context);
+  if (typeof context === "string") return { accepted: false, reason: "presentation:shell-invalid" };
+
   return {
     accepted: true,
-    config: Object.freeze({ version: UNO_PRESENTATION_CONFIG_VERSION, sites: Object.freeze(sites) }),
+    config: Object.freeze({ version: UNO_PRESENTATION_CONFIG_VERSION, sites: Object.freeze(sites), context }),
   };
 }
 

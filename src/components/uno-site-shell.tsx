@@ -27,7 +27,7 @@ import type {
   UnoSiteNavigationEntry,
 } from "../application/plan-uno-site-navigation";
 import type { UnoSiteLanguageEntry } from "../application/plan-uno-language-options";
-import type { UnoSiteSwitchPlan } from "../application/plan-uno-site-switch";
+import type { UnoContextOrderedSelectorKey, UnoContextSelectorPlan } from "../application/plan-uno-context-choices";
 import type { UnoNavigationIcon } from "../core/efs/uno-navigation-icon";
 import type {
   UnoBusiness,
@@ -79,11 +79,11 @@ export interface UnoSiteHeaderProps {
   /** `M1`: the optional authored return path to the installation's own introduction, or `null` when the Site published none. */
   readonly returnLink: { readonly href: string; readonly label: string } | null;
   /**
-   * The proven websites of this one Entity, or `null` when this Installation publishes only one Site. It sits in the controls region
-   * beside the other preferences and never inside a navigation landmark, because it chooses the whole context rather than a destination
-   * of the current one.
+   * `WO-STD-008`: the four proved context selectors — Facet, Site, Page and Language — in that order, or `null` when this installation authored
+   * no context inventory. The row sits in the controls region and before every other control, because it chooses the whole context rather than a
+   * destination inside it, and it precedes the navigation landmark that follows the header.
    */
-  readonly siteSwitch: UnoSiteSwitchPlan | null;
+  readonly context: readonly UnoContextSelectorPlan[] | null;
   readonly theme: UnoTheme | null;
   /** The one address that records a colour-scheme choice, or `null` when this Site fixed the scheme and offers no control. */
   readonly themeHrefOf: ((theme: UnoSiteThemeValue) => string) | null;
@@ -414,49 +414,107 @@ export function UnoSiteFrame({
 }
 
 /**
- * The Site switcher: the other websites of this one Entity, in the authored order the planner proved.
+ * The dictionary's word for one selector (`WO-STD-008` §7.3).
  *
- * WHY A DISCLOSURE AND NOT A `<select>`. A `select` needs script to act on a change; Uno's shell has no client boundary. A native `<details>`
- * is the platform's own disclosure: it opens with a keystroke or a click, exposes its own expanded state, needs no script, and every option is
- * an ordinary link — so the control works with scripting unavailable, a crawler reading it finds real destinations, and the current Site is
- * marked with `aria-current` rather than by colour alone.
- *
- * WHY IT IS NOT THE LANGUAGE CONTROL. Choosing a website changes the whole context (its Pages, its navigation, its labels); choosing a
- * language stays inside one website. They are two controls with two names, never one list, so neither can be mistaken for the other. A Site
- * that has no sibling publishes no switcher at all — the planner answers `single-site` and the header renders nothing here.
+ * The four keys are optional, so an installation that has not authored them still renders. `context.site` falls back to the existing generic
+ * `site.label`, and `context.language` to `language.label`; the Facet and Page selectors fall back to the authored value they are already showing,
+ * which is authored content rather than an invented English word.
  */
-export function UnoSiteSwitcher({
-  label,
-  plan,
+function contextLabelOf(copy: UnoDictionary, key: UnoContextOrderedSelectorKey, current: string): string {
+  if (key === "facet") return copy["context.facet"] ?? current;
+  if (key === "site") return copy["context.site"] ?? copy["site.label"] ?? current;
+  if (key === "page") return copy["context.page"] ?? current;
+  return copy["context.language"] ?? copy["language.label"];
+}
+
+/**
+ * The four selectors: Facet → Site → Page → Language, in that order, and nothing they were not given.
+ *
+ * WHY A `<form>` AND NOT A SCRIPT. A `<select>` has no per-option destination a browser can follow by itself: a form submits to one fixed action
+ * and the chosen option arrives as a field. The action is therefore the one address that resolves a context choice, and the form — never a client
+ * boundary, never an inline handler — carries the choice. That is what makes the row usable with scripting disabled while staying server-rendered
+ * HTML, exactly like the preference controls beside it.
+ *
+ * WHY A ONE-ITEM LIST IS NOT A DROPDOWN. A select with a single option asks a visitor to open a list to learn what is already true. One eligible
+ * choice is therefore stated as text, which also keeps it out of the tab order. A selector with no eligible choice is rendered by no element at
+ * all — never an empty, disabled or visually clipped control.
+ *
+ * VISIBILITY IS AUTHORED. `selector.visible` was decided by the presentation file (Page override → Site default → visible), so a hidden selector
+ * is omitted from the document entirely and cannot be revealed by a style, a width or a preference.
+ */
+export function UnoSiteContext({
+  copy,
+  selectors,
 }: {
-  /** The dictionary's own word for this control. Absent when the locale predates the key, in which case the header renders no control. */
-  readonly label: string;
-  readonly plan: UnoSiteSwitchPlan;
+  readonly copy: UnoDictionary;
+  readonly selectors: readonly UnoContextSelectorPlan[];
 }) {
-  const current = plan.options.find((option) => option.current) ?? null;
+  const visible = selectors.filter((selector) => selector.visible);
+  if (visible.length === 0) return null;
   return (
-    <nav aria-label={label} className="uno-sites">
-      <details className="uno-sites__disclosure">
-        <summary className="uno-sites__summary">
-          {/* The visible caption names the control; the current Site is its value, so the closed control states where the visitor is. */}
-          <span className="uno-sites__caption">{label}</span>
-          {current === null ? null : <span className="uno-sites__current">{current.label}</span>}
-          <svg aria-hidden="true" className="uno-sites__glyph" fill="none" focusable="false" viewBox="0 0 24 24">
-            <path d="M6 9.5 12 15.5 18 9.5" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} />
-          </svg>
-        </summary>
-        <ul className="uno-sites__panel">
-          {plan.options.map((option) => (
-            <li key={`${option.site.facetId}/${option.site.siteId}`}>
-              {/* The current Site is a real destination too: it is marked, not disabled, so the list stays one list of websites. */}
-              <a aria-current={option.current ? "true" : undefined} href={option.href}>
-                {option.label}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </details>
-    </nav>
+    <div className="uno-context">
+      {visible.map((selector) => {
+        const label = contextLabelOf(copy, selector.key, selector.currentLabel);
+        const id = `uno-context-${selector.key}`;
+        return (
+          <div className="uno-context__field" key={selector.key}>
+            {selector.kind === "select" ? (
+              <form action="/uno-context" className="uno-context__form" method="post">
+                <label className="uno-context__label" htmlFor={id}>
+                  {label}
+                </label>
+                {/* Every option is a proved destination: an unqualified or rejected target never reaches this list. The current choice is the
+                    one the served Page actually is, never a stored preference. */}
+                <div className="uno-context__control">
+                  <select className="uno-context__select" defaultValue={selector.currentValue} id={id} name="target">
+                    {selector.options.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                  {/* `WO-STD-008` §7.3 and ADR-004: activation is explicit. A bare `<select>` cannot commit — pressing Enter in it opens the
+                      list rather than submitting — so the form carries one submit control, which is what makes the choice reachable with a
+                      keyboard, with a pointer and with scripting unavailable. It is named by the same label the list is, because it commits
+                      that field and nothing else. */}
+                  <button aria-label={label} className="uno-context__go" type="submit">
+                    <svg aria-hidden="true" fill="none" focusable="false" viewBox="0 0 24 24">
+                      <path
+                        d="M6 9.5 12 15.5 18 9.5"
+                        stroke="currentColor"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={1.8}
+                      />
+                    </svg>
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <p className="uno-context__value">
+                <span className="uno-context__label">{label}</span>{" "}
+                <span className="uno-context__current">{selector.currentLabel}</span>
+              </p>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * The authored demonstration notice (`WO-STD-008` §7.6): one plain paragraph, in the reading column, above the Page's first heading.
+ *
+ * It is authored content reached through an optional presentation slot — not a template feature, not dismissible, not stored, not conditional on a
+ * locale guess and unaffected by selector visibility. A Site that authored none renders nothing at all, not an empty wrapper: this component is
+ * only ever reached when the Site's own context carried a notice for the locale being served.
+ */
+export function UnoSiteNotice({ text }: { readonly text: string }) {
+  return (
+    <p className="uno-notice" role="note">
+      {text}
+    </p>
   );
 }
 
@@ -475,13 +533,10 @@ export function UnoSiteHeader({
   modeHrefOf,
   preferredLocaleTag,
   returnLink,
-  siteSwitch,
+  context,
   theme,
   themeHrefOf,
 }: UnoSiteHeaderProps) {
-  // The website switcher needs a word for itself. A locale that predates the optional key renders no control rather than an unnamed landmark,
-  // which is the same outcome as a Site that publishes no sibling.
-  const siteLabel = copy["site.label"];
   return (
     <header className="uno-header" data-nav={mode ?? "bar"} data-theme={theme ?? undefined}>
       <div className="uno-shell uno-header__row">
@@ -505,13 +560,13 @@ export function UnoSiteHeader({
             of this Entity, the composition, the colour scheme and the language. None of them is a destination of the current Site's
             navigation, so none of them belongs in a navigation landmark. */}
         <div className="uno-header__controls">
+          {/* `WO-STD-008`: Facet → Site → Page → Language, first in the region and first in the reading order, because these four choose the
+              whole context the Page below belongs to. The row renders nothing at all when this installation authored no context. */}
+          {context === null ? null : <UnoSiteContext copy={copy} selectors={context} />}
           {action === null ? null : (
             <a className="uno-header__action" href={action.href}>
               {action.label}
             </a>
-          )}
-          {siteSwitch === null || siteLabel === undefined ? null : (
-            <UnoSiteSwitcher label={siteLabel} plan={siteSwitch} />
           )}
           {modeChooser && modeHrefOf !== null ? (
             <CompositionControl copy={copy} mode={mode ?? "bar"} modeHrefOf={modeHrefOf} />

@@ -21,15 +21,16 @@ import {
   UnoSiteHeader,
   UnoSiteMain,
   UnoSiteNavigation,
+  UnoSiteNotice,
   UnoSiteRail,
 } from '../../../components/uno-site-shell';
 import { readUnoServingDictionary } from '../../../config/uno-dictionaries';
 import { unoPreferenceHref, unoPreferenceReturnPath } from '../../../config/uno-preference-href';
 import { readUnoServingPublicLocations } from '../../../config/uno-public-locations';
 import {
+  planUnoServingContext,
   planUnoServingDiscovery,
   planUnoServingNavigation,
-  planUnoServingSiteSwitch,
 } from '../../../config/uno-serving';
 import { readUnoServingBrandMark, readUnoServingContactLinks } from '../../../config/uno-shell-facts';
 import { UnoFocusVisibility } from '../../../components/uno-focus-visibility';
@@ -153,16 +154,27 @@ export async function renderSiteShell(input: UnoSiteShellInput): Promise<ReactNo
   const contactLinks = readUnoServingContactLinks(page, copy);
   const locations = readUnoServingPublicLocations(page);
 
-  // The other websites of this one Entity, each destination proved by the same publication gate this Page passed. `null` is the honest answer
-  // for an installation with one Site, and the header then renders no switcher rather than a control with one option in it.
-  const siteSwitch = await planUnoServingSiteSwitch({
+  // `WO-STD-008`: the four context selectors and the authored notice, every destination proved by the same publication gate this Page passed.
+  // `absent` is the compatibility answer — an installation that authored no context renders no row and no notice, exactly as it did before.
+  const context = await planUnoServingContext({
     host,
     site: { facetId: page.identity.facetId, siteId: page.identity.siteId },
     localeTag: page.identity.localeTag,
-    routePath: page.identity.routePath,
+    pageId: page.identity.pageId,
   });
+  const contextPlan = context.status === 'planned' ? context.plan : null;
 
-  const content = <UnoSiteMain layout={navigation.plan.layout}>{children}</UnoSiteMain>;
+  // `WO-STD-008` §7.6: the authored notice is the first thing in the reading column — below the selector row and above the Page's own first
+  // heading or hero — so it is present on direct entry, after any resolved redirect and after a client-side history change, in both compositions
+  // and at every width. A Site that authored none renders no notice and no wrapper.
+  const content = (
+    <UnoSiteMain layout={navigation.plan.layout}>
+      {contextPlan?.notice === null || contextPlan?.notice === undefined ? null : (
+        <UnoSiteNotice text={contextPlan.notice} />
+      )}
+      {children}
+    </UnoSiteMain>
+  );
   // `F3`/`U05`: the structured-data graph and the analytics beacon describe this Page without being part of it, so they are the one thing that belongs after
   // `</main>` and before the footer. The Page below cannot place them itself — it renders the children this shell wraps — and a `script` inside the landmark
   // would be content the Page never authored.
@@ -192,7 +204,7 @@ export async function renderSiteShell(input: UnoSiteShellInput): Promise<ReactNo
         modeHrefOf={modeChooser ? modeHrefOf : null}
         preferredLocaleTag={preferredLocaleTag}
         returnLink={navigation.plan.returnLink}
-        siteSwitch={siteSwitch.status === 'planned' ? siteSwitch.plan : null}
+        context={contextPlan === null ? null : contextPlan.selectors}
         theme={navigation.plan.theme}
         themeHrefOf={themeHrefOf}
       />

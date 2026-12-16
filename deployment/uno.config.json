@@ -61,6 +61,12 @@
       "siteId": "ww",
       "origin": "https://uno-starter.example",
       "pathPrefix": "/demo-2/"
+    },
+    {
+      "facetId": "uno",
+      "siteId": "project",
+      "origin": "https://uno-starter.example",
+      "pathPrefix": "/project/"
     }
   ]
 }

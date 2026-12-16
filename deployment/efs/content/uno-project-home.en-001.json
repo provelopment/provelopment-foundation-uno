@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "title": "Foundation Uno",
+  "description": "The neutral starting point: one Entity, published Facets, and Sites you can replace with your own. Nothing here is a client, a traded business or an offer.",
+  "visibility": "public",
+  "sections": [
+    {
+      "id": "project-hero",
+      "module": "content.hero",
+      "props": {
+        "eyebrow": "Uno Project",
+        "lede": "Foundation Uno is a neutral starting point. It publishes one Entity, a set of Facets and the Sites beneath them, and every Page here is authored, declared and validated before it is served.",
+        "support": "This Page describes the project itself. It is not a business, it sells nothing, and it makes no claim about any organisation that adopts it."
+      }
+    },
+    {
+      "id": "project-what",
+      "module": "content.prose",
+      "props": {
+        "heading": "What the project is",
+        "text": "Uno gives an organisation one place to declare what it publishes: its identity, the Sites that present it, the Pages under each Site and the languages those Pages are written in. The declarations are read, validated and proved before anything is served, so a Page that is draft, unlisted or unbound simply is not reachable."
+      }
+    },
+    {
+      "id": "project-facets-heading",
+      "module": "content.heading",
+      "props": {
+        "text": "How the demonstration is arranged",
+        "level": 2
+      }
+    },
+    {
+      "id": "project-facets",
+      "module": "layout.grid",
+      "props": {
+        "cards": [
+          {
+            "title": "Facets",
+            "body": "A Facet groups the Sites that present one thing. This installation publishes four: this project, the Foundation demonstration, and two demonstration businesses."
+          },
+          {
+            "title": "Sites, Pages and languages",
+            "body": "Each Site has its own address and its own Pages. Each Page is published in the languages its Site declares, and a destination is offered only once it has been proved."
+          }
+        ]
+      }
+    },
+    {
+      "id": "project-neutral",
+      "module": "content.prose",
+      "props": {
+        "variant": "callout",
+        "heading": "A starting point, not a website to keep",
+        "text": "Replace this content with your own organisation's. The other Sites in this demonstration are examples, and their names, prices and contact details are invented for illustration."
+      }
+    }
+  ]
+}

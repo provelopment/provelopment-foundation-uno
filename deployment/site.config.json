@@ -1,5 +1,161 @@
 {
   "version": 1,
+  "context": {
+    "facets": [
+      {
+        "facetId": "uno",
+        "defaultSiteId": "project",
+        "labels": {
+          "en-001": "Uno Project",
+          "en-GB": "Uno Project",
+          "en-US": "Uno Project",
+          "en-AU": "Uno Project",
+          "en-CA": "Uno Project"
+        },
+        "sites": [
+          {
+            "siteId": "project",
+            "labels": {
+              "en-001": "Project",
+              "en-GB": "Project",
+              "en-US": "Project",
+              "en-AU": "Project",
+              "en-CA": "Project"
+            }
+          }
+        ]
+      },
+      {
+        "facetId": "foundation",
+        "defaultSiteId": "main",
+        "labels": {
+          "en-001": "Uno demo",
+          "en-GB": "Uno demo",
+          "en-US": "Uno demo",
+          "en-AU": "Uno demo",
+          "en-CA": "Uno demo"
+        },
+        "sites": [
+          {
+            "siteId": "main",
+            "labels": {
+              "en-001": "Global",
+              "en-GB": "Global",
+              "en-US": "Global",
+              "en-AU": "Global",
+              "en-CA": "Global"
+            }
+          },
+          {
+            "siteId": "germany",
+            "labels": {
+              "en-001": "Germany",
+              "en-GB": "Germany",
+              "en-US": "Germany",
+              "en-AU": "Germany",
+              "en-CA": "Germany"
+            }
+          }
+        ]
+      },
+      {
+        "facetId": "landscapes",
+        "defaultSiteId": "ww",
+        "labels": {
+          "en-001": "Demo Business 1",
+          "en-GB": "Demo Business 1",
+          "en-US": "Demo Business 1",
+          "en-AU": "Demo Business 1",
+          "en-CA": "Demo Business 1"
+        },
+        "sites": [
+          {
+            "siteId": "ww",
+            "labels": {
+              "en-001": "Global",
+              "en-GB": "Global",
+              "en-US": "Global",
+              "en-AU": "Global",
+              "en-CA": "Global"
+            }
+          },
+          {
+            "siteId": "london",
+            "labels": {
+              "en-001": "London",
+              "en-GB": "London",
+              "en-US": "London",
+              "en-AU": "London",
+              "en-CA": "London"
+            }
+          },
+          {
+            "siteId": "los-angeles",
+            "labels": {
+              "en-001": "Los Angeles",
+              "en-GB": "Los Angeles",
+              "en-US": "Los Angeles",
+              "en-AU": "Los Angeles",
+              "en-CA": "Los Angeles"
+            }
+          },
+          {
+            "siteId": "new-york",
+            "labels": {
+              "en-001": "New York",
+              "en-GB": "New York",
+              "en-US": "New York",
+              "en-AU": "New York",
+              "en-CA": "New York"
+            }
+          },
+          {
+            "siteId": "sydney",
+            "labels": {
+              "en-001": "Sydney",
+              "en-GB": "Sydney",
+              "en-US": "Sydney",
+              "en-AU": "Sydney",
+              "en-CA": "Sydney"
+            }
+          },
+          {
+            "siteId": "toronto",
+            "labels": {
+              "en-001": "Toronto",
+              "en-GB": "Toronto",
+              "en-US": "Toronto",
+              "en-AU": "Toronto",
+              "en-CA": "Toronto"
+            }
+          }
+        ]
+      },
+      {
+        "facetId": "cleaning",
+        "defaultSiteId": "ww",
+        "labels": {
+          "en-001": "Demo Business 2",
+          "en-GB": "Demo Business 2",
+          "en-US": "Demo Business 2",
+          "en-AU": "Demo Business 2",
+          "en-CA": "Demo Business 2"
+        },
+        "sites": [
+          {
+            "siteId": "ww",
+            "labels": {
+              "en-001": "Global",
+              "en-GB": "Global",
+              "en-US": "Global",
+              "en-AU": "Global",
+              "en-CA": "Global"
+            }
+          }
+        ]
+      }
+    ]
+  },
   "sites": [
     {
       "site": {
@@ -66,6 +222,15 @@
           ]
         },
         "contact": true
+      },
+      "context": {
+        "notice": {
+          "en-001": "This is a demonstration website for Foundation Uno. Nothing here is a real business or an offer.",
+          "en-GB": "This is a demonstration website for Foundation Uno. Nothing here is a real business or an offer.",
+          "en-US": "This is a demonstration website for Foundation Uno. Nothing here is a real business or an offer.",
+          "en-AU": "This is a demonstration website for Foundation Uno. Nothing here is a real business or an offer.",
+          "en-CA": "This is a demonstration website for Foundation Uno. Nothing here is a real business or an offer."
+        }
       }
     },
     {
@@ -140,6 +305,15 @@
           ]
         },
         "contact": true
+      },
+      "context": {
+        "notice": {
+          "en-001": "This is a demonstration website for Foundation Uno. Nothing here is a real business or an offer.",
+          "en-GB": "This is a demonstration website for Foundation Uno. Nothing here is a real business or an offer.",
+          "en-US": "This is a demonstration website for Foundation Uno. Nothing here is a real business or an offer.",
+          "en-AU": "This is a demonstration website for Foundation Uno. Nothing here is a real business or an offer.",
+          "en-CA": "This is a demonstration website for Foundation Uno. Nothing here is a real business or an offer."
+        }
       }
     },
     {
@@ -235,6 +409,29 @@
       "returnLink": {
         "href": "/",
         "label": "Back to Foundation Uno"
+      },
+      "context": {
+        "notice": {
+          "en-001": "This is a demo site, not a real business. Names, prices and contact details are examples.",
+          "en-GB": "This is a demo site, not a real business. Names, prices and contact details are examples.",
+          "en-US": "This is a demo site, not a real business. Names, prices and contact details are examples.",
+          "en-AU": "This is a demo site, not a real business. Names, prices and contact details are examples.",
+          "en-CA": "This is a demo site, not a real business. Names, prices and contact details are examples."
+        },
+        "pageGroups": {
+          "about": "about",
+          "offerings": "offerings",
+          "contact": "contact",
+          "faqs": "faqs",
+          "testimonials": "testimonials"
+        },
+        "pages": {
+          "contact": {
+            "selectors": {
+              "language": false
+            }
+          }
+        }
       }
     },
     {
@@ -321,6 +518,22 @@
       "returnLink": {
         "href": "/",
         "label": "Back to Foundation Uno"
+      },
+      "context": {
+        "notice": {
+          "en-001": "This is a demo site, not a real business. Names, prices and contact details are examples.",
+          "en-GB": "This is a demo site, not a real business. Names, prices and contact details are examples.",
+          "en-US": "This is a demo site, not a real business. Names, prices and contact details are examples.",
+          "en-AU": "This is a demo site, not a real business. Names, prices and contact details are examples.",
+          "en-CA": "This is a demo site, not a real business. Names, prices and contact details are examples."
+        },
+        "pageGroups": {
+          "about": "about",
+          "offerings": "offerings",
+          "contact": "contact",
+          "faqs": "faqs",
+          "testimonials": "testimonials"
+        }
       }
     },
     {
@@ -407,6 +620,22 @@
       "returnLink": {
         "href": "/",
         "label": "Back to Foundation Uno"
+      },
+      "context": {
+        "notice": {
+          "en-001": "This is a demo site, not a real business. Names, prices and contact details are examples.",
+          "en-GB": "This is a demo site, not a real business. Names, prices and contact details are examples.",
+          "en-US": "This is a demo site, not a real business. Names, prices and contact details are examples.",
+          "en-AU": "This is a demo site, not a real business. Names, prices and contact details are examples.",
+          "en-CA": "This is a demo site, not a real business. Names, prices and contact details are examples."
+        },
+        "pageGroups": {
+          "about": "about",
+          "offerings": "offerings",
+          "contact": "contact",
+          "faqs": "faqs",
+          "testimonials": "testimonials"
+        }
       }
     },
     {
@@ -493,6 +722,22 @@
       "returnLink": {
         "href": "/",
         "label": "Back to Foundation Uno"
+      },
+      "context": {
+        "notice": {
+          "en-001": "This is a demo site, not a real business. Names, prices and contact details are examples.",
+          "en-GB": "This is a demo site, not a real business. Names, prices and contact details are examples.",
+          "en-US": "This is a demo site, not a real business. Names, prices and contact details are examples.",
+          "en-AU": "This is a demo site, not a real business. Names, prices and contact details are examples.",
+          "en-CA": "This is a demo site, not a real business. Names, prices and contact details are examples."
+        },
+        "pageGroups": {
+          "about": "about",
+          "offerings": "offerings",
+          "contact": "contact",
+          "faqs": "faqs",
+          "testimonials": "testimonials"
+        }
       }
     },
     {
@@ -579,6 +824,22 @@
       "returnLink": {
         "href": "/",
         "label": "Back to Foundation Uno"
+      },
+      "context": {
+        "notice": {
+          "en-001": "This is a demo site, not a real business. Names, prices and contact details are examples.",
+          "en-GB": "This is a demo site, not a real business. Names, prices and contact details are examples.",
+          "en-US": "This is a demo site, not a real business. Names, prices and contact details are examples.",
+          "en-AU": "This is a demo site, not a real business. Names, prices and contact details are examples.",
+          "en-CA": "This is a demo site, not a real business. Names, prices and contact details are examples."
+        },
+        "pageGroups": {
+          "about": "about",
+          "offerings": "offerings",
+          "contact": "contact",
+          "faqs": "faqs",
+          "testimonials": "testimonials"
+        }
       }
     },
     {
@@ -665,6 +926,22 @@
       "returnLink": {
         "href": "/",
         "label": "Back to Foundation Uno"
+      },
+      "context": {
+        "notice": {
+          "en-001": "This is a demo site, not a real business. Names, prices and contact details are examples.",
+          "en-GB": "This is a demo site, not a real business. Names, prices and contact details are examples.",
+          "en-US": "This is a demo site, not a real business. Names, prices and contact details are examples.",
+          "en-AU": "This is a demo site, not a real business. Names, prices and contact details are examples.",
+          "en-CA": "This is a demo site, not a real business. Names, prices and contact details are examples."
+        },
+        "pageGroups": {
+          "about": "about",
+          "offerings": "offerings",
+          "contact": "contact",
+          "faqs": "faqs",
+          "testimonials": "testimonials"
+        }
       }
     },
     {
@@ -753,6 +1030,87 @@
       "returnLink": {
         "href": "/",
         "label": "Back to Foundation Uno"
+      },
+      "context": {
+        "notice": {
+          "en-001": "This is a demo site, not a real business. Names, prices and contact details are examples.",
+          "en-GB": "This is a demo site, not a real business. Names, prices and contact details are examples.",
+          "en-US": "This is a demo site, not a real business. Names, prices and contact details are examples.",
+          "en-AU": "This is a demo site, not a real business. Names, prices and contact details are examples.",
+          "en-CA": "This is a demo site, not a real business. Names, prices and contact details are examples."
+        },
+        "pageGroups": {
+          "about": "about",
+          "offerings": "offerings",
+          "contact": "contact",
+          "faqs": "faqs",
+          "testimonials": "testimonials"
+        }
+      }
+    },
+    {
+      "site": {
+        "facetId": "uno",
+        "siteId": "project"
+      },
+      "brand": {
+        "name": "Foundation Uno",
+        "homePage": "home"
+      },
+      "mode": "bar",
+      "modeChooser": true,
+      "layout": "narrow",
+      "theme": "auto",
+      "branding": {
+        "header": {
+          "zone": "brand",
+          "path": "uno-logo.svg"
+        },
+        "icon": {
+          "zone": "brand",
+          "path": "uno-logo.svg"
+        }
+      },
+      "seo": {
+        "title": "Foundation Uno — project",
+        "descriptions": {
+          "en-001": "The Uno Project: what Foundation Uno is, and how its Facets, Sites, Pages and languages are declared before anything is served."
+        }
+      },
+      "navigation": {
+        "ariaLabel": "Primary",
+        "items": [
+          {
+            "page": "home",
+            "icon": "home",
+            "labels": {
+              "en-001": "Home"
+            }
+          }
+        ]
+      },
+      "returnLink": {
+        "href": "/",
+        "label": "Back to Foundation Uno"
+      },
+      "footer": {
+        "navigation": {
+          "items": [
+            {
+              "page": "home"
+            }
+          ]
+        },
+        "contact": false
+      },
+      "context": {
+        "notice": {
+          "en-001": "This is a demonstration website for Foundation Uno. Nothing here is a real business or an offer.",
+          "en-GB": "This is a demonstration website for Foundation Uno. Nothing here is a real business or an offer.",
+          "en-US": "This is a demonstration website for Foundation Uno. Nothing here is a real business or an offer.",
+          "en-AU": "This is a demonstration website for Foundation Uno. Nothing here is a real business or an offer.",
+          "en-CA": "This is a demonstration website for Foundation Uno. Nothing here is a real business or an offer."
+        }
       }
     }
   ]
