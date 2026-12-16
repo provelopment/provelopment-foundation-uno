@@ -138,6 +138,41 @@ nothing, and every request is served from the files on disk.
   words. A Site's declared default may answer a regional locale of the **same** language (`de-AT` from `de-CH`) and the answer names the locale
   that answered; it never answers across languages.
 
+### The four context selectors and the demonstration notice (`WO-STD-008`)
+
+A Site's Pages are reached through four independent selectors — **Facet → Site → Page → Language** — rendered in that order as server HTML in the
+header's controls region, before the navigation landmark. They are authored presentation data: everything below is edited in
+`deployment/site.config.json` and `deployment/uno.config.json`, never in code.
+
+- **The Facet inventory.** A top-level `context.facets` array, in the order visitors see it. Each Facet states its `facetId`, `labels` (one entry per
+  authored locale tag), the `sites` it offers (each with its own `siteId` and `labels`) and optionally `defaultSiteId`, which must name one of that
+  Facet's own Sites. Nothing is derived from an id, a list position or a Site title: the labels you write are the words on screen.
+- **The `/project/` binding.** `deployment/uno.config.json` binds the `uno`/`project` Site at `{ "pathPrefix": "/project/" }`. That prefix collides
+  with neither the root binding nor any other whole-segment prefix, and `tests/unit/uno-serving-qualified-authority.test.ts` re-checks the committed
+  declaration on every run. A Site is offered only where it is bound to the authority the visitor is already reading.
+- **Selector names.** Four optional dictionary keys — `context.facet`, `context.site`, `context.page` and `context.language` — present in all five
+  shipped dictionaries. A dictionary written before they existed still renders: `context.site` falls back to `site.label`, `context.language` to
+  `language.label`, and the Facet and Page selectors to the authored value they are already showing. Add the keys to any new locale you author.
+- **One choice is not a choice.** A selector whose eligible set has one member renders that value as text, not a dropdown, and costs no focus stop.
+  That is why Uno Project shows a static Site, Page and Language today, and why every Site shows Language as text: each declares exactly one locale.
+  Declare a second locale on a Site and its Language becomes a dropdown with no code change.
+- **Visibility.** Per Site, `context.selectors: { "facet": false, "site": …, "page": …, "language": … }`; per Page,
+  `context.pages["<pageId>"].selectors: { … }`. Precedence is Page → Site → visible, and **an unset or unrecognised value means visible**. A hidden
+  selector is omitted from the document entirely; hiding never unpublishes a Page and never changes what another selector offers. The demonstration
+  ships exactly one override — `landscapes`/`ww`, Page `contact`, Language hidden — and every other Page of that Site still shows it.
+- **Counterpart Pages.** `context.pageGroups` maps a published `pageId` to an authored group name. Switching Site lands on the Page carrying the
+  same group in the target Site when that Site publishes one, and otherwise on that Site's authored Home. The demonstration groups `about`,
+  `offerings`, `contact`, `faqs` and `testimonials` across its seven business Sites and deliberately leaves the legal Pages ungrouped, so the Home
+  fallback is observable rather than hypothetical. Never rename a group to match a slug: the match is by authored name only.
+- **The notice.** `context.notice`, one entry per authored locale tag. Each Site renders the entry for the one locale it declares, as a single
+  `role="note"` paragraph in the reading column, below the selector row and above the Page's first heading. It is authored demonstration content:
+  not dismissible, not stored, not conditional on a locale guess and unaffected by selector visibility. A Site that authors no `notice` renders
+  nothing at all — no paragraph and no wrapper — which is why an ordinary or neutral installation is unchanged.
+- **How a choice is made.** Each multi-choice selector is a `<select>` inside `<form method="post" action="/uno-context">` with one explicit submit
+  control. The chosen option's value is the destination's own proved path, and `POST /uno-context` answers `303` to that Page's canonical address,
+  refusing anything this authority does not publish. It writes no cookie: choosing a context chooses a destination, not a stored preference.
+  Activation needs no script, and `GET /uno-context` changes nothing.
+
 ## 5. Upgrade and rollback
 
 ### The analytics collector (`F6.14`)

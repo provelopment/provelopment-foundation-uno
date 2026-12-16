@@ -333,12 +333,24 @@ describe("the optional dictionary keys", () => {
     return partial;
   };
 
-  it("keeps `site.label` optional, and the reference set complete anyway", () => {
-    // The optional list is the migration contract: exactly the keys a dictionary authored before the key existed may omit.
-    expect([...UNO_DICTIONARY_OPTIONAL_KEYS]).toEqual(["site.label"]);
-    expect(UNO_DICTIONARY_REQUIRED_KEYS).not.toContain("site.label");
-    expect(Object.keys(UNO_DICTIONARY_REFERENCE)).toContain("site.label");
-    expect(UNO_DICTIONARY_REQUIRED_KEYS).toHaveLength(Object.keys(UNO_DICTIONARY_CATALOGUE).length - 1);
+  it("keeps the four selector names and `site.label` optional, and the reference set complete anyway", () => {
+    // The optional list is the migration contract: exactly the keys a dictionary authored before the key existed may omit. `WO-STD-008`
+    // added the four selector names, so an installation that has not authored them keeps rendering rather than refusing every Page over one
+    // missing word — the selector falls back instead.
+    expect([...UNO_DICTIONARY_OPTIONAL_KEYS]).toEqual([
+      "site.label",
+      "context.facet",
+      "context.site",
+      "context.page",
+      "context.language",
+    ]);
+    for (const key of UNO_DICTIONARY_OPTIONAL_KEYS) {
+      expect(UNO_DICTIONARY_REQUIRED_KEYS).not.toContain(key);
+      expect(Object.keys(UNO_DICTIONARY_REFERENCE)).toContain(key);
+    }
+    expect(UNO_DICTIONARY_REQUIRED_KEYS).toHaveLength(
+      Object.keys(UNO_DICTIONARY_CATALOGUE).length - UNO_DICTIONARY_OPTIONAL_KEYS.length,
+    );
   });
 
   it("accepts a dictionary authored before the key existed, and renders no text for it", () => {
