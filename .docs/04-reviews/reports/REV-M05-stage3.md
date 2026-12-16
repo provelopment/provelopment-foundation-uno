@@ -12,6 +12,7 @@
 | Measurability | §8 items 1–16 are each checkable by a named command or a DOM assertion; §9 gives the exact gates, URL list, widths and scripting matrix. |
 | Evidence | §10 fixes the report structure, including a per-criterion mapping and an explicit list of unrun cases. |
 | Containment | Unpushed branch, loopback-only runtime, transmissions OFF, no provider or DNS action, local rollback in §11. |
+| Declaration fidelity | Checked against `manifest.json` at the baseline: three Facets and nine Sites today, exactly one declared locale per Site (`en-001`, `en-GB`, `en-US`, `en-AU`, `en-CA` across the set), and `about`, `offerings`, `contact`, `faqs` and `testimonials` published in all seven demonstration Sites, which is what makes §7.4's group list and §8 items 4–7 and 9–10 checkable as written. `landscapes/ww` publishes `contact` for the single authored override, and the legal Pages exist but are deliberately left ungrouped. A first draft of this order asserted a five-option Language `<select>`; that contradicted the declarations, was corrected before approval, and is recorded here so the Executor does not reintroduce it. |
 
 **Conditions the Executor must honour.**
 

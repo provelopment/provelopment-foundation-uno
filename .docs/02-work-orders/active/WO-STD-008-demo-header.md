@@ -99,7 +99,7 @@ Leave `uno.config.json`'s existing `default` (`foundation`/`main`) and `language
 
 **7.2 The four Facets and their order**
 
-The visitor-facing Facet list is exactly, in this order, with these labels authored for all five demonstration locales:
+The visitor-facing Facet list is exactly, in this order, with labels authored for the locale each Site declares — collectively `en-001`, `en-GB`, `en-US`, `en-AU` and `en-CA`, so author all five keys on every Site:
 
 | Facet | `facetId` | Sites offered | Default Site |
 | --- | --- | --- | --- |
@@ -113,7 +113,7 @@ Facet labels, Site labels and the defaults are authored presentation data in `de
 **7.3 Selector behavior**
 
 - Order is visual, DOM and keyboard: Facet, Site, Page, Language, then the existing navigation.
-- A selector whose eligible set has one member is **not** a dropdown: it renders the single choice as static text with the current choice exposed to assistive technology. Project therefore shows a static Site and a static Page; Demo Business 2 shows a static Site; every language selector stays a dropdown because each Site declares five locales.
+- A selector whose eligible set has one member is **not** a dropdown: it renders the single choice as static text, with the current choice exposed to assistive technology. Against today's declarations that means, exactly: Facet is a four-option `<select>` on every demonstration Page; Site is a `<select>` on Uno demo (two Sites) and Demo Business 1 (six Sites) and static on Uno Project and Demo Business 2 (one Site each); Page is a `<select>` wherever the selected Site publishes more than one Page and static on Uno Project; Language is static everywhere, because every demonstration Site declares exactly one locale. A Site that later declares a second locale turns Language into a `<select>` with no code change.
 - A selector with two or more eligible members is a labelled `<select>` with every eligible option present and the current choice selected. No option is ever empty, and no option navigates by script.
 - Changing Facet offers that Facet's Sites with its authored default selected. Changing Site offers that Site's published Pages. Changing Page or Language keeps the current Facet and Site.
 - Every option's destination comes from the qualified proof already used for the Website selector (`src/application/plan-uno-site-switch.ts` through `src/config/uno-serving.ts`). A Page option exists only when that Page is published for the selected Site and resolved through that Site's qualified binding; an unqualified or rejected target is not rendered as an option at all.
@@ -130,7 +130,7 @@ Every selector is visible by default. Per-Site `context.selectors` and per-Page 
 
 **7.6 The demonstration notice**
 
-Each of the seven demonstration Sites carries authored `context.notice` text for all five locales, and it renders as one plain paragraph with `role="note"` on **every** Page of that Site: below the selector row and above the Page's first heading or hero, inside the same reading column as the Page content, in both the bar and sidebar compositions and at every width.
+Each of the seven demonstration Sites carries authored `context.notice` text keyed by locale — write all five keys so a Site may adopt any locale without a code change, while each Site renders the entry for the one locale it declares — and it renders as one plain paragraph with `role="note"` on **every** Page of that Site: below the selector row and above the Page's first heading or hero, inside the same reading column as the Page content, in both the bar and sidebar compositions and at every width.
 
 - **Uno Project** and **Uno demo**: `This is a demonstration website for Foundation Uno. Nothing here is a real business or an offer.`
 - **Demo Business 1** and **Demo Business 2**: `This is a demo site, not a real business. Names, prices and contact details are examples.`
@@ -144,10 +144,10 @@ Measurable, verified by the commands in §9. Each numbered item is a review chec
 1. `pnpm build` exits 0 with no new warning introduced by this change.
 2. Every previously published demonstration URL still returns its existing content and status; `uno.config.json`'s ordered `pathPrefix` list differs from the baseline only by the appended `/project/` binding.
 3. Programmatic assertion: all ten `pathPrefix` values are unique, `/project/` collides with none of them, and the root binding is still `foundation`/`main`.
-4. `GET /demo-1-london/offerings` renders four labelled controls in DOM order Facet, Site, Page, Language; Facet is a `<select>` with exactly four options in the order Uno Project, Uno demo, Demo Business 1, Demo Business 2 and Demo Business 1 selected; Site is a `<select>` with exactly six options and London selected; Page is a `<select>` with Offerings selected; Language is a `<select>` offering `en-001`, `en-GB`, `en-US`, `en-AU` and `en-CA`.
-5. `GET /demo-2/` renders a static Site value (Global, no Site `<select>`), a static Page value, a Facet `<select>` and a Language `<select>`.
-6. `GET /project/` renders static Facet, Site and Page values for Uno Project with no `<select>` for any of the three, a Language `<select>` offering `en-001`, and the Uno Project notice.
-7. `GET /germany/` offers Sites Global and Germany only, and its Language `<select>` offers `en-001` only.
+4. `GET /demo-1-london/offerings` renders four labelled controls in DOM order Facet, Site, Page, Language. Facet is a `<select>` with exactly four options in the order Uno Project, Uno demo, Demo Business 1, Demo Business 2, with Demo Business 1 selected. Site is a `<select>` with exactly six options (Global, London, Los Angeles, New York, Sydney, Toronto) with London selected. Page is a `<select>` with Offerings selected. Language is static text naming the current locale, `en-GB`, with no `<select>`.
+5. `GET /demo-2/` renders a static Site value (Global, no Site `<select>`), a Page `<select>`, a Facet `<select>` with four options and Demo Business 2 selected, and static `en-001` for Language.
+6. `GET /project/` renders a Facet `<select>` with four options and Uno Project selected, plus static Site, Page and Language values and no `<select>` for those three, and the Uno Project notice. No control on that Page offers a business Site or a business Page.
+7. `GET /germany/` offers exactly two Site options (Global, Germany) with Germany selected, a Page `<select>` containing Berlin and Frankfurt, and static `en-001` for Language.
 8. Each of the seven demonstration Sites shows its facet's exact notice text on every Page listed in §9.5, including on direct entry, and `GET /` shows no notice at all.
 9. From `GET /demo-1/about`, choosing Demo Business 2 resolves to Cleaning's `about` Page when that Page is published with the same group; it must never resolve to a 404. From a demonstration legal Page that carries no group, choosing another Site lands on that Site's authored Home.
 10. The authored override hides Language on `landscapes`/`ww`/`contact` only: that URL has no Language control while `landscapes`/`ww`/`about` and every other Page still does.
@@ -175,7 +175,7 @@ pnpm test:boundaries
 pnpm test:docs
 ```
 
-**9.2 Targeted suites** — `pnpm test -- tests/unit/uno-site-switch.test.ts tests/unit/uno-serving-qualified-authority.test.ts tests/unit/uno-context-choices.test.ts`. The new planner's cases must cover: four-facet order; singleton collapse for Facet/Site/Page; five-locale language list; per-Page override resolution including unset and unrecognised values; counterpart resolution and the ungrouped fallback to Home; and rejection of an unqualified target.
+**9.2 Targeted suites** — `pnpm test -- tests/unit/uno-site-switch.test.ts tests/unit/uno-serving-qualified-authority.test.ts tests/unit/uno-context-choices.test.ts`. The new planner's cases must cover: four-facet order; singleton collapse for each of the four selectors from real declared counts (Facet 4, Uno demo Sites 2, Demo Business 1 Sites 6, every Site's locale 1); per-Page override resolution including unset and unrecognised values; counterpart resolution and the ungrouped fallback to Home; and rejection of an unqualified target.
 
 **9.3 Runtime HTTP** — `pnpm build && pnpm start` on an ephemeral port bound to `127.0.0.1`, then `pnpm test:http` with its health host set to loopback (or the equivalent host-qualified request made directly), plus explicit `curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n'` checks for:
 
@@ -183,7 +183,7 @@ pnpm test:docs
 
 Every one must be 200 after any declared redirect, and every final body must contain that Site's notice text and the four control labels.
 
-**9.4 Configuration assertions** — a short `node -e` check, output pasted: unique `pathPrefix` values, `/project/` collision-free, root binding unchanged, ten bindings total, and the seven demonstration Sites present in `site.config.json` with five-locale notices.
+**9.4 Configuration assertions** — a short `node -e` check, output pasted: unique `pathPrefix` values, `/project/` collision-free, root binding unchanged, ten bindings total, and the seven demonstration Sites present in `site.config.json` with a notice entry for each Site's declared locale.
 
 **9.5 Rendered matrix** — with Playwright already in the repository's dev dependencies, report for each case: control set and order, each selection, notice text and position, first navigation request and status, any redirect chain, final URL, Back state, and whether the case ran.
 
