@@ -1,6 +1,6 @@
 ---
 id: STATE-LEDGER
-status: Stage 2 — planning review passed; independent benchmark verification next; 008 pre-draft gates open; Owner sealing on hold
+status: Stage 3 — WO-STD-008 approved and ready for execution; later orders not drafted; Owner sealing on hold
 updated_by: REV-Tier2
 updated_at: 2026-12-15
 baseline_commit: c44e29c8cc113a233d1e79d5fc6d42304dbb31ce
@@ -40,6 +40,12 @@ Critical or Major findings block progression. REV alone authorises implementatio
 ## 2. Queue and common gates
 
 No active work order on the planning branch. All eight IDs below are provisional, not yet drafted, reserved or approved. The local MCA planning base is descended from the live platform pin and has no tree differences outside `.docs/`; it is not a verified implementation start or a deployment pin.
+
+### Queue state (2026-12-15)
+
+- **`WO-STD-008` — `Ready for Execution`.** Drafted as [WO-STD-008-demo-header.md](02-work-orders/active/WO-STD-008-demo-header.md) and approved in [REV-M05-stage3.md](04-reviews/reports/REV-M05-stage3.md) for dispatch on `wo/008-demo-header` from the governance commit that carries the order, with product tree equal to `2d926f6acc1b41458f6a964f4bd8dcc7dd8c6aa1`. Every mapping, label, default, notice string and the `/project/` binding is fixed in the order; the Executor decides nothing.
+- **`008a`, `009`, `010`–`014` — not drafted.** Each needs its own Stage 3 review. The remaining seven IDs are still provisional, not reserved.
+- **Benchmark evidence — deferred, not waived.** The rendered legacy benchmark is no longer an entry condition for 008, because the order fixes every mapping from committed declarations. It remains required for `008a` (placement, artwork, integrated comparison) and for the M-05 corrective audit, and no part of it may be inferred.
 
 - **GitHub and queue pins (2026-12-15):** Authenticated `gh api user` returned `provelopment`; repository permissions included admin and push. `git ls-remote --symref origin HEAD 'refs/heads/*' 'refs/tags/*'` and paginated `gh api` branch listing agreed: default `main` and `work/uno-assurance` = `2d926f6acc1b41458f6a964f4bd8dcc7dd8c6aa1`; `template/neutral` = `bc09fd0869183fcda4ec772ef019eeda1490f061`. The only other live heads were `docs/mca-ia` = `f59e3a6b9a243b6ff2702ee527514caaa0bd65b0` and `temp/audit-authorities-481bc5e` = `37fa0dfbd564896a8a16471c1a90b30a3d5b598c`. No live `wo/*` or open PRs. `mca/m05-plan-revision` was absent from the live listing and its exact ref query returned 404; the MCA decision is local. At these pins and local planning HEAD, `git ls-tree -r` and `git grep` found no filename or frontmatter ID matches for `008`, `008a`, `009`, `010`, `011`, `012`, `013`, or `014` in the active/archive trees; the two other live heads have no such queues. This is point-in-time collision evidence, not reservation. Recheck before drafting; stop on drift.
 - **Archived 005 provenance:** Platform Reviewer closure `6bee0a60565306389b4724db07537bff9d0d121b` archived blob `fb7924fc40c0cfa821018f2a4450e3ae3098a8e7` and is a platform ancestor. Neutral does not descend from that closure; its scaffold sync `2b78c8c985a12122ca156e95b5351748bc2a00a0` carries the identical archive blob. Both tips also carry byte-identical `REV-005-r0` and `AUD-M03-gate3`. Neutral alone still carries the distinct active blob `0bb73acee12c3a980d3ff5333a875cad56a2e8f4` (`Approved with Conditions`). REV disposition is required before 009; do not change the archive or retire the active copy in EP.
