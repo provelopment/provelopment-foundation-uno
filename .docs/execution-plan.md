@@ -1,11 +1,9 @@
 # Execution Plan — remaining executable work (EP)
-Initial migration baseline materialised by MCA per approved protocol; EP owns subsequent elaboration. Revision 1. [Master plan](plan.md). Baseline main 2d926f6acc1b41458f6a964f4bd8dcc7dd8c6aa1; only bounded MIG-EX-01 immediately authorised, review conditional on EX submission. Product steps proposed, held until migration acceptance and fresh authority.
+Initial migration baseline materialised by MCA per approved protocol; EP owns subsequent elaboration. Revision 1. [Master plan](plan.md). Baseline main 2d926f6acc1b41458f6a964f4bd8dcc7dd8c6aa1; MIG-OWN-01 awaits explicit Owner acceptance. Product steps proposed, held until migration acceptance and fresh authority.
 
 | ID | Master | Predecessor / gate | Actor | Outcome / scope | Acceptance / evidence | State |
 | --- | --- | --- | --- | --- | --- | --- |
-| MIG-EX-01 | MIG | Published pin + actual workspace validated | EX | Persist governance in UNO-PERSISTENT, preserve all technical state, retire old process records | Exact remote/local inventory and raw bytes, both plans, protected path/blob/mode, refs/work/hygiene evidence | Authorised |
-| MIG-REV-01 | MIG | EX report submitted and retrievable | Independent REV/AUD | Independent combined outcome review; retire consumed records and synchronise final retirement | Actual local and remote inventory, raw bytes, technical preservation, idle slot, no stale authority, reachable decision | Conditional |
-| MIG-OWN-01 | MIG | Independent PASS and verified parity/retirement | Owner | Accept migration only | Explicit Owner decision; consume migration records, no extra audit | Pending |
+| MIG-OWN-01 | MIG | Independent PASS and verified parity/retirement; decision evidence pinned at 64cec0515352d1af5a53c97d2d7fdb2ade8e853c:.docs/execution-report.md | Owner | Accept migration only | Explicit Owner decision; consume migration records, no extra audit | Pending |
 | UNO-PLAN-01 | NEXT | Owner accepts MIG | EP/REV | Detail inherited obligations, exact refs/release evidence, serial main integration and minimal branch/workflow plan | EP executable assignments, dependencies and acceptance, REV readiness; no implicit deletion | Proposed |
 | UNO-GOV-01 | NEXT | UNO-PLAN-01 readiness + authority | EX/REV | Reconcile legacy validator/test, packaging and CI assumptions with SEAOP | Scoped normal engineering, preserve product gates; accepted integration to main | Proposed |
 | UNO-HOST-01 | NEXT | UNO-PLAN-01 and applicable UNO-GOV-01 gate; Owner cost/hosting authority | EP/EX/REV/AUD | Separately plan and migrate to Railway, retire Vercel use, preserve product/neutral state and OFF defaults | Safe trigger controls, exact candidate, independent evidence and Owner deployment authority | Proposed |
