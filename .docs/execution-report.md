@@ -1,7 +1,19 @@
-# Execution report — MCA migration closure validation and ordinary planning transition
+# Execution report
 
-Role MCA | GitHub-only direct-docs | migration closure / initiate UNO-PLAN-01 | ChatGPT GPT-6.2, existing Owner-directed MCA session. 17 Dec 2026. No local inspection, edits or new audit.
+<!-- Reusable empty report slot. The assigned Actor replaces this template with actual current-run evidence. No previous-run content. -->
 
-Owner acceptance 82102547b3636f4173cfefb7550f0ce905510e8d:.docs/execution-report.md; independent PASS 64cec0515352d1af5a53c97d2d7fdb2ade8e853c:.docs/execution-report.md; final EX synchronisation evidence 3b3ac17193d35908eb6d56cd9da64ed53214397b:.docs/execution-report.md; final verified closure tip 6217c1151a26bfc65bf321c906d2311c5ec71847. Observed live GitHub branch and reachable publication ancestry, 568 tracked entries including exactly five canonical .docs files, idle report blob identical to template, 529 protected path/blob/mode entries unchanged versus original baseline 2d926f6acc1b41458f6a964f4bd8dcc7dd8c6aa1, framework unchanged, final EX report-only commit then retirement of two consumed records and restore slot. All other remote heads unchanged. Owner-returned final physical parity, clean status, 22 local branches, local-only work and scratch hygiene are supported by EX actual observations, not MCA direct disk checks. Serving-model identity in local run not observable. No repeat review. MIG accepted and closed; no new migration step, no active S01.
+## Run identity
 
-Ordinary planning authority: Owner's prior instruction to proceed after closure, simplify serial main-oriented development, retain inherited obligations and move to Railway instead of Vercel. Issue EP UNO-PLAN-01 r1 on new S02, planning only. No material architecture change, product implementation, technical integration, release, paid service or hosting action authorised. EP to inspect preserved local work and existing gates, decompose actual remaining obligations and submit for normal independent REV readiness. G08 public/no active deployment per Owner confirmation; no PR opened, communication pushes excluded by existing workflow filters. No local files or scratch used, no product verification. Approved default Ollama route retained conditionally; current public catalogue access did not verify exact tag (stale/inaccessible results), account/client capability and credit entitlement not observed; Owner/EP must qualify actual route before execution, no silent fallback. No invented benchmark or serving identity. New assignment and handoff to be published after evidence reachability and report restored to idle template. Final publication readback in Owner return.
+## Outcome and work performed
+
+## Changed paths and exact revisions
+
+## Acceptance criteria and verification evidence
+
+## Deviations, blockers and not-run checks
+
+## Workspace, documentation parity and hygiene
+
+## Remaining work and next handoff
+
+<!-- Populate run identity with Actor role, assignment/revision, stream, attempt, actual model if observable, base/candidate/target and environment as applicable. State actual work/review, role decision scope (if applicable) and results, exact evidence and limitations, cleanup and current local state; redact private details. Record observed/supplied/pending/not-run separately. Publish by local Git for every local Actor, including read-only review, partial or blocked runs when safe. GitHub-only MCA is the sole direct report exception. Report post-publication observations in the Owner return. Reset the live slot only under the G11 evidence-preservation rule. -->

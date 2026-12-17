@@ -1,0 +1,17 @@
+stream_id: S02
+assignment: UNO-PLAN-01
+revision: 1
+milestone: NEXT
+predecessors:
+  - 6217c1151a26bfc65bf321c906d2311c5ec71847:migration-closure
+gate: independent-plan-readiness
+status: authorised
+candidate_ref: seaop/communication
+base_sha: 0f615e3215df388f23aea536a7414efdad627f57
+candidate_sha: null
+target_ref: seaop/communication
+workspace: UNO-PERSISTENT
+actor: EP
+attempt: 1
+next_action: elaborate-remaining-execution-plan
+record_revision: 1
