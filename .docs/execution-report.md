@@ -1,14 +1,19 @@
-# Execution report — MCA final migration acceptance and retirement
+# Execution report
 
-Role MCA | action MIG-OWN-01 acceptance / mechanical retirement | S01 closure | attempt 1 | GitHub-only direct-docs | ChatGPT GPT-6.2, Owner-directed. No local project inspection or writes; no new architecture or product work.
+<!-- Reusable empty report slot. The assigned Actor replaces this template with actual current-run evidence. No previous-run content. -->
 
-## Owner decision
-On 17 December 2026 the Owner explicitly stated: "I formally ACCEPT MIG-OWN-01. Authorise the MCA to perform final migration documentation retirement and synchronisation, without another audit. Proceed." Scope: migration only, not product acceptance, release, deployment, integration or branch retirement.
+## Run identity
 
-Independent combined REV/AUD PASS is reachable at 64cec0515352d1af5a53c97d2d7fdb2ade8e853c:.docs/execution-report.md; reviewed retirement publication 0f6c104111d02683c5a292ec1715d6c7620c5c5a. Prior MCA and EX decisions/evidence are preserved by ancestry. MCA independently verified GitHub decision/report, five canonical project files, idle slot equal to framework template, all 529 protected path/blob/mode entries unchanged vs 2d926f6acc1b41458f6a964f4bd8dcc7dd8c6aa1 and 33 framework files identical to the approved source. Other remote refs unchanged. Local physical parity and hygiene at the reviewed revision are supported by independent REV and Owner-returned evidence, not MCA local observations. Reviewer's serving model not observable; no repeat audit. Vercel suspension remains Owner-supplied; G08 public/no active deployment. No paid processing or CI/deployment deliberately triggered.
+## Outcome and work performed
 
-## Mechanical disposition
-Record acceptance durably first; after verifying this evidence commit, retire master MIG row and execution MIG-OWN-01 row, replace the surviving UNO-PLAN-01 dependency on acceptance with this reachable decision and final local sync prerequisite, restore idle report. Keep all proposed product obligations and technical state unchanged. Existing local-only work (notably wo/008b-demo-header-verification @ 1b17c393cf167003d2bd2f3037123ee9b83f6344, reported 27 commits / 37 files above baseline) must be considered during ordinary planning, not merged now. Temporary receiving EX sync assignment/handoff only as required for the authorised final physical synchronisation; no reopened review or new technical stream. Current workspace alias UNO-PERSISTENT, private root only in Owner dispatch. EX must report actual local checks through local Git, then retire its consumed instruction/handoff and restore idle slot under explicit Owner/MCA mechanical closure authority; verify final remote/disk parity after retirement, return actual readback without recursively reporting removal. No self-approval: Owner acceptance and REV PASS already recorded. No additional audit, no ordinary EP or implementation authority implied. No source, tests, configs, workflows, product docs, hosting, or refs other than communication to be changed. Post-publication observations belong in Owner return; local final sync pending EX.
+## Changed paths and exact revisions
 
-## Next route
-EX final synchronisation only, then return to Owner/MCA for ordinary UNO-PLAN-01 dispatch. No product work authorised by this report.
+## Acceptance criteria and verification evidence
+
+## Deviations, blockers and not-run checks
+
+## Workspace, documentation parity and hygiene
+
+## Remaining work and next handoff
+
+<!-- Populate run identity with Actor role, assignment/revision, stream, attempt, actual model if observable, base/candidate/target and environment as applicable. State actual work/review, role decision scope (if applicable) and results, exact evidence and limitations, cleanup and current local state; redact private details. Record observed/supplied/pending/not-run separately. Publish by local Git for every local Actor, including read-only review, partial or blocked runs when safe. GitHub-only MCA is the sole direct report exception. Report post-publication observations in the Owner return. Reset the live slot only under the G11 evidence-preservation rule. -->
