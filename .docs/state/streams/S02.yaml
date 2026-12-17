@@ -5,13 +5,13 @@ milestone: NEXT
 predecessors:
   - 6217c1151a26bfc65bf321c906d2311c5ec71847:migration-closure
 gate: independent-plan-readiness
-status: authorised
+status: submitted-for-readiness
 candidate_ref: seaop/communication
 base_sha: 0f615e3215df388f23aea536a7414efdad627f57
-candidate_sha: null
+candidate_sha: 22a917f206cb7499591e43ef269fae7fbae15544
 target_ref: seaop/communication
 workspace: UNO-PERSISTENT
-actor: EP
+actor: REV
 attempt: 1
-next_action: elaborate-remaining-execution-plan
-record_revision: 1
+next_action: independent-plan-readiness
+record_revision: 2
