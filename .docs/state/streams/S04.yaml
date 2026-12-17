@@ -1,0 +1,17 @@
+stream_id: S04
+assignment: UNO-M05-02
+revision: 2
+milestone: NEXT
+predecessors:
+  - cded3ec0765f13d297fcdf262e41b9d948dbc693:independent-lineage-publication-review
+gate: independent-frozen-product-verification-review
+status: authorised
+candidate_ref: wo/008b-demo-header-verification
+base_sha: 1b17c393cf167003d2bd2f3037123ee9b83f6344
+candidate_sha: null
+target_ref: wo/008b-demo-header-verification
+workspace: UNO-PERSISTENT
+actor: EX
+attempt: 1
+next_action: verify-frozen-product-and-publish-evidence
+record_revision: 1
