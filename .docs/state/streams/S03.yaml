@@ -1,0 +1,17 @@
+stream_id: S03
+assignment: UNO-M05-01
+revision: 2
+milestone: NEXT
+predecessors:
+  - 05199dbae3f656bc265288367dd131b3366cb68d:independent-plan-readiness
+gate: independent-lineage-publication-review
+status: authorised
+candidate_ref: wo/008b-demo-header-verification
+base_sha: 1b17c393cf167003d2bd2f3037123ee9b83f6344
+candidate_sha: null
+target_ref: wo/008b-demo-header-verification
+workspace: UNO-PERSISTENT
+actor: EX
+attempt: 1
+next_action: screen-and-publish-exact-lineage
+record_revision: 1
