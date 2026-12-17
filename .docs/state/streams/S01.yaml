@@ -1,0 +1,16 @@
+stream_id: S01
+assignment: MIG-EX-01
+revision: 1
+milestone: MIG
+predecessors: []
+gate: independent-governance-review-and-Owner-acceptance
+status: authorised
+candidate_ref: seaop/communication
+base_sha: 2d926f6acc1b41458f6a964f4bd8dcc7dd8c6aa1
+candidate_sha: null
+target_ref: seaop/communication
+workspace: UNO-PERSISTENT
+actor: EX
+attempt: 1
+next_action: persistent-governance-only-synchronisation
+record_revision: 1

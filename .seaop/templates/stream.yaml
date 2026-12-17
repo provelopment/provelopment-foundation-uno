@@ -1,0 +1,16 @@
+stream_id: S01
+assignment: WO-001
+revision: 1
+milestone: M01
+predecessors: []
+gate: integrated-and-closed
+status: draft
+candidate_ref: wo/S01/WO-001
+base_sha: null
+candidate_sha: null
+target_ref: main
+workspace: null
+actor: EP
+attempt: 1
+next_action: readiness-review
+record_revision: 1

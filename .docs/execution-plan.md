@@ -1,0 +1,16 @@
+# Execution Plan — remaining executable work (EP)
+Initial migration baseline materialised by MCA per approved protocol; EP owns subsequent elaboration. Revision 1. [Master plan](plan.md). Baseline main 2d926f6acc1b41458f6a964f4bd8dcc7dd8c6aa1; only bounded MIG-EX-01 immediately authorised, review conditional on EX submission. Product steps proposed, held until migration acceptance and fresh authority.
+
+| ID | Master | Predecessor / gate | Actor | Outcome / scope | Acceptance / evidence | State |
+| --- | --- | --- | --- | --- | --- | --- |
+| MIG-EX-01 | MIG | Published pin + actual workspace validated | EX | Persist governance in UNO-PERSISTENT, preserve all technical state, retire old process records | Exact remote/local inventory and raw bytes, both plans, protected path/blob/mode, refs/work/hygiene evidence | Authorised |
+| MIG-REV-01 | MIG | EX report submitted and retrievable | Independent REV/AUD | Independent combined outcome review; retire consumed records and synchronise final retirement | Actual local and remote inventory, raw bytes, technical preservation, idle slot, no stale authority, reachable decision | Conditional |
+| MIG-OWN-01 | MIG | Independent PASS and verified parity/retirement | Owner | Accept migration only | Explicit Owner decision; consume migration records, no extra audit | Pending |
+| UNO-PLAN-01 | NEXT | Owner accepts MIG | EP/REV | Detail inherited obligations, exact refs/release evidence, serial main integration and minimal branch/workflow plan | EP executable assignments, dependencies and acceptance, REV readiness; no implicit deletion | Proposed |
+| UNO-GOV-01 | NEXT | UNO-PLAN-01 readiness + authority | EX/REV | Reconcile legacy validator/test, packaging and CI assumptions with SEAOP | Scoped normal engineering, preserve product gates; accepted integration to main | Proposed |
+| UNO-HOST-01 | NEXT | UNO-PLAN-01 and applicable UNO-GOV-01 gate; Owner cost/hosting authority | EP/EX/REV/AUD | Separately plan and migrate to Railway, retire Vercel use, preserve product/neutral state and OFF defaults | Safe trigger controls, exact candidate, independent evidence and Owner deployment authority | Proposed |
+| UNO-BASE-01 | SEAL | UNO-PLAN-01, relevant accepted work integrated | EX/REV | Confirm main/platform and neutral lineage, parity and historical digest/release/tag status; preserve unique history | Exact refs and technical contract evidence; no redundant merges based on stale checklist | Proposed |
+| UNO-VIS-01 | SEAL | UNO-HOST-01 and UNO-BASE-01 applicable gates | Owner | Live visual approval: nine-Site switcher, header/tagline/H1 stable bar/sidebar, Website Directory, primary/secondary demos | Actual Owner visual approval or separately authorised corrections | Proposed |
+| UNO-SEAL-01 | SEAL | UNO-VIS-01, independent gates, explicit Owner authority | Owner / assigned EX | Final release/sealing/tag decision; provider transmissions OFF until separately authorised | Exact authorised commit/digest/tag and independent evidence | Proposed |
+
+Serial S01 migration; one workspace, canonical report slot. EP refines ordinary work after closure; REV validates readiness. On independent closure delete consumed steps, assignments, reports, handoffs and state after preserving pinned evidence. No completed list; both plans stay in parity. Cancellation does not satisfy dependencies.

@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SEAOP active stream record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "stream_id",
+    "assignment",
+    "revision",
+    "milestone",
+    "predecessors",
+    "gate",
+    "status",
+    "candidate_ref",
+    "target_ref",
+    "actor",
+    "attempt",
+    "next_action",
+    "record_revision"
+  ],
+  "properties": {
+    "stream_id": {
+      "type": "string",
+      "pattern": "^S[0-9]+$"
+    },
+    "assignment": {
+      "type": "string",
+      "minLength": 1
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "milestone": {
+      "type": "string",
+      "minLength": 1
+    },
+    "predecessors": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "gate": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "submitted-for-readiness",
+        "authorised",
+        "in-progress",
+        "submitted-for-review",
+        "accepted",
+        "integration-authorised",
+        "integrated",
+        "closed",
+        "blocked",
+        "rework-required",
+        "escalated",
+        "cancelled"
+      ]
+    },
+    "candidate_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "base_sha": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+    },
+    "candidate_sha": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^(?:[0-9a-f]{40}|[0-9a-f]{64})$"
+    },
+    "target_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "workspace": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "actor": {
+      "enum": [
+        "MCA",
+        "EP",
+        "EX",
+        "REV",
+        "AUD",
+        "OWN"
+      ]
+    },
+    "attempt": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
+    },
+    "next_action": {
+      "type": "string",
+      "minLength": 1
+    },
+    "record_revision": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}
