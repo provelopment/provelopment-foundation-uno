@@ -1,3 +1,19 @@
-# MCA authority — UNO-M05-03 r2
+# Execution report
 
-Owner explicitly approved the two Tabler alternatives, all other legacy artwork unchanged. C1 resolved by pinned donor provenance and exact blob IDs/size in amended order; SHA-256 to be computed and independently verified from raw blobs at entry. C2 authorised attempt 1 conditional on entry checks; C3 binding. REV readiness f4f5f2d661d4b2d710dc4f241948bfba04dd235e; investigation e76207e97748faa7bf2715ff57ae61049defa9ca. Bounded design amendment only, no full replanning. Dependency retrieval limited as in order. GitHub-only MCA; no local inspection or tests, actual model/credits not observed. No technical writes. Independent execution review required; no integration authority.
+<!-- Reusable empty report slot. The assigned Actor replaces this template with actual current-run evidence. No previous-run content. -->
+
+## Run identity
+
+## Outcome and work performed
+
+## Changed paths and exact revisions
+
+## Acceptance criteria and verification evidence
+
+## Deviations, blockers and not-run checks
+
+## Workspace, documentation parity and hygiene
+
+## Remaining work and next handoff
+
+<!-- Populate run identity with Actor role, assignment/revision, stream, attempt, actual model if observable, base/candidate/target and environment as applicable. State actual work/review, role decision scope (if applicable) and results, exact evidence and limitations, cleanup and current local state; redact private details. Record observed/supplied/pending/not-run separately. Publish by local Git for every local Actor, including read-only review, partial or blocked runs when safe. GitHub-only MCA is the sole direct report exception. Report post-publication observations in the Owner return. Reset the live slot only under the G11 evidence-preservation rule. -->

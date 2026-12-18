@@ -1,18 +1,18 @@
 stream_id: S05
-assignment: UNO-M05-03-PLAN
-revision: 1
+assignment: UNO-M05-03
+revision: 2
 milestone: NEXT
 predecessors:
-  - b5168e601370bce289b45a7b66500906ead110c4:independent-frozen-product-verification-acceptance
-  - a131f1830fe5885f0a2b774d2f204f00adf0965f:mca-owner-disposition-s04-closure
-gate: independent-plan-readiness
-status: accepted
-candidate_ref: seaop/communication
-base_sha: cd80c0d9e9decd4aa216174ad8fe67e2516f2b88
-candidate_sha: 199fbae20bb93b7dba0795dce6838e3e6832a73e
-target_ref: seaop/communication
+  - f4f5f2d661d4b2d710dc4f241948bfba04dd235e:conditional-standard-readiness
+  - a8d9ce4a407c7f07f9ddf971a80045cf4754e508:mca-owner-authority-amendment
+gate: independent-implementation-review
+status: authorised
+candidate_ref: wo/008b-demo-header-verification
+base_sha: ca5ab6658e53934fde0a16e5ebea95f69f1018f6
+candidate_sha: null
+target_ref: wo/008b-demo-header-verification
 workspace: UNO-PERSISTENT
-actor: MCA
+actor: EX
 attempt: 1
-next_action: owner-design-disposition-of-toggle-alternative-before-fresh-ex-authority
-record_revision: 4
+next_action: bounded-f1-redaction-and-008a-implementation
+record_revision: 5
