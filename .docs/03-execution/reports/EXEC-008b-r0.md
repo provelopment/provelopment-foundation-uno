@@ -128,7 +128,7 @@ $ tsc --noEmit
 ```
 $ vitest run tests/unit --exclude "**/.temp/**" --exclude "**/.working-trees/**"
 
-[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90mC:/Users/Sean/Documents/Provelopment/00.foundation-uno[39m
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90m[LOCAL_WORKSPACE_REDACTED][39m
 
  [32mΓ£ô[39m tests/unit/uno-brand-asset.test.ts [2m([22m[2m21 tests[22m[2m)[22m[32m 271[2mms[22m[39m
  [32mΓ£ô[39m tests/unit/uno-request-body.test.ts [2m([22m[2m11 tests[22m[2m)[22m[33m 380[2mms[22m[39m
