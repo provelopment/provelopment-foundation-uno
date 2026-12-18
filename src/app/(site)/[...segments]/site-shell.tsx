@@ -13,6 +13,7 @@ import { cookies, headers } from 'next/headers';
 import type { ReactNode } from 'react';
 
 import { planUnoLanguageOptions } from '../../../application/plan-uno-language-options';
+import type { UnoSiteNavigationEntry } from '../../../application/plan-uno-site-navigation';
 import type { UnoPublishedPageAccepted } from '../../../application/plan-uno-published-page';
 import type { UnoPageMedia } from '../../../core/assets/uno-owned-media';
 import {
@@ -23,6 +24,8 @@ import {
   UnoSiteNavigation,
   UnoSiteNotice,
   UnoSiteRail,
+  type UnoSiteBrandMark,
+  type UnoSiteNavigationToggleArtwork,
 } from '../../../components/uno-site-shell';
 import { readUnoServingDictionary } from '../../../config/uno-dictionaries';
 import { unoPreferenceHref, unoPreferenceReturnPath } from '../../../config/uno-preference-href';
@@ -140,6 +143,18 @@ export async function renderSiteShell(input: UnoSiteShellInput): Promise<ReactNo
 
   // `F5`/`F6`: the brand slots are confined files the reader proved exist; an absent one renders the wordmark instead of a broken image, and a footer the
   // Site never declared grows no second copy of the name.
+  // `WO-STD-008a`: the navigation artwork is resolved through the same confined reader — a declared navigation-artwork reference reaches a
+  // servable `src` only when that file is proved to exist inside `public/brand/` and its bytes are inert artwork. A reference that does not
+  // prove falls back to the built-in drawing, never to a broken image.
+  const artworkOf = (entry: UnoSiteNavigationEntry): UnoSiteBrandMark | null =>
+    entry.artwork == null ? null : readUnoServingBrandMark(entry.artwork);
+  const toggleArtwork: UnoSiteNavigationToggleArtwork | null =
+    navigation.plan.toggleArtwork === null
+      ? null
+      : {
+          open: readUnoServingBrandMark(navigation.plan.toggleArtwork.open),
+          close: readUnoServingBrandMark(navigation.plan.toggleArtwork.close),
+        };
   const branding = navigation.plan.branding ?? null;
   const brandMark = readUnoServingBrandMark(branding?.header ?? null);
   const footerMark = readUnoServingBrandMark(branding?.footer ?? null);
@@ -189,7 +204,12 @@ export async function renderSiteShell(input: UnoSiteShellInput): Promise<ReactNo
       {/* `UX-06`: the correction for a document that keeps a band across it — it acts only on a control that is genuinely clipped or covered, and leaves the
           native behaviour of every other reveal, fragment and restored scroll untouched. */}
       <UnoFocusVisibility />
-      <UnoSiteFrame layout={navigation.plan.layout} mode={mode} modeChooser={modeChooser}>
+      <UnoSiteFrame
+        barPosition={navigation.plan.barPosition}
+        layout={navigation.plan.layout}
+        mode={mode}
+        modeChooser={modeChooser}
+      >
       <UnoSiteHeader
         action={navigation.plan.action}
         brand={navigation.plan.brand}
@@ -212,10 +232,12 @@ export async function renderSiteShell(input: UnoSiteShellInput): Promise<ReactNo
         <div className="uno-frame__body" data-nav="sidebar">
           <UnoSiteRail
             ariaLabel={navigation.plan.ariaLabel}
+            artworkOf={artworkOf}
             copy={copy}
             entries={navigation.plan.entries}
             railHrefOf={railHrefOf}
             state={railState}
+            toggleArtwork={toggleArtwork}
           />
           {content}
         </div>

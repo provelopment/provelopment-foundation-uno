@@ -722,6 +722,26 @@ main,
   block-size: 1rem;
 }
 
+/* `WO-STD-008a`: an authored toggle artwork pair. The transient panel's open state is document state (`<details open>`), so the
+   stylesheet chooses which authored mark is painted — the closed state offers to open the rail, the open state offers to close it —
+   and the pair's own boxes fill the summary mark exactly as the drawn glyph did. */
+.uno-rail__toggle-state {
+  display: inline-flex;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.uno-rail__toggle-state > .uno-nav__icon {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.uno-rail__disclosure[open] .uno-rail__toggle-state--closed,
+.uno-rail__disclosure:not([open]) .uno-rail__toggle-state--open {
+  display: none;
+}
+
 /* The persisted disclosure's own name stays available to assistive technology in both states. */
 .uno-rail__toggle-text {
   position: absolute;
@@ -811,18 +831,48 @@ main,
 
 .uno-frame[data-nav="bar"] {
   --uno-bar-reserve: calc(2.75rem + 1.25rem);
+}
+
+/* `WO-STD-008a`: the authored placement. `bottom` is the default and keeps the foot-of-window clearance the bar has always had;
+   an omitted `barPosition` renders `data-bar="bottom"`, so a declaration written before this key existed is unchanged. */
+.uno-frame[data-nav="bar"][data-bar="bottom"] {
   padding-block-end: var(--uno-bar-reserve);
+}
+
+/* `WO-STD-008a`: a Site that authored `barPosition: "top"` places the same one landmark directly below the header — in the document
+   flow, right after the header and before the reading column — and holds it to the start of the window while the Page scrolls under
+   it. The header itself is not pinned in either composition, so the landmark begins exactly where the header ends and neither the
+   identity nor the Page heading moves. The fixed bottom-bar rules above are overridden for `top` only. */
+.uno-frame[data-bar="top"] .uno-nav[data-variant="bar"] {
+  position: sticky;
+  inset-block-start: 0;
+  inset-block-end: auto;
+  border-block-start: 0;
+  border-block-end: 1px solid var(--uno-border);
 }
 
 /* The token is declared on `html` as well, because `scroll-padding` is read by the scrolling box — which is the document, not the frame.
    Without this the value is unresolvable there and the declaration is dropped, leaving a focused control under the bar. */
 html:has(.uno-frame[data-nav="bar"]) {
   --uno-bar-reserve: calc(2.75rem + 1.25rem);
+}
+
+html:has(.uno-frame[data-nav="bar"][data-bar="bottom"]) {
   scroll-padding-block-end: var(--uno-bar-reserve);
 }
 
-.uno-frame[data-nav="bar"] :is(a, button, input, textarea, select, summary) {
+/* `WO-STD-008a`: the top landmark holds the start of the window, so the same single reserve is asked at the start instead — of the
+   scrolling box and of every focusable control — so no anchor, heading, notice, CTA, focus target or the footer is ever under it. */
+html:has(.uno-frame[data-nav="bar"][data-bar="top"]) {
+  scroll-padding-block-start: var(--uno-bar-reserve);
+}
+
+.uno-frame[data-nav="bar"][data-bar="bottom"] :is(a, button, input, textarea, select, summary) {
   scroll-margin-block-end: var(--uno-bar-reserve);
+}
+
+.uno-frame[data-nav="bar"][data-bar="top"] :is(a, button, input, textarea, select, summary) {
+  scroll-margin-block-start: var(--uno-bar-reserve);
 }
 
 /* --- The bands (`UX-01`, `UX-02`, `UX-06`, `UX-07`) ---------------------------

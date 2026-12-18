@@ -327,6 +327,7 @@
       },
       "mode": "bar",
       "modeChooser": true,
+      "barPosition": "top",
       "layout": "wide",
       "theme": "auto",
       "branding": {
@@ -351,31 +352,38 @@
           {
             "page": "home",
             "icon": "home",
+            "artwork": "icon-home.svg",
             "labels": {
               "en-001": "Home"
             }
           },
           {
             "page": "offerings",
-            "icon": "documents"
+            "icon": "documents",
+            "artwork": "icon-services.svg"
           },
           {
             "page": "portfolio",
-            "icon": "documents"
+            "icon": "documents",
+            "artwork": "icon-portfolio.svg"
           },
           {
             "page": "about",
-            "icon": "about"
+            "icon": "about",
+            "artwork": "icon-about.svg"
           },
           {
             "page": "faqs",
-            "icon": "documents"
+            "icon": "documents",
+            "artwork": "icon-faq.svg"
           },
           {
             "page": "contact",
-            "icon": "contact"
+            "icon": "contact",
+            "artwork": "icon-contact.svg"
           }
-        ]
+        ],
+        "artwork": { "open": "sidebar-open.svg", "close": "sidebar-close.svg" }
       },
       "footer": {
         "navigation": {
@@ -469,31 +477,38 @@
           {
             "page": "home",
             "icon": "home",
+            "artwork": "icon-home.svg",
             "labels": {
               "en-GB": "Home"
             }
           },
           {
             "page": "offerings",
-            "icon": "documents"
+            "icon": "documents",
+            "artwork": "icon-services.svg"
           },
           {
             "page": "portfolio",
-            "icon": "documents"
+            "icon": "documents",
+            "artwork": "icon-portfolio.svg"
           },
           {
             "page": "about",
-            "icon": "about"
+            "icon": "about",
+            "artwork": "icon-about.svg"
           },
           {
             "page": "faqs",
-            "icon": "documents"
+            "icon": "documents",
+            "artwork": "icon-faq.svg"
           },
           {
             "page": "contact",
-            "icon": "contact"
+            "icon": "contact",
+            "artwork": "icon-contact.svg"
           }
-        ]
+        ],
+        "artwork": { "open": "sidebar-open.svg", "close": "sidebar-close.svg" }
       },
       "footer": {
         "navigation": {
@@ -571,31 +586,38 @@
           {
             "page": "home",
             "icon": "home",
+            "artwork": "icon-home.svg",
             "labels": {
               "en-US": "Home"
             }
           },
           {
             "page": "offerings",
-            "icon": "documents"
+            "icon": "documents",
+            "artwork": "icon-services.svg"
           },
           {
             "page": "portfolio",
-            "icon": "documents"
+            "icon": "documents",
+            "artwork": "icon-portfolio.svg"
           },
           {
             "page": "about",
-            "icon": "about"
+            "icon": "about",
+            "artwork": "icon-about.svg"
           },
           {
             "page": "faqs",
-            "icon": "documents"
+            "icon": "documents",
+            "artwork": "icon-faq.svg"
           },
           {
             "page": "contact",
-            "icon": "contact"
+            "icon": "contact",
+            "artwork": "icon-contact.svg"
           }
-        ]
+        ],
+        "artwork": { "open": "sidebar-open.svg", "close": "sidebar-close.svg" }
       },
       "footer": {
         "navigation": {
@@ -673,31 +695,38 @@
           {
             "page": "home",
             "icon": "home",
+            "artwork": "icon-home.svg",
             "labels": {
               "en-US": "Home"
             }
           },
           {
             "page": "offerings",
-            "icon": "documents"
+            "icon": "documents",
+            "artwork": "icon-services.svg"
           },
           {
             "page": "portfolio",
-            "icon": "documents"
+            "icon": "documents",
+            "artwork": "icon-portfolio.svg"
           },
           {
             "page": "about",
-            "icon": "about"
+            "icon": "about",
+            "artwork": "icon-about.svg"
           },
           {
             "page": "faqs",
-            "icon": "documents"
+            "icon": "documents",
+            "artwork": "icon-faq.svg"
           },
           {
             "page": "contact",
-            "icon": "contact"
+            "icon": "contact",
+            "artwork": "icon-contact.svg"
           }
-        ]
+        ],
+        "artwork": { "open": "sidebar-open.svg", "close": "sidebar-close.svg" }
       },
       "footer": {
         "navigation": {
@@ -775,31 +804,38 @@
           {
             "page": "home",
             "icon": "home",
+            "artwork": "icon-home.svg",
             "labels": {
               "en-AU": "Home"
             }
           },
           {
             "page": "offerings",
-            "icon": "documents"
+            "icon": "documents",
+            "artwork": "icon-services.svg"
           },
           {
             "page": "portfolio",
-            "icon": "documents"
+            "icon": "documents",
+            "artwork": "icon-portfolio.svg"
           },
           {
             "page": "about",
-            "icon": "about"
+            "icon": "about",
+            "artwork": "icon-about.svg"
           },
           {
             "page": "faqs",
-            "icon": "documents"
+            "icon": "documents",
+            "artwork": "icon-faq.svg"
           },
           {
             "page": "contact",
-            "icon": "contact"
+            "icon": "contact",
+            "artwork": "icon-contact.svg"
           }
-        ]
+        ],
+        "artwork": { "open": "sidebar-open.svg", "close": "sidebar-close.svg" }
       },
       "footer": {
         "navigation": {
@@ -877,31 +913,38 @@
           {
             "page": "home",
             "icon": "home",
+            "artwork": "icon-home.svg",
             "labels": {
               "en-CA": "Home"
             }
           },
           {
             "page": "offerings",
-            "icon": "documents"
+            "icon": "documents",
+            "artwork": "icon-services.svg"
           },
           {
             "page": "portfolio",
-            "icon": "documents"
+            "icon": "documents",
+            "artwork": "icon-portfolio.svg"
           },
           {
             "page": "about",
-            "icon": "about"
+            "icon": "about",
+            "artwork": "icon-about.svg"
           },
           {
             "page": "faqs",
-            "icon": "documents"
+            "icon": "documents",
+            "artwork": "icon-faq.svg"
           },
           {
             "page": "contact",
-            "icon": "contact"
+            "icon": "contact",
+            "artwork": "icon-contact.svg"
           }
-        ]
+        ],
+        "artwork": { "open": "sidebar-open.svg", "close": "sidebar-close.svg" }
       },
       "footer": {
         "navigation": {
@@ -955,6 +998,7 @@
       },
       "mode": "bar",
       "modeChooser": true,
+      "barPosition": "bottom",
       "layout": "wide",
       "theme": "auto",
       "branding": {
@@ -979,27 +1023,38 @@
           {
             "page": "home",
             "icon": "home",
+            "artwork": "icon-home.svg",
             "labels": {
               "en-001": "Home"
             }
           },
           {
             "page": "offerings",
-            "icon": "documents"
+            "icon": "documents",
+            "artwork": "icon-services.svg"
+          },
+          {
+            "page": "how-it-works",
+            "icon": "documents",
+            "artwork": "icon-process.svg"
           },
           {
             "page": "about",
-            "icon": "about"
+            "icon": "about",
+            "artwork": "icon-about.svg"
           },
           {
             "page": "faqs",
-            "icon": "documents"
+            "icon": "documents",
+            "artwork": "icon-faq.svg"
           },
           {
             "page": "contact",
-            "icon": "contact"
+            "icon": "contact",
+            "artwork": "icon-contact.svg"
           }
-        ]
+        ],
+        "artwork": { "open": "sidebar-open.svg", "close": "sidebar-close.svg" }
       },
       "footer": {
         "navigation": {

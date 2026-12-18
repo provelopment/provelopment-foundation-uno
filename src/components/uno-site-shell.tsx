@@ -30,6 +30,7 @@ import type { UnoSiteLanguageEntry } from "../application/plan-uno-language-opti
 import type { UnoContextOrderedSelectorKey, UnoContextSelectorPlan } from "../application/plan-uno-context-choices";
 import type { UnoNavigationIcon } from "../core/efs/uno-navigation-icon";
 import type {
+  UnoBarPosition,
   UnoBusiness,
   UnoLayout,
   UnoShellContactFact,
@@ -255,6 +256,35 @@ export function UnoNavigationGlyph({ name }: { readonly name: UnoNavigationIcon 
 }
 
 /**
+ * `WO-STD-008a`: one resolved rail-disclosure artwork pair — the servable mark for the closed state (`open`, the control that offers to
+ * open the rail) and for the open state (`close`, the control that offers to close it). Either slot is `null` when the Site declared none
+ * or when its declared file could not be proved, in which case the shell draws its own chevron instead.
+ */
+export interface UnoSiteNavigationToggleArtwork {
+  readonly open: UnoSiteBrandMark | null;
+  readonly close: UnoSiteBrandMark | null;
+}
+
+/**
+ * One destination's mark (`WO-STD-008a`): the Site's own proved local artwork when it declared one, otherwise the built-in drawing and its
+ * neutral fallback. Either way it is decorative — the link's own accessible name is the authored label, never the picture — so the mark is
+ * never announced, and an absent or unproved artwork file degrades to the drawing this product already owned rather than to a broken image.
+ */
+function UnoSiteNavigationMark({
+  mark,
+  name,
+}: {
+  readonly mark: UnoSiteBrandMark | null;
+  readonly name: UnoNavigationIcon | null;
+}) {
+  if (mark === null) return <UnoNavigationGlyph name={name} />;
+  // The same confined, unoptimised image pipeline the brand mark uses: a fixed intrinsic size, no request-time optimisation, no remote loader.
+  return (
+    <Image alt="" aria-hidden="true" className="uno-nav__icon" height={20} src={mark.src} unoptimized width={20} />
+  );
+}
+
+/**
  * The navigation rail: one persistent landmark, compact by default, expandable, with a transient labelled panel below the small band.
  *
  * THE RAIL IS PERMANENT. A `sidebar` Site keeps a rail at every width — never a disclosure that replaces it — so the destinations are always somewhere a visitor
@@ -269,20 +299,35 @@ export function UnoNavigationGlyph({ name }: { readonly name: UnoNavigationIcon 
  */
 export function UnoSiteRail({
   ariaLabel,
+  artworkOf,
   copy,
   entries,
   railHrefOf,
   state,
+  toggleArtwork,
 }: {
   readonly ariaLabel?: string;
+  /**
+   * `WO-STD-008a`: resolves one destination's declared navigation-artwork reference to a servable mark, or `null` when the Site named
+   * none (or the file was not proved). Absent means every destination keeps the built-in drawing, which is the compatibility case.
+   */
+  readonly artworkOf?: (entry: UnoSiteNavigationEntry) => UnoSiteBrandMark | null;
   readonly copy: UnoDictionary;
   readonly entries: readonly UnoSiteNavigationEntry[];
   /** The one address that records the next rail presentation, or `null` when this Site offers no rail at all. */
   readonly railHrefOf: ((state: "compact" | "expanded") => string) | null;
   readonly state: "compact" | "expanded";
+  /** `WO-STD-008a`: the Site's own open/close artwork for the rail's disclosure control, or `null`/absent to keep the drawn chevron. */
+  readonly toggleArtwork?: UnoSiteNavigationToggleArtwork | null;
 }) {
   const current = entries.find((entry) => entry.current) ?? entries[0];
   const currentIcon = current === undefined ? null : current.icon;
+  const markOf = (entry: UnoSiteNavigationEntry): UnoSiteBrandMark | null => artworkOf?.(entry) ?? null;
+  const toggleOpen = toggleArtwork?.open ?? null;
+  const toggleClose = toggleArtwork?.close ?? null;
+  // Closed (compact) offers to open the rail; open (expanded) offers to close it — the same state vocabulary the donor's control used.
+  const toggleMark = state === "expanded" ? toggleClose : toggleOpen;
+  const showsToggleStates = toggleOpen !== null || toggleClose !== null;
   return (
     <nav aria-label={ariaLabel ?? copy["nav.primary"]} className="uno-rail" data-state={state}>
       {/* `S2`: the rail is one continuous surface for the whole Page — header to footer — and this inner region is the part that stays in
@@ -294,7 +339,28 @@ export function UnoSiteRail({
         <details className="uno-rail__disclosure">
           <summary className="uno-rail__summary">
             <span aria-hidden="true" className="uno-rail__summary-mark">
-              <UnoNavigationGlyph name={currentIcon} />
+              {showsToggleStates ? (
+                <>
+                  {/* `WO-STD-008a`: the disclosure's own state artwork. The panel's open state is document state (`<details open>`), so the
+                      stylesheet selects which of the two authored marks is shown — the closed state offers to open, the open state to close. */}
+                  <span className="uno-rail__toggle-state uno-rail__toggle-state--closed">
+                    {toggleOpen === null ? (
+                      <UnoNavigationGlyph name={currentIcon} />
+                    ) : (
+                      <Image alt="" aria-hidden="true" className="uno-nav__icon" height={20} src={toggleOpen.src} unoptimized width={20} />
+                    )}
+                  </span>
+                  <span className="uno-rail__toggle-state uno-rail__toggle-state--open">
+                    {toggleClose === null ? (
+                      <UnoNavigationGlyph name={currentIcon} />
+                    ) : (
+                      <Image alt="" aria-hidden="true" className="uno-nav__icon" height={20} src={toggleClose.src} unoptimized width={20} />
+                    )}
+                  </span>
+                </>
+              ) : (
+                <UnoNavigationGlyph name={currentIcon} />
+              )}
             </span>
             <span className="uno-rail__summary-text">{copy["nav.rail.label"]}</span>
           </summary>
@@ -305,7 +371,7 @@ export function UnoSiteRail({
                     `S1`: the panel is an *expanded* presentation, so it shows the icon AND the full authored label. */}
                 <a aria-current={entry.current ? "page" : undefined} aria-label={entry.label} href={entry.href}>
                   <span aria-hidden="true" className="uno-nav__mark">
-                    <UnoNavigationGlyph name={entry.icon} />
+                    <UnoSiteNavigationMark mark={markOf(entry)} name={entry.icon} />
                   </span>
                   <span className="uno-rail__panel-label">{entry.label}</span>
                 </a>
@@ -321,7 +387,7 @@ export function UnoSiteRail({
                   label is the accessible name in both states, so nothing is ever announced as an abbreviation. */}
               <a aria-current={entry.current ? "page" : undefined} aria-label={entry.label} href={entry.href}>
                 <span aria-hidden="true" className="uno-nav__mark">
-                  <UnoNavigationGlyph name={entry.icon} />
+                  <UnoSiteNavigationMark mark={markOf(entry)} name={entry.icon} />
                 </span>
                 <span className="uno-nav__label">{entry.label}</span>
               </a>
@@ -331,16 +397,22 @@ export function UnoSiteRail({
         {railHrefOf === null ? null : (
           <form action={railHrefOf(state === "expanded" ? "compact" : "expanded")} className="uno-rail__toggle" method="post" rel="nofollow">
             <button aria-controls="uno-rail-list" aria-expanded={state === "expanded"} className="uno-rail__toggle-button" type="submit">
-              {/* `S1`: a drawn chevron rather than a text guillemet, so the closed rail carries no visible text at all. */}
-              <svg aria-hidden="true" className="uno-rail__toggle-glyph" fill="none" focusable="false" viewBox="0 0 24 24">
-                <path
-                  d={state === "expanded" ? "M15 5.5 8.5 12l6.5 6.5" : "M9 5.5 15.5 12 9 18.5"}
-                  stroke="currentColor"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={1.8}
-                />
-              </svg>
+              {/* `S1`: a drawn chevron rather than a text guillemet, so the closed rail carries no visible text at all.
+                  `WO-STD-008a`: when the Site authored its own open/close artwork the control shows that mark for its state instead —
+                  the closed state offers to open, the open state to close — and the drawn chevron remains the fallback. */}
+              {toggleMark === null ? (
+                <svg aria-hidden="true" className="uno-rail__toggle-glyph" fill="none" focusable="false" viewBox="0 0 24 24">
+                  <path
+                    d={state === "expanded" ? "M15 5.5 8.5 12l6.5 6.5" : "M9 5.5 15.5 12 9 18.5"}
+                    stroke="currentColor"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={1.8}
+                  />
+                </svg>
+              ) : (
+                <Image alt="" aria-hidden="true" className="uno-rail__toggle-glyph" height={16} src={toggleMark.src} unoptimized width={16} />
+              )}
               <span className="uno-rail__toggle-text">{copy["nav.rail.label"]}</span>
             </button>
           </form>
@@ -391,11 +463,17 @@ function CompositionControl({
  * widths, and a Site may pair either of them with either composition.
  */
 export function UnoSiteFrame({
+  barPosition,
   children,
   layout,
   mode,
   modeChooser,
 }: {
+  /**
+   * `WO-STD-008a`: where the `bar` composition places its one persistent landmark. `null` (or absent) is the compatibility case and
+   * states the document default — `bottom`. A `sidebar` Site ignores the value; the stylesheet only reads it for `data-nav="bar"`.
+   */
+  readonly barPosition?: UnoBarPosition | null;
   readonly children: ReactNode;
   readonly layout: UnoLayout | null;
   readonly mode: "bar" | "sidebar" | null;
@@ -404,6 +482,7 @@ export function UnoSiteFrame({
   return (
     <div
       className="uno-frame"
+      data-bar={barPosition ?? "bottom"}
       data-layout={layout ?? "narrow"}
       data-nav={mode ?? "bar"}
       data-nav-switch={modeChooser ? "on" : undefined}

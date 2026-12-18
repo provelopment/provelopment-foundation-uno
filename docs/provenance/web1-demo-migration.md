@@ -180,6 +180,72 @@ Site inherits another Site's locale, navigation or facts.
 | landscapes | ww | `legal` | legal | `deployment/efs/capsule/e_5tjamtb1nkb10c070pq16p41m6/main/ww/pages/legal/en.json` | 566 | `ff91804691424063…` | `deployment/efs/content/landscapes-ww-legal.en-001.json` |
 | landscapes | ww | `offerings-garden-maintenance` | offerings/garden-maintenance | `deployment/efs/capsule/e_5tjamtb1nkb10c070pq16p41m6/main/ww/pages/offerings-garden-maintenance/en.json` | 4046 | `f36711bee3d39c88…` | `deployment/efs/content/landscapes-ww-offerings-garden-maintenance.en-001.json` |
 | landscapes | ww | `offerings-landscaping-design` | offerings/landscaping-design | `deployment/efs/capsule/e_5tjamtb1nkb10c070pq16p41m6/main/ww/pages/offerings-landscaping-design/en.json` | 3789 | `0675bc7cdd03b4b9…` | `deployment/efs/content/landscapes-ww-offerings-landscaping-design.en-001.json` |
+
+
+## Navigation artwork (`WO-STD-008a`)
+
+The nine navigation artwork files the demonstration ships in `public/brand/` are copied **byte-for-byte** from the pinned donor
+`provelopment/provelopment-web-1` at `cf7596ff96e4d47ee74a7f8fc4ef8de216b76314` (donor repository licence: Apache-2.0, donor
+`LICENSE`, 11358 bytes, blob `d645695673349e3947e8e5ae42332d0ac3164cd7`). They are referenced only by the demo Sites'
+`deployment/site.config.json` navigation declarations; nothing in `src/` names them and they are not part of the neutral starter.
+
+| Destination file | Donor source path (at `cf7596ff…`) | Git blob SHA-1 | Bytes | SHA-256 | Provenance / licence |
+| --- | --- | --- | --- | --- | --- |
+| `public/brand/icon-home.svg` | `deployment/spokes/foundation/content/assets/icon-library/icons/icon-home.svg` | `3d738af7ff081cd372e408600ce025e464a37aac` | 482 | `cb742a3b1aa0007ec0c3f26f898e5833c6e67476e136b8eae3c52e2f2c751b5c` | Tabler Icons 3.46.0 `home`, MIT, modified false |
+| `public/brand/icon-services.svg` | `deployment/spokes/foundation/content/assets/icon-library/icons/icon-services.svg` | `c841b2d3fd720e1fc9933ba20598a1dacad1adba` | 496 | `ce90da20b8a0ecf43f00dba7d129064c829f15bb1a7a9265f261579b3d246196` | Provelopment original pictogram; "Provelopment original artwork"; not Tabler-derived |
+| `public/brand/icon-portfolio.svg` | `deployment/spokes/foundation/content/assets/icon-library/icons/icon-portfolio.svg` | `25fd0cd070e517f660e913ed58709191468564ab` | 482 | `9b0506b842b0ecde35037882f8de145563bb7aee41e627d5060f885ea6229035` | Tabler Icons 3.46.0 `briefcase-2`, MIT, modified false |
+| `public/brand/icon-process.svg` | `deployment/spokes/foundation/content/assets/icon-library/icons/icon-process.svg` | `5621cb8f0586a51cfe4609f94caaf112e91f6280` | 566 | `70565936c915e95a1c48948a388a073e13520218a92a27d91e7ffb44a362a0f3` | Tabler Icons 3.46.0 `timeline`, MIT, modified false |
+| `public/brand/icon-about.svg` | `deployment/spokes/foundation/content/assets/icon-library/icons/icon-about.svg` | `c407077e4f849eaf536908a9ee444c4aa4752af4` | 439 | `bf4377dff0aaaddf1676a4bb7292f90f1102f19daaca7021331ba6a191317c1c` | Tabler Icons 3.46.0 `info-circle`, MIT, modified false |
+
+- **Per-asset records.** The donor's `deployment/spokes/foundation/content/assets/icon-library/licensing/icon-provenance.json`
+  (blob `a74d234417d5bb63ff05e2b64f93d757864f3d46`, 25274 bytes, SHA-256
+  `e0f0ea621c11140cf581d86aaab0b73421d0202114092a4e58dc3321ff1a325b`) names each icon's source library, version, source icon
+  name, licence and `modified` flag. `icon-services.svg` is the one Provelopment original in the set; the other eight files above are
+  Tabler Icons 3.46.0 derivatives with `modified: false`.
+- **The two sidebar toggle files are the approved alternatives.** The donor's original placeholder toggles
+  (`deployment/spokes/demo-1|demo-2/content/assets/placeholders/sidebar-open.svg`, blob `46dd2a1a499d19cdb60b76fc0de890041fdddebe`,
+  287 bytes, SHA-256 `f91f4c2203dc38aabf305546295c332c81f6ffa657f0671ab220389cbef55531`; `sidebar-close.svg`, blob
+  `892d0e3679e55747c0acfa3aec5fb8f1178ec8fc`, 288 bytes, SHA-256 `3f335c5ae941a0627279d90c928574bb74a9a58a92078aba30042ad2794469e7`)
+  have no per-asset provenance record. They are **not** copied or used. The Owner approved the two attributed Tabler alternatives
+  above for both businesses; their appearance differs from the donor placeholder by design, so the candidate is not claimed to be
+  pixel-identical to the legacy toggle.
+- **Verification.** Each destination file's bytes were compared with the donor blob before and after copy: identical length, identical
+  git blob SHA-1 and identical SHA-256. The confined reader (`src/adapters/brand/uno-brand-asset.ts`) admits every destination name
+  and proves every file's bytes as inert SVG (`tests/unit/uno-site-navigation.test.ts`).
+- **MIT notice** (donor `deployment/spokes/foundation/content/assets/icon-library/licensing/TABLER-ICONS-MIT.txt`, blob
+  `3e82379dab3fe93d9ee22251949604ed63ddea39`, 1073 bytes, SHA-256
+  `b740a1d46122672da62833e97f7e7c8a13fa85cbc7445b584b297cc00dde93db`). It applies to the eight Tabler-derived files above and must
+  travel with any copy of them:
+
+```text
+MIT License
+
+Copyright (c) 2020-2026 Paweł Kuna
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+| `public/brand/icon-faq.svg` | `deployment/spokes/foundation/content/assets/icon-library/icons/icon-faq.svg` | `36bcdbd86a3afeb74d92f7ec053f3136efe9c311` | 453 | `5c7e8783641882e83ae36fc23dbd16add35bf2f7e3fcd4650f293054a9d3eb61` | Tabler Icons 3.46.0 `question-mark`, MIT, modified false |
+| `public/brand/icon-contact.svg` | `deployment/spokes/foundation/content/assets/icon-library/icons/icon-contact.svg` | `33ff484478c4e14d0abf05af536ffeb6d8f8de82` | 573 | `a6a9b259fdc7a1bc5a8a06507e1c5246035774a0dfca929e3838c5fa6f9711b0` | Tabler Icons 3.46.0 `address-book`, MIT, modified false |
+| `public/brand/sidebar-open.svg` | `deployment/spokes/foundation/content/assets/icon-library/icons/icon-sidebar-open.svg` | `d6807ce141b37568721bd7c78b228275e7063df8` | 499 | `0354e9ebeb4f875dedf6b5b242790e7bfd2a098eb8008323b82a81f255449ff6` | Tabler Icons 3.46.0 `layout-sidebar-left-expand`, MIT, unmodified (Owner-approved alternative) |
+| `public/brand/sidebar-close.svg` | `deployment/spokes/foundation/content/assets/icon-library/icons/icon-sidebar-close.svg` | `859218fd2bed7d6235304284551f42b2313c4e78` | 501 | `9c546a639dbfff17ec8f017c32bb3330eba4fdfc4554fdbe2e00c6d10a4261d9` | Tabler Icons 3.46.0 `layout-sidebar-left-collapse`, MIT, unmodified (Owner-approved alternative) |
+
 | landscapes | ww | `offerings-planting-and-care` | offerings/planting-and-care | `deployment/efs/capsule/e_5tjamtb1nkb10c070pq16p41m6/main/ww/pages/offerings-planting-and-care/en.json` | 4465 | `52f22a3eee231f8c…` | `deployment/efs/content/landscapes-ww-offerings-planting-and-care.en-001.json` |
 | landscapes | ww | `offerings-seasonal-commercial` | offerings/seasonal-commercial | `deployment/efs/capsule/e_5tjamtb1nkb10c070pq16p41m6/main/ww/pages/offerings-seasonal-commercial/en.json` | 3690 | `c01a8027afec92cb…` | `deployment/efs/content/landscapes-ww-offerings-seasonal-commercial.en-001.json` |
 | landscapes | ww | `offerings` | offerings | `deployment/efs/capsule/e_5tjamtb1nkb10c070pq16p41m6/main/ww/pages/offerings/en.json` | 2736 | `bcf0948420e63ce6…` | `deployment/efs/content/landscapes-ww-offerings.en-001.json` |

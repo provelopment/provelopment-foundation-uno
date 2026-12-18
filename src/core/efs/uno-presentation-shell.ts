@@ -21,6 +21,33 @@
 export const UNO_NAVIGATION_MODES = Object.freeze(["bar", "sidebar"] as const);
 export type UnoNavigationMode = (typeof UNO_NAVIGATION_MODES)[number];
 
+/**
+ * Where a `bar` composition places its one persistent navigation landmark (`WO-STD-008a`, ADR-004).
+ *
+ * `top` puts the landmark directly below the header; `bottom` keeps the reference's foot-of-window bar with its reserved clearance. An
+ * omitted declaration means `bottom`, which is the compatibility default every declaration written before this key existed asked for. A
+ * `sidebar` Site ignores the placement entirely: it renders the rail, and returning to `bar` restores whatever this Site authored.
+ */
+export const UNO_BAR_POSITIONS = Object.freeze(["top", "bottom"] as const);
+export type UnoBarPosition = (typeof UNO_BAR_POSITIONS)[number];
+
+/** Whether a value is one of the two bar placements. */
+export function isUnoBarPosition(value: unknown): value is UnoBarPosition {
+  return typeof value === "string" && (UNO_BAR_POSITIONS as readonly string[]).includes(value);
+}
+
+/**
+ * Validate the optional authored `barPosition`.
+ *
+ * `undefined` is the compatibility case and returns `null`: the Site authored no placement, so the document default (`bottom`) applies.
+ * A present value that is not one of the two placements refuses the Site entry rather than silently rendering the default.
+ */
+export function readUnoBarPosition(value: unknown): UnoBarPosition | null | UnoShellRefusal {
+  if (value === undefined) return null;
+  if (!isUnoBarPosition(value)) return "presentation:shell-invalid";
+  return value;
+}
+
 /** The document widths a Site may author. `narrow` is a reading column; `wide` is a full shell. */
 export const UNO_LAYOUTS = Object.freeze(["narrow", "wide"] as const);
 export type UnoLayout = (typeof UNO_LAYOUTS)[number];
@@ -282,6 +309,11 @@ export interface UnoShellDeclaration {
    * what every declaration written before this field existed asked for.
    */
   readonly navigationChooser: boolean;
+  /**
+   * `WO-STD-008a`: where a `bar` composition places its one persistent landmark, or `null` when the Site authored no placement and the
+   * document default (`bottom`) applies. A `sidebar` Site ignores it; returning to `bar` restores the authored placement.
+   */
+  readonly barPosition: UnoBarPosition | null;
 }
 
 
@@ -621,8 +653,13 @@ export function readUnoPageReference(value: unknown): string | UnoShellRefusal |
   return value;
 }
 
-/** One branding asset: a zone that names nothing but a token, and a path that cannot leave it. */
-function readBrandAsset(value: unknown): UnoBrandAsset | UnoShellRefusal {
+/**
+ * One branding asset: a zone that names nothing but a token, and a path that cannot leave it.
+ *
+ * Exported so the navigation contract (`uno-presentation.ts`) validates an authored navigation-artwork reference with the *same* reader the
+ * branding slots use — one confined asset policy, asked once, never a second opinion about what a brand-zone file reference is.
+ */
+export function readUnoBrandAsset(value: unknown): UnoBrandAsset | UnoShellRefusal {
   if (!isRecord(value)) return "presentation:asset-invalid";
   if (!hasExactly(value, ["zone", "path"], ["zone", "path"])) return "presentation:asset-invalid";
   const { zone, path } = value;
@@ -650,11 +687,71 @@ export function readUnoBranding(value: unknown): UnoBranding | UnoShellRefusal |
   for (const slot of ["header", "footer", "icon"] as const) {
     const declared = value[slot];
     if (declared === undefined) continue;
-    const read = readBrandAsset(declared);
+    const read = readUnoBrandAsset(declared);
     if (typeof read === "string") return read;
     slots[slot] = read;
   }
   return Object.freeze(slots);
+}
+
+/**
+ * One **navigation artwork reference** (`WO-STD-008a`): either the shared confined-asset declaration (`{zone, path}`, exactly what a
+ * branding slot is) or its flat file-name shorthand — a single file inside the one brand zone this product serves.
+ *
+ * WHY THE SHORTHAND. The zone is not a choice: `readUnoBrandAsset` admits exactly one (`UNO_BRAND_ZONE`), so a bare flat name names the
+ * same declaration, normalised here to the same frozen `UnoBrandAsset`. Both spellings pass through the same confined reader at
+ * resolution and neither can express markup, a URL, a nested path or another owner's zone — a bare name that the reader cannot prove is
+ * simply not served, falling back to the drawn glyph. The shorthand exists because the committed presentation has a declared byte
+ * budget (`UNO_SOURCE_LIMITS.configBytes`), and repeating the zone token on every demo destination is what would exceed it.
+ */
+export function readUnoBrandAssetReference(value: unknown): UnoBrandAsset | UnoShellRefusal {
+  if (typeof value === "string") {
+    // Flat, lower-case and bounded exactly like the reader's own file-name policy; `..`, slashes and an empty name are refused here.
+    if (!/^[a-z0-9][a-z0-9._-]{0,63}$/u.test(value)) return "presentation:asset-invalid";
+    if (value.includes("..")) return "presentation:asset-invalid";
+    return Object.freeze({ zone: UNO_BRAND_ZONE, path: value });
+  }
+  return readUnoBrandAsset(value);
+}
+
+/**
+ * One Site's authored navigation **toggle** artwork (`WO-STD-008a`).
+ *
+ * The rail's disclosure control offers to open the rail while it is closed and to close it while it is open, so its artwork is authored as
+ * a pair: `open` is drawn in the closed state and `close` in the open state. Each slot is a navigation artwork reference validated by the
+ * same reader as the branding slots — never SVG markup, a remote URL or a name derived from a label. A slot the Site omitted stays
+ * `null` and the shell falls back to its own drawn chevron, exactly as it did before this declaration existed.
+ */
+export interface UnoNavigationToggleArtwork {
+  readonly open: UnoBrandAsset | null;
+  readonly close: UnoBrandAsset | null;
+}
+
+/**
+ * Validate the optional authored navigation toggle artwork pair.
+ *
+ * `undefined` returns `null` (the compatibility case: no authored toggle artwork). A present but empty, malformed or unknown-key object
+ * refuses the declaration, because an empty artwork object would look like a working declaration while rendering the fallback.
+ */
+export function readUnoNavigationToggleArtwork(value: unknown): UnoNavigationToggleArtwork | null | UnoShellRefusal {
+  if (value === undefined) return null;
+  if (!isRecord(value)) return "presentation:asset-invalid";
+  if (!hasExactly(value, ["open", "close"], [])) return "presentation:asset-invalid";
+  let open: UnoBrandAsset | null = null;
+  if (value.open !== undefined) {
+    const read = readUnoBrandAssetReference(value.open);
+    if (typeof read === "string") return "presentation:asset-invalid";
+    open = read;
+  }
+  let close: UnoBrandAsset | null = null;
+  if (value.close !== undefined) {
+    const read = readUnoBrandAssetReference(value.close);
+    if (typeof read === "string") return "presentation:asset-invalid";
+    close = read;
+  }
+  // An authored pair with neither state names nothing this product can draw; refuse it rather than pretending it declared artwork.
+  if (open === null && close === null) return "presentation:asset-invalid";
+  return Object.freeze({ open, close });
 }
 
 /** One governed public contact fact, already resolved to a safe `href` and labelled by its owner (`F5`). */

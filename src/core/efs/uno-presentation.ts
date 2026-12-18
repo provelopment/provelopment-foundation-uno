@@ -20,17 +20,22 @@ import {
 import { readUnoSiteSeo, type UnoSiteSeo } from "../seo/uno-site-seo";
 import { isUnoNavigationIcon, type UnoNavigationIcon } from "./uno-navigation-icon";
 import {
+  readUnoBarPosition,
+  readUnoBrandAssetReference,
   readUnoBranding,
   readUnoBusiness,
   readUnoFooter,
   readUnoLayout,
   readUnoNavigationMode,
   readUnoNavigationChooser,
+  readUnoNavigationToggleArtwork,
   readUnoPageReference,
   readUnoReturnLink,
   readUnoSiteContext,
   readUnoTheme,
   UNO_SHELL_REFUSALS,
+  type UnoBrandAsset,
+  type UnoNavigationToggleArtwork,
   type UnoShellDeclaration,
   type UnoSiteContextDeclaration,
 } from "./uno-presentation-shell";
@@ -113,6 +118,13 @@ export interface UnoPresentationNavigationItem {
    * changes no destination — and it is drawn from the closed vocabulary in `uno-navigation-icon`, never from the label.
    */
   readonly icon: UnoNavigationIcon | null;
+  /**
+   * `WO-STD-008a`: a validated local navigation-artwork reference for this destination — a flat file name inside the one brand zone
+   * (`public/brand/`) — or `null` when the Site named none. It is presentation only: it changes no destination and never replaces the
+   * closed built-in token vocabulary (`icon`) or the neutral fallback. The reference is validated by the same confined reader as the
+   * branding slots; arbitrary SVG markup, a remote URL or a name derived from the label or route can never be expressed here.
+   */
+  readonly artwork: UnoBrandAsset | null;
 }
 
 /** The navigation presentation of one Site. */
@@ -123,6 +135,11 @@ export interface UnoPresentationNavigation {
    */
   readonly ariaLabel?: string;
   readonly items: readonly UnoPresentationNavigationItem[];
+  /**
+   * `WO-STD-008a`: the optional authored pair of local artwork references for the navigation's own disclosure control (rail open/close).
+   * `null` when the Site authored none, in which case the shell keeps its drawn chevron.
+   */
+  readonly artwork: UnoNavigationToggleArtwork | null;
 }
 
 /** The optional Site branding: an authored name, plus the Page id a display href may derive from. */
@@ -254,8 +271,8 @@ function readItem(
   budget: { labels: number },
 ): UnoPresentationNavigationItem | UnoPresentationRefusal {
   if (!isRecord(value)) return "presentation:item-invalid";
-  if (!hasExactly(value, ["page", "labels", "icon"], ["page"])) return "presentation:item-invalid";
-  const { page, labels, icon } = value;
+  if (!hasExactly(value, ["page", "labels", "icon", "artwork"], ["page"])) return "presentation:item-invalid";
+  const { page, labels, icon, artwork } = value;
   if (typeof page !== "string" || !ID.test(page)) return "presentation:item-invalid";
   // `UX-02`: the icon is a token from a closed vocabulary, never a path, a URL or a drawing supplied by the file. An unknown
   // token is a malformed item — silently ignoring it would render a fallback the operator did not ask for and could not see.
@@ -263,6 +280,15 @@ function readItem(
   if (icon !== undefined) {
     if (!isUnoNavigationIcon(icon)) return "presentation:item-invalid";
     declaredIcon = icon;
+  }
+  // `WO-STD-008a`: a navigation artwork reference is a confined brand-zone file declaration — never markup, a URL or a route-derived
+  // name. It is validated by the branding reader (or its flat-name shorthand), so a malformed or foreign-zone reference refuses the
+  // item exactly as it refuses a malformed branding slot.
+  let declaredArtwork: UnoBrandAsset | null = null;
+  if (artwork !== undefined) {
+    const read = readUnoBrandAssetReference(artwork);
+    if (typeof read === "string") return "presentation:asset-invalid";
+    declaredArtwork = read;
   }
   const overrides: Record<string, string> = {};
   if (labels !== undefined) {
@@ -277,7 +303,12 @@ function readItem(
     budget.labels += Object.keys(overrides).length;
     if (budget.labels > UNO_PRESENTATION_LIMITS.labelEntries) return "presentation:label-invalid";
   }
-  return Object.freeze({ pageId: page, labels: Object.freeze(overrides), icon: declaredIcon });
+  return Object.freeze({
+    pageId: page,
+    labels: Object.freeze(overrides),
+    icon: declaredIcon,
+    artwork: declaredArtwork,
+  });
 }
 
 /** Validate the navigation envelope of one Site. `null` (omitted) means: no navigation for this Site. */
@@ -286,7 +317,7 @@ function readNavigation(
   budget: { labels: number },
 ): UnoPresentationNavigation | UnoPresentationRefusal | null {
   if (!isRecord(value)) return "presentation:navigation-invalid";
-  if (!hasExactly(value, ["ariaLabel", "items"], ["items"])) return "presentation:navigation-invalid";
+  if (!hasExactly(value, ["ariaLabel", "items", "artwork"], ["items"])) return "presentation:navigation-invalid";
   let ariaLabel: string | undefined;
   if (value.ariaLabel !== undefined) {
     if (!isUnoDisplayText(value.ariaLabel, UNO_PRESENTATION_LIMITS.ariaLabelLength)) {
@@ -294,6 +325,10 @@ function readNavigation(
     }
     ariaLabel = value.ariaLabel;
   }
+  // `WO-STD-008a`: the navigation's own disclosure artwork (rail open/close). Optional, so an absent pair keeps the drawn chevron;
+  // a present but malformed pair refuses the navigation rather than silently drawing the fallback the operator did not ask for.
+  const artwork = readUnoNavigationToggleArtwork(value.artwork);
+  if (isUnoShellRefusal(artwork)) return "presentation:asset-invalid";
   if (!Array.isArray(value.items) || value.items.length === 0) return "presentation:navigation-invalid";
   if (value.items.length > UNO_PRESENTATION_LIMITS.items) return "presentation:navigation-invalid";
   const items: UnoPresentationNavigationItem[] = [];
@@ -305,7 +340,11 @@ function readNavigation(
     seen.add(item.pageId);
     items.push(item);
   }
-  return Object.freeze({ ...(ariaLabel === undefined ? {} : { ariaLabel }), items: Object.freeze(items) });
+  return Object.freeze({
+    ...(ariaLabel === undefined ? {} : { ariaLabel }),
+    items: Object.freeze(items),
+    artwork,
+  });
 }
 
 /** Validate the optional branding envelope. `null` (omitted) means: display no Site name. */
@@ -343,6 +382,7 @@ function readSite(value: unknown): UnoPresentationSite | UnoPresentationRefusal 
         "business",
         "returnLink",
         "context",
+        "barPosition",
       ],
       ["site"],
     )
@@ -415,6 +455,10 @@ function readSite(value: unknown): UnoPresentationSite | UnoPresentationRefusal 
   // than publishing half of another Site's selector policy.
   const context = readUnoSiteContext(value.context);
   if (isUnoShellRefusal(context)) return "presentation:shell-invalid";
+  // `WO-STD-008a`: the authored placement of the `bar` composition's landmark. Optional, so absent stays absent and the document default
+  // (`bottom`) applies; a present value that is not one of the two placements refuses this Site entry rather than silently defaulting.
+  const barPosition = readUnoBarPosition(value.barPosition);
+  if (isUnoShellRefusal(barPosition)) return "presentation:shell-invalid";
 
   const shell: UnoShellDeclaration = Object.freeze({
     navigationMode: mode,
@@ -426,6 +470,7 @@ function readSite(value: unknown): UnoPresentationSite | UnoPresentationRefusal 
     business,
     navigationChooser,
     returnLink,
+    barPosition,
   });
 
   return Object.freeze({ site, brand, navigation, analytics, seo, shell, context });

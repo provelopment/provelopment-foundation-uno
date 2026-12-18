@@ -173,6 +173,38 @@ header's controls region, before the navigation landmark. They are authored pres
   refusing anything this authority does not publish. It writes no cookie: choosing a context chooses a destination, not a stored preference.
   Activation needs no script, and `GET /uno-context` changes nothing.
 
+### Navigation placement and artwork (`WO-STD-008a`)
+
+Two optional presentation keys place the menu bar and name the artwork the navigation draws. Both are authored in
+`deployment/site.config.json`; neither publishes, redirects, chooses a destination or invents a name, and an installation that authors neither
+— the neutral starter, for example — is presented exactly as it was.
+
+- **Bar placement (`barPosition`).** A Site entry may declare `"barPosition": "top" | "bottom"`. **Omitted means `bottom`**, which is the
+  compatibility default every declaration written before this key existed asked for. A `top` bar is the same one primary navigation landmark,
+  placed directly below the header (after it in the document, before the reading column) and held to the start of the window while the Page
+  scrolls under it; a `bottom` bar stays at the foot of the window with its reserved clearance. The one `--uno-bar-reserve` is asked of the
+  frame and of the scrolling box at the matching edge, and every focusable control takes the same reserve as a scroll margin, so no anchor,
+  heading, notice, CTA, focus target or the footer is ever covered. A `sidebar` Site ignores the setting entirely — it renders the rail — and
+  a visitor who returns to `bar` gets the Site's authored placement back, because the value is authored presentation and never a stored
+  preference.
+- **Destination artwork (`navigation.items[].artwork`).** An item keeps its built-in `icon` token (the closed vocabulary in
+  `src/core/efs/uno-navigation-icon.ts`, unchanged) and may additionally name **one** local artwork reference. Either the shared
+  confined-asset declaration — `{ "zone": "brand", "path": "icon-home.svg" }` — or its flat file-name shorthand `"icon-home.svg"`; the zone
+  is fixed (`public/brand/` is the only one the reader admits), so the shorthand normalises to the same declaration. The file is proved by
+  the same confined reader a branding slot uses: a regular non-empty file inside `public/brand/`, of a served type, whose bytes match the
+  name and (for SVG) are inert artwork. A reference that cannot be proved is not served — the destination falls back to its built-in
+  drawing, and a destination with neither renders the neutral drawing. An artwork reference never changes a destination, and no spelling of
+  it can carry SVG markup, a URL, a nested path or another owner's zone.
+- **Disclosure artwork (`navigation.artwork`).** The rail's disclosure control may name its own pair: `"open"` (drawn while the rail is
+  closed — the control offers to open it) and `"close"` (drawn while the rail is open). Each slot takes the same reference forms as a
+  destination. Omit the pair and the shell keeps its drawn chevron; omit one state and that state keeps the chevron. The marks are
+  decorative: the control's own accessible name, `aria-expanded` state, keyboard order and target are unchanged.
+- **The shipped demonstration artwork.** The demonstration ships nine files in `public/brand/` used only by its demo Sites:
+  `icon-home.svg`, `icon-services.svg`, `icon-portfolio.svg`, `icon-process.svg`, `icon-about.svg`, `icon-faq.svg`, `icon-contact.svg`,
+  `sidebar-open.svg`, `sidebar-close.svg`. They are **not** part of the neutral starter and nothing in `src/` names them. Source pin, hashes,
+  licences and the full notice are in `docs/provenance/web1-demo-migration.md`; the MIT notice for the Tabler-derived files must travel with
+  any copy of them.
+
 ## 5. Upgrade and rollback
 
 ### The analytics collector (`F6.14`)
