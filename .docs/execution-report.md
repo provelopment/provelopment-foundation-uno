@@ -1,2 +1,19 @@
-# MCA execution report — fresh S05 corrective authority
-MCA GitHub-only direct-docs, UNO-M05-03 r3 attempt 2. Owner explicitly authorises this mode and accepts static readiness evidence at b90fd934a3d9789c437943580b511609750a8a1d:.docs/execution-report.md despite unverified reviewer model route. This is a bounded exception for completed readiness only; no retroactive qualification. EX and subsequent REV must establish client-verified actual route, capability, entitlement and approved credits before acting. Owner selects deepseek-v4.1-flash:1214-cloud for EX. Live communication b90fd934a3d9789c437943580b511609750a8a1d, parent 23290395300be28be9ff77446bbed91387d086da, exact three-path readiness publication and other refs unchanged, zero open PRs observed. Technical base/target 56ae22905467736f505cd00ba07ebe9d67544466; F1 42b5dcf09bb199c9112b7bdc1ad4af8584584e61; product 971f797003b36ab004e17adf1b8646d1402d80a2. Accept readiness only; incorporate C1 exact action, C2 historical cause and both residual inconsistencies, C3 mandatory long-label exercise, C4 private dispatch path/ownership, C5 model entry. Six technical paths unchanged; fifteen gates mandatory; A1–A12 retained. No product acceptance, integration, release or deployment. Plan revision 6 eleven steps unchanged. No local inspection, test, model or credit verification by MCA; framework inventory and unchanged blobs observed, raw SHA256 not independently recomputed. Prior readiness report remains reachable; retire consumed records after readback. Fresh EX authority subject to entry and Owner dispatch; receiving independent REV assignment conditional on actual submission and separate Owner dispatch.
+# Execution report
+
+<!-- Reusable empty report slot. The assigned Actor replaces this template with actual current-run evidence. No previous-run content. -->
+
+## Run identity
+
+## Outcome and work performed
+
+## Changed paths and exact revisions
+
+## Acceptance criteria and verification evidence
+
+## Deviations, blockers and not-run checks
+
+## Workspace, documentation parity and hygiene
+
+## Remaining work and next handoff
+
+<!-- Populate run identity with Actor role, assignment/revision, stream, attempt, actual model if observable, base/candidate/target and environment as applicable. State actual work/review, role decision scope (if applicable) and results, exact evidence and limitations, cleanup and current local state; redact private details. Record observed/supplied/pending/not-run separately. Publish by local Git for every local Actor, including read-only review, partial or blocked runs when safe. GitHub-only MCA is the sole direct report exception. Report post-publication observations in the Owner return. Reset the live slot only under the G11 evidence-preservation rule. -->

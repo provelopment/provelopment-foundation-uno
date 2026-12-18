@@ -3,16 +3,16 @@ assignment: UNO-M05-03
 revision: 3
 milestone: NEXT
 predecessors:
-  - e9c14ae9834acba18921f5acec710287d32e804f:blocked-independent-implementation-review
-  - 9506ca4cdd09a3fe4e9309dc5224449bd910ee71:mca-corrective-disposition
-gate: independent-standard-readiness
-status: accepted
+  - b90fd934a3d9789c437943580b511609750a8a1d:conditional-corrective-readiness
+  - e4d4c498928ad6dee81194e267f31543937dcc4c:owner-mca-fresh-corrective-authority
+gate: independent-implementation-review
+status: authorised
 candidate_ref: wo/008b-demo-header-verification
 base_sha: 56ae22905467736f505cd00ba07ebe9d67544466
-candidate_sha: 56ae22905467736f505cd00ba07ebe9d67544466
+candidate_sha: null
 target_ref: wo/008b-demo-header-verification
 workspace: UNO-PERSISTENT
-actor: MCA
+actor: EX
 attempt: 2
-next_action: mca-fresh-corrective-execution-authority-with-readiness-conditions
-record_revision: 9
+next_action: bounded-corrective-implementation-and-verification
+record_revision: 10
