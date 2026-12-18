@@ -3,15 +3,16 @@ assignment: UNO-M05-03-PLAN
 revision: 1
 milestone: NEXT
 predecessors:
-  - b5168e601370bce289b45a7b66500906ead110c4:independent-frozen-product-verification-review
+  - b5168e601370bce289b45a7b66500906ead110c4:independent-frozen-product-verification-acceptance
+  - a131f1830fe5885f0a2b774d2f204f00adf0965f:mca-owner-disposition-s04-closure
 gate: independent-plan-readiness
-status: authorised
+status: submitted-for-readiness
 candidate_ref: seaop/communication
-base_sha: a131f1830fe5885f0a2b774d2f204f00adf0965f
-candidate_sha: null
+base_sha: cd80c0d9e9decd4aa216174ad8fe67e2516f2b88
+candidate_sha: 199fbae20bb93b7dba0795dce6838e3e6832a73e
 target_ref: seaop/communication
 workspace: UNO-PERSISTENT
-actor: EP
+actor: REV
 attempt: 1
-next_action: retire-accepted-step-and-prepare-bounded-008a-assignment
-record_revision: 1
+next_action: independent-standard-readiness-review-of-uno-m05-03-r1-and-plan-r6
+record_revision: 2
