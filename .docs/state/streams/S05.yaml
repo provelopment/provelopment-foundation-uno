@@ -6,13 +6,13 @@ predecessors:
   - e9c14ae9834acba18921f5acec710287d32e804f:blocked-independent-implementation-review
   - 9506ca4cdd09a3fe4e9309dc5224449bd910ee71:mca-corrective-disposition
 gate: independent-standard-readiness
-status: submitted-for-readiness
+status: accepted
 candidate_ref: wo/008b-demo-header-verification
 base_sha: 56ae22905467736f505cd00ba07ebe9d67544466
 candidate_sha: 56ae22905467736f505cd00ba07ebe9d67544466
 target_ref: wo/008b-demo-header-verification
 workspace: UNO-PERSISTENT
-actor: REV
+actor: MCA
 attempt: 2
-next_action: independent-corrective-order-readiness
-record_revision: 8
+next_action: mca-fresh-corrective-execution-authority-with-readiness-conditions
+record_revision: 9
