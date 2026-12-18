@@ -1,102 +1,98 @@
-# Execution report — UNO-M05-03 r2: F1 redaction, WO-STD-008a implementation and submission to independent REV
+# Execution report - UNO-M05-03-EX-REV r1: independent implementation review of the WO-STD-008a candidate
 
 ## Run identity
 
-- **Actor / assignment / stream / attempt:** EX / `UNO-M05-03` r2 (attempt 1) / stream S05 / attempt 1.
-- **Mode, workspace, report slot:** local-only implementation; local Git for this report, the S05 transition and the receiving handoff. Workspace alias `UNO-PERSISTENT`
-  (exact root only in the private Owner dispatch). Canonical report slot `.docs/execution-report.md`.
-- **Authority:** Owner dispatch for `UNO-M05-03` r2; assignment `.docs/assignments/UNO-M05-03.md` r2; MCA/Owner decision
-  `a8d9ce4a407c7f07f9ddf971a80045cf4754e508:.docs/execution-report.md` (two approved Tabler toggle alternatives); REV conditional readiness
-  `f4f5f2d661d4b2d710dc4f241948bfba04dd235e:.docs/execution-report.md`; predecessor acceptance S04
-  `b5168e601370bce289b45a7b66500906ead110c4:.docs/execution-report.md`. Implementation, evidence and submission only: no integration, release, deployment,
-  tagging, CI dispatch or successor authority.
-- **Pins:** communication tip at entry `ce22c51ad55df04fdc8fd34c4d5e7a4d6d9ef8b4`; lineage ref `wo/008b-demo-header-verification` base
-  `ca5ab6658e53934fde0a16e5ebea95f69f1018f6`; frozen product `d5537ab4fce5473d15af52e32a5c3a9b3d8b31fc`; donor `provelopment/provelopment-web-1` at
-  `cf7596ff96e4d47ee74a7f8fc4ef8de216b76314`; `main` `0f615e3215df388f23aea536a7414efdad627f57` (untouched).
-- **Entry state (observed):** clean tree on the lineage ref at `ca5ab66…`, no other run's scratch, framework manifest `0.9-pilot` 32/32 files matching on raw
-  Git bytes (and on disk bytes in this EX checkout), inventory exact.
-- **Model route:** the dispatch prefers qualified Ollama Cloud `deepseek-v4.1-flash:1214-cloud`. The serving model, account entitlement and credits were **not
-  independently observable** here (`ollama list` empty, `OLLAMA_API_KEY` absent); no fallback or provider switch was requested or made, and this report does not
-  claim the preferred route was used.
-- **Environment:** Windows 11; PowerShell 7.7.1; Node v26.13.1; pnpm as installed; Next 16.4.6; Playwright 1.65.1 (Chromium headless); loopback only.
+- **Actor / assignment / stream / attempt:** REV / `UNO-M05-03-EX-REV` r1 (independent implementation review; subject `UNO-M05-03` r2, attempt 1) / stream S05 / attempt 1.
+- **Mode, workspace, report slot:** local-only review. The product tree and the published technical tree are read-only; local Git is used only for this report, the S05 transition, the next handoff and the restoration of the communication checkout. Workspace alias `UNO-PERSISTENT` (exact root private in the Owner dispatch). Canonical report slot `.docs/execution-report.md`; the reviewed EX report stays reachable at `6fe3d0477792da3e9bd8d5d70cbf2cd97e9de610:.docs/execution-report.md`.
+- **Authority:** Owner dispatch of 18 December 2026 for `UNO-M05-03-EX-REV` r1 carrying supplementary MCA review direction (publication validation only, not technical acceptance). Receiving assignment `.docs/assignments/UNO-M05-03-EX-REV.md` r1; subject assignment `.docs/assignments/UNO-M05-03.md` r2; EX handoff `.docs/handoffs/HO-UNO-EX-REV-M05-03.md`; authority `a8d9ce4a407c7f07f9ddf971a80045cf4754e508:.docs/execution-report.md`; activation `ce22c51ad55df04fdc8fd34c4d5e7a4d6d9ef8b4:.docs/execution-report.md`; readiness `f4f5f2d661d4b2d710dc4f241948bfba04dd235e:.docs/execution-report.md`; S04 acceptance `b5168e601370bce289b45a7b66500906ead110c4:.docs/execution-report.md`. Review only: no execution, acceptance, integration, deletion, dispatch, deployment or release authority is granted or used. No test, build or browser run was executed by this run, and no gate was waived.
+- **Actual model route:** the session harness identifies itself as a Cline agent served by a GLM-family model (Z.ai). That is not an Ollama Cloud route; the tag `glm-5.4:cloud`, the entitlement and the credits could not be observed or verified from inside the session. No provider switch or spend was made. The Owner can confirm the actual route from the client; no qualification beyond this statement is claimed.
+- **Environment:** Windows, PowerShell 7.7.1, Git 2.56.0, Git paging disabled. No server or browser was started.
+- **Reviewed subject:** lineage `wo/008b-demo-header-verification`, base `ca5ab6658e53934fde0a16e5ebea95f69f1018f6`; F1 checkpoint `42b5dcf09bb199c9112b7bdc1ad4af8584584e61`; Phase B commits `74f97b0464cb13d32ef1e48bed99d652056c8c17`, `7872d87b404e7b817e7f6343f03f6f2ea89de066`, `971f797003b36ab004e17adf1b8646d1402d80a2`; evidence commit and S05 `candidate_sha` `56ae22905467736f505cd00ba07ebe9d67544466`. Technical evidence `56ae22905467736f505cd00ba07ebe9d67544466:.docs/03-execution/reports/EXEC-008a-r0.md` (blob `6e221501932c35be665269f718b80e54d06e7a75`, 728120 bytes).
+
+### Entry checks (confirmed before any write)
+
+- **EX exit - confirmed.** The EX submission was published at 21:10:35 +08:00 on 18 December 2026 (`6fe3d047…`); S05 stands at `record_revision` 6, `status: submitted-for-review`, with the EX handoff. The Owner's dispatch states that the EX session ended (supplied). Observed here: no shell was created between the attempt's authority at 17:03 local and the EX submission at 21:10; the shells present belong to this run (created at or after 21:26:32 local time) and one idle editor shell from the morning. No application server or Node listener exists; the only loopback listener is the host's own Ollama service, which started at 10:30 local time. The tracked tree was clean and `.temp/` was empty.
+- **Exclusive workspace access - confirmed.** One checkout and one actor: no stash, no Git lock file and no worktree in use. The stale `template/neutral` worktree registration is the prunable inherited item already recorded in the execution plan; it was not touched.
+- **Independent reviewer qualification - confirmed in part.** The role matches the receiving assignment, this is a fresh session with no access to the EX session's dialogue, and it authored none of the reviewed work. The model route is not verifiable from inside the session (Run identity); that gap is recorded as assurance limitation R7, not as a qualification.
 
 ## Outcome and work performed
 
-**Outcome: submitted to independent REV review of `WO-STD-008a`.** No acceptance, integration, release or successor authority is claimed.
+**Decision: the WO-STD-008a candidate `971f797…` (evidence `56ae229…`) is NOT accepted. S05 moves to `blocked` and returns to MCA.** The attempt stays 1 and the published checkpoint is preserved. The product implementation itself is supported by the diff and the supplied evidence; what blocks acceptance is one mandatory gate that is red and cannot be made green, waived or accepted under the current authority, plus two further defects, an inherited overflow and a stale distribution notice, whose causes sit in accepted or out-of-scope code.
 
-1. **Phase A — F1 redaction (checkpoint `42b5dcf09bb199c9112b7bdc1ad4af8584584e61`).** One fast-forward commit on the lineage ref, parent `ca5ab66…`, changing only
-   `.docs/03-execution/reports/EXEC-008b-r0.md`: the single exposed workspace-path token on line 131 became `[LOCAL_WORKSPACE_REDACTED]`, one line changed, every other
-   byte preserved; the original blob `1fb78aa22fc29665f679df9a7db289f2f2de87ae` stays reachable at `ca5ab66…`; the private-path scan over the governance
-   documentation returns 0 hits; no accepted 008b gate was re-run.
-2. **Phase B — WO-STD-008a implementation** on the checkpoint (`74f97b0…`, `7872d87…`, `971f797…`): authored `barPosition: top | bottom` (omitted = bottom,
-   sidebar ignores it, returning restores it), validated local navigation-artwork references (`navigation.items[].artwork`, `navigation.artwork.{open,close}`, flat
-   filename shorthand normalised to the confined `{zone:"brand",path}` declaration) through the unchanged confined brand reader, the closed toggle-state vocabulary,
-   the nine verified donor SVG marks, demo-only containment, the placement/rail-artwork stylesheet rules, the demonstration's authoring, and the unit tests
-   (18 → 31 `it(` blocks).
-3. **Verification.** Nine viewport/layout combinations (360/932/1280 × top/bottom/sidebar), compact/expanded/mobile rail, no-script, themes, skip link, anchors,
-   footer reachability, zoom/reflow probes and a navigation probe — all in fresh browser contexts on loopback (no non-loopback request), with matched
-   legacy/baseline/candidate captures embedded in the technical evidence report.
-4. **Gates.** `pnpm lint`, `typecheck`, `test` (84 files / 2035 tests), `build`, `test:bootstrap`, `test:architecture`, `test:boundaries`, `test:docs`,
-   `test:extension` (53), `test:providers` (113), `test:contact` (40), `test:contact:states` (97), `test:bundle:privacy`, `test:http` (764) all exit 0 on the verified
-   tree. `pnpm test:distribution` exits 1: 6 assertions failing on its `/uno-context` form-action whitelist that predates accepted WO-STD-008 — recorded, not
-   repaired (the gate script is outside the allowed paths), **no green claim**.
-5. **Known inherited limits** recorded with measurements identical to the baseline: the accepted 008 context row overflows at 360 px with 200 % text (and by 5 px
-   at 320 px in the sidebar composition); the generated `NOTICE.md` sentence from `scripts/package-release.mjs` still says no third-party icon set ships
-   (`OPERATIONS.md` §9 was corrected inside the allowed paths).
+| ID | Class | Finding | Effect |
+| --- | --- | --- | --- |
+| R1 | Unmet acceptance criterion caused by an inherited defect | A9: `pnpm test:distribution` exits 1 on the exact candidate (`verify-u06-distribution: 1466 passed, 6 failed, 1 skipped`, as supplied by EX). Inherited from accepted WO-STD-008, not introduced by this candidate. A9 cannot be satisfied under the current authority. | Blocks acceptance |
+| R2 | Unmet acceptance-criterion element caused by an inherited defect | A5: horizontal overflow at 360 CSS px with 200 % text (bar 542/360, sidebar 596/360) and 5 px at 320 CSS px in the sidebar composition (325/320). Identical values are supplied for the baseline. | The "no horizontal overflow" element of A5 is not met; MCA disposition required |
+| R3 | Distribution-compliance defect, introduced into the distribution by this candidate through inherited tooling | The generated `NOTICE.md` still states that no third-party icon set is shipped, although the candidate ships eight MIT-licensed Tabler-derived icon files. | Must be corrected before any release packaging; recorded against A6 |
+| R4 | Introduced regressions | None identified | None |
+| R5 | Reporting defects | Four inaccurate statements in the published evidence and in the Owner return (detailed below) | None on the decision; corrections must be carried forward |
+| R6 | Procedural and hygiene non-compliance by the EX | The communication checkout was not restored (MCA-F01), and the EX's communication commit stored three CRLF blobs against the repository's LF rule | Checkout restored in this run; the remaining CRLF record needs an authorised normalising commit |
+| R7 | Assurance limitations | EX model route not established (MCA-F04); this run's model route not verifiable; gates and browser evidence not re-run | Reliance limits, recorded |
+
+**R1 - inherited gate failure; A9 is not satisfiable under the current authority (cause observed in Git; result supplied).** The gate is `node scripts/verify-u06-distribution.mjs`. Its assertion at line 1205 admits only form actions matching `uno-(language|theme|layout|nav|rail)`; the `/uno-context` form that fails it was introduced by `4a14e94` (16 December 2026, WO-STD-008), an ancestor of both the frozen product `d5537ab…` and the base `42b5dcf…`. The gate script was last changed at `68c1753` (12 December 2026), no commit ever named `uno-context` in it, and the candidate touches neither `scripts/`, `package.json` nor the context form. The failure therefore exists on the accepted product and is not a regression of this candidate. Earlier accepted evidence did not show it: the last recorded green run (`1466 passed, 0 failed, 1 skipped`) is in `EXEC-006-r0` at `42b5dcf…`, before WO-STD-008, and no 008 or 008b report records this gate. UNO-M05-03 r2 excludes `scripts/`, so the EX could not repair it; the EX reported the failure without claiming green, which is compliant. The only repair is a bounded change to the whitelist followed by a fresh run of the gate on the lineage head; neither a REV waiver nor an EX edit is permitted. The enumerated scope of UNO-GOV-01 at plan revision 6 does not name this whitelist, so the remediation route is an MCA and EP decision.
+
+**R2 - inherited overflow against A5 and accessibility (measurements supplied; cause observed in Git).** The accepted context row sizes its select to at most `14rem` (`src/app/globals.css` lines 481 to 483), which at a 32 px root is wider than a 360 px viewport. The candidate's stylesheet diff contains no `.uno-context` rule, so the candidate neither introduced nor worsened the overflow. Against A5 the "no horizontal overflow" element is not met at 200 % text and at 320 px in the sidebar composition; the EX record "met with one inherited note" must be read as not fully met. As a reviewer assessment, the 320 px sidebar case fails reflow at the standard 320 CSS px width (WCAG 2.2 AA 1.4.10), and the architecture requires real-browser checks at 320 px and page reflow. A correction would change accepted 008 styling outside the substantive scope of this order, so it needs a bounded MCA decision, not a waiver. Separately, the "long labels" exercise named by A5 is neither evidenced nor declared not-run in the published evidence.
+
+**R3 - generated NOTICE against A6 and distribution compliance (observed in Git).** `scripts/package-release.mjs` line 435 still emits "No third-party copy, photograph, icon set, font file or trademark is shipped." The packager's payload includes `public` and `docs`, so a package built from the candidate ships the eight Tabler-derived MIT files in `public/brand/` together with the repository's correct MIT notice in `docs/provenance/web1-demo-migration.md`. The licence text therefore travels with the distribution, but the generated notice contradicts it and is no longer accurate. Before this candidate the sentence was true, so the distribution defect is introduced by this candidate; its cause sits in an unchanged script outside the allowed paths, which the EX correctly did not edit and did record. It belongs with R1 and R2 in a bounded correction and must be closed before any release packaging. It is not covered by the supplied gate results, whose six failures concern only the form-action whitelist.
+
+**R4 - introduced regressions: none identified.** Within a static review of the full diff and the supplied evidence: Demo Business 1's bottom-bar pages are byte-identical between baseline and candidate captures; no existing test line was removed or changed relative to the base (the test file gains 393 lines and loses none); no demo Facet, Site or Page identifier was added under `src/`; the nine artwork names appear nowhere under `src/`; no dependency, lockfile, build, route, workflow or script file changed; and every optional key defaults to the previous behaviour. Browser behaviour was not reproduced by this run.
+
+**R5 - reporting defects (observed in Git; published records only).**
+  1. The technical report states "31 new unit tests". The file holds 18 `it(` blocks at the base and 31 at the candidate, with 13 added and none removed; the unit suite total rose from 2022 (`EXEC-008-r0`) to 2035 (candidate gate table), which is also 13.
+  2. The technical report explains a reported 48 cases "because of its each tables". The file contains no `it.each` or `test.each`, so that explanation is unsupported.
+  3. The phrase "a whitelist that predates accepted WO-STD-008" is imprecise: the whitelist predates WO-STD-008, but the failure began with it at `4a14e94` and exists on the accepted product (R1).
+  4. The Owner return claimed 31 additional tests. That statement is not in any committed record; the correct figure is 13.
+  Two lesser inconsistencies are also noted: the technical report opens with "every applicable local gate exits 0" in the same bullet that reports the failing gate, and its `rail-mobile-open` row reports zero visible images loaded while the embedded capture for that case shows marks beside the panel labels. None of these changes the decision. They cannot be corrected in the published evidence without a new authorised commit; successor evidence must carry the corrected figures.
+
+**R6 - EX procedural and hygiene non-compliance (observed in Git and on disk).**
+  - **MCA-F01, G05 and on-disk governance.** The EX report records that the technical lineage stayed checked out and that the communication commit was written through a temporary Git index because the communication branch was never checked out into the working tree. UNO-M05-03 r2 requires the communication checkout to be restored after technical operations, and the framework requires the on-disk view to carry the current governance after branch operations rather than a superseded documentation tree. At entry the checkout was on `wo/008b-demo-header-verification` at `56ae229…` and the on-disk `AGENTS.md` and `.docs/` were the superseded governance tree. Scratch containment itself was met: `.temp/` was empty, no application server or Node listener remained, and the tree was clean. **Resolution in this run:** after confirming a clean tree, zero untracked files, no stash, no lock file, equal local and remote communication tips at `6fe3d047…`, and nothing tracked on the target that existed untracked on disk, the checkout was moved with one ordinary branch switch to `seaop/communication` at `6fe3d047…`. No worktree, fetch, reset or stash was used; ignored artefacts were left untouched; the lineage ref is unchanged at `56ae229…`; the framework manifest then validated 32 of 32 files on raw Git bytes and on disk bytes.
+  - **CRLF blobs in the EX communication commit.** At `6fe3d047…` three blobs contain CRLF line endings: `.docs/execution-report.md` (102), `.docs/handoffs/HO-UNO-EX-REV-M05-03.md` (14) and `.docs/state/streams/S05.yaml` (18). `.gitattributes` requires LF, the parent versions of these files are LF, and all 558 other text blobs in the tree are LF. The cause is the same publication method: raw working-file bytes were committed through a temporary index. The effect is that a fresh checkout of the published tip reports these three files as modified by line endings only (102/102, 14/14 and 18/18 lines; none when a CR at end of line is ignored), so the tip does not satisfy a clean checkout or exact local and remote byte parity. This publication replaces the report slot and the state file with LF-normalised blobs. The EX handoff file is left exactly as published and will keep showing as a line-ending-only modification until an authorised text-identical normalising commit; this run does not alter another actor's record. No other blob in the communication tree, and none of the 52 paths changed on the technical lineage since `2d926f6…`, contains a CR.
+
+**R7 - assurance limitations.**
+  - **MCA-F04, EX model route.** UNO-M05-03 r2 made confirmation of the actual qualified model route, entitlement and credits through the client a binding entry condition, with disclosure instead of substitution. The EX report records that the route could not be observed and does not claim the preferred route. The entry condition was therefore unmet when the work was written, and the EX continued with disclosure. Authority implication: the deviation is for MCA and Owner disposition, and whether the work must be re-performed on a verified route is an Owner decision. Assurance implication: the qualification basis the assignment attached to this attempt is unproven, so assurance of the attempt rests only on checks that do not depend on the model, such as this review and a later audit.
+  - **This run.** Its own model route is likewise unverified (Run identity). Every gate result, measurement and browser observation is supplied by the EX and was not reproduced. A local Ollama service is running on the host (loopback, started 10:30 local time, before the EX run); this run did not query it, and its presence does not establish which route served either session.
 
 ## Changed paths and exact revisions
 
-- **Lineage ref `wo/008b-demo-header-verification`** (fast-forward commits, then fast-forward push):
-  - `42b5dcf09bb199c9112b7bdc1ad4af8584584e61` — Phase A: `.docs/03-execution/reports/EXEC-008b-r0.md` (1 insertion, 1 deletion).
-  - `74f97b0464cb13d32ef1e48bed99d652056c8c17`, `7872d87b404e7b817e7f6343f03f6f2ea89de066`,
-    `971f797003b36ab004e17adf1b8646d1402d80a2` — Phase B, 20 paths, +1116/−66: `deployment/site.config.json`; `src/core/efs/uno-navigation-icon.ts`;
-    `src/core/efs/uno-presentation.ts`; `src/core/efs/uno-presentation-shell.ts`; `src/application/plan-uno-site-navigation.ts`;
-    `src/app/(site)/[...segments]/site-shell.tsx`; `src/components/uno-site-shell.tsx`; `src/app/globals.css`; the nine `public/brand/*.svg` demo marks;
-    `tests/unit/uno-site-navigation.test.ts`; `docs/provenance/web1-demo-migration.md`; `OPERATIONS.md`.
-  - the next commit adds **only** `.docs/03-execution/reports/EXEC-008a-r0.md`; its SHA is the candidate `candidate_sha` recorded in S05 and the handoff (a commit
-    cannot attest its own SHA).
-- **Communication `seaop/communication`** (one commit whose parent is `ce22c51…`): this report (`.docs/execution-report.md`), `.docs/state/streams/S05.yaml`
-  (`record_revision` 5 → 6, checked), `.docs/handoffs/HO-UNO-EX-REV-M05-03.md` (new). No other communication path is touched.
+- **Technical lineage and product:** none. No commit, branch, tag or worktree was created, and `refs/heads/wo/008b-demo-header-verification` stays at `56ae22905467736f505cd00ba07ebe9d67544466`.
+- **Communication `seaop/communication`:** one commit whose parent is `6fe3d047…`, changing exactly `.docs/execution-report.md` (this report replaces the consumed EX report, which stays reachable at its commit), `.docs/state/streams/S05.yaml` (`record_revision` 6 to 7; checked) and `.docs/handoffs/HO-UNO-REV-MCA-008A.md` (new). No other path is touched.
+- **Remote state read back during review (GET only):** seven heads, equal to the expected set with `main` `0f615e3…` and `template/neutral` `bc09fd08…` unchanged; zero tags; zero open pull requests; zero workflow runs created since 15 December 2026. The EX's lineage pushes triggered no continuous integration.
 
 ## Acceptance criteria and verification evidence
 
-Every claim below is evidenced in `971f797003b36ab004e17adf1b8646d1402d80a2:.docs/03-execution/reports/EXEC-008a-r0.md` (sections in brackets; the evidence commit adds
-that report and nothing else).
-
-| Criterion | Result | Evidence |
+| Criterion | REV determination | Evidence |
 | --- | --- | --- |
-| A1 — F1 redaction | Met | [§2] one commit, one path, `--numstat` 1/1, original blob reachable, scan 0 hits, no gate re-run |
-| A2 — Clean exact base | Met | [§3.1] product tree at `42b5dcf…` equals `d5537ab4…` (only `.docs` differs); clean tree; same lineage ref only |
-| A3 — Closed scope | Met | [§3.3] every changed path maps to the literal list; no dependency/lockfile/build/script/workflow/neutral change |
-| A4 — Authored placement | Met | [§4.1, §6.2] top/bottom/omitted, sidebar ignores, returning restores, reserve measured, one landmark |
-| A5 — Nine-combination proof | Met, with one inherited baseline-identical note | [§6.2–6.6] nine combos, rail states, no-script, theme, zoom, focus, anchors, skip link, footer; 360 px/200 % overflow inherited [§9.2] |
-| A6 — Artwork provenance/rights/bytes/containment | Met | [§5] donor pin, paths, blob SHA-1, bytes, SHA-256 for all nine; MIT notice; `icon-services.svg` Provelopment original; demo-only containment |
-| A7 — Artwork behaviour/accessibility | Met | [§4.2, §6.3] validated local references, toggle states, decorative images, accessible names, current-Page, keyboard order, no-script |
-| A8 — Integrated comparison | Met | [§6.7–6.8] matched legacy/baseline/candidate captures and task-by-task table; differences dispositioned (approved toggle, restored How it works) |
-| A9 — Regression and gates | Met except `test:distribution` (inherited, not green) | [§7, §7.1] gate table with exit codes and raw summaries; distribution failure reported with cause |
-| A10 — Evidence and reporting | Met | this report, the S05 transition, the handoff, the technical evidence report with embedded captures and digests [§11] |
-| A11 — Containment/stop | Met | [§10] `.temp/ex-run` and run-owned temp removed, no listener left, clean tree, no force-push or rewrite |
-| A12 — Owner judgment reserved | Held | no Owner acceptance, integration, release or successor claim anywhere |
+| A1 F1 redaction | Met | Observed: `ca5ab66…` to `42b5dcf…` names one path with numstat 1/1; both blobs hold 1516 lines and only line 131 differs; a 54-character absolute-path token became `[LOCAL_WORKSPACE_REDACTED]` and nothing else changed; the original blob `1fb78aa2…` is reachable at `ca5ab66…`; a private-path scan over 91 governance and documentation files at `56ae229…` returned zero hits. Absence of a gate re-run: supplied. |
+| A2 Clean exact base | Met | Observed: `d5537ab…` to `42b5dcf…` names seven `.docs/` paths only; the remote holds no new branch or tag, no worktree was used, and the lineage tree was clean at entry. |
+| A3 Closed scope | Met | Observed: `42b5dcf…` to `971f797…` names 20 paths (+1116/-66), each on the literal allowed list; `971f797…` to `56ae229…` adds only the evidence report; the confined brand reader is unchanged. |
+| A4 Authored placement | Met on supplied evidence and code reading | The diff implements the placement attribute with a bottom default, a sticky top rule with the matching reserve, and no read of the placement in the sidebar composition; the nine-case table and captures are supplied. Not reproduced in a browser. |
+| A5 Nine-combination proof | Not fully met (R2) | Nine cases at normal text are supplied with embedded captures, one primary landmark each and no overflow at normal text. Overflow at 200 % text and at 320 px in the sidebar composition is inherited; the "long labels" exercise is neither evidenced nor declared not-run. |
+| A6 Artwork provenance, rights, bytes, containment | Met for its items; R3 recorded | Observed: all nine files match the approved table on blob id, byte count and SHA-256, and a read-only listing of the donor directory at the pinned ref shows the same nine blob ids and sizes. The MIT notice is in `docs/provenance/web1-demo-migration.md` and `OPERATIONS.md`; the file names appear only in the demo configuration, the provenance ledger, the operator guide and the unit test. The donor licence files and the non-use of the placeholder toggles: supplied. |
+| A7 Artwork behaviour and accessibility | Met on code reading and supplied evidence | Images are decorative with an empty alt text and aria-hidden, the label stays the accessible name, the current-page mark is unchanged, an unproved reference falls back to the drawn glyph, and no-script cases are supplied. |
+| A8 Integrated comparison | Evidenced within limits | All 26 embedded captures decode as JPEG and match their captions, byte counts and index digests. Matched legacy, baseline and candidate sets exist for desktop and mobile Demo Business 1, the expanded rail and desktop Demo Business 2. Not supplied: a legacy capture of the closed rail, a 932 px triplet and captures after navigation; the comparison table covers those dimensions in text only. The approved toggle difference is recorded and no pixel parity is claimed for it. |
+| A9 Regression and gates | Not met (R1) | Fourteen package gates are recorded exit 0 by EX (supplied) and `test:distribution` exit 1 (supplied); no existing assertion was removed or weakened relative to the base (observed in the diff). |
+| A10 Evidence and reporting | Met with R5 | The report, state and handoff were published with readback by EX; the pins are verified; four inaccurate statements and two inconsistencies are recorded. |
+| A11 Containment and stop | Partly not met (R6) | `.temp/` was empty, no listener remained, and no rewrite or force-push is evident; the EX did not restore the communication checkout. |
+| A12 Owner judgment reserved | Met (held) | No acceptance, integration, release or successor claim appears in the EX records. |
 
 ## Deviations, blockers and not-run checks
 
-- **Observed, inherited, not repaired:** `pnpm test:distribution` (6 assertions; `/uno-context` absent from the gate's form-action whitelist since `4a14e94`).
-- **Observed, inherited:** horizontal overflow at 360 px with 200 % text and 5 px at 320 px in the sidebar composition — identical on the baseline snapshot.
-- **Observed, inherited:** `scripts/package-release.mjs` still emits the stale "no third-party icon set" sentence in the generated `NOTICE.md`.
-- **Not independently observable:** serving model, tag, entitlement and credits (disclosed in the technical report).
-- **Not run:** Windows + Linux both-candidate proof (UNO-M05-04); legacy live deployments (Owner-recorded HTTP 402); any integration, deployment, release or CI
-  dispatch; the nine accepted 008b gates for Phase A.
-- **Blocker:** none; one gate failure and three inherited observations are recorded for REV/MCA disposition.
+- **Not run, by assignment and dispatch:** every product test and gate, the build, the loopback server and every browser observation; any product, test, configuration or script change; any push to the technical lineage, merge, deletion, deployment, CI dispatch or release.
+- **Supplied, not independently reproduced:** all gate outputs and exit codes, the overflow measurements, the legacy and baseline rendering, and the EX's removal of its own scratch and of the gate's run-owned temporary directories.
+- **Not inspected:** run-owned residue in the system temporary directory, which lies outside the project root. One command log that the agent harness wrote there for this run is named in the private Owner return.
+- **Method notes:** GitHub metadata was read by GET requests only: the public listing of workflow runs and open pull requests, and one authenticated read-only directory listing of the pinned donor. No write and no dispatch were made. Analysis scripts and decoded captures were kept in `.temp/rev-run/` and are removed before this commit. A few exploratory shell commands of this run failed on syntax before producing output and one stalled and was abandoned; none wrote a file in the project.
+- **Blocker:** R1. The candidate cannot be accepted while a mandatory gate is red and no authorised repair exists.
 
 ## Workspace, documentation parity and hygiene
 
-The lineage checkout stayed on `wo/008b-demo-header-verification` with a clean tracked tree after the final commit. The communication commit was written through a
-temporary Git index (the communication branch was never checked out into this working tree), so no second worktree was touched. `.temp/ex-run/` (harnesses, raw
-JSON captures, snapshots, gate logs) and the run-owned `uno-u06-*` temp directories were removed after the evidence was embedded in the technical report; no loopback
-listener remains; remote lineage and communication tips were read back after the pushes.
+- **Checkout:** restored to the `seaop/communication` lineage, whose tip was `6fe3d047…` and equal to the remote when checked, as described under R6. The technical lineage remains published at `56ae229…` and is not checked out.
+- **Framework:** manifest `0.9-pilot`; 32 of 32 files match on raw Git bytes and 32 of 32 on disk bytes; the case-sensitive inventory is exact.
+- **Scratch:** `.temp/rev-run/` is removed before this commit, `.temp/` is then empty, and nothing from it is committed.
+- **Ignored artefacts:** `.next/`, `.temp/`, `next-env.d.ts`, `node_modules/` and `tsconfig.tsbuildinfo` pre-exist and are left untouched.
+- **Immediately before this commit:** the tracked changes are exactly the three paths named above; the EX handoff file is unmodified and shows a line-ending-only difference caused by its published blob (R6).
 
 ## Remaining work and next handoff
 
-Independent REV review of `WO-STD-008a` under `.docs/assignments/UNO-M05-03-EX-REV.md` r1 (subject `UNO-M05-03` r2, attempt 1), then its decision and next handoff.
-Integration to `main` remains gated on UNO-GOV-01 acceptance/integration and separate authority; Owner quality judgment is reserved.
-
+- S05 is at `record_revision` 7, `status: blocked`, `actor: MCA`, `candidate_sha: 56ae22905467736f505cd00ba07ebe9d67544466` and `next_action: mca-disposition-of-blocked-008a-candidate-and-remediation-authority`. The handoff is `.docs/handoffs/HO-UNO-REV-MCA-008A.md`.
+- MCA decides the remediation authority for R1, R2 and R3, disposes MCA-F01 to MCA-F04 and the CRLF record, and either issues fresh authority for a corrective submission on the same objective or routes the question to the Owner. No corrective attempt may start before that resolution.
+- No acceptance, integration, release, deployment or successor dispatch follows from this report. Owner quality judgment and the UNO-GOV-01 integration hold remain.
