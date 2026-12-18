@@ -658,8 +658,11 @@ describe("WO-STD-008a — the committed demo artwork and declaration", () => {
       const entry = byKey.get(`${facetId}/${siteId}`);
       expect(entry, `${facetId}/${siteId}`).toBeDefined();
       // Authored placement is declared on the two Demo Business global Sites only; every other Site omits it (bottom default).
+      // Demo Business 2 (`cleaning`) is the facet that authors the top bar, so its one Site shows it at every address of that business;
+      // Demo Business 1 (`landscapes`) authors `bottom` on its global Site and its five location Sites omit — the default is the same
+      // bottom bar, so no Site of one business ever presents the other's placement.
       expect(entry?.barPosition, `${facetId}/${siteId}`).toBe(
-        siteId === "ww" ? (facetId === "landscapes" ? "top" : "bottom") : undefined,
+        siteId === "ww" ? (facetId === "landscapes" ? "bottom" : "top") : undefined,
       );
       const items = entry?.navigation?.items ?? [];
       for (const item of items) {

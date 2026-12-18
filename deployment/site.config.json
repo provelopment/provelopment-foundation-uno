@@ -327,7 +327,7 @@
       },
       "mode": "bar",
       "modeChooser": true,
-      "barPosition": "top",
+      "barPosition": "bottom",
       "layout": "wide",
       "theme": "auto",
       "branding": {
@@ -998,7 +998,7 @@
       },
       "mode": "bar",
       "modeChooser": true,
-      "barPosition": "bottom",
+      "barPosition": "top",
       "layout": "wide",
       "theme": "auto",
       "branding": {
