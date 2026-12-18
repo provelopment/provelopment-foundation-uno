@@ -14,5 +14,5 @@ target_ref: seaop/communication
 workspace: UNO-PERSISTENT
 actor: MCA
 attempt: 1
-next_action: fresh-authority-decision-with-written-donor-rights-confirmation-before-any-ex-dispatch
-record_revision: 3
+next_action: owner-design-disposition-of-toggle-alternative-before-fresh-ex-authority
+record_revision: 4

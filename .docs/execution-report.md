@@ -1,7 +1,19 @@
-# MCA readiness disposition — S05
+# Execution report
 
-GitHub-only MCA; no local inspection. Subject UNO-M05-03-PLAN r1 and proposed UNO-M05-03 r1, attempt 1. Accept conditional planning readiness only at f4f5f2d661d4b2d710dc4f241948bfba04dd235e:.docs/execution-report.md, candidate 199fbae20bb93b7dba0795dce6838e3e6832a73e. Live communication and lineage ca5ab6658e53934fde0a16e5ebea95f69f1018f6 and main 0f615e3215df388f23aea536a7414efdad627f57 confirmed; zero open PRs. Eleven remaining steps; plan r6 retained. No implementation or integration authority.
+<!-- Reusable empty report slot. The assigned Actor replaces this template with actual current-run evidence. No previous-run content. -->
 
-C1 remains open: donor provelopment/provelopment-web-1@cf7596ff96e4d47ee74a7f8fc4ef8de216b76314, both demo-1 placeholder toggle paths have history introducing commit 6265d51642c4e3c270e3459e3f7029dffccc30b1, described as authored installation seed. Inspected both SVGs, repository LICENSE Apache-2.0 and icon-provenance.json under deployment/spokes/foundation/content/assets/icon-library/licensing/. No explicit per-asset creator/rights for placeholders. Alternative icon-sidebar-open.svg and icon-sidebar-close.svg have explicit Tabler 3.46.0 MIT provenance (layout-sidebar-left-expand and layout-sidebar-left-collapse), different bytes. Route Owner design decision on accepting these alternatives rather than exact original placeholder appearance; no copying or publication of private donor assets. Owner need not investigate provenance. C2 withheld. C3 binding: GOV-01 accepted and integrated before separately authorised product integration. Future EX authority may permit only necessary lockfile-pinned dependency retrieval from approved public registries in isolated scratch, no lockfile changes, paid service, credentials disclosure or deployment; exact containment and lifecycle-script risk checks required before use. No dependency fetching authorised now. F1 redaction still pending EX. Model route/entitlement and local conditions not observed. No product tests or technical writes.
+## Run identity
 
-Retire consumed planning assignments and handoffs after verified decision publication; retain proposed order, plan and S05 with MCA accountable for unresolved C1. No new execution dispatch.
+## Outcome and work performed
+
+## Changed paths and exact revisions
+
+## Acceptance criteria and verification evidence
+
+## Deviations, blockers and not-run checks
+
+## Workspace, documentation parity and hygiene
+
+## Remaining work and next handoff
+
+<!-- Populate run identity with Actor role, assignment/revision, stream, attempt, actual model if observable, base/candidate/target and environment as applicable. State actual work/review, role decision scope (if applicable) and results, exact evidence and limitations, cleanup and current local state; redact private details. Record observed/supplied/pending/not-run separately. Publish by local Git for every local Actor, including read-only review, partial or blocked runs when safe. GitHub-only MCA is the sole direct report exception. Report post-publication observations in the Owner return. Reset the live slot only under the G11 evidence-preservation rule. -->
