@@ -1,0 +1,17 @@
+stream_id: S05
+assignment: UNO-M05-03-PLAN
+revision: 1
+milestone: NEXT
+predecessors:
+  - b5168e601370bce289b45a7b66500906ead110c4:independent-frozen-product-verification-review
+gate: independent-plan-readiness
+status: authorised
+candidate_ref: seaop/communication
+base_sha: a131f1830fe5885f0a2b774d2f204f00adf0965f
+candidate_sha: null
+target_ref: seaop/communication
+workspace: UNO-PERSISTENT
+actor: EP
+attempt: 1
+next_action: retire-accepted-step-and-prepare-bounded-008a-assignment
+record_revision: 1

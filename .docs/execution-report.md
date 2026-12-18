@@ -1,7 +1,19 @@
-# MCA decision — S04 closure and S05 planning authority
+# Execution report
 
-GitHub-only MCA, no local inspection. Owner explicitly authorises narrow F1 redaction and conditional donor reuse. Accept independent verdict b5168e601370bce289b45a7b66500906ead110c4:.docs/execution-report.md: all fourteen criteria supported, three evidence defects closed, WO-STD-008 and 008b closed under current SEAOP without legacy ledger edits. Technical evidence ca5ab6658e53934fde0a16e5ebea95f69f1018f6:.docs/03-execution/reports/EXEC-008b-r0.md; EX report dfc69ff2ea42e5258307bf087bde8baba49dca51:.docs/execution-report.md. Non-integrating closure; no product promotion. Live refs and S04 revision 3 verified, zero open PRs. Local tests, model identity and hygiene are supplied evidence, not MCA observations.
+<!-- Reusable empty report slot. The assigned Actor replaces this template with actual current-run evidence. No previous-run content. -->
 
-F1: Owner authorises EX to make exactly one evidence-only normal fast-forward commit on existing lineage replacing the exposed workspace path with [LOCAL_WORKSPACE_REDACTED], preserving all other bytes and observations, original evidence reachable. No rewrite. Exposure remains in history. EP must include this bounded preliminary operation in the next proposed assignment, with exact diff verification and independent review; no repeat of accepted tests for redaction alone. No technical ref write by MCA.
+## Run identity
 
-Owner authorises donor reuse only with verified source, provenance, rights and hashes. EP must draft bounded UNO-M05-03 and receiving REV readiness assignment from pinned M-05 milestone at ca5ab6658e53934fde0a16e5ebea95f69f1018f6:.docs/00-master-plan/milestones/M-05-demo-header.md, architecture and accepted evidence. No unverified assets or substitute artwork. Resolve validator compatibility sequencing before integration; no weakening gates or silent reordering. Preserve neutral separation, no Vercel activity, no hosting or spend. EP owns detailed plan and must retire S04 row and consumed records under G11, repair dependencies to exact evidence, update remaining plan to revision 6; master strategic rows unchanged. MCA retires consumed S04 operational records after this evidence readback; EP completes detailed plan retirement. S05 planning only, no implementation authority until standard REV readiness and fresh MCA authority. Exclusive UNO-PERSISTENT access and qualified actual model route required. No local observations by MCA.
+## Outcome and work performed
+
+## Changed paths and exact revisions
+
+## Acceptance criteria and verification evidence
+
+## Deviations, blockers and not-run checks
+
+## Workspace, documentation parity and hygiene
+
+## Remaining work and next handoff
+
+<!-- Populate run identity with Actor role, assignment/revision, stream, attempt, actual model if observable, base/candidate/target and environment as applicable. State actual work/review, role decision scope (if applicable) and results, exact evidence and limitations, cleanup and current local state; redact private details. Record observed/supplied/pending/not-run separately. Publish by local Git for every local Actor, including read-only review, partial or blocked runs when safe. GitHub-only MCA is the sole direct report exception. Report post-publication observations in the Owner return. Reset the live slot only under the G11 evidence-preservation rule. -->
