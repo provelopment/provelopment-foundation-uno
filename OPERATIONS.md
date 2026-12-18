@@ -507,7 +507,15 @@ off otherwise.
 
 `LICENSE` states the terms this distribution is offered under. `NOTICE.md` names every runtime dependency with its version and
 licence, and records that this distribution contains no copied Foundation source, no donor component, no provider SDK and no
-third-party copy, photograph, icon set, font file or trademark. Every image an installation serves must be owned by the operator.
+third-party copy, photograph, font file or trademark. Every image an installation serves must be owned by the operator, with one
+recorded exception: the nine demonstration navigation marks shipped in `public/brand/` — `icon-home.svg`, `icon-services.svg`,
+`icon-portfolio.svg`, `icon-process.svg`, `icon-about.svg`, `icon-faq.svg`, `icon-contact.svg`, `sidebar-open.svg` and
+`sidebar-close.svg`. They are demo-only: declared, and referenced, only by the demonstration's demo Sites in
+`deployment/site.config.json`, absent from the neutral starter and named nowhere in `src/`. `docs/provenance/web1-demo-migration.md`
+records each file's source pin, blob id, byte hash, licence and attribution. One of the nine, `icon-services.svg`, is Provelopment
+original artwork; the other eight derive from Tabler Icons 3.46.0 under the MIT licence (Copyright (c) 2020–2026 Paweł Kuna) and
+that notice must travel with any copy of them. No other third-party artwork, icon set, photograph, font file or trademark is
+included; the generated `NOTICE.md` content list has not yet been updated to name this demonstration set.
 
 ## 10. Existing Vercel deployment — operator and verification boundary
 
