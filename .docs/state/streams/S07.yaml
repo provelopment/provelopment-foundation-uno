@@ -1,0 +1,19 @@
+stream_id: S07
+assignment: UNO-GOV-01
+revision: 1
+milestone: NEXT
+predecessors:
+  - 828286062fd884b5cd316a426fa60d7be4569b4c:uno-m05-03-rev-acceptance
+  - baa2a351d49865ebcfa6b6b1e2c9649048b10273:wo-std-008a-accepted-evidence
+  - 453383e046b54b494b03007d8fd7ad03930b97a1:wo-std-008a-accepted-product-held
+gate: plan-and-order-readiness
+status: submitted-for-readiness
+candidate_ref: wo/main-next
+base_sha: 0f615e3215df388f23aea536a7414efdad627f57
+candidate_sha: null
+target_ref: main
+workspace: UNO-PERSISTENT
+actor: REV
+attempt: 1
+next_action: independent-readiness-review-of-plan-r7-and-uno-gov-01-r1
+record_revision: 1
