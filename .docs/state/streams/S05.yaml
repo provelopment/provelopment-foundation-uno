@@ -6,13 +6,13 @@ predecessors:
   - b90fd934a3d9789c437943580b511609750a8a1d:conditional-corrective-readiness
   - e4d4c498928ad6dee81194e267f31543937dcc4c:owner-mca-fresh-corrective-authority
 gate: independent-implementation-review
-status: submitted-for-review
+status: rework-required
 candidate_ref: wo/008b-demo-header-verification
 base_sha: 56ae22905467736f505cd00ba07ebe9d67544466
 candidate_sha: 9df8cb912ca98351d36e87db5389428a62b7f0b5
 target_ref: wo/008b-demo-header-verification
 workspace: UNO-PERSISTENT
-actor: REV
+actor: MCA
 attempt: 2
-next_action: independent-corrective-implementation-review-of-wo-std-008a-attempt-2
-record_revision: 11
+next_action: mca-decision-on-evidence-only-rework-for-wo-std-008a-long-label-evidence
+record_revision: 12

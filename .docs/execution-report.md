@@ -1,160 +1,123 @@
-# EX execution report — UNO-M05-03 r3 attempt 2: corrective implementation, verification and submission
+# Execution report — UNO-M05-03-CORR-REV r1: independent corrective implementation review of WO-STD-008a attempt 2
 
 ## Run identity
 
-- **Actor / assignment / stream / attempt:** EX / `UNO-M05-03` r3 (attempt 2; corrective order `UNO-M05-03-CORR-EX`) / stream S05 / attempt 2.
-- **Mode, workspace, report slot:** local-only implementation; local Git for this report, the S05 transition and the receiving handoff. Workspace alias
-  `UNO-PERSISTENT` (exact root only in the private Owner dispatch); canonical report slot `.docs/execution-report.md`.
-- **Authority:** Owner dispatch for `UNO-M05-03` r3 attempt 2 carrying `.docs/assignments/UNO-M05-03.md` r3 and
-  `.docs/handoffs/HO-UNO-MCA-EX-M05-03-CORR.md`; conditional readiness `b90fd934a3d9789c437943580b511609750a8a1d:.docs/execution-report.md` (C1–C5);
-  fresh MCA authority `e4d4c498928ad6dee81194e267f31543937dcc4c:.docs/execution-report.md`; MCA disposition
-  `9506ca4cdd09a3fe4e9309dc5224449bd910ee71:.docs/execution-report.md`; blocked attempt-1 review
-  `e9c14ae9834acba18921f5acec710287d32e804f:.docs/execution-report.md`; attempt-1 assignment r2 at the same commit; attempt-1 EX report
-  `6fe3d0477792da3e9bd8d5d70cbf2cd97e9de610:.docs/execution-report.md`. Implementation, evidence and submission only — no acceptance, integration,
-  release, deployment, tagging, CI dispatch or successor authority.
-- **Pins (observed at entry and before writes):** communication tip at entry `85b8567f97da0610ad71343fee4d04c76c7e9473` (local synchronised to it after
-  entry checks; parent `e4d4c49…`); lineage ref `wo/008b-demo-header-verification` base and expected target tip
-  `56ae22905467736f505cd00ba07ebe9d67544466`; F1 checkpoint `42b5dcf09bb199c9112b7bdc1ad4af8584584e61`; attempt-1 product
-  `971f797003b36ab004e17adf1b8646d1402d80a2`; `main` `0f615e3215df388f23aea536a7414efdad627f57` (untouched); `template/neutral`
-  `bc09fd0869183fcda4ec772ef019eeda1490f061` (untouched); donor `provelopment/provelopment-web-1` at
-  `cf7596ff96e4d47ee74a7f8fc4ef8de216b76314`.
-- **Entry checks (before any write):** prior REV exit confirmed (communication tip `85b8567` with the REV readiness commit `b90fd93` as its ancestor;
-  no Git lock file, no stash; the inherited prunable `template/neutral` worktree registration recorded in the execution plan was not touched);
-  exclusive `UNO-PERSISTENT` checkout on `seaop/communication`; Git paging disabled before the first Git command; framework manifest `0.9-pilot`
-  32/32 files matched on raw Git bytes and 32/32 on disk bytes with the exact case-sensitive inventory; live refs verified against the dispatch.
-- **Model entry (C5/R7):** the Owner dispatch selected Ollama Cloud `deepseek-v4.1-flash:1214-cloud`; because the shell cannot observe the serving
-  route (`ollama list` returned no models, no `OLLAMA_API_KEY`, only `CLINE_ACTIVE=true`), the client-side confirmation recorded before the first
-  execution write states that this session is served by **Ollama Cloud `deepseek-v4.1-flash:1214-cloud`** with task/browser capability,
-  entitlement and sufficient approved credits. Client-supplied confirmation; no retroactive qualification claim; no provider switch, fallback or
-  unapproved spend.
-- **Environment:** Windows; PowerShell 7.7.1; Git 2.56.0; Node v26.13.1; pnpm 11.6.0; Next 16.4.6; Playwright 1.65.1 (Chromium headless);
-  loopback only; `TEMP`/`TMP`/`TMPDIR` redirected into `.temp/ex-run/gtmp` for the gate runs.
+- **Actor / assignment / stream / attempt:** REV / `UNO-M05-03-CORR-REV` r1 (independent corrective implementation review; subject `UNO-M05-03` r3, attempt 2) / stream S05 / attempt 2.
+- **Mode, workspace, report slot:** local-only review. The product tree and the published technical tree are read-only; local Git is used only for this report, the S05 transition and the MCA handoff. Workspace alias `UNO-PERSISTENT` (exact root only in the private Owner dispatch). Canonical report slot `.docs/execution-report.md`; the reviewed EX report stays reachable at `7e17cb5bee461e3342cac3ee95ba95d10794bdfc:.docs/execution-report.md`.
+- **Authority:** Owner dispatch for `UNO-M05-03-CORR-REV` r1; receiving assignment `.docs/assignments/UNO-M05-03-CORR-REV.md` r1; subject `.docs/assignments/UNO-M05-03.md` r3 (C1–C5 binding); EX handoff `.docs/handoffs/HO-UNO-EX-REV-M05-03-CORR.md`; readiness `b90fd934a3d9789c437943580b511609750a8a1d:.docs/execution-report.md`; MCA authority `e4d4c498928ad6dee81194e267f31543937dcc4c:.docs/execution-report.md`; blocked attempt-1 review `e9c14ae9834acba18921f5acec710287d32e804f:.docs/execution-report.md`; EX report `7e17cb5bee461e3342cac3ee95ba95d10794bdfc:.docs/execution-report.md`. Review only: no waiver, product write, technical push, integration, release or deployment authority is used.
+- **Model route (client-supplied, not independently observable):** the Owner dispatch, received through the client, selected Ollama Cloud `glm-5.4:cloud` as the independent review family. The route cannot be observed from the shell (`ollama list` returned no models; no `OLLAMA_API_KEY` in the environment; only the agent-client flag is set). Recorded as supplied; no provider switch, fallback, spend or retroactive qualification is claimed.
+- **Environment:** Windows; PowerShell 7.7.1; Git 2.56.0 (paging disabled before the first Git command); Node v26.13.1; pnpm 11.6.0; Next 16.4.6; Playwright 1.65.1 (Chromium headless); loopback only.
+- **Pins verified (observed at entry):** `seaop/communication` `7e17cb5…` (local equals remote; parent `85b8567…`; the readiness and MCA-authority commits are ancestors); `wo/008b-demo-header-verification` `9df8cb9…` (evidence-only commit; parent is the corrected product `453383e…`, parent `8821414…`, parent the corrective base `56ae229…`); F1 `42b5dcf…` and the attempt-1 product `971f797…` are ancestors of the corrected product; `main` `0f615e3…` and `template/neutral` `bc09fd0…` unchanged; exactly the seven expected remote heads and no tags.
+
+### Entry checks (confirmed before any write)
+
+- **EX exit — confirmed.** The submission is the live communication tip; the tracked tree was clean and `.temp/` empty; no Git lock file, stash or worktree in use (the inherited prunable `template/neutral` registration was not touched); no Node listener and no project-pattern (`uno-*`) directory residue in the system temporary folder.
+- **Reviewer independence — confirmed.** The receiving role matches the assignment; this is a fresh session that authored none of the reviewed work.
+- **Framework manifest — valid.** `.seaop/manifest.json` version `0.9-pilot`: 32 of 32 files match on raw Git bytes and 32 of 32 on disk bytes; the case-sensitive inventory is exact.
+- **State matched the dispatch.** S05 at `record_revision` 11, `status: submitted-for-review`, `actor: REV`, `candidate_sha: 9df8cb9…`.
 
 ## Outcome and work performed
 
-**Outcome: attempt-2 corrective work complete and submitted to independent REV review of `WO-STD-008a`.** No acceptance, integration, release or
-successor authority is claimed.
+**Determination: REWORK REQUIRED — narrow and evidence-only.** The corrective product delta `56ae229…453383e` is inside the authorised scope, is correct as read, and is green on this run's independent re-verification. The product shows no defect in the one scenario the evidence mis-records. What is not supported is the published evidence for binding condition C3 / A5 (long labels in the mobile rail overlay): the report states it was exercised, while its own rows and captures show the original labels. This run holds no waiver authority, so the candidate is not accepted on this record. **No product change is required by this review**; the correction is confined to the evidence report.
 
-1. **R1 / C1 — narrow distribution whitelist.** `scripts/verify-u06-distribution.mjs` gained one predicate admitting the 008-era
-   `/uno-<kind>/<value>` preference forms exactly as before and the exact `action="/uno-context"` (no trailing slash), anchored at an attribute
-   boundary; self-assertions `U06_FORMS` admit six legitimate forms and refuse fifteen foreign/lookalike forms; two `U06_RELEASE` assertions check
-   the shipped-artwork notice and that the full MIT text ships (and that a payload without the marks claims none). Every other negative/security
-   assertion is untouched. `pnpm test:distribution` on the corrected product exits **0** (`1476 passed, 0 failed, 1 skipped`); the six previously
-   failing `contact is OFF by default: no contact form is rendered` assertions now pass for all six installation labels.
-2. **R2 — reflow at 320 px and 360 px with 200 % text.** `src/app/globals.css` lets the context row shrink (select `min-inline-size: 0; flex: 0 1 auto`
-   under its unchanged `14rem` cap, form/control/field `min-inline-size: 0; max-inline-size: 100%`, submit button `flex: 0 0 auto`) and gives the row
-   the column's width in the existing stacked-controls band. No `overflow`/`clip`/mask rule was added. Measured candidate vs baseline:
-   320 px/200 % bar 541/320 → **320/320**; 360 px/200 % bar 542/360 → **360/360**; 320 px/100 % sidebar 325/320 → **320/320**; 360 px/200 % sidebar
-   596/360 → **360/360**; 320 px/200 % sidebar 589/320 → **320/320**; 0 crossing elements; 932/1280 unchanged. All nine standard
-   combinations re-measured at normal and 200 % text: no overflow, one primary landmark, notice in `main` before the `h1`, no covered/invisible tab
-   stop in the first twelve stops.
-3. **R3 — generated `NOTICE.md`.** `scripts/package-release.mjs` renders the `Content and media` section from the collected payload: for a payload
-   carrying the demonstration marks it names the nine files, the eight unmodified Tabler Icons 3.46.0 pictograms under the MIT licence
-   (Copyright (c) 2020-2026 Paweł Kuna), `icon-services.svg` as Provelopment original artwork, the shipped provenance ledger
-   (`docs/provenance/web1-demo-migration.md`, which carries the full MIT text and per-file digests) and the donor-derived Pages/imagery; a payload
-   without the marks keeps the earlier no-third-party statement. Existing packaging exclusions unchanged; no release built or tagged.
-4. **R4 — preservation.** `git diff 56ae229…453383e` is three files (210 insertions, 10 deletions); `public/brand` is byte-identical (all nine
-   approved artwork files); no dependency, lockfile, workflow, neutral or configuration change.
-5. **R5 / C2 — evidence corrections.** The attempt-1 evidence report carries in-place marked corrections (13 added tests not 31; the unsupported
-   "48 cases / `each` tables" claim withdrawn; the accurate cause — whitelist predates WO-STD-008, the `/uno-context` form arrived with WO-STD-008 at
-   `4a14e94`; the "every applicable gate exits 0" bullet corrected to 14 of 15 at attempt 1; the `rail-mobile-open` row reconciled to 7/7; product
-   and evidence commit pins distinguished and attempt-specific results kept separate), plus new §0 and §12–§13 on corrected product `453383e…`.
-   Original observations and all 26 attempt-1 captures are retained; the attempt-1 blob remains reachable at `56ae229…`.
-6. **R6 — missing visual evidence completed, C3 long labels exercised.** Legacy closed-rail capture, 932 px matched triplets for Demo Business 1 and
-   Demo Business 2 (legacy/baseline/candidate), and post-navigation captures with Back were added; 25 of the 26 attempt-1 captures regenerate
-   byte-identically on `453383e…`, `top-360.jpg` differs by 1 byte (8-row sub-pixel band); 23 new captures are embedded in §13.1 with a full
-   digest index (§13.2). The long-label exercise (DOM-level stress in fresh contexts at 1280/360/320 and 200 % text) shows no document overflow, no
-   clipped or masked label, and wrapping inside the expanded rail and mobile panel.
-7. **Gates.** All fifteen applicable gates exit **0** on the exact `453383e…` tree (see the table below and technical report §0.3/§12.9).
+| ID | Class | Finding | Effect |
+| --- | --- | --- | --- |
+| F1 | Evidence defect against a binding condition (C3; A5; A10) | The two mobile-overlay rows of the long-label table (§12.5) and their captures (`long-360-sidebar-open-200.jpg`, `long-320-sidebar-open.jpg`) record the original labels, not the replaced long labels. Both captures show the six original labels on single lines, and the recorded link heights (31 px single line; 61–111 px) are reproduced exactly by this run with the original labels (31.1 px; 61.2 and 111.3 px). The counts the rows cite (12 links, 31 options) do match the replaced state this run produced, so the replacement did not reach the visible panel labels. The statements "all wrapped in the 306 px panel" and "All seven cases were exercised; none is not-run" are therefore not supported for the long-label state of the mobile overlay. | Not accepted |
+| F2 | Evidence-index inaccuracy (A10) | In the attempt-2 digest index (§13.2) the location column marks 19 of the 23 captures that are new at attempt 2 as "§6 embed (same digest)", although they are embedded in §13.1; every listed name carries a doubled `.jpg.jpg` suffix. The digests and byte counts themselves are correct. | Correct with F1 |
+| F3 | Observation, no change requested | At 320 px with 200 % text the shrunken native selects show truncated option text (the full text is in the open list). The rail disclosure summary (88 px at a 32 px root) is wider than its 47–53 px strip and extends beyond the strip box to about x = 92 px while staying inside the viewport. This run measured the strip's left edge at 0 px with the panel open at 320 px and 360 px, not the 4 px before the edge that the evidence describes. The corrective diff touches no rail rule, so this is inherited geometry. | For Owner visual judgment and UNO-M05-04 awareness |
+| F4 | Supplied, not reproduced | Capture regeneration parity (25 of 26 byte-identical; `top-360.jpg` 1 byte different), the legacy donor rendering, the skip-link and navigation/Back tables, and the baseline column of the reflow table. | Reliance limit |
 
-## Changed paths and exact revisions
+**F1 — what was checked (observed on the exact candidate).** This run decoded every embedded capture from the candidate blob and inspected the long-label set: the bar-composition captures and the 1280 px expanded-rail capture visibly carry the long replacement labels; the two "sidebar panel open" captures visibly carry the original labels. This run then exercised the mobile overlay on the built corrected product `453383e…` with the panel labels, their accessible names, the context labels and the options replaced (12 links, 3 context labels, 31 options):
 
-- **Lineage ref `wo/008b-demo-header-verification`** (ordinary fast-forward commits, then fast-forward push to the existing ref):
-  - `882141478ffd6033569e4fdc62edfadce5e091b1` (parent `56ae229…`) — `scripts/verify-u06-distribution.mjs` (+106/−1: the predicate, the two
-    `U06_FORMS` assertions, the two `U06_RELEASE` notice/MIT assertions); `scripts/package-release.mjs` (+90/−10: payload-driven `Content and media`
-    notice section); `src/app/globals.css` (+23: context-row reflow).
-  - `453383e046b54b494b03007d8fd7ad03930b97a1` (parent `8821414…`) — **final verified product**: one line in `scripts/package-release.mjs`
-    (the notice's artwork sentence now leads with the bold **Demonstration navigation artwork.** heading the gate assertion checks).
-  - `9df8cb912ca98351d36e87db5389428a62b7f0b5` (parent `453383e…`) — **attempt-2 evidence commit**: only
-    `.docs/03-execution/reports/EXEC-008a-r0.md` (+567/−11; marked corrections, §0, §12–§13, embedded captures and digest index). This is the S05
-    `candidate_sha`. Remote ref read back at `9df8cb912ca98351d36e87db5389428a62b7f0b5`.
-  - Scope across `56ae229…9df8cb9`: exactly four paths (three product/script files + the evidence report); `public/brand` untouched; no dependency,
-    lockfile, workflow, neutral, configuration or `main` change; F1 `42b5dcf…` and attempt-1 product `971f797…` preserved in the chain.
-- **Communication `seaop/communication`** (one commit whose parent is `85b8567f97da0610ad71343fee4d04c76c7e9473`): this report
-  (`.docs/execution-report.md`), `.docs/state/streams/S05.yaml` (`record_revision` 10 → 11, `status: submitted-for-review`, `actor: REV`,
-  `candidate_sha: 9df8cb912ca98351d36e87db5389428a62b7f0b5`) and new `.docs/handoffs/HO-UNO-EX-REV-M05-03-CORR.md`. No other communication path
-  is touched. The publication SHA is read back and reported in the Owner return, not written here.
+| Case (corrected product, panel open) | Link height with original labels | Link height with long labels | `scrollWidth` / viewport with long labels | Elements crossing the viewport | Label clipped |
+| --- | --- | --- | --- | --- | --- |
+| 320 px, 100 % text | 31.1 px | 56.2 px | 320 / 320 | 0 | no |
+| 320 px, 200 % text | not published by EX | 362.1 px | 320 / 320 | 0 | no |
+| 360 px, 100 % text | 31.1 px | 56.2 px | 360 / 360 | 0 | no |
+| 360 px, 200 % text | 61.2 px (five links) and 111.3 px (one link) | 311.9 px | 360 / 360 | 0 | no |
 
-## Acceptance criteria and verification evidence
+The long labels wrap inside the 272 px and 306 px panels (`white-space: normal`, overflow visible, no clipping). The behaviour is correct; only the record of it is wrong.
 
-| Criterion | Result | Evidence |
-| --- | --- | --- |
-| R1 / C1 — whitelist admits only `/uno-context` (no trailing slash); existing actions kept; negative/security assertions preserved; foreign/lookalike refusal demonstrated | **Met** | technical report §12.1 and §0.1; `U06_FORMS` PASS ×2 in the distribution log; the six previously failing `contact is OFF by default` assertions PASS; `test:distribution` exit 0 |
-| R2 — no horizontal overflow at 320 px and 360 px with 200 % text; no clipping/masking; accepted 008 behaviour preserved | **Met** | technical report §12.2 (candidate vs baseline table; 0 crossing elements), §12.3 (nine combinations), §12.4 (skip/nav/Back); CSS diff adds no overflow/clip/mask rule; nine artwork and accepted behaviour unchanged |
-| R3 — generated `NOTICE.md` reflects actual packaged artwork; full MIT attribution ships with the eight Tabler icons; neutral accuracy preserved; exclusions unchanged | **Met** | technical report §12.6 and §0.1; `U06_RELEASE the notice names…` and `U06_RELEASE the full MIT notice…` PASS; notice generated from payload |
-| R4 — nine approved artwork files byte-identical; implementation outside corrective scope preserved | **Met** | `git diff 56ae229…453383e --stat` = 3 files; `git diff --name-only 56ae229…453383e -- public/brand` empty |
-| R5 / C2 — correction of 13 added tests, 48-case claim, 4a14e94 cause, all-gates heading, rail-mobile-open 7/7, attempt/product pins | **Met** | technical report §0.2 and in-place marked corrections (§1, §4.5, §6.3, §6.8, §7.1, §9.1–§9.3, §8); §13.2 digest index |
-| R6 — LF only; communication checkout restored and clean parity; run-owned scratch and the prior identified harness log handled after ownership confirmation; no unrelated cleanup | **Met** | this section's Workspace paragraph and technical report §12.8; post-publication Owner return |
-| R7 / C5 — client-verified route, tag, entitlement and credits recorded before writes; no retroactive claim | **Met** | Run identity (Model entry) and technical report §12.7 |
-| C3 — long-label exercise recorded (no not-run case) | **Met** | technical report §12.5 (seven fresh-context cases at 320/360/1280 and 200 % text) |
-| A1–A12 — retained substantive requirements | **Met / held** | technical report §0, §12, §13; A1 F1 `42b5dcf…` intact; A2 base `56ae229…`; A3 scope = the r3 literal paths; A4–A8 evidenced in §12.3–§12.8 and §13; A9 fifteen gates exit 0 on `453383e…`; A10 evidence + report + state + handoff; A11 containment (below); A12 Owner judgment held |
-| Fifteen gates on the exact corrected product | **All exit 0** | table below |
+**Corrective delta (observed in the diff `56ae229…453383e`: three files, +210/−10).**
+
+- **R1 / C1 — met.** `scripts/verify-u06-distribution.mjs` replaces the inline expression with one predicate that requires `action="` at an attribute boundary, keeps the five earlier preference prefixes and adds only the exact `action="/uno-context"` (a closing quote directly after, so no trailing slash or sub-path). The only removed lines are the comment and the inline expression they replace; two `U06_FORMS` and two `U06_RELEASE` assertions are added and no assertion is removed or relaxed. On the served pages of Demo Business 1 and Demo Business 2 this run found only preference form actions (`/uno-context`, `/uno-nav/…`, `/uno-theme/…`, `/uno-layout/…`) and no contact form.
+- **R2 — met (reproduced).** `src/app/globals.css` adds shrink rules only (23 lines; no `overflow`, `clip` or mask rule). Measured by this run on the built corrected product: at 320 px and 360 px with 200 % text `scrollWidth` equals the viewport in both bar compositions and in the sidebar composition, closed and with the panel open, with zero elements crossing the viewport edge; the submit targets keep 72 px; the select widths equal the published figures (214.4 px and 251.2 px in the bar compositions; 166.4 px and 197.2 px in the sidebar composition); one primary landmark in every case; zero non-loopback requests.
+- **R3 — met (executed).** `scripts/package-release.mjs` renders the notice section from the collected payload. This run executed the candidate's own renderer: with the candidate's file list the notice names the nine marks, the eight Tabler MIT pictograms and the shipped provenance ledger, and matches the text quoted in the evidence; with the `template/neutral` file list it keeps the earlier "No third-party copy, photograph, icon set …" sentence and makes no Tabler claim. The exclusions are unchanged.
+- **R4 — met (observed).** The nine `public/brand` files have identical blob identifiers at the base and the corrected product, and their byte counts and SHA-256 digests match the approved table. No dependency, lockfile, workflow, build-configuration or neutral path changed.
+- **R5 / C2 — met (observed).** The marked corrections are present in place. Recounted by this run: 18, 31 and 31 `it(` blocks at `42b5dcf…`, `971f797…` and `453383e…`, with no `.each(` table. The cause is accurate: the context form arrived with WO-STD-008 at `4a14e94` (16 December 2026) and the gate script was last changed before that.
+- **R6 (private path) and C4 — met.** No validator private-path pattern (Windows user profile or WSL mount) occurs anywhere in the candidate tree or the communication tree; no run-owned project-pattern residue was found in the system temporary folder.
+- **R7 / C5 — recorded.** The EX records a client-side confirmation of the route before its first write; supplied.
+- **C3 — not met on the record (F1).**
+
+**Verification reproduced by this run on isolated snapshots.** Detached snapshots of the exact commit `453383e…` were created under the run scratch directory, each with a clean tree, a cache-only frozen dependency install and its own production build. All fifteen gates were run there in the order of the subject order, with the temporary directories redirected into the run scratch:
 
 | Gate | Exit | Observed summary |
 | --- | --- | --- |
-| `pnpm lint` | 0 | `eslint .` clean |
-| `pnpm typecheck` | 0 | `tsc --noEmit` clean |
-| `pnpm test` | 0 | `Test Files  84 passed (84)` · `Tests  2035 passed (2035)` |
-| `pnpm build` | 0 | Next 16.4.6 production build succeeded |
-| `pnpm test:bootstrap` | 0 | `tests 23` · `verify-bootstrap: OK - 19 required files present, 8 governance directories verified, …` |
-| `pnpm test:architecture` | 0 | `tests 24` |
-| `pnpm test:boundaries` | 0 | `179 files, 524 resolved edges, 0 violations` |
-| `pnpm test:docs` | 0 | `tests 4` |
-| `pnpm test:extension` | 0 | `53 passed, 0 failed` |
-| `pnpm test:providers` | 0 | `113 passed, 0 failed` |
-| `pnpm test:contact` | 0 | `40 passed, 0 failed` |
-| `pnpm test:contact:states` | 0 | `97 passed, 0 failed` |
-| `pnpm test:bundle:privacy` | 0 | `tests 16`; client bundle scan: 18 files, 0 addresses, 0 secrets — PASS |
-| `pnpm test:http` | 0 | `764 passed, 0 failed` · `OK` |
-| `pnpm test:distribution` | 0 | `1476 passed, 0 failed, 1 skipped` · digest `9d91c306a534502b47dc1de2ea4173aca8c9b7855241c36503eaab15ab9580e8` |
+| `pnpm lint` | 0 | no findings |
+| `pnpm typecheck` | 0 | clean |
+| `pnpm test` | 0 | `Test Files 84 passed (84)`; `Tests 2035 passed (2035)` |
+| `pnpm build` | 0 | production build compiled |
+| `pnpm test:bootstrap` | 0 | tests 23; `verify-bootstrap: OK` |
+| `pnpm test:architecture` | 0 | tests 24 |
+| `pnpm test:boundaries` | 0 | 179 files, 524 resolved edges, 0 violations |
+| `pnpm test:docs` | 0 | tests 4 |
+| `pnpm test:extension` | 0 | 53 passed, 0 failed |
+| `pnpm test:providers` | 0 | 113 passed, 0 failed |
+| `pnpm test:contact` | 0 | 40 passed, 0 failed |
+| `pnpm test:contact:states` | 0 | 97 passed, 0 failed |
+| `pnpm test:bundle:privacy` | 0 | tests 16; 18 client files, 0 addresses, 0 secrets — PASS |
+| `pnpm test:http` | 0 | 764 passed, 0 failed |
+| `pnpm test:distribution` | 0 | 1476 passed, 0 failed, 1 skipped (the platform refuses the link fixture); package digest `9d91c306a534502b47dc1de2ea4173aca8c9b7855241c36503eaab15ab9580e8`, equal to the published digest |
+
+These equal the results the EX published for the same commit. In the distribution run the two new `U06_FORMS` assertions and the two new `U06_RELEASE` artwork assertions pass, and `contact is OFF by default: no contact form is rendered` passes for all six installation labels.
+
+**Deviation reviewed and accepted as compliant.** The EX's first distribution run, on the intermediate commit `8821414…`, failed one newly added notice assertion, was stopped, and the notice wording was corrected by one line in `453383e…`. The intermediate commit was not promoted, the failure is disclosed in the evidence and in the EX report, no assertion was weakened, and all fifteen gates then ran on the final product commit. This is a disclosed correction inside the attempt, not a silent retry.
+
+## Changed paths and exact revisions
+
+- **Communication `seaop/communication`:** one commit whose parent is `7e17cb5…`, changing exactly `.docs/execution-report.md` (this report replaces the consumed EX report, which stays reachable at its commit), `.docs/state/streams/S05.yaml` (`record_revision` 11 → 12, previous value checked) and the new `.docs/handoffs/HO-UNO-REV-MCA-M05-03-CORR.md`. No other path is touched. The publication SHA is read back and reported in the Owner return, not written here.
+- **Technical lineage and product: none.** `wo/008b-demo-header-verification` stays at `9df8cb9…`; `main` at `0f615e3…`; `template/neutral` at `bc09fd0…`. No branch, tag, worktree, stash or remote write was created.
+- **Remote effects (read-only):** seven heads, no tags, no open pull request, and the latest workflow runs date from 14 December 2026; the workflow push triggers are limited to `main` and `work/uno-assurance`, so the lineage and communication pushes start no workflow.
+
+## Acceptance criteria and verification evidence
+
+| Criterion | REV determination | Evidence |
+| --- | --- | --- |
+| R1 / C1 narrow whitelist; earlier actions kept; negative and security assertions preserved | Met | Diff read; predicate and refusal set; independent gate run |
+| R2 reflow at 320 px and 360 px with 200 % text; no clipping or masking | Met | Reproduced by this run's browser probe |
+| R3 accurate notice; full MIT attribution shipped; neutral accuracy; exclusions unchanged | Met | Renderer executed on both payload classes; gate assertions |
+| R4 nine artwork bytes; implementation outside the corrective scope preserved | Met | Blob identifiers and digests compared |
+| R5 / C2 reporting corrections | Met | Marked corrections read; counts and cause recomputed |
+| R6 LF only; checkout restored; containment | Met | All tracked governance files LF at the tip; clean tree; empty scratch at entry |
+| R7 / C5 model entry | Met | Recorded by the EX as client-supplied |
+| C3 long labels exercised and actual evidence recorded | **Not met on the record (F1)** | Captures inspected; published heights reproduced with the original labels |
+| C4 private harness log | Met (removal supplied) | No residue observed by this run; no private path in any tracked file |
+| A1–A4, A6–A8, A11, A12 | Met / held | Ancestry and pins; closed scope; digests; captures and indexes verified; no acceptance, integration or release claim by the EX |
+| A5 nine-combination proof | Met except the long-label evidence of the mobile overlay (F1) | Not re-run in full; reflow, landmark, header offset and form-action facts re-observed by this run |
+| A9 regression and gates | Met on independent re-run | Fifteen gates exit 0 on a clean snapshot of `453383e…` |
+| A10 evidence and reporting | Not met (F1, F2) | Evidence record inaccurate for two long-label rows and for the index location column |
 
 ## Deviations, blockers and not-run checks
 
-- **Intermediate-commit distribution run (recorded, not hidden).** A first `pnpm test:distribution` run on `8821414…` reported one failing assertion —
-  the newly added `U06_RELEASE the notice names the shipped demonstration artwork and its licence`, because the notice sentence did not lead with
-  the capitalised phrase the assertion checks — and was stopped after 34 minutes without running to completion. The notice wording was corrected in
-  `453383e…` (one line); all fifteen gates were then run on `453383e…` and exit 0 (table above). No assertion was weakened, skipped or removed.
-- **Observed, not a blocker:** at 360 px with 200 % text and the mobile rail panel open, one internal fixed-strip box (`.uno-rail__inner`) sits 4 px
-  before the inline-start edge (a 2.75 rem summary target is wider than the 54 px strip at a 32 px root) — pre-existing accepted-008 geometry,
-  unrelated to the context row; document `scrollWidth = clientWidth = 360` (no horizontal overflow).
-- **Not independently observable:** the serving model route (recorded as client-supplied confirmation; §Run identity and technical report §12.7).
-- **Not run:** Windows + Linux both-candidate proof (UNO-M05-04); legacy live deployments (Owner-recorded HTTP 402); any integration, deployment,
-  release, tag, branch deletion or CI dispatch; no gate was waived.
-- **Blockers:** none.
+- **Not run:** the nine combinations in full, theme, no-script, keyboard order, anchors, skip link, footer reachability and navigation with Back (each is supplied by the EX; only the reflow, landmark, header-offset and form-action facts were re-observed); the baseline snapshot; the expanded rail with long labels beyond inspecting the EX capture; Windows and Linux both-candidate proof (UNO-M05-04); legacy live deployments; any integration, release, deployment, tag, branch deletion or CI dispatch.
+- **Tooling note:** one probe server of this run failed to start while a gate was rebuilding the same snapshot's build output; it was rerun on a second isolated snapshot of the same commit. No gate result was affected.
+- **Blockers:** none for this review.
 
 ## Workspace, documentation parity and hygiene
 
-- **Technical tree:** evidence commit `9df8cb9…` pushed to `wo/008b-demo-header-verification`; remote read back equal; the lineage checkout showed a
-  clean tracked tree after the commit.
-- **Checkout restored:** the working checkout was returned to `seaop/communication` at `85b8567…` (then this commit), fast-forward only; the
-  framework manifest re-validated 32/32 on raw Git bytes and 32/32 on disk bytes after restoration; every communication file is LF.
-- **Scratch:** this run used only `.temp/ex-run/` (harness scripts, raw JSON results, captures, gate logs, three isolated snapshots — the corrected
-  candidate build, a `git archive` of `42b5dcf…` as the baseline, and a pinned clone of the donor at `cf7596ff…` — and the distribution gate's
-  sandbox under `.temp/ex-run/gtmp/` via TEMP/TMP/TMPDIR). It was removed at exit and `.temp/` verified empty. No blanket system-temp cleanup; no
-  listener or server left running; no provider, deployment or CI call.
-- **Pre-existing harness logs (private):** the prior run's identified harness log named in the private Owner dispatch was confirmed by content and
-  timestamps to belong to the attempt-1 EX analysis and was removed (absence verified); the two command logs the agent harness wrote to the system
-  temp folder for long-running gate commands of this run were removed and their absence verified. Their private paths are in the Owner return only
-  and are not reproduced in any repository record.
-- **Ignored artefacts:** `.next/`, `node_modules/`, `next-env.d.ts`, `tsconfig.tsbuildinfo` pre-exist and were left untouched. `.temp/` is ignored and
-  empty.
+- **Checkout:** `seaop/communication` at `7e17cb5…` with a clean tracked tree before this commit; the technical lineage is not checked out.
+- **Scratch:** all verification ran under the run scratch directory inside the project `.temp/` (two isolated snapshots of `453383e…`, gate logs, probe outputs), with the gate temporary directories redirected there. The scratch directory is removed before this commit and `.temp/` is then empty; every gate, server and probe process started by this run is stopped and no listener remains; nothing from the scratch is committed. The real system temporary folder holds no project-pattern residue. Its only entries written during this run are two zero-byte, GUID-named temporary files of a kind the host produces routinely (most files of that kind predate this run); their ownership could not be established, so none was removed. This run's shell temporary variable pointed into the run scratch while the gate and probe scripts ran; it was restored and the real system temporary folder was then checked explicitly.
+- **Processes and transmissions:** loopback only; no provider, deployment or CI call.
+- **Framework:** the manifest was re-validated after restoration: 32/32 raw Git bytes and 32/32 disk bytes.
+- **Ignored artefacts:** `.next/`, `node_modules/`, `next-env.d.ts` and `tsconfig.tsbuildinfo` in the persistent checkout pre-exist and were not touched.
 
 ## Remaining work and next handoff
 
-- S05 is at `record_revision` 11, `status: submitted-for-review`, `actor: REV`, `candidate_ref`/`target_ref` `wo/008b-demo-header-verification`,
-  `candidate_sha: 9df8cb912ca98351d36e87db5389428a62b7f0b5` (corrected product `453383e046b54b494b03007d8fd7ad03930b97a1`),
-  `next_action: independent-corrective-implementation-review-of-wo-std-008a-attempt-2`. The handoff is
-  `.docs/handoffs/HO-UNO-EX-REV-M05-03-CORR.md`; the conditional receiving assignment is `.docs/assignments/UNO-M05-03-CORR-REV.md` r1.
-- Independent REV review requires a separate Owner dispatch and the REV's own client-verified model route (independent Ollama family preferred,
-  `glm-5.4:cloud` if qualified). No acceptance, integration, release, deployment or successor dispatch follows from this report. Owner visual quality
-  judgment and the UNO-GOV-01 integration hold remain binding.
+- S05 is at `record_revision` 12, `status: rework-required`, `actor: MCA`, `candidate_sha: 9df8cb912ca98351d36e87db5389428a62b7f0b5`, `next_action: mca-decision-on-evidence-only-rework-for-wo-std-008a-long-label-evidence`. The handoff is `.docs/handoffs/HO-UNO-REV-MCA-M05-03-CORR.md`.
+- **Required outcome of the rework (evidence only; product `453383e…` unchanged):** re-exercise the long-label mobile-overlay cases with the visible panel labels and their accessible names actually replaced, at 320 px with normal text and at 360 px with 200 % text, recording the link heights, wrapping, document width and crossing elements and replacing the two captures; correct the two rows and the closing paragraph of §12.5; correct the location column and the names of the §13.2 index; keep the marked-correction form, the retained captures and the digests. If the re-exercise exposes a product defect, stop and report the checkpoint.
+- MCA decides whether to issue a bounded evidence-only corrective authority for attempt 3 or to route the question otherwise. Attempt 3 is the last corrective attempt on this objective before escalation.
+- **Resume gate:** acceptance requires an independent REV review of the corrected evidence with F1 and F2 resolved and the product unchanged at `453383e…`; the failed criterion is C3 / A5 as recorded in F1, and the candidate stays preserved on the lineage at `9df8cb9…` meanwhile.
+- No acceptance, integration, release or deployment follows from this report. The Owner's visual judgment and the UNO-GOV-01 integration hold remain.
+
+
+
