@@ -422,7 +422,7 @@ function contentMediaLines(files) {
       .filter((part) => part !== "")
       .join("; ");
     lines.push(
-      `The demonstration navigation artwork ships in \`public/brand/\`: ${marks}. ${attribution}.`,
+      `**Demonstration navigation artwork.** This distribution ships the demonstration navigation marks in \`public/brand/\`: ${marks}. ${attribution}.`,
       `The full MIT licence text, the donor pin and the per-file blob ids and SHA-256 digests are in \`${DEMO_PROVENANCE_DOCUMENT}\`${provenanceShipped ? ", which ships with this distribution" : ""}.`,
       "",
     );
