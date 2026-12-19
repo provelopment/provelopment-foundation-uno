@@ -59,6 +59,23 @@ function createReport() {
   };
 }
 
+/**
+ * The preference form actions a rendered Page may post to.
+ *
+ * Every form a Page renders is a PREFERENCE submission — the language, theme, reading width, composition and rail state
+ * (`WO-STD-008`, posting to `/uno-<kind>/<value>`) plus the four context selectors, whose form posts to the exact
+ * `/uno-context` route with **no trailing slash** (`src/app/uno-context/[[...target]]/route.ts`; introduced by WO-STD-008
+ * at `4a14e94`, after this whitelist first existed). A contact form is the one thing the list must never contain: with
+ * delivery switched off, any other action is a contact or escape path. The boundary is pinned by its own assertions in
+ * `main()` so a later widening for one legitimate route cannot silently admit a foreign action or a lookalike.
+ */
+const preferenceFormAction = /(?:^|\s)action="(?:\/uno-(?:language|theme|layout|nav|rail)\/|\/uno-context")/u;
+
+/** Whether a `<form …>` tag posts to one of the admitted preference actions and nothing else. */
+function isPreferenceFormAction(tag) {
+  return preferenceFormAction.test(tag);
+}
+
 /** A free loopback port. */
 function freePort() {
   return new Promise((done, fail) => {
@@ -1198,11 +1215,12 @@ async function assertInstallation(report, target, label, expectedDigest) {
 
     const contactPage = served[0]?.body ?? "";
     const renderedForms = [...contactPage.matchAll(/<form[^>]*>/gu)].map((match) => match[0]);
-    // Every form a Page may render is a PREFERENCE submission — the language, the colour scheme, the reading width, and (`UX-05`) the composition. A
-    // contact form is the one thing this list must never contain: with delivery switched off nothing here may post to a message address.
+    // Every form a Page may render is a PREFERENCE submission — the language, the colour scheme, the reading width, and (`UX-05`) the composition —
+    // plus the context selectors' exact `/uno-context` action (`WO-STD-008`). A contact form is the one thing this list must never contain: with
+    // delivery switched off nothing here may post to a message address.
     report.check(
       `${label} contact is OFF by default: no contact form is rendered`,
-      renderedForms.every((tag) => /action="\/uno-(language|theme|layout|nav|rail)\//u.test(tag)),
+      renderedForms.every(isPreferenceFormAction),
       JSON.stringify(renderedForms),
     );
     report.check(
@@ -1845,6 +1863,48 @@ function assertReleaseContents(report, releaseDir) {
     JSON.stringify({ declared: declaredRuntime.length, missingRows }),
   );
   report.check("U06_RELEASE the notice carries no placeholder attribution", !/UNSPECIFIED|UNVERIFIED/u.test(notice));
+  // `WO-STD-008a`: the demonstration ships nine navigation marks in `public/brand/`, eight of them unmodified Tabler Icons 3.46.0
+  // pictograms under the MIT licence and one Provelopment original. The generated notice must name that licence and point at the
+  // shipped provenance ledger, which carries the full MIT text and every file's digests; a payload that carries none of the marks
+  // must not claim an icon set it does not ship.
+  const shippedMarks = [
+    "public/brand/icon-home.svg",
+    "public/brand/icon-services.svg",
+    "public/brand/icon-portfolio.svg",
+    "public/brand/icon-process.svg",
+    "public/brand/icon-about.svg",
+    "public/brand/icon-faq.svg",
+    "public/brand/icon-contact.svg",
+    "public/brand/sidebar-open.svg",
+    "public/brand/sidebar-close.svg",
+  ].filter((path) => existsSync(join(releaseDir, path)));
+  if (shippedMarks.length > 0) {
+    const provenance = join(releaseDir, "docs/provenance/web1-demo-migration.md");
+    const provenanceText = existsSync(provenance) ? readFileSync(provenance, "utf8") : "";
+    report.check(
+      "U06_RELEASE the notice names the shipped demonstration artwork and its licence",
+      /Demonstration navigation artwork/u.test(notice) &&
+        notice.includes("Tabler Icons 3.46.0") &&
+        notice.includes("MIT licence") &&
+        notice.includes("docs/provenance/web1-demo-migration.md") &&
+        !/No third-party copy, photograph, icon set/u.test(notice),
+      notice.slice(notice.indexOf("## Content and media"), notice.indexOf("## Content and media") + 400),
+    );
+    report.check(
+      "U06_RELEASE the full MIT notice for the shipped Tabler icons travels in the payload",
+      provenanceText.includes("MIT License") &&
+        provenanceText.includes("Copyright (c) 2020-2026 Paweł Kuna") &&
+        provenanceText.includes("Permission is hereby granted, free of charge") &&
+        provenanceText.includes('THE SOFTWARE IS PROVIDED "AS IS"'),
+      `provenance bytes ${provenanceText.length}`,
+    );
+  } else {
+    report.check(
+      "U06_RELEASE the notice does not claim demonstration artwork the payload does not carry",
+      !/Demonstration navigation artwork/u.test(notice) && !/Tabler Icons/u.test(notice),
+      notice.slice(notice.indexOf("## Content and media"), notice.indexOf("## Content and media") + 240),
+    );
+  }
   // `RR4-01`: the notice is the operator's first instruction, so its commands must be executable from the directory it names. The
   // installer ships inside the release, so a bare `node scripts/install-release.mjs` can only be right in a source checkout.
   const releaseName = /"name"\s*:\s*"([^"]+)"/u.exec(readFileSync(join(releaseDir, "package.json"), "utf8"))?.[1] ?? "";
@@ -2120,6 +2180,46 @@ export async function main() {
   // Streamed progress: this gate reports once, at the end, so a marker per phase is what makes a long run observable at all.
   process.stdout.write("verify-u06-distribution: start\n");
   const report = createReport();
+  // `WO-STD-008a` C1: the preference-action predicate admits exactly the 008-era `/uno-<kind>/…` forms and the exact
+  // `/uno-context` action (no trailing slash) the context selectors post to. Foreign actions and lookalikes stay refused;
+  // these assertions pin that boundary so widening it for one route cannot silently admit a contact or escape action.
+  {
+    const admitted = [
+      '<form class="uno-context__form" action="/uno-context" method="post">',
+      '<form action="/uno-language/en-001" class="uno-language__form" method="post" rel="nofollow">',
+      '<form action="/uno-theme/dark" class="uno-theme__form" method="post" rel="nofollow">',
+      '<form action="/uno-layout/narrow" class="uno-layout__form" method="post" rel="nofollow">',
+      '<form action="/uno-nav/sidebar/en-001" class="uno-mode__form" method="post" rel="nofollow">',
+      '<form action="/uno-rail/expanded" class="uno-rail__toggle" method="post" rel="nofollow">',
+    ];
+    const refused = [
+      '<form action="/uno-context/" method="post">',
+      '<form action="/uno-context/anything" method="post">',
+      '<form action="/uno-context-extra" method="post">',
+      '<form action="/uno-contexts" method="post">',
+      '<form action="/evil/uno-context" method="post">',
+      '<form action="https://evil.example/uno-context" method="post">',
+      '<form action="/uno-contactus" method="post">',
+      '<form action="/uno-navigation/x" method="post">',
+      '<form action="/api/contact" method="post">',
+      '<form action="/api/contact/send" method="post">',
+      '<form action="/uno-language" method="post">',
+      '<form action="/uno-languageevil/en-001" method="post">',
+      '<form action="mailto:hello@example.com" method="post">',
+      '<form data-action="/uno-context" action="/api/contact" method="post">',
+      '<form data-action="/uno-language/en-001" method="post">',
+    ];
+    report.check(
+      "U06_FORMS the preference-form action predicate admits the exact preference routes",
+      admitted.every(isPreferenceFormAction),
+      JSON.stringify(admitted.filter((tag) => !isPreferenceFormAction(tag))),
+    );
+    report.check(
+      "U06_FORMS the preference-form action predicate refuses foreign and lookalike actions",
+      refused.every((tag) => !isPreferenceFormAction(tag)),
+      JSON.stringify(refused.filter(isPreferenceFormAction)),
+    );
+  }
   const sandbox = join(tmpdir(), `uno-u06-${Date.now()}`);
   const artifactRoot = join(sandbox, "artifact");
   mkdirSync(artifactRoot, { recursive: true });
