@@ -6,14 +6,15 @@ predecessors:
   - b9916fed95c5f1960b972a0dbfbda8583b19c9f6:independent-corrective-review-rework-required
   - b90fd934a3d9789c437943580b511609750a8a1d:conditional-corrective-readiness
   - e4d4c498928ad6dee81194e267f31543937dcc4c:owner-mca-fresh-corrective-authority
+  - 5e9e0ceb35c017fba6f7ac75c7e3ede59a2b53b0:mca-decision-evidence-only-corrective-attempt-3
 gate: independent-implementation-review
-status: authorised
+status: submitted-for-review
 candidate_ref: wo/008b-demo-header-verification
 base_sha: 9df8cb912ca98351d36e87db5389428a62b7f0b5
-candidate_sha: null
+candidate_sha: baa2a351d49865ebcfa6b6b1e2c9649048b10273
 target_ref: wo/008b-demo-header-verification
 workspace: UNO-PERSISTENT
-actor: EX
+actor: REV
 attempt: 3
-next_action: evidence-only-corrective-rework-of-wo-std-008a-attempt-2-evidence
-record_revision: 13
+next_action: independent-review-of-wo-std-008a-attempt-3-corrected-evidence
+record_revision: 14
