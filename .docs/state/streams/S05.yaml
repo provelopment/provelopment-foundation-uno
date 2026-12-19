@@ -1,18 +1,19 @@
 stream_id: S05
 assignment: UNO-M05-03
-revision: 3
+revision: 4
 milestone: NEXT
 predecessors:
+  - b9916fed95c5f1960b972a0dbfbda8583b19c9f6:independent-corrective-review-rework-required
   - b90fd934a3d9789c437943580b511609750a8a1d:conditional-corrective-readiness
   - e4d4c498928ad6dee81194e267f31543937dcc4c:owner-mca-fresh-corrective-authority
 gate: independent-implementation-review
-status: rework-required
+status: authorised
 candidate_ref: wo/008b-demo-header-verification
-base_sha: 56ae22905467736f505cd00ba07ebe9d67544466
-candidate_sha: 9df8cb912ca98351d36e87db5389428a62b7f0b5
+base_sha: 9df8cb912ca98351d36e87db5389428a62b7f0b5
+candidate_sha: null
 target_ref: wo/008b-demo-header-verification
 workspace: UNO-PERSISTENT
-actor: MCA
-attempt: 2
-next_action: mca-decision-on-evidence-only-rework-for-wo-std-008a-long-label-evidence
-record_revision: 12
+actor: EX
+attempt: 3
+next_action: evidence-only-corrective-rework-of-wo-std-008a-attempt-2-evidence
+record_revision: 13
