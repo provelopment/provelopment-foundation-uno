@@ -3,29 +3,11 @@ name: Uno Bootstrap Verify
 # Bootstrap governance verification. Proves the `.docs/` governance scaffold, tested `docs/`
 # product documentation entry points, licence, and hygiene controls remain intact.
 #
+# Manual dispatch only: `verify-u01.yml` already runs `pnpm test:bootstrap` on both hosts for
+# every push and pull request, so automatic triggers here would duplicate that gate.
+#
 # Least privilege: the token can read the repository and nothing else.
 on:
-  push:
-    branches: [main, work/uno-assurance]
-    paths-ignore:
-      - '.docs/**'
-      - 'AGENTS.md'
-      - 'README.md'
-      - 'deployment/efs/**'
-      - 'deployment/content/**'
-      - 'deployment/i18n/**'
-      - 'deployment/*.config.json'
-      - 'public/**'
-  pull_request:
-    paths-ignore:
-      - '.docs/**'
-      - 'AGENTS.md'
-      - 'README.md'
-      - 'deployment/efs/**'
-      - 'deployment/content/**'
-      - 'deployment/i18n/**'
-      - 'deployment/*.config.json'
-      - 'public/**'
   workflow_dispatch:
 
 permissions:

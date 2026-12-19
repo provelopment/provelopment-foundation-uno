@@ -1960,8 +1960,10 @@ function assertReleaseContents(report, releaseDir) {
 
   report.check(
     "U06_RELEASE excludes the internal governance tree",
-    !existsSync(join(releaseDir, ".docs")) && !existsSync(join(releaseDir, ".documents")),
-    "no .docs/ or .documents/ in a distribution",
+    !existsSync(join(releaseDir, ".docs")) &&
+      !existsSync(join(releaseDir, ".documents")) &&
+      !existsSync(join(releaseDir, ".seaop")),
+    "no .docs/, .documents/ or .seaop/ in a distribution",
   );
 
   // `IC5.6`: the payload inventory is fail-closed in both directions, and both are proved here rather than inferred from the packager's source.

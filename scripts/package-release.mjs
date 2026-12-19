@@ -59,7 +59,7 @@ const EXCLUDE_NAMES = Object.freeze([".DS_Store", "Thumbs.db", "tsconfig.tsbuild
 // The hosting repository declares the origin it is served on in this profile. It is a deployment fact, never part of the
 // distributable: an adopter states its own origin, and the neutral declaration must not be silently overwritten by ours.
 const EXCLUDE_PATHS = Object.freeze(["deployment/uno.deploy.json"]);
-const EXCLUDE_SEGMENTS = Object.freeze(["node_modules", ".next", ".git", ".temp", ".working-trees", ".docs", ".vercel", ".pnpm-store"]);
+const EXCLUDE_SEGMENTS = Object.freeze(["node_modules", ".next", ".git", ".temp", ".working-trees", ".docs", ".seaop", ".vercel", ".pnpm-store"]);
 
 /** Every file under one path, in sorted order, skipping the excluded material. */
 function collect(path) {
