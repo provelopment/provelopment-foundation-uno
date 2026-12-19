@@ -3,18 +3,18 @@ assignment: UNO-GOV-01
 revision: 1
 milestone: NEXT
 predecessors:
+  - e507bf3d90ead60a11f3d77df8fc2e59a53f0a65:independent-readiness-acceptance-plan-r7-s05-g11-closeout-and-uno-gov-01-r1
   - 828286062fd884b5cd316a426fa60d7be4569b4c:uno-m05-03-rev-acceptance
   - baa2a351d49865ebcfa6b6b1e2c9649048b10273:wo-std-008a-accepted-evidence
   - 453383e046b54b494b03007d8fd7ad03930b97a1:wo-std-008a-accepted-product-held
-  - 10604eef0dcfb669e97b7da971a5bb0c051c7387:ep-plan-r7-s05-g11-retirement-and-uno-gov-01-r1-readiness-submission
-gate: plan-and-order-readiness
-status: accepted
+gate: independent-implementation-review
+status: authorised
 candidate_ref: wo/main-next
 base_sha: 0f615e3215df388f23aea536a7414efdad627f57
 candidate_sha: null
 target_ref: main
 workspace: UNO-PERSISTENT
-actor: MCA
+actor: EX
 attempt: 1
-next_action: mca-fresh-ex-authority-for-uno-gov-01-r1
-record_revision: 2
+next_action: uno-gov-01-r1-attempt-1-seven-path-reconciliation-and-local-verification
+record_revision: 3
