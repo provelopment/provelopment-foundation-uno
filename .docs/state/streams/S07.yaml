@@ -10,14 +10,15 @@ predecessors:
   - 453383e046b54b494b03007d8fd7ad03930b97a1:wo-std-008a-accepted-product-held
   - b39fe72c8130e9ba0648f2e7a1b598246c570fad:ep-plan-r8-and-uno-gov-02-r1-readiness-submission
   - 376b08a525316083cdb3707cbbc650f92d80ab77:independent-readiness-acceptance-plan-r8-and-uno-gov-02-r1
+  - 9098c09c9784d38f98004edf0aceab77d947b9a6:mca-uno-gov-02-r1-attempt-1-ex-authority
 gate: independent-implementation-review
-status: authorised
+status: blocked
 candidate_ref: wo/main-next
 base_sha: e9858c2cb1c7e349eb97ae417cb3a5f7a8018d8a
 candidate_sha: null
 target_ref: main
 workspace: UNO-PERSISTENT
-actor: EX
+actor: MCA
 attempt: 1
-next_action: uno-gov-02-r1-attempt-1-vite-exact-pin-8-2-5-with-local-security-and-regression-verification
-record_revision: 9
+next_action: mca-corrective-exact-pin-decision-vite-8-2-5-not-published-lowest-published-patched-8-2-6
+record_revision: 10
