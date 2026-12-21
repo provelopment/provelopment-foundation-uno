@@ -4,17 +4,18 @@ revision: 1
 milestone: NEXT
 predecessors:
   - c2b472923d8b079e11072122b6e0631907a81844:uno-gov-01-r1-accepted-and-integration-deferred
+  - 1e2766ebf91078ecad44f88111d3329c169fd69f:mca-bounded-remediation-direction-and-ep-preparation
   - e9858c2cb1c7e349eb97ae417cb3a5f7a8018d8a:uno-gov-01-accepted-candidate-preserved
   - 0f615e3215df388f23aea536a7414efdad627f57:main-technical-baseline
   - 453383e046b54b494b03007d8fd7ad03930b97a1:wo-std-008a-accepted-product-held
 gate: independent-readiness-review
-status: authorised
+status: submitted-for-readiness
 candidate_ref: wo/main-next
 base_sha: e9858c2cb1c7e349eb97ae417cb3a5f7a8018d8a
 candidate_sha: null
 target_ref: main
 workspace: UNO-PERSISTENT
-actor: EP
+actor: REV
 attempt: 1
-next_action: ep-prepare-uno-gov-02-r1-bounded-vite-advisory-remediation-for-independent-rev-readiness
-record_revision: 6
+next_action: rev-standard-readiness-review-of-execution-plan-r8-and-uno-gov-02-r1
+record_revision: 7
