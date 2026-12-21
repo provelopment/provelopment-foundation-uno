@@ -1,22 +1,20 @@
 stream_id: S07
-assignment: UNO-GOV-01
+assignment: UNO-GOV-02
 revision: 1
 milestone: NEXT
 predecessors:
-  - e507bf3d90ead60a11f3d77df8fc2e59a53f0a65:independent-readiness-acceptance-plan-r7-s05-g11-closeout-and-uno-gov-01-r1
-  - 828286062fd884b5cd316a426fa60d7be4569b4c:uno-m05-03-rev-acceptance
-  - baa2a351d49865ebcfa6b6b1e2c9649048b10273:wo-std-008a-accepted-evidence
+  - c2b472923d8b079e11072122b6e0631907a81844:uno-gov-01-r1-accepted-and-integration-deferred
+  - e9858c2cb1c7e349eb97ae417cb3a5f7a8018d8a:uno-gov-01-accepted-candidate-preserved
+  - 0f615e3215df388f23aea536a7414efdad627f57:main-technical-baseline
   - 453383e046b54b494b03007d8fd7ad03930b97a1:wo-std-008a-accepted-product-held
-  - 78932c4c239f29e79d75f7cc2ec3a650ee3603e3:mca-fresh-ex-authority-uno-gov-01-r1-attempt-1
-  - c0767736e14bf9235d7fe23de27d89738a33dca6:ex-submission-uno-gov-01-r1-attempt-1
-gate: independent-implementation-review
-status: accepted
+gate: independent-readiness-review
+status: authorised
 candidate_ref: wo/main-next
-base_sha: 0f615e3215df388f23aea536a7414efdad627f57
-candidate_sha: e9858c2cb1c7e349eb97ae417cb3a5f7a8018d8a
+base_sha: e9858c2cb1c7e349eb97ae417cb3a5f7a8018d8a
+candidate_sha: null
 target_ref: main
 workspace: UNO-PERSISTENT
-actor: MCA
+actor: EP
 attempt: 1
-next_action: mca-integration-authority-decision-for-uno-gov-01-r1-and-bounded-remediation-planning-for-ghsa-p4f5-76q4-ffq7
-record_revision: 5
+next_action: ep-prepare-uno-gov-02-r1-bounded-vite-advisory-remediation-for-independent-rev-readiness
+record_revision: 6

@@ -3,7 +3,7 @@ Owner direction 17 Dec 2026; main technical baseline 2d926f6acc1b41458f6a964f4bd
 
 | Milestone | Remaining outcome | Gate |
 | --- | --- | --- |
-| NEXT | Plan inherited obligations and minimal serial main-oriented engineering; reconcile inherited governance tooling; migrate hosting from suspended Vercel to Railway after final migration synchronisation | EP detailed plan and REV readiness; explicit Owner authority for spending, deployment and branch retirement |
+| NEXT | Plan inherited obligations and minimal serial main-oriented engineering; reconcile inherited governance tooling and repair the blocking development-dependency advisory `GHSA-p4f5-76q4-ffq7` before integration; migrate hosting from suspended Vercel to Railway after final migration synchronisation | EP detailed plan and REV readiness; explicit Owner authority for spending, deployment and branch retirement |
 | SEAL | Confirm platform and neutral-template baseline provenance, preserve contracts; obtain final Owner visual acceptance on authorised hosting and release/sealing/tag decision | Normal SEAOP applicable independent verification and Owner reserved decisions |
 
-Historical evidence pinned in project.md; no completed rows or live archive. Retire closed steps only after independent closure and reachable evidence. Final product closure removes project records. Railway is future work only.
+Historical evidence pinned in project.md; no completed rows or live archive. Retire closed steps only after independent closure and reachable evidence. Final product closure removes project records. Railway is future work only. Accepted `UNO-GOV-01` (`e9858c2…`, seven governance paths) stays unintegrated until the bounded dependency repair is independently accepted; both then promote together under separate integration authority, before the first M-05 product integration.

@@ -15,6 +15,8 @@ REPO: <explicit GitHub URL> | MODE: <direct-docs|local-only|local-review+direct-
 COMM: <ref>@<verified publication SHA> | CODE: <candidate/base/target if needed>
 READ: AGENTS.md; <role path>; <procedure path>
 SKILLS: .seaop/skills/git-github/SKILL.md; .seaop/skills/model-allocation/SKILL.md; <relevant paths>
-MODEL: <capability / provider+tag / phase>
+MODEL RECOMMENDATION: <recommended model tag>
 ASSIGNMENT: <path> | HANDOFF: <path> | REPORT: <allocated execution-report.md or direct MCA report path>
 Check live tip and subject authority per AGENTS.md before acting. Retrieve pinned inputs (locally for every local Actor); validate authority; execute; publish required local-Git report (direct only for GitHub-only MCA) and authorised next handoff; verify remote availability. Apply project G08 CI/CD class; no unauthorised paid processing or deployment.
+
+Keep the Actor prompt concise: pinned paths and SHAs carry the instruction and existing SEAOP rules are not restated. `MODEL RECOMMENDATION:` carries only the recommended model tag.

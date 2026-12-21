@@ -3,7 +3,7 @@
   "files": [
     {
       "path": ".seaop/BOOTSTRAP.md",
-      "sha256": "a4ddc6486ed0d7b7687a9f65730df9ff31fcc4003f6f47fef06398d2c0f4ea07"
+      "sha256": "6303cc0f4639a5bac7358a2d2e67abde3823eda223dddae4b5c3bb1a30213b77"
     },
     {
       "path": ".seaop/procedures/aud.md",
@@ -99,7 +99,7 @@
     },
     {
       "path": ".seaop/templates/handoff.md",
-      "sha256": "41fcde27c4eb3b1b25a88a7b972c27a05a4c764ff6e7a8859326b55d5979a71c"
+      "sha256": "d7018bf9710413aedac01bb49fdb66d2efcada925f3e075fbd468e8d7731fef5"
     },
     {
       "path": ".seaop/templates/plan.md",
