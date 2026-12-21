@@ -14,14 +14,15 @@ predecessors:
   - 2f8df3d724ced0b84a4927812fd9eda78f142b80:uno-gov-02-r1-attempt-1-blocked-vite-8-2-5-unpublished-and-corrective-handoff
   - 88729e882548e49b5e298bdec75c969ccc1ccd28:mca-uno-gov-02-r2-attempt-1-corrective-ex-authority
   - 2f427de0ac23745356811f14b61a5c1485bc5ecf:uno-gov-02-r2-attempt-1-candidate-efd17cd-submitted-for-review
-gate: independent-implementation-review
-status: accepted
+  - 9c53be2a3a34587bd79bcb2a175fd51ae0bfdd05:uno-gov-02-r2-attempt-1-independent-acceptance-candidate-efd17cd
+gate: combined-nine-path-fast-forward-integration-and-independent-rev-confirmation
+status: integration-authorised
 candidate_ref: wo/main-next
 base_sha: e9858c2cb1c7e349eb97ae417cb3a5f7a8018d8a
 candidate_sha: efd17cd4f994b09a91d92fea8a96f1584983976a
 target_ref: main
 workspace: UNO-PERSISTENT
-actor: MCA
+actor: EX
 attempt: 1
-next_action: mca-integration-authority-decision-for-the-combined-uno-gov-01-and-uno-gov-02-nine-path-promotion-to-main
-record_revision: 13
+next_action: ex-combined-nine-path-fast-forward-integration-of-efd17cd-onto-main-from-0f615e32-with-post-integration-two-host-ci-green-and-independent-rev-confirmation
+record_revision: 14
