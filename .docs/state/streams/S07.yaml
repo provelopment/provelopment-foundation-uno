@@ -8,14 +8,15 @@ predecessors:
   - baa2a351d49865ebcfa6b6b1e2c9649048b10273:wo-std-008a-accepted-evidence
   - 453383e046b54b494b03007d8fd7ad03930b97a1:wo-std-008a-accepted-product-held
   - 78932c4c239f29e79d75f7cc2ec3a650ee3603e3:mca-fresh-ex-authority-uno-gov-01-r1-attempt-1
+  - c0767736e14bf9235d7fe23de27d89738a33dca6:ex-submission-uno-gov-01-r1-attempt-1
 gate: independent-implementation-review
-status: submitted-for-review
+status: accepted
 candidate_ref: wo/main-next
 base_sha: 0f615e3215df388f23aea536a7414efdad627f57
 candidate_sha: e9858c2cb1c7e349eb97ae417cb3a5f7a8018d8a
 target_ref: main
 workspace: UNO-PERSISTENT
-actor: REV
+actor: MCA
 attempt: 1
-next_action: independent-rev-implementation-review-of-uno-gov-01-r1-attempt-1-candidate
-record_revision: 4
+next_action: mca-integration-authority-decision-for-uno-gov-01-r1-and-bounded-remediation-planning-for-ghsa-p4f5-76q4-ffq7
+record_revision: 5
