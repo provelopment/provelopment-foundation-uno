@@ -12,14 +12,15 @@ predecessors:
   - 376b08a525316083cdb3707cbbc650f92d80ab77:independent-readiness-acceptance-plan-r8-and-uno-gov-02-r1
   - 9098c09c9784d38f98004edf0aceab77d947b9a6:mca-uno-gov-02-r1-attempt-1-ex-authority-superseded-pin
   - 2f8df3d724ced0b84a4927812fd9eda78f142b80:uno-gov-02-r1-attempt-1-blocked-vite-8-2-5-unpublished-and-corrective-handoff
+  - 88729e882548e49b5e298bdec75c969ccc1ccd28:mca-uno-gov-02-r2-attempt-1-corrective-ex-authority
 gate: independent-implementation-review
-status: authorised
+status: submitted-for-review
 candidate_ref: wo/main-next
 base_sha: e9858c2cb1c7e349eb97ae417cb3a5f7a8018d8a
-candidate_sha: null
+candidate_sha: efd17cd4f994b09a91d92fea8a96f1584983976a
 target_ref: main
 workspace: UNO-PERSISTENT
-actor: EX
+actor: REV
 attempt: 1
-next_action: uno-gov-02-r2-attempt-1-vite-exact-pin-8-2-6-with-local-security-and-regression-verification
-record_revision: 11
+next_action: independent-rev-implementation-review-of-uno-gov-02-r2-attempt-1-candidate
+record_revision: 12
