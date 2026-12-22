@@ -18,14 +18,15 @@ predecessors:
   - 3018fbd657bcd74d08d9db1c6d58c015278dd7d7:mca-combined-nine-path-integration-authority-efd17cd-onto-main
   - 68f761932b13244127047eb665c79dc53bb4735e:ex-combined-nine-path-integration-executed-on-main-efd17cd-windows-hosted-timeout-blocked
   - 43873e55ced891a15ec54dc5fd596edbfacd77e8:mca-bounded-verify-u01-windows-job-timeout-correction-ordered-at-20-minutes-and-routed-to-ep
+  - a2b8e153be90f2c93196d14a2e8891523abedde8:ep-uno-gov-03-r1-order-authored-execution-plan-revision-13-reconciled-and-submitted-for-readiness-s07-record-revision-17
 gate: independent-standard-readiness-of-uno-gov-03-r1-and-execution-plan-revision-13
-status: submitted-for-readiness
+status: accepted
 candidate_ref: wo/main-next
 base_sha: efd17cd4f994b09a91d92fea8a96f1584983976a
 candidate_sha: null
 target_ref: main
 workspace: UNO-PERSISTENT
-actor: REV
+actor: MCA
 attempt: 1
-next_action: rev-independent-standard-readiness-of-uno-gov-03-r1-and-execution-plan-revision-13-then-mca-owner-ex-authority-for-a-single-path-verify-u01-windows-20-minute-correction
-record_revision: 17
+next_action: mca-accept-the-readiness-determination-in-substance-and-issue-the-fresh-separate-ex-authority-for-uno-gov-03-r1-attempt-1-carrying-non-blocking-observations-n1-n4
+record_revision: 18
