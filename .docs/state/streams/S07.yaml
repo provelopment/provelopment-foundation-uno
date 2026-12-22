@@ -1,6 +1,6 @@
 stream_id: S07
-assignment: UNO-GOV-02
-revision: 2
+assignment: UNO-GOV-03
+revision: 1
 milestone: NEXT
 predecessors:
   - c2b472923d8b079e11072122b6e0631907a81844:uno-gov-01-r1-accepted-and-integration-deferred
@@ -17,14 +17,15 @@ predecessors:
   - 9c53be2a3a34587bd79bcb2a175fd51ae0bfdd05:uno-gov-02-r2-attempt-1-independent-acceptance-candidate-efd17cd
   - 3018fbd657bcd74d08d9db1c6d58c015278dd7d7:mca-combined-nine-path-integration-authority-efd17cd-onto-main
   - 68f761932b13244127047eb665c79dc53bb4735e:ex-combined-nine-path-integration-executed-on-main-efd17cd-windows-hosted-timeout-blocked
-gate: bounded-verify-u01-windows-job-timeout-correction-then-two-host-green-on-main-and-independent-rev-confirmation
-status: authorised
+  - 43873e55ced891a15ec54dc5fd596edbfacd77e8:mca-bounded-verify-u01-windows-job-timeout-correction-ordered-at-20-minutes-and-routed-to-ep
+gate: independent-standard-readiness-of-uno-gov-03-r1-and-execution-plan-revision-13
+status: submitted-for-readiness
 candidate_ref: wo/main-next
-base_sha: e9858c2cb1c7e349eb97ae417cb3a5f7a8018d8a
-candidate_sha: efd17cd4f994b09a91d92fea8a96f1584983976a
+base_sha: efd17cd4f994b09a91d92fea8a96f1584983976a
+candidate_sha: null
 target_ref: main
 workspace: UNO-PERSISTENT
-actor: EP
+actor: REV
 attempt: 1
-next_action: ep-materialise-the-bounded-verify-u01-windows-job-timeout-correction-order-windows-20-minutes-ubuntu-10-minutes-unchanged-reconcile-execution-plan-revision-12-and-submit-for-independent-readiness
-record_revision: 16
+next_action: rev-independent-standard-readiness-of-uno-gov-03-r1-and-execution-plan-revision-13-then-mca-owner-ex-authority-for-a-single-path-verify-u01-windows-20-minute-correction
+record_revision: 17
