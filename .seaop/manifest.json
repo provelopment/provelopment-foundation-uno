@@ -1,53 +1,53 @@
 {
-  "version": "0.9-pilot",
+  "version": "0.10-pilot",
   "files": [
     {
       "path": ".seaop/BOOTSTRAP.md",
-      "sha256": "6303cc0f4639a5bac7358a2d2e67abde3823eda223dddae4b5c3bb1a30213b77"
+      "sha256": "8c0284fea2d0cbfb8c2ccb1d5e9f6ca2df812bd2b9624f63b3e61ef9bbff5bfe"
     },
     {
       "path": ".seaop/procedures/aud.md",
-      "sha256": "315b0ec7cae054d1269600d3967df95f67712cffd73824a0b63681db0fbda216"
+      "sha256": "4da36495fb9da60764f7701fdbf601221c444db2296b528fe993ecceb49c1e91"
     },
     {
       "path": ".seaop/procedures/ep.md",
-      "sha256": "bbeefc5e1907ed4bda7fa0e558866be15714ba9d94836d85fe6b086f45f2af61"
+      "sha256": "df528700f75184609cc4175bdab6dc896bf0c9cd3836f51522c1ac22a3b37c77"
     },
     {
       "path": ".seaop/procedures/ex.md",
-      "sha256": "d6d02ee4f7b8e0b26d7683fba45d0a1c349c3e4991c10e2254508ced082a1af1"
+      "sha256": "d681079c822f3367ad5eeff412bed81be7558d619c11321c7a613c30b02824c5"
     },
     {
       "path": ".seaop/procedures/mca.md",
-      "sha256": "cb1034e2bab1a509450daa0443ab81825956ff51f4cb42dfeecc2878411ada14"
+      "sha256": "f914cd42036c3ff5d885fac179853433aa504a322ba3752aaada96875c62f51f"
     },
     {
       "path": ".seaop/procedures/rev.md",
-      "sha256": "56c5b03911d3e9bfa8d5be2fef66e308071c9f066eb705329e7fd9129aef9d65"
+      "sha256": "f338c22d973e6d79f0061e7e87d9b33fd41bff9507b251e0154d563893bd1ae6"
     },
     {
       "path": ".seaop/roles/aud.md",
-      "sha256": "1e581c92dce18fb5120a3fae69bb932c2041c8b2833ad6031053e166e3ee5790"
+      "sha256": "5ac1fd329798f88b7c8c03bec5157e4d0590be174c500b62b0626c56489161f7"
     },
     {
       "path": ".seaop/roles/ep.md",
-      "sha256": "585a1eac2ce47fd59b20b45482240dd2afc1b84e5065c4e86d91b133c79fd409"
+      "sha256": "7e8d0f3a9051c55e5be3699fc3f04163bcf988d95c22bc34b45ba952b75c168f"
     },
     {
       "path": ".seaop/roles/ex.md",
-      "sha256": "8ff2195bbb7c04c04fea6d1a96bd16066ea9f253b7925e3d6908cffbc6ef90e5"
+      "sha256": "1c8d7091a31d97cb0c15f8a8ed2d6a8ab91d4ad189021905f4a072dc9177a2b2"
     },
     {
       "path": ".seaop/roles/mca.md",
-      "sha256": "f32acf8c93ada45870764582d3da9f95c43b073dfcdafe606a2a015cb3cc6546"
+      "sha256": "c293c0a1aaeca6124b8fa26f6bf9027b7bae7dd854647e77571bc682c66f09c8"
     },
     {
       "path": ".seaop/roles/rev.md",
-      "sha256": "57a769a01f58509ee6fd86ef8d15cd0a568469d69e7f0f582757765744e155e4"
+      "sha256": "3ea3132146462300e121e900d31637fa64d0ee46a78860f218ecc90fc5ff9a0f"
     },
     {
       "path": ".seaop/schemas/stream.schema.json",
-      "sha256": "883a0ac3d2d4bf3afb24cab63544bce0f820be5aacc543b6c2a94b1654bee4ca"
+      "sha256": "6263effa6589617e220b6cdf64ddb63a25443d521d7c4415b319d24d0d4c9d96"
     },
     {
       "path": ".seaop/skills/cline-mcp/SKILL.md",
@@ -55,7 +55,7 @@
     },
     {
       "path": ".seaop/skills/git-github/SKILL.md",
-      "sha256": "052a40e2dd16a1125e30d828e2b1be3edca99a70bfcc264358bf1f2d797f4eec"
+      "sha256": "d2591b895b44884d9d2655971176a88e693cfd22f272835ec8b3f6e78cfc9259"
     },
     {
       "path": ".seaop/skills/model-allocation/SKILL.md",
@@ -63,11 +63,11 @@
     },
     {
       "path": ".seaop/skills/project-planning/SKILL.md",
-      "sha256": "da9654a66a60b5078c4b3b79298d0291f810432b4524ff875c9dde56a77f3079"
+      "sha256": "e5acfe0158a286d9a4bf42a694d74a9267d2c200e54a271d5e561aafa91d745d"
     },
     {
       "path": ".seaop/skills/review-assurance/SKILL.md",
-      "sha256": "699cd0cfa7f501f95a17d999d1c57f386e663b92d5bdcf5e6a1bd12078fc05a3"
+      "sha256": "48eb8cff4c916cc788d887fc23a80130fbd28804f35e79303a2bb41bc5060d1b"
     },
     {
       "path": ".seaop/skills/software-engineering/SKILL.md",
@@ -75,7 +75,7 @@
     },
     {
       "path": ".seaop/skills/verification/SKILL.md",
-      "sha256": "32b4fc85998ebdad00b4812aa1cf7e9dfa2f61ad2f3e1871fcd82a25b76a15f2"
+      "sha256": "7641e43d2b7beb9566f02aabd6cf7501df561dae3f332e6ea6442e92eda8619d"
     },
     {
       "path": ".seaop/templates/architecture.md",
@@ -83,15 +83,15 @@
     },
     {
       "path": ".seaop/templates/assignment.md",
-      "sha256": "b65ddfe73fcf9b4ce9ff9ceb899a1ba24a11b87542cdd33c724fe2e732f6e61b"
+      "sha256": "8d445ffb4e3507b8f1c430736c48ae18d5581499279ca0a39d1ac7470f48acbe"
     },
     {
       "path": ".seaop/templates/execution-plan.md",
-      "sha256": "ecf8fdfd37a6eefb718ba0e63552949657df420d030871fce53729cc15c1a5fc"
+      "sha256": "9f4cb762ce12d38d6a6485f95df17a6df70f9bdb7bbdf9d659428909889595f6"
     },
     {
       "path": ".seaop/templates/execution-report.md",
-      "sha256": "6f3c43dda7e4ede2d3cae05652baa44dd65b29498aa572396ef5da83a3c1426a"
+      "sha256": "81b842f81ad384b58b29d2c14accf958f99db1cfd30b3bfe70f03dd5c797d9fa"
     },
     {
       "path": ".seaop/templates/finding.md",
@@ -99,7 +99,7 @@
     },
     {
       "path": ".seaop/templates/handoff.md",
-      "sha256": "d7018bf9710413aedac01bb49fdb66d2efcada925f3e075fbd468e8d7731fef5"
+      "sha256": "4b8e543181366be9d11affdb0327eb54b84ab140d31c445472cd932e649001d1"
     },
     {
       "path": ".seaop/templates/plan.md",
@@ -119,16 +119,16 @@
     },
     {
       "path": ".seaop/templates/stream.yaml",
-      "sha256": "b9e9ba81c8e6bc0dca4bebb9683f2dab96f29b7d0a2467b7bc30259991c4de90"
+      "sha256": "19ca8d22e0989c08d6a1a2275bbe50108aab1f4b8f6f45f9ab5431e37b9ff9ad"
     },
     {
       "path": ".seaop/templates/verification.md",
-      "sha256": "3c51618f091b6788f2cacc2f0e774376d749756a2ae0a1fcd721a95988a963f7"
+      "sha256": "3f20442e9c1f930b945b43f50d86639d7abd444e3f8e9c034631fcf5ce40c1e7"
     },
     {
       "path": "AGENTS.md",
-      "sha256": "b15b11000b37f4929c086e4cdedd88c7c6d852222bcf9df4f577bc1526d0324f"
+      "sha256": "840483cef5204729cb746f5e50105ed7b5e280a1faa3fca8d7eb563fa6d51e5c"
     }
   ],
-  "validation": "Verify raw Git and physical local bytes per AGENTS.md; inventory is not approval or local parity. All-Actor execution reporting and exact-length object identifier validation incorporated; version unchanged."
+  "validation": "Verify raw Git and physical local bytes per AGENTS.md; inventory is not approval or local parity. SEAOP 0.10 records the Owner-authorised productivity refinement: risk-proportionate Lightweight, Standard, High-impact and Spike routes with recorded D1-D4 delegation, combined decisions, evidence reuse and observation folding; independent REV assurance of the refinement is the confirming gate. All-Actor execution reporting and exact-length object identifier validation are retained."
 }

@@ -2,6 +2,8 @@ stream_id: S01
 assignment: WO-001
 revision: 1
 milestone: M01
+risk_class: standard
+delegation: null
 predecessors: []
 gate: integrated-and-closed
 status: draft

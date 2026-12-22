@@ -2,6 +2,7 @@
 
 - Supported Windows/Linux versions / runtime/toolchain / lockfiles:
 - Criterion → check / exact command / expected result / applicable OS:
+- Reused evidence (pin → criterion) / checks not re-run and why:
 - Evidence requirements / justified not-applicable checks:
 - Candidate and integrated verification gates:
 - CI class / approved communication and candidate refs / free CI and deployment triggers:

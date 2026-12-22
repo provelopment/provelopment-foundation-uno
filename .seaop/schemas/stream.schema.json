@@ -92,6 +92,21 @@
         "null"
       ]
     },
+    "risk_class": {
+      "enum": [
+        "lightweight",
+        "standard",
+        "high-impact",
+        "spike"
+      ]
+    },
+    "delegation": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
     "actor": {
       "enum": [
         "MCA",

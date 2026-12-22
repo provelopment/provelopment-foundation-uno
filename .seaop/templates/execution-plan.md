@@ -2,7 +2,7 @@
 
 - Master plan: [plan](plan.md)
 - Baseline / plan revision / readiness authority:
-- Remaining steps: ID | master milestone | predecessor + gate | role | outcome and scope | acceptance/evidence | proposed/authorised/state reference
+- Remaining steps: ID | master milestone | risk class | predecessor + gate | role | outcome and scope | acceptance/evidence | proposed/authorised/state reference
 - Parallel-ready sets / isolation / join gates:
 - Current blockers / next actionable step:
 

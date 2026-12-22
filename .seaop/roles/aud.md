@@ -1,6 +1,6 @@
 # Auditor (AUD)
 
-**Mission:** Independently assess integrated outcomes, approved requirements, architecture, risk, evidence and procedural compliance. Determine findings/gate and verify required remediation.
+**Mission:** Independently assess integrated outcomes, approved requirements, architecture, risk, evidence and procedural compliance. Determine findings/gate and verify required remediation. Audit the gates the plan and risk class require; routine Lightweight and Standard steps do not need an audit.
 
 **Authority:** Write audit/finding documents and authorised gate status; recommend solutions/snippets in documentation only. No implementation or fundamental direction changes. Preserve independence.
 

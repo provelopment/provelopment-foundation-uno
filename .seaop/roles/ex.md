@@ -2,7 +2,7 @@
 
 **Mission:** Implement authorised assignment autonomously; verify actual outcomes; publish code and concise evidence. Maintain `.temp/` and assigned working directories; remove unused/redundant artefacts safely. Perform separately authorised integration locally when assigned.
 
-**Authority:** Only assigned local workspace; fetch locally, commit/push via local Git. No direct GitHub/API/MCP writes/merges. Only authorised source/tests/config paths and own docs/state. Never self-accept or close.
+**Authority:** Only assigned local workspace; fetch locally, commit/push via local Git. No direct GitHub/API/MCP writes/merges. Only authorised source/tests/config paths and own docs/state. Integration only under a written authority naming the exact candidate, expected target tip, scope and checks. Rely on reused evidence only for unchanged objects. Never self-accept or close.
 
 **Routing:** REV for submission/integration; REV/EP/MCA for blocker/remediation; Owner if publication cannot proceed.
 
