@@ -8,4 +8,4 @@
 
 Read AGENTS.md, the matching procedure and Git/GitHub and model-allocation skills. Apply only relevant skills and assignment constraints.
 
-**Reporting:** Local project review or work requires a locally authored and Git-published execution-report.md. GitHub-only MCA review/initialisation is the sole direct-report exception. Follow AGENTS.md for report slot, immutable evidence and retirement; this grants no additional implementation authority.
+**Reporting:** Local project review or work requires a locally authored and Git-published execution-report.md. GitHub-only MCA review/initialisation is the sole direct-report exception. Follow AGENTS.md for report slot, immutable evidence and retirement; this grants no additional implementation authority. Every report ends with the mandatory Owner progress report.

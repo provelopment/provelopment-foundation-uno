@@ -4,13 +4,13 @@ description: Select current qualified cloud models by task performance, risk, in
 ---
 # Model allocation — Ollama Cloud first
 
-- Default for routine MCA, EP, EX, REV and AUD: `deepseek-v4.1-flash:1214-cloud`, released 2026-12-14; qualify actual account/client/tool support. EX still executes locally and publishes via local Git; higher roles write documentation only.
+- Default for routine MCA, EP, EX, REV and AUD: `deepseek-v4.1-flash` (2026-12-14 release line); qualify actual account/client/tool support and pin the exact serving tag per assignment. EX still executes locally and publishes via local Git; higher roles write documentation only.
 - Select newer revisions when verified task-relevant benchmarks and pilot outcomes justify them. Recency alone is not competence. Before each new milestone or material model change, check current Ollama cloud catalogue, exact tags, release dates, comparable coding/agentic and reasoning benchmarks, usage/credits and actual first-pass acceptance. Pin chosen tag per assignment. No unapproved overage, silent provider fallback or invented qualification.
 
 ## Current routing snapshot (2026-12-16)
 | Model | Use |
 |---|---|
-| deepseek-v4.1-flash:1214-cloud | Primary workhorse across all five roles |
+| deepseek-v4.1-flash | Primary workhorse across all five roles |
 | glm-5.4:cloud | Independent review, complex implementation or reasoning when advantageous |
 | kimi-k3.1-pro:cloud | Independent architectural/assurance analysis, complex long-context tasks |
 | deepseek-v4-pro:cloud | Older specialist fallback only when demonstrated advantageous |

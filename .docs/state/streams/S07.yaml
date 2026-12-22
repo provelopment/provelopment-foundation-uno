@@ -23,14 +23,15 @@ predecessors:
   - 8496db7f821af7a244917b7ef7ed82920a7a9de6:mca-uno-gov-03-r1-attempt-1-ex-authority-issued-s07-record-revision-19
   - e7d195bcf4352e5c787ec5557edaaa9651fed411:uno-gov-03-r1-attempt-1-candidate-submitted-for-review
   - 1846c42b4e41b93d0249cb53e89623a3f3849f29:ex-uno-gov-03-r1-attempt-1-candidate-e7d195b-submitted-for-review-s07-record-revision-20
-gate: independent-implementation-review-of-uno-gov-03-r1-attempt-1
-status: accepted
+  - 87cca37d8e193222dbbc4588556d9ea3f5076b35:rev-uno-gov-03-r1-attempt-1-accepted-s07-record-revision-21
+gate: post-integration-two-host-green-on-uno-gov-03-r1-attempt-1-and-independent-rev-confirmation
+status: integration-authorised
 candidate_ref: wo/main-next
 base_sha: efd17cd4f994b09a91d92fea8a96f1584983976a
 candidate_sha: e7d195bcf4352e5c787ec5557edaaa9651fed411
 target_ref: main
 workspace: UNO-PERSISTENT
-actor: MCA
+actor: EX
 attempt: 1
-next_action: mca-integration-authority-decision-for-the-accepted-uno-gov-03-r1-attempt-1-candidate-e7d195b-onto-expected-main-tip-efd17cd-one-path-verify-u01-requiring-the-c9-two-host-green-then-ex-integration-and-independent-rev-confirmation-m-05-product-hold-preserved
-record_revision: 21
+next_action: ex-integrate-accepted-uno-gov-03-r1-attempt-1-candidate-e7d195b-onto-expected-main-tip-efd17cd-by-normal-fast-forward-single-path-verify-u01-verify-the-c9-two-host-green-on-the-exact-integrated-sha-including-run-production-http-english-demonstration-on-windows-with-zero-cancelled-jobs-report-readback-then-independent-rev-confirmation-and-closure-m-05-product-hold-preserved
+record_revision: 22

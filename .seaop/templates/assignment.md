@@ -1,6 +1,6 @@
 # Assignment <id> r<revision>
 
-- Role / risk class / milestone / stream:
+- Role / milestone / stream:
 - Risk class / delegation (D1–D4 or full route) and confirmation:
 - Authority decision / status:
 - Combined gates this order or decision may carry (name each granted or withheld):
