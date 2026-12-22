@@ -2,6 +2,8 @@ stream_id: S07
 assignment: UNO-GOV-03
 revision: 1
 milestone: NEXT
+risk_class: standard
+delegation: D4
 predecessors:
   - c2b472923d8b079e11072122b6e0631907a81844:uno-gov-01-r1-accepted-and-integration-deferred
   - 1e2766ebf91078ecad44f88111d3329c169fd69f:mca-bounded-remediation-direction-and-ep-preparation
@@ -25,8 +27,9 @@ predecessors:
   - 1846c42b4e41b93d0249cb53e89623a3f3849f29:ex-uno-gov-03-r1-attempt-1-candidate-e7d195b-submitted-for-review-s07-record-revision-20
   - 87cca37d8e193222dbbc4588556d9ea3f5076b35:rev-uno-gov-03-r1-attempt-1-accepted-s07-record-revision-21
   - 01f4b1227f404e828f2a277e71817b7d2b2968e0:mca-uno-gov-03-integration-authority-s07-record-revision-22
+  - b9f6e8cd63677c39672e83dfef075f180693df1e:ex-uno-gov-03-r1-attempt-1-integration-executed-on-main-e7d195b-and-c9-two-host-green-run-51036698465-s07-record-revision-23
 gate: independent-rev-confirmation-of-the-integrated-two-host-green-and-closure
-status: integrated
+status: closed
 candidate_ref: wo/main-next
 base_sha: efd17cd4f994b09a91d92fea8a96f1584983976a
 candidate_sha: e7d195bcf4352e5c787ec5557edaaa9651fed411
@@ -34,5 +37,5 @@ target_ref: main
 workspace: UNO-PERSISTENT
 actor: REV
 attempt: 1
-next_action: independent-rev-confirmation-of-the-c9-two-host-green-on-main-e7d195b-run-51036698465-and-closure-under-d4-where-permitted-retiring-consumed-records-under-g11-after-reachable-evidence-m-05-product-hold-on-453383e0-preserved
-record_revision: 23
+next_action: closed-under-d4-by-rev-uno-gov-03-r1-attempt-1-c1-c10-confirmed-on-main-e7d195b-run-51036698465-both-hosts-success-with-uno-gov-02-r2-attempt-1-and-uno-gov-01-r1-attempt-1-closed-on-the-same-integrated-evidence-consumed-orders-rows-and-this-record-retired-under-g11-in-the-publication-immediately-following-this-one-m-05-product-hold-on-453383e0-preserved-first-m-05-product-integration-routed-to-mca-under-separate-authority
+record_revision: 24
