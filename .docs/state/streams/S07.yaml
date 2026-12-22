@@ -16,14 +16,15 @@ predecessors:
   - 2f427de0ac23745356811f14b61a5c1485bc5ecf:uno-gov-02-r2-attempt-1-candidate-efd17cd-submitted-for-review
   - 9c53be2a3a34587bd79bcb2a175fd51ae0bfdd05:uno-gov-02-r2-attempt-1-independent-acceptance-candidate-efd17cd
   - 3018fbd657bcd74d08d9db1c6d58c015278dd7d7:mca-combined-nine-path-integration-authority-efd17cd-onto-main
-gate: combined-nine-path-fast-forward-integration-and-independent-rev-confirmation
-status: blocked
+  - 68f761932b13244127047eb665c79dc53bb4735e:ex-combined-nine-path-integration-executed-on-main-efd17cd-windows-hosted-timeout-blocked
+gate: bounded-verify-u01-windows-job-timeout-correction-then-two-host-green-on-main-and-independent-rev-confirmation
+status: authorised
 candidate_ref: wo/main-next
 base_sha: e9858c2cb1c7e349eb97ae417cb3a5f7a8018d8a
 candidate_sha: efd17cd4f994b09a91d92fea8a96f1584983976a
 target_ref: main
 workspace: UNO-PERSISTENT
-actor: MCA
+actor: EP
 attempt: 1
-next_action: mca-decision-on-the-windows-2025-hosted-job-timeout-at-ten-minutes-for-push-run-50814191438-on-the-integrated-sha-efd17cd-with-ubuntu-24-04-green-and-the-nine-path-target-verified
-record_revision: 15
+next_action: ep-materialise-the-bounded-verify-u01-windows-job-timeout-correction-order-windows-20-minutes-ubuntu-10-minutes-unchanged-reconcile-execution-plan-revision-12-and-submit-for-independent-readiness
+record_revision: 16
