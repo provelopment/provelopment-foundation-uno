@@ -20,15 +20,17 @@ predecessors:
   - 43873e55ced891a15ec54dc5fd596edbfacd77e8:mca-bounded-verify-u01-windows-job-timeout-correction-ordered-at-20-minutes-and-routed-to-ep
   - a2b8e153be90f2c93196d14a2e8891523abedde8:ep-uno-gov-03-r1-order-authored-execution-plan-revision-13-reconciled-and-submitted-for-readiness-s07-record-revision-17
   - 6ad558d227e28faa7cdee16317f18cfe1520300d:rev-uno-gov-03-r1-and-execution-plan-revision-13-standard-readiness-accepted-with-non-blocking-observations-n1-n4-s07-record-revision-18
+  - 8496db7f821af7a244917b7ef7ed82920a7a9de6:mca-uno-gov-03-r1-attempt-1-ex-authority-issued-s07-record-revision-19
   - e7d195bcf4352e5c787ec5557edaaa9651fed411:uno-gov-03-r1-attempt-1-candidate-submitted-for-review
+  - 1846c42b4e41b93d0249cb53e89623a3f3849f29:ex-uno-gov-03-r1-attempt-1-candidate-e7d195b-submitted-for-review-s07-record-revision-20
 gate: independent-implementation-review-of-uno-gov-03-r1-attempt-1
-status: submitted-for-review
+status: accepted
 candidate_ref: wo/main-next
 base_sha: efd17cd4f994b09a91d92fea8a96f1584983976a
 candidate_sha: e7d195bcf4352e5c787ec5557edaaa9651fed411
 target_ref: main
 workspace: UNO-PERSISTENT
-actor: REV
+actor: MCA
 attempt: 1
-next_action: rev-independently-accept-or-direct-rework-of-uno-gov-03-r1-attempt-1-candidate-e7d195b-single-path-verify-u01-windows-timeout-20-ubuntu-10-every-gate-preserved-then-route-an-acceptance-to-mca-for-a-separate-integration-authority-no-integration-yet
-record_revision: 20
+next_action: mca-integration-authority-decision-for-the-accepted-uno-gov-03-r1-attempt-1-candidate-e7d195b-onto-expected-main-tip-efd17cd-one-path-verify-u01-requiring-the-c9-two-host-green-then-ex-integration-and-independent-rev-confirmation-m-05-product-hold-preserved
+record_revision: 21
