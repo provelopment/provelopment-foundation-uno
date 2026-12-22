@@ -24,14 +24,15 @@ predecessors:
   - e7d195bcf4352e5c787ec5557edaaa9651fed411:uno-gov-03-r1-attempt-1-candidate-submitted-for-review
   - 1846c42b4e41b93d0249cb53e89623a3f3849f29:ex-uno-gov-03-r1-attempt-1-candidate-e7d195b-submitted-for-review-s07-record-revision-20
   - 87cca37d8e193222dbbc4588556d9ea3f5076b35:rev-uno-gov-03-r1-attempt-1-accepted-s07-record-revision-21
-gate: post-integration-two-host-green-on-uno-gov-03-r1-attempt-1-and-independent-rev-confirmation
-status: integration-authorised
+  - 01f4b1227f404e828f2a277e71817b7d2b2968e0:mca-uno-gov-03-integration-authority-s07-record-revision-22
+gate: independent-rev-confirmation-of-the-integrated-two-host-green-and-closure
+status: integrated
 candidate_ref: wo/main-next
 base_sha: efd17cd4f994b09a91d92fea8a96f1584983976a
 candidate_sha: e7d195bcf4352e5c787ec5557edaaa9651fed411
 target_ref: main
 workspace: UNO-PERSISTENT
-actor: EX
+actor: REV
 attempt: 1
-next_action: ex-integrate-accepted-uno-gov-03-r1-attempt-1-candidate-e7d195b-onto-expected-main-tip-efd17cd-by-normal-fast-forward-single-path-verify-u01-verify-the-c9-two-host-green-on-the-exact-integrated-sha-including-run-production-http-english-demonstration-on-windows-with-zero-cancelled-jobs-report-readback-then-independent-rev-confirmation-and-closure-m-05-product-hold-preserved
-record_revision: 22
+next_action: independent-rev-confirmation-of-the-c9-two-host-green-on-main-e7d195b-run-51036698465-and-closure-under-d4-where-permitted-retiring-consumed-records-under-g11-after-reachable-evidence-m-05-product-hold-on-453383e0-preserved
+record_revision: 23
