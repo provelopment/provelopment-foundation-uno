@@ -1,177 +1,224 @@
-# EX execution report — serial integration and combined verification, order `UNO-M05-04` r2 (both grants executed; submitted for independent REV confirmation)
+# REV execution report — independent integrated confirmation of order `UNO-M05-04` r2 (integrated refs, parity, hosted run and identity digest **confirmed**; `C14` **not met**; bounded rework required)
 
 ## Run identity
 
-- **Role / mode / scope:** EX / local execution in the authorised persistent workspace `UNO-PERSISTENT` (exact root private in the Owner dispatch). Authorised writes: two product refs under the two written grants, plus documentation on `seaop/communication` by local Git — this report and `.docs/state/streams/S17.yaml` (`record_revision` **9**). No merge commit, no force, no tag, no new branch, no branch deletion, no worktree (G06); no workflow, `.seaop/**`, `.docs/plan.md`, `.docs/project.md`, `.docs/architecture.md` or `.docs/execution-plan.md` write; no release, deployment, hosting, provider, credential or DNS act; no paid runner or paid service.
-- **Integration assignment (the authority for this run):** the Owner dispatch — `ROLE: EX`; `ACTION: Serial integration and combined verification — UNO-M05-04 r2`; `STREAM: S17 — record_revision 8`; `REPO: https://github.com/provelopment/provelopment-foundation-uno`; `MODE: local-execution`; `LOCAL: C:\Users\Sean\Documents\Provelopment\00.foundation-uno`; `COMM: seaop/communication` at `883ab2a479075e5effe09e19dfba6a2efd7195b5`; `MAIN: 2843b41040d040178430241e054766ccd0bc05b3 → 47f0734fde6b20dd60b99c95374b86c991859160`; `NEUTRAL: bc09fd0869183fcda4ec772ef019eeda1490f061 → 143551f1a0811a1d14f5415090281658a61281aa`; model recommendation `deepseek-v4.1-flash`; `ASSIGNMENT: .docs/assignments/UNO-M05-04.md`; `REPORT: .docs/execution-report.md`.
-- **Subject order versus review assignment:** `.docs/assignments/UNO-M05-04.md` r2 is the **subject order** and confers no authority on this run. The authority is the **MCA/Owner integration decision** at `883ab2a479075e5effe09e19dfba6a2efd7195b5:.docs/execution-report.md` (Grant 1 `main`, Grant 2 `template/neutral`), which is the consumed input replaced in the live slot by this report; it stays reachable at that pin and by the same path. The independent acceptance it acts on is `7c9e160c1de421c0e4f3642ad9d236b79e5bb0de:.docs/execution-report.md` (both candidates accepted, attempt 1).
-- **Class / route:** **High-impact — confirmed, unchanged.** Full route, **no delegation**: EP order → independent REV readiness (`e4d13514c9dfddc53b612c77beac1f50049714ba`) → MCA/Owner EX authority (`bf0d459a5980ab79f9449afe7c2d2fc02f98d299`) → EX (`c16d364a9d0f3c4f500e8893db7169a1b232d535`) → independent REV acceptance (`7c9e160c1de421c0e4f3642ad9d236b79e5bb0de`) → **separate MCA/Owner integration authority, per target, serialised (`883ab2a479075e5effe09e19dfba6a2efd7195b5`)** → **EX integration and combined proof (this run)** → independent REV confirmation (`C18`) → independent AUD (`C19`) → Join 1 (`C20`) → closure. `D1`–`D4` are unavailable to this step and none was invoked.
-- **Stream / state:** `S17` advanced `record_revision` 8 → **9** — `revision: 2`; `gate: confirmation`; `status: integrated`; `actor: REV` (the accountable next actor: independent confirmation); `attempt: 1`; `delegation: null`.
-- **Model route (recorded before the first write):** `deepseek-v4.1-flash`, as the dispatch recommended. The actual serving provider and tag are not client-observable and are recorded as **supplied**; no fallback, provider switch or unapproved spend.
-- **Environment / G08 class:** Windows 11 Pro; PowerShell 7.7.1; Git 2.56.0.windows.3; Node **v26.13.1**; pnpm **11.6.0**; Git Bash 5.3.15 (the workflow's `shell: bash`, GNU tar 1.35, gzip 1.15). Linux: WSL2 **Ubuntu 26.04.1 LTS**; Node **v26.13.0**; pnpm **11.6.0** (installed into run scratch and removed with it); Git 2.53.0; GNU tar 1.35, gzip 1.14. **Public / no active deployment.** Network use was read-only (`git ls-remote`, the public GitHub Actions API) plus the registry and Chromium downloads the gate commands themselves perform.
-- **Framework integrity (observed):** `.seaop/manifest.json` version `0.10`; exact unique case-sensitive inventory — **32** declared, none missing, none extra; SHA-256 **32/32 on raw Git bytes and 32/32 on disk bytes** at `883ab2a`. The framework is untouched by this run.
-
+- **Role / mode / scope:** REV / local execution in the authorised persistent workspace `UNO-PERSISTENT` (exact root private in the Owner dispatch); product read-only. Authorised writes, both documentation on `seaop/communication` by local Git in **one publication**: this report (the confirmation decision, the rework direction and the MCA handoff) and `.docs/state/streams/S17.yaml` (`record_revision` **10**). No product, source, test, script, workflow, dependency, build, packaging or deployment path is written; no ref is created, moved or deleted; no merge, force-push, tag, release, deployment, hosting call, CI dispatch, re-run or cancel; no worktree (G06); no edit to `AGENTS.md`, `.seaop/**`, `.docs/plan.md`, `.docs/project.md`, `.docs/architecture.md`, `.docs/assignments/UNO-M05-04.md` or `.docs/execution-plan.md`.
+- **Review assignment (the authority for this run):** the Owner dispatch — `ROLE: REV`; `ACTION: Independent integrated confirmation — UNO-M05-04 r2`; `STREAM: S17 — record_revision 9`; `REPO: https://github.com/provelopment/provelopment-foundation-uno`; `MODE: local-execution`; `LOCAL: C:\Users\Sean\Documents\Provelopment\00.foundation-uno`; `COMM: seaop/communication` at `df8efd3e17f089c3454ec8b3dee593c496baa098`; `MAIN: 47f0734fde6b20dd60b99c95374b86c991859160`; `NEUTRAL: 143551f1a0811a1d14f5415090281658a61281aa`; `CI RUN: 51270280063`.
+- **Subject order versus review assignment:** `.docs/assignments/UNO-M05-04.md` r2 is the **subject order** and confers no authority on this run. Consumed inputs, each reachable at its pin by the same path: the EX integrated submission at `df8efd3e17f089c3454ec8b3dee593c496baa098:.docs/execution-report.md` (it replaces in the live slot the superseded first edition at `a25296cfa0ed343d83064141f41a98a1de4f1e87`, whose claims are identical); the MCA/Owner integration authority at `883ab2a479075e5effe09e19dfba6a2efd7195b5:.docs/execution-report.md` (Grant 1 and Grant 2); the independent acceptance at `7c9e160c1de421c0e4f3642ad9d236b79e5bb0de:.docs/execution-report.md`.
+- **Class / route:** **High-impact — unchanged.** Full route, **no delegation**: EP order → independent REV readiness → MCA/Owner EX authority → EX → independent REV acceptance → separate MCA/Owner integration authority → EX integration → **independent REV confirmation (this decision)** → independent AUD (`C19`) → Join 1 (`C20`) → closure. `D1`–`D4` are unavailable to this step and none is invoked.
+- **Independence:** this run implemented nothing and changed no product byte. It re-derived every structural fact from the Git objects and the Actions API, re-ran the advisory checks, and **rebuilt the release package in two clean rooms of its own, one per host**, rather than restating the EX report.
+- **Stream / state:** `S17` advanced `record_revision` 9 → **10** — `revision: 2`; `gate: confirmation`; `status: rework-required`; `actor: MCA`; `attempt: 2` (the corrective submission on this objective is the second of three); `delegation: null`.
+- **Model route (recorded before the first write):** `glm-5.4:cloud`, as the Owner recommended (a different family from the EX route). The actual serving provider and tag are not client-observable and are recorded as **supplied**; no fallback, provider switch or unapproved spend.
+- **Environment / G08 class:** Windows 11 Pro; PowerShell 7.7.1; Git 2.56.0.windows.3; Node **v26.13.1**; pnpm **11.6.0**; System32 `bsdtar 3.8.9`; Git GNU tar 1.35 and gzip 1.15. Linux: WSL2 **Ubuntu 26.04.1 LTS**; Node **v26.13.0**; pnpm **11.6.0** (installed into run scratch and removed with it); Git 2.53.0; GNU tar 1.35; gzip 1.14. **Public / no active deployment.** Network use was read-only: `git ls-remote` and fetch, the public GitHub REST API, and the registry lookups that `pnpm install` and `pnpm audit` perform.
+- **Framework integrity (observed):** `.seaop/manifest.json` version `0.10`; exact unique case-sensitive inventory — **32** declared, none missing, none extra; SHA-256 **32/32 on raw Git bytes and 32/32 on disk bytes** at `df8efd3`. The framework is untouched by this run.
 
 ## Outcome and decision
 
-**Both grants were executed, serially, in the recorded order.** No self-acceptance, no closure, no audit outcome, no release.
+**The integration is correct and is confirmed. The reproducible-digest criterion is not met, and the stream returns for a bounded corrective.** No closure, no audit outcome, no release.
 
-| Grant | Target | Expected tip | Accepted candidate | Result |
-| --- | --- | --- | --- | --- |
-| 1 (first) | `main` | `2843b41…` | `47f0734…` (tree `4943b552…`) | **fast-forwarded to `47f0734…`**; remote readback verified |
-| 2 (second, after Grant 1 and `C13` green) | `template/neutral` | `bc09fd08…` | `143551f1…` (tree `e39a869c…`) | **fast-forwarded to `143551f1…`**; remote readback verified |
+| Gate | Decision |
+| --- | --- |
+| `C11` `main` integration; `C12` neutral integration | **Confirmed** |
+| `C4`/`C18` parity between the integrated refs; `C3` Form A; `C5` | **Confirmed** |
+| `C13` hosted two-host green | **Confirmed** (read from the Actions API) |
+| `C15`, `C16`, `C17`, `C21` | **Confirmed** |
+| `C18` confirmation of the digest | **Confirmed for the identity digest only** |
+| `C14` reproducible digest | **NOT MET**: `SHA256SUMS` is not identical between the two hosts (`D1` confirmed) |
+| `C20` Join 1; closure | **Withheld** |
+| `C19` independent AUD | Not granted here; its dispatch is left to the MCA |
+| Release, tag, deployment, further ref movement | **Withheld** |
 
-- **Criterion status:** `C1`, `C2`, `C3`, `C4`, `C5`, `C7`, `C11`, `C12`, `C13`, `C15`, `C16`, `C17`, the parity half of `C18`, and `C21` are **met on the exact integrated objects**. `C14` is **met on every reproducibility-bearing element** with **one disclosed, reproducible deviation in the optional convenience-archive line of `SHA256SUMS`** — see "C14 — reproducible package digest" and "Deviations". `C6`/`C8` (the 28-gate matrix on both candidates on both hosts) are **reused** from the independent acceptance under the grant's express instruction not to re-run unchanged pinned local checks (`112/112` gate executions at `7c9e160`).
-- **Gates granted by this run:** none. This is a submission of integrated evidence for independent confirmation; EX grants nothing.
-- **Gates withheld (unchanged by this run):** `C18` independent REV confirmation, `C19` independent AUD outcome, `C20` Join 1 and closure, and every release, tag, deployment, hosting activation, provider change and further ref movement.
-- **Binding:** the integrated state is `main` = `47f0734fde6b20dd60b99c95374b86c991859160` and `template/neutral` = `143551f1a0811a1d14f5415090281658a61281aa`. Any further movement of either ref before confirmation ends this submission for the affected target.
+- **Gates granted by this decision:** confirmation only — `C11`, `C12`, `C13`, the parity half of `C18`, and `C3`, `C5`, `C15`, `C16`, `C17`, `C21` on the exact integrated objects. Nothing else.
+- **Gates withheld by this decision:** `C14` (not met), `C18` in so far as it would attest `C14`, `C19`, `C20` and closure, and every release, tag, deployment, hosting activation, provider change and further ref movement.
+- **Rework direction (REV diagnosis; the corrective design and class are not REV's to set):** see the two sections "`D1` — cause, established independently" and "`D1` — the minimum corrective scope" below.
+- **Binding state:** `main` = `47f0734fde6b20dd60b99c95374b86c991859160` and `template/neutral` = `143551f1a0811a1d14f5415090281658a61281aa` remain the integrated refs. They are confirmed as integrated and are **not** rolled back. The defect lies in the packager's archive step; the corrective changes that step on both refs under fresh authority.
 
 ## Changed paths and exact revisions
 
-- **Product refs (the two grants), fast-forward only:**
-  - `refs/heads/main` `2843b41040d040178430241e054766ccd0bc05b3` → **`47f0734fde6b20dd60b99c95374b86c991859160`**; tree `485d1666…` → `4943b552e1a18dd242fd8629c3d56bffa15ae475`; exactly the **four** authorised paths, all `M`: `docs/provenance/source-inventory.md` (1/1), `tests/unit/uno-context-choices.test.ts` (20/7), `tests/unit/uno-rail-icons.test.tsx` (44/10), `tests/unit/uno-site-navigation.test.ts` (92/78).
-  - `refs/heads/template/neutral` `bc09fd0869183fcda4ec772ef019eeda1490f061` → **`143551f1a0811a1d14f5415090281658a61281aa`**; tree `b558217d…` → `e39a869ca8c2d0da5865ea9f95f5baadea311759`; exactly the **31** authorised paths (27 `M`, 3 `A`, 1 `D`), enumerated and matched one-for-one against the grant.
-  - Each push was issued against the **explicit remote target** for its ref. The stale local `refs/heads/template/neutral` (`106d54ef8ed3315432265e8892ad12d235d43d25`, checked out in a pre-existing prunable worktree) was **not used, not moved and not pruned**.
-- **Governance (on `seaop/communication`), parent `883ab2a`:**
-  - `.docs/execution-report.md` — this report (replaces the consumed MCA integration decision in the live slot; that decision stays reachable at `883ab2a` by the same path).
-  - `.docs/state/streams/S17.yaml` — `record_revision` **9** (`gate: confirmation`, `status: integrated`, `actor: REV`, `attempt: 1`).
-- **Nothing else moved.** All nine remote heads are in their expected state (`main` `47f0734…`, `template/neutral` `143551f1…`, `wo/main-next` `47f0734…`, `wo/009-neutral-reconciliation` `143551f1…`, `seaop/communication` advancing only by this publication, `work/uno-assurance` `2d926f6a…`, `docs/mca-ia` `f59e3a6b…`, `temp/audit-authorities-481bc5e` `37fa0dfb…`, `wo/008b-demo-header-verification` `baa2a351…`). There is **no tag**.
-
+- **Product refs:** none moved or written. Read from the remote at entry and again immediately before this publication, unchanged: `main` `47f0734fde6b20dd60b99c95374b86c991859160`, `template/neutral` `143551f1a0811a1d14f5415090281658a61281aa`, `wo/main-next` `47f0734…`, `wo/009-neutral-reconciliation` `143551f1…`, `work/uno-assurance` `2d926f6acc1b41458f6a964f4bd8dcc7dd8c6aa1`, `docs/mca-ia` `f59e3a6b9a243b6ff2702ee527514caaa0bd65b0`, `temp/audit-authorities-481bc5e` `37fa0dfbd564896a8a16471c1a90b30a3d5b598c`, `wo/008b-demo-header-verification` `baa2a351d49865ebcfa6b6b1e2c9649048b10273`. There is **no tag**. The only other remote ref is `refs/pull/1/head` (`85793a594a5e4db201329c0d8f85c91c6d0d36f5`), the head of a pull request closed on 5 December 2026.
+- **Governance (on `seaop/communication`), parent `df8efd3`:** `.docs/execution-report.md` (this report; the EX submission stays reachable at `df8efd3` by the same path) and `.docs/state/streams/S17.yaml` (`record_revision` **10**: `gate: confirmation`, `status: rework-required`, `actor: MCA`, `attempt: 2`).
 
 ## Acceptance criteria and verification evidence
 
-Entry state was read from the remote before any write: `main` = `origin/main` = `2843b41040d040178430241e054766ccd0bc05b3`, `origin/template/neutral` = `bc09fd0869183fcda4ec772ef019eeda1490f061`, `wo/main-next` = `47f0734…`, `wo/009-neutral-reconciliation` = `143551f1…`, `seaop/communication` = `883ab2a…`, no tags. Both candidates had the pinned tip as their single parent, both fast-forwards were proven with `merge-base --is-ancestor`, and the local stale `template/neutral` was observed at `106d54ef…` throughout and never consulted.
+Every value below was produced by this run on the exact integrated objects unless it is marked reused or EX-reported.
 
-| Criterion | Result | EX evidence |
+| Criterion | Result | REV evidence |
 | --- | --- | --- |
-| `C1` entry and drift | **Met** | All entry refs as dispatched; no drift at any stage. The neutral candidate is read from the pinned remote object `bc09fd08…`; the stale local `106d54ef…` is unchanged and was never an observation source or a parent. |
-| `C2` Owner decisions before any build | **Met** | The MCA/Owner decision at `883ab2a` is in the history **before** either integration performed by this run, and it records `P1`–`P6` including `P4` (keep both `public/brand/ashcombe-*.svg`; no asset change) and `P5` (`O1`/`O4` accepted as is). |
-| `C3` neutral candidate shape (Form A) | **Met** | Pin-to-integrated `.docs` diff is **exactly one** `D` line, `.docs/02-work-orders/active/WO-STD-005-neutral-template-sync.md`; the `.docs` diff between the two integrated refs is **empty** (60 of 60 paths byte-identical); the archived record's blob is `fb7924fc40c0cfa821018f2a4450e3ae3098a8e7` on the pin and on both integrated refs; `.documents/**` **absent** (0 paths); `.seaop/**` **absent** (0 paths); `public/` is exactly `public/uno-logo.svg` + `public/brand/uno-logo.svg`; **0** of the eleven demo marks present; `deployment/` diff from the pin is **0** lines with all **12** blobs identical; `ashcombe` occurs in **0** neutral `deployment/` or `public/` blobs. |
-| `C4` neutral parity — final candidates | **Met** | The `P1` set is **359** paths (every path of the integrated `main` outside `deployment/**`, `.docs/**`, `.documents/**`, `.seaop/**` and the 11 demo marks): **0 missing, 0 blob mismatches, 0 mode mismatches — 359/359 equal**. By prefix: root 14/14, `.github` 2/2, `docs` 13/13, `public` 2/2, `scripts` 44/44, `src` 183/183, `tests` 101/101. Nothing exists only on the neutral tree (0 paths); the 173 paths only on `main` are all `deployment/**` or the 11 demo marks. Total residual difference **178** = 167 `deployment` + 11 demo marks + 0 `.docs`; every path dispositioned by blob id, no assumed replay. |
-| `C5` test-coupling repair | **Met** | The `tests/**` paths are `P1` paths and are byte-identical on both integrated trees (101/101); the 28-gate matrix that exercises the shared suite on both trees was independently reproduced by REV at `7c9e160` (`84 files / 2036 tests` on both hosts and both candidates) and is **reused** on these unchanged blobs. |
-| `C7` main candidate shape | **Met** | Single parent `2843b41…`; exactly the four authorised `M` paths; 157 insertions / 96 deletions; nothing else. |
-| `C11` `main` integration | **Met** | `main` advanced `2843b41… → 47f0734fde6b20dd60b99c95374b86c991859160`; the integrated commit is the accepted candidate itself, so the accepted candidate tree `4943b552…` **is** the integrated tree; `git ls-remote` readback `47f0734…`; no force, no merge commit, no tag, no new branch. |
-| `C12` neutral integration | **Met** | `template/neutral` advanced `bc09fd08… → 143551f1a0811a1d14f5415090281658a61281aa`; integrated tree `e39a869c…` = accepted candidate tree; remote readback `143551f1…`; normal fast-forward, no force; no other ref moved; the stale local ref untouched. |
-| `C13` hosted two-host green | **Met** | Run **`51270280063`** (`Verify U01 baseline`, `event=push`, `head_branch=main`, `run_attempt=1`) on the exact integrated SHA `47f0734…`: `completed` / **`success`**. `verify (ubuntu-24.04)` and `verify (windows-2025)` each **36 steps, every step `success`**, including `Run production HTTP (English demonstration)` and `Contact lifecycle (enabled states, refused and ambiguous transports, real Chromium)` on **both** hosts. Ubuntu job elapsed **517 s**, inside the unchanged **600 s** budget. Exactly **one** run exists for this SHA; no `workflow_dispatch`, no re-run, no cancel; the neutral push produced **0** runs. |
-| `C16` `O6` on both candidates | **Met** | `docs/provenance/source-inventory.md` changes **exactly one line** (`Vite 8.2.4` → `Vite 8.2.6`), numstat `1/1`, and the path's blob is `a8fcaaf5d2024e4785a1d2b12ff4aba5a305e3e8` on **both** integrated refs, matching the committed `"vite": "8.2.6"` pin; `pnpm install --frozen-lockfile` on both hosts resolved `vite 8.2.6`. |
-| `C17` `O1`–`O4` | **Met** | `O1`/`O4` are accepted as is under `P5`; neither integrated diff contains a visual-correction path. `O2`/`O3` remain editorial notes; no accepted evidence is rewritten (neither integration changes a `.docs` path on `main`). |
-| `C21` containment | **Met** | The neutral candidate carries `main`'s two workflow blobs as `P1` paths, unedited by this run; no `.seaop/**`, plan, project or architecture path is written on either ref (proved empty); no release, tag, deployment, hosting, provider, credential or DNS act; no branch deleted; no worktree created; no paid runner or paid service; exactly one automatic push-triggered hosted run and zero additional hosted minutes. |
+| `C1` entry and drift | Met | Every ref as dispatched at entry and unchanged at exit (`git ls-remote`). The stale local `template/neutral` (`106d54ef…`) is unchanged and was not used. |
+| `C2` decisions before integration | Met | The integration authority `883ab2a` was committed 2026-12-23T06:49:17Z, before the hosted run the `main` push created at 06:53:23Z. It names both candidates, tips and inventories and restates `P4` (keep both `public/brand/ashcombe-*.svg`, no asset change) and `P5` (`O1`/`O4` accepted as is). |
+| `C3` neutral shape (Form A) | Met | Reproduced. `git diff --name-status bc09fd08 143551f1 -- .docs` is exactly one `D` line, `.docs/02-work-orders/active/WO-STD-005-neutral-template-sync.md`. The `.docs` diff between the two integrated refs, and between `2843b41` and `47f0734`, is empty (60 of 60 paths). The archive blob is `fb7924fc40c0cfa821018f2a4450e3ae3098a8e7` on the pin and on both integrated refs. `.documents/**` and `.seaop/**` have 0 paths on both refs. Neutral `public/` is exactly `uno-logo.svg` and `brand/uno-logo.svg`. 0 of the 11 demo marks are present. The `deployment/` diff from the pin is empty and all 12 blobs equal the pin's. `ashcombe` occurs in no neutral `deployment/` or `public/` blob. |
+| `C4` and the parity half of `C18` | Met | Reproduced between the **integrated** refs. `P1` is 359 paths: 0 missing, 0 blob or mode mismatches (root 14, `.github` 2, `docs` 13, `public` 2, `scripts` 44, `src` 183, `tests` 101). Nothing exists only on the neutral tree. The 173 main-only paths are 162 `deployment/**` paths and the 11 demo marks, nothing else. Five further `deployment/**` paths differ in place, so the residual difference is 178, with 0 `.docs` and 0 `P1` differences. |
+| `C5` test coupling | Met | `tests/**` is inside `P1` and is 101/101 identical. The gate matrix that exercises it is **reused** from `7c9e160` (see reused evidence). |
+| `C7` main shape | Met | Reproduced. Single parent `2843b41…`; exactly the four `M` paths of Grant 1; 157 insertions, 96 deletions. |
+| `C11` `main` integration | Confirmed | Reproduced. `main` is `47f0734fde6b20dd60b99c95374b86c991859160`, tree `4943b552e1a18dd242fd8629c3d56bffa15ae475`, one commit above `2843b41…`, which is its ancestor (a fast-forward, no force); no merge commit; remote readback equal. |
+| `C12` neutral integration | Confirmed | Reproduced. `template/neutral` is `143551f1a0811a1d14f5415090281658a61281aa`, tree `e39a869ca8c2d0da5865ea9f95f5baadea311759`, one commit above `bc09fd08…`, a fast-forward. Its 31 paths (27 `M`, 3 `A`, 1 `D`) match the Grant 2 inventory one for one; remote readback equal. |
+| `C13` hosted two-host green | Met | Read from the Actions API; see below. |
+| `C16` `O6` on both candidates | Met | Reproduced. Blob `a8fcaaf5d2024e4785a1d2b12ff4aba5a305e3e8` on both integrated refs (it was `2791af5c…` on both bases). One insertion, one deletion (`Vite 8.2.4` → `8.2.6`). `package.json` pins `"vite": "8.2.6"`, and both clean rooms resolved `vite 8.2.6`. |
+| `C17` `O1`–`O4` | Met | `P5` is recorded. Neither integrated diff contains an asset or visual-correction path, and `main` changes no `.docs` path. |
+| `C21` containment | Met | Reproduced. `main`'s change touches no workflow, `.seaop`, plan, project or architecture path. Both workflow blobs are identical on the two integrated refs (`39e35b84…`, `74c2094a…`) and equal `main`'s pre-change blobs. No branch deleted, no worktree created, no paid runner or service. This run wrote no product path. |
 
+### `C13` — hosted evidence (Actions API, run `51270280063`)
 
-### `C14` — reproducible package digest (two independent clean rooms)
+- **Run:** `Verify U01 baseline`, path `.github/workflows/verify-u01.yml`, `event=push`, `head_branch=main`, `head_sha=47f0734fde6b20dd60b99c95374b86c991859160`, `run_attempt=1`, `completed` / **`success`**, created 2026-12-23T06:53:23Z and updated 07:06:43Z.
+- **`verify (ubuntu-24.04)`:** 36 steps, 0 not successful, started 06:53:26Z and completed 07:02:03Z, **517 s**. The workflow at `47f0734` gives this job `timeout-minutes: 10`, that is 600 s.
+- **`verify (windows-2025)`:** 36 steps, 0 not successful, 798 s (its limit is 20 minutes).
+- Step 32 `Run production HTTP (English demonstration)` and step 27 `Contact lifecycle (enabled states, refused and ambiguous transports, real Chromium)` are `success` on **both** hosts.
+- Exactly **1** run exists for `47f0734…`. **0** runs exist for `143551f1…`: the workflow's push trigger lists only `main` and `work/uno-assurance`.
 
-Two independent clean rooms were materialised from the **integrated `main` SHA `47f0734…`**, one per host, each a fresh checkout at that commit with `pnpm install --frozen-lockfile` on the pinned toolchain and the pinned headless Chromium installed exactly as the workflow declares (`pnpm exec playwright install --only-shell chromium`).
+### `C14` — reproducible package digest (two independent clean rooms, built by REV)
+
+Each clean room is a fresh checkout of the integrated `main` commit `47f0734…` (tree `4943b552…`, 604 tracked paths, clean `git status`) in run scratch, then `pnpm install --frozen-lockfile --ignore-scripts` on the pinned toolchain, then the shipped `node scripts/package-release.mjs`. Both installs exited 0 and both packagings exited 0.
 
 | Element | Windows clean room | Linux clean room | Identical |
 | --- | --- | --- | --- |
-| checkout | `47f0734…`, tree `4943b552…`, clean, 604 paths | `47f0734…`, tree `4943b552…`, clean, 604 paths | yes |
-| sorted payload inventory | 394 shipped entries | 394 shipped entries | **yes** |
-| `MANIFEST.sha256` (sha256 of the file) | `5b5e7b3a21fefb5baad8ad86ca15a96643bb29ec037054ace83baa9657c33d3b` | same | **yes** |
+| shipped payload inventory | 394 entries | 394 entries | **yes** |
+| `MANIFEST.sha256` (SHA-256 of the file) | `5b5e7b3a21fefb5baad8ad86ca15a96643bb29ec037054ace83baa9657c33d3b` | same | **yes** |
 | `RELEASE.json` tree digest (`RELEASE-DIGEST`) | `bb59e2a8be034ba79b1152acfec945287537492738b3176e7f4e32fedd7b0fc3` | same | **yes** |
-| `RELEASE.json` sha256 = `RELEASE-METADATA` | `7f4a3a2adbc2f3dbc0a0a72f26b84c6da7920649278713ac9eea5fd652119538` | same | **yes** |
-| `EXPECTED.sha256` (sha256 of the file) | `287f11fb1b9a6d1ae2b6ae32c64534593f69712858a2828ee2e7b171e1af7b11` | same | **yes** |
-| `RELEASE.json` facts | `identity candidate`, `commit 47f0734…`, `files 394`, `payload commit`, `node 26.x`, `pnpm@11.6.0`, `builtAt 1970-01-01T00:00:00.000Z` | identical | **yes** |
-| `pnpm test:distribution` | **1476 passed, 0 failed, 1 skipped**, exit **0** | **1477 passed, 0 failed, 0 skipped**, exit **0** | exit 0 on both |
-| `SHA256SUMS` | **2 lines** (`RELEASE-DIGEST`, `RELEASE-METADATA`) | **3 lines** — the same two plus the convenience-archive digest `195058b66e6267dc0ea7db1120808f4cc9f6d0ecf29182a908a481f869cd1b9f  foundation-uno-0.1.0.tar.gz` | **no — deviation `D1`** |
+| `RELEASE.json` (SHA-256 of the file = `RELEASE-METADATA`) | `7f4a3a2adbc2f3dbc0a0a72f26b84c6da7920649278713ac9eea5fd652119538` | same | **yes** |
+| `EXPECTED.sha256` (SHA-256 of the file) | `287f11fb1b9a6d1ae2b6ae32c64534593f69712858a2828ee2e7b171e1af7b11` | same | **yes** |
+| `RELEASE.json` facts | `identity candidate`, `commit 47f0734…`, `files 394`, `payload commit`, `builtAt 1970-01-01T00:00:00.000Z` | identical | **yes** |
+| `SHA256SUMS` | **2 lines** (`RELEASE-DIGEST`, `RELEASE-METADATA`); no archive | **3 lines**: the same two **plus** `195058b66e6267dc0ea7db1120808f4cc9f6d0ecf29182a908a481f869cd1b9f  foundation-uno-0.1.0.tar.gz` (archive of 11,229,057 bytes) | **NO** |
+| `pnpm test:distribution` | **not re-run by REV** | **not re-run by REV** | EX-reported exit 0 on both |
 
-- **The digest is attributed to that input alone**: `bb59e2a8be034ba79b1152acfec945287537492738b3176e7f4e32fedd7b0fc3` for `main` `47f0734fde6b20dd60b99c95374b86c991859160`, produced identically on Windows and Linux. No historical digest was relabelled.
-- **The single Windows skip is the gate's own platform declaration**, not a weakened assertion: `SKIP U06_CONFINE a payload file that is a link is refused naming the file — this platform refused to create a link`. The same assertion runs and passes on Linux; on Windows the platform cannot create the fixture, and the gate reports a skip and exits 0.
-- **Deviation `D1` (disclosed, not waived).** `SHA256SUMS` differs between the hosts in exactly one respect: the **optional convenience archive** line. On Windows the shipped packager's `tar` invocation cannot run, so `archived=false` and the line is omitted; the code deliberately continues, because the packager documents the archive as "a convenience: the digests are the identity, and they are computed from the directory it packages". Reproduced and diagnosed here: with System32 `bsdtar` the child aborts (`status 3221225477`, no archive); with Git's GNU tar 1.35 the call fails because the packager passes a Windows absolute path and MSYS tar reads `C:` as a remote host (`tar (child): Cannot connect to C: resolve failed`). Producing an identical archive line would require either editing `scripts/package-release.mjs` (a product path, outside this order's authority) or hand-writing a digest (fabrication, prohibited). **Every identity-bearing element is identical; only the convenience-archive line is host-dependent, and on Windows it is absent.** This run does not declare `C14` unconditionally met and puts `D1` to REV for its confirmation decision.
+- **Result: `C14` is not met.** The criterion requires identical `SHA256SUMS` contents, and the two files differ. Every other element it names, including the tree digest, is identical and matches the EX figures exactly. The identity digest is attributed to `main` `47f0734fde6b20dd60b99c95374b86c991859160` alone; no historical digest is relabelled.
+- **Deviation `D1` is confirmed.** The EX disclosure is accurate: the only difference is the optional convenience-archive line, which is present on Linux and absent on Windows.
 
+### `D1` — cause, established independently
 
-### `C15` — `O5` fresh advisory evidence
+**Cause in the product.** At `47f0734`, `scripts/package-release.mjs` lines 654–671 run the platform `tar` with `execFileSync("tar", ["-czf", <absolute archive path>, "--mtime=1970-01-01", "--owner=0", "--group=0", "-C", <absolute output directory>, "<name>-<version>"], { stdio: "ignore" })` inside a `try`/`catch`. Any failure sets `archived=false`, the error is discarded, and the archive line is left out of `SHA256SUMS`. The file's content therefore depends on which `tar` the host resolves and how that `tar` behaves, not on the commit alone.
 
-Re-run by this run on **both hosts** at the integrated SHA; the feed is external and time-varying, so it was never reused. Windows and Linux produced identical verdicts:
+**Behaviour on each host, reproduced by this run with the packager and with the same argument shape:**
 
-- `node --test tests/deployment/u04-security-exception.test.mjs` — **21 pass, 0 fail**, exit 0 (both hosts).
-- `node scripts/verify-u04-security-exception.mjs` — `waiver: none`, `workspace waivers: []`, unfiltered full-graph `exit 0 counts={"info":0,"low":1,"moderate":0,"high":0,"critical":0}`, isolated-directory full-graph identical, strict production audit all-zero, `registry repair available: false`, **`result: ACCEPTED`** (both hosts).
-- `pnpm audit --prod --audit-level high` — `No known vulnerabilities found`, exit 0 (both hosts).
-- `pnpm audit --audit-level high` — `1 vulnerabilities found`, `Severity: 1 low`, exit 0 (both hosts).
-- Advisory identity from the JSON audit: **`GHSA-3924-r96c-gp9w`**, package **`minimatch` 11.0.9**, severity **low**, `dev: true`, patched **`>=11.0.10`**. Recorded, **not waived**; no fix applied and no dependency path changed.
-- The advisory inputs are byte-identical on both integrated trees, so the result holds for both: `package.json` `f391a9f3…`, `pnpm-lock.yaml` `83ddff98…`, `pnpm-workspace.yaml` `f1ce05ab…`.
+| Host and `tar` | Result |
+| --- | --- |
+| Windows, System32 `bsdtar 3.8.9` (what a default Windows shell resolves) | The child aborts with status `3221225477` (`0xC0000005`), with no message. A small isolated probe pins the trigger to `--mtime=1970-01-01`: without it the archive is written, with it the process aborts, with either absolute or relative archive names. |
+| Windows, Git GNU tar 1.35 (what a `shell: bash` step resolves) | Fails with status 2, `tar (child): Cannot connect to C: resolve failed`. GNU tar reads the `C:` of the packager's absolute path as a remote host. |
+| Windows, Git GNU tar 1.35 given a relative archive name from the release directory | Succeeds (exit 0, 478 entries), but the archive is **not byte-identical** to the Linux one: SHA-256 `0d335c84e3a3e6b5278279e16e2f2f662bdcc02b7a6c7e4a1bafff99a565f3e8` and 11,222,061 bytes, against Linux's `195058b6…` and 11,229,057 bytes. Windows records the owners as numeric `0/0` where Linux records `root/root`, and the compressed stream differs. |
+| Linux, GNU tar 1.35 and gzip 1.14 | Succeeds (exit 0). The archive holds 396 files and 82 directories, all with owner `root/root` and time 1970-01-01 00:00:00. |
 
-## Reused evidence (pin → criterion) and checks not re-run
+**Two further facts that fix the scope of any repair:**
 
-- **Independent acceptance `7c9e160c1de421c0e4f3642ad9d236b79e5bb0de` → `C5`, `C6`, `C8`, `C9`, and the `C15` candidate matrix.** REV re-executed **112/112** gate executions (28 gates × 2 candidates × 2 hosts) on the exact candidate trees, with `84 files / 2036 tests` and the bootstrap/architecture/Chromium counters recorded. The integrated refs are the **same commit objects** as the accepted candidates, so those results carry on unchanged bytes. **Not re-run:** the 28-gate local matrix, under the grant's express instruction.
-- **Integration authority `883ab2a479075e5effe09e19dfba6a2efd7195b5` → the two grants**, read in full and applied as written (exact candidate SHAs, expected tips, path inventories, serial order).
-- **Hosted run `51230836275` on `2843b41…`** — the pre-change baseline only; not reused for anything post-change.
-- **Re-run rather than reused (external input or mandated fresh):** the advisory feed (`C15`, both hosts); the hosted two-host green on the integrated SHA (`C13`); the package digest and `test:distribution` on the integrated SHA (`C14`, both hosts); the parity proof between the **integrated** refs (`C4`/`C18`).
+1. **Making `tar` run on Windows is not enough.** Even a successful Windows archive differs from the Linux archive, so a path or PATH correction alone would still leave `SHA256SUMS` host-dependent.
+2. **No gate or test protects this.** At `47f0734`, `scripts/verify-u06-distribution.mjs` and `tests/**` contain no reference to the archive or to `SHA256SUMS`. That is why `pnpm test:distribution` can exit 0 on a host where the archive is missing. The criterion, not the gate set, is what detects `D1`.
+
+**Assessment of the EX conduct.** EX disclosed the deviation, edited no product path to hide it, and wrote no checksum it had not computed. That is the correct handling of a stop condition. Nothing here is an EX fault.
+
+### `D1` — the minimum corrective scope (REV direction)
+
+**The outcome the corrective must reach:** two independent clean-room builds from the integrated `main`, one on Windows and one on Linux, produce byte-identical `SHA256SUMS` files, and `pnpm test:distribution` exits 0 on that SHA. `C14` is not to be relaxed. REV identifies the following as the smallest scope that can reach it. The design belongs to the MCA and the decomposition to EP.
+
+1. **One product path: `scripts/package-release.mjs`.** The archive step must produce the same archive bytes on every supported host, or it must stop placing host-dependent content in `SHA256SUMS`. Whichever design is chosen, a silent fallback must no longer decide the file's content: a host that cannot produce the agreed archive should fail packaging visibly.
+2. **The same bytes on `template/neutral`.** The path is a `P1` path, so the change must be carried byte-identically on the neutral starter, or parity (`C4`) breaks.
+3. **Only what the repair strictly entails.** A regression check that pins the repaired behaviour, because none exists today. A wording change to `OPERATIONS.md` or the installer only if the published form of `SHA256SUMS` changes. Nothing else: no workflow, dependency, architecture or contract change. If the chosen design needs one of those, it is a reserved decision for the MCA/Owner and is outside the minimum.
+4. **Not acceptable as a correction:** relaxing or waiving `C14`; hand-writing or relabelling a checksum; suppressing the archive on Linux so that both hosts agree on its absence; configuring a host so that the check passes.
+5. **Fresh evidence on the new objects.** Both trees change, so the gate matrix on both candidates and both hosts, the hosted two-host run, the complete `C14` on the new integrated `main`, and the parity between the new integrated refs must all be run fresh. The results confirmed here for `47f0734…` and `143551f1…` remain valid for those exact objects only.
+
+**Route.** The corrective changes a shipped product path, carries it onto the neutral starter and settles a published distribution artefact. REV's reading is that this remains **High-impact** and follows the full route: EP authors the corrective (a repair of this order or a successor step) → independent REV readiness → MCA/Owner EX authority → EX as **attempt 2 of 3** on this objective → independent REV acceptance → separate integration authority → EX integration → independent REV confirmation → independent AUD → Join 1. The class is EP's to assign and REV's or the MCA's to confirm. REV does not lower it.
+
+**The audit (`C19`).** The audit must attest digest reproducibility on the integrated state. REV recommends that its dispatch wait until the corrected state is integrated and confirmed, so that it is not run twice. That decision belongs to the MCA.
+
+### `C15` — fresh advisory evidence (re-run by REV on both hosts)
+
+The advisory feed is external and time-varying, so this run re-ran it in both clean rooms at the integrated SHA. Both hosts produced the same result:
+
+- `node --test tests/deployment/u04-security-exception.test.mjs`: **21 pass, 0 fail, 0 skipped**, exit 0.
+- `node scripts/verify-u04-security-exception.mjs`: `waiver: none`, `workspace waivers: []`, unfiltered full-graph audit `exit 0` with counts `{"info":0,"low":1,"moderate":0,"high":0,"critical":0}`, the isolated-directory audit identical, the strict production audit all zero, `registry repair available: false`, **`result: ACCEPTED`**.
+- `pnpm audit --prod --audit-level high`: `No known vulnerabilities found`, exit 0.
+- `pnpm audit --audit-level high`: `1 vulnerabilities found`, `Severity: 1 low`, exit 0.
+- The advisory is **`GHSA-3924-r96c-gp9w`**, package `minimatch` `11.0.9`, severity **low**, development-only, patched `>=11.0.10`. It is recorded and **not waived**; no fix was applied.
+- The advisory inputs are the same blobs on both integrated refs (`package.json` `f391a9f3…`, `pnpm-lock.yaml` `83ddff98…`, `pnpm-workspace.yaml` `f1ce05ab…`), so the result holds for both.
+
+### Reused evidence (pin → criterion) and checks not re-run
+
+- **Independent acceptance `7c9e160c1de421c0e4f3642ad9d236b79e5bb0de` → `C5`, `C6`, `C8`, `C9`.** That run re-executed 112 of 112 gate executions (28 gates × 2 candidates × 2 hosts) on the exact candidate trees. The integrated refs are the same commit objects, `47f0734…` and `143551f1…`, and the host and toolchain class is unchanged. **Not re-run:** the 28-gate local matrix.
+- **Hosted run `51270280063`** independently covers `main`'s gates on both hosts for `47f0734…`.
+- **Integration authority `883ab2a479075e5effe09e19dfba6a2efd7195b5`** supplied the two grants. Their inventories were compared one for one with the integrated diffs.
+- **Re-derived rather than reused:** the parity between the integrated refs, the hosted evidence, the advisory feed, and the package digest, which was rebuilt on both hosts.
+- **EX-reported and not independently re-executed:** `pnpm test:distribution` (1476 passed, 0 failed, 1 platform-declared skip on Windows; 1477 passed, 0 failed on Linux). The complete `C14` run that the corrective requires will replace it. The EX deviations `D2`–`D6` are likewise EX-reported.
 
 ## Deviations, blockers and not-run checks
 
-**Observed, supplied, reused and not-run are kept separate.**
+Observed, supplied, reused and not-run are kept separate.
 
-- **Observed.** Every ref, tree, blob, path count, parity figure, gate counter, advisory identity, Actions run and job/step result in this report.
-- **Supplied, not observed.** The Owner dispatch and its model route; the MCA/Owner integration decision.
-- **`D1` — `SHA256SUMS` convenience-archive line.** Disclosed above; reproducible on this host; a property of the shipped packager plus the platform `tar`, not of the payload. **No product path was edited to hide or repair it, and no digest was hand-written.**
-- **`D2` — first Windows distribution attempt did not complete and was discarded.** Launched from PowerShell with output piped through `Select-Object`, it advanced through several sandbox phases and then produced no further output for over twenty minutes with an idle driver while an adopter server child remained live. It was terminated and **produced no evidence**. The authoritative Windows run is the second one, executed in the workflow's declared shell (Git Bash) with the pinned `PLAYWRIGHT_BROWSERS_PATH`, exactly as CI runs it. Recorded so no reader mistakes the discarded attempt for a pass.
-- **`D3` — first Linux distribution attempt failed on a missing prerequisite, then was re-run.** It exited 1 with `browserType.launch: Executable doesn't exist at /home/sean/.cache/ms-playwright/chromium_headless_shell-1255/...` at `checkInstalledAdopterGeometry`. The workflow declares `Install pinned headless Chromium (test-only, repo-local)` as a gate step; installing it (`pnpm exec playwright install --only-shell chromium`) made the gate runnable, and the re-run passed 1477/1477. This is prerequisite setup, not a workaround: no assertion, gate or control was altered.
-- **`D4` — run scratch outside the project on Linux (exceptional, recorded).** The Linux clean room, toolchain, browsers, temp and logs lived in `/home/sean/uno-m05-04-ex-integration`, because a Linux install cannot run inside the Windows tree. Removed at exit and verified absent.
-- **`D5` — the `O6` correction is documentation only.** The `Vite 8.2.6` line is provenance prose and changes no build input; `package.json` already pinned `8.2.6` on both trees.
-- **`D6` — this report's first publication was malformed and was superseded.** The first attempt at this publication placed sections using line-offset insertions computed from a line count that ignored blank lines, so the published blob was misordered. It created no false evidence (no claim was altered) but was not a readable report. It was replaced by a correctly ordered rebuild in a follow-up commit on the same ref; the earlier blob remains reachable in history and no gate, finding or criterion depends on it.
-- **Not run, and why.** `C18` independent confirmation, `C19` the independent AUD report and `C20` Join 1/closure lie after this run and belong to other actors. `C6`/`C8` were deliberately not re-run (reused, above). No hosted dispatch, re-run, cancel, deployment, release or tagging was performed, by design.
-- **Blockers.** None for the two grants. `D1` is put to REV as a decision input, not as an EX blocker.
-
+- **Observed.** Every ref, tree, blob, path count, parity figure, hosted run, job and step result, clean-room value, probe result and advisory identity in this report.
+- **Supplied, not observed.** The Owner dispatch and its model route; the MCA/Owner integration authority; the EX-reported items listed under reused evidence.
+- **`R1` — run scratch outside the project on Linux.** The Linux clean room, the pnpm 11.6.0 toolchain, an isolated package store and cache, temp and logs lived in `/home/sean/uno-m05-04-rev-confirmation` (790 MB, 42,772 files), because a Linux install cannot run inside the Windows tree. Every HOME-relative tool path for that run was redirected into it. It was removed at exit and verified absent. `/tmp` holds 0 entries from this run. The only remaining trace is the modified time of `/home/sean` itself, where the directory was created and removed.
+- **`R2` — Windows package-manager cache.** The Windows clean room used the existing pnpm store under `%LOCALAPPDATA%\pnpm`. It is a cache in use, not residue. The Linux store was isolated in run scratch and removed with it.
+- **`R3` — order of the two integrations.** That Grant 1 ran first, then `C13` went green, then Grant 2, is EX-reported. This run could not time-stamp it independently: the public API exposes no ref-update time, and the Events feed held no 23 December events when read. Two facts are corroborated: the authority was committed at 06:49:17Z, before the run the `main` push created at 06:53:23Z, and the final state is correct. The order has no effect on the final state.
+- **`R4` — one probe mis-argued.** A first archive probe of this run passed an absolute archive name and failed with exit 2. That was this run's own argument error. The relative-name probe reported above replaced it, and no finding rests on the failed one.
+- **`R5` — a path typo outside the project, corrected.** While assembling this report, one part was written to a mistyped parent directory, `C:\Users\Sean\Documents\Provestment\00.foundation-uno\.temp\rev-report\`, which created that directory chain outside the project. It held only empty directories and one copy of a report part. It was verified to contain nothing else and to have been created by this run, then removed in full. It is confirmed absent.
+- **`R6` — repeated shell commands.** The client terminal failed to capture a few read-only commands, which were then repeated through script files. None touched the repository.
+- **Not run, and why.** `pnpm test:distribution` (EX-reported; replaced by the complete `C14` run the corrective requires). The 28-gate local matrix (reused). `C19` and `C20` (other actors' gates, withheld).
+- **Blockers.** None for the confirmation of the integration. `C14` unmet is the open item and is a product defect, not a blocker on any actor.
 
 ## Workspace, documentation parity and hygiene
 
-- **Workspace:** the single persistent checkout, on `seaop/communication` for the whole run and never switched away. The two integrations fast-forwarded refs that were not checked out, and the neutral push went to the **explicit remote target**, so the stale local `template/neutral` branch and its pre-existing prunable worktree registration were left exactly as found. No sibling clone of the persistent project, no worktree (G06). The clean rooms were **scratch inside `.temp/`** (Windows) and run scratch outside the project (Linux, `D4`).
-- **Scratch at entry:** `.temp/` was **empty**; no stale working directory or build output from an earlier run.
-- **Inherited ignored artefacts (accounted for, not mine to delete):** the checkout root carries `.next/`, `tsconfig.tsbuildinfo`, `next-env.d.ts` and `node_modules/`, reported by REV as `OBS-3`. They are ignored by Git, regenerable and unrelated to this run's work; they were **preserved**, and no run-owned durable artefact was left among them. This run's Windows builds ran inside `.temp`, never in the checkout.
-- **Scratch at exit:** `.temp/` is **empty** again (the Windows clean room, packaging outputs, `tar` probes and redirected `TEMP`/`TMP` removed — 1.43 M files, 21.5 GB, all run-owned). `/home/sean/uno-m05-04-ex-integration` (Linux clean room, pnpm toolchain, Playwright browsers, temp, logs) is removed and verified absent.
-- **System temp:** `TEMP`/`TMP` were redirected into run scratch for every child tool that honours them; the WSL leg used `TMPDIR` inside run scratch. Nothing was swept and no unrelated file was touched.
-- **Caches used, which are not residue:** the Windows and WSL pnpm stores, the nvm Node 26 install, and the pre-existing Playwright cache on Windows.
-- **Git:** two normal fast-forward pushes (`refs/heads/main`, `refs/heads/template/neutral`) and fast-forward publications on `seaop/communication`; no other ref created, moved or deleted; no history rewritten; no force.
-- **Documentation parity:** the subject order, the execution plan, the master plan, the project definition and the architecture record are byte-unchanged by this run. Local and remote `seaop/communication` were identical at entry (`883ab2a`) and are identical again after this publication; the post-push readback is stated in the Owner return, because a commit cannot attest its own publication.
+- **Workspace:** the single persistent checkout, on `seaop/communication` for the whole run and never switched away. Product files were read from the pinned Git objects, never from the working tree.
+- **Scratch at entry:** `.temp/` was **empty**.
+- **Clean rooms:** one scratch checkout per host, inside run scratch (on Windows a local checkout that only reads this repository's object store). Both were removed at exit. No worktree was created (G06). The pre-existing prunable worktree registration `00.foundation-uno-neutral` at `106d54ef…` was not used, moved or pruned.
+- **Scratch at exit:** `.temp/` is **empty** again. The Windows run directory, including the clean room, its install and its release output (23,227 files), is removed, and the Linux scratch is removed and verified absent.
+- **System temp:** `TEMP` and `TMP` were redirected into run scratch for every child process this run started. Nothing was swept. There is **zero run-owned system-temp residue**. The entries present there belong to unrelated applications and the client tooling and were not touched.
+- **Inherited ignored artefacts:** `.next/`, `tsconfig.tsbuildinfo`, `next-env.d.ts` and `node_modules/` sit in the checkout root (observation `OBS-3` of the acceptance decision). This run neither used nor altered them.
+- **Git:** one commit on `seaop/communication` and a normal fast-forward push. No other ref is created, moved or deleted. No history is rewritten and no force is used.
+- **Documentation parity:** the subject order, the execution plan, the master plan, the project definition and the architecture record are byte-unchanged by this run. Local and remote `seaop/communication` were identical at entry (`df8efd3`). The readback after this publication is stated in the Owner return, because a commit cannot attest its own publication.
+- **Non-blocking observations carried forward.** None opens a step on its own.
+  - `OBS-1` to `OBS-5` of the acceptance decision `7c9e160` are carried unchanged. `OBS-3` (ignored build residue in the checkout root) stays with the next authorised EX action or the Owner. `OBS-4` (execution-plan status wording) is for EP or the MCA at the next authorised edit of that document.
+  - `OBS-6`: the distribution gate checks neither the archive nor `SHA256SUMS`. It belongs in the corrective order.
+  - `OBS-7`: the packager discards the archive error, so a missing archive is silent. It has the same owner as `OBS-6`.
+  - `OBS-8`: the EX first publication `a25296c` was malformed and is superseded by `df8efd3`. No gate depends on it.
 
 ## Remaining work and next handoff
 
-Nothing is confirmed, audited, joined, closed or released. The next gate is **independent REV confirmation** (`C18`) of the integrated state, and it must decide three things:
+Nothing is closed, audited, joined or released. The integration stands confirmed. The open item is `C14`, and the next decision is the MCA's.
 
-1. **The integrated refs** — `main` `47f0734fde6b20dd60b99c95374b86c991859160` (tree `4943b552…`) and `template/neutral` `143551f1a0811a1d14f5415090281658a61281aa` (tree `e39a869c…`), both equal to their accepted candidates and both proven by remote readback.
-2. **`C4`/`C18` parity between the integrated refs** — 359/359 `P1` blobs equal, Form A `.docs` 60/60 identical with one deletion and the archive blob unchanged, 12 `deployment` paths unchanged, exactly two neutral marks, no demo content.
-3. **`C14` and deviation `D1`** — the digest `bb59e2a8be034ba79b1152acfec945287537492738b3176e7f4e32fedd7b0fc3` is identical on both hosts and `test:distribution` exits 0 on both; the only host-dependent element is the optional convenience-archive line of `SHA256SUMS`, which Windows cannot produce with the shipped `tar` invocation. REV should confirm `C14` as met on the identity elements with `D1` recorded, or direct rework. **EX does not decide this.**
+**Handoff (UNO-M05-04 r2, after the REV integrated confirmation)**
 
-After confirmation come the **independent AUD M-05 corrective audit** (`C19`) and **Join 1** (`C20`) — met only by `C19` **plus** the combined post-integration results `C13`+`C14` on `main`, never by either alone.
+- **From / to role / action / access mode:** REV → MCA / decide the corrective route for `UNO-M05-04` r2 after the integrated confirmation / direct-docs, or local-execution with the authorised local reporting workspace (Owner choice).
+- **Repo URL / stream / assignment ID + revision:** `https://github.com/provelopment/provelopment-foundation-uno` / `S17`, `record_revision` 10 / `UNO-M05-04` r2.
+- **Communication ref / code refs and SHAs:** `seaop/communication` at this publication (exact SHA in the Owner return); `main` `47f0734fde6b20dd60b99c95374b86c991859160`; `template/neutral` `143551f1a0811a1d14f5415090281658a61281aa`.
+- **Combined decision / gates granted or withheld:** granted, confirmation of `C11`, `C12`, `C13`, the parity half of `C18`, and `C3`, `C5`, `C15`, `C16`, `C17`, `C21`; withheld, `C14` (not met), `C18` as to `C14`, `C19`, `C20`, closure and every release, tag, deployment and further ref movement.
+- **Workspace alias, report slot, subject order, state path/revision and attempt:** `UNO-PERSISTENT` (exact root in the private Owner dispatch); `.docs/execution-report.md`; `.docs/assignments/UNO-M05-04.md`; `.docs/state/streams/S17.yaml` at `record_revision` 10, attempt 2.
+- **Receiving-role assignment / previous report / required pinned repository evidence paths (no external document-store links):** this report is the MCA's assignment. The previous report is the EX submission at `df8efd3e17f089c3454ec8b3dee593c496baa098:.docs/execution-report.md`. Evidence: the integration authority `883ab2a479075e5effe09e19dfba6a2efd7195b5:.docs/execution-report.md`, the acceptance `7c9e160c1de421c0e4f3642ad9d236b79e5bb0de:.docs/execution-report.md`, and hosted run `51270280063` on `47f0734…`.
+- **Decisions asked of the MCA:** confirm or return this diagnosis; choose the corrective design and who authors it (EP); confirm the class, which REV reads as High-impact; decide whether the `C19` audit is dispatched now or held until the corrected state is integrated and confirmed; then issue the next authority on the full route. Join 1 and closure stay withheld while `C14` is unmet.
 
 ```text
-ROLE: REV
-ACTION: Independent confirmation of the serial integration and combined proof for UNO-M05-04 r2 (C18), including the parity of the integrated refs and the C14/D1 digest question
-STREAM: S17 — record_revision 9
-REPO: https://github.com/provelopment/provelopment-foundation-uno
-MODE: local-execution with the authorised local reporting workspace
-LOCAL: UNO-PERSISTENT (exact root in the private Owner dispatch; required for any local Actor)
-COMM: seaop/communication at this EX publication (exact SHA in the Owner return)
+ROLE: MCA | ACTION: Decide the corrective route for UNO-M05-04 r2 after the REV integrated confirmation (integrated refs, parity, hosted run and identity digest confirmed; C14 not met: SHA256SUMS is host-dependent, D1 confirmed) | STREAM: S17 — record_revision 10
+REPO: https://github.com/provelopment/provelopment-foundation-uno | MODE: direct-docs, or local-execution with the authorised local reporting workspace (Owner choice) | LOCAL: UNO-PERSISTENT (exact root in the private Owner dispatch; required for any local Actor)
+COMM: seaop/communication at this REV publication (exact SHA in the Owner return)
 CODE: main@47f0734fde6b20dd60b99c95374b86c991859160 ; template/neutral@143551f1a0811a1d14f5415090281658a61281aa
 RUN: hosted verify-u01 51270280063 (ubuntu-24.04 success 517 s, windows-2025 success) on 47f0734
-DIGEST: bb59e2a8be034ba79b1152acfec945287537492738b3176e7f4e32fedd7b0fc3 (commit 47f0734, 394 files) — identical on both hosts; see deviation D1
-MODEL RECOMMENDATION: glm-5.4:cloud (different qualified family from the EX route)
+DIGEST: bb59e2a8be034ba79b1152acfec945287537492738b3176e7f4e32fedd7b0fc3 (commit 47f0734, 394 files) — reproduced on both hosts; SHA256SUMS is not identical across hosts (D1)
+MODEL RECOMMENDATION: deepseek-v4.1-flash
 ASSIGNMENT: .docs/assignments/UNO-M05-04.md | HANDOFF/REPORT: .docs/execution-report.md
-Follow AGENTS.md, the REV role/procedure and applicable skills. Confirm C11, C12, C13, C14 with D1, C4/C18 parity between the integrated refs, C15, C16, C17 and C21 on the exact integrated objects; re-derive rather than restate. High-impact: no delegation; confirmation only, and every audit, join, closure and release gate stays withheld.
+Follow AGENTS.md, the MCA role/procedure and applicable skills. Decide the corrective route for D1 as this report states it: the minimum scope, who authors the order, and the class. Decide whether the C19 audit is dispatched now or held. High-impact: no delegation; Join 1 and closure stay withheld while C14 is unmet.
 ```
-
 
 ## Owner progress report
 
-**What I did.** I integrated the two accepted candidates onto the two targets, in the order your MCA decision set, and then proved the result end to end.
+**What I did.** I independently checked the integration of both branches and everything the executor reported about them. I did not take the report on trust. I re-derived every figure from the repository and the GitHub run records, I re-ran the security checks on both computers, and I built the release package myself, once on Windows and once on Linux, to test the one open question.
 
-- **`main`** went from `2843b41` to **`47f0734`** — a straight fast-forward, four files, nothing else.
-- **`template/neutral`** went from `bc09fd08` to **`143551f1`** — a straight fast-forward, the 31 authorised paths, nothing else. The stale local copy of that branch was not touched.
-- **The hosted run on the new `main`** is **green on both hosts** (run `51270280063`): every one of the 36 steps on Ubuntu and every one of the 36 on Windows succeeded, including the English demonstration served over real HTTP and the real-Chromium contact lifecycle on both. Ubuntu finished in 517 s, inside its unchanged 600 s budget. It was the single automatic run; nothing was dispatched, re-run or cancelled.
+**What is confirmed.**
 
-**Evidence.**
+- **Both branches are integrated exactly as authorised.** `main` is `47f0734` and the neutral template is `143551f1`. Each is the accepted commit itself, added as a straight fast-forward. Nothing else moved.
+- **The automatic hosted run on the new `main` is green on both hosts** (run `51270280063`): all 36 steps passed on Ubuntu and all 36 on Windows. Ubuntu finished in 517 seconds, inside its 600-second limit.
+- **The neutral starter now matches the platform byte for byte.** All 359 platform files are identical on both branches. The starter's own 12 configuration files are untouched and none of the 11 demonstration marks is present.
+- **The release identity is the same on both computers.** I rebuilt the package on each and got the same identity value, `bb59e2a8…`, on both.
+- **Security was re-checked today on both computers.** Production dependencies are clean. There is one low-severity advisory in a development-only tool (`minimatch`), which is disclosed and not waived. No waiver is in place.
 
-- **The neutral starter now carries the platform byte for byte.** All **359** platform paths are identical between the two live refs, its own 12 configuration files are untouched, its `public/` holds exactly the two Uno marks, none of the eleven demonstration marks is present, and its governance tree is `main`'s exactly — one duplicate record removed, the archived record unchanged.
-- **The release identity is reproducible.** I built the package twice, in two clean rooms on two hosts, from the new `main`: the payload inventory (394 files), `MANIFEST.sha256`, `RELEASE.json` and the tree digest **`bb59e2a8…fedd7b0fc3`** came out **identical**, and the distribution gate passed on both — **1477 assertions on Linux, 1476 on Windows with one the platform itself declined to run (it cannot create a symbolic link), 0 failures either way**.
-- **Security re-checked live on both hosts:** production dependencies clean; one low, development-only advisory (`minimatch`, `GHSA-3924-r96c-gp9w`), disclosed and **not waived**; the exception guard reports no waiver at all.
-- **The Vite provenance line is corrected** to `8.2.6` on both trees, one line each, byte-identical.
+**What is not met.** One criterion, the reproducible-digest check (`C14`), fails on one point. The `SHA256SUMS` file has two lines on Windows and three on Linux. The third line is the checksum of the optional `.tar.gz` archive, and Windows cannot produce that archive.
 
-**Two things worth your attention.**
+**Why.** The cause is in the packaging script, `scripts/package-release.mjs`. It runs whichever archive program it finds on the computer, ignores any error, and leaves the line out when the program fails. On Windows, both archive programs available fail: one crashes and the other misreads the Windows file path. I found two further facts. First, even when the archive is produced on Windows, its bytes differ from the Linux archive, so a small path correction would not be enough. Second, no test or gate checks this file, which is why the distribution check passed on Windows with the archive missing.
 
-1. The `SHA256SUMS` file differs between the two hosts in exactly one line: the checksum of the optional `.tar.gz` convenience archive. On Windows the shipped packager cannot produce that archive at all, because the `tar` it calls either crashes or rejects the Windows path — so the line is simply absent, by the packager's own design. Every value that actually identifies the release is identical. Fixing it properly means changing the packager (`scripts/package-release.mjs`), a product change outside this order's authority, so I have not touched it and I have not written a checksum I did not compute. I have put the question to the reviewer rather than declaring the criterion clean.
-2. My first edition of this report was laid out wrongly — a formatting mistake in how I placed the sections, not a change to any finding — so I rebuilt it and republished it on the same branch. The incorrect version is a superseded draft reachable only in history, and nothing in it carried a wrong claim about the work.
+**My decision.** The integration is confirmed and stays in place. `C14` is not met and is not waived. As you directed, the milestone join and closure are withheld. The work goes back for a bounded correction. The smallest correction I could identify is a fix to the packaging script so that the checksum file is the same on every computer, with the same change copied onto the neutral starter and a check that pins the behaviour. The gates, the hosted run and the digest must then be repeated on the new commits.
 
-**What remains.** The reviewer's independent confirmation of the integrated state, then the independent corrective audit of milestone M-05, and then the milestone join — which needs the audit **and** the green run plus the digest together, not either alone.
+**What remains.** The MCA decides how that correction is carried out. The correction is then built, reviewed, integrated and confirmed. After that come the independent audit of milestone M-05 and the milestone join.
 
-**Spend, CI and authority effect.** Exactly **one** hosted run was created, by the automatic push to `main`, on the free public runner; the neutral push triggered **no** run and spent nothing further. There was no dispatch, re-run, cancel, deployment, release, tag, hosting call, credential use, dependency change, branch deletion or worktree; no paid service was used. This run grants no gate: acceptance, confirmation, audit, join and closure remain with the reviewer, the auditor and you.
+**Things you should know.**
 
+- **The executor reported this honestly.** The executor disclosed the problem, changed no product file to hide it, and wrote no checksum it had not computed. The error was not the executor's.
+- **The correction will create new commits**, so the hosted run and the digest will need to be repeated for them. That means one more automatic run on the free public runner.
+- **I recommend holding the independent audit** until the corrected state is in place, so that it is not done twice. That choice belongs to the MCA.
+- **I did not repeat the long distribution test**, which is about 1,476 checks. I relied on the executor's result for it. The complete digest check that the correction requires will repeat it.
+- **I did not repeat the 28-gate set on both branches.** The reviewer role ran all of it earlier today, before these commits were integrated, and the hosted run covers `main` on both hosts. I reused those results because the commits have not changed since.
+
+**Spend, CI and authority effect.** This review created no hosted run and spent no hosted minute. Publishing this report creates none either, because the workflows run only on changes to `main`. There was no deployment, hosting call, credential use, dependency change, tag, branch deletion or worktree, and no paid service. This decision grants confirmation of the integration only. Nothing is closed, audited, joined or released. The choice of how to correct the defect now sits with the MCA.
