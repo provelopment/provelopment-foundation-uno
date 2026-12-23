@@ -8,14 +8,16 @@ predecessors:
   - "UNO-M05-03 accepted at 82828606 with product 453383e0 held on baa2a351 as accepted lineage evidence"
   - "UNO-M05-INT-01 r1 closed at S16 record_revision 6; main 2843b41 two-host green run 51230836275 confirmed at 905c2c7"
   - "UNO-M05-04 r2 attempt 1 accepted, integrated on main 47f0734 and template/neutral 143551f, hosted run 51270280063 green; confirmed at bbc9214 on every criterion except C14, which failed because SHA256SUMS was host-dependent; MCA issued the bounded D1 corrective route at b83489c"
-gate: execution
-status: authorised
+  - "UNO-M05-04 r3 readiness accepted at 96f1846 and the EX authority issued at 225b7b6 (record_revision 14) naming the three corrective paths and re-affirming P1 to P7"
+gate: acceptance
+status: submitted-for-review
 candidate_ref: wo/main-next + wo/009-neutral-reconciliation
 base_sha: 47f0734fde6b20dd60b99c95374b86c991859160
-candidate_sha: null
+candidate_sha: 632a6feb8703fff11be460fd3b3f66cb8e41b548
 target_ref: main + template/neutral
 workspace: UNO-PERSISTENT
-actor: EX
+actor: REV
 attempt: 2
-next_action: ex-execute-uno-m05-04-r3-attempt-2-three-path-deterministic-archive-correction-both-candidates-p1-p7-full-local-matrix-submit-independent-acceptance-no-integration
-record_revision: 14
+next_action: independent-rev-acceptance-of-order-uno-m05-04-r3-attempt-2-main-candidate-632a6feb-parent-47f0734-and-neutral-candidate-01e35c2a-parent-143551f-against-c1-to-c27-with-the-disclosure-that-c8-c5-and-c25-are-not-met-because-the-focused-test-t6-asserts-the-main-payloads-63-prefix-needing-members-while-the-neutral-payload-implies-1-so-pnpm-test-distribution-fails-on-the-neutral-candidate-on-both-hosts-and-that-the-owner-directed-submission-as-pushed-without-replacing-the-candidate-commits-linux-gate-4-playwright-chromium-install-terminated-the-runner-so-the-linux-gate-set-beyond-gate-3-did-not-run-while-the-archive-bytes-and-three-line-sha256sums-are-identical-across-windows-and-linux-for-both-candidates-decode-acceptance-or-bounded-rework-and-note-that-any-correction-needs-both-candidate-commits-replaced-under-an-authority-naming-the-replacement-because-g06-forbids-a-non-fast-forward-update-integration-authority-integration-audit-join-1-closure-and-release-withheld
+record_revision: 15
+
