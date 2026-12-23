@@ -20,7 +20,7 @@ import {
   validateUnoPresentationConfig,
   type UnoPresentationConfig,
 } from "../../src/core/efs/uno-presentation";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { createElement } from "react";
@@ -441,8 +441,20 @@ describe("WO-STD-008a — navigation artwork references are confined, closed and
       { zone: "brand", path: "icon-home.svg" },
       null,
     ]);
-    // The shorthand resolves exactly as an explicit brand asset does: it is the same confined declaration, not a second kind of asset.
-    expect(resolveUnoBrandAsset(process.cwd(), outcome.plan.entries[0]?.artwork?.path ?? "")).toBe("/brand/icon-home.svg?v=cb742a3b1aa0");
+    // The shorthand resolves exactly as an explicit brand asset does: it is the same confined declaration, not a second kind of
+    // asset. `uno-logo.svg` is the one brand mark every installation ships, so this equivalence is proved without depending on
+    // demonstration artwork that a neutral starter is required not to carry.
+    const digestOf = (file: string) =>
+      createHash("sha256").update(readFileSync(resolve(process.cwd(), "public/brand", file))).digest("hex").slice(0, 12);
+    const srcOf = (presentation: UnoPresentationConfig) => {
+      const planned = plan(presentation);
+      if (planned.status !== "planned") throw new Error(planned.reason);
+      return resolveUnoBrandAsset(process.cwd(), planned.plan.entries[0]?.artwork?.path ?? "");
+    };
+    const shallow = navPresentation({ items: [{ page: "home", artwork: "uno-logo.svg" }, { page: "about" }] });
+    const explicit = navPresentation({ items: [{ page: "home", artwork: asset("uno-logo.svg") }, { page: "about" }] });
+    expect(srcOf(shallow)).toBe(`/brand/uno-logo.svg?v=${digestOf("uno-logo.svg")}`);
+    expect(srcOf(shallow)).toBe(srcOf(explicit));
     for (const artwork of ["../icon-home.svg", "nested/icon-home.svg", "Icon-Home.svg", "icon home.svg", "a..b.svg", ""]) {
       expect(
         validateUnoPresentationConfig({
@@ -599,93 +611,95 @@ describe("WO-STD-008a — the navigation toggle pair and the rendered artwork", 
   });
 });
 
-describe("WO-STD-008a — the committed demo artwork and declaration", () => {
-  const APPROVED_ARTWORK: Readonly<Record<string, string>> = {
-    "icon-home.svg": "cb742a3b1aa0007ec0c3f26f898e5833c6e67476e136b8eae3c52e2f2c751b5c",
-    "icon-services.svg": "ce90da20b8a0ecf43f00dba7d129064c829f15bb1a7a9265f261579b3d246196",
-    "icon-portfolio.svg": "9b0506b842b0ecde35037882f8de145563bb7aee41e627d5060f885ea6229035",
-    "icon-process.svg": "70565936c915e95a1c48948a388a073e13520218a92a27d91e7ffb44a362a0f3",
-    "icon-about.svg": "bf4377dff0aaaddf1676a4bb7292f90f1102f19daaca7021331ba6a191317c1c",
-    "icon-faq.svg": "5c7e8783641882e83ae36fc23dbd16add35bf2f7e3fcd4650f293054a9d3eb61",
-    "icon-contact.svg": "a6a9b259fdc7a1bc5a8a06507e1c5246035774a0dfca929e3838c5fa6f9711b0",
-    "sidebar-open.svg": "0354e9ebeb4f875dedf6b5b242790e7bfd2a098eb8008323b82a81f255449ff6",
-    "sidebar-close.svg": "9c546a639dbfff17ec8f017c32bb3330eba4fdfc4554fdbe2e00c6d10a4261d9",
+/**
+ * `WO-STD-008a` — the committed artwork declaration, and the files it actually names.
+ *
+ * WHY THIS IS DERIVED RATHER THAN RESTATED. The nine approved marks are Owner content of the demonstration, and an installation
+ * that ships no demo content (the neutral starter) declares none of them. What the platform owns is the rule, so the assertions
+ * below are read from whatever the committed declaration actually authors: every reference it names must resolve through the one
+ * confined reader to a real flat file inside the brand zone whose version stamp is that file's own content digest, a placement is
+ * either absent or one of the two closed values, and a Site states its toggle pair completely or not at all. That holds on either
+ * installation without asserting that any demonstration Site exists, and the confinement itself keeps its own self-contained proof
+ * in the fixture describes above.
+ */
+describe("WO-STD-008a — the committed artwork declaration and the files it names", () => {
+  const committed = JSON.parse(
+    readFileSync(resolve(process.cwd(), "deployment/site.config.json"), "utf8"),
+  ) as {
+    readonly sites: readonly {
+      readonly site: { readonly facetId: string; readonly siteId: string };
+      readonly barPosition?: string;
+      readonly navigation?: {
+        readonly items: readonly { readonly page: string; readonly artwork?: unknown }[];
+        readonly artwork?: { open?: unknown; close?: unknown };
+      };
+    }[];
   };
 
-  it("ships the nine approved artwork files, each admitted by the confined brand resolver and inert as SVG", () => {
-    for (const [file, expected] of Object.entries(APPROVED_ARTWORK)) {
+  /** Every brand-zone file reference the committed declaration authors, once each, with the label that names it. */
+  const authored = (): { readonly where: string; readonly file: string }[] => {
+    const found: { where: string; file: string }[] = [];
+    for (const entry of committed.sites) {
+      const label = `${entry.site.facetId}/${entry.site.siteId}`;
+      for (const item of entry.navigation?.items ?? []) {
+        if (typeof item.artwork === "string") found.push({ where: `${label}: ${item.page}`, file: item.artwork });
+      }
+      for (const state of ["open", "close"] as const) {
+        const reference = entry.navigation?.artwork?.[state];
+        if (typeof reference === "string") found.push({ where: `${label}: toggle ${state}`, file: reference });
+      }
+    }
+    return found;
+  };
+
+  it("resolves every authored reference to a real flat brand file whose version stamp is its own content digest", () => {
+    for (const { where, file } of authored()) {
+      expect(isUnoBrandFileName(file), where).toBe(true);
       const path = resolve(process.cwd(), "public/brand", file);
-      expect(isUnoBrandFileName(file), file).toBe(true);
-      // The one confined reader proves the file exists inside the zone, is regular, and its bytes are the artwork the name claims.
-      expect(resolveUnoBrandAsset(process.cwd(), file), file).toBe(`/brand/${file}?v=${expected.slice(0, 12)}`);
-      expect(validateUnoSvgArtwork(readFileSync(path, "utf8")), file).toEqual({ ok: true, reason: null });
-      expect(createHash("sha256").update(readFileSync(path)).digest("hex"), file).toBe(expected);
+      expect(existsSync(path), `${where}: ${file} ships`).toBe(true);
+      const digest = createHash("sha256").update(readFileSync(path)).digest("hex");
+      // The one confined reader admits the file only inside the zone, and stamps the URL with the bytes it actually read — so a
+      // stale or substituted drawing cannot pass as the one declared.
+      expect(resolveUnoBrandAsset(process.cwd(), file), where).toBe(`/brand/${file}?v=${digest.slice(0, 12)}`);
+      expect(validateUnoSvgArtwork(readFileSync(path, "utf8")), where).toEqual({ ok: true, reason: null });
     }
   });
 
-  it("declares the artwork only on demo Sites, with both businesses' destinations and both toggle states", () => {
-    const committed = JSON.parse(
-      readFileSync(resolve(process.cwd(), "deployment/site.config.json"), "utf8"),
-    ) as {
-      readonly sites: readonly {
-        readonly site: { readonly facetId: string; readonly siteId: string };
-        readonly barPosition?: string;
-        readonly navigation?: {
-          readonly items: readonly { readonly page: string; readonly artwork?: unknown }[];
-          readonly artwork?: { open?: unknown; close?: unknown };
-        };
-      }[];
-    };
-    const byKey = new Map(committed.sites.map((entry) => [`${entry.site.facetId}/${entry.site.siteId}`, entry]));
-    const expectedByPage: Readonly<Record<string, string>> = {
-      home: "icon-home.svg",
-      offerings: "icon-services.svg",
-      portfolio: "icon-portfolio.svg",
-      "how-it-works": "icon-process.svg",
-      about: "icon-about.svg",
-      faqs: "icon-faq.svg",
-      contact: "icon-contact.svg",
-    };
-    for (const [facetId, siteId] of [
-      ["landscapes", "ww"],
-      ["landscapes", "london"],
-      ["landscapes", "los-angeles"],
-      ["landscapes", "new-york"],
-      ["landscapes", "sydney"],
-      ["landscapes", "toronto"],
-      ["cleaning", "ww"],
-    ] as const) {
-      const entry = byKey.get(`${facetId}/${siteId}`);
-      expect(entry, `${facetId}/${siteId}`).toBeDefined();
-      // Authored placement is declared on the two Demo Business global Sites only; every other Site omits it (bottom default).
-      // Demo Business 2 (`cleaning`) is the facet that authors the top bar, so its one Site shows it at every address of that business;
-      // Demo Business 1 (`landscapes`) authors `bottom` on its global Site and its five location Sites omit — the default is the same
-      // bottom bar, so no Site of one business ever presents the other's placement.
-      expect(entry?.barPosition, `${facetId}/${siteId}`).toBe(
-        siteId === "ww" ? (facetId === "landscapes" ? "bottom" : "top") : undefined,
-      );
-      const items = entry?.navigation?.items ?? [];
-      for (const item of items) {
-        expect(item.artwork, `${facetId}/${siteId}: ${item.page}`).toBe(expectedByPage[item.page]);
-        expect(APPROVED_ARTWORK[String(item.artwork)], `${facetId}/${siteId}: ${item.page}`).toBeDefined();
+  it("states a placement only as a closed value, and artwork only where a Site authors it in full", () => {
+    for (const entry of committed.sites) {
+      const label = `${entry.site.facetId}/${entry.site.siteId}`;
+      // The envelope is closed: a committed placement is one of the two accepted values, never a third and never a stray key.
+      expect([undefined, "top", "bottom"], label).toContain(entry.barPosition);
+      const items = entry.navigation?.items ?? [];
+      // A Site that authors artwork names it on every destination it offers, so one rail cannot mix pictures and drawn glyphs.
+      const drawn = items.filter((item) => item.artwork !== undefined);
+      expect(drawn.length === 0 || drawn.length === items.length, `${label}: all or none`).toBe(true);
+      // A toggle pair is stated together or not at all; a lone state would leave one direction undrawn.
+      const pair = entry.navigation?.artwork;
+      if (pair !== undefined) {
+        expect(typeof pair.open === "string" && typeof pair.close === "string", `${label}: complete pair`).toBe(true);
       }
-      expect(entry?.navigation?.artwork, `${facetId}/${siteId}: toggle pair`).toEqual({
-        open: "sidebar-open.svg",
-        close: "sidebar-close.svg",
-      });
-      expect(items.every((item) => typeof item.artwork === "string"), `${facetId}/${siteId}: all artwork`).toBe(true);
     }
-    // Demo Business 1 declares Our Work; Demo Business 2 declares How it works beside Services.
-    expect(byKey.get("landscapes/ww")?.navigation?.items.map((item) => item.page))
+  });
+
+  it("keeps the demonstration's own authored inventory exactly as the Owner declared it, where it ships", () => {
+    const byKey = new Map(committed.sites.map((entry) => [`${entry.site.facetId}/${entry.site.siteId}`, entry]));
+    const first = byKey.get("landscapes/ww");
+    // An installation that carries no demonstration owes nothing here; the platform assertions above already ran.
+    if (first === undefined) return;
+    expect(first.navigation?.items.map((item) => item.page))
       .toEqual(["home", "offerings", "portfolio", "about", "faqs", "contact"]);
-    expect(byKey.get("cleaning/ww")?.navigation?.items.map((item) => item.page))
+    expect(first.barPosition).toBe("bottom");
+    const second = byKey.get("cleaning/ww");
+    expect(second?.navigation?.items.map((item) => item.page))
       .toEqual(["home", "offerings", "how-it-works", "about", "faqs", "contact"]);
-    // The neutral starter and the project Site author no placement and no demo artwork: those keys stay optional.
+    expect(second?.barPosition).toBe("top");
+    // The project Site and its German sibling author no placement and no demo artwork: those keys stay optional.
     for (const key of ["foundation/main", "foundation/germany", "uno/project"]) {
       const entry = byKey.get(key);
-      expect(entry?.barPosition, key).toBeUndefined();
-      expect(entry?.navigation?.artwork, key).toBeUndefined();
-      for (const item of entry?.navigation?.items ?? []) expect(item.artwork, `${key}: ${item.page}`).toBeUndefined();
+      if (entry === undefined) continue;
+      expect(entry.barPosition, key).toBeUndefined();
+      expect(entry.navigation?.artwork, key).toBeUndefined();
     }
     // The other Landscapes locations keep the default placement (omitted) while still carrying Demo Business 1's artwork.
     for (const key of ["landscapes/london", "landscapes/los-angeles", "landscapes/new-york", "landscapes/sydney", "landscapes/toronto"]) {

@@ -56,20 +56,33 @@ const declared: readonly DeclaredFacet[] = ((): readonly DeclaredFacet[] => {
   }));
 })();
 
-/** The authored Facet order and labels: the planner must preserve exactly this order. */
+/**
+ * The authored Facet order and labels: the planner must preserve exactly this order.
+ *
+ * WHY IT FALLS BACK TO THE MANIFEST. `context.facets` is authored presentation, not a platform requirement: the demonstration
+ * supplies it, and an installation is entitled to supply none — the neutral starter does not, and its Facet inventory is still
+ * declared by the manifest. The planner is handed whatever the installation declares, so the expectation is derived the same
+ * way: the authored order and labels where they exist, and the manifest's own Facet order otherwise. Nothing here asserts that
+ * any demonstration Facet or Site exists, so the same bytes express the platform behaviour on either installation.
+ */
 const authoredFacets: readonly { facetId: string; defaultSiteId: string | null; label: string }[] = ((): readonly {
   facetId: string;
   defaultSiteId: string | null;
   label: string;
 }[] => {
   const config = JSON.parse(readFileSync("deployment/site.config.json", "utf8")) as {
-    context: { facets: { facetId: string; defaultSiteId?: string; labels: Record<string, string> }[] };
+    context?: { facets?: { facetId: string; defaultSiteId?: string; labels?: Record<string, string> }[] };
   };
-  return config.context.facets.map((facet) => ({
-    facetId: facet.facetId,
-    defaultSiteId: facet.defaultSiteId ?? null,
-    label: facet.labels["en-001"] ?? facet.facetId,
-  }));
+  const context = config.context?.facets ?? [];
+  if (context.length > 0) {
+    return context.map((facet) => ({
+      facetId: facet.facetId,
+      defaultSiteId: facet.defaultSiteId ?? null,
+      label: facet.labels?.["en-001"] ?? facet.facetId,
+    }));
+  }
+  // No authored context inventory: the Facets the manifest declares are the ones this installation offers, in its own order.
+  return declared.map((facet) => ({ facetId: facet.facetId, defaultSiteId: null, label: facet.facetId }));
 })();
 
 /** One proved-looking destination path. The planner never proves a destination; the serving layer does. */
