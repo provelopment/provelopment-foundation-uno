@@ -1,203 +1,221 @@
-# EX execution report — order UNO-M05-04 r2, attempt 1
-
-Stream **S17** `record_revision` 5 → 6. Submitted for **independent REV acceptance**. **No integration.**
+# REV execution report — independent acceptance of order `UNO-M05-04` r2, attempt 1 (both candidates **ACCEPTED** — acceptance only; integration authority withheld)
 
 ## Run identity
 
-- **Role:** EX — local execution, local Git publication only. No GitHub/API write, no merge, no integration, no acceptance, no closure.
-- **Assignment:** `.docs/assignments/UNO-M05-04.md` at order **r2**; stream **S17**; attempt **1**; workspace `UNO-PERSISTENT` (one persistent checkout, serial actors, no sibling clone, no worktree).
-- **Authority read before any write:** the MCA/Owner EX-authority decision at `bf0d459a5980ab79f9449afe7c2d2fc02f98d299:.docs/execution-report.md` (the dispatch pin, fetched because the local tip was one behind). It grants **EX authority for order r2 only — candidate construction and local verification `C1`–`C9`, applicable `O5`/`O6` and containment** — and records the decision register. Readiness evidence reused, not re-run: `e4d13514c9dfddc53b612c77beac1f50049714ba:.docs/execution-report.md`.
-- **Risk class / route:** **High-impact**, full route, **no delegation**. `P1`–`P6` confirmed as issued; `D1`–`D4` were not available and none was invoked.
-- **Model route:** `deepseek-v4.1-flash` as dispatched. The provider is as assigned; the exact serving tag is not observable from inside this run, so it is recorded as **supplied**, not measured. No provider fallback occurred.
-- **Candidate shape (observed):** main candidate — single parent `2843b41040d040178430241e054766ccd0bc05b3`, tree `4943b552e1a18dd242fd8629c3d56bffa15ae475`, **604** tracked paths. Neutral candidate — single parent `bc09fd0869183fcda4ec772ef019eeda1490f061`, tree `e39a869ca8c2d0da5865ea9f95f5baadea311759`, **431** tracked paths.
-- **Environment:** Windows 11 Pro — Node **v26.13.1**, pnpm **11.6.0**, frozen lockfile. Linux — WSL **Ubuntu 26.04.1 LTS**, Node **v26.13.0**, pnpm **11.6.0**, frozen lockfile. This is a **local** matrix; it is not hosted CI (`C13`).
+- **Role / mode / scope:** REV / local execution in the authorised persistent workspace `UNO-PERSISTENT` (exact root private in the Owner dispatch); product read-only. Authorised writes, all documentation on `seaop/communication` by local Git, in **one publication**: this report (the acceptance decision record and its handoff) and `.docs/state/streams/S17.yaml` (`record_revision` **7**). No product, source, test, script, workflow, dependency, build, packaging or deployment path is written; no ref is created, moved or deleted; no merge, fast-forward, force-push, rebase, tag, release, deployment, hosting call, pull request, CI dispatch, re-run or cancel; no worktree (G06); no edit to `AGENTS.md`, `.seaop/**`, `.docs/plan.md`, `.docs/project.md`, `.docs/architecture.md`, `.docs/assignments/UNO-M05-04.md` or `.docs/execution-plan.md`.
+- **Review assignment (the authority for this run):** the Owner dispatch — `ROLE: REV`; `ACTION: Independent acceptance — UNO-M05-04 r2, attempt 1`; `STREAM: S17 — record_revision 6`; `REPO: https://github.com/provelopment/provelopment-foundation-uno`; `MODE: local-execution`; `COMM: seaop/communication` at `c16d364a9d0f3c4f500e8893db7169a1b232d535`; `BASE: main` at `2843b41040d040178430241e054766ccd0bc05b3`; `NEUTRAL: origin/template/neutral` at `bc09fd0869183fcda4ec772ef019eeda1490f061`; candidates `wo/main-next` at `47f0734fde6b20dd60b99c95374b86c991859160` and `wo/009-neutral-reconciliation` at `143551f1a0811a1d14f5415090281658a61281aa`. **Review assignment versus subject order:** `.docs/assignments/UNO-M05-04.md` r2 is the **subject order** under review and confers no authority on this run. Consumed inputs: the EX submission at `c16d364a9d0f3c4f500e8893db7169a1b232d535:.docs/execution-report.md` (replaced in the live slot by this report and reachable at that pin) and the MCA/Owner EX-authority decision at `bf0d459a5980ab79f9449afe7c2d2fc02f98d299:.docs/execution-report.md` (read in full).
+- **Class / route:** **High-impact — confirmed, unchanged.** Full route, **no delegation**: EP order → independent REV readiness (accepted at `e4d13514c9dfddc53b612c77beac1f50049714ba`) → MCA/Owner EX authority (`bf0d459a5980ab79f9449afe7c2d2fc02f98d299`) → EX (submitted at `c16d364a9d0f3c4f500e8893db7169a1b232d535`) → **independent REV acceptance (this decision)** → separate MCA/Owner integration authority per target → EX integration → independent REV confirmation → independent AUD → Join 1 → closure. `D1`–`D4` are unavailable to this step and none is invoked.
+- **Independence:** this run implemented nothing. On a different model family from the EX route it re-derived every structural fact from the Git objects and **re-executed the whole gate matrix itself** rather than restating the EX report.
+- **Stream / state:** `S17` advanced `record_revision` 6 → **7** — `revision: 2`; `gate: acceptance`; `status: accepted`; `actor: MCA` (the accountable next actor: the separate integration authority); `attempt: 1`; `delegation: null`.
+- **Model route (recorded before the first write):** `glm-5.4:cloud`, as the Owner recommended for independent REV. The actual serving provider and tag are not client-observable and are recorded as **supplied**; no fallback, provider switch or unapproved spend.
+- **Environment / G08 class:** Windows 11 Pro; PowerShell 7.7.1; Git 2.56.0.windows.3; Node **v26.13.1**; pnpm **11.6.0**; Git Bash 5.3.15 (the workflow's `shell: bash`). Linux: WSL2 **Ubuntu 26.04.1 LTS**; Node **v26.13.0**; pnpm **11.6.0** (installed into run scratch and removed with it); Git 2.53.0. **Public / no active deployment.** Network use was read-only: `git ls-remote`, reads of the public GitHub Actions API, and the registry, advisory and Chromium downloads that the gate commands themselves perform.
+- **Framework integrity (observed):** `.seaop/manifest.json` version `0.10`; exact unique case-sensitive inventory — 32 declared, none missing, none extra; SHA-256 **32/32 on raw Git bytes and 32/32 on disk bytes** at `c16d364a9d0f3c4f500e8893db7169a1b232d535`. The framework is untouched by this run.
 
-| Ref | Entry | Now | Moved? |
-| --- | --- | --- | --- |
-| `main` | `2843b41040d040178430241e054766ccd0bc05b3` | `2843b41…` | **no** |
-| `origin/template/neutral` | `bc09fd0869183fcda4ec772ef019eeda1490f061` | `bc09fd08…` | **no** |
-| `wo/main-next` | `2843b41…` (= `main`) | **`47f0734fde6b20dd60b99c95374b86c991859160`** | candidate published |
-| `wo/009-neutral-reconciliation` | absent | **`143551f1a0811a1d14f5415090281658a61281aa`** | candidate published |
+## Outcome and decision
 
-## Outcome
+**Both candidates are ACCEPTED at attempt 1**, for exactly these objects:
 
-Both candidates were constructed on their authorised refs and published; platform parity was established and proved at blob level; the **full 28-gate matrix passed with exit 0 on both candidates on both hosts (112 of 112 gate executions)**; and the two candidates are submitted for independent REV acceptance. Nothing was integrated, accepted, closed, audited, released, deployed, tagged or deleted, and no worktree was created.
+| Candidate | Ref | Commit | Parent | Tree | Tracked paths |
+| --- | --- | --- | --- | --- | --- |
+| main | `wo/main-next` | `47f0734fde6b20dd60b99c95374b86c991859160` | `2843b41040d040178430241e054766ccd0bc05b3` (= `main`) | `4943b552e1a18dd242fd8629c3d56bffa15ae475` | 604 |
+| neutral | `wo/009-neutral-reconciliation` | `143551f1a0811a1d14f5415090281658a61281aa` | `bc09fd0869183fcda4ec772ef019eeda1490f061` (= `origin/template/neutral`) | `e39a869ca8c2d0da5865ea9f95f5baadea311759` | 431 |
+
+- **Gate granted: acceptance only.** `C1`–`C9`, `C15`–`C17` and `C21` are met on the exact objects.
+- **Gates withheld:** integration authority (`C10`) — a **separate MCA/Owner decision per target** is required for this High-impact step; integration (`C11`, `C12`); hosted green (`C13`); the digest (`C14`); REV confirmation (`C18`); the AUD outcome (`C19`); Join 1 and closure (`C20`); and every release, tag, deployment, hosting, provider, credential or DNS act, branch deletion and worktree creation.
+- **Binding:** this acceptance attaches to the two commit SHAs above. Any change to either candidate, or drift of `main` or `origin/template/neutral` before integration, ends this acceptance for the affected object, which must then return for fresh acceptance; nothing here moves a ref.
 
 ## Changed paths and exact revisions
 
-### Main candidate `47f0734` — 4 paths, exactly section B
-
-| Path | Change | Basis |
-| --- | --- | --- |
-| `docs/provenance/source-inventory.md` | one line: Vite `8.2.4` → Vite `8.2.6` (line 97, `Test runner` row) | `O6` (`C16`); matches the `package.json` `devDependencies` pin. Nothing else on the path changed. |
-| `tests/unit/uno-site-navigation.test.ts` | declaration-derived repair (see `A6`) | `A6`/`P6` (`C5`) |
-| `tests/unit/uno-context-choices.test.ts` | declaration-derived repair (see `A6`) | `A6`/`P6` (`C5`) |
-| `tests/unit/uno-rail-icons.test.tsx` | declaration-derived repair (see `A6`) | `A6`/`P6` (`C5`) |
-
-`git diff --name-status 2843b41… 47f0734…` returns exactly those four `M` lines. **No `P4` asset change** (both `public/brand/ashcombe-*.svg` retained on `main`) and **no `P5` correction** (`O1`/`O4` accepted as is), so no other product path changed.
-
-### Neutral candidate `143551f` — 31 changed paths from the pin
-
-`git diff --stat bc09fd08… 143551f…` = **31 files changed, 2769 insertions(+), 401 deletions(-)**: **1 deletion, 3 additions and 27 modifications** — the 28-path platform delta of the pin, **plus** the two P1 paths the main candidate newly changes (`docs/provenance/source-inventory.md` for `O6`, `tests/unit/uno-rail-icons.test.tsx` for `A6`), **plus** the single Form A deletion.
-
-Per-path disposition for the whole residual delta (each path was read, not inferred):
-
-| Class | Count | Disposition on the neutral candidate |
-| --- | --- | --- |
-| Platform paths differing from `main` at the pin (25 `M` + 3 `A`) | 28 | **propagated byte-identically** from the main candidate |
-| `docs/provenance/source-inventory.md` (`O6`) | 1 | **propagated** (`8.2.6`) |
-| `tests/unit/uno-rail-icons.test.tsx` (`A6`) | 1 | **propagated** |
-| `.docs/02-work-orders/active/WO-STD-005-neutral-template-sync.md` | 1 | **deleted** — the single duplicate active record (`P2`, Form A) |
-| Other `.docs` paths | 60 | `main`'s 60 paths, left byte-identical — no `.docs` path added, edited or further removed |
-| `deployment/**` on `main` (174 paths) that the pin lacks | 162 `A` + 5 `M` | **not propagated** — the neutral candidate's own 12 `deployment/**` paths are byte-identical to the pin (`C3`) |
-| Eleven demo-only `public/brand/` marks | 11 | **not propagated**, absent (`P3`) |
-| `public/uno-logo.svg`, `public/brand/uno-logo.svg` | 2 | unchanged, byte-identical |
-
-The workflow files, `package.json` and `pnpm-lock.yaml` were carried **byte-identically as parity propagation** — explicitly permitted by `P1` notwithstanding the prohibition on new workflow/dependency work — and **were not edited**: `git diff 2843b41… 47f0734… -- .github package.json pnpm-lock.yaml` is empty, so the main candidate changes none of them either.
+- **One publication** on `seaop/communication`, parent `c16d364a9d0f3c4f500e8893db7169a1b232d535`:
+  - `.docs/execution-report.md` — this report, replacing the consumed EX r2 submission report in the live slot (it stays reachable at `c16d364a9d0f3c4f500e8893db7169a1b232d535` by the same path and remains the submission evidence).
+  - `.docs/state/streams/S17.yaml` — `record_revision` **7** (`gate: acceptance`, `status: accepted`, `actor: MCA`, `attempt: 1`).
+- **Product and candidate refs:** none. `main`, `origin/template/neutral`, `wo/main-next` and `wo/009-neutral-reconciliation` are read only.
 
 ## Acceptance criteria and verification evidence
 
-| Criterion | Result | Evidence (observed on the exact candidate objects) |
+Every structural fact below was re-derived by this run on the exact Git objects; the gate results are this run's own executions (section "Gate matrix").
+
+| Criterion | Result | REV evidence |
 | --- | --- | --- |
-| `C1` entry and drift | **met** | `main` = `origin/main` = `wo/main-next` = `2843b41…` at entry; `origin/template/neutral` = `bc09fd08…`; `wo/main-next` = `main`. The neutral candidate was cut from the pinned SHA `bc09fd08…` read from the **remote** object; the stale local `template/neutral` (`106d54ef…`) was never used as an observation source or a parent. No unexpected ref moved. |
-| `C2` Owner decisions before build | **met** | `P1`–`P6` recorded in the authority decision at `bf0d459…` before any build; `P4` = keep both SVGs, no asset change; `P5` = accept `O1`/`O4` as is, no visual correction. |
-| `C3` neutral candidate shape (Form A) | **met** | `git diff --name-status bc09fd08… 143551f… -- .docs` = exactly one line: `D  .docs/02-work-orders/active/WO-STD-005-neutral-template-sync.md`; `git diff --name-status 143551f… 47f0734… -- .docs` = **empty**; archive blob on the candidate = `fb7924fc40c0cfa821018f2a4450e3ae3098a8e7` (identical on both candidates); `git diff --name-status bc09fd08… 143551f… -- deployment` = **empty**; `public/` on the candidate = exactly `public/uno-logo.svg` and `public/brand/uno-logo.svg`; `.documents` = 0 paths and `.seaop` = 0 paths (absent, as at the pin). |
-| `C4` neutral parity — final candidates | **met** | P1 pathspec = every path of the final main candidate except `deployment/**`, `.docs/**`, `.documents/**`, `.seaop/**` and the eleven demo marks = **359** paths. `git diff --name-status 143551f… 47f0734… -- <those 359 paths>` = **empty**, and a per-path blob comparison (`git rev-parse <candidate>:<path>` on both) reports **0 mismatches of 359**. 359/359 present on both; none missing, none extra. |
-| `C5` test-coupling repair | **met** | Same `tests/**` bytes on both candidates (a P1 path); the shared suite passes on both trees on both hosts (`84` files, `2036` tests, `0` failures each). Per-assertion disposition below; nothing deleted without an equivalent declaration-derived assertion; no bypass marker; no gate skipped. |
-| `C6` neutral gates on two hosts | **met** | 28/28 exit 0 on `143551f…`, Windows **and** Linux. |
-| `C7` main candidate shape | **met** | One single-parent commit above `2843b41…`; diff = exactly the four enumerated paths; nothing else. |
-| `C8` main candidate gates on two hosts | **met** | 28/28 exit 0 on `47f0734…`, Windows **and** Linux. |
-| `C9` submission | **met** | This report: exact diffs, per-path disposition, per-assertion disposition, and both hosts' per-gate results. |
-| `C15` `O5` | **met** | Advisory feed re-run fresh at execution (never reused) — see `O5` below. |
-| `C16` `O6` on both | **met** | `8.2.6` read back on `47f0734…:docs/provenance/source-inventory.md` and on `143551f…:docs/provenance/source-inventory.md`; single-line change on both. |
-| `C17` `O1`–`O4` | **met** | `O1`/`O4` accepted as is under `P5`, no correction; `O2`/`O3` retained as editorial notes; no accepted evidence rewritten. |
-| `C21` containment | **met** | No workflow, `.seaop`, plan, project or architecture file written; no release, tag, deployment, hosting, provider, credential or DNS act; no branch deleted; no worktree created; no paid runner or paid service. |
-| `C10`–`C14`, `C18`–`C20` | **not reached** | Integration authority, integration, hosted green, digest, REV confirmation and the AUD/Join 1 gates are withheld by the authority and outside this run's scope. |
+| `C1` entry and drift | **Met** | At entry `main` = `origin/main` = `2843b41040d040178430241e054766ccd0bc05b3`, `origin/template/neutral` = `bc09fd0869183fcda4ec772ef019eeda1490f061`, and both candidates were at the dispatched SHAs; all five tips were read from the remote again immediately before this decision and are unchanged. The remote holds the eight heads recorded in the plan plus the one authorised candidate branch; there is no tag. The neutral candidate has the pinned remote SHA as its single parent. The stale local `template/neutral` (`106d54ef8ed3315432265e8892ad12d235d43d25`) is unchanged and was used neither as an observation source nor as a parent. |
+| `C2` Owner decisions before any build | **Met** | The MCA/Owner decision at `bf0d459a5980ab79f9449afe7c2d2fc02f98d299` records `P1`–`P6`, including `P4` with exact paths (keep `public/brand/ashcombe-cleaning.svg` and `public/brand/ashcombe-landscapes.svg`; no asset change) and `P5` (`O1`/`O4` accepted as is). Its commit time (13:05:41 +08:00) precedes both candidate commits (13:12 +08:00). |
+| `C3` neutral candidate shape (Form A) | **Met** | Single parent `bc09fd08…`. `git diff --name-status` on `deployment` from pin to candidate is **empty**; all **12** `deployment/**` blobs equal the pin. `public/` holds exactly `public/uno-logo.svg` and `public/brand/uno-logo.svg`, both equal on pin, candidate and main; **0** of the 11 demo marks are present; `.documents/**` and `.seaop/**` have 0 paths. Under `.docs` the pin-to-candidate diff is exactly one line, `D .docs/02-work-orders/active/WO-STD-005-neutral-template-sync.md` (pin blob `0bb73acee12c3a980d3ff5333a875cad56a2e8f4`), and the candidate-to-main-candidate diff is **empty** (60 of 60 `.docs` blobs equal). The archived record's blob is `fb7924fc40c0cfa821018f2a4450e3ae3098a8e7` on the pin, the candidate and `main`. No demo term occurs in any neutral `deployment/` or `public/` blob, and no path carries a demo-mark name. |
+| `C4` neutral parity, final candidates | **Met** | The `P1` set — every path of the main candidate outside `deployment/**`, `.docs/**`, `.documents/**`, `.seaop/**` and the 11 demo marks — is **359** paths: **0 missing and 0 blob mismatches** on the neutral candidate. The neutral candidate is exactly 359 `P1` + 12 `deployment` + 60 `.docs` paths and nothing else; no path exists only on the neutral candidate. What exists only on the main candidate is 162 `deployment/**` paths and the 11 demo marks; 5 `deployment/**` paths exist in both trees with different bytes. By prefix: `tests` 101/101, `scripts` 44/44, `src` 183/183, `docs` 13/13, `.github` 2/2, `package.json`/`pnpm-lock.yaml`/`pnpm-workspace.yaml` 3/3 equal. |
+| `C5` test-coupling repair | **Met** | See "Test-coupling repair". |
+| `C6` neutral gates, two hosts | **Met** | Re-executed by REV: **28 of 28 exit 0** on `143551f1a0811a1d14f5415090281658a61281aa` on Windows and on Linux. |
+| `C7` main candidate shape | **Met** | Single parent `2843b41040d040178430241e054766ccd0bc05b3`; `git diff --name-status` from base to candidate is exactly four `M` paths (`docs/provenance/source-inventory.md`, `tests/unit/uno-context-choices.test.ts`, `tests/unit/uno-rail-icons.test.tsx`, `tests/unit/uno-site-navigation.test.ts`); 157 insertions, 96 deletions; nothing else. |
+| `C8` main candidate gates, two hosts | **Met** | Re-executed by REV: **28 of 28 exit 0** on `47f0734fde6b20dd60b99c95374b86c991859160` on Windows and on Linux. |
+| `C9` submission | **Met** | The EX report at `c16d364a9d0f3c4f500e8893db7169a1b232d535` carries the exact diffs, the per-path disposition, both hosts' per-gate results and the per-assertion disposition. Each of its factual claims that this review could re-derive was re-derived and agrees: 604 and 431 paths, the four paths, `A=3 D=1 M=27` with 2,769 insertions and 401 deletions over 31 files, 359 of 359, 12 `deployment` paths, and 162 added + 5 modified `deployment` paths not propagated. |
+| `C15` `O5` | **Met** | Re-run fresh by this review on both candidates on both hosts: the exception guard reports `waiver: none`, `workspace waivers: []`, unfiltered full-graph counts `info 0, low 1, moderate 0, high 0, critical 0`, `registry repair available: false` and verdict `ACCEPTED`; the production audit prints `No known vulnerabilities found`; the full audit prints `1 vulnerabilities found`, `Severity: 1 low`. A JSON audit identifies the item as `GHSA-3924-r96c-gp9w`, `minimatch` 11.0.9, severity `low`, development-only, patched from 11.0.10. No fix is applied: `package.json` and `pnpm-lock.yaml` on the main candidate are byte-identical to `main`. |
+| `C16` `O6` on both candidates | **Met** | `docs/provenance/source-inventory.md` changes exactly one line on each candidate (`8.2.4` → `8.2.6`; numstat `1 1` on both), matching the `"vite": "8.2.6"` pin, and the path's blob is the same on both candidates. The base still reads `8.2.4`. |
+| `C17` `O1`–`O4` | **Met** | `O1`/`O4` are accepted as is under `P5`: neither diff contains a visual-correction path. `O2`/`O3` remain editorial notes; no accepted evidence is rewritten (the main candidate changes no `.docs` path). |
+| `C21` containment | **Met** | Neither candidate changes any workflow file, `package.json`, `pnpm-lock.yaml`, `.seaop` path, plan, project or architecture file relative to `main` (they carry `main`'s bytes, as `P1` directs). The remote has no tag, none of the eight prior heads is gone, and the only worktree registration is the pre-existing prunable one. The newest Actions run is still `51230836275` on `main` at `2843b41040d040178430241e054766ccd0bc05b3` (`push`, `completed`, `success`), so the two candidate pushes created no run and no hosted minute was spent. The EX publication changed exactly two governance paths. |
 
-### The 28-gate matrix — actual per-gate results
+### Gate matrix — this review's own execution of the 28 workflow run-steps
 
-Both hosts, both candidates, in declared order. Every gate `exit=0`; no gate skipped, weakened or bypassed. Cells are `exit / duration in seconds` measured on this machine.
+- **Objects:** each candidate's exact tree, materialised with `git archive` from the commit SHA into run scratch — no branch switch, no clone, no worktree. The Windows copies were proven against the commits by blob id (`git hash-object --no-filters` on every file): **604 of 604** and **431 of 431**, zero mismatches. The Linux copies were extracted from the same archives and proven by SHA-256 against the verified Windows copies: **604 of 604** and **431 of 431**, zero differences.
+- **Method:** the `run:` command of each of the 28 steps of `.github/workflows/verify-u01.yml` at the candidate, in declared order, under bash on both hosts, with `PLAYWRIGHT_BROWSERS_PATH=.temp/uno-u03-browsers` on the three steps that set it, as the workflow does. The runner stops at the first non-zero exit, as a hosted job would.
+- **Result: 112 of 112 gate executions exit 0**; none skipped, repeated, weakened or bypassed. No gate timed out.
+- **Cells are `exit / seconds`.** The Windows and Linux legs overlapped for part of the run, so durations are longer than a standalone run; only the exit codes and the counters carry evidentiary weight.
 
-| # | Gate | Win · neutral | Win · main | Linux · neutral | Linux · main |
+| # | Gate | Win neutral | Win main | Linux neutral | Linux main |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Assert Node 26 runtime | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 0 |
-| 2 | Report tool versions | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 1 |
-| 3 | Install (frozen lockfile) | 0 / 1 | 0 / 0 | 0 / 31 | 0 / 1 |
-| 4 | Install pinned headless Chromium | 0 / 1 | 0 / 1 | 0 / 23 | 0 / 24 |
-| 5 | Node 26 and dependency security floors | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
-| 6 | Installation eligibility and mutation authority | 0 / 10 | 0 / 14 | 0 / 2 | 0 / 2 |
-| 7 | Brand and copy contract | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
-| 8 | Dependency-advisory exception guard tests | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 0 |
-| 9 | Dependency-advisory exception guard (unfiltered and production) | 0 / 3 | 0 / 3 | 0 / 3 | 0 / 3 |
-| 10 | Dependency audit (production graph must be clean) | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 1 |
+| 1 | Assert Node 26 runtime | 0 / 2 | 0 / 0 | 0 / 0 | 0 / 0 |
+| 2 | Report tool versions | 0 / 2 | 0 / 1 | 0 / 1 | 0 / 0 |
+| 3 | Install (frozen lockfile) | 0 / 18 | 0 / 10 | 0 / 1 | 0 / 2 |
+| 4 | Install pinned headless Chromium | 0 / 28 | 0 / 23 | 0 / 23 | 0 / 24 |
+| 5 | Node 26 and dependency security floors | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 |
+| 6 | Installation eligibility and mutation authority | 0 / 7 | 0 / 5 | 0 / 1 | 0 / 1 |
+| 7 | Brand and copy contract | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 1 |
+| 8 | Dependency-advisory exception guard tests | 0 / 0 | 0 / 1 | 0 / 0 | 0 / 0 |
+| 9 | Dependency-advisory exception guard | 0 / 4 | 0 / 3 | 0 / 4 | 0 / 3 |
+| 10 | Dependency audit (production graph must be clean) | 0 / 2 | 0 / 1 | 0 / 0 | 0 / 1 |
 | 11 | Dependency audit (high and critical must be zero) | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
-| 12 | Bootstrap governance gate | 0 / 3 | 0 / 2 | 0 / 1 | 0 / 1 |
-| 13 | Architecture boundaries | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
-| 14 | Resolved dependency boundaries and module extensibility | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 0 |
-| 15 | Module extensibility | 0 / 51 | 0 / 57 | 0 / 55 | 0 / 66 |
-| 16 | Lint | 0 / 8 | 0 / 9 | 0 / 10 | 0 / 9 |
-| 17 | Typecheck | 0 / 2 | 0 / 3 | 0 / 8 | 0 / 6 |
-| 18 | Unit tests | 0 / 8 | 0 / 28 | 0 / 7 | 0 / 21 |
-| 19 | Production build | 0 / 6 | 0 / 6 | 0 / 5 | 0 / 4 |
-| 20 | Client-bundle privacy (committed build) | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 |
-| 21 | Function-input contract | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
-| 22 | Contact request integrity | 0 / 22 | 0 / 36 | 0 / 21 | 0 / 32 |
-| 23 | Contact lifecycle (real Chromium) | 0 / 28 | 0 / 112 | 0 / 27 | 0 / 99 |
-| 24 | Private delivery provider contracts | 0 / 25 | 0 / 26 | 0 / 25 | 0 / 25 |
-| 25 | Operator documentation and configuration example | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 0 |
+| 12 | Bootstrap governance gate | 0 / 6 | 0 / 3 | 0 / 1 | 0 / 1 |
+| 13 | Architecture boundaries | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 0 |
+| 14 | Resolved dependency boundaries and module extensibility | 0 / 2 | 0 / 2 | 0 / 0 | 0 / 1 |
+| 15 | Module extensibility | 0 / 63 | 0 / 72 | 0 / 61 | 0 / 61 |
+| 16 | Lint | 0 / 20 | 0 / 22 | 0 / 13 | 0 / 11 |
+| 17 | Typecheck | 0 / 7 | 0 / 7 | 0 / 8 | 0 / 7 |
+| 18 | Unit tests | 0 / 13 | 0 / 37 | 0 / 9 | 0 / 28 |
+| 19 | Production build | 0 / 6 | 0 / 6 | 0 / 4 | 0 / 4 |
+| 20 | Client-bundle privacy (committed build) | 0 / 1 | 0 / 1 | 0 / 2 | 0 / 1 |
+| 21 | Function-input contract | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 0 |
+| 22 | Contact request integrity | 0 / 23 | 0 / 35 | 0 / 23 | 0 / 34 |
+| 23 | Contact lifecycle (real Chromium) | 0 / 39 | 0 / 135 | 0 / 33 | 0 / 134 |
+| 24 | Private delivery provider contracts | 0 / 26 | 0 / 26 | 0 / 25 | 0 / 24 |
+| 25 | Operator documentation and configuration example | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
 | 26 | Contact wiring guard | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
-| 27 | Contact lifecycle contract | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
-| 28 | Run production HTTP (English demonstration) | 0 / 2 | 0 / 381 | 0 / 2 | 0 / 312 |
+| 27 | Contact lifecycle contract | 0 / 1 | 0 / 1 | 0 / 0 | 0 / 0 |
+| 28 | Run production HTTP (English demonstration) | 0 / 5 | 0 / 496 | 0 / 2 | 0 / 391 |
+| | **Total** | **28 / 281 s** | **28 / 891 s** | **28 / 214 s** | **28 / 731 s** |
 
-Aggregate readings from the gate logs — identical, or installation-scaled exactly as expected:
+**Counters read from the gate output.** Observed on all four cells:
 
-- **Unit tests** — `84 passed (84)` files, `2036 passed (2036)` tests, `0` failed, on **both** candidates and **both** hosts. The identical file and test counts are the point: one shared suite, no tree-specific exclusion, no skipped file.
-- **Bootstrap governance gate** — `verify-bootstrap: OK - 19 required files present, 8 governance directories verified, licence verified, scratch/worktree exclusions confirmed, no legacy .documents/ or Hub/Spoke data, no credential or private-path leaks.` on **both** trees. This is the behavioural proof that Form A `.docs` satisfies the unchanged gate.
-- **Architecture boundaries** — `pass 24`, `fail 0` on both.
-- **Contact lifecycle (real Chromium)** — `verify-u05-enabled-states: 97 passed, 0 failed` on both trees on both hosts.
-- **Contact request integrity** — `verify-u05-request-integrity: 40 passed, 0 failed`; **provider contracts** — `verify-r1-provider-contracts: 113 passed, 0 failed`.
-- **Run production HTTP** — `162 passed, 0 failed` on the one-Site neutral candidate; `764 passed, 0 failed` on the ten-Site main candidate. The difference is installation scale, not coverage: the same generator walks every declared Site, Page, locale and authored link, ending `OK - the English demonstration page served correctly over real HTTP.`
-- **Production build** — `Compiled successfully`, 3 static pages.
+- **Unit tests:** `Test Files  84 passed (84)` and `Tests  2036 passed (2036)` on both trees on both hosts — one shared suite, with no tree-specific exclusion.
+- **Bootstrap governance gate:** `verify-bootstrap: OK - 19 required files present, 8 governance directories verified, licence verified, scratch/worktree exclusions confirmed, no legacy .documents/ or Hub/Spoke data, no credential or private-path leaks`. On the neutral candidate this is the behavioural proof that the Form A `.docs` tree satisfies the unchanged gate.
+- **Architecture boundaries:** `pass 24`, `fail 0`.
+- **Contact lifecycle (real Chromium):** `97 passed, 0 failed`.
+- **Production HTTP:** `162 passed, 0 failed` on the one-Site neutral candidate and `764 passed, 0 failed` on the ten-Site main candidate, each ending `OK - the English demonstration page served correctly over real HTTP.` The difference is installation scale: one Site or ten, not coverage.
 
-## `A6` — per-assertion disposition of the coupling repair
+Read on the Windows neutral run, where the same scripts also exited 0 on the other three cells: the bootstrap test's `pass 23`, `fail 0`; contact request integrity `40 passed, 0 failed`; provider contracts `113 passed, 0 failed`; and the build's `Compiled successfully` with three static pages.
 
-The five static pre-flight candidates are accounted for individually. Two were already declaration-derived and are **unchanged**; three carried genuine inventory coupling and were repaired **identically on both trees**, so the same bytes express the platform rule on either installation.
+### Test-coupling repair (`C5`)
 
-**`tests/unit/uno-site-navigation.test.ts`** — the committed-content describe pinned demonstration data.
+- **Same bytes on both trees:** the `tests/**` paths are `P1` paths and are identical on both candidates (101 of 101).
+- **What had to be repaired — tested by this review.** The pre-repair versions of the three files (from `2843b41040d040178430241e054766ccd0bc05b3`) were run against the neutral tree as temporary scratch copies, then removed: **2 files failed, 1 passed**. `uno-context-choices.test.ts` throws `TypeError: Cannot read properties of undefined (reading 'facets')`. `uno-site-navigation.test.ts` fails in three tests: the artwork pin and the shorthand assertion expect `/brand/icon-home.svg?v=cb742a3b1aa0` but the starter resolves no such mark, and `landscapes/ww` is expected to be defined. `uno-rail-icons.test.tsx` **passes** on the starter.
+- **Equivalence of each repaired assertion.**
+  - *Artwork pin and demo-Site declaration* → every reference the committed declaration actually authors must resolve, through the one confined reader, to a real flat brand file that is inert SVG and whose version stamp is the digest of the bytes read; a placement is absent, `top` or `bottom`; artwork is authored on every destination of a Site or none; a toggle pair is complete or absent.
+  - *Shorthand-versus-explicit resolution* → the same property, now proved on `uno-logo.svg`, the one mark every installation ships.
+  - *Facet order and labels* → the authored order where `context.facets` exists, otherwise the manifest's own Facet order.
+  - *Icon declaration* → every destination of the entry Site named by the address declaration carries a recognised, unique icon, and the navigation names exactly that Site's published Pages.
+- **The `uno-rail-icons` repair is pre-emptive, not required for parity.** Its old assertion read `sites[0]` and pinned a three-Page list, so it is inventory-pinned; it is repaired because the order names the file as a static pre-flight candidate and the `A6` trigger is that static property, not a failing run. This review judges it within the `A6` authority and `P6`.
+- **No bypass and no lost test case.** No skip, only or todo marker occurs in the 156 added or 95 removed test lines. `it` counts: `uno-site-navigation` 31 → 32, `uno-context-choices` 12 → 12, `uno-rail-icons` 11 → 11; `uno-serving-qualified-authority.test.ts` is byte-unchanged. The one conditional, `if (first === undefined) return`, runs the demonstration's own inventory assertions only on a tree that carries the demonstration; it is disclosed in the EX report and bypasses no platform assertion.
 
-| Previous assertion | Replacement | Why coverage is not lost |
-| --- | --- | --- |
-| “ships the nine approved artwork files…” — a hardcoded nine-file name→SHA-256 map resolved from `public/brand` | “resolves every authored reference to a real flat brand file whose version stamp is its own content digest”: the reference set is **derived from the committed declaration**, and for each reference the test proves the file exists inside the brand zone, passes `isUnoBrandFileName`, is inert SVG by `validateUnoSvgArtwork`, and that `resolveUnoBrandAsset` returns `/brand/<file>?v=<sha256(file)[0..12]>` | **Stronger.** It no longer restates a stored digest; it proves the resolver's cache-busting stamp *equals the bytes actually read*, for whatever the installation declares — and it holds on a starter that ships none of the demo marks. |
-| “declares the artwork only on demo Sites…” — demo Site names, a per-Page artwork map, placement per business | Split. **Platform half** → “states a placement only as a closed value, and artwork only where a Site authors it in full”: placement ∈ {absent, `top`, `bottom`}; artwork authored all-or-none per Site; a toggle pair complete or absent. **Owner-content half** → “keeps the demonstration's own authored inventory exactly as the Owner declared it, where it ships”, guarded by the demonstration's presence, retaining the exact `landscapes/ww` and `cleaning/ww` navigation lists and placements. | The platform rule is asserted over **every** committed Site on any installation; the Owner's demonstration is still asserted exactly on the tree that carries it. |
-| Self-contained confinement describe: one assertion that `icon-home.svg` resolves to `/brand/icon-home.svg?v=cb742a3b1aa0` | The shorthand-vs-explicit equivalence proved on `uno-logo.svg` — the one brand mark every installation ships: `resolveUnoBrandAsset` of the flattened reference equals that of the explicit `{zone:"brand",path}` reference, and equals `/brand/uno-logo.svg?v=<sha256(file)[0..12]>` | Same property — the shorthand is the same confined declaration, not a second kind of asset — proved without depending on artwork a starter must not carry. This was the **only** assertion that failed when the neutral tree was first gated; it is recorded here rather than quietly removed. |
+### Decision register `P1`–`P6`
 
-**`tests/unit/uno-context-choices.test.ts`** — the authored Facet order was read as `config.context.facets`, which an installation is entitled not to author (the neutral starter does not). Replacement: the authored order and labels where `context.facets` exists, otherwise the manifest's own Facet order and ids. No assertion was removed; the derived expectations (selector order, Facet order, eligible sets, single-choice-vs-dropdown, current marking, per-Page visibility, counterpart Pages, destination rejection) are unchanged and pass on both trees.
+| Item | Checked by this review |
+| --- | --- |
+| `P1` parity pathspec | As confirmed at `bf0d459a5980ab79f9449afe7c2d2fc02f98d299`: 359 paths, byte-identical on both candidates (`C4`). The workflow files, `package.json` and `pnpm-lock.yaml` are carried as `main`'s own bytes and are not edited. |
+| `P2` Form A | Only the duplicate active `WO-STD-005` is removed; the archive blob `fb7924fc…` and the other 60 `.docs` paths are unchanged; `.documents` stays absent (`C3`). |
+| `P3` neutral `public/` | Exactly the two neutral marks; all eleven demo marks absent (`C3`). |
+| `P4` demo SVGs | Both `ashcombe-*.svg` files are on `main`'s candidate with their base blobs (`310bea68…`, `64dc019d…`) and are absent from the neutral candidate. |
+| `P5` visual judgment | No correction path in either diff. |
+| `P6` repair rule and `O5` | Equivalent coverage as set out under `C5`; `O5` re-run, disclosed and unwaived (`C15`); `O6` identical on both (`C16`). |
 
-**`tests/unit/uno-rail-icons.test.tsx`** — “declares an explicit icon for every starter destination” read `sites[0]` and pinned a three-page list. Replacement: “declares an explicit, recognised icon for every destination the entry Site publishes” — the subject is the entry Site the **address declaration** names (`uno.config.json` `default`), and the expectation is that Site's `published` Pages read from the manifest; each destination must name a recognised token and no two may share one.
+### Non-blocking observations
 
-**`tests/unit/uno-serving-qualified-authority.test.ts`** — inspected: the entry binding is read from the committed selection, the address declaration from the file, and the two-Site fixture cloned from the entry Site. Already declaration-derived. **Unchanged.**
+None affects a criterion, and none needs a new step. They are carried to the actor who next owns the affected item.
 
-**`scripts/verify-u05-enabled-states.mjs`** — inspected: the authority comes from the committed selection, Site and Page from operator environment, the analytics opt-in from `sites[0]`, and the neutral home Page declares `interaction.contact`. Already declaration-derived. **Unchanged** — and gate 23 passed on the neutral candidate on both hosts, the behavioural proof that it needed no repair.
-
-## `O5` and `O6`
-
-- **`O6` — fixed on both candidates (`C16`).** `docs/provenance/source-inventory.md` line 97 now records Vite `8.2.6`, matching the `package.json` `devDependencies` pin. One line; nothing else on the path changed; byte-identical on both candidates.
-- **`O5` — re-checked fresh, disclosed, never waived (`C15`).** The feed is external and time-varying, so it was re-run at execution rather than reused. On the candidate trees, both hosts: `pnpm audit --audit-level high` → **1 vulnerability, severity: low**; `pnpm audit --prod --audit-level high` → clean. The single residual is **`GHSA-3924-r96c-gp9w` — `minimatch` 11.0.9 — severity `low`**, development-only. The exception guard independently reports `waiver: none`, `workspace waivers: []`, unfiltered full-graph `{"info":0,"low":1,"moderate":0,"high":0,"critical":0}`, strict production audit all-zero, `registry repair available: false`, verdict `ACCEPTED (unwaived posture: no waiver, zero HIGH/critical, clean strict production audit)`. Both blocking audit gates exit 0 on both hosts and both candidates. **No fix was applied**: a remedy would touch dependency paths, which needs an authority that names them, and none was issued.
+- **OBS-1 — a wording in the EX report.** The EX report calls the `icon-home.svg` shorthand assertion "the only assertion that failed when the neutral tree was first gated". Read as a statement about the whole suite it does not hold: the pre-repair suite fails on the neutral tree in the three tests listed under `C5`. Read as a statement about the otherwise self-contained block it sits in, it fits the evidence. The acceptance does not depend on that wording, and the published EX report is not edited.
+- **OBS-2 — demonstration-content pins no longer asserted.** The repair no longer pins the exact SHA-256 of the nine demonstration artwork files, the per-Page artwork file names, or "no per-item artwork" on the three non-demonstration Sites. Those guarded the demonstration's content rather than platform behaviour, and their removal follows the Owner's direction of 11 December 2026 against demo-content acceptance restrictions. Platform coverage is preserved or stronger. An accidental change to a demonstration artwork file is now detected only if it breaks SVG validity, naming or resolution; the Owner should know that.
+- **OBS-3 — unreported build residue in the persistent checkout.** `.next/` (created 13:25:05 +08:00) and a refreshed `tsconfig.tsbuildinfo` (13:18:53 +08:00) are in the persistent checkout root, left by the EX's Windows leg, which ran in the checkout itself. The EX report does not list them. Both are ignored and regenerable. They were left in place because they are not this run's to remove; `node_modules/` and `next-env.d.ts` there predate the stream (both created 15 November 2026). Disposition belongs to the next authorised EX action or the Owner.
+- **OBS-4 — execution-plan status wording.** The `UNO-M05-04` row and section 8 of `.docs/execution-plan.md` still describe the step as resubmitted for readiness with EX authority withheld; the MCA decision left the EP plan unchanged. The stream record is the current authority. The wording is to be reconciled by EP or MCA at the next authorised edit of that document or when the step is retired under G11.
+- **OBS-5 — form of the recorded gate output.** The EX report records each gate as exit code, duration and the gate's own summary counters; the raw logs were run scratch and are not retained. This review re-executed all 112 gate executions and reproduced every recorded counter, so `C6`, `C8` and `C9` are met in substance.
 
 ## Deviations, blockers and not-run checks
 
-**Observed / supplied / pending / not run, kept separate.**
+**Observed, supplied and reused are kept separate.**
 
-- **Observed.** Every structural claim above (refs, SHAs, trees, path counts, blob equality, `.docs`/`deployment`/`public` inventories, per-gate exit codes and durations, aggregate gate readings, the advisory identity and severity).
-- **Supplied.** The assignment, the model route and the authority decision. The exact model serving tag is supplied, not measured.
-- **Not run, and why.**
-  - `C10`–`C14` and `C18`–`C20`: integration authority, integration, the **hosted** two-host green, the reproducible package digest, REV confirmation and the AUD/Join 1 gates. All are withheld by the authority. In particular the digest (`D`/`C14`) is defined on the **integrated `main`** SHA and was therefore not produced — no historical digest was relabelled, and none was invented for a candidate.
-  - `F` (the independent M-05 corrective audit) belongs to a separate AUD assignment; no audit outcome is claimed.
-- **One deviation, disclosed.** The Linux half of the matrix ran against a **materialisation of the exact candidate tree** rather than the persistent checkout: `git archive <candidate SHA> | tar -x` into a run-owned Linux-native directory under the home filesystem. Reason: a Linux `node_modules` (platform-specific optional binaries, pnpm symlink layout) cannot share the persistent checkout's Windows `node_modules`, and installing it across the WSL/NTFS mount would corrupt both toolchains. The trees were extracted **from the local object database by the exact candidate SHA**, so the materialised bytes are the candidate's own tree; `84` files / `2036` tests passing identically on both trees is the check that the materialisation is faithful. No sibling Git clone and no worktree was created.
-- **Environment difference, disclosed.** CI's Ubuntu runner is `ubuntu-24.04`; this run used WSL `Ubuntu 26.04.1 LTS` as the order directs. Node is `26.13.1` on Windows and `26.13.0` on Linux — both satisfy the `26.x` floor, which gate 1 asserts explicitly on each host. The local matrix is **not** the hosted `C13` proof.
-- **No blocker.** No stop condition was triggered: no ref drift, no path outside the permitted inventories, no demo content on neutral, no `.docs` deviation from Form A, no archive-blob change, no gate that could only pass by weakening, no workflow/dependency/contract/architecture change, no unresolved `P4`/`P5`.
-- **Attempt accounting.** Still **attempt 1**. One assertion failed on the first neutral run of gate 18 (the demo-mark resolution recorded in `A6`); it was repaired inside the authorised `A6` rule and both candidates were rebuilt before publication, so no corrective *submission* occurred and no attempt was consumed.
+- **Observed.** Every structural fact in the criteria table, the decision register and the gate matrix, the advisory identity and severity, and the Actions run list.
+- **Supplied, not observed.** The Owner dispatch and its model route, and the MCA/Owner decision.
+- **Reused (pin → check), with every check not re-run named.**
+  - Readiness decision `e4d13514c9dfddc53b612c77beac1f50049714ba` → order r2 and execution-plan revision 22. Both are byte-unchanged since (blobs `3549f2ab…` and `e8693294…`). Not re-run: the readiness review itself.
+  - Hosted run `51230836275` → the `main` baseline. Its `completed`/`success` state on `2843b41040d040178430241e054766ccd0bc05b3` was read again from the Actions API. Not re-run: any hosted run.
+  - MCA/Owner decision `bf0d459a5980ab79f9449afe7c2d2fc02f98d299` → `P1`–`P6`, read and applied.
+  - **Not reused:** no gate result reported by the EX was relied on; the whole matrix was re-executed by this run.
+- **Not run, and why.** `C10`–`C14` and `C18`–`C20` are withheld by the route or lie after it. That includes the digest (`C14`), which is defined on the integrated `main` and was therefore neither produced nor relabelled. No hosted CI ran on any ref. Linux was exercised on WSL Ubuntu 26.04.1, not on the hosted `ubuntu-24.04` runner; `C13` supplies the hosted proof after integration. The distribution packager was not run; it is not one of the 28 gates.
+- **Deviations of this run, disclosed.**
+  1. The Linux trees lived in the WSL home filesystem (`/home/sean/uno-m05-04-rev-acceptance-run`), outside the project, because a Linux install cannot live in the Windows tree. The path is recorded here and was removed at exit.
+  2. `NEXT_TELEMETRY_DISABLED=1` was set for the gate processes, as it is on hosted runners. `TEMP` and `TMP` were redirected into run scratch.
+  3. Inside the materialised Windows trees, the `git status` residue check of the module-extensibility gate sees the enclosing repository instead of none; the output is the same empty result as on Linux.
+  4. The Windows and Linux legs ran at the same time for part of the run.
+- **Blockers.** None. No stop condition of the order was reached.
 
 ## Workspace, documentation parity and hygiene
 
-- **Workspace:** the single persistent checkout, used on `main`-candidate → `neutral`-candidate → `seaop/communication`; no second EX, no worktree, no sibling clone of the project.
-- **Scratch (entry):** `.temp/` was **empty** at entry; no stale working directories or build outputs were present to promote or retire.
-- **Scratch (this run, under `.temp/` unless stated):** the gate log corpora (`.temp/g-n-win`, `.temp/g-m-win`), the two `git archive` tarballs, the gate runners, the candidate-verification output, the audit capture, scratch `TEMP`/`TMP` redirected to `.temp/run-tmp`, and the Playwright browser cache at `.temp/uno-u03-browsers` (regenerable).
-- **Run-owned external scratch (exceptional, recorded):** `/home/sean/.uno-m05-04-run` in the WSL Linux filesystem — the two materialised candidate trees, their `node_modules`, the locally installed pnpm 11.6.0 CLI and the per-host gate logs. It exists outside the project because a Linux install cannot live on the Windows tree. **Removed at exit**, together with `node_modules`, the tarballs and the logs; zero run-owned residue retained.
-- **Git operations:** normal fast-forward only; both candidates sit one commit above their bases; no force, no merge commit, no tag, no branch deletion, no rebase, no destructive operation. Two local `--amend`s occurred **before** publication, on unpublished candidate commits only, to keep each candidate a single commit; nothing published was rewritten.
-- **Communication publication stays separate:** this report and the stream record publish on `seaop/communication`; candidate trees are never mixed into it. The MCA decision that authorised this run stays reachable at `bf0d459a5980ab79f9449afe7c2d2fc02f98d299:.docs/execution-report.md` and is pinned above.
+- **Workspace:** the single persistent checkout, on `seaop/communication` for the whole run and never switched; no clone and no worktree (G06). The inherited local `template/neutral` lag and its prunable worktree registration are left as found.
+- **Scratch at entry:** `.temp/` was empty, with no stale working directory or build output from an earlier run.
+- **Scratch at exit:** run scratch was `.temp/rev-run/` (the two materialised trees, gate logs, tool scripts and redirected temp); it is removed and `.temp/` is empty again.
+- **Run-owned scratch outside the project (exceptional, recorded):** `/home/sean/uno-m05-04-rev-acceptance-run` in the WSL filesystem — the two Linux trees, their installs, a pnpm 11.6.0 install and its npm cache, and Linux temp. It is removed and verified absent, and no run-owned process is left. The EX's `/home/sean/.uno-m05-04-run` is also absent.
+- **System temp:** the gate processes had `TEMP`/`TMP` redirected into run scratch. Two GUID-named `.tmp` files modified in the same window are not attributable to this run's processes and were left untouched. Nothing was swept, and no run-owned residue is identified.
+- **Caches used, which are not residue:** the existing Windows and WSL pnpm stores and the nvm Node 26 install.
+- **Git:** one commit and a normal fast-forward push to `seaop/communication` only; no other ref is touched, and no history is rewritten.
+- **Documentation parity:** the subject order and the execution plan are byte-unchanged since the accepted readiness revision; the master plan and project definition carry the MCA decision's reconciliation; the SEAOP pack verifies. Local and remote `seaop/communication` were identical at entry, at `c16d364a9d0f3c4f500e8893db7169a1b232d535`. This publication makes them identical again; the post-push readback is stated in the Owner return, because a commit cannot attest its own publication.
 
 ## Remaining work and next handoff
 
-Successor: **independent REV acceptance** of both candidates (attempt 1). Nothing is integrated; acceptance must be independent of this implementation. On acceptance, the separate MCA/Owner integration authority per target, the serialised integration, the hosted green, the digest, REV confirmation and the AUD/Join 1 gates remain outstanding.
+Nothing is integrated. The next gate is the **separate MCA/Owner integration authority per target** (`C10`). For each target it must name:
+
+- the exact candidate SHA — `main`: `47f0734fde6b20dd60b99c95374b86c991859160`; `template/neutral`: `143551f1a0811a1d14f5415090281658a61281aa`;
+- the expected target tip — the same SHA as the candidate in each case, since each candidate is one commit above its target's current tip;
+- the path inventory — `main`: the four paths under `C7`; `template/neutral`: the 31 paths from the pin (27 modified, 3 added, 1 deleted);
+- the checks, and the serial order of the two targets.
+
+After that come EX integration (`C11`, `C12`), the hosted two-host green (`C13`), the digest (`C14`), REV confirmation (`C18`), the independent AUD report (`C19`), and Join 1 with closure (`C20`). The five observations above are carried with this handoff; none blocks.
 
 ```text
-ROLE: REV
-ACTION: Independent acceptance review of UNO-M05-04 r2 attempt 1 — both candidates
-STREAM: S17 (record_revision 6, submitted-for-review)
+ROLE: MCA
+ACTION: Issue the separate integration authority per target for UNO-M05-04 r2 (both candidates accepted at attempt 1)
+STREAM: S17 — record_revision 7
 REPO: https://github.com/provelopment/provelopment-foundation-uno
-MODE: local-execution (an authorised local reporting workspace is required)
-LOCAL: UNO-PERSISTENT (exact root in the private Owner dispatch)
-COMM: this publication (exact SHA in the Owner return) | BASE: main@2843b41040d040178430241e054766ccd0bc05b3
-NEUTRAL PIN: origin/template/neutral@bc09fd0869183fcda4ec772ef019eeda1490f061
-CANDIDATES: wo/main-next@47f0734fde6b20dd60b99c95374b86c991859160 (parent 2843b41)
-            wo/009-neutral-reconciliation@143551f1a0811a1d14f5415090281658a61281aa (parent bc09fd08)
-MODEL RECOMMENDATION: glm-5.4:cloud (a different qualified family from the EX route)
-ASSIGNMENT: .docs/assignments/UNO-M05-04.md | REPORT/HANDOFF: .docs/execution-report.md
-Follow AGENTS.md, the REV role/procedure and the review-assurance skill. Check C1–C9, C15–C17 and C21
-independently on the exact candidate objects; decide acceptance or bounded rework. Withhold integration
-authority, audit and release.
+MODE: direct-docs, or local-execution with the authorised local reporting workspace (Owner choice)
+LOCAL: UNO-PERSISTENT (exact root in the private Owner dispatch; required for any local Actor)
+COMM: seaop/communication at this acceptance publication (exact SHA in the Owner return)
+BASE: main@2843b41040d040178430241e054766ccd0bc05b3
+NEUTRAL: origin/template/neutral@bc09fd0869183fcda4ec772ef019eeda1490f061
+CANDIDATES (accepted): wo/main-next@47f0734fde6b20dd60b99c95374b86c991859160 ; wo/009-neutral-reconciliation@143551f1a0811a1d14f5415090281658a61281aa
+MODEL RECOMMENDATION: deepseek-v4.1-flash
+ASSIGNMENT: .docs/assignments/UNO-M05-04.md | HANDOFF/REPORT: .docs/execution-report.md
+Follow AGENTS.md, the MCA role/procedure and applicable skills. Per C10 name both exact candidate SHAs, both expected target tips, both path inventories and the checks, and issue the authority per target, serialised, in the order it states. High-impact: no delegation. Integration authority only; confirmation, audit, closure and release stay withheld. Stop on drift of main or origin/template/neutral.
 ```
 
 ## Owner progress report
 
-**What I did.** I read the authority at the dispatch pin, confirmed that `main` and `template/neutral` had not moved, and built both candidates from their authorised bases. The **main candidate** `47f0734` changes exactly four paths: the `O6` one-line Vite provenance correction (`8.2.4` → `8.2.6`), and the three tests that were coupled to the demonstration's inventory, rewritten so the same bytes express the platform rule on any installation. The **neutral candidate** `143551f` carries the completed platform onto the starter at parity: 359 P1 paths with **359/359 blobs identical** to the main candidate, its own 12 `deployment/**` paths untouched, exactly the two neutral marks in `public/`, `.documents`/`.seaop` untouched and absent, and the single duplicate active `WO-STD-005` retired under Form A with the archived record proven unchanged at `fb7924fc…`. The demonstration's two SVG marks were retained and `O1`/`O4` were left as accepted, per your dispositions. Both candidates are published.
+**What I did.** I independently reviewed both candidates for `UNO-M05-04` and **accepted both at the first attempt**. I did not take the executor's report on trust. I re-derived every structural fact on the exact commits, and I re-ran the complete 28-gate set myself on both candidates on both Windows and Linux.
 
-**Evidence.** The full 28-gate matrix ran green on both candidates on both hosts — **112 of 112 gate executions exit 0**, none skipped or weakened. The shared suite reports the identical `84` files and `2036` tests on both trees, so the starter genuinely runs the platform's own tests rather than a reduced set; the bootstrap governance gate, the architecture boundaries and the real-Chromium contact lifecycle all pass on both. The advisory feed was re-checked fresh: the only residual is the known development-only `minimatch` low advisory, unwaived, with zero high/critical and a clean production audit.
+**Evidence.**
+- **Parity:** the neutral starter now carries the platform byte for byte. All 359 platform paths are identical on both candidates, the starter's own 12 configuration files are untouched, and none of the eleven demonstration marks is on the starter.
+- **Governance surface:** the starter's governance tree is `main`'s exactly, with the one duplicate record removed and the archived record unchanged.
+- **Main candidate:** it changes four files and nothing else: the one-line Vite version correction and three test files.
+- **Gates:** 112 of 112 gate executions passed.
+- **Tests:** the shared suite passes with the same 84 files and 2,036 tests on both candidates on both hosts.
+- **Security:** the dependency audit is clean for production and shows one low, development-only advisory (`minimatch`), which is disclosed and not waived.
+- **Your dispositions:** both demonstration SVGs are kept, and the two visual observations are left as accepted.
 
-**What remains.** Independent REV acceptance of both candidates; then the separate integration authority per target, the serialised integration, the hosted two-host green on the integrated `main`, the reproducible digest, REV confirmation, and the independent M-05 corrective audit that together form Join 1.
+**One judgement call.** The executor also repaired a third test (`uno-rail-icons`) that the starter did not need in order to pass. I accepted that repair: the order names the file as a candidate, and the old assertion pinned a fixed list of Pages.
 
-**Spend, CI and authority effect.** No CI run was created: both pushed refs are outside the workflow's `[main, work/uno-assurance]` push trigger, so nothing was dispatched, re-run or cancelled and no hosted minute was spent. No deployment, hosting call, credential, dependency change, tag or branch deletion occurred, and no paid service was used. Nothing was integrated, accepted, closed, audited or released.
+**What remains.** The next step is the separate written authority from you or the MCA to integrate each candidate, onto `main` and onto the neutral template, in the order that authority sets. After integration come the hosted two-host run on `main`, the package digest, my confirmation, and the independent corrective audit that together close milestone M-05.
+
+**Things you should know.**
+- The repaired test no longer pins the exact bytes or file names of the demonstration's artwork. An accidental change to one of those files is now caught only if it breaks the file's validity, name or resolution.
+- Two build artefacts, `.next/` and `tsconfig.tsbuildinfo`, were left in the working folder by the executor's Windows run and not reported. They are harmless and ignored by Git, and I left them in place.
+
+**Spend, CI and authority effect.** No CI run was created and no hosted minute was spent; the candidate pushes and this report's publication are outside the workflow's trigger. No deployment, hosting call, credential, dependency change, tag or branch deletion occurred, and no paid service was used. This decision grants acceptance only. Nothing is integrated, closed, audited or released, and integration authority is withheld pending the separate decision.
+
+
+
+
 
 
 
