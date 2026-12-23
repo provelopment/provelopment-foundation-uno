@@ -26,7 +26,7 @@
     "test:providers": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/verify-r1-provider-contracts.mjs",
     "test:docs": "node --test tests/deployment/r2-operator-docs.test.mjs",
     "report:contact": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/report-u05-contact-diagnostics.mjs",
-    "test:distribution": "node scripts/verify-u06-distribution.mjs"
+    "test:distribution": "node --test tests/deployment/u06-deterministic-archive.test.mjs && node scripts/verify-u06-distribution.mjs"
   },
   "dependencies": {
     "@vercel/analytics": "2.0.1",
