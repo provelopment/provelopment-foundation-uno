@@ -11,16 +11,23 @@
  * direct this project; they are not the product). An installation therefore cannot borrow anything from the environment
  * the release was built in, and an adopter receives a product rather than a checkout.
  *
- * DETERMINISM. File order is sorted, the archive is written with the timestamp and ownership pinned, and — `IC6.4` — the payload bytes
- * are the **committed blobs**, not whatever the checkout has on disk. A working tree's line endings are a property of the machine
- * (`core.autocrlf`, a stale file that git considers clean because it normalises), so hashing the checkout made the "candidate" a function
- * of the host: three hosts packaged the same commit as three different digests. The commit is the candidate, so the commit's bytes are
- * what ship, and the same source now has one identity everywhere.
+ * DETERMINISM. File order is sorted, every archive header field is pinned, and — `IC6.4` — the payload bytes are the **committed blobs**,
+ * not whatever the checkout has on disk. A working tree's line endings are a property of the machine (`core.autocrlf`, a stale file that git
+ * considers clean because it normalises), so hashing the checkout made the "candidate" a function of the host: three hosts packaged the same
+ * commit as three different digests. The commit is the candidate, so the commit's bytes are what ship, and the same source has one identity
+ * everywhere.
+ *
+ * THE ARCHIVE IS BUILT HERE, IN PROCESS (`D1`). It used to be delegated to whichever `tar` the host resolved, with the failure discarded:
+ * Windows `tar` refused the GNU flags, the archive vanished and `SHA256SUMS` silently lost its archive line, and even a successful host `tar`
+ * embedded the gzip OS byte and its own zlib build — so the two hosts could never produce the same bytes. The writer below emits a POSIX
+ * `ustar` with every metadata field pinned and a `gzip` container whose body is **stored** DEFLATE blocks, which is the only encoding whose
+ * bytes cannot vary with a host's zlib build. Nothing outside this file contributes a byte to the archive, and a failure to build it throws
+ * instead of quietly shipping a digest list that does not cover the archive.
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 
 import { REVIEWED_RUNTIME_ATTRIBUTION } from "./uno-runtime-attribution.mjs";
 
@@ -579,6 +586,204 @@ export function writeExpectedIdentity(target, facts, metadataDigest) {
   writeFileSync(target, `${lines.join("\n")}\n`, "utf8");
 }
 
+/**
+ * POSIX `ustar` + `gzip` written from bytes alone (`D1`).
+ *
+ * WHY EVERY FIELD IS SPELLED OUT. The archive is a *shipped artefact*, so its identity must be a function of the payload and nothing else. A
+ * host `tar` writes the account it ran as, the clock it ran at and the mode the filesystem happens to carry, and a host zlib build writes its
+ * own compressed stream; two hosts therefore disagreed even when they packaged the same commit. Every field below is either a constant or a
+ * length of the file itself, so the same directory always produces the same bytes on Windows, on Linux and on any other host.
+ *
+ * The members are named `<release directory>/<release-relative path>` from the directory that is actually packaged, so the archive cannot
+ * describe a tree other than the one beside it.
+ */
+const TAR_BLOCK = 512;
+const TAR_MEMBER_NAME_MAX = 100;
+const TAR_PREFIX_MAX = 155;
+const GZIP_HEADER = Buffer.from([0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff]);
+const STORED_BLOCK_MAX = 0xffff;
+
+/** One fixed-width octal field: `digits` octal characters, zero-padded. A value that does not fit is refused, never truncated. */
+function octalField(value, digits, description) {
+  const text = value.toString(8);
+  if (text.length > digits) {
+    throw new Error(`package-release: ${description} ${value} does not fit in ${digits} octal digits`);
+  }
+  return text.padStart(digits, "0");
+}
+
+/** A string's length in bytes: ustar limits are byte limits, not character limits. */
+function byteLength(value) {
+  return Buffer.byteLength(value, "utf8");
+}
+
+/**
+ * `name` for a member that fits, otherwise the `prefix`/`name` split — or a refusal.
+ *
+ * The split is taken at the **last** `/` for which the prefix is at most 155 bytes and the remainder at most 100 bytes, which is what
+ * `ustar` defines. `C22`: when no such split exists the member is refused. Truncating either half would write a header that names a
+ * different file than the directory holds, and that corruption is invisible to a reader that trusts the header.
+ */
+function splitMemberName(member) {
+  if (byteLength(member) <= TAR_MEMBER_NAME_MAX) return { name: member, prefix: "" };
+  for (let index = member.lastIndexOf("/"); index !== -1; index = member.lastIndexOf("/", index - 1)) {
+    const prefix = member.slice(0, index);
+    const name = member.slice(index + 1);
+    if (prefix === "" || name === "") continue;
+    if (byteLength(prefix) <= TAR_PREFIX_MAX && byteLength(name) <= TAR_MEMBER_NAME_MAX) {
+      return { name, prefix };
+    }
+  }
+  throw new Error(`package-release: the archive member name cannot be represented in ustar: ${member}`);
+}
+
+/** One 512-byte `ustar` header with every metadata field pinned. */
+function ustarHeader({ name, prefix, size }) {
+  if (byteLength(name) > TAR_MEMBER_NAME_MAX) throw new Error(`package-release: archive member name too long: ${name}`);
+  if (byteLength(prefix) > TAR_PREFIX_MAX) throw new Error(`package-release: archive member prefix too long: ${prefix}`);
+  const header = Buffer.alloc(TAR_BLOCK, 0);
+  header.write(name, 0, TAR_MEMBER_NAME_MAX, "utf8");
+  // Mode: one ordinary file, no executable bit — the payload carries no `100755` path.
+  header.write("0000644\0", 100, 8, "ascii");
+  header.write("0000000\0", 108, 8, "ascii");
+  header.write("0000000\0", 116, 8, "ascii");
+  header.write(`${octalField(size, 11, "file size")}\0`, 124, 12, "ascii");
+  // Epoch 0, stated in bytes rather than delegated to a flag a host `tar` may not support.
+  header.write("00000000000\0", 136, 12, "ascii");
+  // The checksum is computed with its own field read as eight spaces.
+  header.write("        ", 148, 8, "ascii");
+  header.write("0", 156, 1, "ascii");
+  header.write("ustar\0", 257, 6, "ascii");
+  header.write("00", 263, 2, "ascii");
+  // `uname`/`gname`/`linkname` stay empty: an archive must never name the account that happened to build it.
+  header.write("0000000\0", 329, 8, "ascii");
+  header.write("0000000\0", 337, 8, "ascii");
+  if (prefix !== "") header.write(prefix, 345, TAR_PREFIX_MAX, "utf8");
+  let checksum = 0;
+  for (const byte of header) checksum += byte;
+  header.write(`${octalField(checksum, 6, "header checksum")}\0 `, 148, 8, "ascii");
+  return header;
+}
+
+/** CRC-32 (IEEE 802.3, polynomial `0xEDB88320`), the value a gzip trailer carries. */
+const CRC32_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let index = 0; index < 256; index += 1) {
+    let value = index;
+    for (let bit = 0; bit < 8; bit += 1) value = (value & 1) === 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
+    table[index] = value >>> 0;
+  }
+  return table;
+})();
+
+function crc32(bytes) {
+  let crc = 0xffffffff;
+  for (const byte of bytes) crc = CRC32_TABLE[(crc ^ byte) & 0xff] ^ (crc >>> 8);
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+/**
+ * A DEFLATE stream made of **stored** blocks: a header byte, the block's length and its one's complement, then the bytes.
+ *
+ * This is the only gzip body a host cannot influence. A compressed body's bytes are a property of the zlib build and its strategy, which is
+ * why two hosts disagreed on the same payload; a stored body is a function of the input alone. The payload is dominated by PNGs that are
+ * already compressed, so the size cost is marginal against the byte identity the distribution contract requires.
+ */
+function storedDeflate(bytes) {
+  const blocks = [];
+  let offset = 0;
+  let final = false;
+  while (!final) {
+    const length = Math.min(STORED_BLOCK_MAX, bytes.length - offset);
+    final = offset + length >= bytes.length;
+    const block = Buffer.alloc(5 + length, 0);
+    block[0] = final ? 0x01 : 0x00;
+    block.writeUInt16LE(length, 1);
+    block.writeUInt16LE(length ^ 0xffff, 3);
+    bytes.copy(block, 5, offset, offset + length);
+    blocks.push(block);
+    offset += length;
+  }
+  return Buffer.concat(blocks);
+}
+
+/** The complete `.tar.gz` byte stream: pinned ten-byte header, stored blocks, CRC-32 and length trailer. */
+function gzipEnvelope(tarBytes) {
+  const trailer = Buffer.alloc(8, 0);
+  trailer.writeUInt32LE(crc32(tarBytes), 0);
+  trailer.writeUInt32LE(tarBytes.length % 2 ** 32, 4);
+  return Buffer.concat([GZIP_HEADER, storedDeflate(tarBytes), trailer]);
+}
+
+/** Every file under one archive root, as `/`-separated relative paths sorted by the UTF-8 bytes of the path. */
+function archiveMembers(root) {
+  const found = [];
+  const walk = (relativePath) => {
+    const absolute = relativePath === "" ? root : join(root, ...relativePath.split("/"));
+    let stats;
+    try {
+      stats = lstatSync(absolute);
+    } catch (error) {
+      throw new Error(`package-release: the archive root is unreadable: ${relativePath === "" ? root : relativePath} (${String(error.code)})`);
+    }
+    if (stats.isSymbolicLink()) throw new Error(`package-release: the archive may not contain a link: ${relativePath}`);
+    if (stats.isFile()) {
+      if (relativePath !== "") found.push(relativePath);
+      return;
+    }
+    if (!stats.isDirectory()) throw new Error(`package-release: the archive may not contain a special file: ${relativePath}`);
+    for (const entry of readdirSync(absolute, { withFileTypes: true })) {
+      walk(relativePath === "" ? entry.name : `${relativePath}/${entry.name}`);
+    }
+  };
+  walk("");
+  return found.sort((left, right) => Buffer.compare(Buffer.from(left, "utf8"), Buffer.from(right, "utf8")));
+}
+
+/**
+ * The `.tar.gz` bytes for one directory, under one member prefix.
+ *
+ * Exported so the focused regression can exercise the writer on fixtures with no git repository: it reads only the directory it is given and
+ * never `process.cwd()`.
+ */
+export function archiveBytes({ directory, prefix }) {
+  const root = String(directory);
+  const memberPrefix = String(prefix);
+  if (memberPrefix === "" || memberPrefix.startsWith("/") || memberPrefix.endsWith("/") || memberPrefix.includes("\\")) {
+    throw new Error(`package-release: the archive member prefix is not a relative directory name: ${memberPrefix}`);
+  }
+  if (memberPrefix.split("/").includes("..")) {
+    throw new Error(`package-release: the archive member prefix may not contain "..": ${memberPrefix}`);
+  }
+  const parts = [];
+  let total = 0;
+  for (const path of archiveMembers(root)) {
+    const bytes = readFileSync(join(root, ...path.split("/")));
+    const { name, prefix: headerPrefix } = splitMemberName(`${memberPrefix}/${path}`);
+    const header = ustarHeader({ name, prefix: headerPrefix, size: bytes.length });
+    const padding = (TAR_BLOCK - (bytes.length % TAR_BLOCK)) % TAR_BLOCK;
+    parts.push(header, bytes);
+    if (padding > 0) parts.push(Buffer.alloc(padding, 0));
+    total += TAR_BLOCK + bytes.length + padding;
+  }
+  // Two zero blocks end a tar archive.
+  parts.push(Buffer.alloc(2 * TAR_BLOCK, 0));
+  total += 2 * TAR_BLOCK;
+  return gzipEnvelope(Buffer.concat(parts, total));
+}
+
+/**
+ * Write the archive for one directory, and never leave a half-built or overwritten one behind.
+ *
+ * The bytes are constructed **before** the target is touched, so a refusal (`T5`) leaves an earlier archive exactly as it was.
+ */
+export function writeArchive({ directory, archivePath, prefix }) {
+  const bytes = archiveBytes({ directory, prefix });
+  rmSync(archivePath, { force: true });
+  writeFileSync(archivePath, bytes);
+  return bytes.length;
+}
+
 /** Assemble one release directory, then its archive and digests. */
 export function packageRelease(options = {}) {
   const outputRoot = resolve(ROOT, options.outputRoot ?? "release");
@@ -651,30 +856,24 @@ export function packageRelease(options = {}) {
   // The metadata identity is the digest of the shipped `RELEASE.json` bytes: an adopter recomputes it from the file they received.
   const metadataDigest = createHash("sha256").update(factsBytes).digest("hex");
 
-  // The archive is a convenience: the digests are the identity, and they are computed from the directory it packages.
+  // The archive is a convenience: the digests are the identity, and they are computed from the directory it packages. It is built here, in
+  // process, from the pinned ustar and stored-DEFLATE bytes above, so its bytes are a function of the payload alone — never of the host's
+  // `tar`, its zlib build, its clock or its account. `D1`: the failure path is a **throw**, and `SHA256SUMS` is written only after the archive
+  // exists, so the digest list always covers exactly three artefacts.
   const archive = join(outputRoot, `foundation-uno-${manifest.version}.tar.gz`);
-  rmSync(archive, { force: true });
-  let archived = true;
-  try {
-    execFileSync(
-      "tar",
-      ["-czf", archive, "--mtime=1970-01-01", "--owner=0", "--group=0", "-C", outputRoot, `${manifest.name}-${manifest.version}`],
-      { cwd: ROOT, stdio: "ignore" },
-    );
-  } catch {
-    archived = false;
-  }
-  const sums = [`${digest}  RELEASE-DIGEST`, `${metadataDigest}  RELEASE-METADATA`];
-  if (archived) {
-    sums.push(`${createHash("sha256").update(readFileSync(archive)).digest("hex")}  ${relative(outputRoot, archive).replaceAll("\\", "/")}`);
-  }
+  writeArchive({ directory: releaseDir, archivePath: archive, prefix: basename(releaseDir) });
+  const sums = [
+    `${digest}  RELEASE-DIGEST`,
+    `${metadataDigest}  RELEASE-METADATA`,
+    `${createHash("sha256").update(readFileSync(archive)).digest("hex")}  ${relative(outputRoot, archive).replaceAll("\\", "/")}`,
+  ];
   writeFileSync(join(outputRoot, "SHA256SUMS"), `${sums.join("\n")}\n`, "utf8");
   // The expected identity travels beside the payload, so the value an adopter compares against is not one the payload can restate.
   writeExpectedIdentity(join(outputRoot, "EXPECTED.sha256"), facts, metadataDigest);
 
   return {
     releaseDir,
-    archive: archived ? archive : null,
+    archive,
     digest,
     metadataDigest,
     identityKind,
@@ -691,5 +890,5 @@ if (process.argv[1] !== undefined && resolve(process.argv[1]) === resolve(ROOT, 
   console.log(`package-release: ${result.facts.name}@${result.facts.version}`);
   console.log(`package-release: ${result.files} files, digest ${result.digest}`);
   console.log(`package-release: ${result.releaseDir}`);
-  if (result.archive !== null) console.log(`package-release: ${result.archive}`);
+  console.log(`package-release: ${result.archive}`);
 }
