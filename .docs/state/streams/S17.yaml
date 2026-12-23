@@ -1,0 +1,20 @@
+stream_id: S17
+assignment: UNO-M05-04
+revision: 1
+milestone: NEXT
+risk_class: high-impact
+delegation: null
+predecessors:
+  - "UNO-M05-03 accepted at 82828606 with product 453383e0 held on baa2a351 as accepted lineage evidence"
+  - "UNO-M05-INT-01 r1 closed at S16 record_revision 6; main 2843b41 two-host green run 51230836275 confirmed at 905c2c7"
+gate: readiness
+status: submitted-for-readiness
+candidate_ref: wo/main-next + wo/009-neutral-reconciliation
+base_sha: 2843b41040d040178430241e054766ccd0bc05b3
+candidate_sha: null
+target_ref: main + template/neutral
+workspace: UNO-PERSISTENT
+actor: REV
+attempt: 1
+next_action: independent-readiness-review-of-order-uno-m05-04-r1-and-execution-plan-revision-21-under-the-high-impact-route-ex-authority-withheld-pending-the-mca-owner-decision-recording-p1-p6-and-the-owner-dispositions-p4-p5-no-neutral-propagation-integration-release-tag-deployment-or-branch-deletion-authorised
+record_revision: 1
