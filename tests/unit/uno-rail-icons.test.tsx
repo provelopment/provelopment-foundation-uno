@@ -130,19 +130,53 @@ describe("the icon declaration is a closed contract", () => {
     expect(UNO_NAVIGATION_ICONS.length).toBeGreaterThanOrEqual(3);
   });
 
-  it("declares an explicit icon for every starter destination, and nothing else", () => {
-    const text = readFileSync(resolve(process.cwd(), "deployment/site.config.json"), "utf8");
-    const config = JSON.parse(text) as {
+  it("declares an explicit, recognised icon for every destination the entry Site publishes", () => {
+    // The subject is the entry Site the address declaration names, not the first array element: pinning array position would make
+    // this an assertion about ordering rather than about the icon contract, and the Pages are taken from the manifest so nothing
+    // here assumes a demonstration inventory.
+    const selection = JSON.parse(
+      readFileSync(resolve(process.cwd(), "deployment/uno.config.json"), "utf8"),
+    ) as { readonly default?: { readonly facetId: string; readonly siteId: string } };
+    const entry = selection.default;
+    expect(entry, "the declaration names an entry Site").toBeDefined();
+    if (entry === undefined) return;
+    const config = JSON.parse(
+      readFileSync(resolve(process.cwd(), "deployment/site.config.json"), "utf8"),
+    ) as {
       readonly sites: readonly {
+        readonly site: { readonly facetId: string; readonly siteId: string };
         readonly navigation?: { readonly items: readonly { readonly page: string; readonly icon?: string }[] };
       }[];
     };
-    const items = config.sites[0]?.navigation?.items ?? [];
-    expect(items.map((item) => [item.page, item.icon])).toEqual([
-      ["home", "home"],
-      ["about", "about"],
-      ["components", "components"],
-    ]);
-    for (const item of items) expect(isUnoNavigationIcon(item.icon)).toBe(true);
+    const site = config.sites.find(
+      (candidate) => candidate.site.facetId === entry.facetId && candidate.site.siteId === entry.siteId,
+    );
+    expect(site, "the entry Site is declared").toBeDefined();
+    const items = site?.navigation?.items ?? [];
+    expect(items.length).toBeGreaterThan(0);
+    // Every destination draws its own drawing, and no destination borrows the letters of its label.
+    for (const item of items) expect(isUnoNavigationIcon(item.icon), item.page).toBe(true);
+    expect(new Set(items.map((item) => item.icon)).size).toBe(items.length);
+    // The navigation names exactly the Pages the entry Site publishes, in the order it lists them.
+    const manifest = JSON.parse(
+      readFileSync(resolve(process.cwd(), "deployment/efs/manifest.json"), "utf8"),
+    ) as {
+      readonly entities: readonly {
+        readonly facets: readonly {
+          readonly id: string;
+          readonly sites: readonly {
+            readonly id: string;
+            readonly pages: readonly { readonly id: string; readonly publication: string }[];
+          }[];
+        }[];
+      }[];
+    };
+    const published = manifest.entities
+      .flatMap((entity) => entity.facets)
+      .find((facet) => facet.id === entry.facetId)
+      ?.sites.find((candidate) => candidate.id === entry.siteId)
+      ?.pages.filter((candidate) => candidate.publication === "published")
+      .map((candidate) => candidate.id) ?? [];
+    expect(items.map((item) => item.page)).toEqual(published);
   });
 });

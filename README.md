@@ -21,14 +21,11 @@ See [OPERATIONS.md](OPERATIONS.md) and the [private delivery runbook](docs/opera
 
 ## Project direction and governance
 
-The standalone distribution ships the product documents and operator guide above, not internal governance files or development tests. The following links open the canonical GitHub project governance documents.
+Current `main` is the designated technical baseline. GitHub is the sole operational communication authority; the current SEAOP framework and project records are on [seaop/communication](https://github.com/provelopment/provelopment-foundation-uno/tree/seaop/communication). Use a fresh Owner dispatch pinned to its exact publication SHA. Old technical-branch governance is historical, not operational authority.
 
-The [Uno repository](https://github.com/provelopment/provelopment-foundation-uno) is the sole authoritative communication channel. Current `main` is the published technical baseline; active project governance operates under the `.docs/` burn-down model (`.docs/operating-procedure.md`) and active technical work proceeds on assigned branches (`work/uno-assurance` and `wo/<id>-<slug>`). A technical baseline or passing test does not establish a published website and does not authorize release or deployment.
+- [Agent entry point](https://github.com/provelopment/provelopment-foundation-uno/blob/seaop/communication/AGENTS.md)
+- [Project definition](https://github.com/provelopment/provelopment-foundation-uno/blob/seaop/communication/.docs/project.md)
+- [Architecture](https://github.com/provelopment/provelopment-foundation-uno/blob/seaop/communication/.docs/architecture.md)
+- [Master Plan](https://github.com/provelopment/provelopment-foundation-uno/blob/seaop/communication/.docs/plan.md) · [Execution Plan](https://github.com/provelopment/provelopment-foundation-uno/blob/seaop/communication/.docs/execution-plan.md)
 
-- [Agent entry point](https://github.com/provelopment/provelopment-foundation-uno/blob/main/AGENTS.md)
-- [Project Operating Procedure](https://github.com/provelopment/provelopment-foundation-uno/blob/main/.docs/operating-procedure.md)
-- [Master plan](https://github.com/provelopment/provelopment-foundation-uno/blob/main/.docs/00-master-plan/master-plan.md) · [State ledger](https://github.com/provelopment/provelopment-foundation-uno/blob/main/.docs/state-ledger.md)
-- [Architecture contract](https://github.com/provelopment/provelopment-foundation-uno/blob/main/.docs/01-architecture/architecture.md) · [ADRs](https://github.com/provelopment/provelopment-foundation-uno/tree/main/.docs/01-architecture/adrs)
-- [Work orders](https://github.com/provelopment/provelopment-foundation-uno/tree/main/.docs/02-work-orders) · [Audits](https://github.com/provelopment/provelopment-foundation-uno/tree/main/.docs/05-audits/reports)
-
-Use exact implementation commits, actual hosted checks and independently reviewed audit evidence to establish maturity. No release or live-provider activation is implied by a report.
+A technical baseline or passing test does not establish a published website and does not authorize release or deployment. Owner retains those decisions. The standalone distribution ships product documentation and the operator guide, not internal governance or development tests.

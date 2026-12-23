@@ -138,6 +138,73 @@ nothing, and every request is served from the files on disk.
   words. A Site's declared default may answer a regional locale of the **same** language (`de-AT` from `de-CH`) and the answer names the locale
   that answered; it never answers across languages.
 
+### The four context selectors and the demonstration notice (`WO-STD-008`)
+
+A Site's Pages are reached through four independent selectors — **Facet → Site → Page → Language** — rendered in that order as server HTML in the
+header's controls region, before the navigation landmark. They are authored presentation data: everything below is edited in
+`deployment/site.config.json` and `deployment/uno.config.json`, never in code.
+
+- **The Facet inventory.** A top-level `context.facets` array, in the order visitors see it. Each Facet states its `facetId`, `labels` (one entry per
+  authored locale tag), the `sites` it offers (each with its own `siteId` and `labels`) and optionally `defaultSiteId`, which must name one of that
+  Facet's own Sites. Nothing is derived from an id, a list position or a Site title: the labels you write are the words on screen.
+- **The `/project/` binding.** `deployment/uno.config.json` binds the `uno`/`project` Site at `{ "pathPrefix": "/project/" }`. That prefix collides
+  with neither the root binding nor any other whole-segment prefix, and `tests/unit/uno-serving-qualified-authority.test.ts` re-checks the committed
+  declaration on every run. A Site is offered only where it is bound to the authority the visitor is already reading.
+- **Selector names.** Four optional dictionary keys — `context.facet`, `context.site`, `context.page` and `context.language` — present in all five
+  shipped dictionaries. A dictionary written before they existed still renders: `context.site` falls back to `site.label`, `context.language` to
+  `language.label`, and the Facet and Page selectors to the authored value they are already showing. Add the keys to any new locale you author.
+- **One choice is not a choice.** A selector whose eligible set has one member renders that value as text, not a dropdown, and costs no focus stop.
+  That is why Uno Project shows a static Site, Page and Language today, and why every Site shows Language as text: each declares exactly one locale.
+  Declare a second locale on a Site and its Language becomes a dropdown with no code change.
+- **Visibility.** Per Site, `context.selectors: { "facet": false, "site": …, "page": …, "language": … }`; per Page,
+  `context.pages["<pageId>"].selectors: { … }`. Precedence is Page → Site → visible, and **an unset or unrecognised value means visible**. A hidden
+  selector is omitted from the document entirely; hiding never unpublishes a Page and never changes what another selector offers. The demonstration
+  ships exactly one override — `landscapes`/`ww`, Page `contact`, Language hidden — and every other Page of that Site still shows it.
+- **Counterpart Pages.** `context.pageGroups` maps a published `pageId` to an authored group name. Switching Site lands on the Page carrying the
+  same group in the target Site when that Site publishes one, and otherwise on that Site's authored Home. The demonstration groups `about`,
+  `offerings`, `contact`, `faqs` and `testimonials` across its seven business Sites and deliberately leaves the legal Pages ungrouped, so the Home
+  fallback is observable rather than hypothetical. Never rename a group to match a slug: the match is by authored name only.
+- **The notice.** `context.notice`, one entry per authored locale tag. Each Site renders the entry for the one locale it declares, as a single
+  `role="note"` paragraph in the reading column, below the selector row and above the Page's first heading. It is authored demonstration content:
+  not dismissible, not stored, not conditional on a locale guess and unaffected by selector visibility. A Site that authors no `notice` renders
+  nothing at all — no paragraph and no wrapper — which is why an ordinary or neutral installation is unchanged.
+- **How a choice is made.** Each multi-choice selector is a `<select>` inside `<form method="post" action="/uno-context">` with one explicit submit
+  control. The chosen option's value is the destination's own proved path, and `POST /uno-context` answers `303` to that Page's canonical address,
+  refusing anything this authority does not publish. It writes no cookie: choosing a context chooses a destination, not a stored preference.
+  Activation needs no script, and `GET /uno-context` changes nothing.
+
+### Navigation placement and artwork (`WO-STD-008a`)
+
+Two optional presentation keys place the menu bar and name the artwork the navigation draws. Both are authored in
+`deployment/site.config.json`; neither publishes, redirects, chooses a destination or invents a name, and an installation that authors neither
+— the neutral starter, for example — is presented exactly as it was.
+
+- **Bar placement (`barPosition`).** A Site entry may declare `"barPosition": "top" | "bottom"`. **Omitted means `bottom`**, which is the
+  compatibility default every declaration written before this key existed asked for. A `top` bar is the same one primary navigation landmark,
+  placed directly below the header (after it in the document, before the reading column) and held to the start of the window while the Page
+  scrolls under it; a `bottom` bar stays at the foot of the window with its reserved clearance. The one `--uno-bar-reserve` is asked of the
+  frame and of the scrolling box at the matching edge, and every focusable control takes the same reserve as a scroll margin, so no anchor,
+  heading, notice, CTA, focus target or the footer is ever covered. A `sidebar` Site ignores the setting entirely — it renders the rail — and
+  a visitor who returns to `bar` gets the Site's authored placement back, because the value is authored presentation and never a stored
+  preference.
+- **Destination artwork (`navigation.items[].artwork`).** An item keeps its built-in `icon` token (the closed vocabulary in
+  `src/core/efs/uno-navigation-icon.ts`, unchanged) and may additionally name **one** local artwork reference. Either the shared
+  confined-asset declaration — `{ "zone": "brand", "path": "icon-home.svg" }` — or its flat file-name shorthand `"icon-home.svg"`; the zone
+  is fixed (`public/brand/` is the only one the reader admits), so the shorthand normalises to the same declaration. The file is proved by
+  the same confined reader a branding slot uses: a regular non-empty file inside `public/brand/`, of a served type, whose bytes match the
+  name and (for SVG) are inert artwork. A reference that cannot be proved is not served — the destination falls back to its built-in
+  drawing, and a destination with neither renders the neutral drawing. An artwork reference never changes a destination, and no spelling of
+  it can carry SVG markup, a URL, a nested path or another owner's zone.
+- **Disclosure artwork (`navigation.artwork`).** The rail's disclosure control may name its own pair: `"open"` (drawn while the rail is
+  closed — the control offers to open it) and `"close"` (drawn while the rail is open). Each slot takes the same reference forms as a
+  destination. Omit the pair and the shell keeps its drawn chevron; omit one state and that state keeps the chevron. The marks are
+  decorative: the control's own accessible name, `aria-expanded` state, keyboard order and target are unchanged.
+- **The shipped demonstration artwork.** The demonstration ships nine files in `public/brand/` used only by its demo Sites:
+  `icon-home.svg`, `icon-services.svg`, `icon-portfolio.svg`, `icon-process.svg`, `icon-about.svg`, `icon-faq.svg`, `icon-contact.svg`,
+  `sidebar-open.svg`, `sidebar-close.svg`. They are **not** part of the neutral starter and nothing in `src/` names them. Source pin, hashes,
+  licences and the full notice are in `docs/provenance/web1-demo-migration.md`; the MIT notice for the Tabler-derived files must travel with
+  any copy of them.
+
 ## 5. Upgrade and rollback
 
 ### The analytics collector (`F6.14`)
@@ -440,7 +507,15 @@ off otherwise.
 
 `LICENSE` states the terms this distribution is offered under. `NOTICE.md` names every runtime dependency with its version and
 licence, and records that this distribution contains no copied Foundation source, no donor component, no provider SDK and no
-third-party copy, photograph, icon set, font file or trademark. Every image an installation serves must be owned by the operator.
+third-party copy, photograph, font file or trademark. Every image an installation serves must be owned by the operator, with one
+recorded exception: the nine demonstration navigation marks shipped in `public/brand/` — `icon-home.svg`, `icon-services.svg`,
+`icon-portfolio.svg`, `icon-process.svg`, `icon-about.svg`, `icon-faq.svg`, `icon-contact.svg`, `sidebar-open.svg` and
+`sidebar-close.svg`. They are demo-only: declared, and referenced, only by the demonstration's demo Sites in
+`deployment/site.config.json`, absent from the neutral starter and named nowhere in `src/`. `docs/provenance/web1-demo-migration.md`
+records each file's source pin, blob id, byte hash, licence and attribution. One of the nine, `icon-services.svg`, is Provelopment
+original artwork; the other eight derive from Tabler Icons 3.46.0 under the MIT licence (Copyright (c) 2020–2026 Paweł Kuna) and
+that notice must travel with any copy of them. No other third-party artwork, icon set, photograph, font file or trademark is
+included; the generated `NOTICE.md` content list has not yet been updated to name this demonstration set.
 
 ## 10. Existing Vercel deployment — operator and verification boundary
 

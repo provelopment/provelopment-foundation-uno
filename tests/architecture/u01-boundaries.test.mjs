@@ -788,19 +788,28 @@ test('README and AGENTS describe the current technical baseline truthfully', () 
     );
   }
   // The local policy files state the real authority boundary, not a frozen historical status line.
-  assert.match(agents, /Owner request authorizes/i);
-  // Standing Owner direction: routine pushes of stable, verified work are authorized; release tagging, provider
-  // activation, expenditure and unrelated infrastructure keep their own boundary.
-  assert.match(agents, /Routine pushes of stable, locally verified work/i);
-  assert.match(agents, /public release tagging, live provider activation, expenditure, unrelated infrastructure/i);
-  // Governance independence: reports are evidence, not self-acceptance, and the operating procedure enforces it.
-  assert.match(agents, /evidence, not self-acceptance/i);
+  // `main` carries the SEAOP authority pointer: it is the technical integration branch, operational
+  // governance lives on `seaop/communication`, the historical `.docs` layout is non-authoritative,
+  // and the pointer itself grants no work, technical state, verification or deployment authority.
+  assert.match(agents, /technical integration branch/i);
+  assert.match(agents, /not operational communication authority/i);
+  assert.match(agents, /seaop\/communication/);
+  assert.match(agents, /Read \[AGENTS\.md\]\([^)]*seaop\/communication\/AGENTS\.md\)/);
+  assert.match(agents, /exact verified SHA in the Owner dispatch/i);
+  assert.match(agents, /Old \.docs layout[\s\S]*historical\/non-authoritative/i);
+  assert.match(agents, /No work is authorised by this pointer/i);
+  assert.match(agents, /No technical state, verification or deployment authority changes here/i);
+  // The historical operating procedure stays on `main` until separately authorised normal integration.
   assert.match(doc('.docs/operating-procedure.md'), /2-cycle rework circuit breaker/i);
 
-  // The README must point progress at GitHub instead of freezing a stage or a commit.
+  // The README must point progress at GitHub and the current SEAOP governance, not a frozen stage,
+  // a pinned commit or the retired state ledger.
   assert.match(readme, /github\.com\/provelopment\/provelopment-foundation-uno/);
   assert.match(readme, /current\s+`?main\b/i);
-  assert.match(readme, /\.docs\/state-ledger\.md/);
+  assert.match(readme, /seaop\/communication/);
+  assert.match(readme, /\.docs\/plan\.md/);
+  assert.match(readme, /\.docs\/execution-plan\.md/);
+  assert.equal(readme.includes('.docs/state-ledger.md'), false);
   assert.match(readme, /does not establish a published website/i);
   assert.match(readme, /does not authorize (a )?release or deployment/i);
 
@@ -824,7 +833,7 @@ test('a README that drops the disclaimer, its progress authority, reintroduces s
   const mutations = [
     ['removed publication disclaimer', readme.replace('does not establish a published website', 'is not finished')],
     ['removed release disclaimer', readme.replace('does not authorize release or deployment', 'is not released')],
-    ['missing governance link', readme.replaceAll('.docs/state-ledger.md', 'the ledger')],
+    ['missing governance link', readme.replaceAll('.docs/plan.md', 'the plan').replaceAll('.docs/execution-plan.md', 'the execution plan')],
     ['missing current main', readme.replaceAll(/current\s+`main`/giu, 'the default branch')],
     ['missing progress-authority repository', readme.replaceAll('provelopment/provelopment-foundation-uno', 'the repository')],
     ['missing baseline', readme.replaceAll(/technical baseline/giu, 'repository')],

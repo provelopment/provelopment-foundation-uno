@@ -151,7 +151,13 @@ export const README_TRUTH_RULES = Object.freeze([
     ok: (body) => body.includes('provelopment/provelopment-foundation-uno'),
   },
   { label: 'missing-current-main', ok: (body) => /current\s+`?main\b/i.test(body) },
-  { label: 'missing-governance-link', ok: (body) => /\.docs\/state-ledger\.md/.test(body) },
+  {
+    label: 'missing-governance-link',
+    ok: (body) =>
+      /seaop\/communication/.test(body) &&
+      /\.docs\/plan\.md/.test(body) &&
+      /\.docs\/execution-plan\.md/.test(body),
+  },
   {
     label: 'missing-publication-disclaimer',
     ok: (body) => /does not establish a published website/i.test(body),

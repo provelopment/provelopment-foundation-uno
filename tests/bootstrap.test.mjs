@@ -22,7 +22,8 @@ const VALID_FILES = {
   'README.md':
     '# Foundation Uno\n\n' +
     'Foundation Uno is a **technical baseline**, adapted from audited Foundation code. ' +
-    'Read current `main` and the [state ledger](.docs/state-ledger.md) ' +
+    'Read current `main` and the SEAOP governance on seaop/communication ' +
+    '(.docs/plan.md and .docs/execution-plan.md) ' +
     'for progress; the repository is https://github.com/provelopment/provelopment-foundation-uno. ' +
     'A technical baseline or passing test does not establish a published website and does not ' +
     'authorize release or deployment without separate Owner authorization.\n',
@@ -167,7 +168,14 @@ test('a README without the baseline, progress authority or disclaimer is refused
     ['missing-current-main', VALID_README.replace('current `main`', 'the default branch')],
     [
       'missing-governance-link',
-      VALID_README.replace('.docs/state-ledger.md', 'the ledger'),
+      VALID_README.replace('seaop/communication', 'the communication branch'),
+    ],
+    [
+      'missing-governance-link',
+      VALID_README.replace(
+        'seaop/communication (.docs/plan.md and .docs/execution-plan.md)',
+        'the retired [state ledger](.docs/state-ledger.md)',
+      ),
     ],
     [
       'missing-publication-disclaimer',

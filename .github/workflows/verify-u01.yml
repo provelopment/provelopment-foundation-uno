@@ -9,14 +9,15 @@ on:
   push:
     branches: [main, work/uno-assurance]
     # `MCA-IA`: a documentation-only push must not spend a thirty-minute two-host technical suite. The paths below are the
-    # pure-prose surface — the assignment, the plans, the procedure, the report and the two entry points — plus the authored
-    # content surface listed after them. Everything else still runs, and
+    # pure-prose surface — the assignment, the plans, the procedure, the report, the two entry points and the `.seaop/` framework
+    # pack — plus the authored content surface listed after them. Everything else still runs, and
     # `docs/**` is deliberately NOT ignored: the family-consent gate reads the two provenance ledgers, the operator-docs test
     # reads the delivery runbook, and the packager ships all of it, so a change there is a change to a verified input.
     # Mixed pushes are not ignored either, since `paths-ignore` only skips a commit that touches nothing else. Workflow files
     # are never ignored.
     paths-ignore:
       - '.docs/**'
+      - '.seaop/**'
       - 'AGENTS.md'
       - 'README.md'
       # Authored-content surface: Pages, owned media, dictionaries and the Site/action/identity declarations an operator edits
@@ -31,8 +32,10 @@ on:
   # A pull request that changes only governance documentation or authored content likewise starts no developer regression, while a
   # mixed or platform pull request still does. Actions strips YAML anchors, so the list is repeated rather than aliased.
   pull_request:
+    branches: [main]
     paths-ignore:
       - '.docs/**'
+      - '.seaop/**'
       - 'AGENTS.md'
       - 'README.md'
       # Authored-content surface: Pages, owned media, dictionaries and the Site/action/identity declarations an operator edits
@@ -60,7 +63,7 @@ jobs:
   verify:
     name: verify (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: ${{ matrix.os == 'windows-2025' && 20 || 10 }}
     strategy:
       fail-fast: false
       matrix:

@@ -94,7 +94,7 @@ Recorded exactly as observed at `fa599973`, from `package.json`:
 | `sanitize-html` | `^2.18.1` |
 | `@vercel/analytics` | `^2.0.1` |
 | Tailwind CSS | `^4` via `@tailwindcss/postcss` |
-| Test runner | Vitest `^4.1.12`, Vite `8.2.4`, plus a bespoke `tests/browser/matrix.mjs` |
+| Test runner | Vitest `^4.1.12`, Vite `8.2.6`, plus a bespoke `tests/browser/matrix.mjs` |
 | Package flags | `"private": true`, `"version": "0.1.0"`, `"license": "Apache-2.0"` |
 
 **These are upstream facts, not Uno decisions.** U00 installs nothing and has no
