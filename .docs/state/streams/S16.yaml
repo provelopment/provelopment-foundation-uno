@@ -8,13 +8,13 @@ predecessors:
   - "governance baseline closed: UNO-GOV-01/02/03 closed at S07 record_revision 24; main e7d195b two-host green run 51036698465 confirmed at 15dd067"
   - "UNO-M05-03 accepted at 82828606 with product 453383e0 held on baa2a351"
 gate: integrated-and-closed
-status: authorised
+status: submitted-for-review
 candidate_ref: wo/main-next
 base_sha: e7d195bcf4352e5c787ec5557edaaa9651fed411
-candidate_sha: null
+candidate_sha: 2843b41040d040178430241e054766ccd0bc05b3
 target_ref: main
 workspace: UNO-PERSISTENT
-actor: EX
+actor: REV
 attempt: 1
-next_action: execute-attempt-1-C1-C8-and-submit-for-D3
-record_revision: 2
+next_action: d3-acceptance-and-written-integration-authority
+record_revision: 3
