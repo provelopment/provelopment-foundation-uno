@@ -8,14 +8,14 @@ predecessors:
   - "UNO-M05-03 accepted at 82828606 with product 453383e0 held on baa2a351 as accepted lineage evidence"
   - "UNO-M05-INT-01 r1 closed at S16 record_revision 6; main 2843b41 two-host green run 51230836275 confirmed at 905c2c7"
   - "UNO-M05-04 r2 attempt 1 accepted, integrated on main 47f0734 and template/neutral 143551f, hosted run 51270280063 green; confirmed at bbc9214 on every criterion except C14, which failed because SHA256SUMS was host-dependent; MCA issued the bounded D1 corrective route at b83489c"
-gate: readiness
-status: accepted
+gate: execution
+status: authorised
 candidate_ref: wo/main-next + wo/009-neutral-reconciliation
 base_sha: 47f0734fde6b20dd60b99c95374b86c991859160
 candidate_sha: null
 target_ref: main + template/neutral
 workspace: UNO-PERSISTENT
-actor: MCA
+actor: EX
 attempt: 2
-next_action: mca-owner-ex-authority-decision-for-order-uno-m05-04-r3-attempt-2-after-readiness-accepted-confirm-the-high-impact-class-re-affirm-p1-to-p6-and-confirm-p7-that-the-bounded-corrective-delta-is-exactly-the-three-paths-scripts-package-release-mjs-tests-deployment-u06-deterministic-archive-test-mjs-and-the-single-test-distribution-line-in-package-json-name-those-paths-and-issue-the-ex-authority-for-order-r3-only-integration-authority-acceptance-closure-audit-and-release-stay-withheld
-record_revision: 13
+next_action: ex-execute-uno-m05-04-r3-attempt-2-three-path-deterministic-archive-correction-both-candidates-p1-p7-full-local-matrix-submit-independent-acceptance-no-integration
+record_revision: 14
