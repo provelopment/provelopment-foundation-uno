@@ -7,14 +7,14 @@ delegation: null
 predecessors:
   - "UNO-M05-03 accepted at 82828606 with product 453383e0 held on baa2a351 as accepted lineage evidence"
   - "UNO-M05-INT-01 r1 closed at S16 record_revision 6; main 2843b41 two-host green run 51230836275 confirmed at 905c2c7"
-gate: integration
-status: integration-authorised
+gate: confirmation
+status: integrated
 candidate_ref: wo/main-next + wo/009-neutral-reconciliation
 base_sha: 2843b41040d040178430241e054766ccd0bc05b3
 candidate_sha: 47f0734fde6b20dd60b99c95374b86c991859160
 target_ref: main + template/neutral
 workspace: UNO-PERSISTENT
-actor: EX
+actor: REV
 attempt: 1
-next_action: serial-main-then-neutral-exact-fast-forward-integration-c10-c14-and-fresh-advisory-check-submit-for-rev-confirmation
-record_revision: 8
+next_action: independent-rev-confirmation-under-c18-of-the-serial-integration-and-combined-proof-both-grants-executed-in-the-recorded-order-main-fast-forwarded-2843b41-to-47f0734fde6b20dd60b99c95374b86c991859160-tree-4943b552-four-authorised-paths-and-template-neutral-fast-forwarded-bc09fd08-to-143551f1a0811a1d14f5415090281658a61281aa-tree-e39a869c-thirty-one-authorised-paths-both-verified-by-remote-readback-with-the-stale-local-neutral-ref-106d54ef-unused-and-unmoved-hosted-verify-u01-run-51270280063-on-the-integrated-main-sha-completed-success-with-all-36-steps-success-on-verify-ubuntu-24-04-elapsed-517s-inside-the-unchanged-600s-budget-and-on-verify-windows-2025-including-production-http-and-real-chromium-contact-lifecycle-on-both-exactly-one-automatic-run-no-dispatch-rerun-or-cancel-and-zero-runs-on-the-neutral-push-c4-c18-parity-between-the-integrated-refs-359-of-359-p1-blobs-equal-zero-missing-zero-mismatch-form-a-docs-60-of-60-identical-with-the-single-duplicate-active-wo-std-005-removed-and-the-archive-blob-fb7924fc-unchanged-dot-documents-and-dot-seaop-absent-twelve-deployment-paths-identical-to-the-pin-exactly-two-neutral-public-marks-and-no-demo-content-c15-o5-rerun-fresh-on-both-hosts-waiver-none-zero-high-critical-clean-strict-production-audit-and-one-low-development-only-ghsa-3924-r96c-gp9w-minimatch-11-0-9-disclosed-and-never-waived-c16-one-line-vite-8-2-6-identical-blob-a8fcaaf5-on-both-trees-c14-two-independent-clean-rooms-windows-and-linux-from-the-integrated-main-produce-identical-sorted-payload-inventory-manifest-sha256-5b5e7b3a-release-json-metadata-7f4a3a2a-expected-sha256-287f11fb-and-tree-digest-bb59e2a8be034ba79b1152acfec945287537492738b3176e7f4e32fedd7b0fc3-with-test-distribution-exit-0-on-both-hosts-1477-passed-linux-and-1476-passed-0-failed-1-platform-declared-skip-windows-but-deviation-d1-is-open-for-rev-decision-the-sha256sums-convenience-archive-line-is-absent-on-windows-because-the-shipped-tar-invocation-cannot-run-there-so-c14-is-met-on-every-reproducibility-bearing-element-and-is-not-declared-unconditionally-met-rev-must-confirm-with-d1-recorded-or-direct-rework-no-product-path-was-edited-and-no-digest-was-hand-written-c6-and-c8-reused-not-rerun-under-the-grants-express-instruction-112-of-112-gate-executions-independently-reproduced-at-7c9e160-on-the-same-commit-objects-then-independent-aud-m-05-corrective-audit-c19-and-join-1-c20-which-needs-c19-plus-c13-and-c14-together-high-impact-no-delegation-confirmation-only-audit-join-closure-release-tag-deployment-hosting-and-provider-gates-all-withheld
+record_revision: 9
