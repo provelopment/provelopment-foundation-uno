@@ -60,6 +60,18 @@ import {
   type UnoSiteSwitchCandidate,
   type UnoSiteSwitchPlan,
 } from "../application/plan-uno-site-switch";
+import {
+  planUnoContextChoices,
+  resolveUnoContextGroupTarget,
+  type UnoContextChoicesAbsence,
+  type UnoContextFacetCandidate,
+  type UnoContextLanguageCandidate,
+  type UnoContextPageCandidate,
+  type UnoContextSelectorPlan,
+  type UnoContextSiteCandidate,
+} from "../application/plan-uno-context-choices";
+import { readUnoServingDictionary } from "./uno-dictionaries";
+import { unoPreferenceReturnPath } from "./uno-preference-href";
 import { resolveUnoContactWebhookConfig } from "../adapters/contact/uno-contact-webhook";
 import { inspectUnoPublicContact } from "../application/project-uno-public-contact";
 import { authorizeUnoContactRender } from "../core/contact/uno-contact-authorization";
@@ -2220,3 +2232,224 @@ export async function planUnoServingNavigation(
     sitePrefix,
   });
 }
+
+/** One planned selector row and the authored notice, exactly as the shell must render them (`WO-STD-008`). */
+export interface UnoServingContextPlan {
+  readonly selectors: readonly UnoContextSelectorPlan[];
+  /** The authored notice for this Site in this locale, or `null` when the Site authored none. */
+  readonly notice: string | null;
+}
+
+/** The context outcome: a planned row, or an absence that renders no row at all. */
+export type UnoServingContextOutcome =
+  | { readonly status: "planned"; readonly plan: UnoServingContextPlan }
+  | {
+      readonly status: "absent";
+      readonly reason: UnoContextChoicesAbsence | "serving:authority-unavailable" | "serving:input-invalid";
+    };
+
+/** One authored label, resolved for the served locale: this locale's authoring first, then the target Site's own declared default. */
+function readUnoContextLabel(
+  labels: Readonly<Record<string, string>>,
+  localeTag: string,
+  defaultLocale: string,
+): string | null {
+  const exact = Object.hasOwn(labels, localeTag) ? labels[localeTag] : undefined;
+  if (typeof exact === "string" && exact.length > 0) return exact;
+  const fallback = Object.hasOwn(labels, defaultLocale) ? labels[defaultLocale] : undefined;
+  return typeof fallback === "string" && fallback.length > 0 ? fallback : null;
+}
+
+/**
+ * Plan the four Facet → Site → Page → Language selectors and the authored notice for one served Page (`WO-STD-008`).
+ *
+ * Every destination is proved by the same qualified pipeline the Site switcher already uses (`collectSiteDecisions`, `proveSiteDestination`), so an
+ * option exists only for a Page this build publishes on this authority, reached through that Site's own binding. A Site authored in the inventory
+ * but bound to another origin contributes nothing, because a form action must stay on the authority the visitor is already reading.
+ *
+ * `absent` is the compatibility answer: an installation that authored no `context` inventory, or one that is not a version-2 address map, renders
+ * no row and no notice — exactly the shell it rendered before this contract existed.
+ */
+export async function planUnoServingContext(request: {
+  readonly host: string;
+  readonly site: UnoPresentationSiteKey;
+  readonly localeTag: string;
+  readonly pageId: string;
+}): Promise<UnoServingContextOutcome> {
+  const host = readHost(request.host);
+  if (host === null) return { status: "absent", reason: "serving:input-invalid" };
+
+  const authority = readAuthority();
+  if (authority.mode === "refused") return { status: "absent", reason: "serving:authority-unavailable" };
+  // The selector row chooses between the Sites of an address map, so a single-Site declaration has nothing for it to offer.
+  if (authority.mode === "legacy") return { status: "absent", reason: "context:not-configured" };
+
+  const presentation = readPresentation(authority.root);
+  if (presentation.status !== "accepted") return { status: "absent", reason: "context:not-configured" };
+  const inventory = presentation.config.context;
+  if (inventory === null) return { status: "absent", reason: "context:not-configured" };
+
+  const index = buildUnoSiteRouteIndex(authority.manifest, authority.selection);
+  if (!index.accepted) return { status: "absent", reason: "serving:authority-unavailable" };
+
+  const bindings = bindingsForHost(authority, host);
+  const currentBinding = bindings.find(
+    (candidate) => candidate.facetId === request.site.facetId && candidate.siteId === request.site.siteId,
+  );
+  if (currentBinding === undefined) return { status: "absent", reason: "context:not-configured" };
+
+  const currentLocales = resolveUnoCommittedLocales({
+    manifest: authority.manifest,
+    selection: authority.selection,
+    site: { facetId: request.site.facetId, siteId: request.site.siteId },
+  });
+  if (!currentLocales.accepted) return { status: "absent", reason: "serving:authority-unavailable" };
+  const currentDefaultLocale = currentLocales.localePolicy.defaultLocale;
+
+  const siteContext = selectUnoPresentationSite(presentation.config, request.site)?.context ?? null;
+  const groups = siteContext?.pageGroups ?? Object.freeze({} as Record<string, string>);
+
+  /** The target Site's declared locale for this request: the current locale when it publishes it, else its own declared default. */
+  const targetLocaleOf = (policy: { readonly supportedLocales: readonly string[]; readonly defaultLocale: string }): string =>
+    policy.supportedLocales.includes(request.localeTag) ? request.localeTag : policy.defaultLocale;
+
+  /**
+   * Prove one authored Site's landing path: the Page carrying the same authored group when there is one, else that Site's Home.
+   *
+   * Both attempts are ordinary publications proved by the same confined read every other surface uses, and the answer is the Page's own canonical
+   * path — never a route assembled here.
+   */
+  const proveLanding = async (
+    binding: UnoSiteAddressBinding,
+    targetLocale: string,
+    counterpartRoute: string | null,
+  ): Promise<string | null> => {
+    const targetHost = hostOfOrigin(binding.origin);
+    if (targetHost === null) return null;
+    const href = await proveSiteDestination({
+      authority,
+      binding,
+      candidates: index.candidates,
+      host: targetHost,
+      intent: { localeTag: targetLocale, routePath: counterpartRoute ?? HOME_ROUTE_PATH },
+    });
+    return href === null ? null : unoPreferenceReturnPath(href);
+  };
+
+  const facets: UnoContextFacetCandidate[] = [];
+  for (const facet of inventory.facets) {
+    const facetLabel = readUnoContextLabel(facet.labels, request.localeTag, currentDefaultLocale);
+    if (facetLabel === null) continue;
+    const sites: UnoContextSiteCandidate[] = [];
+    for (const declared of facet.sites) {
+      const binding = bindings.find(
+        (candidate) => candidate.facetId === facet.facetId && candidate.siteId === declared.siteId,
+      );
+      if (binding === undefined) continue;
+      const stored = resolveUnoCommittedLocales({
+        manifest: authority.manifest,
+        selection: authority.selection,
+        site: { facetId: facet.facetId, siteId: declared.siteId },
+      });
+      if (!stored.accepted) continue;
+      const targetLocale = targetLocaleOf(stored.localePolicy);
+      const label = readUnoContextLabel(declared.labels, request.localeTag, stored.localePolicy.defaultLocale);
+      if (label === null) continue;
+      const targetGroups =
+        selectUnoPresentationSite(presentation.config, { facetId: facet.facetId, siteId: declared.siteId })?.context
+          ?.pageGroups ?? Object.freeze({} as Record<string, string>);
+      const counterpartPageId = resolveUnoContextGroupTarget({
+        currentPageId: request.pageId,
+        groups,
+        targetGroups,
+      });
+      const counterpartRoute =
+        counterpartPageId === null
+          ? null
+          : index.candidates.find(
+              (candidate) =>
+                candidate.facetId === facet.facetId &&
+                candidate.siteId === declared.siteId &&
+                candidate.pageId === counterpartPageId &&
+                candidate.localeTag === targetLocale,
+            )?.routePath ?? null;
+      const href = await proveLanding(binding, targetLocale, counterpartRoute);
+      if (href === null) continue;
+      sites.push(Object.freeze({ facetId: facet.facetId, siteId: declared.siteId, label, href }));
+    }
+    if (sites.length === 0) continue;
+    facets.push(
+      Object.freeze({
+        facetId: facet.facetId,
+        label: facetLabel,
+        defaultSiteId: facet.defaultSiteId,
+        sites: Object.freeze(sites),
+      }),
+    );
+  }
+
+  // The Pages this Site publishes in the locale being read: the Page selector's own eligible set, in the Site's published order.
+  const ownCandidates = index.candidates.filter(
+    (candidate) => candidate.facetId === request.site.facetId && candidate.siteId === request.site.siteId,
+  );
+  const decisions = await collectSiteDecisions(authority, currentBinding, host, ownCandidates);
+  const pages: UnoContextPageCandidate[] = [];
+  for (const decision of decisions) {
+    if (decision.identity.localeTag !== request.localeTag) continue;
+    const title = decision.document.title;
+    if (typeof title !== "string" || title.length === 0) continue;
+    const href = unoPreferenceReturnPath(decision.delivery.canonicalUrl);
+    if (href === null) continue;
+    pages.push(Object.freeze({ pageId: decision.identity.pageId, label: title, href }));
+  }
+
+  // The languages this Site declares for this Page. One locale is a stated value, never a dropdown; each href is the same Page in that locale,
+  // proved like every other destination, and each name is that language's own endonym from its own dictionary.
+  const currentRoute =
+    ownCandidates.find(
+      (candidate) => candidate.pageId === request.pageId && candidate.localeTag === request.localeTag,
+    )?.routePath ?? null;
+  const languages: UnoContextLanguageCandidate[] = [];
+  for (const localeTag of currentLocales.localePolicy.supportedLocales) {
+    const href = await proveLanding(currentBinding, localeTag, currentRoute);
+    if (href === null) continue;
+    const copy = readUnoServingDictionary({
+      facetId: request.site.facetId,
+      siteId: request.site.siteId,
+      localeTag,
+      defaultLocale: currentDefaultLocale,
+    });
+    const name = copy.ok ? copy.dictionary["language.name"] : localeTag;
+    // The existing endonym names the language; the tag names the representation. A Site that publishes several editions of one language
+    // (`en-GB` beside `en-US`) would otherwise offer the same word twice, so both authored values are shown and neither is invented.
+    const label = name.length === 0 ? localeTag : name === localeTag ? name : `${name} (${localeTag})`;
+    languages.push(Object.freeze({ localeTag, label, href }));
+  }
+
+  const planned = planUnoContextChoices({
+    facets: Object.freeze(facets),
+    current: {
+      facetId: request.site.facetId,
+      siteId: request.site.siteId,
+      pageId: request.pageId,
+      localeTag: request.localeTag,
+    },
+    pages: Object.freeze(pages),
+    languages: Object.freeze(languages),
+    visibility: {
+      site: siteContext?.selectors ?? null,
+      page: siteContext?.pages[request.pageId]?.selectors ?? null,
+    },
+  });
+  if (planned.status !== "planned") return { status: "absent", reason: planned.reason };
+
+  // The notice is authored demonstration content for the one locale this Site renders: no fallback wording, no other language standing in, and
+  // no notice at all when the Site authored none.
+  const authoredNotice = siteContext?.notice ?? null;
+  const notice =
+    authoredNotice !== null && Object.hasOwn(authoredNotice, request.localeTag)
+      ? authoredNotice[request.localeTag] ?? null
+      : null;
+  return { status: "planned", plan: Object.freeze({ selectors: planned.selectors, notice }) };
+}
+

@@ -2896,6 +2896,40 @@
               ]
             }
           ]
+        },
+        {
+          "id": "uno",
+          "sites": [
+            {
+              "id": "project",
+              "locales": {
+                "supportedLocales": [
+                  "en-001"
+                ],
+                "defaultLocale": "en-001"
+              },
+              "pages": [
+                {
+                  "id": "home",
+                  "route": [
+                    "home"
+                  ],
+                  "publication": "published",
+                  "representations": [
+                    {
+                      "locale": "en-001",
+                      "sources": [
+                        {
+                          "kind": "json",
+                          "path": "deployment/efs/content/uno-project-home.en-001.json"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
         }
       ]
     }

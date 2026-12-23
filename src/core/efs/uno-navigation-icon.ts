@@ -32,3 +32,24 @@ export type UnoNavigationIcon = (typeof UNO_NAVIGATION_ICONS)[number];
 export function isUnoNavigationIcon(value: unknown): value is UnoNavigationIcon {
   return typeof value === "string" && (UNO_NAVIGATION_ICONS as readonly string[]).includes(value);
 }
+
+/**
+ * Foundation Uno — the two states an authored navigation **toggle** artwork pair may name (`WO-STD-008a`).
+ *
+ * WHAT THIS IS. A Site may point its rail's disclosure control at its own local artwork instead of the drawn chevron: one file for the
+ * closed state (the control offers to open the rail) and one for the open state (the control offers to close it). The two states are a
+ * closed vocabulary for the same reason the icon tokens are: an operator names a state this product actually renders, never a free-form
+ * word that would silently fall back to the drawing.
+ *
+ * WHAT IT IS NOT. These are not destination icons and never replace the closed `UNO_NAVIGATION_ICONS` vocabulary above. A reference is
+ * a confined `public/brand/<file>` declaration validated by the shell contract — never SVG markup, a URL or a remote icon service.
+ */
+export const UNO_NAVIGATION_TOGGLE_STATES = Object.freeze(["open", "close"] as const);
+
+/** One of the two disclosure states an authored toggle artwork pair may name. */
+export type UnoNavigationToggleState = (typeof UNO_NAVIGATION_TOGGLE_STATES)[number];
+
+/** Whether a value is one of the two toggle states. */
+export function isUnoNavigationToggleState(value: unknown): value is UnoNavigationToggleState {
+  return typeof value === "string" && (UNO_NAVIGATION_TOGGLE_STATES as readonly string[]).includes(value);
+}

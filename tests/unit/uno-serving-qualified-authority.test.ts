@@ -224,3 +224,44 @@ describe("the entry Site of an address map", () => {
     expect(selectUnoEntryBinding(address.config)).toBeUndefined();
   });
 });
+
+/**
+ * `WO-STD-008` §8 item 3: the committed address declaration's prefixes are whole-segment and cannot collide.
+ *
+ * The assertion is derived from the file rather than restating an inventory, so this gate passes unchanged on the demonstration's ten bindings
+ * and on a single-Site neutral starter: no count and no particular prefix is written down here.
+ */
+describe("the committed address declaration", () => {
+  const config = JSON.parse(readFileSync("deployment/uno.config.json", "utf8")) as {
+    default?: { facetId: string; siteId: string };
+    sites: { facetId: string; siteId: string; origin: string; pathPrefix?: string }[];
+  };
+
+  it("binds one unique address per Site, and no prefix can capture another Site", () => {
+    const addresses = config.sites.map((site) => `${site.origin}${site.pathPrefix ?? ""}`);
+    expect(new Set(addresses).size).toBe(addresses.length);
+    const prefixes = config.sites
+      .map((site) => site.pathPrefix ?? "")
+      .filter((prefix) => prefix.length > 0);
+    for (const prefix of prefixes) {
+      expect(prefix.startsWith("/") && prefix.endsWith("/")).toBe(true);
+      expect(prefix.includes("//")).toBe(false);
+    }
+    // Assignment is whole-segment, so no declared prefix may be a path prefix of another: `/demo-1/` can never own `/demo-1-london/`.
+    for (const left of prefixes) {
+      for (const right of prefixes) {
+        if (left === right) continue;
+        expect(right.startsWith(left), `${right} is captured by ${left}`).toBe(false);
+      }
+    }
+  });
+
+  it("names an entry Site the declaration itself binds", () => {
+    if (config.default === undefined) return;
+    expect(
+      config.sites.some(
+        (site) => site.facetId === config.default?.facetId && site.siteId === config.default?.siteId,
+      ),
+    ).toBe(true);
+  });
+});

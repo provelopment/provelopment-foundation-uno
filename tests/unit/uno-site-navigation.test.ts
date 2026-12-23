@@ -21,7 +21,16 @@ import {
   type UnoPresentationConfig,
 } from "../../src/core/efs/uno-presentation";
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { resolve } from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+import { isUnoBrandFileName, resolveUnoBrandAsset, validateUnoSvgArtwork } from "../../src/adapters/brand/uno-brand-asset";
+import { UnoNavigationGlyph, UnoSiteFrame, UnoSiteRail } from "../../src/components/uno-site-shell";
+import { UNO_NAVIGATION_ICONS, isUnoNavigationIcon } from "../../src/core/efs/uno-navigation-icon";
+import { readUnoBarPosition, readUnoNavigationToggleArtwork } from "../../src/core/efs/uno-presentation-shell";
+import type { UnoDictionary } from "../../src/core/i18n/uno-dictionary";
 
 /** One accepted Page plan, with only the fields navigation actually reads. */
 function page(
@@ -300,6 +309,390 @@ describe("the navigation planner derives entries and never declares them", () =>
 
 
 
+
+describe("WO-STD-008a — the bar placement is a closed, optional declaration", () => {
+  const site = (extra: Record<string, unknown>) => ({
+    version: 1,
+    sites: [{ site: { facetId: "foundation", siteId: "main" }, navigation: { items: [{ page: "home" }] }, ...extra }],
+  });
+  const starter = [
+    page("home", "/en-001", { title: "Home" }),
+    page("about", "/en-001/about", { title: "About" }),
+  ];
+
+  it("accepts top, bottom and an omitted placement, and reports the omission as null", () => {
+    expect(readUnoBarPosition(undefined)).toBeNull();
+    expect(readUnoBarPosition("top")).toBe("top");
+    expect(readUnoBarPosition("bottom")).toBe("bottom");
+    for (const barPosition of ["middle", "Top", "", 7, null, {}, []]) {
+      expect(readUnoBarPosition(barPosition), JSON.stringify(barPosition)).toBe("presentation:shell-invalid");
+      expect(validateUnoPresentationConfig(site({ barPosition })), JSON.stringify(barPosition))
+        .toMatchObject({ accepted: false, reason: "presentation:shell-invalid" });
+    }
+    const omitted = validateUnoPresentationConfig(site({}));
+    expect(omitted.accepted).toBe(true);
+    if (!omitted.accepted) return;
+    expect(selectUnoPresentationSite(omitted.config, { facetId: "foundation", siteId: "main" })?.shell.barPosition).toBeNull();
+    const authored = validateUnoPresentationConfig(site({ barPosition: "top" }));
+    expect(authored.accepted).toBe(true);
+    if (!authored.accepted) return;
+    expect(selectUnoPresentationSite(authored.config, { facetId: "foundation", siteId: "main" })?.shell.barPosition).toBe("top");
+  });
+
+  it("refuses a placement smuggled into another envelope", () => {
+    expect(validateUnoPresentationConfig(site({ navigation: { items: [{ page: "home" }], barPosition: "top" } })))
+      .toMatchObject({ accepted: false, reason: "presentation:navigation-invalid" });
+  });
+
+  it("carries the authored placement to the plan, and null when the Site authored none", () => {
+    const planned = (barPosition: "top" | "bottom" | undefined) => {
+      const validated = validateUnoPresentationConfig(site(barPosition === undefined ? {} : { barPosition }));
+      if (!validated.accepted) throw new Error(validated.reason);
+      return planUnoSiteNavigation({
+        site: { facetId: "foundation", siteId: "main" },
+        localeTag: "en-001",
+        currentPageId: "home",
+        currentPathname: "/en-001",
+        pages: starter,
+        presentation: validated.config,
+      });
+    };
+    const top = planned("top");
+    expect(top.status).toBe("planned");
+    if (top.status !== "planned") return;
+    expect(top.plan.barPosition).toBe("top");
+    const bottom = planned("bottom");
+    expect(bottom.status).toBe("planned");
+    if (bottom.status !== "planned") return;
+    expect(bottom.plan.barPosition).toBe("bottom");
+    const omitted = planned(undefined);
+    expect(omitted.status).toBe("planned");
+    if (omitted.status !== "planned") return;
+    expect(omitted.plan.barPosition).toBeNull();
+  });
+
+  it("marks the frame with the authored placement and states the bottom default when none was authored", () => {
+    // `UnoSiteFrame` declares `children` among its props, so the element is assembled with that prop rather than as a third argument.
+    const frame = (barPosition?: "top" | "bottom" | null) =>
+      renderToStaticMarkup(
+        createElement(
+          UnoSiteFrame,
+          Object.assign(
+            { barPosition, layout: "narrow" as const, mode: "bar" as const, modeChooser: false },
+            { children: createElement("p", null, "body") },
+          ),
+        ),
+      );
+    expect(frame("top")).toContain('data-bar="top"');
+    expect(frame("bottom")).toContain('data-bar="bottom"');
+    expect(frame(null)).toContain('data-bar="bottom"');
+    expect(frame(undefined)).toContain('data-bar="bottom"');
+  });
+});
+
+describe("WO-STD-008a — navigation artwork references are confined, closed and optional", () => {
+  const site = { facetId: "foundation", siteId: "main" };
+  const asset = (path: string) => ({ zone: "brand", path });
+  const navPresentation = (navigation: unknown) => {
+    const validated = validateUnoPresentationConfig({
+      version: 1,
+      sites: [{ site, primaryAction: "home", navigation }],
+    });
+    if (!validated.accepted) throw new Error(validated.reason);
+    return validated.config;
+  };
+  const pages = [
+    page("home", "/en-001", { title: "Home" }),
+    page("about", "/en-001/about", { title: "About" }),
+  ];
+  const plan = (config: UnoPresentationConfig) =>
+    planUnoSiteNavigation({
+      site,
+      localeTag: "en-001",
+      currentPageId: "home",
+      currentPathname: "/en-001",
+      pages,
+      presentation: config,
+    });
+
+  it("accepts a confined brand-zone file reference on an item and carries it to the entry unchanged", () => {
+    const outcome = plan(
+      navPresentation({
+        items: [{ page: "home", icon: "home", artwork: asset("icon-home.svg") }, { page: "about" }],
+      }),
+    );
+    expect(outcome.status).toBe("planned");
+    if (outcome.status !== "planned") return;
+    expect(outcome.plan.entries.map((entry) => [entry.pageId, entry.icon, entry.artwork ?? null])).toEqual([
+      ["home", "home", asset("icon-home.svg")],
+      ["about", null, null],
+    ]);
+    // The header action is not a rail destination, so it never borrows artwork.
+    expect(outcome.plan.action?.artwork ?? null).toBeNull();
+  });
+
+  it("accepts the flat-name shorthand as the same brand-zone reference, and refuses a non-flat or escaping name", () => {
+    const outcome = plan(
+      navPresentation({ items: [{ page: "home", artwork: "icon-home.svg" }, { page: "about" }] }),
+    );
+    expect(outcome.status).toBe("planned");
+    if (outcome.status !== "planned") return;
+    expect(outcome.plan.entries.map((entry) => entry.artwork ?? null)).toEqual([
+      { zone: "brand", path: "icon-home.svg" },
+      null,
+    ]);
+    // The shorthand resolves exactly as an explicit brand asset does: it is the same confined declaration, not a second kind of asset.
+    expect(resolveUnoBrandAsset(process.cwd(), outcome.plan.entries[0]?.artwork?.path ?? "")).toBe("/brand/icon-home.svg?v=cb742a3b1aa0");
+    for (const artwork of ["../icon-home.svg", "nested/icon-home.svg", "Icon-Home.svg", "icon home.svg", "a..b.svg", ""]) {
+      expect(
+        validateUnoPresentationConfig({
+          version: 1,
+          sites: [{ site, navigation: { items: [{ page: "home", artwork }] } }],
+        }),
+        JSON.stringify(artwork),
+      ).toMatchObject({ accepted: false, reason: "presentation:asset-invalid" });
+    }
+  });
+
+  it("refuses markup, URLs, foreign zones, traversal, nested names and an empty reference as item artwork", () => {
+    const refused: unknown[] = [
+      asset("../icon-home.svg"),
+      asset("/icon-home.svg"),
+      asset("nested/icon-home.svg"),
+      asset("icon-home.svg?x=1"),
+      { zone: "theme", path: "icon-home.svg" },
+      { path: "icon-home.svg" },
+      { zone: "brand" },
+      {},
+      "https://example.com/icon-home.svg",
+      "<svg xmlns=\"http://www.w3.org/2000/svg\"/>",
+      null,
+      7,
+    ];
+    for (const artwork of refused) {
+      expect(
+        validateUnoPresentationConfig({
+          version: 1,
+          sites: [{ site, navigation: { items: [{ page: "home", artwork }] } }],
+        }),
+        JSON.stringify(artwork),
+      ).toMatchObject({ accepted: false, reason: "presentation:asset-invalid" });
+    }
+    // A flat name that is not artwork this product serves keeps its declaration shape but can never resolve to a servable `src`:
+    // the confined reader refuses it at resolution, so the shell falls back to the drawn glyph rather than showing a broken image.
+    for (const name of ["icon-home.txt", "icon-home", "icon-home.png"]) {
+      expect(resolveUnoBrandAsset(process.cwd(), name), name).toBeNull();
+    }
+  });
+});
+
+describe("WO-STD-008a — the navigation toggle pair and the rendered artwork", () => {
+  const site = { facetId: "foundation", siteId: "main" };
+  const asset = (path: string) => ({ zone: "brand", path });
+  const dictionary = JSON.parse(
+    readFileSync(resolve(process.cwd(), "deployment/i18n/en-001.json"), "utf8"),
+  ) as unknown as UnoDictionary;
+
+  it("accepts an open/close toggle pair on the navigation, and refuses an empty or malformed pair", () => {
+    const pair = { open: asset("sidebar-open.svg"), close: asset("sidebar-close.svg") };
+    expect(readUnoNavigationToggleArtwork(undefined)).toBeNull();
+    expect(readUnoNavigationToggleArtwork(pair)).toEqual(pair);
+    expect(readUnoNavigationToggleArtwork({ open: asset("sidebar-open.svg") }))
+      .toEqual({ open: asset("sidebar-open.svg"), close: null });
+    for (const artwork of [{}, { open: {} }, { open: asset("../x.svg") }, { middle: asset("sidebar-open.svg") }, "open", null]) {
+      expect(readUnoNavigationToggleArtwork(artwork), JSON.stringify(artwork)).toBe("presentation:asset-invalid");
+      expect(
+        validateUnoPresentationConfig({ version: 1, sites: [{ site, navigation: { items: [{ page: "home" }], artwork } }] }),
+        JSON.stringify(artwork),
+      ).toMatchObject({ accepted: false, reason: "presentation:asset-invalid" });
+    }
+    const validated = validateUnoPresentationConfig({
+      version: 1,
+      sites: [{ site, navigation: { items: [{ page: "home" }], artwork: pair } }],
+    });
+    expect(validated.accepted).toBe(true);
+    if (!validated.accepted) return;
+    const planned = planUnoSiteNavigation({
+      site,
+      localeTag: "en-001",
+      currentPageId: "home",
+      currentPathname: "/en-001",
+      pages: [page("home", "/en-001", { title: "Home" })],
+      presentation: validated.config,
+    });
+    expect(planned.status).toBe("planned");
+    if (planned.status !== "planned") return;
+    expect(planned.plan.toggleArtwork).toEqual(pair);
+  });
+
+  it("keeps the closed built-in token vocabulary unchanged: artwork is not a new icon token", () => {
+    expect(UNO_NAVIGATION_ICONS).toEqual(["home", "about", "components", "contact", "documents"]);
+    expect(isUnoNavigationIcon("process")).toBe(false);
+    expect(isUnoNavigationIcon("icon-home")).toBe(false);
+    expect(validateUnoPresentationConfig({
+      version: 1,
+      sites: [{ site, navigation: { items: [{ page: "home", icon: "process" }] } }],
+    })).toMatchObject({ accepted: false, reason: "presentation:item-invalid" });
+    // A Site that names no icon and no artwork still renders the neutral drawing — never a broken image or an abbreviation.
+    const glyph = renderToStaticMarkup(createElement(UnoNavigationGlyph, { name: null }));
+    expect(glyph).toContain("<circle");
+    expect(glyph).toContain('aria-hidden="true"');
+  });
+
+  it("renders authored artwork as decorative marks and keeps the authored label as the accessible name", () => {
+    const entries = [
+      { pageId: "home", href: "/en-001", label: "Home", current: true, icon: "home" as const, artwork: asset("icon-home.svg") },
+      { pageId: "about", href: "/en-001/about", label: "About", current: false, icon: "about" as const, artwork: asset("icon-about.svg") },
+    ];
+    const html = renderToStaticMarkup(
+      createElement(UnoSiteRail, {
+        artworkOf: (entry: { readonly artwork?: { readonly path: string } | null }) =>
+          entry.artwork == null ? null : { src: `/brand/${entry.artwork.path}?v=proved` },
+        copy: dictionary,
+        entries,
+        railHrefOf: (next: "compact" | "expanded") => `/uno-rail/${next}/en-001`,
+        state: "compact",
+        toggleArtwork: {
+          open: { src: "/brand/sidebar-open.svg?v=open" },
+          close: { src: "/brand/sidebar-close.svg?v=close" },
+        },
+      }),
+    );
+    // The authored label is still the accessible name; the picture is decorative in every one of its presentations.
+    expect(html).toContain('aria-label="Home"');
+    expect(html).toContain('aria-label="About"');
+    for (const src of ["/brand/icon-home.svg?v=proved", "/brand/icon-about.svg?v=proved"]) {
+      expect(html).toContain(`src="${src}"`);
+    }
+    // Two destinations, each rendered in the panel and in the strip: four destination marks, all decorative.
+    expect((html.match(/uno-nav__mark"><img[^>]*>/gu) ?? []).length).toBe(4);
+    // The two toggle states contribute the other two decorative images of the same class.
+    expect((html.match(/<img[^>]*class="uno-nav__icon"[^>]*>/gu) ?? []).length).toBe(6);
+    for (const img of html.match(/<img[^>]*>/gu) ?? []) expect(img).toContain('aria-hidden="true"');
+    // Current-Page indication is unaffected by artwork.
+    expect((html.match(/aria-current="page"/gu) ?? []).length).toBe(2);
+    // The disclosure offers to open in the closed state and to close in the open state, from the authored pair.
+    expect(html).toContain("uno-rail__toggle-state--closed");
+    expect(html).toContain("uno-rail__toggle-state--open");
+    expect(html).toContain('src="/brand/sidebar-open.svg?v=open"');
+    expect(html).toContain('src="/brand/sidebar-close.svg?v=close"');
+    // The persisted disclosure shows the closed-state mark while the rail is compact instead of the drawn chevron.
+    expect(html).toMatch(/class="uno-rail__toggle-glyph"[^>]*src="\/brand\/sidebar-open\.svg\?v=open"/u);
+    expect(html).not.toContain('<svg aria-hidden="true" class="uno-rail__toggle-glyph"');
+  });
+
+  it("falls back to the drawn glyphs and chevron when no artwork was authored", () => {
+    const entries = [
+      { pageId: "home", href: "/en-001", label: "Home", current: true, icon: "home" as const },
+    ];
+    const html = renderToStaticMarkup(
+      createElement(UnoSiteRail, {
+        copy: dictionary,
+        entries,
+        railHrefOf: (next: "compact" | "expanded") => `/uno-rail/${next}/en-001`,
+        state: "compact",
+      }),
+    );
+    expect(html).not.toContain("<img");
+    expect(html).toMatch(/<svg aria-hidden="true" class="uno-rail__toggle-glyph"/u);
+    expect((html.match(/class="uno-nav__icon"/gu) ?? []).length).toBe(3);
+  });
+});
+
+describe("WO-STD-008a — the committed demo artwork and declaration", () => {
+  const APPROVED_ARTWORK: Readonly<Record<string, string>> = {
+    "icon-home.svg": "cb742a3b1aa0007ec0c3f26f898e5833c6e67476e136b8eae3c52e2f2c751b5c",
+    "icon-services.svg": "ce90da20b8a0ecf43f00dba7d129064c829f15bb1a7a9265f261579b3d246196",
+    "icon-portfolio.svg": "9b0506b842b0ecde35037882f8de145563bb7aee41e627d5060f885ea6229035",
+    "icon-process.svg": "70565936c915e95a1c48948a388a073e13520218a92a27d91e7ffb44a362a0f3",
+    "icon-about.svg": "bf4377dff0aaaddf1676a4bb7292f90f1102f19daaca7021331ba6a191317c1c",
+    "icon-faq.svg": "5c7e8783641882e83ae36fc23dbd16add35bf2f7e3fcd4650f293054a9d3eb61",
+    "icon-contact.svg": "a6a9b259fdc7a1bc5a8a06507e1c5246035774a0dfca929e3838c5fa6f9711b0",
+    "sidebar-open.svg": "0354e9ebeb4f875dedf6b5b242790e7bfd2a098eb8008323b82a81f255449ff6",
+    "sidebar-close.svg": "9c546a639dbfff17ec8f017c32bb3330eba4fdfc4554fdbe2e00c6d10a4261d9",
+  };
+
+  it("ships the nine approved artwork files, each admitted by the confined brand resolver and inert as SVG", () => {
+    for (const [file, expected] of Object.entries(APPROVED_ARTWORK)) {
+      const path = resolve(process.cwd(), "public/brand", file);
+      expect(isUnoBrandFileName(file), file).toBe(true);
+      // The one confined reader proves the file exists inside the zone, is regular, and its bytes are the artwork the name claims.
+      expect(resolveUnoBrandAsset(process.cwd(), file), file).toBe(`/brand/${file}?v=${expected.slice(0, 12)}`);
+      expect(validateUnoSvgArtwork(readFileSync(path, "utf8")), file).toEqual({ ok: true, reason: null });
+      expect(createHash("sha256").update(readFileSync(path)).digest("hex"), file).toBe(expected);
+    }
+  });
+
+  it("declares the artwork only on demo Sites, with both businesses' destinations and both toggle states", () => {
+    const committed = JSON.parse(
+      readFileSync(resolve(process.cwd(), "deployment/site.config.json"), "utf8"),
+    ) as {
+      readonly sites: readonly {
+        readonly site: { readonly facetId: string; readonly siteId: string };
+        readonly barPosition?: string;
+        readonly navigation?: {
+          readonly items: readonly { readonly page: string; readonly artwork?: unknown }[];
+          readonly artwork?: { open?: unknown; close?: unknown };
+        };
+      }[];
+    };
+    const byKey = new Map(committed.sites.map((entry) => [`${entry.site.facetId}/${entry.site.siteId}`, entry]));
+    const expectedByPage: Readonly<Record<string, string>> = {
+      home: "icon-home.svg",
+      offerings: "icon-services.svg",
+      portfolio: "icon-portfolio.svg",
+      "how-it-works": "icon-process.svg",
+      about: "icon-about.svg",
+      faqs: "icon-faq.svg",
+      contact: "icon-contact.svg",
+    };
+    for (const [facetId, siteId] of [
+      ["landscapes", "ww"],
+      ["landscapes", "london"],
+      ["landscapes", "los-angeles"],
+      ["landscapes", "new-york"],
+      ["landscapes", "sydney"],
+      ["landscapes", "toronto"],
+      ["cleaning", "ww"],
+    ] as const) {
+      const entry = byKey.get(`${facetId}/${siteId}`);
+      expect(entry, `${facetId}/${siteId}`).toBeDefined();
+      // Authored placement is declared on the two Demo Business global Sites only; every other Site omits it (bottom default).
+      // Demo Business 2 (`cleaning`) is the facet that authors the top bar, so its one Site shows it at every address of that business;
+      // Demo Business 1 (`landscapes`) authors `bottom` on its global Site and its five location Sites omit — the default is the same
+      // bottom bar, so no Site of one business ever presents the other's placement.
+      expect(entry?.barPosition, `${facetId}/${siteId}`).toBe(
+        siteId === "ww" ? (facetId === "landscapes" ? "bottom" : "top") : undefined,
+      );
+      const items = entry?.navigation?.items ?? [];
+      for (const item of items) {
+        expect(item.artwork, `${facetId}/${siteId}: ${item.page}`).toBe(expectedByPage[item.page]);
+        expect(APPROVED_ARTWORK[String(item.artwork)], `${facetId}/${siteId}: ${item.page}`).toBeDefined();
+      }
+      expect(entry?.navigation?.artwork, `${facetId}/${siteId}: toggle pair`).toEqual({
+        open: "sidebar-open.svg",
+        close: "sidebar-close.svg",
+      });
+      expect(items.every((item) => typeof item.artwork === "string"), `${facetId}/${siteId}: all artwork`).toBe(true);
+    }
+    // Demo Business 1 declares Our Work; Demo Business 2 declares How it works beside Services.
+    expect(byKey.get("landscapes/ww")?.navigation?.items.map((item) => item.page))
+      .toEqual(["home", "offerings", "portfolio", "about", "faqs", "contact"]);
+    expect(byKey.get("cleaning/ww")?.navigation?.items.map((item) => item.page))
+      .toEqual(["home", "offerings", "how-it-works", "about", "faqs", "contact"]);
+    // The neutral starter and the project Site author no placement and no demo artwork: those keys stay optional.
+    for (const key of ["foundation/main", "foundation/germany", "uno/project"]) {
+      const entry = byKey.get(key);
+      expect(entry?.barPosition, key).toBeUndefined();
+      expect(entry?.navigation?.artwork, key).toBeUndefined();
+      for (const item of entry?.navigation?.items ?? []) expect(item.artwork, `${key}: ${item.page}`).toBeUndefined();
+    }
+    // The other Landscapes locations keep the default placement (omitted) while still carrying Demo Business 1's artwork.
+    for (const key of ["landscapes/london", "landscapes/los-angeles", "landscapes/new-york", "landscapes/sydney", "landscapes/toronto"]) {
+      expect(byKey.get(key)?.barPosition, key).toBeUndefined();
+    }
+  });
+});
 
 describe("the committed configuration agrees with the committed manifest", () => {
   it("names only Pages the declared Site authors, and every published starter Page is named exactly once", () => {

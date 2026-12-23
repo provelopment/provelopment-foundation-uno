@@ -61,6 +61,25 @@ const EXCLUDE_NAMES = Object.freeze([".DS_Store", "Thumbs.db", "tsconfig.tsbuild
 const EXCLUDE_PATHS = Object.freeze(["deployment/uno.deploy.json"]);
 const EXCLUDE_SEGMENTS = Object.freeze(["node_modules", ".next", ".git", ".temp", ".working-trees", ".docs", ".seaop", ".vercel", ".pnpm-store"]);
 
+// The demonstration navigation artwork (`WO-STD-008a`): nine demo-only marks in `public/brand/`, declared only by the demo Sites in
+// `deployment/site.config.json`. Eight are unmodified Tabler Icons 3.46.0 pictograms under the MIT licence; `icon-services.svg` is
+// Provelopment original artwork. The notice is rendered from this list against the payload actually collected, so a distribution
+// that carries the marks names their licence and one that does not (the neutral starter) never claims a third-party icon set.
+const DEMO_NAVIGATION_ARTWORK = Object.freeze([
+  Object.freeze({ path: "public/brand/icon-home.svg", attribution: "Tabler Icons 3.46.0 `home`, MIT" }),
+  Object.freeze({ path: "public/brand/icon-services.svg", attribution: "Provelopment original artwork" }),
+  Object.freeze({ path: "public/brand/icon-portfolio.svg", attribution: "Tabler Icons 3.46.0 `briefcase-2`, MIT" }),
+  Object.freeze({ path: "public/brand/icon-process.svg", attribution: "Tabler Icons 3.46.0 `timeline`, MIT" }),
+  Object.freeze({ path: "public/brand/icon-about.svg", attribution: "Tabler Icons 3.46.0 `info-circle`, MIT" }),
+  Object.freeze({ path: "public/brand/icon-faq.svg", attribution: "Tabler Icons 3.46.0 `question-mark`, MIT" }),
+  Object.freeze({ path: "public/brand/icon-contact.svg", attribution: "Tabler Icons 3.46.0 `address-book`, MIT" }),
+  Object.freeze({ path: "public/brand/sidebar-open.svg", attribution: "Tabler Icons 3.46.0 `layout-sidebar-left-expand`, MIT" }),
+  Object.freeze({ path: "public/brand/sidebar-close.svg", attribution: "Tabler Icons 3.46.0 `layout-sidebar-left-collapse`, MIT" }),
+]);
+
+/** The shipped provenance ledger that carries the full MIT text, donor pin and per-file digests for the demonstration. */
+const DEMO_PROVENANCE_DOCUMENT = "docs/provenance/web1-demo-migration.md";
+
 /** Every file under one path, in sorted order, skipping the excluded material. */
 function collect(path) {
   const absolute = resolve(ROOT, path);
@@ -372,13 +391,75 @@ function reviewedRuntimeAttribution() {
 }
 
 /**
+ * The `Content and media` section of the notice, rendered from the payload the distribution actually carries.
+ *
+ * `WO-STD-008a` ships nine demonstration navigation marks in `public/brand/` — eight unmodified Tabler Icons 3.46.0 pictograms under the MIT licence
+ * and one Provelopment original — together with demonstration Pages and imagery derived from the pinned donor. The notice must name that artwork and
+ * its licence and point at the shipped provenance ledger (full MIT text, donor pin, per-file digests). A payload without the marks (the neutral
+ * starter) must keep the earlier no-third-party statement rather than inherit a claim about artwork it does not carry.
+ */
+function contentMediaLines(files) {
+  const present = new Set(files ?? []);
+  const artwork = DEMO_NAVIGATION_ARTWORK.filter((entry) => present.has(entry.path));
+  const demoPages = [...present].some((path) => /^deployment\/efs\/content\/(?:cleaning|landscapes)-/u.test(path));
+  const demoMedia = [...present].some((path) => path.startsWith("deployment/content/assets/"));
+  const provenanceShipped = present.has(DEMO_PROVENANCE_DOCUMENT);
+  const lines = ["## Content and media", ""];
+  if (artwork.length > 0) {
+    const marks = artwork
+      .map((entry) => `\`${entry.path.slice("public/brand/".length)}\` (${entry.attribution})`)
+      .join("; ");
+    const tabler = artwork.filter((entry) => entry.attribution.includes("Tabler Icons"));
+    const originals = artwork.filter((entry) => !entry.attribution.includes("Tabler Icons"));
+    const attribution = [
+      tabler.length === 0
+        ? ""
+        : `${tabler.length} of them are unmodified Tabler Icons 3.46.0 pictograms redistributed under the MIT licence, Copyright (c) 2020-2026 Paweł Kuna`,
+      originals.length === 0
+        ? ""
+        : `${originals.map((entry) => `\`${entry.path.slice("public/brand/".length)}\``).join(" and ")} ${originals.length === 1 ? "is" : "are"} Provelopment original artwork`,
+    ]
+      .filter((part) => part !== "")
+      .join("; ");
+    lines.push(
+      `**Demonstration navigation artwork.** This distribution ships the demonstration navigation marks in \`public/brand/\`: ${marks}. ${attribution}.`,
+      `The full MIT licence text, the donor pin and the per-file blob ids and SHA-256 digests are in \`${DEMO_PROVENANCE_DOCUMENT}\`${provenanceShipped ? ", which ships with this distribution" : ""}.`,
+      "",
+    );
+  }
+  if (demoPages || demoMedia) {
+    lines.push(
+      "The demonstration Pages in `deployment/efs/content/` and the shared business imagery in `deployment/content/assets/` are derived",
+      "from the pinned donor `provelopment/provelopment-web-1` at `cf7596ff96e4d47ee74a7f8fc4ef8de216b76314` (Apache-2.0); the",
+      `reconciliation and provenance are recorded in \`${DEMO_PROVENANCE_DOCUMENT}\`. The neutral starter Pages are synthetic text written for`,
+      "this distribution. No third-party font file or trademark is shipped, and every image an installation serves must be owned by the",
+      "operator.",
+      "",
+    );
+  } else if (artwork.length === 0) {
+    lines.push(
+      "No third-party copy, photograph, icon set, font file or trademark is shipped. Every authored Page in `deployment/efs/content/`",
+      "is synthetic starter text written for this distribution, and every image an installation serves must be owned by the operator.",
+      "",
+    );
+  } else {
+    lines.push(
+      "Other than the demonstration navigation artwork named above, no third-party copy, photograph, font file or trademark is shipped.",
+      "Every image an installation serves must be owned by the operator.",
+      "",
+    );
+  }
+  return lines;
+}
+
+/**
  * Render the attribution notice the distribution must carry, from reviewed facts only (`R2`).
  *
  * WHY THIS IS A PURE RENDERER. The packager used to write the payload first and call `writeNotice`, which could then throw — leaving a half-built
  * release, and in the worst case a removed directory, behind a refusal. Rendering the notice from `reviewedRuntimeAttribution()` **before** anything is
  * removed or written makes the refusal side-effect free: the pre-existing release, archive, sums and expected identity are exactly as they were.
  */
-function noticeText(manifest, rows) {
+function noticeText(manifest, rows, files) {
   const lines = [
     "# Foundation Uno — attribution notice",
     "",
@@ -430,11 +511,7 @@ function noticeText(manifest, rows) {
     "quotas and incident response. `deployment/uno.env.example` carries every configuration name with placeholder values only.",
     "Delivery is **OFF** in this distribution: no transport is selected, no credential is present and no address is real.",
     "",
-    "## Content and media",
-    "",
-    "No third-party copy, photograph, icon set, font file or trademark is shipped. Every authored Page in `deployment/efs/content/`",
-    "is synthetic starter text written for this distribution, and every image an installation serves must be owned by the operator.",
-    "",
+    ...contentMediaLines(files),
   ];
   return `${lines.join("\n")}\n`;
 }
@@ -538,7 +615,7 @@ export function packageRelease(options = {}) {
   // whatever string an installed copy happens to carry. The release name is derived from the committed manifest for the same reason.
   const attribution = reviewedRuntimeAttribution();
   const manifest = attribution.manifest;
-  const notice = noticeText(manifest, attribution.rows);
+  const notice = noticeText(manifest, attribution.rows, files);
   const releaseDir = join(outputRoot, `${manifest.name}-${manifest.version}`);
   // `IC6.4`: read the payload from the commit, write the commit's bytes, and record how far the checkout had drifted from it. Divergence is
   // reported, not silently repaired: a working tree that differs from the commit is exactly the state this identity must not depend on.

@@ -440,6 +440,131 @@ main,
   text-decoration: none;
 }
 
+/* --- The four context selectors and the authored notice (`WO-STD-008`) ---------------------------- */
+
+/* ONE ROW, FOUR FIELDS, IN READING ORDER. The row is the first thing in the controls region and the first thing after it in the document, and
+   it wraps rather than scrolling: at 360 px the four fields stack, and each keeps its own visible label, so nothing depends on placeholder text
+   or on the select's current value to be understood. */
+.uno-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.4rem 0.75rem;
+  min-inline-size: 0;
+}
+
+.uno-context__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.uno-context__label {
+  color: var(--uno-muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+/* The native control, styled rather than replaced: it keeps the platform's own keyboard handling, its own option list and its own touch
+   behaviour, which is the whole reason a `<select>` is used instead of a scripted list. */
+/* `WO-STD-008a` reflow: the row may shrink to the column at any text size instead of pushing the document sideways. Before this,
+   the select kept its flex automatic minimum (the width of its longest option) and, with the `14rem` cap at a 320 px viewport or a
+   200 % root, the row was wider than the window. The select now shrinks inside its field (its option list still opens at full
+   width natively, and the label stays visible), the submit button keeps its own 2.25rem target rather than being squashed, and
+   nothing is clipped or masked: the document simply fits. */
+.uno-context__form {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.uno-context__control {
+  display: flex;
+  align-items: stretch;
+  gap: 0.25rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.uno-context__select {
+  min-block-size: 2.25rem;
+  max-inline-size: 14rem;
+  min-inline-size: 0;
+  flex: 0 1 auto;
+  padding-block: 0.25rem;
+  padding-inline: 0.5rem 1.6rem;
+  border: 1px solid var(--uno-border);
+  border-radius: var(--uno-radius);
+  background-color: var(--uno-background);
+  color: var(--uno-foreground);
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+/* `WO-STD-008` §7.3: activation is explicit and needs no script, so each select carries one submit control. It is a 44px target, it inherits
+   the visible focus ring, and it carries the field's own name rather than an invented word. */
+.uno-context__go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.25rem;
+  flex: 0 0 auto;
+  border: 1px solid var(--uno-border);
+  border-radius: var(--uno-radius);
+  background-color: var(--uno-surface);
+  color: var(--uno-foreground);
+  cursor: pointer;
+}
+
+.uno-context__go svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+.uno-context__go:hover {
+  background-color: var(--uno-surface-strong);
+}
+
+.uno-context__go:focus-visible {
+  outline: 3px solid var(--uno-focus);
+  outline-offset: 2px;
+}
+
+/* A single eligible choice is text, not a control: it costs no focus stop, cannot be opened and cannot be submitted. */
+.uno-context__value {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.uno-context__current {
+  color: var(--uno-foreground);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+/* THE NOTICE IS CONTENT, NOT CHROME. One paragraph in the Page's own reading column, above its first heading, tinted just enough to read as an
+   aside that belongs to this document — never an alert, never dismissible, never conditional on a locale guess. A Site that authored no notice
+   renders no element and no wrapper, so this rule never applies to an empty slot. */
+.uno-notice {
+  margin: 0 0 1.5rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--uno-border);
+  border-inline-start: 0.35rem solid var(--uno-accent);
+  border-radius: var(--uno-radius);
+  background-color: var(--uno-accent-soft);
+  color: var(--uno-foreground);
+  font-size: 0.95rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
 /* --- The shell frame: two compositions, one reading measure (`F5`, UX-01…UX-07) -------------------
 
    ONE DOCUMENT, TWO COMPOSITIONS. `data-nav` on the frame is the composition in force — the Site's own, unless a visitor
@@ -612,6 +737,26 @@ main,
   block-size: 1rem;
 }
 
+/* `WO-STD-008a`: an authored toggle artwork pair. The transient panel's open state is document state (`<details open>`), so the
+   stylesheet chooses which authored mark is painted — the closed state offers to open the rail, the open state offers to close it —
+   and the pair's own boxes fill the summary mark exactly as the drawn glyph did. */
+.uno-rail__toggle-state {
+  display: inline-flex;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.uno-rail__toggle-state > .uno-nav__icon {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.uno-rail__disclosure[open] .uno-rail__toggle-state--closed,
+.uno-rail__disclosure:not([open]) .uno-rail__toggle-state--open {
+  display: none;
+}
+
 /* The persisted disclosure's own name stays available to assistive technology in both states. */
 .uno-rail__toggle-text {
   position: absolute;
@@ -701,18 +846,48 @@ main,
 
 .uno-frame[data-nav="bar"] {
   --uno-bar-reserve: calc(2.75rem + 1.25rem);
+}
+
+/* `WO-STD-008a`: the authored placement. `bottom` is the default and keeps the foot-of-window clearance the bar has always had;
+   an omitted `barPosition` renders `data-bar="bottom"`, so a declaration written before this key existed is unchanged. */
+.uno-frame[data-nav="bar"][data-bar="bottom"] {
   padding-block-end: var(--uno-bar-reserve);
+}
+
+/* `WO-STD-008a`: a Site that authored `barPosition: "top"` places the same one landmark directly below the header — in the document
+   flow, right after the header and before the reading column — and holds it to the start of the window while the Page scrolls under
+   it. The header itself is not pinned in either composition, so the landmark begins exactly where the header ends and neither the
+   identity nor the Page heading moves. The fixed bottom-bar rules above are overridden for `top` only. */
+.uno-frame[data-bar="top"] .uno-nav[data-variant="bar"] {
+  position: sticky;
+  inset-block-start: 0;
+  inset-block-end: auto;
+  border-block-start: 0;
+  border-block-end: 1px solid var(--uno-border);
 }
 
 /* The token is declared on `html` as well, because `scroll-padding` is read by the scrolling box — which is the document, not the frame.
    Without this the value is unresolvable there and the declaration is dropped, leaving a focused control under the bar. */
 html:has(.uno-frame[data-nav="bar"]) {
   --uno-bar-reserve: calc(2.75rem + 1.25rem);
+}
+
+html:has(.uno-frame[data-nav="bar"][data-bar="bottom"]) {
   scroll-padding-block-end: var(--uno-bar-reserve);
 }
 
-.uno-frame[data-nav="bar"] :is(a, button, input, textarea, select, summary) {
+/* `WO-STD-008a`: the top landmark holds the start of the window, so the same single reserve is asked at the start instead — of the
+   scrolling box and of every focusable control — so no anchor, heading, notice, CTA, focus target or the footer is ever under it. */
+html:has(.uno-frame[data-nav="bar"][data-bar="top"]) {
+  scroll-padding-block-start: var(--uno-bar-reserve);
+}
+
+.uno-frame[data-nav="bar"][data-bar="bottom"] :is(a, button, input, textarea, select, summary) {
   scroll-margin-block-end: var(--uno-bar-reserve);
+}
+
+.uno-frame[data-nav="bar"][data-bar="top"] :is(a, button, input, textarea, select, summary) {
+  scroll-margin-block-start: var(--uno-bar-reserve);
 }
 
 /* --- The bands (`UX-01`, `UX-02`, `UX-06`, `UX-07`) ---------------------------
@@ -1326,6 +1501,14 @@ html[data-layout="wide"] main.uno-narrow {
   .uno-header__controls {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  /* `WO-STD-008a` reflow: in the stacked controls the context row is a column-flex child, so its width was its
+     content's fit-content size — bounded by the widest option in a select, which at a 320 px viewport or a 200 % root is
+     wider than the window. The row takes the column's own width instead and its fields shrink to fit (the select has
+     `min-inline-size: 0` and the submit button keeps its own target). Nothing is clipped or masked; the row simply fits. */
+  .uno-header__controls > .uno-context {
+    inline-size: 100%;
   }
 
   .uno-header__row {

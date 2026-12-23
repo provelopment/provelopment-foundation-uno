@@ -25,11 +25,14 @@ import {
 } from "../core/efs/uno-presentation";
 import type { UnoNavigationIcon } from "../core/efs/uno-navigation-icon";
 import type {
+  UnoBarPosition,
+  UnoBrandAsset,
   UnoBranding,
   UnoBusiness,
   UnoFooterNavigation,
   UnoLayout,
   UnoNavigationMode,
+  UnoNavigationToggleArtwork,
   UnoReturnLink,
   UnoTheme,
 } from "../core/efs/uno-presentation-shell";
@@ -64,6 +67,12 @@ export interface UnoSiteNavigationEntry {
    * validated presentation and never derived from the label, the Page id or the route.
    */
   readonly icon: UnoNavigationIcon | null;
+  /**
+   * `WO-STD-008a`: the validated local navigation-artwork reference the Site declared for this entry, or `null` when it declared none.
+   * Copied from the validated presentation like `icon`; resolution to a servable `src` happens in the composition root, which owns the
+   * confined reader. It changes no destination and never replaces the built-in token vocabulary or the neutral fallback.
+   */
+  readonly artwork?: UnoBrandAsset | null;
 }
 
 /** The optional Site branding the header may display. `href` is present only when the home Page is itself eligible. */
@@ -107,6 +116,16 @@ export interface UnoSiteNavigationPlan {
   readonly branding: UnoBranding | null;
   /** `M1`: the optional authored return path, already validated. `null` means this Site published none. */
   readonly returnLink: UnoReturnLink | null;
+  /**
+   * `WO-STD-008a`: the authored placement of the `bar` composition's one persistent landmark, or `null` when the Site authored none (the
+   * document default, `bottom`, applies). A `sidebar` Site ignores it; returning to `bar` restores the authored placement.
+   */
+  readonly barPosition: UnoBarPosition | null;
+  /**
+   * `WO-STD-008a`: the authored open/close artwork pair for the navigation's own disclosure control, or `null` when the Site authored
+   * none (the shell keeps its drawn chevron). Resolution to servable `src` values happens in the composition root.
+   */
+  readonly toggleArtwork: UnoNavigationToggleArtwork | null;
 }
 
 /** The tagged outcome. */
@@ -173,6 +192,7 @@ export function planUnoSiteNavigation(input: UnoSiteNavigationInput): UnoSiteNav
       label,
       current: page.identity.pageId === input.currentPageId && page.identity.pathname === input.currentPathname,
       icon: item.icon,
+      artwork: item.artwork,
     }));
   }
   if (entries.length === 0) return { status: "absent", reason: "navigation:no-eligible-entry" };
@@ -188,8 +208,10 @@ export function planUnoSiteNavigation(input: UnoSiteNavigationInput): UnoSiteNav
       href: hrefOf(page.identity.pathname),
       label,
       current: page.identity.pageId === input.currentPageId && page.identity.pathname === input.currentPathname,
-      // `UX-02`: a footer link and the header's primary action are not rail destinations, so neither carries a declared icon.
+      // `UX-02`: a footer link and the header's primary action are not rail destinations, so neither carries a declared icon —
+      // and for the same reason neither carries a declared navigation-artwork reference (`WO-STD-008a`).
       icon: null,
+      artwork: null,
     });
   };
 
@@ -253,6 +275,8 @@ export function planUnoSiteNavigation(input: UnoSiteNavigationInput): UnoSiteNav
       business: declared.shell.business,
       branding: declared.shell.branding,
       returnLink: declared.shell.returnLink,
+      barPosition: declared.shell.barPosition,
+      toggleArtwork: declared.navigation.artwork,
     }),
   };
 }

@@ -21,6 +21,33 @@
 export const UNO_NAVIGATION_MODES = Object.freeze(["bar", "sidebar"] as const);
 export type UnoNavigationMode = (typeof UNO_NAVIGATION_MODES)[number];
 
+/**
+ * Where a `bar` composition places its one persistent navigation landmark (`WO-STD-008a`, ADR-004).
+ *
+ * `top` puts the landmark directly below the header; `bottom` keeps the reference's foot-of-window bar with its reserved clearance. An
+ * omitted declaration means `bottom`, which is the compatibility default every declaration written before this key existed asked for. A
+ * `sidebar` Site ignores the placement entirely: it renders the rail, and returning to `bar` restores whatever this Site authored.
+ */
+export const UNO_BAR_POSITIONS = Object.freeze(["top", "bottom"] as const);
+export type UnoBarPosition = (typeof UNO_BAR_POSITIONS)[number];
+
+/** Whether a value is one of the two bar placements. */
+export function isUnoBarPosition(value: unknown): value is UnoBarPosition {
+  return typeof value === "string" && (UNO_BAR_POSITIONS as readonly string[]).includes(value);
+}
+
+/**
+ * Validate the optional authored `barPosition`.
+ *
+ * `undefined` is the compatibility case and returns `null`: the Site authored no placement, so the document default (`bottom`) applies.
+ * A present value that is not one of the two placements refuses the Site entry rather than silently rendering the default.
+ */
+export function readUnoBarPosition(value: unknown): UnoBarPosition | null | UnoShellRefusal {
+  if (value === undefined) return null;
+  if (!isUnoBarPosition(value)) return "presentation:shell-invalid";
+  return value;
+}
+
 /** The document widths a Site may author. `narrow` is a reading column; `wide` is a full shell. */
 export const UNO_LAYOUTS = Object.freeze(["narrow", "wide"] as const);
 export type UnoLayout = (typeof UNO_LAYOUTS)[number];
@@ -282,6 +309,11 @@ export interface UnoShellDeclaration {
    * what every declaration written before this field existed asked for.
    */
   readonly navigationChooser: boolean;
+  /**
+   * `WO-STD-008a`: where a `bar` composition places its one persistent landmark, or `null` when the Site authored no placement and the
+   * document default (`bottom`) applies. A `sidebar` Site ignores it; returning to `bar` restores the authored placement.
+   */
+  readonly barPosition: UnoBarPosition | null;
 }
 
 
@@ -305,7 +337,9 @@ export type UnoShellRefusal =
   | "presentation:shell-invalid"
   | "presentation:asset-invalid"
   | "presentation:business-invalid"
-  | "presentation:footer-invalid";
+  | "presentation:footer-invalid"
+  /** `WO-STD-008`: a present per-Site `context` block the context contract refused. */
+  | "presentation:context-invalid";
 
 /** The closed vocabulary as frozen data, so a caller can assert membership without copying literals. */
 export const UNO_SHELL_REFUSALS: readonly UnoShellRefusal[] = Object.freeze([
@@ -313,6 +347,7 @@ export const UNO_SHELL_REFUSALS: readonly UnoShellRefusal[] = Object.freeze([
   "presentation:asset-invalid",
   "presentation:business-invalid",
   "presentation:footer-invalid",
+  "presentation:context-invalid",
 ]);
 
 /** One plain object check that refuses arrays and `null`. */
@@ -618,8 +653,13 @@ export function readUnoPageReference(value: unknown): string | UnoShellRefusal |
   return value;
 }
 
-/** One branding asset: a zone that names nothing but a token, and a path that cannot leave it. */
-function readBrandAsset(value: unknown): UnoBrandAsset | UnoShellRefusal {
+/**
+ * One branding asset: a zone that names nothing but a token, and a path that cannot leave it.
+ *
+ * Exported so the navigation contract (`uno-presentation.ts`) validates an authored navigation-artwork reference with the *same* reader the
+ * branding slots use — one confined asset policy, asked once, never a second opinion about what a brand-zone file reference is.
+ */
+export function readUnoBrandAsset(value: unknown): UnoBrandAsset | UnoShellRefusal {
   if (!isRecord(value)) return "presentation:asset-invalid";
   if (!hasExactly(value, ["zone", "path"], ["zone", "path"])) return "presentation:asset-invalid";
   const { zone, path } = value;
@@ -647,11 +687,71 @@ export function readUnoBranding(value: unknown): UnoBranding | UnoShellRefusal |
   for (const slot of ["header", "footer", "icon"] as const) {
     const declared = value[slot];
     if (declared === undefined) continue;
-    const read = readBrandAsset(declared);
+    const read = readUnoBrandAsset(declared);
     if (typeof read === "string") return read;
     slots[slot] = read;
   }
   return Object.freeze(slots);
+}
+
+/**
+ * One **navigation artwork reference** (`WO-STD-008a`): either the shared confined-asset declaration (`{zone, path}`, exactly what a
+ * branding slot is) or its flat file-name shorthand — a single file inside the one brand zone this product serves.
+ *
+ * WHY THE SHORTHAND. The zone is not a choice: `readUnoBrandAsset` admits exactly one (`UNO_BRAND_ZONE`), so a bare flat name names the
+ * same declaration, normalised here to the same frozen `UnoBrandAsset`. Both spellings pass through the same confined reader at
+ * resolution and neither can express markup, a URL, a nested path or another owner's zone — a bare name that the reader cannot prove is
+ * simply not served, falling back to the drawn glyph. The shorthand exists because the committed presentation has a declared byte
+ * budget (`UNO_SOURCE_LIMITS.configBytes`), and repeating the zone token on every demo destination is what would exceed it.
+ */
+export function readUnoBrandAssetReference(value: unknown): UnoBrandAsset | UnoShellRefusal {
+  if (typeof value === "string") {
+    // Flat, lower-case and bounded exactly like the reader's own file-name policy; `..`, slashes and an empty name are refused here.
+    if (!/^[a-z0-9][a-z0-9._-]{0,63}$/u.test(value)) return "presentation:asset-invalid";
+    if (value.includes("..")) return "presentation:asset-invalid";
+    return Object.freeze({ zone: UNO_BRAND_ZONE, path: value });
+  }
+  return readUnoBrandAsset(value);
+}
+
+/**
+ * One Site's authored navigation **toggle** artwork (`WO-STD-008a`).
+ *
+ * The rail's disclosure control offers to open the rail while it is closed and to close it while it is open, so its artwork is authored as
+ * a pair: `open` is drawn in the closed state and `close` in the open state. Each slot is a navigation artwork reference validated by the
+ * same reader as the branding slots — never SVG markup, a remote URL or a name derived from a label. A slot the Site omitted stays
+ * `null` and the shell falls back to its own drawn chevron, exactly as it did before this declaration existed.
+ */
+export interface UnoNavigationToggleArtwork {
+  readonly open: UnoBrandAsset | null;
+  readonly close: UnoBrandAsset | null;
+}
+
+/**
+ * Validate the optional authored navigation toggle artwork pair.
+ *
+ * `undefined` returns `null` (the compatibility case: no authored toggle artwork). A present but empty, malformed or unknown-key object
+ * refuses the declaration, because an empty artwork object would look like a working declaration while rendering the fallback.
+ */
+export function readUnoNavigationToggleArtwork(value: unknown): UnoNavigationToggleArtwork | null | UnoShellRefusal {
+  if (value === undefined) return null;
+  if (!isRecord(value)) return "presentation:asset-invalid";
+  if (!hasExactly(value, ["open", "close"], [])) return "presentation:asset-invalid";
+  let open: UnoBrandAsset | null = null;
+  if (value.open !== undefined) {
+    const read = readUnoBrandAssetReference(value.open);
+    if (typeof read === "string") return "presentation:asset-invalid";
+    open = read;
+  }
+  let close: UnoBrandAsset | null = null;
+  if (value.close !== undefined) {
+    const read = readUnoBrandAssetReference(value.close);
+    if (typeof read === "string") return "presentation:asset-invalid";
+    close = read;
+  }
+  // An authored pair with neither state names nothing this product can draw; refuse it rather than pretending it declared artwork.
+  if (open === null && close === null) return "presentation:asset-invalid";
+  return Object.freeze({ open, close });
 }
 
 /** One governed public contact fact, already resolved to a safe `href` and labelled by its owner (`F5`). */
@@ -673,4 +773,151 @@ export interface UnoShellLocation {
   readonly id: string;
   readonly lines: readonly string[];
   readonly directions: string | null;
+}
+
+/**
+ * The four selectors an authored `context` block may show or hide (`WO-STD-008` §7.5).
+ *
+ * The vocabulary is closed because it names the DOM: a selector this product does not render cannot be hidden, and a misspelt key would
+ * otherwise look like a working override while changing nothing.
+ */
+export const UNO_CONTEXT_SELECTOR_KEYS = Object.freeze(["facet", "site", "page", "language"] as const);
+export type UnoContextSelectorKey = (typeof UNO_CONTEXT_SELECTOR_KEYS)[number];
+
+/** The resolved visibility of the four selectors. `true` means visible. */
+export interface UnoContextVisibility {
+  readonly facet: boolean;
+  readonly site: boolean;
+  readonly page: boolean;
+  readonly language: boolean;
+}
+
+/** Every selector visible: the compatibility answer, and the answer for anything unrecognised. */
+export const UNO_CONTEXT_ALL_VISIBLE: UnoContextVisibility = Object.freeze({
+  facet: true,
+  site: true,
+  page: true,
+  language: true,
+});
+
+/**
+ * Validate one authored visibility object.
+ *
+ * `WO-STD-008` §7.5 fixes the rule: **an unset or unrecognised value means visible.** Visibility is presentation only — it never publishes,
+ * unpublishes, resets a selection or suppresses a descendant — so a partly wrong block must degrade to "show the control", never refuse the
+ * Site and never hide a destination the visitor still needs. Only the literal `false` hides, and a non-object yields the all-visible default.
+ */
+export function readUnoContextVisibility(value: unknown): UnoContextVisibility {
+  if (!isRecord(value)) return UNO_CONTEXT_ALL_VISIBLE;
+  return Object.freeze({
+    facet: value.facet !== false,
+    site: value.site !== false,
+    page: value.page !== false,
+    language: value.language !== false,
+  });
+}
+
+/** One per-Page override: the selectors this Page hides or shows. */
+export interface UnoContextPageDeclaration {
+  readonly selectors: UnoContextVisibility | null;
+}
+
+/**
+ * The per-Site demonstration context (`WO-STD-008` §7.4–§7.6).
+ *
+ * Every field is optional and every one is authored presentation data: a `notice` keyed by locale, default selector visibility, per-Page
+ * overrides and the authored counterpart groups. Nothing here can publish, bind, redirect or translate, and a Site that authors none of it
+ * renders exactly the shell it rendered before — no notice, no empty wrapper, no selector row.
+ */
+export interface UnoSiteContextDeclaration {
+  /** The authored demonstration notice, keyed by locale tag. Absent means this Site shows no notice at all. */
+  readonly notice: Readonly<Record<string, string>> | null;
+  /** The default visibility of the four selectors on this Site. `null` means the file stated none, which is all visible. */
+  readonly selectors: UnoContextVisibility | null;
+  /** Per-Page overrides, keyed by Page id. A Page named here but not published contributes nothing. */
+  readonly pages: Readonly<Record<string, UnoContextPageDeclaration>>;
+  /**
+   * The authored counterpart groups, keyed by Page id (`WO-STD-008` §7.4). Two Pages in different Sites share a group when they carry the
+   * same authored name; the product never derives a counterpart from a slug, a title or an index.
+   */
+  readonly pageGroups: Readonly<Record<string, string>>;
+}
+
+
+
+/** One authored locale-keyed text map: at least one entry, locale tags of the accepted shape, bounded display text. */
+function readContextTextMap(value: unknown, limit: number): Readonly<Record<string, string>> | UnoShellRefusal {
+  if (!isRecord(value)) return "presentation:context-invalid";
+  const entries = Object.entries(value);
+  if (entries.length === 0) return "presentation:context-invalid";
+  const texts: Record<string, string> = {};
+  for (const [localeTag, text] of entries) {
+    if (!/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/u.test(localeTag)) return "presentation:context-invalid";
+    if (!isText(text, limit)) return "presentation:context-invalid";
+    texts[localeTag] = text;
+  }
+  return Object.freeze(texts);
+}
+
+/** One per-Page override envelope: only `selectors`, whose value is read by the lenient visibility rule. */
+function readContextPage(value: unknown): UnoContextPageDeclaration | UnoShellRefusal {
+  if (!isRecord(value)) return "presentation:context-invalid";
+  if (!hasExactly(value, ["selectors"], [])) return "presentation:context-invalid";
+  if (value.selectors === undefined) return Object.freeze({ selectors: null });
+  if (!isRecord(value.selectors)) return "presentation:context-invalid";
+  return Object.freeze({ selectors: readUnoContextVisibility(value.selectors) });
+}
+
+/**
+ * Validate the optional per-Site `context` block.
+ *
+ * `undefined` is the compatibility case and returns `null`: a Site that authored no context renders exactly as it did before this contract
+ * existed. A present but malformed block refuses the Site entry, for the same reason a malformed footer does — a half-read context would show
+ * one Site's notice under another Site's authority, or hide a control its author never hid.
+ */
+export function readUnoSiteContext(value: unknown): UnoSiteContextDeclaration | UnoShellRefusal | null {
+  if (value === undefined) return null;
+  if (!isRecord(value)) return "presentation:context-invalid";
+  if (!hasExactly(value, ["notice", "selectors", "pages", "pageGroups"], [])) return "presentation:context-invalid";
+
+  let notice: Readonly<Record<string, string>> | null = null;
+  if (value.notice !== undefined) {
+    const read = readContextTextMap(value.notice, UNO_SHELL_LIMITS.noteLength);
+    if (typeof read === "string") return read;
+    notice = read;
+  }
+
+  let selectors: UnoContextVisibility | null = null;
+  if (value.selectors !== undefined) {
+    if (!isRecord(value.selectors)) return "presentation:context-invalid";
+    selectors = readUnoContextVisibility(value.selectors);
+  }
+
+  const pages: Record<string, UnoContextPageDeclaration> = {};
+  if (value.pages !== undefined) {
+    if (!isRecord(value.pages)) return "presentation:context-invalid";
+    for (const [pageId, declaration] of Object.entries(value.pages)) {
+      if (!ID.test(pageId)) return "presentation:context-invalid";
+      const read = readContextPage(declaration);
+      if (typeof read === "string") return read;
+      pages[pageId] = read;
+    }
+  }
+
+  const pageGroups: Record<string, string> = {};
+  if (value.pageGroups !== undefined) {
+    if (!isRecord(value.pageGroups)) return "presentation:context-invalid";
+    for (const [pageId, group] of Object.entries(value.pageGroups)) {
+      if (!ID.test(pageId)) return "presentation:context-invalid";
+      if (!isText(group, UNO_SHELL_LIMITS.labelLength)) return "presentation:context-invalid";
+      pageGroups[pageId] = group;
+    }
+  }
+
+  return Object.freeze({
+    notice,
+    selectors,
+    pages: Object.freeze(pages),
+    pageGroups: Object.freeze(pageGroups),
+  });
 }
