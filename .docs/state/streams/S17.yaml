@@ -7,14 +7,14 @@ delegation: null
 predecessors:
   - "UNO-M05-03 accepted at 82828606 with product 453383e0 held on baa2a351 as accepted lineage evidence"
   - "UNO-M05-INT-01 r1 closed at S16 record_revision 6; main 2843b41 two-host green run 51230836275 confirmed at 905c2c7"
-gate: confirmation
+gate: corrective-planning
 status: rework-required
 candidate_ref: wo/main-next + wo/009-neutral-reconciliation
 base_sha: 2843b41040d040178430241e054766ccd0bc05b3
 candidate_sha: 47f0734fde6b20dd60b99c95374b86c991859160
 target_ref: main + template/neutral
 workspace: UNO-PERSISTENT
-actor: MCA
+actor: EP
 attempt: 2
-next_action: mca-decides-the-corrective-route-for-uno-m05-04-r2-after-the-rev-integrated-confirmation-the-integration-is-confirmed-and-stays-main-47f0734fde6b20dd60b99c95374b86c991859160-tree-4943b552e1a18dd242fd8629c3d56bffa15ae475-and-template-neutral-143551f1a0811a1d14f5415090281658a61281aa-tree-e39a869ca8c2d0da5865ea9f95f5baadea311759-p1-parity-359-of-359-form-a-docs-60-of-60-hosted-run-51270280063-success-on-both-hosts-and-the-identity-digest-bb59e2a8be034ba79b1152acfec945287537492738b3176e7f4e32fedd7b0fc3-reproduced-by-rev-in-two-clean-rooms-but-c14-is-not-met-and-is-not-waived-sha256sums-is-host-dependent-two-lines-on-windows-and-three-on-linux-deviation-d1-confirmed-caused-by-the-archive-step-of-scripts-package-release-mjs-which-runs-whichever-tar-the-host-resolves-discards-any-error-and-omits-the-archive-line-both-windows-tar-implementations-fail-and-even-a-successful-windows-archive-differs-bytes-from-linux-and-no-gate-or-test-checks-the-file-minimum-corrective-scope-one-p1-path-mirrored-byte-identically-on-template-neutral-with-a-regression-check-and-fresh-gates-hosted-run-and-complete-c14-on-the-new-objects-the-corrective-submission-is-attempt-2-of-3-join-1-and-closure-stay-withheld-and-the-c19-audit-dispatch-is-left-to-the-mca
-record_revision: 10
+next_action: ep-plan-uno-m05-04-r3-attempt-2-bounded-deterministic-archive-and-checksum-correction-both-integrated-bases-preserve-gates-submit-rev-readiness
+record_revision: 11
