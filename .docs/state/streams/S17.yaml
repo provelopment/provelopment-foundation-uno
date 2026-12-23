@@ -8,13 +8,13 @@ predecessors:
   - "UNO-M05-03 accepted at 82828606 with product 453383e0 held on baa2a351 as accepted lineage evidence"
   - "UNO-M05-INT-01 r1 closed at S16 record_revision 6; main 2843b41 two-host green run 51230836275 confirmed at 905c2c7"
 gate: readiness
-status: submitted-for-readiness
+status: rework-required
 candidate_ref: wo/main-next + wo/009-neutral-reconciliation
 base_sha: 2843b41040d040178430241e054766ccd0bc05b3
 candidate_sha: null
 target_ref: main + template/neutral
 workspace: UNO-PERSISTENT
-actor: REV
+actor: EP
 attempt: 1
-next_action: independent-readiness-review-of-order-uno-m05-04-r1-and-execution-plan-revision-21-under-the-high-impact-route-ex-authority-withheld-pending-the-mca-owner-decision-recording-p1-p6-and-the-owner-dispositions-p4-p5-no-neutral-propagation-integration-release-tag-deployment-or-branch-deletion-authorised
-record_revision: 1
+next_action: ep-repairs-order-uno-m05-04-from-r1-to-r2-and-execution-plan-from-revision-21-to-revision-22-on-the-verified-facts-at-the-pinned-remote-neutral-bc09fd08-tree-b558217d-429-tracked-paths-no-documents-tree-docs-61-paths-with-the-wo-std-005-duplicate-in-both-active-and-archive-and-a-28-path-platform-delta-never-the-stale-local-branch-106d54ef-restates-p2-a5-c3-per-the-inherited-m-05-009-disposition-and-pins-the-c4-final-candidate-parity-target-then-resubmits-for-independent-rev-readiness-under-the-confirmed-high-impact-route-ex-authority-and-every-later-gate-still-withheld
+record_revision: 2
