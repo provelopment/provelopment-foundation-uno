@@ -271,7 +271,7 @@ test("T3 portable, pinned headers", () => {
 });
 
 // `T4`: the `prefix` field is a real field, not decoration. A member longer than 100 bytes must round-trip complete — the truncation a naive
-// split produces is exactly the corruption this check exists to catch (63 real members need the field; `T6` measures those).
+// split produces is exactly the corruption this check exists to catch (real members over 100 UTF-8 bytes need the field; `T6` measures those).
 test("T4 long members round-trip complete through the ustar prefix field", () => {
   const root = scratchDir("t4");
   const deep = `${"a".repeat(40)}/${"b".repeat(40)}/${"c".repeat(20)}.txt`;
@@ -360,8 +360,8 @@ function observation() {
 }
 
 // `T6`: the real payload through the real packager. The archive exists, `SHA256SUMS` covers exactly three artefacts in the stated order, every
-// digest is the digest of the thing it names, and every member is byte-equal to the release directory — including all 63 members that only
-// fit through the prefix field.
+// digest is the digest of the thing it names, and every member is byte-equal to the release directory — including every member over 100 UTF-8
+// bytes, a population derived from the release tree rather than pinned.
 test("T6 the real payload: complete archive, three-line sums, byte-equal members", () => {
   const [first] = observation();
   assert.ok(first.archiveBytes.length > 0, "the archive must exist and be non-empty");
@@ -386,14 +386,27 @@ test("T6 the real payload: complete archive, three-line sums, byte-equal members
   assert.equal(parsed.entries.length, releaseTree.size, "the archive must carry every file of the release directory");
   assert.equal(parsed.entries.length, payloadFiles + 3, "the archive is the payload, NOTICE.md, MANIFEST.sha256 and RELEASE.json");
   const prefix = `${basename(first.releaseDir)}/`;
+  const expectedPrefixPaths = [...releaseTree.keys()].filter(
+    (rel) => Buffer.byteLength(`${prefix}${rel}`, "utf8") > 100,
+  );
+  assert.ok(expectedPrefixPaths.length > 0, "the real payload must exercise the ustar prefix field");
   let needingPrefix = 0;
   for (const entry of parsed.entries) {
     assert.ok(entry.path.startsWith(prefix), `${entry.path}: every member must sit under the release directory name`);
     const relative = entry.path.slice(prefix.length);
     assert.equal(sha256(entry.bytes), releaseTree.get(relative), `${relative}: the member must equal the shipped file`);
+    if (Buffer.byteLength(entry.path, "utf8") > 100) {
+      assert.notEqual(entry.prefix, "", `${relative}: members over 100 UTF-8 bytes must use the ustar prefix field`);
+      assert.ok(Buffer.byteLength(entry.prefix, "utf8") <= 155, `${relative}: ustar prefix must fit in 155 bytes`);
+      assert.ok(Buffer.byteLength(entry.name, "utf8") <= 100, `${relative}: ustar name must fit in 100 bytes`);
+    }
     if (entry.prefix !== "") needingPrefix += 1;
   }
-  assert.equal(needingPrefix, 63, "63 of the real members only fit through the ustar prefix field");
+  assert.equal(
+    needingPrefix,
+    expectedPrefixPaths.length,
+    "every shipped member over 100 UTF-8 bytes must use the ustar prefix field without truncation",
+  );
   assert.equal(first.files, payloadFiles + 1, "packageRelease must report the payload plus the notice");
 });
 
