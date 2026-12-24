@@ -1,112 +1,177 @@
-# EX execution report — `UNO-M05-04` r3 attempt 2: the in-process deterministic archive, and the neutral candidate's unmet `C8`
+# REV execution report — `UNO-M05-04` r3 attempt 2: independent acceptance review (acceptance and integration withheld; bounded rework required)
 
 ## Run identity
 
-- **Assignment (the authority for this run):** the Owner dispatch — `ROLE: EX`; `ACTION: Execute UNO-M05-04 r3 — attempt 2`; `STREAM: S17 — record_revision 14`; `REPO: https://github.com/provelopment/provelopment-foundation-uno`; `MODE: local-execution`; `LOCAL: UNO-PERSISTENT`; `COMM: seaop/communication` at `225b7b61cde599a4b538e85d566f1c9f7ca9153a`. Subject order `.docs/assignments/UNO-M05-04.md` r3; **attempt 2 of 3**.
-- **Class / route:** **High-impact, confirmed** by the MCA authority. Full route, no delegation; `D1`–`D4` are unavailable to this step and none was invoked.
-- **Authority checked before any build:** `225b7b6` carries `S17` `record_revision` **14**, `gate: execution`, `status: authorised`, `actor: EX`, `attempt: 2`, naming the three corrective paths and re-affirming `P1`–`P7`. That publication's report records the EX authority and the binding clarifications (`T6`/`C25` negative control, `T8` positive control, project-local `.temp` scratch, archive size check, no new threshold).
-- **Code pins at entry:** `main` = `origin/main` = `wo/main-next` = `47f0734fde6b20dd60b99c95374b86c991859160`; `origin/template/neutral` = `origin/wo/009-neutral-reconciliation` = `143551f1a0811a1d14f5415090281658a61281aa`; the stale local `template/neutral` (`106d54ef…`) was never read, never used as a base and never moved.
-- **Framework integrity (observed):** manifest `0.10`; **32 declared / 32 checked / 0 mismatches** on the raw Git bytes at `225b7b6`, inventory exact — 31 tracked `.seaop` files plus `AGENTS.md`, nothing unlisted, nothing missing. `.seaop` and `AGENTS.md` are unchanged between `96f1846` and `225b7b6`, so the independent readiness verification of the same 32 files carries.
-- **Model:** dispatched recommendation `deepseek-v4.1-flash` (qualified Ollama Cloud default). The actual serving model is not observable from inside the run; no provider fallback, external model call or spend was initiated by this run.
-- **Environment and G08 class:** Windows 11 Pro, PowerShell 7.7.1, Git 2.56.0.windows.3, Node **v26.13.1**, pnpm **11.6.0**, system `tar` = System32 `bsdtar 3.8.9`; Linux = WSL2 Ubuntu 26.04.1, Node **v26.13.0**, pnpm **11.6.0**, GNU tar 1.35. **Public / no active deployment.** Reads were `git fetch`/`git ls-remote`, the registry traffic the gate commands themselves perform, and a Playwright browser download on Windows. **No CI run was started, no dispatch, no deployment, no spend.**
-- **Decision scope and gates:** this run **grants nothing**. It submits two candidates for independent acceptance. Acceptance, per-target integration authority, integration, the hosted `C13`, the corrected `C14` on the integrated `main`, REV confirmation, the AUD audit, Join 1, closure and release are all **withheld**.
+- **Assignment (review assignment):** Owner dispatch — `ROLE: REV`; `ACTION: Independent acceptance review — UNO-M05-04 r3, attempt 2`; `STREAM: S17 — record_revision 15`; `REPO: https://github.com/provelopment/provelopment-foundation-uno`; `MODE: local-review`; `LOCAL: UNO-PERSISTENT`; `COMM: seaop/communication@d11d9bf56b8db66d8fdce78155667456aaeccc54`. Subject order `.docs/assignments/UNO-M05-04.md` r3; **attempt 2 of 3**.
+- **Risk class / route:** **High-impact** (neutral propagation, release-candidate packaging contract, independent M-05 corrective audit). Full route; **D1–D4 are unavailable and none is invoked**.
+- **Live ref and authority validation (observed):**
+  - `git ls-remote --heads origin` matches local tracking refs with **zero drift**: `main` `47f0734fde6b20dd60b99c95374b86c991859160`, `template/neutral` `143551f1a0811a1d14f5415090281658a61281aa`, `wo/main-next` `632a6feb8703fff11be460fd3b3f66cb8e41b548`, `wo/009-neutral-reconciliation` `01e35c2a9f1babb0d5e5831363c773a1d5f3e288`, `seaop/communication` `d11d9bf56b8db66d8fdce78155667456aaeccc54`. Zero local tags.
+  - Stale local `refs/heads/template/neutral` remains at `106d54ef8ed3315432265e8892ad12d235d43d25` — never used as a base or observation source and not moved.
+  - Framework manifest at `d11d9bf56b8db66d8fdce78155667456aaeccc54`: version `0.10`, **32 declared / 32 tracked / inventory exact / 0 SHA-256 mismatches** on raw Git bytes.
+  - EX authority verified at `225b7b61cde599a4b538e85d566f1c9f7ca9153a` (`record_revision 14`, `attempt 2`, `P1`–`P7`, three corrective paths). Submission verified at `d11d9bf56b8db66d8fdce78155667456aaeccc54` (`record_revision 15`, `gate: acceptance`, `status: submitted-for-review`, `actor: REV`).
+  - `S17.yaml` matches `.seaop/schemas/stream.schema.json`. Note one minor typo in `next_action` (`decode-acceptance-or-bounded-rework`), and note `EX` made three commits at `record_revision 15` (`fa0052d` → `727c309` → `d11d9bf`) to update gate-28 text in place while leaving `S17.yaml` unchanged.
+- **Model route:** dispatched recommendation `Gemini 3 Flash (Antigravity)`. Session ran on Owner-selected **Gemini Helium (High)** (different model family from EX's `deepseek-v4.1-flash`, preserving reviewer independence). No silent provider fallback or external model call was initiated by REV.
+- **Environment and G08 class:** Windows 11 Pro, Git `2.56.0.windows.3` (bsdtar `3.8.9`). **Public / no active deployment.** `node` and `pnpm` returned `Access is denied` inside the local review sandbox, so REV did **not** re-run local Node test scripts; all source, Git blob/tree/diff/mode/parity/prefix-count, manifest raw-byte SHA-256, and live `git ls-remote` checks were executed independently by REV. EX-reported test executions are explicitly labelled **EX-observed / supplied** below.
+- **Decision (gates granted and withheld):**
+  - **Decision:** **`rework-required`** on `UNO-M05-04` r3, attempt 2 — routed to **MCA** for attempt 3 rework authority (final attempt before escalation under decision rule 2).
+  - **Granted:** **none** (product acceptance is **not** granted).
+  - **Withheld:** **acceptance**, **per-target integration authority** (`C11`), **integration** (`C12`), **hosted `C13`**, **integrated `C14`**, **REV confirmation** (`C18`), **AUD M-05 corrective audit** (`C19`), **Join 1** (`C20`), **closure**, **release**, tag, deployment, hosting activation, spend, branch deletion, and worktree creation.
 
-## Outcome
+## Independent assessment of the archive correction
 
-The D1 cause is removed and the objective's central property is proved: on **both** candidates the `.tar.gz` bytes, its SHA-256 and the full three-line `SHA256SUMS` are **identical on Windows and Linux**. The packager now builds a POSIX `ustar` with every metadata field pinned and a gzip container of **stored** DEFLATE blocks, in process, and a failure throws instead of dropping the archive line.
+The implementation in `scripts/package-release.mjs` (`0328dd3f0b050cf3c2191ec45859f42385f2423f`) and the one-line edit in `package.json` (`7ab2e6d3ff054d024f94026853e8a19b73e69a14`) are **sound and meet the D1 technical specification**. No defect was found in either file, and neither needs to change during rework.
 
-**One criterion is not met and is not disguised.** My focused test asserts `needingPrefix === 63` in `T6`. That is a fact about the **main** payload (393 files); the neutral starter's payload (220 files) implies **1**, so `pnpm test:distribution` fails on the neutral candidate — 9 of 10 checks pass, `T6` fails `1 !== 63` — on **both** hosts. All 28 declared gates pass on that candidate on Windows; the failure is confined to the new test. `C5` requires byte-identical test bytes on both trees and `C3` requires one single-parent commit per candidate, so the correction needs both candidate commits **replaced** — a non-fast-forward update, which `G06` prohibits without Owner approval. **The Owner directed this run to leave both candidates as pushed and to submit with the failure disclosed.** No `force`, no rewrite, no branch deleted, no worktree: the two pushed commits stand, and this report is the disclosure.
+- **Candidate shape and blob identity (observed):**
+  - Main `632a6feb8703fff11be460fd3b3f66cb8e41b548` — single parent `47f0734fde6b20dd60b99c95374b86c991859160`, tree `eb83e36c1a23daf8657bc279edb3a54287e622df`.
+  - Neutral `01e35c2a9f1babb0d5e5831363c773a1d5f3e288` — single parent `143551f1a0811a1d14f5415090281658a61281aa`, tree `4038091da8b924673cafa8ad6778f05c42aaf369`.
+  - Exact diff on both: `M package.json`, `M scripts/package-release.mjs`, `A tests/deployment/u06-deterministic-archive.test.mjs`.
+  - All three blobs are byte-identical on both candidates (`package.json` `7ab2e6d3ff054d024f94026853e8a19b73e69a14`, `scripts/package-release.mjs` `0328dd3f0b050cf3c2191ec45859f42385f2423f`, `tests/deployment/u06-deterministic-archive.test.mjs` `33ab2615225c6b6b5a5fb4611760a52a01d6f62c`).
+  - `scripts/verify-u06-distribution.mjs` is untouched (`1d22d8a208e554e4f1cdef440f2b44f6a01eba5d` on both base and candidate).
+  - Within the `INCLUDE` payload pathspec, only `M package.json` differs from either base (single `test:distribution` line; version `0.1.0`, dependencies, engines, and `pnpm-lock.yaml` untouched).
+- **Source inspection of `scripts/package-release.mjs` (observed):**
+  - **No host archiver / no zlib write:** `execFileSync`/`spawnSync` are used solely for `git` queries (`ls-files`, `cat-file`, `status`, `rev-parse`). Zero `zlib` imports anywhere.
+  - **Portable deterministic `ustar`:** `archiveMembers` rejects symlinks and special files via `lstatSync` and sorts paths by `Buffer.compare(Buffer.from(left, "utf8"), Buffer.from(right, "utf8"))`. `ustarHeader` pins `mode 0000644\0` (verified **zero** `100755` git modes on both `632a6feb` and `01e35c2a`), `uid`/`gid` `0000000\0`, `size` 11 octal digits + `\0`, `mtime 00000000000\0`, `typeflag '0'`, empty `linkname`/`uname`/`gname`, `magic 'ustar\0'`, `version '00'`, `devmajor`/`devminor '0000000\0'`, and checksum computed with eight spaces then written as 6 octal digits + `\0 `.
+  - **Fail-closed prefix split:** `splitMemberName` uses UTF-8 byte lengths, splits at the last `/` satisfying `prefix <= 155` and `name <= 100`, and throws when no valid split exists (no truncation path). Note: `archiveBytes` rejects leading `/` on `memberPrefix`, preventing `index === 0` in the `lastIndexOf` loop.
+  - **Padding & trailer:** zero-pads each member to 512 bytes and appends 1024 zero bytes.
+  - **In-process gzip envelope:** pinned 10-byte header `[0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff]`; stored DEFLATE blocks (`storedDeflate`, `<= 65535` bytes, `BTYPE=00`, `BFINAL` on final block, LEN/NLEN LE16, handles 0-byte input); IEEE 802.3 CRC-32 (`0xedb88320`) + LE32 length trailer.
+  - **Fail-closed write and `SHA256SUMS`:** `writeArchive` constructs all bytes before touching `archivePath` (`rmSync`/`writeFileSync`). The `archived` flag and swallowing `catch` are removed. `SHA256SUMS` is written only after `writeArchive` succeeds and always contains all three lines in the exact order `RELEASE-DIGEST`, `RELEASE-METADATA`, `<archive>` with `/` separators. `archive` return field is never null; `releaseDir`, `EXPECTED.sha256`, `MANIFEST.sha256`, `RELEASE.json`, and archive name (`foundation-uno-0.1.0.tar.gz`) are preserved.
+  - **Exported API:** `archiveBytes` and `writeArchive` are exported and never read `process.cwd()`.
+- **Parity and invariants (observed):**
+  - **P1 parity:** `git diff --name-status 01e35c2a 632a6feb -- <P1 pathspec>` is **empty**. Independently counted: **360** P1 paths on both candidates (`mainTotal=605`, `neutTotal=432`, less 174 `deployment/` on main, 60 `.docs/`, and 11 demo marks). *Note minor EX report inaccuracy:* EX reported "359 P1 paths", which was the base count before adding `tests/deployment/u06-deterministic-archive.test.mjs`.
+  - **Form A (`.docs`):** 0 differences between candidates over **60** paths; `WO-STD-005` archive blob `fb7924fc40c0cfa821018f2a4450e3ae3098a8e7`.
+  - **`deployment/**`:** 0 differences vs `bc09fd08...` on neutral (12 paths); 0 differences vs `47f0734...` on main.
+  - **Neutral `public/`:** exactly `public/brand/uno-logo.svg` and `public/uno-logo.svg`. **`.documents/**`:** absent on both.
+  - **`O6`:** `docs/provenance/source-inventory.md` blob `a8fcaaf5d2024e4785a1d2b12ff4aba5a305e3e8` identical on both; records `Vite 8.2.6`.
 
-## Work performed
+## Independent assessment of `F1`–`F3`
 
-**G — the three authorised paths, byte-identical on both candidates.**
+- **`F1` — Confirmed blocking defect in `tests/deployment/u06-deterministic-archive.test.mjs` (`T6`, line 366).**
+  - Independently counted against committed trees under prefix `provelopment-foundation-uno-0.1.0/`:
+    - Main (`632a6feb`): `393` payload files, **63** exceed 100 UTF-8 bytes.
+    - Neutral (`01e35c2a`): `220` payload files, **1** exceeds 100 UTF-8 bytes (`deployment/efs/capsule/e_7a3knkx60eacyhca7a0cr1k6e1/foundation/main/wo078-family-plate.png`, **124** bytes).
+  - Hardcoding `assert.equal(needingPrefix, 63, ...)` couples the generic test suite to demonstration inventory (contrary to the platform architecture rule) and fails `pnpm test:distribution` on the neutral candidate on **both** hosts (`1 !== 63`), blocking `C5`, `C8`, and `C25`.
+  - **Non-blocking test notes (same file, optional cleanup during `F1` edit):**
+    - `T4` line 252 comment mentions "63 real members need the field; T6 measures those".
+    - `T6` checks member uniqueness implicitly via `length === releaseTree.size` + `releaseTree.get(relative)`; asserting sorted `entry.path` equality against `[...releaseTree.keys()].map((rel) => `${prefix}${rel}`)` is tighter.
+    - `T8` on Windows copies `process.execPath` as `tar.exe`, so `existsSync(marker) === false` is vacuous on Windows; however, absence of `"bad option"` in stdout/stderr + `status === 0` + `bytes[10] & 0b110 === 0` + source inspection still prove no host archiver ran. `T8` line 426 hardcodes `0.1.0` (matches current version; non-blocking).
+- **`F2` — Confirmed incomplete Linux verification (blocking `C8`/`C9` two-host matrix; environment/evidence gap, not a candidate defect).**
+  - EX stopped after gate 3 in WSL2 when gate 4 (`pnpm exec playwright install --only-shell chromium`) terminated the runner (`.temp/uno-u03-browsers` stayed 12 KB), **without recording gate 4's raw exit code or stderr**.
+  - Independently verified from `.github/workflows/verify-u01.yml` and `scripts/verify-u06-distribution.mjs`:
+    - **Chromium-dependent (4 checks):** gate 4 (`playwright install --only-shell chromium`), gate 15 (`Module extensibility`), gate 23 (`Contact lifecycle`, real Chromium), and `scripts/verify-u06-distribution.mjs` (imports `playwright` inside `checkInstalledAdopterGeometry`).
+    - **Non-Chromium (24 of 28 gates + `T1`–`T10`):** gates **1–3, 5–14, 16–22, 24–28** and `node --test tests/deployment/u06-deterministic-archive.test.mjs` do **not** require Chromium.
+  - Stopping the entire Linux matrix at gate 4 left those 24 non-Chromium gates unexecuted on Linux, and omitted `O5` advisory re-runs (`10`, `11`) on Linux.
+- **`F3` — Confirmed EX sequencing error, resolved for Windows (non-blocking).**
+  - Stale `.next` from the neutral run caused main's initial gate 19 to skip rebuilding and gate 28 to fail on `/demo-2/en-001/how-it-works`. Commit history (`fa0052d` → `727c309` → `d11d9bf`) records the clean rebuilds: EX-observed gate 28 **758 passed, 0 failed** (main) and **162 passed, 0 failed** (neutral), with gates 20/21 re-run on main. For attempt 3, remove `.next` before **each** candidate's gate run.
 
-1. `scripts/package-release.mjs` — the archive writer replaces `execFileSync("tar", …)` and its swallowing `catch`. Members are named `<release directory>/<release-relative path>` from the directory actually packaged, sorted by the UTF-8 bytes of the path, with `/` separators; the header pins `mode 0644`, `uid`/`gid` `0`, `mtime` epoch 0, `typeflag` `0`, `magic`+`version` `ustar\0`/`00`, empty `uname`/`gname`/`linkname`, zero `devmajor`/`devminor`, and a checksum computed with its own field read as eight spaces. The `prefix` split is **fail-closed**: the last `/` with prefix ≤155 and remainder ≤100 bytes, otherwise a throw — never truncation. Each entry is zero-padded to 512 bytes and the archive ends with 1024 zero bytes. The gzip container is a pinned ten-byte header (`1f 8b 08 00 00 00 00 00 00 ff`), stored DEFLATE blocks (≤65535 bytes each, header byte, length and one's complement, then the bytes), and a CRC-32/length trailer — so no host `tar`, zlib build, clock, OS byte or account can contribute a byte. `archiveBytes` and `writeArchive` are exported, read only the directory passed to them and never `process.cwd()`. The `archived` flag and its `catch` are gone; `SHA256SUMS` is written only after the archive exists and always carries the three lines in the order `RELEASE-DIGEST`, `RELEASE-METADATA`, `<archive>`. The header comment now describes what the code does. `INCLUDE`/exclusions, the payload inventory, `NOTICE.md`, `MANIFEST.sha256`, `RELEASE.json`, `EXPECTED.sha256`, the archive name, the release directory and `packageRelease`'s return shape are unchanged (`archive` is now never null).
-2. `tests/deployment/u06-deterministic-archive.test.mjs` (new) — `node:test` + `node:assert/strict`, matching the existing `tests/deployment/*.test.mjs` conventions. `T1`–`T10` in order, with the MCA's clarifications: a negative control proves the completeness check rejects a two-line `SHA256SUMS` (and a wrong digest and a wrong order); `T8` proves the stand-in `tar` is **reachable** by a positive control and *then* proves the packager never invokes it, adding a byte-level proof (`BTYPE 00` stored block, pinned gzip header); all scratch is project-local `.temp/u06-deterministic-archive-*`, every output root is explicit, and the directory is removed in `after()` on every exit path including a failed assertion, with short extraction roots for the Windows path limit.
-3. `package.json` — exactly one line: `test:distribution` now runs the focused test first and the existing distribution gate second.
+## Minimum declaration-derived test correction (`F1`)
 
-**Nothing else changed.** `scripts/verify-u06-distribution.mjs` is untouched and still passes. No workflow, `.seaop`, plan, project, architecture, `docs`, `deployment` or `public` path, no dependency and no lockfile.
+Change **only** `tests/deployment/u06-deterministic-archive.test.mjs` (leaving `scripts/package-release.mjs` and `package.json` untouched). In `T6`, replace the hardcoded `needingPrefix === 63` block with a release-directory-derived check:
 
-## Changed paths and exact revisions
+```js
+  const prefix = `${basename(first.releaseDir)}/`;
+  const expectedPrefixPaths = [...releaseTree.keys()].filter(
+    (rel) => Buffer.byteLength(`${prefix}${rel}`, "utf8") > 100,
+  );
+  assert.ok(expectedPrefixPaths.length > 0, "the real payload must exercise the ustar prefix field");
+  let needingPrefix = 0;
+  for (const entry of parsed.entries) {
+    assert.ok(entry.path.startsWith(prefix), `${entry.path}: every member must sit under the release directory name`);
+    const relative = entry.path.slice(prefix.length);
+    assert.equal(sha256(entry.bytes), releaseTree.get(relative), `${relative}: the member must equal the shipped file`);
+    if (Buffer.byteLength(entry.path, "utf8") > 100) {
+      assert.notEqual(entry.prefix, "", `${relative}: members over 100 UTF-8 bytes must use the ustar prefix field`);
+      assert.ok(Buffer.byteLength(entry.prefix, "utf8") <= 155, `${relative}: ustar prefix must fit in 155 bytes`);
+      assert.ok(Buffer.byteLength(entry.name, "utf8") <= 100, `${relative}: ustar name must fit in 100 bytes`);
+    }
+    if (entry.prefix !== "") needingPrefix += 1;
+  }
+  assert.equal(
+    needingPrefix,
+    expectedPrefixPaths.length,
+    "every shipped member over 100 UTF-8 bytes must use the ustar prefix field without truncation",
+  );
+```
 
-- **Candidates (single parent each, exactly the three paths):** `wo/main-next` = **`632a6feb8703fff11be460fd3b3f66cb8e41b548`** (parent `47f0734…`, tree `eb83e36c…`); `wo/009-neutral-reconciliation` = **`01e35c2a9f1babb0d5e5831363c773a1d5f3e288`** (parent `143551f1…`, tree `4038091d…`). Both pushed as normal fast-forwards and read back from `origin`.
-- **`git diff --name-status <base> <candidate>`** on each: `M package.json`, `M scripts/package-release.mjs`, `A tests/deployment/u06-deterministic-archive.test.mjs` — nothing else.
-- **The three blobs are identical on both trees:** `package.json` `7ab2e6d3…`, `scripts/package-release.mjs` `0328dd3f…`, `tests/deployment/u06-deterministic-archive.test.mjs` `33ab2615…`.
-- **Within the shipped payload the only path whose blob differs from `47f0734…` is `package.json`** (`git diff --name-status` over the whole `INCLUDE` pathspec returns exactly `M package.json`).
-- **`seaop/communication`:** this report replaces the MCA's at the same path, and `.docs/state/streams/S17.yaml` advances `record_revision` 14 → **15**. No product ref moved by this publication.
+- **Why minimal and complete:** evaluates to **63** on main and **1** (`wo078-family-plate.png`, 124 B) on neutral; asserts `> 0`, exact count equality, valid `155`/`100` bounds, non-empty `prefix` on every member > 100 UTF-8 bytes, and byte-equal round-trip without any demo inventory constant.
+- **Optional editorial touch in the same file:** update the `T4` comment line 252 (`"63 real members"` → `"real members over 100 UTF-8 bytes"`), and optionally assert `assert.deepEqual(parsed.entries.map((entry) => entry.path), [...releaseTree.keys()].map((rel) => `${prefix}${rel}`))` in `T6` to reject duplicate member paths explicitly.
+- **Payload impact:** `tests/**` is outside `INCLUDE`. Neither `scripts/package-release.mjs` (`0328dd3f...`) nor `package.json` (`7ab2e6d3...`) nor any shipped payload byte changes.
 
-## Acceptance criteria and verification evidence
+## Fast-forward corrective route (attempt 3 of 3)
 
-**Observed** in this run unless marked otherwise; every technical read is a Git readback or a command on the exact SHA named.
+EX's report stated that fixing `T6` requires force-replacing both candidate commits (`G06` prohibited without Owner approval). That is true only if `C3` is enforced literally as one commit per branch. Two bounded routes exist; **MCA/Owner must choose one explicitly before EX starts attempt 3**:
 
-- **`C1` Entry and drift — met.** Live heads at entry matched the order exactly (both bases, both candidate refs, zero tags, no open pull request). The stale local `template/neutral` (`106d54ef…`) was never read, never a base, never moved.
-- **`C2` Authority before any build — met.** `225b7b6` carried `gate: execution`, `status: authorised`, `record_revision 14`, the three corrective paths and `P1`–`P7`. Nothing was built before it was read.
-- **`C3` Candidate shape (both) — met.** Single parent each (the pinned bases), exactly the three paths, nothing else.
-- **`C4` Parity, final candidates — met.** `git diff --name-status` over the `P1` pathspec between the two candidates is **empty**; **359** P1 paths on the main candidate; the three corrective blobs equal; `deployment/**` untouched on both; `public/brand` differs by exactly the **11** demo-only marks, all main-only.
-- **`C5` Test coupling preserved — not met.** The same `tests/**` bytes on both trees (empty diff) and the shared suite passes on both, but the **new focused test fails on the neutral candidate** (`T6`); see `C25`.
-- **`C6` Neutral invariants and Form A — met.** `.docs` empty diff over **60** paths; archived `WO-STD-005` blob `fb7924fc40c0cfa821018f2a4450e3ae3098a8e7`; `deployment/**` empty diff against `bc09fd08…` (12 paths); neutral `public/` exactly `public/uno-logo.svg` + `public/brand/uno-logo.svg`; `.documents/**` absent on both.
-- **`C7` Main candidate shape — met.** `M scripts/package-release.mjs`, `A tests/deployment/u06-deterministic-archive.test.mjs`, `M package.json` (one line) and nothing else.
-- **`C8` Neutral candidate on two hosts — not met.** Windows: gates **1–28 exit 0**; gate 29 `pnpm test:distribution` fails at `T6` (9 of 10 checks pass). Linux: blocked before the gate set could run — see the limitation below.
-- **`C9` Main candidate on two hosts — not met as a complete set.** Windows: **gates 1–28 exit 0** — gate 28 (`Run production HTTP (English demonstration)`) reports **758 passed, 0 failed — OK** on a clean build — and gate 29 `pnpm test:distribution` **passes** (`1476 passed, 0 failed, 1 skipped`). Linux: see the limitation below.
-- **`C10` Submission — met, with the `C8` failure disclosed.** Both exact SHAs, the diffs, the per-path disposition, the host outputs, both hosts' archive and `SHA256SUMS` digests and the `T1`–`T10` record are in this report.
-- **`C22` Deterministic construction — met.** Source inspection at the submitted SHA: no child process produces the archive, no compression library contributes bytes, every header field pinned, fail-closed split, no branch can omit the archive; `T1`, `T3`, `T4`, `T5`, `T8`, `T9` pass.
-- **`C23` Archive integrity and content equality — met on the main candidate.** `T2`, `T6` and `T7` pass on Windows **and** Linux for the main candidate (`T7` extracts with System32 `bsdtar` and with GNU tar). On the neutral payload `T2` and `T7` pass and `T6`'s count assertion fails.
-- **`C24` `SHA256SUMS` completeness and coverage — met.** Both hosts, both candidates: exactly three lines in the stated order, each digest recomputed from the artefact it names, the archive line always present, and no code path writes the file without the archive.
-- **`C25` Focused regression — partly met.** `T1`–`T10` pass **10/10** on the main payload on Windows (twice, including inside `test:distribution`) and on Linux; on the neutral payload `T6` fails on both hosts. No assertion was deleted, skipped or bypassed; the negative controls demonstrably reject a two-line `SHA256SUMS`, a wrong archive digest and a wrong order.
-- **`C26` Cross-platform archive identity — met** (table below): identical archive SHA-256, identical byte length and identical `SHA256SUMS` on Windows and Linux for **both** candidates.
-- **`C27` Distribution contract preserved — met.** 393 payload paths + `NOTICE.md` + `MANIFEST.sha256` + `RELEASE.json` (396 members; `394` reported files); the only shipped blob that differs from `47f0734…` is `package.json`; manifest order and format, `RELEASE.json` fields, `EXPECTED.sha256`, archive name, release directory and return shape unchanged.
+1. **Recommended — Route A (fast-forward follow-up commits; zero force-push, requires MCA/Owner clarification of `C3`).**
+   - Commit **one** single-parent follow-up commit on `wo/main-next` above `632a6feb8703fff11be460fd3b3f66cb8e41b548` changing **only** `tests/deployment/u06-deterministic-archive.test.mjs`.
+   - Commit **one** byte-identical single-parent follow-up commit on `wo/009-neutral-reconciliation` above `01e35c2a9f1babb0d5e5831363c773a1d5f3e288` changing **only** `tests/deployment/u06-deterministic-archive.test.mjs`.
+   - Push both as **normal fast-forwards**. No force-push, no history rewrite, no new branch, no branch deletion, no worktree. `632a6feb` and `01e35c2a` stay preserved in reachable history.
+   - Cumulative `git diff --name-status <base> <new_candidate>` remains exactly the three authorised paths (`M package.json`, `M scripts/package-release.mjs`, `A tests/deployment/u06-deterministic-archive.test.mjs`), and target integration remains a pure linear fast-forward (no merge commit).
+   - **Governance note:** `C3` currently reads "Two single-parent commits, one above `47f0734...` ... and one above `143551f...`"; MCA/Owner must explicitly confirm the 2-commit linear fast-forward chain satisfies `C3` for this correction. REV cannot relax `C3` unilaterally.
+2. **Alternative — Route B (single-commit replacement; preserves `C3` literally, requires explicit Owner `G06` force-with-lease exception).**
+   - Replace `wo/main-next` and `wo/009-neutral-reconciliation` with single-parent commits directly on `47f0734...` / `143551f...` carrying the corrected `tests/deployment/u06-deterministic-archive.test.mjs`. Do **not** execute without explicit written Owner approval naming `--force-with-lease` on those two refs.
 
-### The archive identity (`C14` candidate half, `C26`)
+## Outstanding Linux verification (required decision input for attempt 3)
 
-| Candidate | Host | Files | Payload digest | `RELEASE.json` digest | Archive SHA-256 | Archive bytes |
-| --- | --- | --- | --- | --- | --- | --- |
-| main `632a6feb` | Windows 11, Node 26.13.1 | 394 | `8ca88e76a34e850c9b6426bd4698aa30964695a0c7b0bd15149f32fbaa86655e` | `0f954cb33251129c09f193886a391c526ad57eb7c9e6347c2b8e6230eaa639af` | `47a880f4ccf6e079f5c19cf63732397dec23a7811c56ab3faf333211720caedc` | 14,529,640 |
-| main `632a6feb` | WSL Ubuntu 26.04, Node 26.13.0 | 394 | `8ca88e76…a86655e` | `0f954cb3…0eaa639af` | `47a880f4ccf6e079f5c19cf63732397dec23a7811c56ab3faf333211720caedc` | 14,529,640 |
-| neutral `01e35c2a` | Windows 11, Node 26.13.1 | 221 | `b235d94faef1ba9239ad22e5d9d912ca25296ca4343b54123562aae0de351121` | `15aa70ae521676d2d0e995f7e8aba69f869f8d1b89f1f70d55d7625d6486c1c8` | `31584c2ffef39d89845f556696f8ab8f6ef40ef2decb46cd3a491c74b0b524d0` | 3,155,207 |
-| neutral `01e35c2a` | WSL Ubuntu 26.04, Node 26.13.0 | 221 | `b235d94f…0de351121` | `15aa70ae…d6486c1c8` | `31584c2ffef39d89845f556696f8ab8f6ef40ef2decb46cd3a491c74b0b524d0` | 3,155,207 |
+On the reworked attempt 3 candidate SHAs (clean `.next` before **each** candidate):
 
-`SHA256SUMS` is the same three lines on both hosts for each candidate, in the order `RELEASE-DIGEST`, `RELEASE-METADATA`, `foundation-uno-0.1.0.tar.gz`. **This is the property `C14` was failing on**: the archive is now a function of the payload alone. The digest belongs to these candidates only; the r2 digest `bb59e2a8…` remains the record of `47f0734…` and nothing was relabelled.
+1. **Diagnose gate 4 verbatim on WSL2:** run `pnpm exec playwright install --only-shell chromium` with `PLAYWRIGHT_BROWSERS_PATH=.temp/uno-u03-browsers` and record exact exit code, full stdout/stderr, `ls -la .temp/uno-u03-browsers`, WSL/system library/network diagnostics.
+2. **Run all Linux checks that can run:**
+   - If Chromium installs: run all **28 declared gates + `pnpm test:distribution`** on both candidates from clean `.next`.
+   - If Chromium still fails locally: **still run and record all 24 non-Chromium gates (1–3, 5–14, 16–22, 24–28) — including `O5` advisory gates 10 and 11 — plus `node --test tests/deployment/u06-deterministic-archive.test.mjs` (`T1`–`T10`, GNU tar 1.35)** on **both** candidates. Only gates 4, 15, 23, and `scripts/verify-u06-distribution.mjs` depend on Chromium.
+3. **MCA/Owner ruling needed if WSL2 Chromium remains blocked:** decide whether those 4 Chromium-dependent checks may be satisfied for `main` by the automatic push-triggered hosted `verify (ubuntu-24.04)` job under `C13` (note: `template/neutral` has **no** automatic push CI trigger, so MCA/Owner must decide whether Windows `verify-u06-distribution.mjs` + Linux `T1`–`T10` + hosted `main` `verify (ubuntu-24.04)` suffices for `C8`, or whether WSL2 must be repaired first).
+4. **Windows attempt 3 checks:** clean `.next`, re-run `pnpm test:distribution` (`T1`–`T10` + `verify-u06-distribution.mjs`) on **both** candidates, and re-run `O5` advisory gates (external, time-varying feed — never reused).
 
-## Deviations, blockers and not-run checks
+## Criteria disposition (`C1`–`C27`)
 
-- **`F1` — a defect in my own focused test, and the reason `C8` is not met.** `T6` asserts `needingPrefix === 63`, the count the **main** payload implies. The neutral starter's 220-file payload implies **1**, so the check fails there with `1 !== 63` on **both** hosts while every other check passes. The assertion is payload-specific where the order's substance ("every one of the prefix-needing members is complete and byte-equal") is candidate-independent. The correct form derives the expected count from the release directory itself — every member name longer than 100 bytes uses the prefix field, and every such member is byte-equal — which holds on both payloads and still fails on truncation. That correction changes the committed test bytes, and because `C5` requires identical test bytes on both trees and `C3` requires one single-parent commit per candidate, it requires **replacing both candidate commits**. `G06` prohibits a non-fast-forward update without Owner approval; **the Owner directed this run not to force-push and to submit with the failure disclosed.** This is an implementation defect, not a gate that was weakened, skipped or worked around, and the disclosure is why `C5`, `C8`, `C9` and `C25` are recorded as not met or partly met.
-- **`F2` — the Linux gate set could not run in this environment.** In the Linux clean room, gate 4 (`pnpm exec playwright install --only-shell chromium`) terminates the gate runner: the run stops after gate 3 on every attempt (twice), the browser directory stays at 12 KB, no assertion reports and no further gate is reached. Gates 4, 15 and 23 depend on that browser, and the distribution gate needs the installed dependency tree; they are therefore **not run** on Linux. What *was* run on Linux, on the exact candidate SHAs, is the focused `T1`–`T10` suite (10/10 on the main candidate, including `T7` extraction with GNU tar 1.35) and one packaging per candidate for the identity table. This is a host-environment limitation, not a candidate defect, but it means the two-host matrix is incomplete.
-- **`F3` — a sequencing defect in my own matrix, and its correction.** The 28-gate run for the main candidate began with a `.next` left by the neutral candidate's run, so gate 19 (`pnpm build`) returned in 6.7 s without rebuilding and gate 28 served the neutral build: one demonstration assertion failed (`cleaning/ww: home links /demo-2/en-001/how-it-works`) because that page did not exist in the served tree. After removing `.next` and rebuilding on the main candidate (exit 0), gate 28 reports **758 passed, 0 failed — OK**, and gates 20 (`Client-bundle privacy`) and 21 (`Function-input contract`) were re-run on that build and pass. The neutral candidate's build-dependent gates were re-verified the same way (clean build exit 0, gate 20 exit 0, gate 28 **162 passed, 0 failed — OK**). **The failure was an artefact of my run order, not of the candidate**; the corrected evidence is what `C8` and `C9` record. Each candidate's gate set must start from a clean build output, and that lesson is recorded here rather than silently fixed.
-- **Reused without re-running:** the independent readiness review at `96f1846` for the unchanged framework inventory (my own raw-byte check at `225b7b6` agrees, 32/32); the closed r2 chain (`7c9e160…`, `a25296c…`, `bbc9214…`) as history only, never for a changed object. `O5`'s advisory feed is external and time-varying and **was re-run** by gates 10 and 11 on both candidates on Windows.
-- **Not run at all:** integration of any kind, the hosted `C13`, the corrected `C14` on an integrated `main`, the AUD audit, and every release, tag, deployment or hosting act.
-- **Archive size / performance (MCA clarification).** The stored-block container adds five bytes of framing per 64 KiB block plus the 18-byte gzip envelope — about 1 KB on this payload — and the main archive is **14,529,640 bytes** for 14.2 MB of payload, against 3,155,207 bytes for the neutral starter. No existing requirement, gate, workflow step or shipped document sets an archive size limit (searched: `OPERATIONS.md` names the archive, `scripts/install-release.mjs` has no size gate, no test asserts one), so **no new threshold was introduced**.
+| Criterion | Status | Basis |
+| --- | --- | --- |
+| `C1` Entry and drift | **Met** | Observed via `git ls-remote` + local refs; stale local `template/neutral` untouched |
+| `C2` Authority before build | **Met** | `225b7b6` (`record_revision 14`, `P1`–`P7`, 3 paths) verified |
+| `C3` Candidate shape (attempt 2) | **Met** | Single parent each, exact 3 paths (attempt 3 needs MCA ruling on Route A vs B) |
+| `C4` Parity — final candidates | **Met** | Observed 0 diff over P1 pathspec (**360** paths on both); 3 blobs identical; only `package.json` differs in `INCLUDE` |
+| `C5` Test coupling preserved | **Not met** | `F1`: `T6` hardcodes main's `63` prefix count, fails on neutral (`1`) |
+| `C6` Neutral invariants & Form A | **Met** | Observed 12-path `deployment` unchanged vs `bc09fd08...`, 2 neutral `public/` marks, `.documents` absent, 60/60 `.docs`, `WO-STD-005` blob `fb7924fc...` |
+| `C7` Main candidate shape | **Met** | Exact 3 paths; `package.json` single `test:distribution` line |
+| `C8` Neutral gates on 2 hosts | **Not met** | `F1` fails `pnpm test:distribution` on Windows; `F2` Linux gates beyond 3 not run |
+| `C9` Main gates on 2 hosts | **Not met** | `F2` Linux gates beyond 3 not run (Windows 1–28 + `test:distribution` EX-observed pass after `F3` clean rebuild) |
+| `C10` Submission | **Met** | Complete disclosure (`F1`–`F3`, digests, SHAs); minor report inaccuracies noted above |
+| `C11`–`C13`, `C18`–`C20` | **Withheld** | Per-target integration authority, `main` integration, hosted `C13`, REV confirmation, AUD `C19`, Join 1 |
+| `C14` Reproducible digest (integrated `main`) | **Not run** | Must run in 2 clean rooms on corrected integrated `main` SHA |
+| `C15` `O5` advisory re-run | **Partly met** | EX-observed Windows only; Linux not run; external feed must re-run on attempt 3 |
+| `C16` `O6` `vite 8.2.6` | **Met** | Observed blob `a8fcaaf5...` identical on both candidates |
+| `C17` `O1`–`O4` | **Met** | Dispositions preserved; no accepted evidence rewritten |
+| `C21` Containment | **Met** | No excluded path written, no tag/deploy/spend/branch delete/worktree; `.temp` 0 entries (Linux scratch removal EX-supplied) |
+| `C22` Deterministic construction | **Met** | Observed by full source inspection of `0328dd3f...`; `T1`/`T3`/`T4`/`T5`/`T8`/`T9` EX-observed pass |
+| `C23` Archive integrity & equality | **Partly met** | Main `T2`/`T6`/`T7` EX-observed pass both hosts; neutral `T6` fails `F1` |
+| `C24` `SHA256SUMS` completeness | **Met** | Source guarantees 3 lines after `writeArchive`; EX-observed 3 lines matching artefacts on both hosts/candidates |
+| `C25` Focused regression `T1`–`T10` | **Not met** | `F1`: `T6` fails on neutral on both hosts; `T9` negative control & `T8` positive control verified in source |
+| `C26` Cross-host candidate archive identity | **Met (supporting)** | EX-observed identical SHA-256, bytes, and `SHA256SUMS` on Windows & Linux: main `47a880f4...` (14,529,640 B), neutral `31584c2f...` (3,155,207 B) |
+| `C27` Distribution contract preserved | **Met** | 393+3 / 220+3 inventory, only `package.json` changed in `INCLUDE`, `verify-u06-distribution.mjs` untouched |
+
+## Preserved / eligible evidence vs required fresh checks
+
+- **Eligible without repeating (unchanged blobs when only `tests/deployment/u06-deterministic-archive.test.mjs` changes):** `C1`, `C2`, `C6`, `C7`, `C16` (`a8fcaaf5...`), `C22`, `C24`, `C27` for `scripts/package-release.mjs` (`0328dd3f...`) and `package.json` (`7ab2e6d3...`); EX-observed `C26` candidate archive identity for the unchanged packager/payload bytes; prior closed history pins (`bbc9214...`, `905c2c7...`, `15dd067...`, `82828606...`).
+- **Must run fresh on attempt 3:** `C3`/`C4`/`C5` on the new test blob; `C25` (`T1`–`T10`) and `pnpm test:distribution` on both candidates; Windows clean-build verification; Linux verification per MCA ruling above; `C15`/`O5` advisory feed (time-varying external input); and later, post-integration `C13` and `C14` on integrated `main`.
 
 ## Workspace, documentation parity and hygiene
 
-- **Workspace:** the single persistent checkout, `UNO-PERSISTENT`. It was on `seaop/communication` at entry, moved only by `git checkout` between the two product branches to build and verify each candidate, and is back on `seaop/communication` at this publication. **No sibling clone of the project, no worktree**; the pre-existing prunable `00.foundation-uno-neutral` registration and the stale local `template/neutral` were left exactly as found.
-- **Scratch at entry:** `.temp/` held **0** entries; no stale output from an earlier run.
-- **Scratch during the run:** `.temp/u06-deterministic-archive-*` (the test's own, removed by its `after()` hook), `.temp/uno-u06-*` (the distribution gate's own clean rooms), `.temp/uno-u03-browsers` (the gate's pinned headless Chromium), `.temp/gates*` scripts and logs, `.temp/digest-*` and `.temp/node-compile-cache`. `TEMP`/`TMP` were redirected to `.temp` for every child tool that honours them.
-- **Linux scratch (exceptional, recorded):** `/home/sean/s17-r14` — two shallow clean rooms cloned from the pushed candidate refs, the pinned Node 26 / pnpm 11.6.0 toolchain from `~/.nvm`, logs and `TMPDIR`. A Linux dependency install cannot run inside the Windows tree, which is why it lives outside the project; it is removed at exit and verified absent.
-- **System temp:** this run wrote nothing to the operating system's temp directory, swept nothing and touched no unrelated file. The 24 pre-existing `uno-*` system-temp files the readiness review recorded were left untouched.
-- **Git:** `git fetch`/`ls-remote`, one fast-forward of the local `seaop/communication` to its remote, two normal fast-forward candidate pushes and one commit here. **No force, no rebase, no reset, no stash, no tag, no branch created or deleted, no worktree.**
-- **Product refs at exit:** `main` `47f0734…` and `template/neutral` `143551f1…` **unchanged** (nothing integrated); `wo/main-next` `632a6feb…`; `wo/009-neutral-reconciliation` `01e35c2a…`.
-- **Documentation parity:** this run wrote only `.docs/execution-report.md` and `.docs/state/streams/S17.yaml` on `seaop/communication`. No `.docs` path on either candidate was touched, so Form A's 60-path equality is as measured above.
+- **Workspace:** `UNO-PERSISTENT`, on `seaop/communication`, clean (`diff`, `diff --cached`, and untracked files empty). No product file, branch, or checkout ref modified. Pre-existing prunable `00.foundation-uno-neutral` registration and stale local `template/neutral` (`106d54ef...`) left untouched (`G06`).
+- **Scratch:** `.temp/` has **0 entries** (observed); REV wrote zero temp files anywhere. Linux `/home/sean/s17-r14` removal is EX-supplied (not independently inspectable from Windows sandbox). Pre-existing 24 `uno-*` system-temp files (`N6`) untouched.
+- **Publication:** this run edits only `.docs/execution-report.md` and `.docs/state/streams/S17.yaml` (`record_revision` 15 → **16**, `status: rework-required`, `actor: MCA`, `attempt: 2`) on `seaop/communication`. Normal fast-forward push only; no CI triggered (communication branch excluded), no spend, no deployment.
 
-## Remaining work and next handoff
+## Handoff to MCA
 
-The step is **submitted, not acceptable as it stands**: the objective's decisive property — a host-independent archive and an identical three-line `SHA256SUMS` — is proved on both hosts for both candidates, but `C8` is not met on the neutral candidate and `C25` is only partly met, because of `F1`. Independent REV must decide acceptance or rework on the exact objects. Any correction of `F1` needs both candidate commits replaced, which needs an authority that names the replacement, because `G06` forbids the non-fast-forward update otherwise; that decision belongs to the MCA/Owner, not to EX.
-
-Downstream and still withheld: the separate per-target integration authority, the serial integration of `main` and `template/neutral`, the hosted `C13` on the integrated `main`, the full `C14` from the corrected integrated `main` in two clean rooms, the REV confirmation, the independent AUD M-05 corrective audit, Join 1 and closure.
-
-### Handoff to REV
-
-ROLE: REV | ACTION: Independent acceptance review of `UNO-M05-04` r3 attempt 2 — both candidates, with `C8`/`C25` disclosed as not met and the Owner's decision not to replace the candidate commits | STREAM: S17 — record_revision 14 → 15
-REPO: https://github.com/provelopment/provelopment-foundation-uno | MODE: local-review | LOCAL: UNO-PERSISTENT (exact root in the private Owner dispatch)
-COMM: seaop/communication at this publication (exact SHA in the Owner dispatch) | CODE: main candidate `632a6feb8703fff11be460fd3b3f66cb8e41b548` (parent `47f0734…`); neutral candidate `01e35c2a9f1babb0d5e5831363c773a1d5f3e288` (parent `143551f1…`); targets `main` `47f0734…` and `template/neutral` `143551f1…`, neither moved
-READ: AGENTS.md; .seaop/roles/rev.md; .seaop/procedures/rev.md
+ROLE: MCA | ACTION: Issue `UNO-M05-04` r3 **attempt 3 of 3** bounded rework authority — select Route A (fast-forward follow-up commit on `632a6feb...` / `01e35c2a...` clarifying `C3`) or Route B (explicit Owner `G06` force-with-lease exception), authorise the minimum declaration-derived `T6` fix in `tests/deployment/u06-deterministic-archive.test.mjs`, and issue the Linux Chromium (`F2`) verification ruling | STREAM: S17 — record_revision 16 (`rework-required`, `attempt: 2`)
+REPO: https://github.com/provelopment/provelopment-foundation-uno | MODE: github-only (or local-review if inspecting locally) | LOCAL: none required for GitHub-only MCA
+COMM: seaop/communication at this publication (exact SHA in Owner return) | CODE: `wo/main-next` `632a6feb8703fff11be460fd3b3f66cb8e41b548` (parent `47f0734...`), `wo/009-neutral-reconciliation` `01e35c2a9f1babb0d5e5831363c773a1d5f3e288` (parent `143551f...`), targets `main` `47f0734...` and `template/neutral` `143551f...` unchanged
+READ: AGENTS.md; .seaop/roles/mca.md; .seaop/procedures/mca.md; .docs/assignments/UNO-M05-04.md
 SKILLS: .seaop/skills/git-github/SKILL.md; .seaop/skills/model-allocation/SKILL.md; .seaop/skills/review-assurance/SKILL.md
-MODEL RECOMMENDATION: glm-5.4:cloud
-ASSIGNMENT: .docs/assignments/UNO-M05-04.md (subject order r3) | HANDOFF/REPORT: .docs/execution-report.md (this report, which the REV report replaces)
-Check the live tip and the subject authority per AGENTS.md before acting. The acceptance must address `F1`/`C8` explicitly: accepting the archive correction is separable from the neutral candidate's failing focused test only if the deciding role states what it accepts and what it withholds.
+MODEL RECOMMENDATION: qualified Ollama Cloud first pass + independent challenge as applicable (high-impact)
+ASSIGNMENT: .docs/assignments/UNO-M05-04.md | HANDOFF/REPORT: .docs/execution-report.md (this report)
+Note: attempt 3 is the **final permitted attempt** before mandatory escalation under decision rule 2. Integration, `C13`, `C14`, `C18`, `C19`, Join 1, closure, and release remain withheld.
 
 ## Owner progress report
 
-- **What I did.** I removed the D1 cause: `scripts/package-release.mjs` now writes the `.tar.gz` itself — a POSIX `ustar` with every metadata field pinned and a gzip container of stored DEFLATE blocks — so a host `tar`, its zlib build, its clock or its account can no longer touch a shipped byte, and a failure throws instead of silently dropping the archive line from `SHA256SUMS`. I added the focused `T1`–`T10` regression, added the one `test:distribution` line, and built both candidates as single-parent commits carrying exactly those three paths byte-identically.
-- **Evidence.** On **both** candidates the archive SHA-256, its byte length and the full three-line `SHA256SUMS` are **identical on Windows 11 and WSL Ubuntu 26.04**: main `47a880f4…720caedc` (14,529,640 bytes) and neutral `31584c2f…b0b524d0` (3,155,207 bytes). `T1`–`T10` pass 10/10 on the main candidate on both hosts; the full distribution gate passes on Windows (1476 passed, 0 failed, 1 platform skip); gates 1–27 of the declared set pass there too. Parity between the candidates is exact over all 359 `P1` paths, Form A is 60/60 `.docs` paths, `deployment` is untouched and the neutral `public/` is the two marks. All figures are in this report.
-- **What remains, and what failed.** `T6` in my own test asserts the main payload's 63 prefix-needing members; the neutral starter implies 1, so `pnpm test:distribution` fails on the neutral candidate on both hosts and `C8`, `C9`, `C5` and part of `C25` are **not met**. You directed me to leave both candidates as pushed rather than force-update them, so the submission is made with that failure disclosed, and this is why a rework decision is the likely outcome. The Linux gate set beyond gate 3 could not run — the Playwright browser install terminates the runner there (`F2`) — and gate 28 on the main candidate was long-running and re-run detached.
-- **Spend, CI, deployment and authority effect.** No CI run was started, nothing was dispatched, re-run or cancelled in Actions, nothing was deployed and nothing was spent. No product ref was integrated; `main` and `template/neutral` are exactly where they were. This run grants no gate: acceptance, integration, audit, Join 1, closure and release all remain withheld.
+- **What I did.** I independently reviewed `UNO-M05-04` r3 attempt 2 against `C1`–`C27`: verified live remote heads (zero drift), raw-byte manifest integrity (32/32, 0 mismatches), both candidate commit shapes and blob identity, P1 parity (360/360 paths on both candidates — correcting EX's "359" text), Form A (60/60 `.docs`), neutral `deployment`/`public`/`.documents`/`O6` invariants, the complete source of `scripts/package-release.mjs` and `tests/deployment/u06-deterministic-archive.test.mjs`, the exact prefix-needing path counts (`63` main, `1` neutral), and `F1`–`F3`. I could not run `node`/`pnpm` inside this Windows sandbox (`Access is denied`), so EX test runs are clearly distinguished from REV-observed checks.
+- **What passed and what failed.** The **archive packager correction itself is sound and needs zero edits** — D1's cause is removed in `scripts/package-release.mjs`, and `package.json` changes only the single `test:distribution` line. However, I **withheld acceptance and integration** (`status: rework-required`) because: (1) **`F1`** — `T6` hardcodes main's `63` prefix-needing members and fails on neutral's `1` (`wo078-family-plate.png`, 124 B), leaving `C5`, `C8`, and `C25` unmet; and (2) **`F2`** — Linux gates beyond gate 3 did not run (including the 24 non-Chromium gates and `O5` advisories), and gate 4's raw error/exit code was not recorded, leaving `C8` and `C9` incomplete. `F3` (stale `.next`) was properly corrected on Windows by EX.
+- **What remains.** I handed off to **MCA** to authorise **attempt 3 of 3** (the final attempt before escalation) with two explicit decisions: (a) **Route A (recommended fast-forward follow-up commit touching only `tests/deployment/u06-deterministic-archive.test.mjs` on each candidate ref, clarifying `C3`, zero force-push)** vs Route B (Owner `G06` force-with-lease exception); and (b) the **Linux Chromium verification ruling** (repair WSL2 vs run all 24 non-Chromium gates + `T1`–`T10` locally and clarify how the 4 Chromium checks are satisfied). Eligible packager/payload/archive-identity evidence is preserved so only the changed test, clean-build checks, `O5` advisories, and Linux gaps need running. Integration, `C13`, `C14`, `C18`, `C19`, Join 1, closure, and release remain withheld.
+- **Spend, CI, deployment and authority effect.** None. No CI run was started, nothing was spent or deployed, no product ref moved, and no gate was granted. Only `.docs/execution-report.md` and `.docs/state/streams/S17.yaml` (`record_revision` 16) were updated on `seaop/communication`.
