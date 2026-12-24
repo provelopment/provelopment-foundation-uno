@@ -10,14 +10,14 @@ predecessors:
   - "UNO-M05-04 r2 attempt 1 accepted, integrated on main 47f0734 and template/neutral 143551f, hosted run 51270280063 green; confirmed at bbc9214 on every criterion except C14, which failed because SHA256SUMS was host-dependent; MCA issued the bounded D1 corrective route at b83489c"
   - "UNO-M05-04 r3 readiness accepted at 96f1846 and the EX authority issued at 225b7b6 (record_revision 14) naming the three corrective paths and re-affirming P1 to P7"
   - "UNO-M05-04 r3 attempt 2 submitted at d11d9bf (main 632a6feb, neutral 01e35c2a); independent REV withheld acceptance and integration (rework-required) because F1 (T6 hardcodes 63 vs neutral 1) breaks C5/C8/C25 and F2 (Linux gates beyond 3 not run, gate 4 raw error missing) leaves C8/C9 incomplete, while scripts/package-release.mjs (0328dd3f) and package.json (7ab2e6d3) are verified sound and need zero edits"
-gate: acceptance
-status: rework-required
+gate: execution
+status: authorised
 candidate_ref: wo/main-next + wo/009-neutral-reconciliation
 base_sha: 47f0734fde6b20dd60b99c95374b86c991859160
 candidate_sha: 632a6feb8703fff11be460fd3b3f66cb8e41b548
 target_ref: main + template/neutral
 workspace: UNO-PERSISTENT
-actor: MCA
-attempt: 2
-next_action: mca-decide-uno-m05-04-r3-attempt-3-of-3-bounded-rework-authority-choose-route-a-fast-forward-followup-commit-on-632a6feb-and-01e35c2a-clarifying-c3-or-route-b-owner-g06-force-with-lease-authorise-minimum-declaration-derived-t6-fix-in-tests-deployment-u06-deterministic-archive-test-mjs-only-leaving-scripts-package-release-mjs-and-package-json-unchanged-and-issue-linux-chromium-f2-verification-ruling-for-the-4-chromium-checks-vs-24-non-chromium-gates-and-t1-t10-integration-authority-integration-c13-c14-c18-c19-join-1-closure-and-release-withheld
-record_revision: 16
+actor: EX
+attempt: 3
+next_action: execute-bounded-attempt-3-route-a-and-submit-for-independent-acceptance
+record_revision: 17
