@@ -13,14 +13,14 @@ predecessors:
   - "UNO-M05-04 r3 attempt 3 authority issued by the GitHub-only MCA at 45030b9 (Owner progress estimate 96 percent); Route A, one bounded corrective commit above each attempt-2 candidate, F1 correction pinned in the REV report at 5bf586b"
   - "UNO-M05-04 r3 attempt 3 submitted at b789f62: tests/deployment/u06-deterministic-archive.test.mjs corrected to blob 29b0af84 (identical on both candidates) above 632a6feb and 01e35c2a, giving main 69ca3bcf and neutral 35049453; the 28 declared gates plus pnpm test:distribution exit 0 on Windows and Linux for both candidates, verify-u06-distribution 1476/0/1 and 593/0/1 on Windows and 1477/0/0 and 594/0/0 on Linux, and identical cross-host SHA256SUMS for each candidate"
   - "UNO-M05-04 r3 attempt 3 independently accepted with this record: REV re-ran T1-T10 on Windows and Linux for both candidates, both Windows test:distribution suites (1476/0/1 and 593/0/1), the full 28-gate matrix on the main candidate on Windows including the three Chromium checks, four cross-host packagings with identical SHA256SUMS (main 3dfe0503, neutral f6249d9d), and a fresh advisory feed; F1 and F2 closed; acceptance does not grant integration, C13, C14, C18, C19, Join 1 or closure"
-gate: integration-authority
-status: accepted
+gate: integration
+status: authorised
 candidate_ref: "wo/main-next 69ca3bcf81726205721a7812faf6f47af0407323 + wo/009-neutral-reconciliation 350494532f0c7a90f886085ca794426b2e173666"
 base_sha: 47f0734fde6b20dd60b99c95374b86c991859160
 candidate_sha: 69ca3bcf81726205721a7812faf6f47af0407323
 target_ref: main + template/neutral
 workspace: UNO-PERSISTENT
-actor: MCA
+actor: EX
 attempt: 3
-next_action: issue-per-target-integration-authority-naming-exact-candidates-35049453-then-69ca3bcf-expected-tips-143551f-and-47f0734-three-path-inventory-fast-forward-only-checks-C13-and-C14
-record_revision: 19
+next_action: integrate-main-first-verify-C13-then-neutral-complete-C14-and-submit-REV-confirmation
+record_revision: 20
