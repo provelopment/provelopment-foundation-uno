@@ -22,7 +22,7 @@ base_sha: 47f0734fde6b20dd60b99c95374b86c991859160
 candidate_sha: 69ca3bcf81726205721a7812faf6f47af0407323
 target_ref: main + template/neutral
 workspace: UNO-PERSISTENT
-actor: MCA
+actor: AUD
 attempt: 3
-next_action: dispatch-independent-aud-corrective-audit-C19-on-integrated-main-69ca3bcf-and-integrated-neutral-35049453-then-join-1-requires-C19-plus-C13-and-C14
-record_revision: 22
+next_action: independent-C19-AUD-first-pass-draft-then-separate-Gemini-challenge-before-final-gate
+record_revision: 23
