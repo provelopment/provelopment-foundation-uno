@@ -9,18 +9,20 @@ predecessors:
   - "UNO-M05-INT-01 r1 closed at S16 record_revision 6; main 2843b41 two-host green run 51230836275 confirmed at 905c2c7"
   - "UNO-M05-04 r2 attempt 1 accepted, integrated on main 47f0734 and template/neutral 143551f, hosted run 51270280063 green; confirmed at bbc9214 on every criterion except C14, which failed because SHA256SUMS was host-dependent; MCA issued the bounded D1 corrective route at b83489c"
   - "UNO-M05-04 r3 readiness accepted at 96f1846 and the EX authority issued at 225b7b6 (record_revision 14) naming the three corrective paths and re-affirming P1 to P7"
-  - "UNO-M05-04 r3 attempt 2 submitted at d11d9bf (main 632a6feb, neutral 01e35c2a); independent REV withheld acceptance and integration (rework-required) because F1 (T6 hardcodes 63 vs neutral 1) breaks C5/C8/C25 and F2 (Linux gates beyond 3 not run, gate 4 raw error missing) leaves C8/C9 incomplete, while scripts/package-release.mjs (0328dd3f) and package.json (7ab2e6d3) are verified sound and need zero edits"
-  - "UNO-M05-04 r3 attempt 3 authority issued by the GitHub-only MCA at 45030b9 (Owner progress estimate 96 percent); Route A, one bounded corrective commit above each attempt-2 candidate, F1 correction pinned in the REV report at 5bf586b"
-  - "UNO-M05-04 r3 attempt 3 submitted at b789f62: tests/deployment/u06-deterministic-archive.test.mjs corrected to blob 29b0af84 (identical on both candidates) above 632a6feb and 01e35c2a, giving main 69ca3bcf and neutral 35049453; the 28 declared gates plus pnpm test:distribution exit 0 on Windows and Linux for both candidates, verify-u06-distribution 1476/0/1 and 593/0/1 on Windows and 1477/0/0 and 594/0/0 on Linux, and identical cross-host SHA256SUMS for each candidate"
-  - "UNO-M05-04 r3 attempt 3 independently accepted with this record: REV re-ran T1-T10 on Windows and Linux for both candidates, both Windows test:distribution suites (1476/0/1 and 593/0/1), the full 28-gate matrix on the main candidate on Windows including the three Chromium checks, four cross-host packagings with identical SHA256SUMS (main 3dfe0503, neutral f6249d9d), and a fresh advisory feed; F1 and F2 closed; acceptance does not grant integration, C13, C14, C18, C19, Join 1 or closure"
-gate: integration
-status: authorised
-candidate_ref: "wo/main-next 69ca3bcf81726205721a7812faf6f47af0407323 + wo/009-neutral-reconciliation 350494532f0c7a90f886085ca794426b2e173666"
+  - "UNO-M05-04 r3 attempt 3 independently accepted at f4d8d1a for main 69ca3bcf and neutral 35049453; that decision granted acceptance only and withheld integration, C13, C14, C18, C19, Join 1 and closure"
+  - "UNO-M05-04 r3 attempt 3 integration authorities granted at 705ccffe as two separate per-target decisions, main first, with the exact three-path inventory and blob identifiers"
+  - "UNO-M05-04 r3 attempt 3 integration executed by EX in this publication: main fast-forwarded 47f0734 to 69ca3bcf (47f0734..69ca3bc) and template/neutral fast-forwarded 143551f to 35049453 (143551f..3504945), each after a drift recheck and each verified by remote readback; neutral written only after C13 was green"
+  - "C13 met: the integration's single automatic push-triggered run 51587375725 completed success on verify (windows-2025) and verify (ubuntu-24.04), every step success including the Windows production HTTP gate and both Chromium contact checks, ubuntu inside its 600 s budget, no dispatch, rerun or cancellation"
+  - "C14 met on the integrated main 69ca3bcf in two independent clean rooms: identical RELEASE-DIGEST 8ca88e76, RELEASE-METADATA 0cb09919, archive 3dfe0503 at 14529640 bytes, three-line SHA256SUMS, MANIFEST.sha256, RELEASE.json and a 396-member list; pnpm test:distribution exit 0 on Windows (1476 passed, 0 failed, 1 platform link skip) and on Linux (1477 passed, 0 failed, 0 skipped); T1 to T10 pass 10 of 10 on both hosts"
+  - "Integrated parity re-proved by EX: P1 360 of 360 paths, Form A 60 of 60 with archived WO-STD-005 blob fb7924fc intact, deployment 12 of 12 against bc09fd08, exactly two neutral public marks, no .documents and no .seaop on neutral; O5 re-run fresh with a clean production graph and one disclosed development-only low, unwaived"
+gate: confirmation
+status: integrated
+candidate_ref: "integrated main 69ca3bcf81726205721a7812faf6f47af0407323 + integrated template/neutral 350494532f0c7a90f886085ca794426b2e173666"
 base_sha: 47f0734fde6b20dd60b99c95374b86c991859160
 candidate_sha: 69ca3bcf81726205721a7812faf6f47af0407323
 target_ref: main + template/neutral
 workspace: UNO-PERSISTENT
-actor: EX
+actor: REV
 attempt: 3
-next_action: integrate-main-first-verify-C13-then-neutral-complete-C14-and-submit-REV-confirmation
-record_revision: 20
+next_action: independently-confirm-integrated-evidence-C18-then-route-AUD-corrective-audit
+record_revision: 21
