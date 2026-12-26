@@ -1,6 +1,6 @@
 stream_id: S08
 assignment: UNO-HOST-01A
-revision: 1
+revision: 2
 milestone: NEXT
 risk_class: standard
 delegation: "D2/D3/D4 available to REV under the Standard route where their stated conditions hold; none permits a skipped or weakened gate, self-approval, EX acceptance, release, deployment or any reserved decision"
@@ -8,14 +8,15 @@ predecessors:
   - "M-05 product integrated and UNO-M05-04 closed under C20 at 53bacfd196f44a4fde7eed98c385889426c02e0b; main 69ca3bcf81726205721a7812faf6f47af0407323, neutral 350494532f0c7a90f886085ca794426b2e173666; C13 run 51587375725; independent C19 at eefde325c3f5ebc8cedbb3fd2187eb91622e9509"
   - "EP authored order UNO-HOST-01A r1 and this record at seaop/communication 42809d9f4eee7a868cabf18ede295362c3fefb92; order enumerated nine scope paths (items 1-9) while asserting ten, specified planUnoReadiness only for the version-2 bound declaration, and prescribed a content-prefix function-input needle"
   - "REV readiness review at this publication: readiness WITHHELD and Standard D2 EX authority NOT GRANTED; three required corrections (path-inventory reconciliation, version-1 single-Site coverage with a test, exact authored-Home function-input needle) routed to EP as order r2; no product gate run, no product ref moved, no EX submission exists so attempt remains 1"
+  - "EP published corrective order UNO-HOST-01A r2 at this record: inventory reconciled to the nine paths that exist, planUnoReadiness and C5 extended to prove readiness in both accepted declaration forms with T9 inside the existing tests/unit/uno-readiness.test.ts (no tenth path), function-input needle set to the exact authored Home file AUTHORED_SOURCE, and the Home address derivation pinned as declared-origin host plus locale-root /en-001 with observed feasibility evidence; every criterion, gate and the two-host matrix retained; no product ref moved"
 gate: readiness
-status: rework-required
-candidate_ref: "wo/main-next (no candidate exists; EX authority never issued)"
+status: submitted-for-readiness
+candidate_ref: "wo/main-next above 69ca3bcf (candidate pending the Standard EX authority)"
 base_sha: 69ca3bcf81726205721a7812faf6f47af0407323
 candidate_sha: null
 target_ref: "main (normal fast-forward only under the separate integration authority)"
 workspace: UNO-PERSISTENT
-actor: EP
+actor: REV
 attempt: 1
-next_action: route-EP-for-corrective-order-r2-reconciled-path-inventory-version-1-single-site-readiness-coverage-and-exact-authored-home-function-input-needle-then-resubmit-for-independent-REV-readiness
-record_revision: 2
+next_action: route-REV-for-independent-readiness-of-UNO-HOST-01A-r2-and-Standard-D2-EX-authority-with-exact-nine-path-inventory
+record_revision: 3
