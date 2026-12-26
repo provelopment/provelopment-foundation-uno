@@ -3,7 +3,7 @@ Owner direction 17 Dec 2026, refined 22 Dec 2026. Current main `47f0734fde6b20dd
 
 | Milestone | Remaining outcome | Gate |
 | --- | --- | --- |
-| NEXT | UNO-M05-04 r3 D1 deterministic packaging correction, full distribution proof and corrective audit; then UNO-HOST-01A/B portable runtime and reproducible delivery; UNO-HOST-01C/D/E new Railway staging, readiness and controlled cutover | Join 1 requires independent AUD and combined post-integration main gates and digest. Separate exact integration authorities; explicit Owner staging, exposure, spending, deployment and cutover authority. ADR-005 and execution-plan dependencies remain binding. |
+| NEXT | UNO-M05-04 C20 accepted; formal closure and G11 retirement pending; then UNO-HOST-01A/B portable runtime and reproducible delivery; UNO-HOST-01C/D/E new Railway staging, readiness and controlled cutover | Join 1 requires independent AUD and combined post-integration main gates and digest. Separate exact integration authorities; explicit Owner staging, exposure, spending, deployment and cutover authority. ADR-005 and execution-plan dependencies remain binding. |
 | SEAL | UNO-BASE-01 baseline provenance and parity; UNO-VIS-01 Owner visual acceptance; UNO-SEAL-01 release/sealing | Applicable independent verification and Owner reserved decisions |
 
 Governance closure evidence: `15dd067bcba675c35053939ea1045299b39c1fd0`, run 51036698465. First product integration closure evidence above; lineage acceptance `828286062fd884b5cd316a426fa60d7be4569b4c`. No completed rows or live archive. Retire consumed records under G11. Railway remains future work after product completion; Vercel suspended. No release or deployment authority granted here.

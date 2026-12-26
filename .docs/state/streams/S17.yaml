@@ -19,14 +19,15 @@ predecessors:
   - "MCA accepts e420e7f as evidence-bearing first-pass draft only despite Gemini Carbon and prior REV session deviation; separate OpenAI challenge explicitly authorised, final gate withheld pending challenge"
   - "Owner direction: model selection belongs exclusively to Owner; recommendations advisory only; no model/session metadata or entitlement verification prerequisite for Actor execution. MCA supersedes restrictive challenge dispatch at 84c08703; C19 still pending."
   - "C19 independent challenge at record_revision 27: pass with observations; 0 Critical/Major/Moderate. C13 corroborated; exact-pin Windows/Linux archive bytes, all members and three checksums independently matched for main and neutral; T1–T10 10/10 in all four checkouts; exact-pin broader main C14 results reused from ea42fba and corroborated by ea769f5. Prior C14/C18 retained; C20, closure, G11 retirement and release withheld pending verified publication and separate decisions."
-gate: audit
+  - "MCA C20 Join 1 accepted: published final C19 at eefde325c3f5ebc8cedbb3fd2187eb91622e9509 plus C13 run 51587375725 and C14 exact integrated main proof at ea769f5 and ea42fba; neutral parity confirmed. No gate-affecting findings."
+gate: closure
 status: accepted
 candidate_ref: "integrated main 69ca3bcf81726205721a7812faf6f47af0407323 + integrated template/neutral 350494532f0c7a90f886085ca794426b2e173666"
 base_sha: 47f0734fde6b20dd60b99c95374b86c991859160
 candidate_sha: 69ca3bcf81726205721a7812faf6f47af0407323
 target_ref: main + template/neutral
 workspace: UNO-PERSISTENT
-actor: MCA
+actor: REV
 attempt: 3
-next_action: route-C20-Join-1-for-separate-decision-after-verified-C19-publication
-record_revision: 27
+next_action: close-M05-and-retire-consumed-records-G11-then-route-EP-HOST-01A
+record_revision: 28
