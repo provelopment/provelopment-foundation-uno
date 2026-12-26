@@ -5,23 +5,13 @@ milestone: NEXT
 risk_class: high-impact
 delegation: null
 predecessors:
-  - "UNO-M05-03 accepted at 82828606 with product 453383e0 held on baa2a351 as accepted lineage evidence"
-  - "UNO-M05-INT-01 r1 closed at S16 record_revision 6; main 2843b41 two-host green run 51230836275 confirmed at 905c2c7"
-  - "UNO-M05-04 r2 attempt 1 was integrated but failed C14 because SHA256SUMS was host-dependent; MCA recorded D1 and routed the bounded corrective at b83489c, which is why the three corrective paths exist"
-  - "UNO-M05-04 r3 attempt 3 accepted at f4d8d1a for main 69ca3bcf and neutral 35049453; acceptance granted nothing beyond acceptance"
-  - "Integration authorities granted at 705ccffe as two separate per-target decisions, main first"
-  - "Integration executed by EX at ea769f5: main 47f0734 to 69ca3bcf and template/neutral 143551f to 35049453, each by normal fast-forward and verified by remote readback, neutral written only after C13 was green"
-  - "C13 met by run 51587375725 on the integrated main: both hosted jobs and all steps success, ubuntu 447 s inside its 600 s budget, run_attempt 1, no dispatch rerun or cancel, and zero runs for the neutral SHA"
-  - "C14 met: independent clean rooms on Windows and Linux at 69ca3bcf produce archive 3dfe0503 (14529640 bytes), RELEASE-DIGEST 8ca88e76, RELEASE-METADATA 0cb09919, three-line SHA256SUMS 16bbc1c8, MANIFEST 35ddbcda, EXPECTED 8a0062ba and an identical 396-member list ca71aa58, with pnpm test:distribution exit 0 on both hosts (1476 passed 0 failed 1 platform skip; 1477 passed 0 failed 0 skipped); the integrated neutral archive is f6249d9d"
-  - "Integrated parity and invariants re-proved: P1 360 of 360, Form A 60 of 60 with archived WO-STD-005 blob fb7924fc intact, deployment 12 of 12 against bc09fd08, exactly two neutral public marks, no .documents and no .seaop; O5 re-run fresh with a clean production graph and one disclosed development-only low, unwaived"
-  - "C18 confirmed by REV at ea42fba with no Critical, Major or Minor finding; MCA accepted C18 confirmation and assigned independent C19 audit at 47e7708 (record_revision 23)"
-  - "C19 first-pass AUD draft published in this record: independent raw-blob C#/.NET recomputation and bsdtar extraction reproduced every main (3dfe0503, 8ca88e76, 396/396) and neutral (f6249d9d, b235d94f, 223) digest bit-for-bit, verified lineage, provenance, P1 360/360, Form A 60/60, live Actions run 51587375725 (36/36 both jobs), live npm advisory bulk feed across 417 locked packages (0 critical/high/moderate, 1 unwaived dev-only low GHSA-3924-r96c-gp9w) and zero tags/releases/deployments/open PRs; proposed gate pass-with-observations (0 Critical/Major/Moderate, 5 non-blocking observations AUD-M05-O1 to O5); DRAFT ONLY — final C19 gate, C20 Join 1, closure and release withheld pending independent challenge"
-  - "MCA accepts e420e7f as evidence-bearing first-pass draft only despite Gemini Carbon and prior REV session deviation; separate OpenAI challenge explicitly authorised, final gate withheld pending challenge"
-  - "Owner direction: model selection belongs exclusively to Owner; recommendations advisory only; no model/session metadata or entitlement verification prerequisite for Actor execution. MCA supersedes restrictive challenge dispatch at 84c08703; C19 still pending."
-  - "C19 independent challenge at record_revision 27: pass with observations; 0 Critical/Major/Moderate. C13 corroborated; exact-pin Windows/Linux archive bytes, all members and three checksums independently matched for main and neutral; T1–T10 10/10 in all four checkouts; exact-pin broader main C14 results reused from ea42fba and corroborated by ea769f5. Prior C14/C18 retained; C20, closure, G11 retirement and release withheld pending verified publication and separate decisions."
-  - "MCA C20 Join 1 accepted: published final C19 at eefde325c3f5ebc8cedbb3fd2187eb91622e9509 plus C13 run 51587375725 and C14 exact integrated main proof at ea769f5 and ea42fba; neutral parity confirmed. No gate-affecting findings."
+  - "UNO-M05-04 r3 attempt 3 accepted at f4d8d1a for main 69ca3bcf and neutral 35049453; separate per-target integration authorities at 705ccff; integrated by EX at ea769f5 from bases 47f0734 and 143551f; integrated trees 6d3cf5c3 and 451d21e7 with each delta exactly the three corrective paths"
+  - "C13 met by run 51587375725 on integrated main 69ca3bcf: both hosted jobs and all steps success, ubuntu inside its 600 s budget, run_attempt 1, no dispatch rerun or cancel"
+  - "C14 met at ea769f5 and ea42fba on 69ca3bcf: byte-identical archive 3dfe0503, RELEASE-DIGEST 8ca88e76, three-line SHA256SUMS 16bbc1c8, identical 396-member list ca71aa58, pnpm test:distribution exit 0 on both hosts; integrated neutral archive f6249d9d"
+  - "C18 confirmed by REV at ea42fba with no Critical, Major or Minor finding; C19 final independent AUD pass with observations at eefde32, 0 Critical/Major/Moderate, two-host archive bytes and neutral parity independently matched"
+  - "C20 Join 1 accepted by MCA at 22d8fbe and formal closure assigned to REV; closure decision published at this record_revision 29 with no gate re-run and no fourth attempt"
 gate: closure
-status: accepted
+status: closed
 candidate_ref: "integrated main 69ca3bcf81726205721a7812faf6f47af0407323 + integrated template/neutral 350494532f0c7a90f886085ca794426b2e173666"
 base_sha: 47f0734fde6b20dd60b99c95374b86c991859160
 candidate_sha: 69ca3bcf81726205721a7812faf6f47af0407323
@@ -29,5 +19,5 @@ target_ref: main + template/neutral
 workspace: UNO-PERSISTENT
 actor: REV
 attempt: 3
-next_action: close-M05-and-retire-consumed-records-G11-then-route-EP-HOST-01A
-record_revision: 28
+next_action: route-EP-for-UNO-HOST-01A-planning-after-verified-closure
+record_revision: 29
