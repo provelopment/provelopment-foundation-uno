@@ -11,7 +11,7 @@ predecessors:
   - "EX attempt 1 blocked at this record: all nine authorised paths implemented and self-checked (typecheck, lint and 12 new unit tests green; Windows verify-u01 matrix 27 of 28 steps exit 0, including the packaged function-input contract with the exact AUTHORED_SOURCE needle carrying 4 inputs for app/api/uno-ready/route.js.nft.json), but step 13 Architecture boundaries fails because src/core's exact authored inventory in tests/architecture/u01-boundaries.test.mjs pins CORE_AUTHORED_FILES and the authorised new module src/core/deploy/uno-readiness.ts is a tenth path to register; no commit, no push, no product ref moved, checkpoint preserved in the local stash"
 gate: implementation
 status: blocked
-candidate_ref: "wo/main-next above 69ca3bcf (no candidate published — blocked before commit; the nine-path checkpoint is preserved in the local stash and the working tree is clean)"
+candidate_ref: "wo/main-next above 69ca3bcf (no candidate published — blocked before commit; the nine-path checkpoint is preserved in the wo/main-next working tree and in the local stash)"
 base_sha: 69ca3bcf81726205721a7812faf6f47af0407323
 candidate_sha: null
 target_ref: "main (normal fast-forward only under the separate written integration authority)"
