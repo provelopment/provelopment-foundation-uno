@@ -18,14 +18,15 @@ predecessors:
   - "C19 first-pass AUD draft published in this record: independent raw-blob C#/.NET recomputation and bsdtar extraction reproduced every main (3dfe0503, 8ca88e76, 396/396) and neutral (f6249d9d, b235d94f, 223) digest bit-for-bit, verified lineage, provenance, P1 360/360, Form A 60/60, live Actions run 51587375725 (36/36 both jobs), live npm advisory bulk feed across 417 locked packages (0 critical/high/moderate, 1 unwaived dev-only low GHSA-3924-r96c-gp9w) and zero tags/releases/deployments/open PRs; proposed gate pass-with-observations (0 Critical/Major/Moderate, 5 non-blocking observations AUD-M05-O1 to O5); DRAFT ONLY — final C19 gate, C20 Join 1, closure and release withheld pending independent challenge"
   - "MCA accepts e420e7f as evidence-bearing first-pass draft only despite Gemini Carbon and prior REV session deviation; separate OpenAI challenge explicitly authorised, final gate withheld pending challenge"
   - "Owner direction: model selection belongs exclusively to Owner; recommendations advisory only; no model/session metadata or entitlement verification prerequisite for Actor execution. MCA supersedes restrictive challenge dispatch at 84c08703; C19 still pending."
+  - "C19 independent challenge at record_revision 27: pass with observations; 0 Critical/Major/Moderate. C13 corroborated; exact-pin Windows/Linux archive bytes, all members and three checksums independently matched for main and neutral; T1–T10 10/10 in all four checkouts; exact-pin broader main C14 results reused from ea42fba and corroborated by ea769f5. Prior C14/C18 retained; C20, closure, G11 retirement and release withheld pending verified publication and separate decisions."
 gate: audit
-status: integrated
+status: accepted
 candidate_ref: "integrated main 69ca3bcf81726205721a7812faf6f47af0407323 + integrated template/neutral 350494532f0c7a90f886085ca794426b2e173666"
 base_sha: 47f0734fde6b20dd60b99c95374b86c991859160
 candidate_sha: 69ca3bcf81726205721a7812faf6f47af0407323
 target_ref: main + template/neutral
 workspace: UNO-PERSISTENT
-actor: AUD
+actor: MCA
 attempt: 3
-next_action: complete-independent-C19-challenge-and-publish-final-gate
-record_revision: 26
+next_action: route-C20-Join-1-for-separate-decision-after-verified-C19-publication
+record_revision: 27
