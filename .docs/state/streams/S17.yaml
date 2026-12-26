@@ -14,7 +14,8 @@ predecessors:
   - "C13 met by run 51587375725 on the integrated main: both hosted jobs and all steps success, ubuntu 447 s inside its 600 s budget, run_attempt 1, no dispatch rerun or cancel, and zero runs for the neutral SHA"
   - "C14 met: independent clean rooms on Windows and Linux at 69ca3bcf produce archive 3dfe0503 (14529640 bytes), RELEASE-DIGEST 8ca88e76, RELEASE-METADATA 0cb09919, three-line SHA256SUMS 16bbc1c8, MANIFEST 35ddbcda, EXPECTED 8a0062ba and an identical 396-member list ca71aa58, with pnpm test:distribution exit 0 on both hosts (1476 passed 0 failed 1 platform skip; 1477 passed 0 failed 0 skipped); the integrated neutral archive is f6249d9d"
   - "Integrated parity and invariants re-proved: P1 360 of 360, Form A 60 of 60 with archived WO-STD-005 blob fb7924fc intact, deployment 12 of 12 against bc09fd08, exactly two neutral public marks, no .documents and no .seaop; O5 re-run fresh with a clean production graph and one disclosed development-only low, unwaived"
-  - "C18 confirmed by REV in this publication with no Critical, Major or Minor finding; two non-blocking observations carried (the order heading still says attempt 2 of 3; 394 packaged files against 396 archive members reconciled for the AUD); C19, Join 1, closure and retirement withheld"
+  - "C18 confirmed by REV at ea42fba with no Critical, Major or Minor finding; MCA accepted C18 confirmation and assigned independent C19 audit at 47e7708 (record_revision 23)"
+  - "C19 first-pass AUD draft published in this record: independent raw-blob C#/.NET recomputation and bsdtar extraction reproduced every main (3dfe0503, 8ca88e76, 396/396) and neutral (f6249d9d, b235d94f, 223) digest bit-for-bit, verified lineage, provenance, P1 360/360, Form A 60/60, live Actions run 51587375725 (36/36 both jobs), live npm advisory bulk feed across 417 locked packages (0 critical/high/moderate, 1 unwaived dev-only low GHSA-3924-r96c-gp9w) and zero tags/releases/deployments/open PRs; proposed gate pass-with-observations (0 Critical/Major/Moderate, 5 non-blocking observations AUD-M05-O1 to O5); DRAFT ONLY — final C19 gate, C20 Join 1, closure and release withheld pending independent challenge"
 gate: audit
 status: integrated
 candidate_ref: "integrated main 69ca3bcf81726205721a7812faf6f47af0407323 + integrated template/neutral 350494532f0c7a90f886085ca794426b2e173666"
@@ -24,5 +25,5 @@ target_ref: main + template/neutral
 workspace: UNO-PERSISTENT
 actor: AUD
 attempt: 3
-next_action: independent-C19-AUD-first-pass-draft-then-separate-Gemini-challenge-before-final-gate
-record_revision: 23
+next_action: independent-C19-AUD-challenge-and-final-audit-gate-in-fresh-session-against-first-pass-draft-on-integrated-main-69ca3bcf-and-neutral-35049453-no-progression-on-draft-then-route-MCA-REV-for-C20-Join-1-and-G11-closure
+record_revision: 24
