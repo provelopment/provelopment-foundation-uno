@@ -1,23 +1,24 @@
 stream_id: S09
 assignment: UNO-HOST-01B
-revision: 1
+revision: 2
 milestone: NEXT
 risk_class: high-impact
 delegation: null
 predecessors:
   - "UNO-HOST-01A r2 attempt 1 confirmed (C15/C16, main 5f867db6db8190c9beaa4bd01d9e9ecbdc897039, tree 6b1f0adbdd5a4d77eb818b66fd805e9521648688, automatic hosted verify-u01 run 51953187415 green on ubuntu-24.04 568s and windows-2025 637s, 36/36 steps each) and closed under Standard D4 at 41265774de6f17c5f806b618e61058027e0d7973:.docs/execution-report.md (S08 record_revision 10); G11 retired at c6b8dbd743f59b9ab113af1564ae971b31b0bb1a"
-  - "UNO-M05-04 closed under C20 at 53bacfd196f44a4fde7eed98c385889426c02e0b (Join 1 discharged; D1 deterministic-archive baseline on main 69ca3bcf81726205721a7812faf6f47af0407323 and origin/template/neutral 350494532f0c7a90f886085ca794426b2e173666; independent C19 audit eefde325c3f5ebc8cedbb3fd2187eb91622e9509)"
+  - "UNO-M05-04 closed under C20 at 53bacfd196f44a4fde7eed98c385889426c02e0b (Join 1 discharged; D1 deterministic-archive baseline on main 69ca3bcf81726205721a7812faf6f47af0407323 and origin/template/neutral 350494532f0c7a90f886085ca794426b2e173666, actual tree 4fe1c8975d5caade24b24f25458521462dc0683d; independent C19 audit eefde325c3f5ebc8cedbb3fd2187eb91622e9509)"
   - "ADR-005 accepted at 4294cf4da448c04c2c7c0586ee05135c60fa7636:.docs/01-architecture/adrs/ADR-005-portable-hosting.md"
   - "EP authored High-impact order UNO-HOST-01B r1, execution-plan.md revision 28, S09 record_revision 1 and EP run report at seaop/communication 4266924dd7cd09de39418fa71ac6a7fc0ca5f3ff"
   - "Independent REV readiness review at S09 record_revision 2: readiness WITHHELD (High-impact full route, delegation null; no D2, EX, acceptance, integration, closure, AUD, release, deployment or spend authority granted). Three blocking defects (F1 POST /api/contact 409 off vs 503 contract mismatch; F2 Next 16.4.6 tracing keys, omitted app/_not-found and incomplete CONSUMERS; F3 wrong neutral base tree SHA 451d21e7 vs actual 4fe1c897) plus five non-blocking refinements (N1-N5) routed to EP for bounded UNO-HOST-01B r2 and execution-plan.md revision 29; no product ref moved, no EX submission exists, attempt remains 1"
+  - "EP published bounded corrective UNO-HOST-01B r2 and execution-plan.md revision 29 above bf5959e011fbffee3b1a47d99f63895cb5fea889: F1 fixed to 409 contact:site-disabled; F2 fixed by Option B literal static anchor in src/adapters/i18n/uno-dictionary-reader.ts plus bounded UNO_DEPLOYMENT_INPUTS and /_not-found only (no slash key, no new bracket keys), exact per-consumer requires and NON_CONSUMERS; F3 fixed to neutral tree 4fe1c897; N1-N5 incorporated. Exact 7-path main and 14-path neutral inventories, P1 366/366 and Form A 60/60, payload 396/397/399 and 223/224/226. No product ref moved"
 gate: readiness
-status: rework-required
+status: submitted-for-readiness
 candidate_ref: wo/main-next + wo/009-neutral-reconciliation
 base_sha: 5f867db6db8190c9beaa4bd01d9e9ecbdc897039
 candidate_sha: null
 target_ref: main + template/neutral
 workspace: UNO-PERSISTENT
-actor: EP
+actor: REV
 attempt: 1
-next_action: route-EP-for-bounded-uno-host-01b-r2-and-execution-plan-revision-29-fixing-F1-contact-409-off-contract-F2-next-16-4-6-tracing-keys-app-not-found-and-consumers-F3-neutral-base-tree-sha-4fe1c897-plus-N1-to-N5-then-resubmit-S09-record-revision-3-for-independent-REV-readiness
-record_revision: 2
+next_action: independent-readiness-review-of-high-impact-order-uno-host-01b-r2-and-execution-plan-revision-29-verify-F1-409-contact-off-contract-F2-option-b-adapter-static-anchor-16-consumers-and-non-consumers-F3-neutral-tree-4fe1c897-N1-N5-exact-7-path-main-and-14-path-neutral-inventories-carrying-the-accepted-10-path-uno-host-01a-delta-p1-366-and-form-a-60-parity-two-host-matrix-and-d1-cross-host-deterministic-package-proof-no-d2-ex-authority-and-all-later-gates-withheld-for-separate-mca-owner-authority
+record_revision: 3
