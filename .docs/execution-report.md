@@ -1,163 +1,158 @@
 # Execution report
 
-EX resumed run on order `UNO-HOST-01A` **r2**, attempt **1 of 3**, under REV's reconciled Standard **`D2`** authority — the **ten-path delta is complete**, the full **28-step `verify-u01` matrix passes on both hosts**, and the **candidate `5f867db` is published** on `wo/main-next` for independent REV acceptance.
+REV independent acceptance and Standard **`D3`** per-target integration authority on order `UNO-HOST-01A` **r2**, attempt **1 of 3** — candidate **`5f867db6db8190c9beaa4bd01d9e9ecbdc897039`** is **ACCEPTED** and EX is authorised under **`D3`** to fast-forward `main` from expected tip `69ca3bcf81726205721a7812faf6f47af0407323` to `5f867db6db8190c9beaa4bd01d9e9ecbdc897039`, verify remote readback and the automatic push-triggered `verify-u01` run from the Actions API, and return for REV confirmation and **`D4`** closure. Local documentation-only run on `seaop/communication`; no product file, candidate or product ref was written or moved.
 
 ## Run identity
 
-- **Role:** EX (implementation, local verification and candidate publication only; no acceptance, integration, closure or release).
-- **Assignment / subject order:** the Owner dispatch for this run (EX, `UNO-HOST-01A` r2 resume, stream S08 `record_revision` 6, attempt 1, mode local-execution, communication pin `ec033b26e5e380dc5f9678f2ae6184fafb0f4363`) as the *assignment*; the **subject order** is `.docs/assignments/UNO-HOST-01A.md` **r2** as reconciled by REV's decision at that pin.
-- **Stream / attempt:** S08; reviewed at `record_revision` 6, recorded at `record_revision` 7. **Order revision stays 2.** Attempt stays **1 of 3** — this is the resumed first attempt, not a corrective submission.
-- **Risk class / route:** **Standard**, as issued: EP order -> REV readiness + `D2` (`a6bcfcd`) reconciled by one path (`ec033b2`) -> **EX (this run)** -> independent REV acceptance (`D3` available) -> integration -> REV confirmation (`D4`).
-- **Model route:** as dispatched — qualified Ollama Cloud `deepseek-v4.1-flash`, single pass. The serving tag is not observable from this environment and is not asserted.
-- **Base / environment:** local execution; **Windows 11 Pro** (Node `v26.13.1`, pnpm `11.6.0`) and **WSL Ubuntu-26.04** (Node `v26.13.0`, pnpm `11.6.0`), frozen lockfile; persistent checkout `UNO-PERSISTENT`.
-- **Refs at entry and re-checked at exit:** `main` = `origin/main` = `69ca3bcf81726205721a7812faf6f47af0407323`; `wo/main-next` was `69ca3bcf` at entry and is now `5f867db6db8190c9beaa4bd01d9e9ecbdc897039` (this run's candidate); `origin/template/neutral` = `350494532f0c7a90f886085ca794426b2e173666`, unchanged and not a target. **No ref other than `wo/main-next` moved.**
+- **Role:** REV (independent acceptance, Standard `D3` per-target integration authority, state increment and handoff; no implementation, no product writes, no merges, no closure).
+- **Assignment / subject order:** the Owner dispatch for this run (REV, `UNO-HOST-01A` r2 acceptance and `D3` integration authority, stream S08 `record_revision` 7, mode local-review, communication pin `d2805c84c8071f6f96f7a8bdefa6a686c4104f18`, candidate `5f867db6db8190c9beaa4bd01d9e9ecbdc897039`, target `main@69ca3bcf81726205721a7812faf6f47af0407323`) as the *review* assignment; the **subject order** is `.docs/assignments/UNO-HOST-01A.md` **r2** as reconciled by REV's `D2` decision at `ec033b26e5e380dc5f9678f2ae6184fafb0f4363`.
+- **Stream / attempt:** S08; reviewed at `record_revision` 7 (`submitted-for-review`, `gate: acceptance`, `actor: REV`), recorded at `record_revision` 8 (`integration-authorised`, `gate: integration`, `actor: EX`). **Order revision stays 2**; **attempt stays 1 of 3**.
+- **Risk class / route:** **Standard**, confirmed and unchanged: EP order r2 -> REV readiness + `D2` (`a6bcfcd`) reconciled by one path (`ec033b2`) -> EX implementation (`d2805c8`) -> **independent REV acceptance + `D3` integration authority (this run)** -> EX fast-forward integration -> REV confirmation + `D4` closure. No High-impact element and no reserved Owner decision apply.
+- **Model route:** independent of the EX model family (`deepseek-v4.1-flash`); local review only; no silent provider fallback and no unapproved expenditure.
+- **Base / environment:** local review, Windows 11 Pro, Node `v26.13.1`, pnpm `11.6.0`, persistent checkout `UNO-PERSISTENT`.
+- **Authority and live ref validation (observed via `git ls-remote origin` and raw Git bytes):**
+  - `origin/seaop/communication` = `seaop/communication` = `d2805c84c8071f6f96f7a8bdefa6a686c4104f18` (exact dispatch pin; live tip matches).
+  - `origin/main` = `main` = `69ca3bcf81726205721a7812faf6f47af0407323` (exact expected target tip; unmoved).
+  - `origin/wo/main-next` = `wo/main-next` = `5f867db6db8190c9beaa4bd01d9e9ecbdc897039` (exact candidate; tree `6b1f0adbdd5a4d77eb818b66fd805e9521648688`, single parent `69ca3bcf81726205721a7812faf6f47af0407323`).
+  - `origin/template/neutral` = `350494532f0c7a90f886085ca794426b2e173666` (unmoved; not a target of this step).
+  - SEAOP framework pack at `d2805c84…`: `.seaop/manifest.json` version `0.10`, **32 of 32** raw Git SHA-256 digests verified (`dup=0`, `missing=0`, `extra=0`, `mismatches=0`).
 
-## Outcome
+## Decision (gates named)
 
-The preserved nine-path checkpoint was re-verified blob-for-blob, the one authorised registration line was added, and the complete ten-path delta was implemented, verified on both hosts and published as a single-parent candidate.
+- **Granted in this record:**
+  1. **Independent Acceptance** of `UNO-HOST-01A` r2 attempt 1 candidate `5f867db6db8190c9beaa4bd01d9e9ecbdc897039` (tree `6b1f0adbdd5a4d77eb818b66fd805e9521648688`).
+  2. **Standard `D3` Per-Target Integration Authority** for **`main` only** (explicitly naming the exact candidate, expected target tip, ten-path inventory and required checks below).
+  3. REV documentation authority for this decision record and the single stream increment S08 `record_revision` 8.
+- **Explicitly withheld:** closure; **`D4`** (awaits verified integration readback and hosted `C16` confirmation); AUD outcome (not applicable to `UNO-HOST-01A`); release; tag; deployment; hosting activation; Railway, Vercel, provider, DNS or credential acts; neutral propagation (`template/neutral` remains `35049453…`; deferred to `UNO-HOST-01B`); dependency or lockfile change; workflow change; branch deletion; worktree creation; stash deletion without authority; spend; every High-impact element and every reserved Owner decision.
 
-**Checkpoint integrity on entry.** All nine blobs matched the reconciled table exactly in the `wo/main-next` working tree (the second copy in `stash@{0}` was left untouched and unused). No path was re-derived and no governance-tree copy was used (`F7` honoured).
+## Standard `D3` per-target integration authority (exact specification)
 
-**Path 10 — the authorised registration.** Exactly one line added to `tests/architecture/u01-boundaries.test.mjs`:
+- **Target ref:** `main` only (never `template/neutral`, never `seaop/communication`).
+- **Expected target tip before integration:** `main` = `origin/main` = `69ca3bcf81726205721a7812faf6f47af0407323`. **Stop immediately on any drift.**
+- **Authorised candidate:** `wo/main-next` = `5f867db6db8190c9beaa4bd01d9e9ecbdc897039`, single parent `69ca3bcf81726205721a7812faf6f47af0407323`, tree `6b1f0adbdd5a4d77eb818b66fd805e9521648688`.
+- **Integration method:** local Git **normal fast-forward only** (`git merge --ff-only 5f867db6db8190c9beaa4bd01d9e9ecbdc897039` on `main`), followed by normal fast-forward push `git push origin main:refs/heads/main`. No merge commit, no rebase, no force-push, no rewrite, no tag, no new branch, no branch deletion, no worktree.
+- **Exact ten-path inventory (all verified against candidate `5f867db`, `+634 / -2`):**
 
-```
-   'src/core/deploy/uno-deploy-environment-names.ts',
-+  'src/core/deploy/uno-readiness.ts',
-   'src/core/efs/identity.ts',
-```
-
-`git diff --numstat` for that path: **1 insertion, 0 deletions**. No edit to `readTree`, no exclusion, filter, count, sort change, skipped test or renamed test; the assertion keeps its meaning and now compares equal sets.
-
-**The blocker is cleared by becoming true, not weaker.** Step 13 on the candidate: **24 pass, 0 fail** on both hosts — the same gate, the same tests, with the declared kernel now exactly the walked kernel.
-
-## Changed paths and exact revisions
-
-**Candidate `5f867db6db8190c9beaa4bd01d9e9ecbdc897039`** — one single-parent commit directly above `69ca3bcf`, tree `6b1f0adbdd5a4d77eb818b66fd805e9521648688`, `10 files changed, 634 insertions(+), 2 deletions(-)`:
-
-| Path | Disposition | Lines |
-| --- | --- | --- |
-| `src/core/deploy/uno-readiness.ts` | new | +94 |
-| `src/config/uno-serving.ts` | modified | +138 / -2 |
-| `src/app/api/uno-ready/route.ts` | new | +35 |
-| `next.config.ts` | modified | +4 |
-| `vercel.json` | modified | +3 |
-| `scripts/verify-u07-function-inputs.mjs` | modified | +8 |
-| `OPERATIONS.md` | modified (additive) | +29 |
-| `tests/unit/uno-readiness.test.ts` | new | +226 |
-| `tests/unit/uno-host-posture.test.ts` | new | +98 |
-| `tests/architecture/u01-boundaries.test.mjs` | modified (registration) | +1 |
-
-`git diff --stat 69ca3bcf..5f867db` names **exactly these ten paths and nothing else** (`C3`). No workflow, dependency, lockfile, `.github/**`, `deployment/**`, `public/**`, `docs/**`, `.seaop/**` or neutral path appears. Remote readback: `origin/wo/main-next` = `5f867db` with tree `6b1f0ad`, identical to the local candidate tree; `main` and `origin/template/neutral` unmoved.
-
-**The delta as implemented (unchanged from the verified checkpoint except path 10).** `uno-readiness.ts` is the pure contract — closed `UnoReadinessReason` (`readiness:declarations-unavailable` | `readiness:origin-invalid` | `readiness:no-eligible-home`), `UNO_READINESS_REASONS`, `decideUnoReadiness`, `readinessHttpStatus` (200/503), `readinessBody` with no internals; no dependency, no Node or framework import. `planUnoReadiness(root?)` in `uno-serving.ts` proves readiness from the validated declarations in **both** accepted forms — version-2 Site-bound (entry `default` binding else declaration order, host `hostOfOrigin(binding.origin)`, locale-root `${pathPrefix}/${localePathKey(defaultLocale)}`) and version-1 single-Site (`selectedSite` + committed base + explicit `languagePreferences`), each planned through `planUnoPublishedPage`; eligibility requires `delivery.public`; a refused authority maps `serving:deploy-origin-invalid` -> `origin-invalid` and any other refusal -> `declarations-unavailable`. The route declares `dynamic = "force-dynamic"` and `GET()` with **no request parameter**, returning `readinessBody`/`readinessHttpStatus` with `content-type: application/json; charset=utf-8`, `cache-control: no-store`, `x-robots-tag: noindex, nofollow`, `x-content-type-options: nosniff`.
-
-## Two-host verification — the full 28 declared steps, in declared order
-
-Each step was run exactly as `.github/workflows/verify-u01.yml` declares it (name and command), on the exact candidate content, and every step exited 0.
-
-| # | Step | Windows (s) | Linux (s) |
+| # | Path | Disposition | Verified Blob SHA-1 |
 | --- | --- | --- | --- |
-| 1 | Assert Node 26 runtime | 0.6 | 0 |
-| 2 | Report tool versions | 0.8 | 0 |
-| 3 | Install (frozen lockfile) | 0.8 | 2 |
-| 4 | Install pinned headless Chromium (repo-local) | 24.7 | 21 |
-| 5 | Node 26 and dependency security floors | 0.3 | 1 |
-| 6 | Installation eligibility and mutation authority | 3.7 | 1 |
-| 7 | Brand and copy contract | 0.4 | 0 |
-| 8 | Dependency-advisory exception guard tests | 0.3 | 0 |
-| 9 | Dependency-advisory exception guard | 3.4 | 3 |
-| 10 | Dependency audit (production graph) | 1.0 | 1 |
-| 11 | Dependency audit (high and critical) | 1.0 | 1 |
-| 12 | Bootstrap governance gate | 2.6 | 1 |
-| 13 | **Architecture boundaries** | **0.9** | **0** |
-| 14 | Resolved dependency boundaries | 0.8 | 1 |
-| 15 | Module extensibility | 79.5 | 55 |
-| 16 | Lint | 11.0 | 9 |
-| 17 | Typecheck | 2.8 | 5 |
-| 18 | Unit tests | 33.8 | 20 |
-| 19 | Production build | 7.3 | 4 |
-| 20 | Client-bundle privacy | 1.0 | 1 |
-| 21 | Function-input contract | 0.3 | 0 |
-| 22 | Contact request integrity | 34.2 | 31 |
-| 23 | Contact lifecycle | 121.5 | 85 |
-| 24 | Private delivery provider contracts | 25.3 | 25 |
-| 25 | Operator documentation and configuration example | 1.2 | 0 |
-| 26 | Contact wiring guard | 0.4 | 0 |
-| 27 | Contact lifecycle contract | 0.4 | 1 |
-| 28 | Run production HTTP (English demonstration) | 408.5 | 265 |
+| 1 | `src/core/deploy/uno-readiness.ts` | added (+94) | `205d8a43d9ddcc56a8cd37a2fa3f48a778580390` |
+| 2 | `src/config/uno-serving.ts` | modified (+136 / -2) | `fcf5a4d84214f4020f4fbbf56a24fbd779deb6b8` |
+| 3 | `src/app/api/uno-ready/route.ts` | added (+35) | `18ef797e12729bb2350636a7abc1770b7f1fc0d4` |
+| 4 | `next.config.ts` | modified (+4) | `bd9a039f6a4927a28abf9e8d78ca60646a47db3c` |
+| 5 | `vercel.json` | modified (+3) | `66a4352366e0795c2e00234950dc3b3d9d180eb4` |
+| 6 | `scripts/verify-u07-function-inputs.mjs` | modified (+8) | `110309434e75aa63f88753ee02b0383c120a480b` |
+| 7 | `OPERATIONS.md` | modified (+29 / -0, additive) | `25e9797caf3370f723746c015989418f31a21caf` |
+| 8 | `tests/unit/uno-readiness.test.ts` | added (+226) | `9600da915ffb78898a0dc5bdb494dc60be84af0e` |
+| 9 | `tests/unit/uno-host-posture.test.ts` | added (+98) | `c9d4ce8c64065d200c685738cc40c11597776b5d` |
+| 10 | `tests/architecture/u01-boundaries.test.mjs` | modified (+1 / -0, registration) | `a921d858326a94cf8c300581cb6a1b9e1a9cd3a2` |
 
-**28 of 28 exit 0 on both hosts.** No step skipped, weakened, reordered or bypassed, and no bypass marker. Selected raw results, identical in substance on both hosts:
+- **Required integration checks (`C15`, `C16`):**
+  1. Re-verify `main` = `origin/main` = `69ca3bcf81726205721a7812faf6f47af0407323`, `wo/main-next` = `origin/wo/main-next` = `5f867db6db8190c9beaa4bd01d9e9ecbdc897039`, and `origin/template/neutral` = `350494532f0c7a90f886085ca794426b2e173666` before moving any ref. Stop on any drift.
+  2. Fast-forward `main` to `5f867db6db8190c9beaa4bd01d9e9ecbdc897039` and verify exact tree identity (`6b1f0adbdd5a4d77eb818b66fd805e9521648688`) with the accepted candidate. Because the integrated tree is byte-identical to the accepted candidate, the accepted two-host local matrix at `d2805c8` and REV's spot-checks on `5f867db` are reusable for the unchanged tree and need not be repeated locally. If any path differs, stop and return for fresh review without pushing.
+  3. Push `main` by normal fast-forward to `origin/main` and verify remote readback (`origin/main` = `main` = `wo/main-next` = `5f867db6db8190c9beaa4bd01d9e9ecbdc897039`, tree `6b1f0adbdd5a4d77eb818b66fd805e9521648688`; `origin/template/neutral` = `350494532f0c7a90f886085ca794426b2e173666` unchanged).
+  4. Observe and read directly from the GitHub Actions API (never restate from memory) the single automatic push-triggered `verify-u01` workflow run on `main@5f867db6db8190c9beaa4bd01d9e9ecbdc897039`: confirm exactly one run, both `ubuntu-24.04` (within its unchanged 600 s job timeout) and `windows-2025` green, every step `success`, with no `workflow_dispatch`, no re-run and no cancel (`C16`). Also record the status and run ID of the automatic `verify-bootstrap` push run triggered by the platform paths.
+  5. Publish EX's integration report on `seaop/communication` with S08 `record_revision` 9 (`gate: confirmation`, `status: integrated`, `actor: REV`) and return for REV confirmation and **`D4`** closure.
 
-- **Step 13:** `pass 24 / fail 0` — the gate that blocked attempt 1 now passes with every test green.
-- **Step 18:** `Test Files 86 passed (86)`, `Tests 2048 passed (2048)`. `pnpm test` carries `--exclude "**/.temp/**"`, so the count is unaffected by run scratch and matches the pre-step baseline.
-- **Step 21:** `verify-u07-function-inputs: 7 passed, 0 failed`, including `PASS the readiness route: carries all 4 inputs it reads` — the packaged readiness bundle physically carries `DECLARATIONS` **and** the exact `AUTHORED_SOURCE` file, and the health consumer still passes.
-- **Step 10:** `No known vulnerabilities found` (production graph). **Step 11:** `1 vulnerabilities found / Severity: 1 low` — `AUD-M05-O5`, disclosed and unwaived, below the `high` threshold, with no dependency or lockfile change.
-- **Step 25:** `pnpm test:docs` green, so the additive `OPERATIONS.md` sections break no documented claim.
+## Independent candidate assessment
 
-**Named behavioural tests (`C4`, `C5`, `C8`, `C9`).** `vitest run` with the verbose reporter names all twelve: `T1` (closed-vocabulary mapping, 200/503 mapping, exactly-two-key body), the refusal-mapping case (`origin-invalid` when the declarations are readable but the stated origin is refused), `T2` (version-2 entry Site proved at `uno-starter.example` / `/en-001`), `T3` (declaration-less root -> `declarations-unavailable`), `T9` (version-1 single-Site public Home, and not-ready when it cannot be proved), `T4` (route status, body, exact headers, no internals, no request parameter), `T5` (tracing key, `vercel.json` entry, gate consumer with `AUTHORED_SOURCE`, both `/api` exclusions, no `RAILWAY_` in `src/**`, analytics confined and gated), `T6`/`T7`/`T8` (hosted stays a platform fact and selects no origin; forwarded trust off by default including under `UNO_HOSTED=1`; both loopback seams refused on a hosted instance).
+**1. Reconciled `D2` compliance (conditions 1–8 of `ec033b2`):**
+- **Checkpoint fidelity (Cond 2):** All nine checkpoint blobs in candidate `5f867db` match REV's verified SHA-1 table at `ec033b2` byte-for-byte. No governance-tree copy was mixed.
+- **Path 10 exactness (Cond 3–4):** `git diff 69ca3bcf..5f867db -- tests/architecture/u01-boundaries.test.mjs` shows exactly **1 insertion, 0 deletions**: `'src/core/deploy/uno-readiness.ts',` inserted at line 279 immediately after `'src/core/deploy/uno-deploy-environment-names.ts',` inside `CORE_AUTHORED_FILES`. No change to `readTree`, no exclusion, filter, count, sort, skip, rename or second edit. The gate passes because the declared set now equals the walked set.
+- **Candidate shape (Cond 6):** One single-parent commit directly above `69ca3bcf`; `git diff --name-status 69ca3bcf..5f867db` names exactly the ten authorised paths (`4 A`, `6 M`), `+634 / -2`. Zero changes under `.github/**`, `.seaop/**`, `.docs/**`, `docs/**`, `deployment/**`, `public/**`, `package.json`, `pnpm-lock.yaml`, or `src/app/api/uno-health/route.ts`.
 
-## Acceptance criteria
+**2. Code and invariant review across all ten paths (observed directly on `5f867db`):**
+- **`src/core/deploy/uno-readiness.ts`:** Framework-free, zero imports. Closed `UnoReadinessReason` (`readiness:declarations-unavailable` | `readiness:origin-invalid` | `readiness:no-eligible-home`), frozen `UNO_READINESS_REASONS`, pure `decideUnoReadiness` (strict `!== true` checks in fixed order), `readinessHttpStatus` (200/503), and `readinessBody` emitting only `{ status: "ready" }` or `{ status: "not-ready", reason }` with zero internals.
+- **`src/config/uno-serving.ts`:** Adds optional `root: string = process.cwd()` to `readAuthority` (memo key `${root}::${snapshot.identity}::${JSON.stringify(statement)}` already discriminates root, declaration snapshot and deployment statement). `entryBindingOf` selects `config.defaultSite` else `config.sites[0]` (deliberately avoiding `selectUnoEntryBinding`, honouring `a6bcfcd` condition 7). `proveQualifiedEntryHome` validates `authority.selection` (which already carries any accepted `UNO_CANONICAL_ORIGIN` override), extracts `hostOfOrigin(entry.origin)` (never request/Host/forwarded headers/cookie), computes `${entry.pathPrefix}/${localePathKey(defaultLocale)}`, loads through `loadUnoCandidateSource` and plans through `planUnoPublishedPage`, requiring `planned.accepted && planned.delivery.public` and exact Site identity — without resolving media. `proveLegacyHome` proves version-1 single-Site declarations via `resolveUnoCommittedLocales`, `loadUnoCandidateSource` and `planUnoPublishedPage` with `{ canonical: authority.canonical, aliases: [...authority.aliases] }`, refusing when locale mapping or Home source is absent. `planUnoReadiness` maps `serving:deploy-origin-invalid` to `readiness:origin-invalid` and every other authority refusal to `readiness:declarations-unavailable`. Existing serving exports are untouched.
+- **`src/app/api/uno-ready/route.ts`:** `export const dynamic = "force-dynamic"`; `export async function GET(): Promise<NextResponse>` takes **no request parameter**, returning `readinessBody(outcome)` / `readinessHttpStatus(outcome)` with exact headers `content-type: application/json; charset=utf-8`, `cache-control: no-store`, `x-robots-tag: noindex, nofollow`, `x-content-type-options: nosniff`.
+- **Wiring (`next.config.ts`, `vercel.json`, `scripts/verify-u07-function-inputs.mjs`):** `next.config.ts` adds only `'/api/uno-ready': UNO_DEPLOYMENT_INPUTS` (deliberately omitting `UNO_MEDIA_ZONE_INPUTS`); `vercel.json` adds only `"src/app/api/uno-ready/route.ts": { "includeFiles": "deployment/**" }`; `scripts/verify-u07-function-inputs.mjs` adds only `{ bundle: "app/api/uno-ready/route.js.nft.json", label: "the readiness route", requires: [...DECLARATIONS, AUTHORED_SOURCE] }` using the exact authored Home file `deployment/efs/content/home.en-001.json`. Observed `.next/server/app/api/uno-ready/route.js.nft.json` physically carries all three `DECLARATIONS` and `deployment/efs/content/home.en-001.json`. `src/proxy.ts` excludes `/api` in both `EXCLUDED_PREFIXES` and `matcher`.
+- **Documentation (`OPERATIONS.md`):** Purely additive (+29 / -0), documenting `/api/uno-ready` vs `/api/uno-health` and uptime monitoring, the `healthcheck.railway.app` restriction to `/api/uno-ready`, `UNO_CANONICAL_ORIGIN` fail-closed validation, `UNO_HOSTED` as safety marker (not origin selector), and `UNO_TRUST_FORWARDED_HEADERS=1` requiring documented ingress overwrite proof with distrust as default.
+- **Tests (`tests/unit/uno-readiness.test.ts`, `tests/unit/uno-host-posture.test.ts`):** Cover `T1`–`T9` plus the `origin-invalid` refusal case, restore `process.env` and delete temporary fixtures in `finally`.
 
-- `C1` entry and drift — **met.** All refs verified at entry and after publication; only `wo/main-next` advanced, `69ca3bcf` -> `5f867db`.
-- `C2` authority before any build — **met.** The reconciled `D2` (`ec033b2`) names the exact ten-path inventory, base and candidate ref, and was read before any build.
-- `C3` candidate shape — **met.** One single-parent commit above `69ca3bcf`; `git diff --stat` names exactly the ten paths.
-- `C4` host-independent endpoint, no internals — **met** (`T4`; `GET()` takes no request parameter).
-- `C5` real proof, positive and negative, in both forms — **met** (`T1`, `T2`, `T3`, `T9`, refusal-mapping case).
-- `C6` wiring and the blocking function-input gate — **met** (step 21 on both hosts; `T5` structural parts).
-- `C7` proxy/ingress — **met** (`T5` asserts both `/api` exclusions; `OPERATIONS.md` states the `healthcheck.railway.app` restriction).
-- `C8` hosted/origin/trust reconciliation, no semantic change — **met** (`T6`, `T7`, `T8`).
-- `C9` no provider coupling, no simulation, transmitting OFF — **met** (`T5`, `T8`).
-- `C10` health retained — **met.** `src/app/api/uno-health/route.ts` is not in the diff and its function-input consumer still passes.
-- `C11` operator documentation — **met** (additive only; step 25 green).
-- `C12` two-host matrix — **met.** 28/28 Windows and 28/28 Linux on the exact candidate content.
-- `C13` submission — **this report**, with the exact diff, per-path disposition, both hosts' results and every check not run.
-- `C14`–`C16` (integration authority, integration, hosted green) — **not applicable and withheld**; they follow independent acceptance.
-- `C17` neutral untouched — **met**; `template/neutral` stays `35049453…`.
-- `C18` observations carried, no waiver — **met**; `AUD-M05-O5` re-observed and disclosed, `AUD-M05-O4` not owned here.
-- `C19` containment — **met.** No workflow, dependency, lockfile, deployment, release, provider, branch or worktree act; no `.seaop`/plan/project/architecture write on product refs.
+## Verification evidence (observed vs supplied vs reused vs not run)
 
-## Deviations, incidents and not-run checks
+- **Observed directly by REV on exact candidate `5f867db6db8190c9beaa4bd01d9e9ecbdc897039` (Windows 11 Pro, Node `v26.13.1`, pnpm `11.6.0`):**
+  - `node --test tests/architecture/u01-boundaries.test.mjs` — **exit 0**: `24 pass, 0 fail` (183.3 ms), including `✔ the authored core kernel is exactly the declared file set`.
+  - `node scripts/verify-u07-function-inputs.mjs` — **exit 0**: `verify-u07-function-inputs: 7 passed, 0 failed`, including `PASS the readiness route: carries all 4 inputs it reads` and `PASS the operational health route: carries all 3 inputs it reads`.
+  - `pnpm test:docs` — **exit 0**: `4 pass, 0 fail` (59.6 ms).
+  - `pnpm exec vitest run --reporter=verbose tests/unit/uno-readiness.test.ts tests/unit/uno-host-posture.test.ts` — **exit 0**: `Test Files 2 passed (2)`, `Tests 12 passed (12)` (1.07 s), covering `T1`, `T2`, `T3`, `origin-invalid`, `T9`, `T4`, `T5`, `T6`, `T7`, `T8`.
+  - `pnpm typecheck` (`tsc --noEmit`) — **exit 0**.
+- **Supplied by EX (`d2805c84c8071f6f96f7a8bdefa6a686c4104f18:.docs/execution-report.md`) and reused as eligible evidence on exact unchanged candidate `5f867db` (tree `6b1f0ad`):**
+  - Full 28-step `.github/workflows/verify-u01.yml` matrix on Windows 11 Pro (Node `v26.13.1`, pnpm `11.6.0`) and WSL Ubuntu-26.04 (Node `v26.13.0`, pnpm `11.6.0`), every step exit 0 in declared order: unit suite `86 files / 2048 tests`, production build, client-bundle privacy, contact integrity/lifecycle/wiring/provider contracts, and the production HTTP demonstration (408.5 s Windows / 265 s Linux).
+  - Live advisory feed re-run (steps 10–11): production graph clean (`No known vulnerabilities found`); full graph `1 low` (`AUD-M05-O5`), disclosed and unwaived, below the `high` threshold.
+  - Step 15 incident on `/mnt/c` 9p mount (292 s HTTP timeout) honestly disclosed as an environment artefact and superseded by a full 28-step re-run from step 1 on a WSL-native ext4 tree (step 15 passed in 55 s; all 10 paths re-verified byte-for-byte; no product timeout widened).
+- **Reused for unchanged bytes only:** closed M-05 product (`53bacfd…`, `main` `69ca3bcf`, `template/neutral` `35049453`, run `51587375725`) for untouched platform files.
+- **Pending:** `C15` fast-forward integration on `main`, `C16` automatic push-triggered `verify-u01` hosted green on `main@5f867db` (read from Actions API), and REV confirmation / `D4` closure.
+- **Not run deliberately by REV:** duplicate re-execution of the full 28-step matrix on Windows/WSL (eligible EX evidence on identical tree `6b1f0ad` reused after independent REV verification of the changed/blocking gates above); no CI dispatch, re-run, external hosting/Railway/Vercel access, deployment or spend.
 
-- **One environment incident, corrected, no product change.** The first Linux attempt ran the matrix on the copy held under `/mnt/c` (the 9p mount). Every step passed except **step 15 `Module extensibility`, which failed with an HTTP client `timeout`** inside `scripts/verify-u04-module-extension.mjs` after 292 s; the same step had passed in 79.5 s natively on Windows. That is a mount-performance artefact, not a product failure: a real Ubuntu host is ext4. Rather than widen a product timeout (which would be an unauthorised change), the tree was re-materialised on the **WSL-native filesystem**, its ten authoritative paths were re-verified byte-for-byte against the candidate blobs (`OK` on all ten), and the **entire 28-step matrix was re-run from step 1 there** — 28/28 exit 0, step 15 in 55 s. The `/mnt/c` results are recorded as an environment artefact only and are **not** offered as the Linux evidence.
-- **No deviation from authority.** Every byte written is inside the ten authorised paths; no gate was skipped, weakened or worked around; nothing outside the scope was touched.
-- **Not run, deliberately.** No CI dispatch, no re-run, no hosted `verify-u01` trigger, no deployment, no provider access — none is authorised at this step (`C16` belongs to the integrated result under a separate authority). The live advisory feed **was** re-run (steps 10–11) and is disclosed above.
-- **One extra local check, for naming only.** The two new test files were run once with the verbose reporter to name `T1`–`T9` individually (12 tests, exit 0). That run used bare path arguments, so vitest's own `--exclude "**/.temp/**"` was not applied and it also matched the run's scratch copies; the authoritative counts are step 18's (86 files / 2048 tests), which carries the exclude.
-- **Hygiene.** No credentials, no secret value and no private path appear in this record beyond the workspace alias.
+## Acceptance criteria disposition (`C1`–`C19`)
+
+- `C1` Entry and drift — **MET** (observed live via `git ls-remote origin`).
+- `C2` Authority before any build — **MET** (reconciled `D2` at `ec033b2` preceded candidate `5f867db`).
+- `C3` Candidate shape (reconciled ten-path inventory) — **MET** (observed single parent `69ca3bcf`, exact 10 paths).
+- `C4` Host-independent endpoint, no internals — **MET** (observed source + `T4`).
+- `C5` Real proof, positive and negative, both declaration forms — **MET** (observed source + `T1`/`T2`/`T3`/`origin-invalid`/`T9`).
+- `C6` Wiring and blocking function-input gate — **MET** (observed config/script/trace + `T5` + step 21 7/7).
+- `C7` Proxy/ingress — **MET** (observed `src/proxy.ts` dual `/api` exclusion + `T5` + `OPERATIONS.md`).
+- `C8` Hosted/origin/trust reconciliation, no semantic change — **MET** (observed `T6`/`T7`/`T8`; verified modules untouched).
+- `C9` No provider coupling, no simulation, transmitting OFF — **MET** (observed `T5`/`T8`; zero `RAILWAY_` in `src/**`).
+- `C10` Health retained — **MET** (`src/app/api/uno-health/route.ts` untouched; health consumer passes 3/3).
+- `C11` Operator documentation — **MET** (additive +29/-0; `pnpm test:docs` 4/4).
+- `C12` Two-host matrix — **MET** (supplied 28/28 Windows + WSL on exact `5f867db`, corroborated by independent REV spot-checks).
+- `C13` Submission — **MET** (`d2805c8:.docs/execution-report.md` and S08 `record_revision` 7 complete and remotely verified).
+- `C14` Integration authority — **GRANTED IN THIS DECISION (`D3`)** for `main` only.
+- `C15` Integration — **PENDING** (authorised now for EX under `D3`).
+- `C16` Hosted green — **PENDING** (automatic push run on `main@5f867db`, read from Actions API).
+- `C17` Neutral untouched — **MET** (`origin/template/neutral` = `35049453…`; parity deferred to `UNO-HOST-01B`).
+- `C18` Observations carried, no waiver — **MET** (`AUD-M05-O5` disclosed unwaived; `AUD-M05-O4` untouched; `P4`/`P5` unchanged).
+- `C19` Containment — **MET** (no workflow, dependency, lockfile, `.docs`/`.seaop` on product refs, `docs/**`, `deployment/**`, `public/**`, release, tag, deployment, hosting, provider, branch deletion, worktree or spend act).
+
+## Findings, deviations, limitations and carried items
+
+- **Findings:** None blocking acceptance or `D3`.
+- **Limitations (honest disclosure):** REV did not independently inspect WSL `/home/sean/uno-host01a-r3` removal or re-run the Linux host matrix; EX's full 28-step Linux results and WSL external-scratch cleanup are accepted as supplied evidence bound to the verified exact candidate blobs (`5f867db`), and Linux will additionally be independently proved by the automatic hosted `ubuntu-24.04` `verify-u01` job on `main@5f867db` (`C16`) before `D4` closure.
+- **Carried items (no new step, per G11):**
+  - `AUD-M05-O5` (1 low dev-only advisory) remains carried and unwaived; `AUD-M05-O4` remains with the next edit touching `tests/deployment/u06-deterministic-archive.test.mjs`.
+  - The stale status lines and nine-path counts in `.docs/execution-plan.md` and the nine-count prose in `.docs/assignments/UNO-HOST-01A.md` r2 remain carried for mechanical EP reconciliation on next edit (per `ec033b2`).
+  - Pre-existing local workspace state left untouched by REV: stale local `refs/heads/template/neutral` (`106d54ef…`), prunable worktree registration, inherited `.temp/C19-r27/`, and EX's two earlier blocked-checkpoint stashes (`stash@{0}`, `stash@{1}`).
+
+## Changed paths and exact revisions (this run)
+
+- **Documentation only, on `seaop/communication`:** `.docs/execution-report.md` (this decision, replacing the consumed live slot) and `.docs/state/streams/S08.yaml` (`record_revision` 8), published as one commit against checked parent `d2805c84c8071f6f96f7a8bdefa6a686c4104f18`.
+- **Consumed evidence preserved durably in reachable history:** EX submission at `d2805c84c8071f6f96f7a8bdefa6a686c4104f18:.docs/execution-report.md` (S08 `record_revision` 7); reconciled `D2` at `ec033b26e5e380dc5f9678f2ae6184fafb0f4363`; original `D2` at `a6bcfcd0cfca3880c45b575ea1717fc0b1b5eb92`.
+- **No product file, candidate or product ref modified.**
 
 ## Workspace, documentation parity and hygiene
 
-- **One persistent checkout**, `UNO-PERSISTENT`, serial actors; no sibling clone, no worktree, no branch created or deleted. Product refs: `main` `69ca3bcf` (unchanged), `wo/main-next` `5f867db` (this candidate), `template/neutral` `35049453` (unchanged).
-- **Scratch.** One in-project directory, `.temp/uno-host01a-r3/` — the driver scripts, per-step logs for both hosts, the materialised Linux trees and the base archive. It was removed after publication and verified absent; `.temp/` again holds only the inherited `.temp/C19-r27/`, which is not this run's and was left exactly as found.
-- **Run-owned external scratch, recorded and removed.** The Linux host needed a native-filesystem tree (the reason is in the incident above). This run created **`/home/sean/uno-host01a-r3`** inside WSL Ubuntu-26.04, used only for the definitive Linux matrix, and **removed it at exit** (verified absent). It held no secret: a copy of the candidate source, its own `node_modules`, `.next` and downloaded test browser. The Linux `pnpm` content store under `~/.local/share/pnpm` and the Chromium download are ordinary tool caches reused by any local run, not project artefacts.
-- **Parity.** Governance `.docs` publishes on `seaop/communication` only; product and governance trees were never mixed. The previous report at `ec033b2:.docs/execution-report.md` remains reachable in history, so replacing the live slot consumed no evidence.
-- **G08 class unchanged:** public / no active deployment — no CI trigger, dispatch, re-run, paid runner, provider access, release or deployment. **No spend.** No Railway, Vercel or hosting access was used; the authenticated Railway CLI/MCP were not invoked, and subscription payment and deployment authority remain reserved to the Owner.
+- **One persistent checkout**, `UNO-PERSISTENT`, serial actors. Working tree on `wo/main-next` (`5f867db`) remained clean and untouched throughout; `.git/index` was not altered. Publication onto `seaop/communication` was composed using a private temporary index inside `.temp/rev-host01a-r4/`, which was removed before returning and verified absent.
+- **Temp hygiene:** `.temp/` contains only the inherited `.temp/C19-r27/`. Verified zero `uno-ready-*` system-temp residue after the unit test spot-check.
+- **CI/CD and G08 check before push:** `.github/workflows/verify-u01.yml` and `.github/workflows/verify-bootstrap.yml` trigger only on `main` and `work/uno-assurance` and ignore `.docs/**`. Pushing this decision to `seaop/communication` triggers zero CI runs, zero deployments and zero spend. G08 class remains **public / no active deployment**. No external hosting, Railway, Vercel or paid service was accessed.
 
 ## Remaining work and next handoff
 
-**Handoff — EX -> REV, independent acceptance of `UNO-HOST-01A` r2 attempt 1 (`D3` integration authority available in that decision).**
+**Handoff — REV -> EX, integrate accepted `UNO-HOST-01A` r2 attempt 1 candidate `5f867db` into `main` under Standard `D3` authority.**
 
-- **From / to role / action / access mode:** EX -> REV; independent acceptance (and, where `D3` conditions hold, per-target integration authority); **local-review + GitHub** only — no hosting, Vercel or Railway access, no deployment, no CI dispatch.
+- **From / to role / action / access mode:** REV -> EX; fast-forward integrate `5f867db6db8190c9beaa4bd01d9e9ecbdc897039` into `main` at expected tip `69ca3bcf81726205721a7812faf6f47af0407323`, verify remote readback and hosted `C16` green via Actions API, and submit for REV confirmation + `D4` closure; **local-execution + GitHub** only — no hosting, Vercel or Railway access, no deployment, no manual CI dispatch.
 - **Repo URL / stream / assignment ID + revision:** `https://github.com/provelopment/provelopment-foundation-uno`; stream **S08**; order `UNO-HOST-01A` **r2** as reconciled; **attempt 1 of 3**.
-- **Communication ref / code refs and SHAs:** `seaop/communication` at the SHA returned in the post-publication Owner return (carrying this report and S08 `record_revision` 7). **Candidate:** `wo/main-next` = `5f867db6db8190c9beaa4bd01d9e9ecbdc897039`, tree `6b1f0adbdd5a4d77eb818b66fd805e9521648688`, one single parent `69ca3bcf81726205721a7812faf6f47af0407323`. **Target:** `main`, expected tip `69ca3bcf…`, normal fast-forward only under a **separate** written integration authority naming the candidate, tip, inventory and checks. `origin/template/neutral` = `350494532f0c7a90f886085ca794426b2e173666`, unchanged, not a target.
-- **Combined decision / gates granted or withheld:** this submission carries **no** gate of its own — EX cannot accept, integrate or close. Acceptance, `D3`, integration, closure, `D4`, AUD, release, tag, deployment, hosting activation, provider/DNS/credential acts, neutral propagation, dependency/lockfile change, workflow change, branch deletion, worktree creation and spend are **withheld** pending the REV decision.
-- **Workspace alias, report slot, subject order, state path/revision, attempt:** `UNO-PERSISTENT` (exact root only in the private Owner dispatch); report slot `.docs/execution-report.md`; subject order `.docs/assignments/UNO-HOST-01A.md` r2; state `.docs/state/streams/S08.yaml` `record_revision` 7; attempt 1.
-- **Read:** `AGENTS.md`; `.seaop/roles/rev.md`; `.seaop/procedures/rev.md`; `.seaop/skills/git-github/SKILL.md`; `.seaop/skills/model-allocation/SKILL.md`; the order; REV's reconciled `D2` at `ec033b2`; this report; `.docs/execution-plan.md`; `.docs/plan.md`.
-- **Model capability / provider route / cloud authority / phase / draft:** a qualified family distinct from the EX `deepseek-v4.1-flash`, as the Owner selects; local review only; G08 public / no active deployment.
-- **Required output / routing / authority:** accept the exact candidate or direct rework with the failing criterion and the required outcome; where `D3` applies, name the exact candidate SHA, expected target tip `69ca3bcf`, the ten-path inventory and the checks in the same decision. Reuse pinned evidence only for unchanged objects: the ten paths are **changed**, so the two-host matrix must be judged on the evidence above and re-run only if a path changes again.
+- **Communication ref / code refs and SHAs:** `seaop/communication` at the SHA returned in the post-publication Owner return (carrying this decision and S08 `record_revision` 8). **Accepted candidate:** `wo/main-next` = `5f867db6db8190c9beaa4bd01d9e9ecbdc897039` (tree `6b1f0adbdd5a4d77eb818b66fd805e9521648688`, single parent `69ca3bcf81726205721a7812faf6f47af0407323`). **Target:** `main`, expected tip `69ca3bcf81726205721a7812faf6f47af0407323`, normal fast-forward only. `origin/template/neutral` = `350494532f0c7a90f886085ca794426b2e173666` (unchanged, not a target).
+- **Combined decision / gates granted or withheld:** granted — independent **acceptance** and Standard **`D3`** per-target integration authority for `main` only (ten-path inventory, exact candidate, expected tip, checks above). Withheld — closure, `D4`, AUD, release, tag, deployment, hosting activation, provider/DNS/credential acts, neutral propagation, dependency/lockfile change, workflow change, branch deletion, worktree creation, spend, and every reserved Owner decision.
+- **Workspace alias, report slot, subject order, state path/revision, attempt:** `UNO-PERSISTENT` (exact root only in the private Owner dispatch); report slot `.docs/execution-report.md`; subject order `.docs/assignments/UNO-HOST-01A.md` r2; state `.docs/state/streams/S08.yaml` `record_revision` 8; attempt 1.
+- **Read:** `AGENTS.md`; `.seaop/roles/ex.md`; `.seaop/procedures/ex.md`; `.seaop/skills/git-github/SKILL.md`; `.seaop/skills/model-allocation/SKILL.md`; `.seaop/skills/verification/SKILL.md`; the order; **this decision** (the `D3` integration authority); `.docs/execution-plan.md`; `.docs/plan.md`.
+- **Model capability / provider route / cloud authority / phase / draft:** EX `deepseek-v4.1-flash` (qualified Ollama Cloud default), single pass; local execution + GitHub only; G08 public / no active deployment.
+- **Required output / routing / authority:** fast-forward `main` to `5f867db`, verify exact tree identity (`6b1f0ad`) and remote readback, observe the single automatic push-triggered `verify-u01` run (and `verify-bootstrap`) from the Actions API (`C16`), and publish EX's integration report + S08 `record_revision` 9 (`gate: confirmation`, `status: integrated`, `actor: REV`) for REV confirmation and `D4` closure. Stop on any ref drift, tree mismatch, or failing hosted step.
 
 ## Owner copy-paste dispatch
 
 ```
-ROLE: REV | ACTION: accept UNO-HOST-01A r2 attempt 1 and grant D3 integration authority where its conditions hold | STREAM: S08
-REPO: https://github.com/provelopment/provelopment-foundation-uno | MODE: local-review | LOCAL: <UNO-PERSISTENT root from the private Owner dispatch>
-COMM: seaop/communication@<publication SHA from the post-publication readback> | CODE: candidate wo/main-next 5f867db6db8190c9beaa4bd01d9e9ecbdc897039 (tree 6b1f0ad); base/expected target main 69ca3bcf81726205721a7812faf6f47af0407323; neutral 350494532f0c7a90f886085ca794426b2e173666
-READ: AGENTS.md; .seaop/roles/rev.md; .seaop/procedures/rev.md
-SKILLS: .seaop/skills/git-github/SKILL.md; .seaop/skills/model-allocation/SKILL.md; .seaop/skills/review-assurance/SKILL.md
-MODEL RECOMMENDATION: glm-5.4:cloud
-ASSIGNMENT: .docs/assignments/UNO-HOST-01A.md (r2, as reconciled) | HANDOFF: <publication SHA>:.docs/execution-report.md | REPORT: .docs/execution-report.md
+ROLE: EX | ACTION: integrate accepted UNO-HOST-01A r2 attempt 1 candidate 5f867db into main under D3 authority and verify C15/C16 | STREAM: S08
+REPO: https://github.com/provelopment/provelopment-foundation-uno | MODE: local-execution | LOCAL: <UNO-PERSISTENT root from the private Owner dispatch>
+COMM: seaop/communication@<publication SHA from the post-publication readback> | CODE: accepted candidate wo/main-next 5f867db6db8190c9beaa4bd01d9e9ecbdc897039 (tree 6b1f0ad); target main expected tip 69ca3bcf81726205721a7812faf6f47af0407323 (ff-only); neutral 350494532f0c7a90f886085ca794426b2e173666 (untouched)
+READ: AGENTS.md; .seaop/roles/ex.md; .seaop/procedures/ex.md
+SKILLS: .seaop/skills/git-github/SKILL.md; .seaop/skills/model-allocation/SKILL.md; .seaop/skills/verification/SKILL.md
+MODEL RECOMMENDATION: deepseek-v4.1-flash
+ASSIGNMENT: .docs/assignments/UNO-HOST-01A.md (r2) + D3 integration authority at <publication SHA>:.docs/execution-report.md | HANDOFF: <publication SHA>:.docs/execution-report.md | REPORT: .docs/execution-report.md
 Check live tip and subject authority per AGENTS.md before acting. Retrieve pinned inputs (locally for every local Actor); validate authority; execute; publish required local-Git report and authorised next handoff; verify remote availability. Apply project G08 CI/CD class; no unauthorised paid processing or deployment.
 ```
 
 ## Owner progress report
 
-The step is done and green on both hosts: EX resumed the preserved checkpoint, added the single authorised registration line, and published candidate `5f867db` — ten paths, one single parent above `69ca3bcf`, `+634/−2`. **The blocker is gone in the only way that weakens nothing:** step 13 `Architecture boundaries` now reports **24 pass, 0 fail on Windows and on Linux** — the same gate, the same 24 tests, with the declared kernel finally equal to the walked kernel. **Verification, on the exact candidate content, the full 28 declared steps in declared order, every one exit 0 on both hosts:** Windows 11 Pro (Node v26.13.1, pnpm 11.6.0) and WSL Ubuntu-26.04 (Node v26.13.0, pnpm 11.6.0) — unit suite **86 files / 2048 tests**, function-input contract **7 consumers / 0 failed** including `the readiness route: carries all 4 inputs it reads`, production build, bundle privacy, contact integrity and lifecycle, provider contracts, and the 408 s / 265 s production HTTP demonstration. Dependent audits re-ran on the live feed: the production graph is clean and the full graph reports **1 low** (`AUD-M05-O5`), disclosed and unwaived. **One incident, handled honestly:** the first Linux attempt ran over the `/mnt/c` 9p mount and step 15 hit an HTTP timeout after 292 s — an artefact of that filesystem, not of the product. Rather than widen a product timeout, which would have been an unauthorised change, I re-verified the ten paths byte-for-byte on a native ext4 tree and re-ran the **whole** matrix there from step 1: 28/28, step 15 in 55 s. The `/mnt/c` numbers are recorded as an artefact and are not offered as the Linux evidence. **State:** `main` `69ca3bcf` and `template/neutral` `35049453` are untouched; only `wo/main-next` advanced to the candidate; no workflow, dependency, lockfile, deployment, release, provider or neutral change; no CI dispatch, no Railway/Vercel/hosting access, no spend, and the reserved payment and deployment authority was not touched. **Remains:** REV accepts (with `D3` available in that decision), EX integrates `main` by normal fast-forward under that authority, REV confirms and closes under `D4`, then `UNO-HOST-01B`. **Cleanup:** in-project scratch removed and verified absent (only the inherited `.temp/C19-r27/` remains); the run-owned WSL-native tree `/home/sean/uno-host01a-r3` removed and verified absent.
+I independently reviewed `UNO-HOST-01A` r2 attempt 1 candidate `5f867db6db8190c9beaa4bd01d9e9ecbdc897039`, **accepted the candidate**, and **granted Standard `D3` per-target integration authority for `main`**. **What I verified independently:** live GitHub refs match the dispatch exactly (`main` `69ca3bcf`, `wo/main-next` `5f867db`, `template/neutral` `35049453`, `seaop/communication` `d2805c8`); the SEAOP v0.10 manifest matches 32/32 raw SHA-256 digests; the candidate is one single-parent commit above `69ca3bcf` touching only the ten authorised paths (`+634 / -2`, tree `6b1f0ad`); all nine checkpoint blobs match REV's `ec033b2` hashes byte-for-byte; path 10 (`tests/architecture/u01-boundaries.test.mjs`) adds exactly one line (`'src/core/deploy/uno-readiness.ts',`) inside `CORE_AUTHORED_FILES` with zero gate relaxation; the readiness contract, both declaration forms (version-2 Site-bound and version-1 single-Site), request-less `/api/uno-ready` route, exact `AUTHORED_SOURCE` function-input needle, wiring, and additive `OPERATIONS.md` all satisfy `C1`–`C13` and `C17`–`C19`. I directly re-ran the key gates on `5f867db` (Windows 11 Pro, Node `v26.13.1`, pnpm `11.6.0`): Architecture boundaries **24/24 pass**, Function-input contract **7/7 pass** (including the readiness route carrying all 4 inputs and `.next` trace carrying `home.en-001.json`), Operator docs **4/4 pass**, `uno-readiness` + `uno-host-posture` unit suites **12/12 pass** (`T1`–`T9` + `origin-invalid`), and `pnpm typecheck` **exit 0**. EX's complete 28-step two-host matrix on `5f867db` (including the native-ext4 Linux re-run after the `/mnt/c` timeout artefact and the disclosed unwaived `AUD-M05-O5` low advisory) is reused as eligible evidence for the unchanged tree. **What remains:** EX fast-forwards `main` from `69ca3bcf` to `5f867db` under this `D3` authority, verifies remote readback and the single automatic push-triggered `verify-u01` hosted green run (`C15`, `C16`) via the Actions API, and returns for REV confirmation and `D4` closure; then `UNO-HOST-01B` follows. **Effects:** documentation only on `seaop/communication` (this decision plus S08 `record_revision` 8); no product file, candidate or product ref touched; zero CI trigger, zero spend, zero deployment or external hosting access; closure (`D4`), neutral propagation, release, deployment and spend remain withheld.
