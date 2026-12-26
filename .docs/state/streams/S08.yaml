@@ -3,20 +3,20 @@ assignment: UNO-HOST-01A
 revision: 2
 milestone: NEXT
 risk_class: standard
-delegation: "D2 EXERCISED at this record: REV accepted Standard readiness and issued the EX authority in one decision, naming the exact nine-path inventory, base 69ca3bcf81726205721a7812faf6f47af0407323 and candidate ref wo/main-next, and withholding acceptance, D3, integration, closure, D4, AUD, release, deployment, hosting activation, neutral propagation, dependency/lockfile and workflow change, branch deletion, worktree creation and spend; D3/D4 remain available to REV for later separate decisions where their stated conditions hold"
+delegation: "D2 EXERCISED at a6bcfcd0cfca3880c45b575ea1717fc0b1b5eb92: REV accepted Standard readiness and issued the EX authority for the nine-path inventory, base 69ca3bcf81726205721a7812faf6f47af0407323 and candidate ref wo/main-next. EX began implementation and stopped under the order's own binding stop conditions: the authorised new pure-core module necessarily changes src/core's pinned file set, which the unchanged blocking gate tests/architecture/u01-boundaries.test.mjs asserts exactly, so continuing would need either a tenth path or a gate change. No candidate was published; no acceptance, D3, integration, closure, D4, AUD, release, deployment, hosting activation, provider/DNS/credential act, neutral propagation, dependency/lockfile or workflow change, branch deletion, worktree creation or spend is authorised; this record renews no EX authority and reconciliation must issue fresh or reconciled authority"
 predecessors:
   - "M-05 product integrated and UNO-M05-04 closed under C20 at 53bacfd196f44a4fde7eed98c385889426c02e0b; main 69ca3bcf81726205721a7812faf6f47af0407323, neutral 350494532f0c7a90f886085ca794426b2e173666; C13 run 51587375725; independent C19 at eefde325c3f5ebc8cedbb3fd2187eb91622e9509"
   - "EP authored order UNO-HOST-01A r1 at 42809d9f4eee7a868cabf18ede295362c3fefb92; REV withheld r1 readiness at 74a02f92b550a82a58be14710027a35571d26075 with three required corrections (nine-versus-ten inventory, version-1 single-Site coverage with a test, exact authored-Home function-input needle)"
-  - "EP published corrective order UNO-HOST-01A r2 at cfa4ec439e5e56600e972c85c697c001526ffe03 with execution-plan revision 26: nine-path inventory throughout, both accepted declaration forms with T9 inside the existing tests/unit/uno-readiness.test.ts, AUTHORED_SOURCE needle, pinned Home address derivation and observed feasibility evidence; no product ref moved"
-  - "REV decision at this record: readiness ACCEPTED and Standard D2 EX authority ISSUED for the nine paths, base 69ca3bcf and candidate ref wo/main-next, after independently re-proving both declaration forms (version-2 entry address uno-starter.example /en-001 public, version-1 equivalent public with its explicit languagePreferences mapping and refusing without it or without the authored Home, declaration-less root refusing with serving:authority-unavailable) and confirming the 28-step gate matrix against main's workflow; F1-F4 closed, F5-F11 recorded as non-blocking observations, no product gate run, no product ref moved, no EX submission exists so attempt remains 1"
+  - "EP published corrective order UNO-HOST-01A r2 at cfa4ec439e5e56600e972c85c697c001526ffe03 with execution-plan revision 26; REV accepted readiness and issued the Standard D2 EX authority at a6bcfcd0cfca3880c45b575ea1717fc0b1b5eb92 (S08 record_revision 4, authorised, actor EX, attempt 1)"
+  - "EX attempt 1 blocked at this record: all nine authorised paths implemented and self-checked (typecheck, lint and 12 new unit tests green; Windows verify-u01 matrix 27 of 28 steps exit 0, including the packaged function-input contract with the exact AUTHORED_SOURCE needle carrying 4 inputs for app/api/uno-ready/route.js.nft.json), but step 13 Architecture boundaries fails because src/core's exact authored inventory in tests/architecture/u01-boundaries.test.mjs pins CORE_AUTHORED_FILES and the authorised new module src/core/deploy/uno-readiness.ts is a tenth path to register; no commit, no push, no product ref moved, checkpoint preserved in the local stash"
 gate: implementation
-status: authorised
-candidate_ref: "wo/main-next above 69ca3bcf (candidate pending under this D2 EX authority)"
+status: blocked
+candidate_ref: "wo/main-next above 69ca3bcf (no candidate published — blocked before commit; the nine-path checkpoint is preserved in the local stash and the working tree is clean)"
 base_sha: 69ca3bcf81726205721a7812faf6f47af0407323
 candidate_sha: null
 target_ref: "main (normal fast-forward only under the separate written integration authority)"
 workspace: UNO-PERSISTENT
-actor: EX
+actor: REV
 attempt: 1
-next_action: implement-the-nine-path-uno-ready-delta-on-wo-main-next-proving-readiness-in-both-accepted-declaration-forms-with-T1-T9-and-the-both-host-28-step-matrix-then-submit-for-independent-REV-acceptance
-record_revision: 4
+next_action: reconcile-the-D2-authority-inventory-with-the-unchanged-blocking-architecture-baseline-gate-tests-architecture-u01-boundaries-test-mjs-which-pins-src-core-deploy-uno-readiness-ts-as-a-tenth-path-then-issue-fresh-or-reconciled-EX-authority-and-resume-the-both-host-28-step-matrix
+record_revision: 5
