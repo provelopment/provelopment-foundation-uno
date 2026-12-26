@@ -51,6 +51,14 @@ const CONSUMERS = Object.freeze([
   },
   { bundle: "middleware.js.nft.json", label: "the refusal responder", requires: [...DECLARATIONS] },
   { bundle: "app/api/uno-health/route.js.nft.json", label: "the operational health route", requires: [...DECLARATIONS] },
+  {
+    // `UNO-HOST-01A`: readiness proves an eligible public Home, so its bundle must carry the exact authored Home file it plans — the same
+    // needle the Page consumer uses, never a directory prefix. `next.config.ts` traces the whole authored tree, so a prefix could never
+    // fail and would prove nothing.
+    bundle: "app/api/uno-ready/route.js.nft.json",
+    label: "the readiness route",
+    requires: [...DECLARATIONS, AUTHORED_SOURCE],
+  },
   { bundle: "app/robots.txt/route.js.nft.json", label: "the robots endpoint", requires: [...DECLARATIONS] },
   { bundle: "app/sitemap.xml/route.js.nft.json", label: "the sitemap endpoint", requires: [...DECLARATIONS] },
   {

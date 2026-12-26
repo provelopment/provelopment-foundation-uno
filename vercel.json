@@ -9,6 +9,9 @@
     },
     "src/app/api/uno-health/route.ts": {
       "includeFiles": "deployment/**"
+    },
+    "src/app/api/uno-ready/route.ts": {
+      "includeFiles": "deployment/**"
     }
   }
 }

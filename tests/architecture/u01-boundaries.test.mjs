@@ -276,6 +276,7 @@ export const CORE_AUTHORED_FILES = Object.freeze([
   'src/core/contact/uno-request-integrity.ts',
   'src/core/contact/uno-contact-submission.ts',
   'src/core/deploy/uno-deploy-environment-names.ts',
+  'src/core/deploy/uno-readiness.ts',
   'src/core/efs/identity.ts',
   'src/core/efs/manifest-graph.ts',
   'src/core/efs/property-facts-compat.ts',

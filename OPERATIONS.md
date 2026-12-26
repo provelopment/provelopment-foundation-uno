@@ -431,6 +431,35 @@ read; `serving:deploy-origin-invalid` means the stated origin was refused; `serv
 published for that address). It carries no content, no path, no environment value and no caller value, is never cached and is never
 indexed.
 
+### Readiness check
+
+`GET /api/uno-ready` is the **startup readiness** answer and is deliberately a different question from the health check: readiness asks
+whether this instance may serve its published content at all, while `/api/uno-health` reports whether one address is served under the
+authority the caller reached. Readiness is proved from the validated declarations alone — the declarations are readable, the deployment
+origin is valid, and an eligible **public** Home is planned — so it reads no request, no `Host` header, no forwarded header, no cookie and
+no environment value. It answers `200` with `{"status":"ready"}`, or `503` with `{"status":"not-ready","reason":<closed code>}`, where the
+code is `readiness:declarations-unavailable`, `readiness:origin-invalid` or `readiness:no-eligible-home`. The body carries no origin, host,
+path, port, environment value or deployment identity, is never cached and is never indexed.
+
+**Neither endpoint is uptime monitoring.** A platform's liveness probe, a synthetic monitor and an operator's incident dashboard all answer
+different questions; a `200` from either endpoint is not a promise about latency, traffic or content.
+
+**A platform health check may reach only `/api/uno-ready`.** A Railway-style health check (`healthcheck.railway.app`) must be pointed at
+`/api/uno-ready` and must never be pointed at a business route: the readiness document is the only endpoint whose answer is about the
+instance rather than about a visitor's address.
+
+### Hosting markers and the origin
+
+- **`UNO_CANONICAL_ORIGIN`** states the origin this deployment is actually served on. It is validated (absolute `https`, no credentials)
+  and it is **fail-closed**: a statement that cannot be accepted refuses serving rather than silently keeping the reserved starter origin.
+  A committed real origin is never overwritten, and no origin is ever inferred from a header, a branch or the request.
+- **`UNO_HOSTED`** is a **safety marker**, recognised by the hosted safety checks and by the verification-seam refusal. It is **not** an
+  origin selector: origin selection stays operator statement → committed deployment profile → platform production host → neutral
+  declaration. Setting `UNO_HOSTED=1` neither selects nor changes an origin, and it does not tell the product that it is on Vercel.
+- **`UNO_TRUST_FORWARDED_HEADERS=1`** may be set **only** where the ingress is documented and proven to overwrite `x-forwarded-host`,
+  `x-forwarded-proto`, `x-forwarded-for` and `x-real-ip` for every header the product consumes. Anywhere else leave it unset: distrust is
+  the default, and an unproven proxy must never be trusted to name the caller.
+
 ## 7. Failure recovery
 
 - **A refused or interrupted install.** `installation.json` is not rewritten until the release has built and proved itself, so the running

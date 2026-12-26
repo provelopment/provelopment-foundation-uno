@@ -44,7 +44,9 @@ import {
   selectUnoEntryBinding,
   validateUnoSiteAddressConfig,
   type UnoSiteAddressBinding,
+  type UnoSiteAddressConfig,
 } from "../core/efs/uno-config";
+import { decideUnoReadiness, type UnoReadinessOutcome } from "../core/deploy/uno-readiness";
 import { localePathKey } from "../core/efs/uno-locales";
 import {
   validateUnoPresentationConfig,
@@ -190,8 +192,7 @@ let authorityMemo: { readonly key: string; readonly value: ServingAuthority } | 
  * A version-2 declaration is validated **once**, so the validated binding set is the only authority downstream and an
  * invalid multi-Site declaration can never be partially served.
  */
-function readAuthority(): ServingAuthority {
-  const root = process.cwd();
+function readAuthority(root: string = process.cwd()): ServingAuthority {
   // One snapshot, one statement: the identity and the authority it names come from the same read of the same files.
   const snapshot = readUnoDeclarationSnapshot(root);
   const statement = readUnoDeployEnvironment();
@@ -910,6 +911,139 @@ async function redirectThroughEntryLocale(
   if (target.status !== "served") return null;
   if (!target.page.delivery.public) return null;
   return { location: target.page.delivery.canonicalUrl };
+}
+
+/**
+ * The entry binding a version-2 declaration names, in the declaration's own order.
+ *
+ * The declaration's authored `default` decides the entry Site; with no `default`, the first declared binding does. That is the rule this
+ * readiness proof follows — and it is deliberately **not** `selectUnoEntryBinding`, which answers `undefined` when several Sites are
+ * declared and no `default` is stated. A site-less publication reader refuses in that case, but readiness asks a different question: *is
+ * there one deterministic declared address whose public Home proves this installation ready?* Declaration order answers it deterministically
+ * for a multi-Site declaration too, so a supported installation is never reported not-ready merely because it names no entry default.
+ */
+function entryBindingOf(config: UnoSiteAddressConfig): UnoSiteAddressBinding | undefined {
+  const target = config.defaultSite;
+  if (target === undefined) return config.sites[0];
+  return config.sites.find(
+    (binding) => binding.facetId === target.facetId && binding.siteId === target.siteId,
+  );
+}
+
+/** The locale-root pathname of one Site: its declared prefix plus the default locale's own path key, or `null` when that key is unusable. */
+function localeRootPathname(prefix: string, defaultLocale: string): string | null {
+  let key: string;
+  try {
+    key = localePathKey(defaultLocale);
+  } catch {
+    return null;
+  }
+  if (key.length === 0) return null;
+  return `${prefix}/${key}`;
+}
+
+/**
+ * Prove that the version-2 Site-bound form has an eligible public Home — from its validated declarations only.
+ *
+ * Nothing here reads a request, a `Host`, a forwarded header, a cookie or an environment value: the host is the entry binding's own
+ * declared origin, the pathname is that Site's committed default locale at its own prefix, and the publication planner is the same authority
+ * the Site route uses. Media is not resolved, because readiness is about whether the authored Home is publishable, not about rendering it.
+ */
+async function proveQualifiedEntryHome(authority: QualifiedAuthority): Promise<boolean> {
+  const addresses = validateUnoSiteAddressConfig(authority.selection, authority.manifest);
+  if (!addresses.accepted) return false;
+  const entry = entryBindingOf(addresses.config);
+  if (entry === undefined) return false;
+  const host = hostOfOrigin(entry.origin);
+  if (host === null) return false;
+  const stored = resolveUnoCommittedLocales({
+    manifest: authority.manifest,
+    selection: authority.selection,
+    site: { facetId: entry.facetId, siteId: entry.siteId },
+  });
+  if (!stored.accepted) return false;
+  const pathname = localeRootPathname(entry.pathPrefix, stored.localePolicy.defaultLocale);
+  if (pathname === null) return false;
+
+  const loaded = await loadUnoCandidateSource({
+    repoRoot: authority.root,
+    host,
+    pathname,
+    manifest: authority.manifest,
+    selection: authority.selection,
+  });
+  if (!loaded.accepted) return false;
+  if (loaded.candidate.facetId !== entry.facetId || loaded.candidate.siteId !== entry.siteId) return false;
+
+  const planned = planUnoPublishedPage({
+    manifest: authority.manifest,
+    selection: authority.selection,
+    site: { facetId: entry.facetId, siteId: entry.siteId },
+    host,
+    pathname,
+    loadedSource: { accepted: true, candidate: loaded.candidate, kind: loaded.kind, text: loaded.text },
+  });
+  if (!planned.accepted || !planned.delivery.public) return false;
+  return planned.identity.facetId === entry.facetId && planned.identity.siteId === entry.siteId;
+}
+
+/**
+ * Prove that the version-1 single-Site form has an eligible public Home — from its validated declarations only.
+ *
+ * The Site comes from the validated `selectedSite`, the base from the declaration's own committed base (as the serving authority resolved
+ * it), and the default locale from the stored locale policy, which the version-1 contract requires to state its `languagePreferences`
+ * mapping explicitly. A declaration that cannot state those facts is **not** papered over: it yields no eligible Home, exactly as its own
+ * serving refusal does, so readiness refuses instead of claiming an installation is ready on a guess.
+ */
+async function proveLegacyHome(authority: Extract<ServingAuthority, { readonly mode: "legacy" }>): Promise<boolean> {
+  const stored = resolveUnoCommittedLocales({
+    manifest: authority.manifest,
+    selection: authority.selection,
+  });
+  if (!stored.accepted) return false;
+  const pathname = localeRootPathname("", stored.localePolicy.defaultLocale);
+  if (pathname === null) return false;
+
+  const loaded = await loadUnoCandidateSource({ repoRoot: authority.root, pathname });
+  if (!loaded.accepted) return false;
+  if (loaded.candidate.facetId !== stored.site.facetId || loaded.candidate.siteId !== stored.site.siteId) {
+    return false;
+  }
+
+  const planned = planUnoPublishedPage({
+    manifest: authority.manifest,
+    selection: authority.selection,
+    base: { canonical: authority.canonical, aliases: [...authority.aliases] },
+    pathname,
+    loadedSource: { accepted: true, candidate: loaded.candidate, kind: loaded.kind, text: loaded.text },
+  });
+  if (!planned.accepted || !planned.delivery.public) return false;
+  return planned.identity.facetId === stored.site.facetId && planned.identity.siteId === stored.site.siteId;
+}
+
+/**
+ * Decide whether this installation is ready to serve, from its validated declarations in **either** accepted declaration form.
+ *
+ * The three facts are established in the order the answer depends on: the authority read (declarations readable, origin valid), then one
+ * eligible public Home. A refused authority is translated into that vocabulary rather than restated — `serving:deploy-origin-invalid` is the
+ * origin, and every other refusal means the declarations could not be read or validated. The optional `root` exists so the proof can be
+ * exercised against a fixture without changing any existing caller's behaviour (the authority memo already keys on the root).
+ */
+export async function planUnoReadiness(root?: string): Promise<UnoReadinessOutcome> {
+  const authority = readAuthority(root);
+  if (authority.mode === "refused") {
+    // A refused deployment origin is the **one** refusal that proves the declarations were read and validated: only a valid
+    // `originValid` remains unanswered. Every other refusal means the declarations themselves could not be read or accepted.
+    const originRefused = authority.reason === "serving:deploy-origin-invalid";
+    return decideUnoReadiness({
+      declarationsReadable: originRefused,
+      originValid: false,
+      eligibleHome: false,
+    });
+  }
+  const eligibleHome =
+    authority.mode === "qualified" ? await proveQualifiedEntryHome(authority) : await proveLegacyHome(authority);
+  return decideUnoReadiness({ declarationsReadable: true, originValid: true, eligibleHome });
 }
 
 
