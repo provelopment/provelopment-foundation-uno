@@ -77,7 +77,7 @@ Per AGENTS.md decision rule 1, **conditional readiness is not accepted work**, s
 
 - **O1 — discovery documents still advertise the temporary origin.** Under a bound origin `/robots.txt` answers `200` with `Allow: /` and a sitemap pointing at the Railway host; `X-Robots-Tag: noindex` prevents *indexing* but the documents still invite crawling of a staging origin. r2 should state whether `robots.txt`/`sitemap.xml` are served, suppressed or excepted, and prove whichever it chooses.
 - **O2 — public readability is by design under `E-B`.** The staging origin serves full product Pages to anyone with the URL; MCA's *"noindex is crawler guidance, not access control"* applies. r2 should record this as an **accepted, Owner-authorised limitation** so EX and AUD do not report reachability as a defect.
-- **O3 — stale owner-held text.** `.docs/plan.md` still names `UNO-HOST-01B` as remaining and `main` as `5f867db6…`, `.docs/project.md` carries the stale baseline, and the plan's `UNO-HOST-01C` cell still reads "Submitted for independent REV readiness". EP's r2 publication (execution-plan revision 33) is the natural place to reconcile them. **I made no plan edit** — REV may not replan.
+- **O3 — stale owner-held text.** `.docs/plan.md` still names `UNO-HOST-01B` as remaining and `main` as `5f867db6…`, `.docs/project.md` still reports the migration-time baseline (`main` = `work/uno-assurance` = `2d926f6a…`), and the plan's `UNO-HOST-01C` cell still reads "Submitted for independent REV readiness". EP's r2 publication (execution-plan revision 33) is the natural place to reconcile them. **I made no plan edit** — REV may not replan.
 
 ## What passed in this review
 
