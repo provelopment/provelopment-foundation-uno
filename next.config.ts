@@ -58,9 +58,31 @@ const UNO_VERIFICATION_COMPOSITION = {
   UNO_BUILD_VERIFICATION_DISABLED: process.env.UNO_VERIFICATION_DISABLED ?? '',
 };
 
+/**
+ * Foundation Uno — temporary staging crawler exclusion (`UNO-HOST-01C` `C0`).
+ *
+ * Build-time only: the value is captured into the build output, so a runtime-set flag changes nothing. It is off unless the
+ * operator states the literal `1`, so every production build, every CI build and every existing installation emits exactly
+ * what it emitted before: an empty `headers()` result and an empty `headers` array in `routes-manifest.json`.
+ */
+const UNO_DEPLOYMENT_NOINDEX = process.env.UNO_DEPLOYMENT_NOINDEX === '1';
+
 const nextConfig: NextConfig = {
   env: UNO_VERIFICATION_COMPOSITION,
   devIndicators: false,
+  /**
+   * One build-time-gated response header for the whole origin, or nothing at all.
+   *
+   * `UNO-HOST-01C` `C0`: a temporary staging rehearsal has no platform-level response-header control, so the exclusion an
+   * operator requires must come from the build. With the flag unset this returns `[]` — an empty array, not an absent
+   * function — and emits no headers entry, so routing and responses are byte-for-byte those of the unmodified configuration.
+   * With it set at build time, every path carries the one crawler-guidance header below. It adds no route, redirect,
+   * rewrite, trace input or metadata, and it is not access control: it tells a crawler not to index, and nothing more.
+   */
+  async headers() {
+    if (!UNO_DEPLOYMENT_NOINDEX) return [];
+    return [{ source: '/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] }];
+  },
   experimental: {
     globalNotFound: true,
   },

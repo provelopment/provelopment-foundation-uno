@@ -17,6 +17,7 @@ import { test } from "node:test";
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 const GUIDE = read("docs/operations/connect-mail.md");
 const HOSTING = read("docs/operations/hosting.md");
+const NEXT_CONFIG = read("next.config.ts");
 const EXAMPLE = read("deployment/uno.env.example");
 const OPERATIONS = read("OPERATIONS.md");
 const WORKFLOW = read(".github/workflows/verify-u01.yml");
@@ -232,4 +233,77 @@ test("the hosting runbook states both forwarded-header postures truthfully", () 
   // And the operator is told what a `403` means, so a healthy default is never "fixed" by widening trust or enabling delivery.
   assert.match(HOSTING, /Never set trust merely to obtain `409`/u);
   assert.match(HOSTING, /both widen a security boundary/u);
+});
+
+/**
+ * The temporary staging crawler exclusion (`UNO-HOST-01C` `C0`).
+ *
+ * WHY IT EXISTS. The exclusion is a response header, and a header is only a control if three things agree: the operator
+ * documentation says how to switch it on without teaching anyone to leave it on in production, the configuration emits it in
+ * exactly one place, and the contact-transport example does not quietly present it as a delivery setting. Each assertion
+ * below fails on one of those three disagreements rather than on a wording preference.
+ */
+test("the staging crawler exclusion is documented as build-time and off by default, and emitted once", () => {
+  // (a) The one inventory row that describes the flag. The runbook's §5 is titled "Complete hosting variable and build/runtime
+  // inventory", so an undocumented flag would make that title untrue; a row that omits "build-time", the unset default or the
+  // production prohibition would send an operator to set it in the wrong place.
+  const inventoryRow = HOSTING.split("\n").find((line) => line.startsWith("| `UNO_DEPLOYMENT_NOINDEX`"));
+  assert.ok(inventoryRow !== undefined, "the hosting runbook's §5 inventory must carry the UNO_DEPLOYMENT_NOINDEX row");
+  for (const fact of ["Build-time only", "Unset", "OFF", "Staging-only", "production", "runtime value changes nothing"]) {
+    assert.ok(inventoryRow.includes(fact), `the UNO_DEPLOYMENT_NOINDEX row lost the ${fact} statement`);
+  }
+  assert.match(HOSTING, /UNO_DEPLOYMENT_NOINDEX=1/u, "the Railway profile must tell an operator how the staging rehearsal sets the flag");
+
+  // (b) The configuration. One `headers()` function, gated on the build-time constant and the literal `1`, emitting exactly one
+  // `/:path*` source with exactly one header. `O7`: the `source:` assertion is scoped to the `headers()` body, because the
+  // product legitimately declares a second `source:` in `rewrites()` — a whole-file count would either forbid that rule or
+  // silently accept a second headers entry.
+  const headersStart = NEXT_CONFIG.indexOf("async headers()");
+  assert.ok(headersStart !== -1, "next.config.ts must declare one headers() function");
+  assert.equal(
+    NEXT_CONFIG.split("async headers()").length - 1,
+    1,
+    "next.config.ts must declare exactly one headers() function",
+  );
+  assert.ok(
+    NEXT_CONFIG.includes("process.env.UNO_DEPLOYMENT_NOINDEX === '1'"),
+    "the exclusion must be evaluated against the literal string '1', so 'true', '0', '' and unset are all off",
+  );
+  const bodyStart = NEXT_CONFIG.indexOf("{", headersStart);
+  let depth = 0;
+  let bodyEnd = -1;
+  for (let index = bodyStart; index < NEXT_CONFIG.length; index += 1) {
+    const character = NEXT_CONFIG[index];
+    if (character === "{") depth += 1;
+    else if (character === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        bodyEnd = index + 1;
+        break;
+      }
+    }
+  }
+  assert.ok(bodyEnd !== -1, "the headers() function body must be balanced");
+  const headersBody = NEXT_CONFIG.slice(bodyStart, bodyEnd);
+  assert.equal(
+    (headersBody.match(/source:/gu) ?? []).length,
+    1,
+    "the headers() body must declare exactly one source entry — no per-class entry, no second rule",
+  );
+  assert.match(headersBody, /source: '\/:path\*'/u, "the one headers source must be the whole-origin /:path* pattern");
+  assert.ok(
+    headersBody.includes("value: 'noindex, nofollow'"),
+    "the exclusion must emit the exact noindex, nofollow value the runbook states",
+  );
+  assert.ok(
+    !NEXT_CONFIG.includes("X-Robots-Tag") || headersBody.includes("X-Robots-Tag"),
+    "X-Robots-Tag may appear only inside the one gated headers entry",
+  );
+
+  // (c) The contact-transport example. `deployment/uno.env.example` documents delivery settings; the exclusion is build-time
+  // hosting configuration, so listing it there would describe a contact setting that does not exist.
+  assert.ok(
+    !EXAMPLE.includes("UNO_DEPLOYMENT_NOINDEX"),
+    "deployment/uno.env.example must not present the staging hosting flag as a contact-transport placeholder",
+  );
 });
