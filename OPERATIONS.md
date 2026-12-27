@@ -411,12 +411,28 @@ generation. `status` reports that installed identity and the zones; a refusal na
 
 ### Hosting platform packaging
 
-A hosting platform bundles each server route separately. If a route reads the declarations at request time — this product's routes do —
-the platform must carry those files into that route's bundle. `vercel.json` declares exactly that, for exactly the routes that read
-them: `includeFiles: "deployment/**"` on the Site document, its layout and the health route, and nothing else. Uno's own
-`outputFileTracingIncludes` states the same bounded set for a build it performs itself; the platform declaration is the same intent in
-the platform's own vocabulary, and it is why a Vercel installation serves its Pages. Omit it and every Site address answers 404 while the
-demonstration root still serves — `/api/uno-health` then reports `serving:authority-unavailable`.
+A hosting platform bundles each server route separately, and each host resolves its build context differently. Keep all three
+packaging surfaces distinct:
+
+- **Next.js file tracing (`next.config.ts` and static literal anchors).** Every server bundle that reads declarations, authored
+  Pages, owned media, locale dictionaries (`deployment/i18n/`), actions policy (`deployment/actions.config.json`) or mediated
+  brand artwork (`public/brand/`) must physically carry those inputs in its emitted `.next/server/**/*.nft.json` trace.
+  `UNO_DEPLOYMENT_INPUTS` declares the bounded named inputs (including `./deployment/i18n/**/*.json` and
+  `./deployment/actions.config.json`) across the consuming routes including `/_not-found` and `/api/uno-ready`, and
+  `node scripts/verify-u07-function-inputs.mjs` enforces complete consumer classification and zero non-delivery leaks on every
+  build.
+- **Optional Vercel compatibility metadata (`vercel.json` and `.vercelignore`).** `vercel.json` declares
+  `includeFiles: "deployment/**"` on the Site document, its layout, the health route (`/api/uno-health`) and the readiness route
+  (`/api/uno-ready`), and nothing else. `.vercelignore` applies only to Vercel CLI uploads — Git-connected imports read Git
+  tracked bytes, and neither `vercel.json` nor `.vercelignore` is a Railway or generic Node control.
+- **Distributable release tarball (`scripts/package-release.mjs`).** A packaged release ships the tracked product files plus
+  `docs/` (including `docs/operations/hosting.md`) and deliberately excludes `deployment/uno.deploy.json`, `.docs/`, `.seaop/`,
+  `tests/`, `.github/`, `.temp/` and `.working-trees/`.
+
+On a generic Node host or Railway Website (Server mode), launch the built server with `pnpm start -H 0.0.0.0` on the injected
+`PORT`. See `docs/operations/hosting.md` for the complete portable hosting, Railway Server mode and operator exit runbook.
+Omit runtime inputs from a packaged bundle and every Site address answers `404` while the demonstration root still serves —
+`/api/uno-health` then reports `serving:authority-unavailable`.
 
 ### Health check
 
@@ -430,6 +446,35 @@ It answers `503` with a closed `reason` code when nothing is served (`serving:au
 read; `serving:deploy-origin-invalid` means the stated origin was refused; `serving:publication-refused` means the authored Page is not
 published for that address). It carries no content, no path, no environment value and no caller value, is never cached and is never
 indexed.
+
+### Readiness check
+
+`GET /api/uno-ready` is the **startup readiness** answer and is deliberately a different question from the health check: readiness asks
+whether this instance may serve its published content at all, while `/api/uno-health` reports whether one address is served under the
+authority the caller reached. Readiness is proved from the validated declarations alone — the declarations are readable, the deployment
+origin is valid, and an eligible **public** Home is planned — so it reads no request, no `Host` header, no forwarded header, no cookie and
+no environment value. It answers `200` with `{"status":"ready"}`, or `503` with `{"status":"not-ready","reason":<closed code>}`, where the
+code is `readiness:declarations-unavailable`, `readiness:origin-invalid` or `readiness:no-eligible-home`. The body carries no origin, host,
+path, port, environment value or deployment identity, is never cached and is never indexed.
+
+**Neither endpoint is uptime monitoring.** A platform's liveness probe, a synthetic monitor and an operator's incident dashboard all answer
+different questions; a `200` from either endpoint is not a promise about latency, traffic or content.
+
+**A platform health check may reach only `/api/uno-ready`.** A Railway-style health check (`healthcheck.railway.app`) must be pointed at
+`/api/uno-ready` and must never be pointed at a business route: the readiness document is the only endpoint whose answer is about the
+instance rather than about a visitor's address.
+
+### Hosting markers and the origin
+
+- **`UNO_CANONICAL_ORIGIN`** states the origin this deployment is actually served on. It is validated (absolute `https`, no credentials)
+  and it is **fail-closed**: a statement that cannot be accepted refuses serving rather than silently keeping the reserved starter origin.
+  A committed real origin is never overwritten, and no origin is ever inferred from a header, a branch or the request.
+- **`UNO_HOSTED`** is a **safety marker**, recognised by the hosted safety checks and by the verification-seam refusal. It is **not** an
+  origin selector: origin selection stays operator statement → committed deployment profile → platform production host → neutral
+  declaration. Setting `UNO_HOSTED=1` neither selects nor changes an origin, and it does not tell the product that it is on Vercel.
+- **`UNO_TRUST_FORWARDED_HEADERS=1`** may be set **only** where the ingress is documented and proven to overwrite `x-forwarded-host`,
+  `x-forwarded-proto`, `x-forwarded-for` and `x-real-ip` for every header the product consumes. Anywhere else leave it unset: distrust is
+  the default, and an unproven proxy must never be trusted to name the caller.
 
 ## 7. Failure recovery
 
@@ -519,6 +564,21 @@ included; the generated `NOTICE.md` content list has not yet been updated to nam
 
 ## 10. Existing Vercel deployment — operator and verification boundary
 
-Use the existing Uno Git integration, repository root, committed package/lockfile and current Node/pnpm configuration; do not import a sibling repository, a local `.next` directory or a static export. Verify effective build and dependency versions from the actual deployment logs; do not change lockfiles or suppress verification to fit the platform. Current production is the published main revision; technical and documentation branches are not production publication sources. Repository-side branch/build suppression must be independently checked against actual platform history. The Owner controls the account, visibility, access protection, domain and provider activation; the MCA may independently inspect deployment identity and read-only HTTP evidence. No credentials in Git, client artifacts, authored content or diagnostics. Git import uses tracked bytes; CLI exclusion is an additional boundary, not proof of Git exclusion. Keep project planning/provenance and private environment material out of client outputs; inspect traces and function inputs using the established gates.
+Vercel is retained as an **optional fallback compatibility profile** only. For the provider-independent generic Node host
+procedure, the Railway Website (Server mode) profile, build-context/artifact inventories, build-time vs runtime variable rules
+and host exit without source edits, follow [`docs/operations/hosting.md`](docs/operations/hosting.md). Nothing in this guide or
+in `docs/operations/hosting.md` claims an active deployment or authorises Railway activation, staging rehearsal, cutover, Vercel
+publication, credential changes or spend.
+
+Where an optional Vercel compatibility deployment is separately authorised, use the existing Uno Git integration, repository root,
+committed package/lockfile and current Node/pnpm configuration; do not import a sibling repository, a local `.next` directory or a
+static export. Verify effective build and dependency versions from the actual deployment logs; do not change lockfiles or suppress
+verification to fit the platform. Current production is the published main revision; technical and documentation branches are not
+production publication sources. Repository-side branch/build suppression must be independently checked against actual platform
+history. The Owner controls the account, visibility, access protection, domain and provider activation; the MCA may independently
+inspect deployment identity and read-only HTTP evidence. No credentials in Git, client artifacts, authored content or diagnostics.
+Git import uses tracked bytes; CLI exclusion (`.vercelignore`) is an additional Vercel CLI-only boundary, not proof of Git
+exclusion and not a Railway control. Keep project planning/provenance and private environment material out of client outputs;
+inspect traces and function inputs using the established gates.
 
 For an authorized substantive publication, bind HTTPS observations to the actual deployment ID and source SHA, verify health and the published Site's declared full-locale Home/About/Components, aliases, canonical, robots, sitemap and negative publication routes. Root demonstration stays nonindexed; noindex is not access control. Verify authored locale, browser interaction, accessibility, performance and OFF/refusal states under the current architecture; do not use obsolete demonstration-only 404 expectations or infer actual collection/delivery from script presence. Report the exact evidence, not assumed deployment success. The historical manual handoff is preserved in the architecture's Git history links.

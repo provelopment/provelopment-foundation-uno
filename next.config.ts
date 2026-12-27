@@ -28,6 +28,8 @@ const UNO_DEPLOYMENT_INPUTS = [
   './deployment/site.config.json',
   './deployment/efs/content/**/*.md',
   './deployment/efs/content/**/*.json',
+  './deployment/i18n/**/*.json',
+  './deployment/actions.config.json',
 ];
 
 /**
@@ -91,6 +93,11 @@ const nextConfig: NextConfig = {
     '/sitemap.xml': UNO_DEPLOYMENT_INPUTS,
     '/robots.txt': UNO_DEPLOYMENT_INPUTS,
     '/api/uno-health': UNO_DEPLOYMENT_INPUTS,
+    // `UNO-HOST-01A`: the readiness endpoint proves an eligible public Home from the declarations and the authored Home source, so its own
+    // bundle must carry exactly those inputs — the same deployment-input list as the health route, and deliberately **not** the media zone,
+    // because readiness resolves no media.
+    '/api/uno-ready': UNO_DEPLOYMENT_INPUTS,
+    '/_not-found': UNO_DEPLOYMENT_INPUTS,
     // `F5`: the one address that records an explicit language choice plans the same discovery as every other public surface, so it
     // needs the same declarations in its own bundle.
     '/uno-language/[...target]': UNO_DEPLOYMENT_INPUTS,
