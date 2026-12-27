@@ -1,6 +1,6 @@
 stream_id: S09
 assignment: UNO-HOST-01B
-revision: 2
+revision: 3
 milestone: NEXT
 risk_class: high-impact
 delegation: null
@@ -12,14 +12,15 @@ predecessors:
   - "Independent REV readiness review at S09 record_revision 2: readiness WITHHELD (High-impact full route, delegation null; no D2, EX, acceptance, integration, closure, AUD, release, deployment or spend authority granted). Three blocking defects (F1 POST /api/contact 409 off vs 503 contract mismatch; F2 Next 16.4.6 tracing keys, omitted app/_not-found and incomplete CONSUMERS; F3 wrong neutral base tree SHA 451d21e7 vs actual 4fe1c897) plus five non-blocking refinements (N1-N5) routed to EP for bounded UNO-HOST-01B r2 and execution-plan.md revision 29; no product ref moved, no EX submission exists, attempt remains 1"
   - "EP published bounded corrective UNO-HOST-01B r2 and execution-plan.md revision 29 above bf5959e011fbffee3b1a47d99f63895cb5fea889 at seaop/communication d1013e32a26fb8fe1ceb9c2f2932b34982ffa6dd: F1 fixed to 409 contact:site-disabled; F2 fixed by Option B literal static anchor in src/adapters/i18n/uno-dictionary-reader.ts plus bounded UNO_DEPLOYMENT_INPUTS and /_not-found only (no slash key, no new bracket keys), exact per-consumer requires and NON_CONSUMERS; F3 fixed to neutral tree 4fe1c897; N1-N5 incorporated. Exact 7-path main and 14-path neutral inventories, P1 366/366 and Form A 60/60, payload 396/397/399 and 223/224/226. No product ref moved"
   - "Independent REV readiness review of r2 at S09 record_revision 4: readiness WITHHELD (High-impact full route, delegation null; no D2, EX, acceptance, integration, closure, AUD, release, deployment or spend authority granted). Verified F1, F2b, F2c (in Scope item 3/C4), F3, N1-N5, 7/14-path inventories, P1 366/366, Form A 60/60, and package counts 396/397/399 and 223/224/226. Two bounded blocking defects introduced in r2 routed to EP for UNO-HOST-01B r3 and execution-plan.md revision 30: F4 unsatisfiable C3 (every declared consumer carries deployment/i18n/en-001.json contradicts api/brand zero-deployment rule and middleware.js hasDictReader=false) and self-contradictory Stop Condition 3; F5 Option B Scope item 2 leaves readUnoDictionaryFile unanchored (readdirSync-only via nested helpers, unlike all three proven adapters that anchor statSync/lstatSync/realpathSync/openSync). Three non-blocking observations (O1-O3) bundled; no product ref moved, no EX submission exists, attempt remains 1"
+  - "EP published bounded corrective UNO-HOST-01B r3 and execution-plan.md revision 30 above de056c7d21d9a3abde5b43c84521c93881cfac39 at seaop/communication: F4 fixed by per-consumer C3 and Stop Condition 3 (each declared consumer carries its own declared requires; deployment/i18n/en-001.json required only of the two DICTIONARY consumers); F5 fixed by anchoring literal deployment/i18n segments in both listUnoDictionaryFiles and readUnoDictionaryFile; O1-O3 reconciled by removing DICTIONARY from uno-context, classifying the three preference routes and completing a 19-consumer plus 2-non-consumer matrix over all 21 emitted traces, and adopting clearer OPERATIONS.md heading wording (nine core headings plus section 10). No product path or count changed: exact 7-path main and 14-path neutral inventories, P1 366/366, Form A 60/60, payload 396/397/399 and 223/224/226 stand. No product ref moved"
 gate: readiness
-status: rework-required
+status: submitted-for-readiness
 candidate_ref: wo/main-next + wo/009-neutral-reconciliation
 base_sha: 5f867db6db8190c9beaa4bd01d9e9ecbdc897039
 candidate_sha: null
 target_ref: main + template/neutral
 workspace: UNO-PERSISTENT
-actor: EP
+actor: REV
 attempt: 1
-next_action: route-EP-for-bounded-uno-host-01b-r3-and-execution-plan-revision-30-fixing-F4-C3-and-stop-condition-3-per-consumer-trace-alignment-and-F5-option-b-literal-anchor-in-both-listUnoDictionaryFiles-and-readUnoDictionaryFile-plus-optional-O1-to-O2-then-resubmit-S09-record-revision-5-for-independent-REV-readiness
-record_revision: 4
+next_action: independent-readiness-review-of-high-impact-order-uno-host-01b-r3-and-execution-plan-revision-30-verify-F4-per-consumer-C3-and-stop-condition-3-alignment-F5-literal-anchor-in-both-listUnoDictionaryFiles-and-readUnoDictionaryFile-O1-uno-context-DICTIONARY-removal-O2-heading-wording-O3-three-preference-routes-classified-19-consumers-plus-2-non-consumers-over-21-traces-exact-7-path-main-and-14-path-neutral-inventories-p1-366-and-form-a-60-parity-no-d2-ex-authority-and-all-later-gates-withheld-for-separate-mca-owner-authority
+record_revision: 5
