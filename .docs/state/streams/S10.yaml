@@ -1,0 +1,24 @@
+stream_id: S10
+assignment: UNO-HOST-01C
+revision: 1
+milestone: NEXT
+risk_class: high-impact
+delegation: null
+predecessors:
+  - "Owner written Railway staging authority 2026-12-27 19:03 UTC+8, recorded by MCA at d7159d5daa393f77ac74d4539ee7a9ad753e1677:.docs/execution-report.md (S09 record_revision 17): Hobby, Singapore if available, USD 5 total monthly ceiling including subscription, public temporary Railway URL with indexing prevented, expiry 2027-01-03 19:03 UTC+8, one replica, no database or volume, minimum practical resource limits, contact delivery and analytics OFF, no production DNS or Vercel access; G08 reassessment required before activation; no deployment execution authority from the closure alone"
+  - "UNO-HOST-01B r4 attempt 1 closed: integrated main c2b6d0c1cc8f247d3dca9b43422742a6a40941e1 (tree 650ecf2324bbfee47e83c8fb1f84d6334eabe411, single parent 5f867db6db8190c9beaa4bd01d9e9ecbdc897039, 611 tracked) and origin/template/neutral 6698e3bf1d30ade9af0f17f9d45b3e1f1cd3218b (tree 3f73a92121952df9d389e808cb8f0ab30435e950, 438 tracked); hosted verify-u01 run 52089534272 green (36/36 steps on ubuntu-24.04 536s and windows-2025 820s, run_attempt 1); REV integration confirmation 22467c2a1e71a608b72540b451b7473166631bb6; EX integration readback 8669c8f021968e4cf593f90c21ad2e9aed006d4e; REV acceptance 40e22e2b74707684aca24d77b342299712002a33; EX submission ecf134d97619dfc3dff5f4d29a28b33615c32823"
+  - "UNO-HOST-01A closed under D4 at 41265774de6f17c5f806b618e61058027e0d7973 and retired at c6b8dbd743f59b9ab113af1564ae971b31b0bb1a; UNO-M05-04 closed under C20 at 53bacfd196f44a4fde7eed98c385889426c02e0b (Join 1 discharged)"
+  - "ADR-005 accepted at 4294cf4da448c04c2c7c0586ee05135c60fa7636:.docs/01-architecture/adrs/ADR-005-portable-hosting.md; Railway Website (Server mode) profile documented at c2b6d0c1cc8f247d3dca9b43422742a6a40941e1:docs/operations/hosting.md"
+  - "EP authored order UNO-HOST-01C r1, execution-plan.md revision 32, S10 record_revision 1 and the EP run report above the checked parent d7159d5daa393f77ac74d4539ee7a9ad753e1677 (publication SHA returned in the EP run report)"
+  - "EP Railway read-only preflight 2026-12-27 (no provisioning, no spend): authenticated CLI 5.91.2 as the Owner account; workspace 0c432ee7-f399-4552-a84d-2b8b16cf880a hobby, billing period 2026-12-27T10:25:35Z to 2027-01-27T10:25:35Z, usage $0.00, plan fee $5.00, usage limit none; Singapore offered; published rates $0.000463/vCPU/min and $0.000231/GB/min with $5 included usage; no custom response headers, no per-domain authentication and no noindex control on public networking; project listing inconsistent (workspace reports 0 projects, three names returned, status lookup failed for chic-acceptance); per-service limits, healthcheck, builder, build/start command and sleep are CLI-unavailable (dashboard only)"
+gate: readiness
+status: submitted-for-readiness
+candidate_ref: "no product candidate; deployment subject is accepted main c2b6d0c1cc8f247d3dca9b43422742a6a40941e1 (tree 650ecf2324bbfee47e83c8fb1f84d6334eabe411) uploaded by railway up from a verified temporary clone; optional E-B product change C0 would be a separate candidate"
+base_sha: c2b6d0c1cc8f247d3dca9b43422742a6a40941e1
+candidate_sha: c2b6d0c1cc8f247d3dca9b43422742a6a40941e1
+target_ref: "Railway project uno-staging (workspace 0c432ee7-f399-4552-a84d-2b8b16cf880a, environment staging, service uno-staging, region southeast-asia, 1 replica) — temporary staging only; no product ref, no production DNS, no Vercel"
+workspace: UNO-PERSISTENT
+actor: REV
+attempt: 1
+next_action: independent-rev-readiness-of-uno-host-01c-r1-g08-reassessment-exposure-mode-and-staging-order
+record_revision: 1
