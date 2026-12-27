@@ -1,6 +1,6 @@
 stream_id: S09
 assignment: UNO-HOST-01B
-revision: 3
+revision: 4
 milestone: NEXT
 risk_class: high-impact
 delegation: null
@@ -16,14 +16,15 @@ predecessors:
   - "Independent REV readiness confirmation of UNO-HOST-01B r3 and execution-plan.md revision 30 at S09 record_revision 6: READINESS ACCEPTED (readiness only; High-impact full non-delegable route, delegation null, no D2). Independently confirmed F4-F5 resolved, O1-O3 reconciled, consumer-specific acceptance criteria (21/21 emitted traces classified as 19 CONSUMERS plus 2 NON_CONSUMERS, all 8 needles present on main 5f867db6 and neutral 35049453 tree 4fe1c897, T5 literal preserved), and both dictionary tracing anchors (listUnoDictionaryFiles and readUnoDictionaryFile); reused verified evidence from de056c7d for unchanged inputs and prior resolved findings; non-blocking observations O4-O5 carried proportionately. Routed directly to MCA for High-impact class confirmation and explicit EX authority; EX, acceptance, integration, closure, AUD, release, deployment, Railway/Vercel and spend remain withheld; no product ref moved, attempt remains 1"
   - "MCA confirms High-impact class and grants explicit EX authority for UNO-HOST-01B r3 attempt 1 after REV readiness at 6e25bd6844482630f6464ab093738d64800eee64; exact 7/14-path inventories and C1-C15/C18 candidate checks; integration and later gates withheld"
   - "EX attempt 1 blocked before candidate commit on binding Stop Condition 4 (C6 / Scope item 7): implemented all 7 authorised main paths (Option B + O5 inline literal anchors in uno-dictionary-reader.ts passed pnpm build with all 18 deployment bundles carrying 5 i18n dictionaries and verify-u07-function-inputs 23/23 + self-test; lint, typecheck, 86/2048 unit tests, test:docs 6/6, architecture 24/24, boundaries 181/527/0, bootstrap 23/23, bundle privacy 16/16, deployment suites 63/63, and portable delivery lifecycles 1-3 non-POST checks all green on Windows), but under pnpm start -H 0.0.0.0 with UNO_TRUST_FORWARDED_HEADERS unset Next.js 16.4.6 sets request.url to http://0.0.0.0:<PORT> and copies Host to x-forwarded-host, so unchanged src/app/api/{contact,analytics}/route.ts refuse Host: uno-starter.example + Origin: http://uno-starter.example with 403 (contact:origin-refused / 403 empty) and absent-Origin contact with 403 contact:publication-unproven; 409 contact:site-disabled and 503 analytics require UNO_TRUST_FORWARDED_HEADERS=1 (matching verify-u05-request-integrity.mjs:441-465). No candidate published, no product ref moved, 7-path checkpoint preserved in local stash ebbd718c2d6ae50d999f826e095a4f57daccb929; routed to EP for bounded reconciliation"
-gate: implementation
-status: blocked
+  - "EP published bounded corrective UNO-HOST-01B r4 and execution-plan.md revision 31 above f5cf1e2d0826087d37767b757a0d5a9f959d4e91 under Option R1, after independently re-verifying the trust behaviour on the preserved r3 checkpoint build (untrusted: contact 403 contact:origin-refused with a same-origin Origin and 403 contact:publication-unproven without one, analytics 403 with Origin and 503 without, never 2xx or 409; trusted UNO_TRUST_FORWARDED_HEADERS=1: contact 409 contact:site-disabled with and without Origin, analytics 503, foreign Origin still 403 contact:origin-refused). Scope item 7 and C6 are now posture-scoped (C6a default-distrust fail-closed matrix, C6b one dedicated trusted-ingress OFF lifecycle), C8 requires both postures documented truthfully in docs/operations/hosting.md and Stop Condition 4 forbids trust on any other instance, forbids any weakening of the untrusted proof and forbids router or request-integrity edits. Exact 7-path main and 14-path neutral inventories, P1 366/366, Form A 60/60, payload 396/397/399 and 223/224/226, the single authorised src/** path and C3_TRUST all stand. No product ref moved; no source, test, product or deployment file touched"
+gate: readiness
+status: submitted-for-readiness
 candidate_ref: wo/main-next + wo/009-neutral-reconciliation
 base_sha: 5f867db6db8190c9beaa4bd01d9e9ecbdc897039
 candidate_sha: null
 target_ref: main + template/neutral
 workspace: UNO-PERSISTENT
-actor: EP
+actor: REV
 attempt: 1
-next_action: reconcile-UNO-HOST-01B-Scope-item-7-C6-and-Stop-Condition-4-for-Next-16-4-6-untrusted-request-url-behaviour-then-route-independent-REV-readiness-and-MCA-EX-authority-to-resume-from-preserved-checkpoint
-record_revision: 8
+next_action: independent-readiness-review-of-high-impact-order-uno-host-01b-r4-and-execution-plan-revision-31-verify-C6a-default-distrust-fail-closed-matrix-and-C6b-single-trusted-ingress-OFF-contract-are-both-satisfiable-and-satisfied-and-that-Stop-Condition-4-preserves-C3_TRUST-checkpoint-ebbd718c-resume-path-scope-unchanged-7-path-main-14-path-neutral-p1-366-form-a-60-no-additional-src-edits-no-d2-ex-authority-and-all-later-gates-withheld-for-separate-mca-owner-authority
+record_revision: 9
