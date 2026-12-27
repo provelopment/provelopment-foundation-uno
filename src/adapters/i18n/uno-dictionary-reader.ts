@@ -35,6 +35,10 @@ const LOCALE_KEY = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/u;
 /** A Site identifier: the same token the manifest and the presentation use. */
 const SITE_ID = /^[a-z0-9][a-z0-9._-]{0,63}$/u;
 
+/** The default dictionary zone, spelled with literal segments so the build's static tracer carries it (`UNO-HOST-01B`). */
+const UNO_DEFAULT_DICTIONARY_DIRECTORY = "deployment/i18n";
+const UNO_DEFAULT_DICTIONARY_PREFIX = `${UNO_DEFAULT_DICTIONARY_DIRECTORY}/`;
+
 /** The subdirectories of one directory, by name. An unreadable directory is simply empty. */
 function subdirectories(directory: string): readonly string[] {
   try {
@@ -67,12 +71,13 @@ function localeFiles(directory: string): readonly string[] {
  * can name to an operator without ever revealing an installation path.
  */
 export function listUnoDictionaryFiles(root: string, directory: string): readonly UnoDictionaryFileEntry[] {
-  const base = join(root, directory);
+  const isDefault = directory === UNO_DEFAULT_DICTIONARY_DIRECTORY;
+  const base = isDefault ? join(root, "deployment", "i18n") : join(root, directory);
   const entries: UnoDictionaryFileEntry[] = [];
   for (const locale of localeFiles(base)) {
     entries.push(Object.freeze({ file: `${directory}/${locale}.json`, locale, site: null }));
   }
-  const sitesDirectory = join(base, "sites");
+  const sitesDirectory = isDefault ? join(root, "deployment", "i18n", "sites") : join(base, "sites");
   for (const facetId of subdirectories(sitesDirectory)) {
     if (!SITE_ID.test(facetId)) continue;
     for (const siteId of subdirectories(join(sitesDirectory, facetId))) {
@@ -95,11 +100,14 @@ export function listUnoDictionaryFiles(root: string, directory: string): readonl
 /** Read one enumerated file as text, within the ceiling. */
 export function readUnoDictionaryFile(root: string, file: string): UnoDictionaryFileRead {
   try {
-    const info = statSync(join(root, file));
+    const target = file.startsWith(UNO_DEFAULT_DICTIONARY_PREFIX)
+      ? join(root, "deployment", "i18n", ...file.slice(UNO_DEFAULT_DICTIONARY_PREFIX.length).split("/"))
+      : join(root, file);
+    const info = statSync(target);
     if (!info.isFile() || info.size > UNO_DICTIONARY_FILE_LIMIT) {
       return Object.freeze({ ok: false, reason: "i18n:file-too-large" as const });
     }
-    return Object.freeze({ ok: true, text: readFileSync(join(root, file), "utf8") });
+    return Object.freeze({ ok: true, text: readFileSync(target, "utf8") });
   } catch {
     return Object.freeze({ ok: false, reason: "i18n:file-unreadable" as const });
   }
