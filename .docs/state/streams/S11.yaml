@@ -6,14 +6,17 @@ risk_class: high-impact
 delegation: null
 predecessors:
   - "Owner visual acceptance of OWNER-LIVE-02 and six new UI requirements; EX report at 3333650343ed72a7dfec2ad549dda64e3ca81695:.docs/reports/OWNER-LIVE-02/ex-live-02/execution-report.md"
+  - "MCA consolidated planning authority at ead4a1f1c57a47314eb1a98d2d045e7cabeb0463:.docs/assignments/OWNER-LIVE-03.md and .docs/reports/OWNER-LIVE-03/mca-dispatch/execution-report.md (S11 rr1); S10 staging held, not cancelled or closed"
+  - "EP submitted OWNER-LIVE-03 r1, execution-plan.md rev 34 and S11 rr2 at 5a3f438b0cc8531e1fe826f9bd746c10864f0f1b:.docs/reports/OWNER-LIVE-03/ep-r1/execution-report.md"
+  - "Independent REV readiness review of OWNER-LIVE-03 r1 and execution-plan.md rev 34 at S11 rr3 (attempt 1): READINESS ACCEPTED (readiness ONLY; High-impact full non-delegable route, delegation null, no D1-D4). Zero blocking findings; non-blocking observations O1-O6 carried in .docs/reports/OWNER-LIVE-03/rev-readiness-r1/execution-report.md; routed directly to MCA for separate EX implementation authority only"
 gate: readiness
-status: submitted-for-readiness
-candidate_ref: "Not created; proposed wo/013-owner-live-03-main and wo/014-owner-live-03-neutral, subject to EX authority"
+status: accepted
+candidate_ref: "Not created; proposed wo/013-owner-live-03-main and wo/014-owner-live-03-neutral, subject to separate MCA/Owner EX authority"
 base_sha: d64e74e817cae1d39dfb37ec70829fa19bbe380c
 candidate_sha: null
 target_ref: "main d64e74e817cae1d39dfb37ec70829fa19bbe380c; template/neutral 06276eccf9fb3a1557fa32bb22d0115389ebe60e"
 workspace: UNO-PERSISTENT
-actor: REV
+actor: MCA
 attempt: 1
-next_action: "Independently review OWNER-LIVE-03 r1, plan rev 34 and EP report; accept or withhold readiness only, then route accepted readiness to MCA for separate EX authority"
-record_revision: 2
+next_action: "Issue separate MCA EX implementation authority ONLY for OWNER-LIVE-03 r1 and execution-plan rev 34 on S11 rr3 (attempt 1), naming exact bases, proposed candidate refs, serial UNO-PERSISTENT workspace, exact path boundary, sequential free verify-u01.yml candidate CI, non-blocking clarifications O1-O5 and ADR-002 section 5 confirmation (O6), while explicitly withholding acceptance, both target integrations, automatic Railway deployment, rollback, AUD, closure and release"
+record_revision: 3
