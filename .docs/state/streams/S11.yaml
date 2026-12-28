@@ -1,0 +1,19 @@
+stream_id: S11
+assignment: OWNER-LIVE-03
+revision: 1
+milestone: NEXT
+risk_class: high-impact
+delegation: null
+predecessors:
+  - "Owner visual acceptance of OWNER-LIVE-02 and six new UI requirements; EX report at 3333650343ed72a7dfec2ad549dda64e3ca81695:.docs/reports/OWNER-LIVE-02/ex-live-02/execution-report.md"
+gate: planning
+status: authorised
+candidate_ref: null
+base_sha: d64e74e817cae1d39dfb37ec70829fa19bbe380c
+candidate_sha: null
+target_ref: "main d64e74e817cae1d39dfb37ec70829fa19bbe380c; template/neutral 06276eccf9fb3a1557fa32bb22d0115389ebe60e"
+workspace: UNO-PERSISTENT
+actor: EP
+attempt: 1
+next_action: "Prepare one coordinated executable order and submit to independent REV readiness"
+record_revision: 1
