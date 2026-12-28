@@ -12,14 +12,16 @@ predecessors:
   - "MCA EX implementation authority at d722a26668f23f8291c35a7c8453860f643d3f6a:.docs/reports/OWNER-LIVE-03/mca-ex-authority-r1/execution-report.md (S11 rr4, attempt 1; O1-O6 binding); Owner-authorised bounded intervention D during EX (redundant context defaultSiteId compaction and compact analytics fixture) recorded in the EX report"
   - "EX submitted the verified candidate pair at S11 rr5: main wo/013-owner-live-03-main 0399fb225eb32ff8dc6bcd2ec63604b765e81606 and neutral wo/014-owner-live-03-neutral 2c32b4c0d990188f72673ed7cc3c2ad4989e4cbd, each green on ubuntu-24.04 and windows-2025 at its exact head_sha (runs 52277234379 and 52278486716); evidence in .docs/reports/OWNER-LIVE-03/ex-r1/execution-report.md"
   - "Independent REV candidate acceptance review of OWNER-LIVE-03 r1 attempt 1 at S11 rr6: CANDIDATE ACCEPTANCE WITHHELD (rework-required; High-impact full non-delegable route, delegation null, no D1-D4). Five bounded blocking defects F1-F5 (F1 chooser-enabled absent/invalid uno-nav defaults to bar-bottom instead of bar-top on 9/10 main Sites and neutral; F2 legacy uno-nav=bar on sidebar-authored Site resolves to sidebar; F3 MenuControl ambiguous duplicate 'Menu bar' fallback violating binding O4; F4 hardcoded Ashcombe/demo assertions in shared tests/unit/uno-serving-qualified-authority.test.ts shipped to neutral and missing directoryUseDefaultSite fail-closed refusal unit tests; F5 G07 evidence gaps including unextended HTTP preference matrix, browser/resize/no-script/fixed-Site gaps, missing final-tree test:distribution, regional diff/navigation, and raw/interleaved performance evidence) plus non-blocking N1-N4 recorded in .docs/reports/OWNER-LIVE-03/rev-acceptance-r1/execution-report.md; Owner Intervention D and 367/367 shared-byte parity verified sound; routed to EX for corrective attempt 2 within existing MCA EX authority d722a26668f23f8291c35a7c8453860f643d3f6a"
+  - "EX resubmitted the corrected candidate pair at S11 rr7 (attempt 2) within existing MCA EX authority d722a26668f23f8291c35a7c8453860f643d3f6a + Owner Intervention D: main wo/013-owner-live-03-main f922b80461aac7b8fcb5cc17319d5a140ed9de00 and neutral wo/014-owner-live-03-neutral fe19d7179c04597bbf567fe5125943e42a2505e9, each green on ubuntu-24.04 and windows-2025 at its exact head_sha (runs 52306936435 and 52308553187); F1-F5 resolved and N1-N4 folded, 367/367 shared blobs identical, exact-tree distribution 1477/0 and 594/0, interleaved performance with no slowdown, regional declarations byte-identical to base; evidence in .docs/reports/OWNER-LIVE-03/ex-r1-a2/execution-report.md"
+
 gate: candidate-acceptance
-status: rework-required
-candidate_ref: "wo/013-owner-live-03-main @ 0399fb225eb32ff8dc6bcd2ec63604b765e81606; wo/014-owner-live-03-neutral @ 2c32b4c0d990188f72673ed7cc3c2ad4989e4cbd"
+status: submitted-for-review
+candidate_ref: "wo/013-owner-live-03-main @ f922b80461aac7b8fcb5cc17319d5a140ed9de00; wo/014-owner-live-03-neutral @ fe19d7179c04597bbf567fe5125943e42a2505e9"
 base_sha: d64e74e817cae1d39dfb37ec70829fa19bbe380c
-candidate_sha: 0399fb225eb32ff8dc6bcd2ec63604b765e81606
+candidate_sha: f922b80461aac7b8fcb5cc17319d5a140ed9de00
 target_ref: "main d64e74e817cae1d39dfb37ec70829fa19bbe380c; template/neutral 06276eccf9fb3a1557fa32bb22d0115389ebe60e"
 workspace: UNO-PERSISTENT
-actor: EX
-attempt: 1
-next_action: "EX corrective rework (attempt 2) within existing MCA EX authority d722a26668f23f8291c35a7c8453860f643d3f6a + Owner Intervention D resolving blocking F1-F5 and folding N1-N4 across both candidate refs (fast-forward only, 100% shared-byte parity), re-running local Windows/Linux gates, exact-tree test:distribution, regional diff/navigation, raw/interleaved performance, and fresh sequential two-host verify-u01.yml runs, then submitting .docs/reports/OWNER-LIVE-03/ex-r1-a2/execution-report.md and S11 rr7 (attempt 2) to independent REV candidate acceptance; no integration, deployment, Railway write, spend, closure or release"
-record_revision: 6
+actor: REV
+attempt: 2
+next_action: "Independent REV candidate acceptance of the corrected exact pair (attempt 2): verify F1-F5 closure and N1-N4 against .docs/reports/OWNER-LIVE-03/ex-r1-a2/execution-report.md, the two exact candidate SHAs and their green two-host runs 52306936435 and 52308553187; no integration, deployment or closure without separate MCA/Owner authority (neutral first)"
+record_revision: 7
