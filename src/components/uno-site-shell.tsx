@@ -507,12 +507,53 @@ function contextLabelOf(copy: UnoDictionary, key: UnoContextOrderedSelectorKey, 
 }
 
 /**
+ * The commit-on-change contract, as one inline script.
+ *
+ * WHY SCRIPT AT ALL. A `<select>` has no per-option destination a browser can follow: the chosen option is a form field and the form has one fixed
+ * action, so something has to submit it. The interaction is that choosing an option *is* the submission — no adjacent control and no second
+ * confirmation — and the platform offers no declarative way to submit a form when a field changes. This is therefore the smallest amount of script
+ * that makes a native select commit its own choice: one delegated `change` listener, installed once per document, acting only on the selects that
+ * carry `data-uno-commit-on-change`.
+ *
+ * WHAT IT DELIBERATELY IS NOT. It is not a client component and adds no hydration boundary: the shell stays server-rendered HTML and the browser
+ * executes this text as the document is parsed. It holds no state, reads no cookie, stores nothing, starts no request of its own — the submission is
+ * the form's own POST to the one address that already resolves a context choice — and it never reads or rewrites the value the visitor chose. The
+ * destination is still the one `/uno-context` proves.
+ *
+ * WHY A CHANGED VALUE ONLY. `data-uno-committed-value` is rendered by the server as the value the visitor arrived with, so opening a list and
+ * dismissing it, or re-choosing the option already shown, submits nothing: only a value that differs from the served one is committed.
+ *
+ * WHY `requestSubmit()` AND NOT `submit()`. `requestSubmit()` runs the platform's own submission algorithm — constraint validation and the submit
+ * events — exactly as a submit control would, so the form behaves identically whether that control is rendered (scripting unavailable) or not
+ * (scripting available). `submit()` is the fallback for a browser that predates it.
+ */
+export const UNO_CONTEXT_COMMIT_ON_CHANGE = `(function () {
+  var root = document.documentElement;
+  if (!root || root.hasAttribute("data-uno-commit-on-change-installed")) return;
+  root.setAttribute("data-uno-commit-on-change-installed", "");
+  document.addEventListener("change", function (event) {
+    var control = event.target;
+    if (!control || control.tagName !== "SELECT") return;
+    if (!control.hasAttribute("data-uno-commit-on-change")) return;
+    var form = control.form;
+    if (!form) return;
+    if (control.value === control.getAttribute("data-uno-committed-value")) return;
+    if (typeof form.requestSubmit === "function") form.requestSubmit();
+    else form.submit();
+  }, true);
+})();`;
+
+/**
  * The four selectors: Facet → Site → Page → Language, in that order, and nothing they were not given.
  *
- * WHY A `<form>` AND NOT A SCRIPT. A `<select>` has no per-option destination a browser can follow by itself: a form submits to one fixed action
- * and the chosen option arrives as a field. The action is therefore the one address that resolves a context choice, and the form — never a client
- * boundary, never an inline handler — carries the choice. That is what makes the row usable with scripting disabled while staying server-rendered
- * HTML, exactly like the preference controls beside it.
+ * WHY A `<form>` AND A SUBMISSION. A `<select>` has no per-option destination a browser can follow by itself: a form submits to one fixed action and
+ * the chosen option arrives as a field. The action is therefore the one address that resolves a context choice, and the form — never a client
+ * boundary — carries the choice. Choosing an option commits that form immediately (`UNO_CONTEXT_COMMIT_ON_CHANGE`), so the row needs no adjacent
+ * submission button, and a choice still writes nothing a prefetch or a crawler could trigger: a `GET` on the action answers `405`.
+ *
+ * WHY THE SUBMIT CONTROL IS A `<noscript>` FALLBACK. With scripting unavailable nothing can commit on a change, so the same form renders its submit
+ * control inside a `<noscript>` element. With scripting available that element is never rendered, so the choice itself is the activation and no
+ * redundant control is offered.
  *
  * WHY A ONE-ITEM LIST IS NOT A DROPDOWN. A select with a single option asks a visitor to open a list to learn what is already true. One eligible
  * choice is therefore stated as text, which also keeps it out of the tab order. A selector with no eligible choice is rendered by no element at
@@ -530,6 +571,8 @@ export function UnoSiteContext({
 }) {
   const visible = selectors.filter((selector) => selector.visible);
   if (visible.length === 0) return null;
+  // The contract is only installed where a dropdown is actually rendered: a row of stated values needs no mechanism at all.
+  const commitsOnChange = visible.some((selector) => selector.kind === "select");
   return (
     <div className="uno-context">
       {visible.map((selector) => {
@@ -545,28 +588,36 @@ export function UnoSiteContext({
                 {/* Every option is a proved destination: an unqualified or rejected target never reaches this list. The current choice is the
                     one the served Page actually is, never a stored preference. */}
                 <div className="uno-context__control">
-                  <select className="uno-context__select" defaultValue={selector.currentValue} id={id} name="target">
+                  <select
+                    className="uno-context__select"
+                    data-uno-commit-on-change=""
+                    data-uno-committed-value={selector.currentValue}
+                    defaultValue={selector.currentValue}
+                    id={id}
+                    name="target"
+                  >
                     {selector.options.map((option) => (
                       <option key={option.value} value={option.value}>
                         {option.label}
                       </option>
                     ))}
                   </select>
-                  {/* `WO-STD-008` §7.3 and ADR-004: activation is explicit. A bare `<select>` cannot commit — pressing Enter in it opens the
-                      list rather than submitting — so the form carries one submit control, which is what makes the choice reachable with a
-                      keyboard, with a pointer and with scripting unavailable. It is named by the same label the list is, because it commits
-                      that field and nothing else. */}
-                  <button aria-label={label} className="uno-context__go" type="submit">
-                    <svg aria-hidden="true" fill="none" focusable="false" viewBox="0 0 24 24">
-                      <path
-                        d="M6 9.5 12 15.5 18 9.5"
-                        stroke="currentColor"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={1.8}
-                      />
-                    </svg>
-                  </button>
+                  {/* The one submit control, and only where nothing can commit on a change: a no-script client still activates the choice
+                      explicitly, and a scripted client never renders this element at all, so no redundant button is offered beside the
+                      selector. `requestSubmit()` gives the same activation here — the control and the change path submit the same form. */}
+                  <noscript>
+                    <button aria-label={label} className="uno-context__go" type="submit">
+                      <svg aria-hidden="true" fill="none" focusable="false" viewBox="0 0 24 24">
+                        <path
+                          d="M6 9.5 12 15.5 18 9.5"
+                          stroke="currentColor"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={1.8}
+                        />
+                      </svg>
+                    </button>
+                  </noscript>
                 </div>
               </form>
             ) : (
@@ -578,6 +629,9 @@ export function UnoSiteContext({
           </div>
         );
       })}
+      {/* One script per document, and only in a row that actually renders a dropdown: it is the whole mechanism, and it stays inert
+          where every selector is already a stated value. */}
+      {commitsOnChange ? <script dangerouslySetInnerHTML={{ __html: UNO_CONTEXT_COMMIT_ON_CHANGE }} /> : null}
     </div>
   );
 }
