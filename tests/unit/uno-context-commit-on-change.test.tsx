@@ -14,18 +14,16 @@
  * WHAT IT DOES NOT DO. It is not a browser: real pointer, keyboard, navigation and no-script behaviour is proved separately against the running
  * build. Nothing here asserts a demo Site, a Page id or a locale — every value is supplied by the test itself.
  */
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import type { UnoContextSelectorPlan } from "../../src/application/plan-uno-context-choices";
 import { UNO_CONTEXT_COMMIT_ON_CHANGE, UnoCommitOnChange, UnoSiteContext } from "../../src/components/uno-site-shell";
-import type { UnoDictionary } from "../../src/core/i18n/uno-dictionary";
+import { UNO_DICTIONARY_REFERENCE, type UnoDictionary } from "../../src/core/i18n/uno-dictionary";
 
-const copy = JSON.parse(
-  readFileSync(resolve(import.meta.dirname, "../../deployment/i18n/en-001.json"), "utf8"),
-) as unknown as UnoDictionary;
+// The complete reference catalogue, so the component's own words are the test's words on either lineage: a neutral starter may omit the optional
+// selector names, and this proof is about the markup contract rather than which words a particular installation authored.
+const copy = UNO_DICTIONARY_REFERENCE as unknown as UnoDictionary;
 
 /** One dropdown over two proved destinations, in the served state the planner produces. */
 const dropdown = (): UnoContextSelectorPlan => ({
