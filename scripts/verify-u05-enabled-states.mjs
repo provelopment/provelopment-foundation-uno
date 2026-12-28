@@ -303,14 +303,22 @@ function digest(path) {
   return createHash("sha256").update(readFileSync(path)).digest("hex");
 }
 
-/** Install the one-boolean analytics opt-in for the fixture Site, keeping the original bytes for the restore. */
+/**
+ * Install the one-boolean analytics opt-in for the fixture Site, keeping the original bytes for the restore.
+ *
+ * WHY THE FIXTURE IS WRITTEN COMPACTLY. The product reads `site.config.json` through its declared 32 KiB budget, and this fixture must fit the same
+ * budget as the committed file. Pretty-printing the whole document re-serialises every inline array/object the operator authored compactly and adds
+ * formatting bytes that belong to no declaration; once authored content approaches the budget, that overhead alone can push the fixture past the cap
+ * and make the presentation read `absent`. Minifying changes no key, value or order, so the fixture declares exactly the same installation and leaves
+ * the authored file's own formatting untouched (the bytes are restored verbatim afterwards).
+ */
 function installAnalyticsOptIn() {
   const before = readFileSync(PRESENTATION);
   const document = JSON.parse(before.toString("utf8"));
   const site = document.sites[0];
   if (site === undefined) throw new Error("the fixture presentation declares no Site");
   site.analytics = { enabled: true };
-  writeFileSync(PRESENTATION, `${JSON.stringify(document, null, 2)}\n`, "utf8");
+  writeFileSync(PRESENTATION, `${JSON.stringify(document)}\n`, "utf8");
   return before;
 }
 

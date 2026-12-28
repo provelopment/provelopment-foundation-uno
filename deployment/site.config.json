@@ -4,7 +4,6 @@
     "facets": [
       {
         "facetId": "uno",
-        "defaultSiteId": "project",
         "labels": {
           "en-001": "Uno Project",
           "en-GB": "Uno Project",
@@ -27,7 +26,6 @@
       },
       {
         "facetId": "foundation",
-        "defaultSiteId": "main",
         "labels": {
           "en-001": "Uno demo",
           "en-GB": "Uno demo",
@@ -134,7 +132,6 @@
       },
       {
         "facetId": "cleaning",
-        "defaultSiteId": "ww",
         "labels": {
           "en-001": "Ashcombe Cleaning Co.",
           "en-GB": "Ashcombe Cleaning Co.",
