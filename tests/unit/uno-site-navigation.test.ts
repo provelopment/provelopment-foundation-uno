@@ -27,7 +27,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { isUnoBrandFileName, resolveUnoBrandAsset, validateUnoSvgArtwork } from "../../src/adapters/brand/uno-brand-asset";
-import { UnoNavigationGlyph, UnoSiteFrame, UnoSiteNavigation, UnoSiteRail } from "../../src/components/uno-site-shell";
+import { UnoNavigationGlyph, UnoSiteFrame, UnoSiteHeader, UnoSiteNavigation, UnoSiteRail } from "../../src/components/uno-site-shell";
 import { UNO_NAVIGATION_ICONS, isUnoNavigationIcon } from "../../src/core/efs/uno-navigation-icon";
 import {
   UNO_MENU_LOCATIONS,
@@ -35,11 +35,12 @@ import {
   readUnoBarPosition,
   readUnoNavigationToggleArtwork,
   unoAuthoredMenuLocation,
+  unoCompositionChoiceOffered,
   unoResolveMenuLocation,
   unoResolveTheme,
   unoThemeChoiceOffered,
 } from "../../src/core/efs/uno-presentation-shell";
-import type { UnoDictionary } from "../../src/core/i18n/uno-dictionary";
+import { UNO_DICTIONARY_REFERENCE, type UnoDictionary } from "../../src/core/i18n/uno-dictionary";
 
 /** One accepted Page plan, with only the fields navigation actually reads. */
 function page(
@@ -798,22 +799,44 @@ describe("OWNER-LIVE-03 — menu location, bar disclosure and display scheme", (
     expect(unoAuthoredMenuLocation({ mode: null, barPosition: null })).toBe("bar-bottom");
   });
 
-  it("honours a saved location only where the Site offered the chooser, and reads legacy `bar` through its own placement", () => {
-    const offered = { mode: "bar" as const, barPosition: "top" as const, navigationChooser: true };
-    expect(unoResolveMenuLocation(offered, "sidebar")).toBe("sidebar");
-    expect(unoResolveMenuLocation(offered, "bar-bottom")).toBe("bar-bottom");
-    expect(unoResolveMenuLocation(offered, "bar")).toBe("bar-top");
-    expect(unoResolveMenuLocation(offered, "nonsense")).toBe("bar-top");
-    expect(unoResolveMenuLocation(offered, undefined)).toBe("bar-top");
-    // A chooser-disabled Site keeps its authored presentation whatever a browser arrives with.
-    const fixed = { mode: "bar" as const, barPosition: "bottom" as const, navigationChooser: false };
-    expect(unoResolveMenuLocation(fixed, "sidebar")).toBe("bar-bottom");
-    expect(unoResolveMenuLocation(fixed, "bar-top")).toBe("bar-bottom");
+  it("resolves a chooser-enabled Site to Top unless a saved value takes precedence, across every authored placement", () => {
+    // `F1`/`F2`: the matrix REV required — every authored composition and placement against every kind of stored value.
+    const authored = [
+      { mode: "bar", barPosition: "top" },
+      { mode: "bar", barPosition: "bottom" },
+      { mode: "bar", barPosition: null },
+      { mode: "sidebar", barPosition: null },
+      { mode: "sidebar", barPosition: "top" },
+    ] as const;
+    for (const plan of authored) {
+      const offered = { ...plan, navigationChooser: true };
+      // A value the Site offered always wins.
+      expect(unoResolveMenuLocation(offered, "sidebar")).toBe("sidebar");
+      expect(unoResolveMenuLocation(offered, "bar-top")).toBe("bar-top");
+      expect(unoResolveMenuLocation(offered, "bar-bottom")).toBe("bar-bottom");
+      // The legacy token keeps this Site's own authored placement, with its historical `bottom` default.
+      expect(unoResolveMenuLocation(offered, "bar")).toBe(plan.barPosition === "top" ? "bar-top" : "bar-bottom");
+      // Absent, empty and unrecognised values reach the safe Top default — never the authored placement.
+      for (const stored of [undefined, null, "", "nonsense", "BAR-TOP"]) {
+        expect(unoResolveMenuLocation(offered, stored)).toBe("bar-top");
+      }
+    }
+    // A Site that offers no chooser presents exactly what it authored, whatever a browser arrives with.
+    const fixedBar = { mode: "bar", barPosition: "bottom", navigationChooser: false } as const;
+    const fixedSidebar = { mode: "sidebar", barPosition: null, navigationChooser: false } as const;
+    for (const stored of [undefined, null, "bar", "sidebar", "bar-top", "bar-bottom", "nonsense"]) {
+      expect(unoResolveMenuLocation(fixedBar, stored)).toBe("bar-bottom");
+      expect(unoResolveMenuLocation(fixedSidebar, stored)).toBe("sidebar");
+    }
+    // The route's own gate (`/uno-nav`) refuses exactly where the shell ignores: this is the decision it reads.
+    expect(unoCompositionChoiceOffered({ navigationChooser: true })).toBe(true);
+    expect(unoCompositionChoiceOffered({ navigationChooser: false })).toBe(false);
   });
 
   it("resolves the document scheme: a fixed authored scheme wins, an auto Site follows Light/Dark and otherwise System", () => {
     expect(unoThemeChoiceOffered("auto")).toBe(true);
     expect(unoThemeChoiceOffered("light")).toBe(false);
+    expect(unoThemeChoiceOffered("dark")).toBe(false);
     expect(unoThemeChoiceOffered(null)).toBe(false);
     expect(unoResolveTheme("light", "dark")).toEqual({ document: "light", choice: "light" });
     expect(unoResolveTheme("dark", "auto")).toEqual({ document: "dark", choice: "dark" });
@@ -821,7 +844,37 @@ describe("OWNER-LIVE-03 — menu location, bar disclosure and display scheme", (
     // System is the absence of a document override, so the stylesheet's media query keeps answering the operating system.
     expect(unoResolveTheme("auto", "auto")).toEqual({ document: null, choice: "auto" });
     expect(unoResolveTheme("auto", "nonsense")).toEqual({ document: null, choice: "auto" });
-    expect(unoResolveTheme(null, "light")).toEqual({ document: "light", choice: "light" });
+    // `N2`: a Site that authored no scheme offers no control, so a value saved elsewhere can never repaint it.
+    expect(unoResolveTheme(null, "light")).toEqual({ document: null, choice: "auto" });
+    expect(unoResolveTheme(null, "dark")).toEqual({ document: null, choice: "auto" });
+  });
+
+  it("renders the menu chooser with three distinct, non-empty labels when the optional catalogue words are absent", () => {
+    // `F3`: older catalogues omit `nav.menu.*`; the fallback must still tell Top from Bottom (binding `O4`).
+    const partial = { ...UNO_DICTIONARY_REFERENCE } as Record<string, string>;
+    for (const key of ["nav.menu.label", "nav.menu.sidebar", "nav.menu.top", "nav.menu.bottom"]) delete partial[key];
+    const html = renderToStaticMarkup(
+      createElement(UnoSiteHeader, {
+        action: null,
+        brand: null,
+        brandMark: null,
+        choiceHrefOf: (localeTag: string) => `/uno-language/${localeTag}`,
+        copy: partial as unknown as UnoDictionary,
+        currentLocaleTag: "en-001",
+        languages: [],
+        mode: "bar",
+        menuChooser: { action: "/uno-nav/choice/en-001", value: "bar-top" },
+        preferredLocaleTag: null,
+        returnLink: null,
+        context: null,
+        theme: "auto",
+        themeChooser: { action: "/uno-theme/choice/en-001", value: "auto" },
+      }),
+    );
+    const labels = [...html.matchAll(/<option[^>]*>([^<]*)<\/option>/gu)].map((match) => (match[1] ?? "").trim());
+    expect(labels.length).toBeGreaterThanOrEqual(3);
+    expect(labels.every((label) => label.length > 0)).toBe(true);
+    expect(new Set(labels).size).toBe(labels.length);
   });
 
   it("renders one native disclosure over the same links, order, current Page and authored names", () => {

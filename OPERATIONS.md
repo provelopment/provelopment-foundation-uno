@@ -201,9 +201,10 @@ Two optional presentation keys place the menu bar and name the artwork the navig
 - **Menu location (`modeChooser` + `uno-nav`).** Where a Site sets `"modeChooser": true`, its header offers one native chooser —
   **Sidebar**, **Menu Bar Top**, **Menu Bar Bottom** — and records the chosen location in the existing `uno-nav` cookie. A Site that omits the
   chooser keeps its authored `mode`/`barPosition`, renders no control and refuses the write. The saved values are `sidebar`, `bar-top` and
-  `bar-bottom`; a legacy saved `bar` is interpreted through the Site's own authored placement (and the `bottom` default), and a legacy saved
-  `sidebar` keeps its meaning. The bar's own disclosure is native: expanded shows marks and labels, collapsed shows the same links, order and
-  `aria-current` with the labels visually hidden (each link keeps its authored name), nothing is stored and a no-script client starts expanded.
+  `bar-bottom`; with no valid saved value a chooser-enabled Site presents **Menu Bar Top**, a legacy saved `bar` is interpreted through the Site's
+  own authored placement (and the `bottom` default), and a legacy saved `sidebar` keeps its meaning. The bar's own disclosure is native:
+  expanded shows marks and labels, collapsed shows the same links, order and `aria-current` with the labels visually hidden (each link keeps its
+  authored name), nothing is stored and a no-script client starts expanded.
 - **Destination artwork (`navigation.items[].artwork`).** An item keeps its built-in `icon` token (the closed vocabulary in
   `src/core/efs/uno-navigation-icon.ts`, unchanged) and may additionally name **one** local artwork reference. Either the shared
   confined-asset declaration — `{ "zone": "brand", "path": "icon-home.svg" }` — or its flat file-name shorthand `"icon-home.svg"`; the zone
