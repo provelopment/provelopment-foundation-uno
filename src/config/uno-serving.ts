@@ -187,6 +187,32 @@ function declaredVersion(value: unknown): number | null {
 let authorityMemo: { readonly key: string; readonly value: ServingAuthority } | null = null;
 
 /**
+ * Freeze one resolved declaration, in place, once per snapshot (`UNO-LIVE-01`).
+ *
+ * WHY. The route index is memoised against the identity of the two declarations it was built from, and an identity-keyed cache is
+ * only sound while the value behind that identity cannot change. The declarations this module resolves are a snapshot: they are
+ * read as content, validated once, and replaced wholesale when the files they came from differ. Freezing them says so in the type
+ * system's own terms, so nothing downstream can rewrite a declaration into disagreement with an answer already derived from it —
+ * and it is what allows the index memo to engage at all, because an unfrozen value never gets a memoised answer.
+ *
+ * WHAT IT DOES NOT DO. It changes no value, adds no field and refuses nothing: a declaration that was accepted before this freeze
+ * is accepted with exactly the same content after it.
+ */
+function freezeDeclarationValue<T>(value: T): T {
+  if (typeof value !== "object" || value === null) return value;
+  for (const child of Object.values(value as Record<string, unknown>)) freezeDeclarationValue(child);
+  return Object.freeze(value);
+}
+
+/** Freeze the declarations one resolved authority was built from. A refused authority carries none. */
+function freezeAuthorityDeclarations(authority: ServingAuthority): ServingAuthority {
+  if (authority.mode === "refused") return authority;
+  freezeDeclarationValue(authority.manifest);
+  freezeDeclarationValue(authority.selection);
+  return authority;
+}
+
+/**
  * Resolve the committed authority from the two fixed declarations.
  *
  * A version-2 declaration is validated **once**, so the validated binding set is the only authority downstream and an
@@ -198,7 +224,7 @@ function readAuthority(root: string = process.cwd()): ServingAuthority {
   const statement = readUnoDeployEnvironment();
   const key = `${root}::${snapshot.identity}::${JSON.stringify(statement)}`;
   if (authorityMemo !== null && authorityMemo.key === key) return authorityMemo.value;
-  const value = resolveAuthority(root, snapshot, statement);
+  const value = freezeAuthorityDeclarations(resolveAuthority(root, snapshot, statement));
   authorityMemo = Object.freeze({ key, value });
   return value;
 }

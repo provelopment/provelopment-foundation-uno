@@ -150,6 +150,59 @@ function deepFreeze<T>(value: T): T {
 }
 
 /**
+ * One built index per declaration snapshot (`UNO-LIVE-01`).
+ *
+ * WHY THIS EXISTS. Building the index is a pure function of the two declaration values, and the serving composition asks the
+ * matcher for **one address at a time** — once per authored candidate Page. So a single page view rebuilt the same 150-candidate
+ * index roughly 150 times, and the deployment spent most of a request re-deriving work that could not have changed: measured
+ * locally at ~1.4 ms per candidate load, of which about a millisecond was the rebuild, on every render. A Railway instance then
+ * answered in six to eight seconds and, under an ordinary browser's link prefetching, returned `502` — pages and preference
+ * submissions that never arrive.
+ *
+ * WHY IDENTITY, AND WHY ONLY FROZEN INPUT. An index memoised against a value that can later be rewritten is a stale answer, so
+ * the memo is engaged **only** when both declarations are frozen: a frozen snapshot cannot be mutated into disagreement with the
+ * index built from it, and a live caller that replaces a declaration supplies a new value (the serving root re-resolves whenever
+ * the declarations it read differ), so the entry dies with the object it described. An unfrozen value — a test fixture, a
+ * hand-assembled caller — never gets a memoised answer and keeps exactly the behaviour and the timing it had before.
+ *
+ * WHAT IT DOES NOT DO. It caches no request, no Host, no pathname and no filesystem fact: the same two declarations always
+ * produce the same candidate set, and every confinement read, publication decision and refusal is still computed per request
+ * from the bytes on disk.
+ */
+const siteRouteIndexMemo = new WeakMap<object, WeakMap<object, UnoSiteRouteIndexResult>>();
+
+/** The memo key for one declaration value, or `null` when this value may change and must not be memoised. */
+function siteRouteIndexKey(value: unknown): object | null {
+  if (typeof value !== "object" || value === null) return null;
+  return Object.isFrozen(value) ? value : null;
+}
+
+/** The index already built for this exact declaration snapshot, or `null`. */
+function readMemoisedSiteRouteIndex(
+  manifest: unknown,
+  addressConfig: unknown,
+): UnoSiteRouteIndexResult | null {
+  const outer = siteRouteIndexKey(manifest);
+  const inner = siteRouteIndexKey(addressConfig);
+  if (outer === null || inner === null) return null;
+  return siteRouteIndexMemo.get(outer)?.get(inner) ?? null;
+}
+
+/** Remember one built index against the declaration snapshot it was built from. */
+function rememberSiteRouteIndex(
+  manifest: unknown,
+  addressConfig: unknown,
+  result: UnoSiteRouteIndexResult,
+): void {
+  const outer = siteRouteIndexKey(manifest);
+  const inner = siteRouteIndexKey(addressConfig);
+  if (outer === null || inner === null) return;
+  const byDeclaration = siteRouteIndexMemo.get(outer) ?? new WeakMap<object, UnoSiteRouteIndexResult>();
+  byDeclaration.set(inner, result);
+  siteRouteIndexMemo.set(outer, byDeclaration);
+}
+
+/**
  * Compare two ASCII strings by Unicode code point.
  *
  * `localeCompare` is deliberately not used: it is locale- and platform-sensitive, so the same
@@ -412,11 +465,16 @@ export function buildUnoSiteRouteIndex(
   manifest: unknown,
   addressConfig: unknown,
 ): UnoSiteRouteIndexResult {
+  const memoised = readMemoisedSiteRouteIndex(manifest, addressConfig);
+  if (memoised !== null) return memoised;
+  let result: UnoSiteRouteIndexResult;
   try {
-    return analyzeSiteIndex(manifest, addressConfig);
+    result = analyzeSiteIndex(manifest, addressConfig);
   } catch {
-    return refuseSiteIndex("route:unreadable");
+    result = refuseSiteIndex("route:unreadable");
   }
+  rememberSiteRouteIndex(manifest, addressConfig, result);
+  return result;
 }
 
 /** The guarded multi-Site index walk. Every failure returns before any candidate escapes. */

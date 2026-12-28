@@ -32,7 +32,6 @@ import { unoPreferenceHref, unoPreferenceReturnPath } from '../../../config/uno-
 import { readUnoServingPublicLocations } from '../../../config/uno-public-locations';
 import {
   planUnoServingContext,
-  planUnoServingDiscovery,
   planUnoServingNavigation,
 } from '../../../config/uno-serving';
 import { readUnoServingBrandMark, readUnoServingContactLinks } from '../../../config/uno-shell-facts';
@@ -40,6 +39,7 @@ import { UnoFocusVisibility } from '../../../components/uno-focus-visibility';
 import { resolveUnoLanguagePreference } from '../../../core/i18n/uno-language-preference';
 import { UNO_NAVIGATION_COOKIE, UNO_RAIL_COOKIE } from '../../../core/efs/uno-presentation-shell';
 import { renderPageTrailer } from './page-trailer';
+import { readSiteDiscovery } from './site-discovery';
 
 /** What the edge resolved for this request, before any of it reaches the Page. */
 export interface UnoSiteShellInput {
@@ -93,7 +93,7 @@ export async function renderSiteShell(input: UnoSiteShellInput): Promise<ReactNo
   const copy = dictionary.dictionary;
 
   // `F4`: the published locales of *this* Page. An unlisted Page advertises no alternates and therefore offers no language control.
-  const discovery = await planUnoServingDiscovery(host);
+  const discovery = await readSiteDiscovery(host);
   const entry =
     discovery.status === 'planned'
       ? discovery.plan.entries.find((candidate) => candidate.canonicalUrl === page.delivery.canonicalUrl)
