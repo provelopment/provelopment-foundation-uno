@@ -16,7 +16,11 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { UNO_APPROVED_404_HEADERS, UNO_APPROVED_404_HTML } from '../../../config/uno-not-found-response';
 import { unoPreferenceReturnPath } from '../../../config/uno-preference-href';
 import { planUnoServingNavigation, resolveUnoServingRequest } from '../../../config/uno-serving';
-import { UNO_NAVIGATION_MODES, UNO_NAVIGATION_COOKIE, unoCompositionChoiceOffered } from '../../../core/efs/uno-presentation-shell';
+import {
+  UNO_NAVIGATION_COOKIE,
+  isUnoMenuLocation,
+  unoCompositionChoiceOffered,
+} from '../../../core/efs/uno-presentation-shell';
 import { readUnoPreferenceIntent } from '../../../core/i18n/uno-preference-intent';
 
 /** One year, path-wide: a preference, not a session. */
@@ -46,8 +50,19 @@ export async function POST(
 ): Promise<NextResponse> {
   const { target } = await context.params;
   const segments = target ?? [];
-  const [value, ...route] = segments;
-  if (value === undefined || !(UNO_NAVIGATION_MODES as readonly string[]).includes(value)) return refusal();
+  const [first, ...route] = segments;
+  // TWO SPELLINGS, ONE DECISION (`OWNER-LIVE-03` §3). The path form keeps every existing address working — the legacy `bar`/`sidebar` values
+  // and the explicit `bar-top`/`bar-bottom` placements — and is how a no-script submission and this gate address a choice directly. The
+  // `choice` form is what the native chooser submits: the chosen value arrives as the form's `target` field, so one form can offer all three
+  // locations, and the token itself is not a value the product stores.
+  let value: string | undefined = first;
+  if (first === 'choice') {
+    const form = await request.formData().catch(() => null);
+    const chosen = form === null ? null : form.get('target');
+    if (typeof chosen !== 'string' || !isUnoMenuLocation(chosen)) return refusal();
+    value = chosen;
+  }
+  if (value === undefined || !(isUnoMenuLocation(value) || value === 'bar')) return refusal();
 
   // The return path must be an address this authority already serves: a composition choice may never become a redirect to somewhere else.
   const pathname = route.length === 0 ? '/' : `/${route.join('/')}`;

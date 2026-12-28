@@ -371,6 +371,20 @@ main,
   overflow-wrap: anywhere;
 }
 
+/* Visually hidden, programmatically present (`OWNER-LIVE-03` §1): the caption of a selector whose selected value already states what it is, and
+   the collapsed bar's toggle name. Never `display: none` — that would remove the accessible name with the pixels. */
+.uno-visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .uno-nav ul {
   display: flex;
   flex-wrap: wrap;
@@ -461,7 +475,9 @@ main,
   max-inline-size: 100%;
 }
 
-.uno-context__label {
+.uno-context__label,
+.uno-menu__label,
+.uno-theme__label {
   color: var(--uno-muted);
   font-size: 0.7rem;
   font-weight: 600;
@@ -482,7 +498,9 @@ main,
   max-inline-size: 100%;
 }
 
-.uno-context__control {
+.uno-context__control,
+.uno-menu__control,
+.uno-theme__control {
   display: flex;
   align-items: stretch;
   gap: 0.25rem;
@@ -494,7 +512,9 @@ main,
    `noscript { display: none }` is what keeps the fallback out of a scripted document, and the element's content is a real button only where
    scripting is unavailable. With scripting available the selector alone fills the row. */
 
-.uno-context__select {
+.uno-context__select,
+.uno-menu__select,
+.uno-theme__select {
   min-block-size: 2.25rem;
   max-inline-size: 14rem;
   min-inline-size: 0;
@@ -511,7 +531,9 @@ main,
 
 /* The no-script fallback control: activation is explicit where nothing can commit on a change. It is a 44px target, it inherits the visible
    focus ring, and it carries the field's own name rather than an invented word. */
-.uno-context__go {
+.uno-context__go,
+.uno-menu__go,
+.uno-theme__go {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -524,16 +546,22 @@ main,
   cursor: pointer;
 }
 
-.uno-context__go svg {
+.uno-context__go svg,
+.uno-menu__go svg,
+.uno-theme__go svg {
   inline-size: 1rem;
   block-size: 1rem;
 }
 
-.uno-context__go:hover {
+.uno-context__go:hover,
+.uno-menu__go:hover,
+.uno-theme__go:hover {
   background-color: var(--uno-surface-strong);
 }
 
-.uno-context__go:focus-visible {
+.uno-context__go:focus-visible,
+.uno-menu__go:focus-visible,
+.uno-theme__go:focus-visible {
   outline: 3px solid var(--uno-focus);
   outline-offset: 2px;
 }
@@ -846,6 +874,83 @@ main,
   justify-content: center;
   max-inline-size: 68rem;
   margin-inline: auto;
+}
+
+/* --- The bar's own disclosure (`OWNER-LIVE-03` §2) ------------------------------
+   ONE LABELLED, STATEFUL TOGGLE, NATIVE. Expanded shows each destination's mark and its localized label. Collapsed shows the same links, in the
+   same order, with the same `aria-current`, as marks alone — the labels stay in the accessibility tree as each link's own name — and the summary
+   reports the state without script. The list stays rendered when the disclosure is closed (the author rules below override the user agent's
+   "hide the contents of a closed details"), so there is never a second list, a duplicate focus stop or a navigation that disappears. */
+.uno-nav__disclosure {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  max-inline-size: 68rem;
+  margin-inline: auto;
+}
+
+.uno-nav__toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  flex: none;
+  border-radius: var(--uno-radius);
+  color: var(--uno-muted);
+  cursor: pointer;
+  list-style: none;
+}
+
+.uno-nav__toggle::-webkit-details-marker {
+  display: none;
+}
+
+.uno-nav__toggle:hover {
+  background-color: var(--uno-surface-strong);
+  color: var(--uno-foreground);
+}
+
+.uno-nav__toggle:focus-visible {
+  outline: 3px solid var(--uno-focus);
+  outline-offset: 2px;
+}
+
+.uno-nav__toggle-glyph {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+/* Expanded points the affordance at "collapse"; collapsed points it at "expand". */
+.uno-nav__disclosure[open] > .uno-nav__toggle .uno-nav__toggle-glyph {
+  transform: rotate(180deg);
+}
+
+.uno-nav__icon {
+  inline-size: 1.15rem;
+  block-size: 1.15rem;
+  flex: none;
+}
+
+.uno-nav__mark {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* A closed disclosure still renders its destination list; only the labels become visually hidden. `::details-content` is overridden for the
+   browsers that implement the newer content-visibility form of the same rule. */
+.uno-nav__disclosure:not([open])::details-content {
+  content-visibility: visible;
+}
+
+.uno-nav__disclosure:not([open]) > .uno-nav__list {
+  display: flex;
+}
+
+.uno-nav__disclosure:not([open]) .uno-nav__label {
+  /* The collapsed mark is the visible destination; the link's own `aria-label` is its name, so removing the caption removes no accessible name. */
+  display: none;
 }
 
 .uno-frame[data-nav="bar"] {
@@ -1176,9 +1281,19 @@ html[data-layout="wide"] main.uno-narrow {
 
 .uno-language__form,
 .uno-theme__form,
+.uno-menu__form,
 .uno-layout__form {
   display: contents;
   margin: 0;
+}
+
+/* The menu-location and Display choosers are one labelled native control each, laid out like the context fields. */
+.uno-menu,
+.uno-theme {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-inline-size: 0;
 }
 
 .uno-language__link,

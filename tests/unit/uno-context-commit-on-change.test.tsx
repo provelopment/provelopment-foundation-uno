@@ -14,18 +14,16 @@
  * WHAT IT DOES NOT DO. It is not a browser: real pointer, keyboard, navigation and no-script behaviour is proved separately against the running
  * build. Nothing here asserts a demo Site, a Page id or a locale — every value is supplied by the test itself.
  */
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import type { UnoContextSelectorPlan } from "../../src/application/plan-uno-context-choices";
-import { UNO_CONTEXT_COMMIT_ON_CHANGE, UnoSiteContext } from "../../src/components/uno-site-shell";
-import type { UnoDictionary } from "../../src/core/i18n/uno-dictionary";
+import { UNO_CONTEXT_COMMIT_ON_CHANGE, UnoCommitOnChange, UnoSiteContext } from "../../src/components/uno-site-shell";
+import { UNO_DICTIONARY_REFERENCE, type UnoDictionary } from "../../src/core/i18n/uno-dictionary";
 
-const copy = JSON.parse(
-  readFileSync(resolve(import.meta.dirname, "../../deployment/i18n/en-001.json"), "utf8"),
-) as unknown as UnoDictionary;
+// The complete reference catalogue, so the component's own words are the test's words on either lineage: a neutral starter may omit the optional
+// selector names, and this proof is about the markup contract rather than which words a particular installation authored.
+const copy = UNO_DICTIONARY_REFERENCE as unknown as UnoDictionary;
 
 /** One dropdown over two proved destinations, in the served state the planner produces. */
 const dropdown = (): UnoContextSelectorPlan => ({
@@ -52,6 +50,9 @@ const stated = (): UnoContextSelectorPlan => ({
 
 const render = (selectors: readonly UnoContextSelectorPlan[]): string =>
   renderToStaticMarkup(<UnoSiteContext copy={copy} selectors={selectors} />);
+
+/** The header's one commit-on-change script, rendered by the component that owns every dropdown. */
+const renderScript = (active: boolean): string => renderToStaticMarkup(<UnoCommitOnChange active={active} />);
 
 /** Everything outside the no-script fallback, which is the only place a submit control may appear. */
 const withoutNoScript = (markup: string): string => markup.replace(/<noscript>[\s\S]*?<\/noscript>/gu, "");
@@ -140,13 +141,32 @@ describe("the context selector commits its own choice", () => {
     expect(withoutNoScript(markup)).not.toContain('type="submit"');
   });
 
-  it("emits the one script once, and only in a row that renders a dropdown", () => {
-    const withDropdown = render([dropdown()]);
-    expect(withDropdown.match(/<script>/gu)?.length ?? 0).toBe(1);
+  it("renders the one script once, and only where the header owns a dropdown", () => {
+    // `OWNER-LIVE-03`: the script moved from the context row to the header, which owns the context selectors and both choosers. One tag, one
+    // delegated listener per document — a row of stated values still carries no mechanism at all.
+    expect(render([dropdown()])).not.toContain("<script>");
+    expect(renderScript(true).match(/<script>/gu)?.length ?? 0).toBe(1);
+    expect(renderScript(false)).not.toContain("<script>");
     const statedOnly = render([stated()]);
-    expect(statedOnly).not.toContain("<script>");
     expect(statedOnly).not.toContain("<select");
     expect(statedOnly).not.toContain("<form");
+  });
+
+  it("hides only the Facet, Site and Page captions while keeping each control's programmatic name", () => {
+    // `OWNER-LIVE-03` §1: the three captions are visually hidden but stay the label's text (and the no-script control's name); Language keeps its
+    // visible caption wherever it is offered.
+    const markup = render([
+      { ...dropdown(), key: "facet", currentLabel: "Uno Project", currentValue: "/project/en-001" },
+      { ...dropdown(), key: "page", currentLabel: "Home", currentValue: "/en-001" },
+      { ...dropdown(), key: "language", currentLabel: "English", currentValue: "/en-001" },
+    ]);
+    expect(markup).toContain('<label class="uno-context__label uno-visually-hidden" for="uno-context-facet">Facet</label>');
+    expect(markup).toContain('<label class="uno-context__label uno-visually-hidden" for="uno-context-page">Page</label>');
+    expect(markup).toContain('<label class="uno-context__label" for="uno-context-language">Language</label>');
+    // A stated value keeps its caption programmatically (visually hidden) and its value visible.
+    const statedMarkup = render([{ ...stated(), key: "site" }]);
+    expect(statedMarkup).toContain('class="uno-context__label uno-visually-hidden">Site</span>');
+    expect(statedMarkup).toContain('<span class="uno-context__current">Home</span>');
   });
 
   it("submits a changed value and never an unchanged one", () => {

@@ -33,6 +33,7 @@ import type {
   UnoBarPosition,
   UnoBusiness,
   UnoLayout,
+  UnoMenuLocation,
   UnoShellContactFact,
   UnoShellLocation,
   UnoTheme,
@@ -69,13 +70,14 @@ export interface UnoSiteHeaderProps {
   readonly choiceHrefOf: (localeTag: string) => string;
   readonly copy: UnoDictionary;
   readonly currentLocaleTag: string;
-  readonly currentTheme: UnoSiteThemeValue | null;
   readonly languages: readonly UnoSiteLanguageEntry[];
   readonly mode: "bar" | "sidebar" | null;
-  /** Whether this Site lets the visitor choose the other composition (`UX-05`). */
-  readonly modeChooser: boolean;
-  /** The one address that records a composition choice, or `null` when this Site offers no choice. */
-  readonly modeHrefOf: ((mode: "bar" | "sidebar") => string) | null;
+  /**
+   * `OWNER-LIVE-03` §3: the menu-location chooser, or `null` where the Site fixed its presentation and offers no choice. The action is the one
+   * address that records a choice; the value is the location this document actually presents, so the server-rendered selection is the truth a
+   * visitor sees rather than an authored default.
+   */
+  readonly menuChooser: { readonly action: string; readonly value: UnoMenuLocation } | null;
   readonly preferredLocaleTag: string | null;
   /** `M1`: the optional authored return path to the installation's own introduction, or `null` when the Site published none. */
   readonly returnLink: { readonly href: string; readonly label: string } | null;
@@ -86,8 +88,11 @@ export interface UnoSiteHeaderProps {
    */
   readonly context: readonly UnoContextSelectorPlan[] | null;
   readonly theme: UnoTheme | null;
-  /** The one address that records a colour-scheme choice, or `null` when this Site fixed the scheme and offers no control. */
-  readonly themeHrefOf: ((theme: UnoSiteThemeValue) => string) | null;
+  /**
+   * `OWNER-LIVE-03` §4: the Display chooser, or `null` where the Site fixed its scheme. `value` is the effective choice — the fixed scheme, a
+   * saved Light/Dark choice, or `auto` for System — so the control states what the document is actually presenting.
+   */
+  readonly themeChooser: { readonly action: string; readonly value: UnoSiteThemeValue } | null;
 }
 
 /** The brand: a link when the home Page is eligible, a paragraph when it is not, and never an empty anchor. */
@@ -111,15 +116,25 @@ function Brand({ brand, mark }: { readonly brand: UnoSiteNavigationBrand; readon
   );
 }
 
-/** The colour-scheme control: three submissions, one marked, rendered only where the Site left the scheme to the visitor. */
+/**
+ * The Display chooser (`OWNER-LIVE-03` §4): one native `<select>` over Light, Dark and System.
+ *
+ * WHY A SELECT AND NOT THREE BUTTONS. The Owner requirement is a native chooser, and the platform already has one bounded mechanism for a
+ * native choice that must be submitted: the form whose `<select>` commits on a **changed** value through the one delegated listener the shell
+ * installs (`UNO_CONTEXT_COMMIT_ON_CHANGE`). The three options are the same vocabulary the buttons offered, the form posts to the same route,
+ * and a no-script client still gets an explicit submit control inside `<noscript>`.
+ *
+ * WHAT THE SERVER DECIDES. `value` is the effective choice for this document, so the closed control states what is actually being presented —
+ * a saved Light or Dark choice, or System. The route re-validates the value and refuses it on a Site that fixed its scheme.
+ */
 function ThemeControl({
+  action,
   copy,
-  currentTheme,
-  themeHrefOf,
+  value,
 }: {
+  readonly action: string;
   readonly copy: UnoDictionary;
-  readonly currentTheme: UnoSiteThemeValue | null;
-  readonly themeHrefOf: (theme: UnoSiteThemeValue) => string;
+  readonly value: UnoSiteThemeValue;
 }) {
   const options: readonly { readonly value: UnoSiteThemeValue; readonly label: string }[] = [
     { value: "light", label: copy["theme.light"] },
@@ -128,57 +143,169 @@ function ThemeControl({
   ];
   return (
     <nav aria-label={copy["theme.label"]} className="uno-theme">
-      <ul className="uno-theme__list">
-        {options.map((option) => (
-          <li key={option.value}>
-            {/* A scheme is a preference, which is state: it is submitted, never merely followed. The form works without JavaScript and cannot be
-                triggered by a prefetch or a crawl of a link. */}
-            <form action={themeHrefOf(option.value)} className="uno-theme__form" method="post" rel="nofollow">
-              <button
-                aria-current={currentTheme === option.value ? "true" : undefined}
-                className="uno-theme__link"
-                type="submit"
-              >
+      <form action={action} className="uno-theme__form" method="post" rel="nofollow">
+        <label className="uno-theme__label" htmlFor="uno-theme-choice">
+          {copy["theme.label"]}
+        </label>
+        <div className="uno-theme__control">
+          {/* The served choice is the commit baseline: opening and dismissing the list, or re-choosing what is already shown, submits nothing. */}
+          <select
+            className="uno-theme__select"
+            data-uno-commit-on-change=""
+            data-uno-committed-value={value}
+            defaultValue={value}
+            id="uno-theme-choice"
+            name="target"
+          >
+            {options.map((option) => (
+              <option key={option.value} value={option.value}>
                 {option.label}
-              </button>
-            </form>
-          </li>
-        ))}
-      </ul>
+              </option>
+            ))}
+          </select>
+          <noscript>
+            <button aria-label={copy["theme.label"]} className="uno-theme__go" type="submit">
+              <ChoiceGlyph />
+            </button>
+          </noscript>
+        </div>
+      </form>
+    </nav>
+  );
+}
+
+/** The one drawn affordance the choosers' no-script submit controls share. Decorative: the control's own label names it. */
+function ChoiceGlyph() {
+  return (
+    <svg aria-hidden="true" fill="none" focusable="false" viewBox="0 0 24 24">
+      <path d="M6 9.5 12 15.5 18 9.5" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} />
+    </svg>
+  );
+}
+
+/**
+ * The menu-location chooser (`OWNER-LIVE-03` §3): Sidebar, Menu Bar Top, Menu Bar Bottom.
+ *
+ * ONE CONTROL, THREE PRESENTATIONS. The value names where the one navigation landmark sits — not a second navigation list — and the route that
+ * records it validates the value against the same closed vocabulary the server renders. The authored labels are optional dictionary keys with the
+ * original composition words as their fallback, so an older catalogue still renders a truthful control instead of an unnamed one.
+ */
+function MenuControl({
+  action,
+  copy,
+  value,
+}: {
+  readonly action: string;
+  readonly copy: UnoDictionary;
+  readonly value: UnoMenuLocation;
+}) {
+  const options: readonly { readonly value: UnoMenuLocation; readonly label: string }[] = [
+    { value: "sidebar", label: copy["nav.menu.sidebar"] ?? copy["nav.composition.sidebar"] },
+    { value: "bar-top", label: copy["nav.menu.top"] ?? copy["nav.composition.bar"] },
+    { value: "bar-bottom", label: copy["nav.menu.bottom"] ?? copy["nav.composition.bar"] },
+  ];
+  return (
+    <nav aria-label={copy["nav.composition.label"]} className="uno-menu">
+      <form action={action} className="uno-menu__form" method="post" rel="nofollow">
+        <label className="uno-menu__label" htmlFor="uno-menu-location">
+          {copy["nav.composition.label"]}
+        </label>
+        <div className="uno-menu__control">
+          <select
+            className="uno-menu__select"
+            data-uno-commit-on-change=""
+            data-uno-committed-value={value}
+            defaultValue={value}
+            id="uno-menu-location"
+            name="target"
+          >
+            {options.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <noscript>
+            <button aria-label={copy["nav.composition.label"]} className="uno-menu__go" type="submit">
+              <ChoiceGlyph />
+            </button>
+          </noscript>
+        </div>
+      </form>
     </nav>
   );
 }
 
 /**
- * One navigation landmark for the `bar` composition: the persistent bottom bar the reference calls a menu bar.
+ * The one commit-on-change script, rendered once by the component that owns every dropdown on the document.
  *
- * WHY IT IS NOT IN THE HEADER. A bar placed in the header shares its row with the identity, so the width a long authored name needs decides
- * how the brand wraps — and adding or removing the navigation (which is exactly what changing composition does) then moves the identity
- * and everything under it. This landmark is therefore its own region at every width: the header keeps one stable identity line in both
- * compositions, and the Page below never shifts because the visitor tried the other navigation.
+ * WHY HERE AND NOT PER CONTROL. `UNO_CONTEXT_COMMIT_ON_CHANGE` installs one delegated listener per document; emitting its text once keeps the
+ * delivered HTML honest about that — and keeps the proof "exactly one script" true for the whole header rather than one row of it.
+ */
+export function UnoCommitOnChange({ active }: { readonly active: boolean }) {
+  return active ? <script dangerouslySetInnerHTML={{ __html: UNO_CONTEXT_COMMIT_ON_CHANGE }} /> : null;
+}
+
+/**
+ * One navigation landmark for the `bar` composition, directly below the header.
+ *
+ * WHY IT IS NOT IN THE HEADER. A bar placed in the header shares its row with the identity, so the width a long authored name needs decides how the
+ * brand wraps — and adding or removing the navigation then moves the identity and everything under it. This landmark is therefore its own region at
+ * every width: the header keeps one stable identity line in both compositions, and the Page below never shifts because the visitor tried the other
+ * navigation.
+ *
+ * EXPANDED AND COLLAPSED (`OWNER-LIVE-03` §2). Expanded shows each destination's confined mark beside its localized, authored label. Collapsed keeps
+ * the same landmarks, links and order — and the same `aria-current` — but shows the mark alone; every link keeps its authored label as its
+ * accessible name, so nothing is announced as a glyph. The state is a **native disclosure** (`<details open>`): one labelled, stateful toggle that
+ * works with scripting unavailable, keeps its state while the viewport is resized inside the same document, stores nothing, and adds no second
+ * focusable list. The list remains rendered when collapsed — the stylesheet hides the labels, not the destinations.
  */
 export function UnoSiteNavigation({
   ariaLabel,
+  artworkOf,
   copy,
   entries,
   variant,
 }: {
   readonly ariaLabel?: string;
+  /** `WO-STD-008a`: the confined mark a destination authored, or `null` for the built-in glyph. Presentation only. */
+  readonly artworkOf?: (entry: UnoSiteNavigationEntry) => UnoSiteBrandMark | null;
   readonly copy: UnoDictionary;
   readonly entries: readonly UnoSiteNavigationEntry[];
   readonly variant: "bar";
 }) {
+  // The toggle's own words. A catalogue that predates the optional key still names it with the rail's word rather than an empty control.
+  const toggleLabel = copy["nav.menu.label"] ?? copy["nav.rail.label"];
   return (
     <nav aria-label={ariaLabel ?? copy["nav.primary"]} className="uno-nav" data-variant={variant}>
-      <ul className="uno-nav__list">
-        {entries.map((entry) => (
-          <li key={entry.pageId}>
-            <a aria-current={entry.current ? "page" : undefined} href={entry.href}>
-              {entry.label}
-            </a>
-          </li>
-        ))}
-      </ul>
+      <details className="uno-nav__disclosure" open>
+        <summary className="uno-nav__toggle">
+          <svg aria-hidden="true" className="uno-nav__toggle-glyph" fill="none" focusable="false" viewBox="0 0 24 24">
+            <path d="M6 9.5 12 15.5 18 9.5" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} />
+          </svg>
+          <span className="uno-visually-hidden">{toggleLabel}</span>
+        </summary>
+        <ul className="uno-nav__list">
+          {entries.map((entry) => {
+            const mark = artworkOf === undefined ? null : artworkOf(entry);
+            return (
+              <li key={entry.pageId}>
+                {/* `S1`/§2: the authored label is the accessible name in both states, so the collapsed mark never becomes an unnamed link. */}
+                <a aria-current={entry.current ? "page" : undefined} aria-label={entry.label} href={entry.href}>
+                  <span aria-hidden="true" className="uno-nav__mark">
+                    {mark === null ? (
+                      <UnoNavigationGlyph name={entry.icon} />
+                    ) : (
+                      <Image alt="" aria-hidden="true" className="uno-nav__icon" height={20} src={mark.src} unoptimized width={20} />
+                    )}
+                  </span>
+                  <span className="uno-nav__label">{entry.label}</span>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      </details>
     </nav>
   );
 }
@@ -422,38 +549,6 @@ export function UnoSiteRail({
   );
 }
 
-/** One composition choice: two submissions, the active one marked, offered only where the Site enabled it (`UX-05`). */
-function CompositionControl({
-  copy,
-  mode,
-  modeHrefOf,
-}: {
-  readonly copy: UnoDictionary;
-  readonly mode: "bar" | "sidebar";
-  readonly modeHrefOf: (mode: "bar" | "sidebar") => string;
-}) {
-  const options: readonly { readonly value: "bar" | "sidebar"; readonly label: string }[] = [
-    { value: "sidebar", label: copy["nav.composition.sidebar"] },
-    { value: "bar", label: copy["nav.composition.bar"] },
-  ];
-  return (
-    <nav aria-label={copy["nav.composition.label"]} className="uno-mode">
-      <ul className="uno-mode__list">
-        {options.map((option) => (
-          <li key={option.value}>
-            {/* A composition is a preference, so it is submitted: a link a prefetcher could follow must never move the navigation. */}
-            <form action={modeHrefOf(option.value)} className="uno-mode__form" method="post" rel="nofollow">
-              <button aria-current={mode === option.value ? "true" : undefined} className="uno-mode__link" type="submit">
-                {option.label}
-              </button>
-            </form>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  );
-}
-
 /**
  * The frame: the shell column that carries the Site's declarations and hands them to the stylesheet.
  *
@@ -571,18 +666,21 @@ export function UnoSiteContext({
 }) {
   const visible = selectors.filter((selector) => selector.visible);
   if (visible.length === 0) return null;
-  // The contract is only installed where a dropdown is actually rendered: a row of stated values needs no mechanism at all.
-  const commitsOnChange = visible.some((selector) => selector.kind === "select");
   return (
     <div className="uno-context">
       {visible.map((selector) => {
         const label = contextLabelOf(copy, selector.key, selector.currentLabel);
         const id = `uno-context-${selector.key}`;
+        // `OWNER-LIVE-03` §1: the Facet, Site and Page captions are **visually** hidden and remain the control's programmatic name; the selected
+        // value stays visible. Language keeps its visible caption wherever it is offered, because it is the one selector whose value (an endonym)
+        // does not state what it is.
+        const hiddenCaption = selector.key !== "language";
+        const labelClass = hiddenCaption ? "uno-context__label uno-visually-hidden" : "uno-context__label";
         return (
           <div className="uno-context__field" key={selector.key}>
             {selector.kind === "select" ? (
               <form action="/uno-context" className="uno-context__form" method="post">
-                <label className="uno-context__label" htmlFor={id}>
+                <label className={labelClass} htmlFor={id}>
                   {label}
                 </label>
                 {/* Every option is a proved destination: an unqualified or rejected target never reaches this list. The current choice is the
@@ -622,16 +720,13 @@ export function UnoSiteContext({
               </form>
             ) : (
               <p className="uno-context__value">
-                <span className="uno-context__label">{label}</span>{" "}
+                <span className={labelClass}>{label}</span>{" "}
                 <span className="uno-context__current">{selector.currentLabel}</span>
               </p>
             )}
           </div>
         );
       })}
-      {/* One script per document, and only in a row that actually renders a dropdown: it is the whole mechanism, and it stays inert
-          where every selector is already a stated value. */}
-      {commitsOnChange ? <script dangerouslySetInnerHTML={{ __html: UNO_CONTEXT_COMMIT_ON_CHANGE }} /> : null}
     </div>
   );
 }
@@ -659,17 +754,20 @@ export function UnoSiteHeader({
   choiceHrefOf,
   copy,
   currentLocaleTag,
-  currentTheme,
   languages,
   mode,
-  modeChooser,
-  modeHrefOf,
+  menuChooser,
   preferredLocaleTag,
   returnLink,
   context,
   theme,
-  themeHrefOf,
+  themeChooser,
 }: UnoSiteHeaderProps) {
+  // One script, one place: the region that owns every dropdown decides whether the document needs the listener at all.
+  const hasSelect =
+    (context ?? []).some((selector) => selector.visible && selector.kind === "select") ||
+    menuChooser !== null ||
+    themeChooser !== null;
   return (
     <header className="uno-header" data-nav={mode ?? "bar"} data-theme={theme ?? undefined}>
       <div className="uno-shell uno-header__row">
@@ -701,10 +799,8 @@ export function UnoSiteHeader({
               {action.label}
             </a>
           )}
-          {modeChooser && modeHrefOf !== null ? (
-            <CompositionControl copy={copy} mode={mode ?? "bar"} modeHrefOf={modeHrefOf} />
-          ) : null}
-          {themeHrefOf === null ? null : <ThemeControl copy={copy} currentTheme={currentTheme} themeHrefOf={themeHrefOf} />}
+          {menuChooser === null ? null : <MenuControl action={menuChooser.action} copy={copy} value={menuChooser.value} />}
+          {themeChooser === null ? null : <ThemeControl action={themeChooser.action} copy={copy} value={themeChooser.value} />}
           <UnoLanguageSelector
             choiceHrefOf={choiceHrefOf}
             copy={copy}
@@ -712,6 +808,7 @@ export function UnoSiteHeader({
             entries={languages}
             preferredLocaleTag={preferredLocaleTag}
           />
+          <UnoCommitOnChange active={hasSelect} />
         </div>
       </div>
     </header>

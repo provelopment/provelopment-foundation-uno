@@ -166,6 +166,15 @@ export interface UnoPresentationContextFacet {
   readonly defaultSiteId: string | null;
   readonly labels: Readonly<Record<string, string>>;
   readonly sites: readonly UnoPresentationContextSite[];
+  /**
+   * `OWNER-LIVE-03` §5: whether the project introduction's website directory presents this Facet through its authored default Site only.
+   *
+   * OPT-IN AND FAIL-CLOSED. Absent means off, so every installation that wrote this inventory before the key existed keeps its ordinary
+   * one-entry-per-proven-Site directory. `true` is only accepted when the Facet also names a `defaultSiteId` that is one of its own Sites;
+   * the directory then shows that one proven Home, or nothing at all when it is not proven — never a guessed or substituted representative.
+   * The flag is presentation metadata: it publishes nothing, links nothing and changes no route, canonical or visibility decision.
+   */
+  readonly directoryUseDefaultSite: boolean;
 }
 
 /**
@@ -493,7 +502,7 @@ function readContextLabels(value: unknown): Readonly<Record<string, string>> | n
 /** One authored Facet: an id, its labels, its ordered Sites, and an optional authored default that must be one of them. */
 function readContextFacet(value: unknown): UnoPresentationContextFacet | UnoPresentationRefusal {
   if (!isRecord(value)) return "presentation:shell-invalid";
-  if (!hasExactly(value, ["facetId", "defaultSiteId", "labels", "sites"], ["facetId", "labels", "sites"])) {
+  if (!hasExactly(value, ["facetId", "defaultSiteId", "labels", "sites", "directoryUseDefaultSite"], ["facetId", "labels", "sites"])) {
     return "presentation:shell-invalid";
   }
   if (typeof value.facetId !== "string" || !ID.test(value.facetId)) return "presentation:shell-invalid";
@@ -522,7 +531,21 @@ function readContextFacet(value: unknown): UnoPresentationContextFacet | UnoPres
     }
     defaultSiteId = value.defaultSiteId;
   }
-  return Object.freeze({ facetId: value.facetId, defaultSiteId, labels, sites: Object.freeze(sites) });
+  // `OWNER-LIVE-03` §5: the directory projection is opt-in, and a projection that names no representative is not a declaration the product can
+  // honour — refusing it beats silently falling back to the unflagged directory the operator did not ask for.
+  let directoryUseDefaultSite = false;
+  if (value.directoryUseDefaultSite !== undefined) {
+    if (typeof value.directoryUseDefaultSite !== "boolean") return "presentation:shell-invalid";
+    if (value.directoryUseDefaultSite && defaultSiteId === null) return "presentation:shell-invalid";
+    directoryUseDefaultSite = value.directoryUseDefaultSite;
+  }
+  return Object.freeze({
+    facetId: value.facetId,
+    defaultSiteId,
+    labels,
+    sites: Object.freeze(sites),
+    directoryUseDefaultSite,
+  });
 }
 
 /**

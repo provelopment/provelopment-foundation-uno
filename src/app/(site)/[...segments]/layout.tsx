@@ -28,10 +28,8 @@ import { cache } from 'react';
 import { planUnoServingLanguageEntry } from '../../../config/uno-language-entry';
 import { resolveUnoServingRequest, type UnoServingDecision } from '../../../config/uno-serving';
 import { resolveUnoLanguagePreference } from '../../../core/i18n/uno-language-preference';
-import { renderSiteShell } from './site-shell';
-
-/** The cookie the shell reads for the colour scheme. Written only by `src/app/uno-theme/[...target]/route.ts`. */
-const UNO_THEME_COOKIE = 'uno-theme';
+import { UNO_THEME_COOKIE, unoResolveTheme } from '../../../core/efs/uno-presentation-shell';
+import { readSiteNavigationPlan, renderSiteShell } from './site-shell';
 
 /** The cookie the shell reads for the visitor's own reading width. Written only by `src/app/uno-layout/[...target]/route.ts`. */
 const UNO_LAYOUT_COOKIE = 'uno-layout';
@@ -125,10 +123,24 @@ export default async function SiteLayout({
 
   const lang = decision.kind === 'page' ? decision.page.identity.localeTag : 'en';
 
-  // `F5`: a colour-scheme choice is a document attribute, read here — beside the language preference — so that no Page ever reads a cookie. An absent or
-  // unrecognised value means "no override", which is the stylesheet's own `prefers-color-scheme` default.
+  // `OWNER-LIVE-03` §4: the document's scheme. A Site that authored a fixed `light`/`dark` publishes no control and always wins, whatever cookie the
+  // browser arrives with; an `auto` Site applies a saved Light/Dark choice and states `auto` as System — the absence of an override — so the stylesheet's
+  // own `prefers-color-scheme` rule answers the visitor's operating system and keeps answering it when that setting changes in this same document.
+  // The navigation plan is the request-scoped evaluation the shell also reads, so this adds no second plan (LIVE-01's parity guard).
+  const navigation =
+    decision.kind === 'page'
+      ? await readSiteNavigationPlan(
+          request.host,
+          decision.page.identity.facetId,
+          decision.page.identity.siteId,
+          decision.page.identity.localeTag,
+          decision.page.identity.pageId,
+          decision.page.identity.pathname,
+        )
+      : null;
+  const authoredTheme = navigation === null || navigation.status !== 'planned' ? null : navigation.plan.theme;
   const storedTheme = (await cookies()).get(UNO_THEME_COOKIE)?.value;
-  const theme = storedTheme === 'light' || storedTheme === 'dark' ? storedTheme : null;
+  const theme = unoResolveTheme(authoredTheme, storedTheme).document;
   // The visitor's reading width. An absent or unrecognised value is no override, and the Site's own declaration applies.
   const storedLayout = (await cookies()).get(UNO_LAYOUT_COOKIE)?.value;
   const layout = storedLayout === 'narrow' || storedLayout === 'wide' ? storedLayout : null;

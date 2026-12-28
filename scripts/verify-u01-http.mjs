@@ -25,6 +25,7 @@ import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
+import { createServer as createHttpServer, request as nodeRequest } from "node:http";
 import { createServer } from "node:net";
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -272,7 +273,7 @@ function request(url, { method = "GET", headers: extraHeaders = null } = {}) {
  * renaming or removing a Site therefore moves the expected set with it, and the gate keeps refusing any absolute link the
  * installation did not declare.
  */
-function declaredSiteHomeUrls({ manifest, siteAddresses, presentation }) {
+function declaredSiteHomes({ manifest, siteAddresses, presentation }) {
   const bindings = Array.isArray(siteAddresses?.sites) ? siteAddresses.sites : [];
   const declared = Array.isArray(presentation?.sites) ? presentation.sites : [];
   const sites = (manifest?.entities ?? []).flatMap((entity) =>
@@ -281,7 +282,7 @@ function declaredSiteHomeUrls({ manifest, siteAddresses, presentation }) {
     ),
   );
 
-  const urls = new Set();
+  const homes = [];
   for (const entry of declared) {
     const facetId = entry?.site?.facetId;
     const siteId = entry?.site?.siteId;
@@ -309,9 +310,46 @@ function declaredSiteHomeUrls({ manifest, siteAddresses, presentation }) {
     if (!publishesHome) continue;
 
     const prefix = String(binding.pathPrefix ?? "").replace(/\/$/u, "");
-    urls.add(`${origin.origin}${origin.pathname.replace(/\/$/u, "")}${prefix}/${defaultLocale.toLowerCase()}`);
+    homes.push({
+      facetId,
+      siteId,
+      url: `${origin.origin}${origin.pathname.replace(/\/$/u, "")}${prefix}/${defaultLocale.toLowerCase()}`,
+    });
   }
-  return urls;
+  return homes;
+}
+
+/** Every declared Home, as the set the introduction's URL confinement accepts. */
+function declaredSiteHomeUrls(context) {
+  return new Set(declaredSiteHomes(context).map((home) => home.url));
+}
+
+/**
+ * The Homes the Website Directory actually renders (`OWNER-LIVE-03` §5).
+ *
+ * DERIVED, NOT COUNTED. The full declared set is the confinement set; the rendered set is that set after the authored grouping declaration: a Facet
+ * that opted into `directoryUseDefaultSite` contributes only its declared representative's Home (and nothing at all when that representative is
+ * not proven), while every other Facet keeps one entry per proven Site. The expectation therefore moves with the declaration instead of restating
+ * a demonstration's inventory.
+ */
+function declaredDirectoryHomeUrls(context) {
+  const homes = declaredSiteHomes(context);
+  const facets = Array.isArray(context.presentation?.context?.facets) ? context.presentation.context.facets : [];
+  const representatives = new Map();
+  for (const facet of facets) {
+    if (facet?.directoryUseDefaultSite === true && typeof facet.defaultSiteId === "string") {
+      representatives.set(facet.facetId, facet.defaultSiteId);
+    }
+  }
+  if (representatives.size === 0) return new Set(homes.map((home) => home.url));
+  return new Set(
+    homes
+      .filter((home) => {
+        const representative = representatives.get(home.facetId);
+        return representative === undefined || home.siteId === representative;
+      })
+      .map((home) => home.url),
+  );
 }
 
 /**
@@ -388,7 +426,7 @@ function selectPreferenceControlTarget({ manifest, siteAddresses, presentation }
 }
 
 /** Assert the visitor-facing content of the served homepage. */
-function checkHomePage(home, declaredHomes) {
+function checkHomePage(home, declaredHomes, directoryHomes) {
   const raw = home.body;
   const text = normalise(visibleHtml(raw));
   const headings = raw.match(/<h1\b[^>]*>[\s\S]*?<\/h1>/gi) ?? [];
@@ -507,13 +545,15 @@ function checkHomePage(home, declaredHomes) {
       : `unexpected: ${unexpected.slice(0, 3).join(", ")}`,
   );
   const uniqueSiteHomeLinks = new Set(siteHomeLinks);
-  const missingSiteHomeLinks = [...declaredHomes].filter((href) => !uniqueSiteHomeLinks.has(href));
+  const missingSiteHomeLinks = [...directoryHomes].filter((href) => !uniqueSiteHomeLinks.has(href));
+  // `OWNER-LIVE-03` §5: the exact-once assertion is over the **projected** subset — the committed grouping declaration decides which Facet shows one
+  // representative Home instead of one entry per Site — while URL confinement above still uses every declared Home.
   check(
-    "the Website Directory lists each declared Site Home exactly once",
+    "the Website Directory lists each projected Site Home exactly once",
     uniqueSiteHomeLinks.size === siteHomeLinks.length &&
       missingSiteHomeLinks.length === 0 &&
-      siteHomeLinks.length === declaredHomes.size,
-    `rendered=${siteHomeLinks.length} unique=${uniqueSiteHomeLinks.size} declared=${declaredHomes.size} missing=${missingSiteHomeLinks.length}`,
+      siteHomeLinks.length === directoryHomes.size,
+    `rendered=${siteHomeLinks.length} unique=${uniqueSiteHomeLinks.size} projected=${directoryHomes.size} missing=${missingSiteHomeLinks.length}`,
   );
 
   const anchors = [...raw.matchAll(/<a\b[^>]*href="#([^"]+)"/g)].map((match) => match[1]);
@@ -578,6 +618,378 @@ function checkHomePage(home, declaredHomes) {
   );
 }
 
+/** The repository-local headless Chromium the workflow installs (`verify-u01.yml`), never a shared user cache. */
+const BROWSERS_PATH = ".temp/uno-u03-browsers";
+
+/**
+ * Load the pinned Playwright Chromium, resolving the repository-local browser installation first.
+ *
+ * WHY THIS IS RESOLVED HERE. The workflow exports `PLAYWRIGHT_BROWSERS_PATH` for the contact lifecycle step only, so this gate must point the dynamic
+ * import at the same ignored directory before Playwright reads it. A missing browser is a reported failure, never a silent skip.
+ */
+async function loadChromium() {
+  if (!process.env.PLAYWRIGHT_BROWSERS_PATH && existsSync(BROWSERS_PATH)) {
+    process.env.PLAYWRIGHT_BROWSERS_PATH = BROWSERS_PATH;
+  }
+  const playwright = await import("playwright").catch(() => null);
+  return playwright === null ? null : playwright.chromium;
+}
+
+/** Whole-box equality within one pixel, so sub-pixel layout noise cannot fail a geometry claim. */
+function sameBox(left, right) {
+  if (left === null || right === null) return left === right;
+  return Math.abs(left.x - right.x) <= 1 && Math.abs(left.y - right.y) <= 1 &&
+    Math.abs(left.width - right.width) <= 1 && Math.abs(left.height - right.height) <= 1;
+}
+
+/**
+ * A loopback proxy that sends the declared authority as the `Host` header.
+ *
+ * WHY A BROWSER NEEDS ONE. A browser always sends `host: <name>:<port>`, and this product compares the request authority **exactly** against a
+ * configured origin — a different port deliberately matches no binding. The HTTP checks already state `host: uno-starter.example` explicitly; a
+ * browser cannot be told to drop the port, so this proxy does it for the whole session: the document is placed by the same authority the deployed
+ * host sends, without a test-only routing rule inside the product.
+ */
+function startAuthorityProxy(targetPort) {
+  const server = createHttpServer((incoming, outgoing) => {
+    const upstream = nodeRequest(
+      {
+        host: HOST,
+        port: targetPort,
+        method: incoming.method,
+        path: incoming.url,
+        headers: { ...incoming.headers, host: AUTHORITY },
+      },
+      (reply) => {
+        outgoing.writeHead(reply.statusCode ?? 502, reply.headers);
+        reply.pipe(outgoing);
+      },
+    );
+    upstream.on("error", () => {
+      if (!outgoing.headersSent) outgoing.writeHead(502);
+      outgoing.end();
+    });
+    incoming.pipe(upstream);
+  });
+  return new Promise((resolve) => {
+    server.listen(0, HOST, () => resolve({ server, port: server.address().port }));
+  });
+}
+
+/**
+ * Real Chromium interaction proof for the menu-location chooser, the bar disclosure, the display chooser and the context selectors
+ * (`OWNER-LIVE-03` §1–§4), over the same production build the HTTP checks serve.
+ *
+ * WHAT IT DOES NOT DO. It names no Site, no Page and no locale of its own: the target Page comes from `selectPreferenceControlTarget`, which reads the
+ * committed declarations, and every branch that depends on authored content (context selectors, a chooser) is entered only when that content is
+ * actually rendered. It writes nothing durable: each context is closed, and the choices it records live only in that ephemeral profile.
+ */
+async function checkBrowserControls({ nextPort, controlPage }) {
+  const chromium = await loadChromium();
+  if (chromium === null) {
+    check("the pinned Playwright Chromium is available", false, "playwright/chromium could not be loaded");
+    return;
+  }
+
+  const { server: proxyServer, port: proxyPort } = await startAuthorityProxy(nextPort);
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    let page = await context.newPage();
+    const posts = [];
+    const watch = (target) => target.on("request", (request) => {
+      if (request.method() === "POST") posts.push(request.url());
+    });
+    watch(page);
+    // The commit-on-change delegate installs itself as the document is parsed; wait for that observable fact before driving a select, so a fast
+    // navigation cannot race the listener.
+    const settle = (target) => target.waitForFunction(() => document.documentElement.hasAttribute("data-uno-commit-on-change-installed"));
+    const url = `http://${HOST}:${proxyPort}${controlPage}`;
+    await page.goto(url, { waitUntil: "load" });
+    await settle(page);
+
+    const bar = page.locator('nav[data-variant="bar"]');
+    const rail = page.locator("nav.uno-rail");
+    check(
+      "the served page carries one primary navigation landmark",
+      (await bar.count()) + (await rail.count()) === 1,
+      `bar=${await bar.count()} rail=${await rail.count()}`,
+    );
+
+    // `OWNER-LIVE-03` §3: the menu-location chooser is a native select whose value is the location this document presents.
+    const menu = page.locator("#uno-menu-location");
+    const hasMenu = (await menu.count()) === 1;
+    check("a chooser-enabled Site offers the menu-location control", hasMenu);
+    if (hasMenu) {
+      await Promise.all([page.waitForNavigation(), menu.selectOption("bar-top")]);
+      check(
+        "choosing Menu Bar Top submits exactly one bounded choice",
+        posts.filter((candidate) => candidate.includes("/uno-nav/choice")).length === 1,
+        `posts=${posts.filter((candidate) => candidate.includes("/uno-nav/choice")).length}`,
+      );
+      check(
+        "the chosen location is rendered by the server on return",
+        (await page.locator("#uno-menu-location").inputValue()) === "bar-top" &&
+          (await page.locator('.uno-frame[data-bar="top"]').count()) === 1,
+      );
+    }
+
+    // The landmark sits directly below the header in the document, never inside it.
+    check(
+      "the menu bar is the header's next sibling, not part of it",
+      await page.evaluate(() => {
+        const navigation = document.querySelector('nav[data-variant="bar"]');
+        const header = document.querySelector("header.uno-header");
+        return navigation !== null && header !== null && navigation.previousElementSibling === header &&
+          !header.contains(navigation);
+      }),
+    );
+
+    const labels = page.locator('nav[data-variant="bar"] .uno-nav__label');
+    const links = page.locator('nav[data-variant="bar"] .uno-nav__list a');
+    check(
+      "the bar starts expanded with localized labels and confined marks",
+      (await labels.count()) > 0 && (await labels.first().isVisible()) &&
+        (await links.first().locator("svg, img").count()) >= 1,
+    );
+    const shape = () =>
+      links.evaluateAll((elements) =>
+        elements.map((element) => ({
+          href: element.getAttribute("href"),
+          name: element.getAttribute("aria-label"),
+          current: element.getAttribute("aria-current"),
+        })),
+      );
+    const expanded = await shape();
+    check(
+      "every bar destination keeps its authored accessible name",
+      expanded.length > 0 && expanded.every((entry) => typeof entry.name === "string" && entry.name.length > 0),
+    );
+
+    // `OWNER-LIVE-03` §2: collapse, by pointer, with the identity and the links unchanged.
+    const identity = page.locator(".uno-header__identity").first();
+    const identityBefore = await identity.boundingBox();
+    await page.locator("summary.uno-nav__toggle").click();
+    await page.waitForTimeout(120);
+    check("the labelled toggle collapses the bar", (await page.locator("details.uno-nav__disclosure:not([open])").count()) === 1);
+    check(
+      "collapsed links stay visible, keep their names, and hide only the labels",
+      (await links.first().isVisible()) && (await labels.first().isHidden()) && (await links.first().locator("svg, img").count()) >= 1,
+    );
+    check("collapse changes no destination, order or current Page", JSON.stringify(await shape()) === JSON.stringify(expanded));
+    check("collapse does not move the header identity", sameBox(identityBefore, await identity.boundingBox()));
+
+    // Keyboard: the native disclosure is stateful and operable from the summary itself.
+    await page.locator("summary.uno-nav__toggle").focus();
+    await page.keyboard.press("Space");
+    check("the toggle is keyboard operable", (await page.locator("details.uno-nav__disclosure[open]").count()) === 1);
+
+    // Responsive reach: no horizontal document overflow, a focused control inside the window, and a reachable footer.
+    for (const viewport of [
+      { width: 320, height: 640 },
+      { width: 390, height: 640 },
+      { width: 1280, height: 400 },
+      { width: 768, height: 720 },
+      { width: 1280, height: 720 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.waitForTimeout(90);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      check(`no horizontal document overflow at ${viewport.width}×${viewport.height}`, overflow <= 1, `${overflow}px`);
+      await links.first().focus();
+      const box = await links.first().boundingBox();
+      check(
+        `a focused bar destination is unobscured at ${viewport.width}px`,
+        box !== null && box.y >= -1 && box.y + box.height <= viewport.height + 1,
+      );
+    }
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.locator("footer").last().scrollIntoViewIfNeeded();
+    check("the footer is reachable in the bar composition", await page.locator("footer").last().isVisible());
+
+    // Pinned geometry and bottom clearance, for whichever placement is live.
+    if (await bar.count() === 1) {
+      const geometry = await page.evaluate(() => {
+        const navigation = document.querySelector('nav[data-variant="bar"]');
+        return navigation === null ? null : {
+          position: getComputedStyle(navigation).position,
+          scrollable: document.documentElement.scrollHeight > window.innerHeight + 200,
+        };
+      });
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await page.waitForTimeout(120);
+      if (geometry?.position === "sticky") {
+        const pinned = await page.evaluate(() => {
+          const navigation = document.querySelector('nav[data-variant="bar"]');
+          return navigation === null ? null : {
+            top: navigation.getBoundingClientRect().top,
+            headerTop: document.querySelector("header.uno-header")?.getBoundingClientRect().top ?? 0,
+          };
+        });
+        check(
+          "the top bar holds the start of the window once scrolled past its pin threshold",
+          pinned !== null && Math.abs(pinned.top) <= 1,
+          pinned === null ? "no bar" : `top=${pinned.top}`,
+        );
+        check(
+          "the header scrolls independently of the pinned bar",
+          geometry.scrollable === false || (pinned !== null && pinned.headerTop < 0),
+          pinned === null ? "no bar" : `header=${pinned.headerTop}`,
+        );
+      } else {
+        const clearance = await page.evaluate(() => {
+          const navigation = document.querySelector('nav[data-variant="bar"]');
+          const footer = document.querySelector("footer");
+          if (navigation === null || footer === null) return null;
+          return {
+            navTop: navigation.getBoundingClientRect().top,
+            footerBottom: footer.getBoundingClientRect().bottom,
+            position: getComputedStyle(navigation).position,
+          };
+        });
+        check(
+          "the bottom bar keeps its reserved clearance above the footer",
+          clearance !== null && clearance.position === "fixed" && clearance.footerBottom <= clearance.navTop + 1,
+          clearance === null ? "no bar" : `footer=${clearance.footerBottom} nav=${clearance.navTop}`,
+        );
+      }
+    }
+
+    // The three locations, one chosen by keyboard, and the unchanged/dismissal contract (`OWNER-LIVE-03` §3).
+    if (hasMenu) {
+      // A fresh document for the transition sequence: the responsive and geometry checks above deliberately scrolled and toggled this one, and a
+      // preference proof must not depend on that residual state.
+      page = await context.newPage();
+      watch(page);
+      await page.goto(url, { waitUntil: "load" });
+      await settle(page);
+      const navPosts = () => posts.filter((candidate) => candidate.includes("/uno-nav/choice")).length;
+      const before = navPosts();
+      await Promise.all([page.waitForNavigation(), page.locator("#uno-menu-location").selectOption("bar-bottom")]);
+      check("a changed location submits exactly one POST", navPosts() === before + 1, `${navPosts() - before}`);
+      check(
+        "Menu Bar Bottom places the same landmark at the foot of the window",
+        (await page.locator("#uno-menu-location").inputValue()) === "bar-bottom" &&
+          (await page.locator('.uno-frame[data-bar="bottom"]').count()) === 1,
+      );
+      const settled = navPosts();
+      await page.locator("#uno-menu-location").selectOption("bar-bottom");
+      await page.waitForTimeout(250);
+      check("re-choosing the served location submits nothing", navPosts() === settled);
+      await page.locator("#uno-menu-location").focus();
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(200);
+      check("dismissing the chooser submits nothing", navPosts() === settled);
+      // Keyboard selection: from the last option, one ArrowUp is Menu Bar Top; another is Sidebar.
+      await Promise.all([page.waitForNavigation(), page.locator("#uno-menu-location").press("ArrowUp")]);
+      check("a keyboard change is committed once", navPosts() === settled + 1, `${navPosts() - settled}`);
+      await Promise.all([page.waitForNavigation(), page.locator("#uno-menu-location").press("ArrowUp")]);
+      check(
+        "Sidebar renders the rail instead of the bar, with no second focusable list",
+        (await page.locator("nav.uno-rail").count()) === 1 && (await page.locator('nav[data-variant="bar"]').count()) === 0 &&
+          (await page.locator("nav.uno-rail ul li a").count()) > 0,
+      );
+    }
+
+    // `OWNER-LIVE-03` §4: the display chooser states and applies the effective scheme.
+    await page.goto(url, { waitUntil: "load" });
+    const theme = page.locator("#uno-theme-choice");
+    const hasTheme = (await theme.count()) === 1;
+    check("an auto-theme Site offers the Display chooser", hasTheme);
+    if (hasTheme) {
+      const themePosts = () => posts.filter((candidate) => candidate.includes("/uno-theme/choice")).length;
+      const beforeTheme = themePosts();
+      await Promise.all([page.waitForNavigation(), theme.selectOption("dark")]);
+      check("a changed display choice submits exactly one POST", themePosts() === beforeTheme + 1, `${themePosts() - beforeTheme}`);
+      const dark = await page.evaluate(() => ({
+        attribute: document.documentElement.getAttribute("data-theme"),
+        background: getComputedStyle(document.body).backgroundColor,
+        selected: document.querySelector("#uno-theme-choice")?.value ?? null,
+      }));
+      check("Dark is applied and stated by the server-rendered control", dark.attribute === "dark" && dark.selected === "dark", JSON.stringify(dark));
+      await page.emulateMedia({ colorScheme: "light" });
+      const fixed = await page.evaluate(() => ({
+        attribute: document.documentElement.getAttribute("data-theme"),
+        background: getComputedStyle(document.body).backgroundColor,
+      }));
+      check("a fixed choice overrides an operating-system change", fixed.attribute === "dark" && fixed.background === dark.background, JSON.stringify(fixed));
+      await Promise.all([page.waitForNavigation(), page.locator("#uno-theme-choice").selectOption("auto")]);
+      const system = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
+      check("System is stored without a fixed document override", system === null, String(system));
+      await page.emulateMedia({ colorScheme: "light" });
+      const lightPalette = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+      await page.emulateMedia({ colorScheme: "dark" });
+      await page.waitForTimeout(80);
+      const darkPalette = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+      check(
+        "System follows the operating system in the same open document",
+        lightPalette !== darkPalette && (await page.locator("#uno-theme-choice").inputValue()) === "auto",
+        `${lightPalette} / ${darkPalette}`,
+      );
+      await page.emulateMedia({ colorScheme: "no-preference" });
+    }
+
+    // `OWNER-LIVE-03` §1 and the preserved context contract, where the installation authored the inventory.
+    await page.goto(url, { waitUntil: "load" });
+    const contextSelect = page.locator("#uno-context-site");
+    if ((await contextSelect.count()) === 1) {
+      check(
+        "Facet, Site and Page captions are visually hidden while Language stays labelled",
+        (await page.locator(".uno-context__label.uno-visually-hidden").count()) >= 1 &&
+          (await page.locator(".uno-context__label:not(.uno-visually-hidden)").first().isVisible()),
+      );
+      const values = await contextSelect.locator("option").evaluateAll((options) => options.map((option) => option.value));
+      const current = await contextSelect.inputValue();
+      const other = values.find((value) => value !== current);
+      if (other !== undefined) {
+        const contextPosts = () => posts.filter((candidate) => candidate.includes("/uno-context")).length;
+        const beforeContext = contextPosts();
+        await Promise.all([page.waitForNavigation(), contextSelect.selectOption(other)]);
+        check("a changed context selector submits exactly one POST", contextPosts() === beforeContext + 1, `${contextPosts() - beforeContext}`);
+        const afterContext = contextPosts();
+        await page.locator("#uno-context-site").selectOption(await page.locator("#uno-context-site").inputValue());
+        await page.waitForTimeout(250);
+        check("re-choosing the served context value submits nothing", contextPosts() === afterContext);
+      }
+    }
+
+    // No script: the same controls, a usable native state and an explicit submit for each chooser.
+    const noScript = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1280, height: 720 } });
+    try {
+      const plain = await noScript.newPage();
+      await plain.goto(url, { waitUntil: "load" });
+      check(
+        "without script the bar renders expanded with its labels",
+        await plain.locator('nav[data-variant="bar"] .uno-nav__label').first().isVisible(),
+      );
+      await plain.locator("summary.uno-nav__toggle").click();
+      check(
+        "without script the native toggle still collapses the bar",
+        (await plain.locator("details.uno-nav__disclosure:not([open])").count()) === 1,
+      );
+      check(
+        "without script each chooser renders an explicit submit control",
+        (await plain.locator(".uno-theme__go").count()) === 1,
+      );
+      if ((await plain.locator("#uno-theme-choice").count()) === 1) {
+        await plain.locator("#uno-theme-choice").selectOption("light");
+        await Promise.all([plain.waitForNavigation(), plain.locator(".uno-theme__go").click()]);
+        check(
+          "without script the explicit control records the same choice",
+          (await plain.locator('html[data-theme="light"]').count()) === 1,
+        );
+      }
+    } finally {
+      await noScript.close();
+    }
+
+    await context.close();
+  } finally {
+    await browser.close();
+    proxyServer.close();
+  }
+}
+
 async function main() {
   process.stdout.write("verify-u01-http: real production HTTP assertions for GET /\n");
 
@@ -635,7 +1047,8 @@ async function main() {
     const presentation = JSON.parse(readFileSync("deployment/site.config.json", "utf8"));
 
     const home = await fetchText(`${base}/`);
-    checkHomePage(home, declaredSiteHomeUrls({ manifest, siteAddresses, presentation }));
+    const declarations = { manifest, siteAddresses, presentation };
+    checkHomePage(home, declaredSiteHomeUrls(declarations), declaredDirectoryHomeUrls(declarations));
 
     // --- Every declared published Page, over real HTTP ---------------------------------
     // The manifest is a claim and the response is the fact. Each Page is addressed from its own Site's binding and stored
@@ -820,6 +1233,12 @@ async function main() {
     }
 
     }
+
+    // --- Real Chromium interaction (`OWNER-LIVE-03` §1–§4) ------------------------------------------------------------
+    // The same production build, driven through a browser that resolves the declared authority to loopback: the menu-location chooser, the bar's own
+    // disclosure, the display chooser and (where authored) the context selectors, at the required widths and with scripting unavailable.
+    const browserTarget = selectPreferenceControlTarget({ manifest, siteAddresses, presentation });
+    await checkBrowserControls({ nextPort: port, controlPage: browserTarget.controlPage });
 
     // --- Brand assets over real HTTP --------------------------------------------------
     const logo = await fetchText(base + LOGO_SRC);

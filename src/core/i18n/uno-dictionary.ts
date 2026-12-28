@@ -35,6 +35,11 @@ export const UNO_DICTIONARY_CATALOGUE = Object.freeze({
   "nav.composition.label": Object.freeze([]),
   "nav.composition.sidebar": Object.freeze([]),
   "nav.composition.bar": Object.freeze([]),
+  /** `OWNER-LIVE-03`: the menu-location chooser's own name, its three options and the collapsed-bar disclosure. Optional (see the list below). */
+  "nav.menu.label": Object.freeze([]),
+  "nav.menu.sidebar": Object.freeze([]),
+  "nav.menu.top": Object.freeze([]),
+  "nav.menu.bottom": Object.freeze([]),
   /** The name of the control that moves a visitor between the published Sites of this one Entity: interface words, never an authored label. */
   "site.label": Object.freeze([]),
   /** `WO-STD-008`: the four selector names. Optional, so a dictionary authored before the selectors still renders; each falls back to the
@@ -132,6 +137,13 @@ export const UNO_DICTIONARY_OPTIONAL_KEYS = Object.freeze([
   "context.site",
   "context.page",
   "context.language",
+  // `OWNER-LIVE-03`: the menu-location and menu-toggle words arrived after every shipped dictionary was written, so each is optional. An older
+  // catalogue keeps rendering the same controls through the original composition words (`nav.composition.*` / `nav.rail.label`) instead of refusing
+  // a Page over one missing label.
+  "nav.menu.label",
+  "nav.menu.sidebar",
+  "nav.menu.top",
+  "nav.menu.bottom",
 ] as const);
 
 /** One key a dictionary may omit. */
@@ -369,6 +381,10 @@ export const UNO_DICTIONARY_REFERENCE: Readonly<Record<UnoDictionaryKey, string>
   "nav.composition.label": "Navigation style",
   "nav.composition.sidebar": "Sidebar",
   "nav.composition.bar": "Menu bar",
+  "nav.menu.label": "Menu",
+  "nav.menu.sidebar": "Sidebar",
+  "nav.menu.top": "Menu Bar Top",
+  "nav.menu.bottom": "Menu Bar Bottom",
   "site.label": "Website",
   "context.facet": "Facet",
   "context.site": "Site",

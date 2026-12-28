@@ -10,7 +10,7 @@
  * served locale's own dictionary; every address came from the publication. The shell chooses where a landmark sits, never what it contains.
  */
 import { cookies, headers } from 'next/headers';
-import type { ReactNode } from 'react';
+import { cache, type ReactNode } from 'react';
 
 import { planUnoLanguageOptions } from '../../../application/plan-uno-language-options';
 import type { UnoSiteNavigationEntry } from '../../../application/plan-uno-site-navigation';
@@ -32,14 +32,21 @@ import { unoPreferenceHref, unoPreferenceReturnPath } from '../../../config/uno-
 import { readUnoServingPublicLocations } from '../../../config/uno-public-locations';
 import {
   planUnoServingContext,
-  planUnoServingDiscovery,
   planUnoServingNavigation,
 } from '../../../config/uno-serving';
 import { readUnoServingBrandMark, readUnoServingContactLinks } from '../../../config/uno-shell-facts';
 import { UnoFocusVisibility } from '../../../components/uno-focus-visibility';
 import { resolveUnoLanguagePreference } from '../../../core/i18n/uno-language-preference';
-import { UNO_NAVIGATION_COOKIE, UNO_RAIL_COOKIE } from '../../../core/efs/uno-presentation-shell';
+import {
+  UNO_NAVIGATION_COOKIE,
+  UNO_RAIL_COOKIE,
+  UNO_THEME_COOKIE,
+  unoResolveMenuLocation,
+  unoResolveTheme,
+  unoThemeChoiceOffered,
+} from '../../../core/efs/uno-presentation-shell';
 import { renderPageTrailer } from './page-trailer';
+import { readSiteDiscovery } from './site-discovery';
 
 /** What the edge resolved for this request, before any of it reaches the Page. */
 export interface UnoSiteShellInput {
@@ -49,6 +56,19 @@ export interface UnoSiteShellInput {
   readonly page: UnoPublishedPageAccepted;
 }
 
+
+/**
+ * One navigation plan per request, keyed by primitives (`OWNER-LIVE-03`, preserving `OWNER-LIVE-01`).
+ *
+ * WHY A MODULE-LEVEL MEMO. Two consumers now need the same answer: the layout enforces a fixed authored colour scheme before it renders `<html>`, and
+ * the shell composes the header and the landmark. `cache` is request-scoped, so this is not a process-wide authority cache — two requests each get
+ * their own evaluation, and the key is every primitive the planner reads. Calling it twice inside one render (with the same position) executes the
+ * planner once, which is exactly the warm-median guard LIVE-01 established.
+ */
+export const readSiteNavigationPlan = cache(
+  async (host: string, facetId: string, siteId: string, localeTag: string, pageId: string, pathname: string) =>
+    planUnoServingNavigation({ host, site: { facetId, siteId }, localeTag, pageId, pathname }),
+);
 
 /**
  * Compose the shell around one accepted Page.
@@ -61,26 +81,36 @@ export async function renderSiteShell(input: UnoSiteShellInput): Promise<ReactNo
   const { children, host, media, page } = input;
 
   // The navigation is derived, never declared: this Site's accepted public Pages in this Page's own locale, ordered by the validated presentation.
-  const navigation = await planUnoServingNavigation({
+  // The layout shares this exact evaluation (same primitives) so a fixed authored scheme is enforced without a second plan.
+  const navigation = await readSiteNavigationPlan(
     host,
-    site: { facetId: page.identity.facetId, siteId: page.identity.siteId },
-    localeTag: page.identity.localeTag,
-    pageId: page.identity.pageId,
-    pathname: page.identity.pathname,
-  });
+    page.identity.facetId,
+    page.identity.siteId,
+    page.identity.localeTag,
+    page.identity.pageId,
+    page.identity.pathname,
+  );
   if (navigation.status !== 'planned') return null;
 
-  // `UX-01`/`UX-05`: the two saved preferences, read here — at the shell, beside the scheme and the width, and never by the Page. The Site's authored
-  // composition is the default; a recorded choice replaces it only where the Site enabled the chooser; the rail's state is the visitor's own, and an absent
-  // or unrecognised value is the compact rail that leaves the reading column its space.
+  // `OWNER-LIVE-03` §3: the one saved menu-location choice, read here — at the shell, beside the scheme and the width, and never by the Page. The
+  // authored composition and placement are the default; a recorded choice replaces them only where the Site enabled the chooser. A legacy `bar`
+  // value is interpreted through this Site's own authored placement, and a Site that offers no chooser ignores anything already stored.
   const modeChooser = navigation.plan.navigationChooser;
   const storedMode = (await cookies()).get(UNO_NAVIGATION_COOKIE)?.value;
-  const mode: 'bar' | 'sidebar' =
-    modeChooser && (storedMode === 'bar' || storedMode === 'sidebar')
-      ? storedMode
-      : (navigation.plan.mode ?? 'bar');
+  const menuLocation = unoResolveMenuLocation(
+    { mode: navigation.plan.mode, barPosition: navigation.plan.barPosition, navigationChooser: modeChooser },
+    storedMode,
+  );
+  const mode: 'bar' | 'sidebar' = menuLocation === 'sidebar' ? 'sidebar' : 'bar';
+  const barPosition: 'top' | 'bottom' | null =
+    menuLocation === 'bar-top' ? 'top' : menuLocation === 'bar-bottom' ? 'bottom' : null;
   const storedRail = (await cookies()).get(UNO_RAIL_COOKIE)?.value;
   const railState: 'compact' | 'expanded' = storedRail === 'expanded' ? 'expanded' : 'compact';
+
+  // `OWNER-LIVE-03` §4: the effective scheme and the choice its chooser states. A fixed authored scheme always wins; otherwise a saved Light/Dark choice
+  // applies and `auto` means System, which is the absence of a document override and therefore reacts to the OS scheme in this same document.
+  const storedTheme = (await cookies()).get(UNO_THEME_COOKIE)?.value;
+  const resolvedTheme = unoResolveTheme(navigation.plan.theme, storedTheme);
 
   // `F4`: the interface copy of this Page's own locale, with the Site's declared default as the fallback it may name.
   const dictionary = readUnoServingDictionary({
@@ -93,7 +123,7 @@ export async function renderSiteShell(input: UnoSiteShellInput): Promise<ReactNo
   const copy = dictionary.dictionary;
 
   // `F4`: the published locales of *this* Page. An unlisted Page advertises no alternates and therefore offers no language control.
-  const discovery = await planUnoServingDiscovery(host);
+  const discovery = await readSiteDiscovery(host);
   const entry =
     discovery.status === 'planned'
       ? discovery.plan.entries.find((candidate) => candidate.canonicalUrl === page.delivery.canonicalUrl)
@@ -130,16 +160,19 @@ export async function renderSiteShell(input: UnoSiteShellInput): Promise<ReactNo
   // `identity.pathname` is spelled inside its Site, and submitting it moved a visitor on a prefixed Site to the entry Site.
   const servedPathname = unoPreferenceReturnPath(page.delivery.canonicalUrl) ?? page.identity.pathname;
   const languageChoiceHref = (localeTag: string) => `/uno-language/${localeTag.toLowerCase()}${servedPathname}`;
-  const themeHrefOf =
-    navigation.plan.theme === 'auto'
-      ? (value: 'light' | 'dark' | 'auto') => unoPreferenceHref('uno-theme', value, servedPathname)
-      : null;
+  // Both choosers submit to the one `choice` form of their existing route: the selected value arrives as the form field, so a single action serves
+  // every option and the route validates the value on the same eligible served page.
+  const themeChooser = unoThemeChoiceOffered(navigation.plan.theme)
+    ? { action: unoPreferenceHref('uno-theme', 'choice', servedPathname), value: resolvedTheme.choice }
+    : null;
+  const menuChooser = modeChooser
+    ? { action: unoPreferenceHref('uno-nav', 'choice', servedPathname), value: menuLocation }
+    : null;
   const layoutHrefOf =
     navigation.plan.layout === null
       ? null
       : (value: 'narrow' | 'wide') => unoPreferenceHref('uno-layout', value, servedPathname);
   const railHrefOf = (value: 'compact' | 'expanded') => unoPreferenceHref('uno-rail', value, servedPathname);
-  const modeHrefOf = (value: 'bar' | 'sidebar') => unoPreferenceHref('uno-nav', value, servedPathname);
 
   // `F5`/`F6`: the brand slots are confined files the reader proved exist; an absent one renders the wordmark instead of a broken image, and a footer the
   // Site never declared grows no second copy of the name.
@@ -205,7 +238,7 @@ export async function renderSiteShell(input: UnoSiteShellInput): Promise<ReactNo
           native behaviour of every other reveal, fragment and restored scroll untouched. */}
       <UnoFocusVisibility />
       <UnoSiteFrame
-        barPosition={navigation.plan.barPosition}
+        barPosition={barPosition}
         layout={navigation.plan.layout}
         mode={mode}
         modeChooser={modeChooser}
@@ -217,16 +250,14 @@ export async function renderSiteShell(input: UnoSiteShellInput): Promise<ReactNo
         choiceHrefOf={languageChoiceHref}
         copy={copy}
         currentLocaleTag={page.identity.localeTag}
-        currentTheme={null}
         languages={languages}
         mode={mode}
-        modeChooser={modeChooser}
-        modeHrefOf={modeChooser ? modeHrefOf : null}
+        menuChooser={menuChooser}
         preferredLocaleTag={preferredLocaleTag}
         returnLink={navigation.plan.returnLink}
         context={contextPlan === null ? null : contextPlan.selectors}
         theme={navigation.plan.theme}
-        themeHrefOf={themeHrefOf}
+        themeChooser={themeChooser}
       />
       {mode === 'sidebar' ? (
         <div className="uno-frame__body" data-nav="sidebar">
@@ -248,6 +279,7 @@ export async function renderSiteShell(input: UnoSiteShellInput): Promise<ReactNo
               foot of the window in both bands. */}
           <UnoSiteNavigation
             ariaLabel={navigation.plan.ariaLabel}
+            artworkOf={artworkOf}
             copy={copy}
             entries={navigation.plan.entries}
             variant="bar"

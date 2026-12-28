@@ -26,8 +26,9 @@ import { UnoSafeMarkdownPage, parseUnoSafeMarkdown } from '../../../components/u
 import { buildUnoPageMetadataView } from "../../../core/seo/uno-metadata";
 import { readUnoServingSeoFacts } from "../../../config/uno-seo-facts";
 import { readUnoServingDictionary } from "../../../config/uno-dictionaries";
-import { planUnoServingDiscovery, readUnoServingContactFacts } from '../../../config/uno-serving';
+import { readUnoServingContactFacts } from '../../../config/uno-serving';
 import { readSiteRequest, resolveSiteRequest } from './layout';
+import { readSiteDiscovery } from './site-discovery';
 
 /** Every request is decided from the committed authority on its own terms. */
 export const dynamic = 'force-dynamic';
@@ -59,7 +60,7 @@ export async function generateMetadata({ params }: { params: Promise<CatchAllRou
   const languages: Record<string, string> = {};
 
   if (page.delivery.public) {
-    const discovery = await planUnoServingDiscovery(request.host);
+    const discovery = await readSiteDiscovery(request.host);
     if (discovery.status !== "planned") return NON_INDEXABLE;
 
     const entry = discovery.plan.entries.find((candidate) => candidate.canonicalUrl === page.delivery.canonicalUrl);

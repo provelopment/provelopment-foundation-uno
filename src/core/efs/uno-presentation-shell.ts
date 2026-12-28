@@ -48,6 +48,60 @@ export function readUnoBarPosition(value: unknown): UnoBarPosition | null | UnoS
   return value;
 }
 
+/**
+ * The three placements a visitor may choose (`OWNER-LIVE-03` §3).
+ *
+ * WHY THREE VALUES AND NOT TWO. A composition (`bar`/`sidebar`) answers *which landmark* a Site renders; a placement answers *where*. The
+ * menu-location chooser chooses both at once — the sidebar, the menu bar below the header, and the menu bar at the foot of the window —
+ * because those are the three presentations a visitor actually recognises. The stored cookie therefore carries a **presentation**, while
+ * the authored declaration keeps its own two keys (`mode` and `barPosition`), so every existing declaration stays valid and every existing
+ * saved value (`bar`, `sidebar`) keeps its meaning.
+ */
+export const UNO_MENU_LOCATIONS = Object.freeze(["sidebar", "bar-top", "bar-bottom"] as const);
+export type UnoMenuLocation = (typeof UNO_MENU_LOCATIONS)[number];
+
+/** Whether a value is one of the three menu locations. */
+export function isUnoMenuLocation(value: unknown): value is UnoMenuLocation {
+  return typeof value === "string" && (UNO_MENU_LOCATIONS as readonly string[]).includes(value);
+}
+
+/**
+ * The placement a Site authored, as the presentation it means.
+ *
+ * A `sidebar` Site authored the rail. A `bar` Site authored a top or bottom menu bar, and an omitted `barPosition` keeps the historical
+ * bottom default. Nothing is guessed beyond that default: the value is a statement of the two declaration keys the Site actually wrote.
+ */
+export function unoAuthoredMenuLocation(input: {
+  readonly mode: UnoNavigationMode | null;
+  readonly barPosition: UnoBarPosition | null;
+}): UnoMenuLocation {
+  if (input.mode === "sidebar") return "sidebar";
+  return input.barPosition === "top" ? "bar-top" : "bar-bottom";
+}
+
+/**
+ * The menu location this document presents: the authored placement, replaced only by a saved choice the Site actually offered.
+ *
+ * `stored` is the raw cookie value. The three explicit locations are honoured only where the Site enabled the chooser — a Site that offers no
+ * choice rejects the write and ignores anything already stored, so a saved value can never take effect on a Site that never asked. The legacy
+ * `bar` value is interpreted through the Site's **own** authored placement (and its existing bottom default) rather than collapsing every legacy
+ * visitor onto one placement they did not choose.
+ */
+export function unoResolveMenuLocation(
+  plan: {
+    readonly mode: UnoNavigationMode | null;
+    readonly barPosition: UnoBarPosition | null;
+    readonly navigationChooser: boolean;
+  },
+  stored: string | null | undefined,
+): UnoMenuLocation {
+  const authored = unoAuthoredMenuLocation(plan);
+  if (!plan.navigationChooser) return authored;
+  if (isUnoMenuLocation(stored)) return stored;
+  if (stored === "bar") return authored;
+  return authored;
+}
+
 /** The document widths a Site may author. `narrow` is a reading column; `wide` is a full shell. */
 export const UNO_LAYOUTS = Object.freeze(["narrow", "wide"] as const);
 export type UnoLayout = (typeof UNO_LAYOUTS)[number];
@@ -83,6 +137,14 @@ export const UNO_RAIL_COOKIE = "uno-rail";
 
 /** The composition preference's own name, beside the rail's for the same reason. */
 export const UNO_NAVIGATION_COOKIE = "uno-nav";
+
+/**
+ * The colour-scheme preference's own name (`OWNER-LIVE-03` §4).
+ *
+ * Declared beside the other two so the route that writes it and the layout and shell that read it cannot drift into two spellings. It is read only at
+ * the edge (`layout.tsx` decides the document attribute; the shell states the effective choice), never by a Page.
+ */
+export const UNO_THEME_COOKIE = "uno-theme";
 
 /**
  * Whether this Site offers its visitor a composition at all (`UX-05`).
@@ -125,6 +187,38 @@ export function readUnoNavigationChooser(value: unknown): boolean | UnoShellRefu
 /** The colour schemes. `auto` follows the visitor's own preference and offers a control; a fixed scheme offers none. */
 export const UNO_THEMES = Object.freeze(["light", "dark", "auto"] as const);
 export type UnoTheme = (typeof UNO_THEMES)[number];
+
+/** Whether a value is one of the three colour schemes. */
+export function isUnoTheme(value: unknown): value is UnoTheme {
+  return typeof value === "string" && (UNO_THEMES as readonly string[]).includes(value);
+}
+
+/**
+ * Whether this Site offers the display chooser (`OWNER-LIVE-03` §4).
+ *
+ * Only an `auto` Site leaves the scheme to the visitor. A Site that authored `light` or `dark` is fixed: it publishes no control, records no
+ * choice, and its document keeps the declared scheme whatever cookie a browser arrives with.
+ */
+export function unoThemeChoiceOffered(authored: UnoTheme | null): boolean {
+  return authored === "auto";
+}
+
+/**
+ * The scheme this document presents, and the choice the server-rendered control states.
+ *
+ * TWO FACTS, ONE ANSWER. `document` is what the `<html>` element declares: a fixed authored scheme always wins (a saved cookie cannot override an
+ * author's decision), a saved `light`/`dark` wins on an `auto` Site, and `null` means "no override" so the stylesheet's own
+ * `prefers-color-scheme` rule answers the visitor's operating system — and keeps answering it when that system setting changes while the
+ * document is open. `choice` is what the control shows: the effective scheme, with `auto` naming the System option explicitly.
+ */
+export function unoResolveTheme(
+  authored: UnoTheme | null,
+  stored: string | null | undefined,
+): { readonly document: "light" | "dark" | null; readonly choice: UnoTheme } {
+  if (authored === "light" || authored === "dark") return { document: authored, choice: authored };
+  if (stored === "light" || stored === "dark") return { document: stored, choice: stored };
+  return { document: null, choice: "auto" };
+}
 
 /** The closed business classifications an owner may state. Nothing is inferred when none is authored. */
 export const UNO_BUSINESS_CLASSIFICATIONS = Object.freeze(["Organization", "LocalBusiness", "OnlineBusiness"] as const);

@@ -15,7 +15,7 @@ import { join } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { planUnoServingDiscovery, planUnoServingPage, resolveUnoServingRequest } from "../../src/config/uno-serving";
+import { planUnoServingDiscovery, planUnoServingPage, resolveUnoServingRequest, groupUnoSiteDirectoryEntries } from "../../src/config/uno-serving";
 import { selectUnoEntryBinding, validateUnoSiteAddressConfig } from "../../src/core/efs/uno-config";
 
 
@@ -263,5 +263,84 @@ describe("the committed address declaration", () => {
         (site) => site.facetId === config.default?.facetId && site.siteId === config.default?.siteId,
       ),
     ).toBe(true);
+  });
+});
+
+/**
+ * `OWNER-LIVE-03` §5 — the introduction's opt-in directory projection.
+ *
+ * WHY THE PURE RULE IS TESTED SEPARATELY. The projection must be exactly "one authored representative, or nothing" over destinations that were
+ * already proven; the proof itself belongs to the publication pipeline this file already exercises. These cases pin the rule's three outcomes —
+ * unchanged when unflagged, one entry when flagged, nothing when the representative is absent — without inventing a Site or an address.
+ */
+describe("OWNER-LIVE-03 — the website directory groups only where a Facet opts in", () => {
+  const entry = (facetId: string, siteId: string) => ({
+    site: { facetId, siteId },
+    label: `${facetId}/${siteId}`,
+    href: `https://uno-starter.example/${facetId}-${siteId}/en-001`,
+  });
+
+  it("keeps one entry per proven Site when no Facet opts in", () => {
+    const entries = [entry("foundation", "main"), entry("foundation", "germany")];
+    expect(groupUnoSiteDirectoryEntries(entries, [])).toEqual(entries);
+    expect(
+      groupUnoSiteDirectoryEntries(entries, [
+        { facetId: "foundation", defaultSiteId: "main", directoryUseDefaultSite: false },
+      ]),
+    ).toEqual(entries);
+  });
+
+  it("keeps only the declared representative of an opted-in Facet, preserving order", () => {
+    const entries = [
+      entry("foundation", "main"),
+      entry("landscapes", "ww"),
+      entry("landscapes", "london"),
+      entry("landscapes", "toronto"),
+      entry("cleaning", "ww"),
+    ];
+    const grouped = groupUnoSiteDirectoryEntries(entries, [
+      { facetId: "landscapes", defaultSiteId: "ww", directoryUseDefaultSite: true },
+    ]);
+    expect(grouped.map((candidate) => `${candidate.site.facetId}/${candidate.site.siteId}`)).toEqual([
+      "foundation/main",
+      "landscapes/ww",
+      "cleaning/ww",
+    ]);
+  });
+
+  it("omits an opted-in Facet whose representative was not proven rather than substituting another Site", () => {
+    const entries = [entry("landscapes", "london"), entry("cleaning", "ww")];
+    const grouped = groupUnoSiteDirectoryEntries(entries, [
+      { facetId: "landscapes", defaultSiteId: "ww", directoryUseDefaultSite: true },
+    ]);
+    expect(grouped.map((candidate) => `${candidate.site.facetId}/${candidate.site.siteId}`)).toEqual(["cleaning/ww"]);
+  });
+
+  it("reads the committed declaration: only the demonstration's Landscapes Facet opts in, through its own default Site", () => {
+    const presentation = JSON.parse(readFileSync("deployment/site.config.json", "utf8")) as {
+      readonly context?: {
+        readonly facets: readonly {
+          readonly facetId: string;
+          readonly defaultSiteId?: string;
+          readonly directoryUseDefaultSite?: boolean;
+          readonly labels: Readonly<Record<string, string>>;
+          readonly sites: readonly { readonly siteId: string }[];
+        }[];
+      };
+    };
+    const facets = presentation.context?.facets ?? [];
+    // A neutral installation authors no context inventory: the platform rule above is the whole contract there.
+    if (facets.length === 0) return;
+    const opted = facets.filter((facet) => facet.directoryUseDefaultSite === true);
+    expect(opted.map((facet) => facet.facetId)).toEqual(["landscapes"]);
+    const landscapes = opted[0];
+    expect(landscapes === undefined ? null : landscapes.sites.some((site) => site.siteId === landscapes.defaultSiteId)).toBe(true);
+    // The two authored business names replace the demonstration placeholders in every authored locale entry.
+    const named = facets.find((facet) => facet.facetId === "landscapes");
+    const cleaning = facets.find((facet) => facet.facetId === "cleaning");
+    expect(named?.labels["en-001"]).toBe("Ashcombe Landscapes & Gardens");
+    expect(named?.labels["en-GB"]).toBe("Ashcombe Landscapes & Gardens");
+    expect(cleaning?.labels["en-US"]).toBe("Ashcombe Cleaning Co.");
+    expect(cleaning?.labels["en-CA"]).toBe("Ashcombe Cleaning Co.");
   });
 });

@@ -15,8 +15,8 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 import { UNO_APPROVED_404_HEADERS, UNO_APPROVED_404_HTML } from '../../../config/uno-not-found-response';
 import { unoPreferenceReturnPath } from '../../../config/uno-preference-href';
-import { resolveUnoServingRequest } from '../../../config/uno-serving';
-import { UNO_THEMES } from '../../../core/efs/uno-presentation-shell';
+import { planUnoServingNavigation, resolveUnoServingRequest } from '../../../config/uno-serving';
+import { isUnoTheme, unoThemeChoiceOffered } from '../../../core/efs/uno-presentation-shell';
 import { readUnoPreferenceIntent } from '../../../core/i18n/uno-preference-intent';
 
 /** One year, path-wide: a preference, not a session. */
@@ -49,13 +49,34 @@ export async function POST(
 ): Promise<NextResponse> {
   const { target } = await context.params;
   const segments = target ?? [];
-  const [value, ...route] = segments;
-  if (value === undefined || !(UNO_THEMES as readonly string[]).includes(value)) return refusal();
+  const [first, ...route] = segments;
+  // TWO SPELLINGS, ONE DECISION (`OWNER-LIVE-03` §4): the path form keeps the legacy `/uno-theme/<light|dark|auto>/<path>` address working, and
+  // `choice` is what the native Display chooser submits, with the chosen value in the form's `target` field. The token is never stored.
+  let value: string | undefined = first;
+  if (first === 'choice') {
+    const form = await request.formData().catch(() => null);
+    const chosen = form === null ? null : form.get('target');
+    if (typeof chosen !== 'string' || !isUnoTheme(chosen)) return refusal();
+    value = chosen;
+  }
+  if (value === undefined || !isUnoTheme(value)) return refusal();
 
   // The return path must be an address this authority already serves, or nothing: a colour choice may never become a redirect to a foreign destination.
   const pathname = route.length === 0 ? '/' : `/${route.join('/')}`;
   const decision = await resolveUnoServingRequest({ host: request.headers.get('host') ?? '', pathname });
   if (decision.kind !== 'page') return refusal();
+
+  // THE SITE MUST HAVE OFFERED IT (`OWNER-LIVE-03` §4). Only an `auto` Site leaves the scheme to the visitor; a Site that authored `light` or
+  // `dark` publishes no control, so recording a scheme here would store a value its own document must ignore — and would honour silently if the
+  // Site ever became `auto`, on behalf of a visitor who never made the choice there.
+  const navigation = await planUnoServingNavigation({
+    host: request.headers.get('host') ?? '',
+    site: { facetId: decision.page.identity.facetId, siteId: decision.page.identity.siteId },
+    localeTag: decision.page.identity.localeTag,
+    pageId: decision.page.identity.pageId,
+    pathname: decision.page.identity.pathname,
+  });
+  if (navigation.status !== 'planned' || !unoThemeChoiceOffered(navigation.plan.theme)) return refusal();
   // The Page's own address, prefix and locale included. `identity.pathname` is spelled inside its Site, so on a version-2
   // authority it names the *entry* Site's Page and would move a visitor off the Site they were reading.
   const returnPath = unoPreferenceReturnPath(decision.page.delivery.canonicalUrl);
