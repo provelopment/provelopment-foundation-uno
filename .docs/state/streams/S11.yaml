@@ -16,15 +16,16 @@ predecessors:
   - "Independent REV candidate acceptance review of OWNER-LIVE-03 r1 attempt 2 at S11 rr8: CANDIDATE ACCEPTANCE GRANTED (candidate acceptance ONLY; High-impact full non-delegable route, delegation null, no D1-D4). Verified F1-F5 closed, N1-N3 folded, N4 editorial counts/blobs reconciled, 367/367 shared-byte parity (23 M main, 20 M + 2 A neutral), green sequential two-host CI runs 52306936435 (2072/2072 unit, 947/0 HTTP+Chromium) and 52308553187 (2072/2072 unit, 232/0 HTTP+Chromium), and proportionate assessment of reported runtime verification limitations in .docs/reports/OWNER-LIVE-03/rev-acceptance-r1-a2/execution-report.md; routed directly to MCA for separate neutral integration authority only (main integration, automatic production deployment, rollback, AUD, closure and release withheld)"
 
   - "MCA separate neutral integration authority ONLY at .docs/reports/OWNER-LIVE-03/mca-neutral-integration-authority-r1/execution-report.md; accepted neutral exact candidate fe19d7179c04597bbf567fe5125943e42a2505e9, expected target 06276eccf9fb3a1557fa32bb22d0115389ebe60e; main and production withheld"
+  - "EX integrated the accepted neutral candidate at S11 rr10: template/neutral 06276eccf9fb3a1557fa32bb22d0115389ebe60e advanced by normal local Git fast-forward (no force, no merge commit) to fe19d7179c04597bbf567fe5125943e42a2505e9, tree febf884ee7da3f0ff0a2ee1fcd5f4eebc14f2734, verified by remote fetch/readback; main d64e74e817cae1d39dfb37ec70829fa19bbe380c, work/uno-assurance 2d926f6acc1b41458f6a964f4bd8dcc7dd8c6aa1 and both candidates f922b80461aac7b8fcb5cc17319d5a140ed9de00 / fe19d7179c04597bbf567fe5125943e42a2505e9 unchanged, 0 workflow runs on template/neutral, no PR or provider effect; accepted CI 52308553187, exact-tree distribution 594/0 and shared parity 367/367 reused on the unchanged tree and not re-run; evidence in .docs/reports/OWNER-LIVE-03/ex-neutral-integration-r1/execution-report.md"
 
-gate: neutral-integration
-status: integration-authorised
+gate: neutral-integration-confirmation
+status: integrated
 candidate_ref: "wo/013-owner-live-03-main @ f922b80461aac7b8fcb5cc17319d5a140ed9de00; wo/014-owner-live-03-neutral @ fe19d7179c04597bbf567fe5125943e42a2505e9"
 base_sha: d64e74e817cae1d39dfb37ec70829fa19bbe380c
 candidate_sha: f922b80461aac7b8fcb5cc17319d5a140ed9de00
-target_ref: "main d64e74e817cae1d39dfb37ec70829fa19bbe380c; template/neutral 06276eccf9fb3a1557fa32bb22d0115389ebe60e"
+target_ref: "main d64e74e817cae1d39dfb37ec70829fa19bbe380c (unchanged, held); template/neutral fe19d7179c04597bbf567fe5125943e42a2505e9 (integrated, tree febf884ee7da3f0ff0a2ee1fcd5f4eebc14f2734; was 06276eccf9fb3a1557fa32bb22d0115389ebe60e)"
 workspace: UNO-PERSISTENT
 actor: EX
 attempt: 2
-next_action: "EX fast-forward template/neutral from 06276eccf9fb3a1557fa32bb22d0115389ebe60e to fe19d7179c04597bbf567fe5125943e42a2505e9 only, verify remote SHA/tree and no deployment trigger, publish .docs/reports/OWNER-LIVE-03/ex-neutral-integration-r1/execution-report.md and route to independent REV confirmation; main and deployment withheld"
-record_revision: 9
+next_action: "Independent REV confirms the neutral integration ONLY: template/neutral fe19d7179c04597bbf567fe5125943e42a2505e9 (tree febf884ee7da3f0ff0a2ee1fcd5f4eebc14f2734) reached from 06276eccf9fb3a1557fa32bb22d0115389ebe60e by normal fast-forward, with main d64e74e817cae1d39dfb37ec70829fa19bbe380c and both candidates unchanged, 0 workflow runs on the branch and no PR/provider effect; then route to MCA/Owner for the Promotion §3 production prerequisites. Main integration, automatic production deployment, rollback, live acceptance, AUD, closure/G11 and release remain withheld"
+record_revision: 10
