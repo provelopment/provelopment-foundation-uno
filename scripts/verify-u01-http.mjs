@@ -425,6 +425,133 @@ function selectPreferenceControlTarget({ manifest, siteAddresses, presentation }
   return { controlSite: target.controlSite, controlPage, controlLocale: target.locale };
 }
 
+/**
+ * `OWNER-LIVE-03` §3–§4 — the saved-preference matrix, over real HTTP.
+ *
+ * WHAT THIS PROVES. Every declared Site that offers a control is asked for its own Home with one cookie at a time, and the answer must be the document
+ * that Site's declaration and the saved value together describe: **Menu Bar Top** for a fresh visitor, each of the three locations on request, an
+ * unrecognised value back at Top, and the legacy `bar` token through the Site's own authored placement. The display matrix does the same for Light,
+ * Dark, System and an unrecognised value, then asks for all four preferences at once to prove they stay independent.
+ *
+ * WHY EVERY VALUE COMES FROM THE DECLARATIONS. The Sites, prefixes, locales, authored placements and offered controls are read from the same committed
+ * files the rest of this gate trusts, so adding, renaming or re-prefixing a Site moves the matrix with it. Nothing is assumed to be chooser-disabled: a
+ * Site that does not offer a control is simply not asked, which is the declaration's own statement that the product must ignore any saved value there.
+ */
+async function checkPreferenceMatrix({ base, manifest, siteAddresses, presentation }) {
+  const bindings = Array.isArray(siteAddresses?.sites) ? siteAddresses.sites : [];
+  const declared = Array.isArray(presentation?.sites) ? presentation.sites : [];
+  const sites = (manifest?.entities ?? []).flatMap((entity) =>
+    (entity?.facets ?? []).flatMap((facet) => (facet?.sites ?? []).map((site) => ({ facetId: facet.id, siteId: site.id, site }))),
+  );
+
+  /** The value a server-rendered control states, read from that control's own tag. */
+  const committed = (html, id) => {
+    const tag = html.match(new RegExp(`<select[^>]*id="${id}"[^>]*>`, "u"));
+    return tag === null ? null : ((tag[0].match(/data-uno-committed-value="([^"]*)"/u) ?? [])[1] ?? null);
+  };
+  /** One attribute of the document element, or `null` when it is absent. */
+  const documentAttribute = (html, name) =>
+    (html.match(new RegExp(`<html[^>]*\\s${name}="([^"]*)"`, "u")) ?? [])[1] ?? null;
+  /** Where the one bar landmark sits, as the server rendered it. */
+  const barPlacement = (html) => (html.match(/class="uno-frame"[^>]*data-bar="([^"]*)"/u) ?? [])[1] ?? null;
+  /** Whether the served document presents the rail composition instead of the bar. */
+  const presentsRail = (html) => /class="uno-frame"[^>]*data-nav="sidebar"/u.test(html);
+
+  let controls = 0;
+  for (const entry of declared) {
+    const facetId = entry?.site?.facetId;
+    const siteId = entry?.site?.siteId;
+    if (typeof facetId !== "string" || typeof siteId !== "string") continue;
+    const binding = bindings.find((candidate) => candidate?.facetId === facetId && candidate?.siteId === siteId);
+    const site = sites.find((candidate) => candidate.facetId === facetId && candidate.siteId === siteId)?.site;
+    const locale = site?.locales?.defaultLocale;
+    if (binding === undefined || typeof locale !== "string") continue;
+
+    const prefix = String(binding.pathPrefix ?? "").replace(/\/$/u, "");
+    const home = `${prefix}/${locale.toLowerCase()}`;
+    const label = `${facetId}/${siteId}`;
+    const read = (cookie) => request(`${base}${home}`, cookie === null ? {} : { headers: { cookie } });
+
+    const fresh = await read(null);
+    if (!check(`${label}: ${home} serves its Home for the preference matrix`, fresh.status === 200, `status ${fresh.status}`)) {
+      continue;
+    }
+    if (entry.modeChooser === true) {
+      controls += 1;
+      check(
+        `${label}: a fresh visitor is served Menu Bar Top`,
+        committed(fresh.body, "uno-menu-location") === "bar-top" && barPlacement(fresh.body) === "top",
+        `${committed(fresh.body, "uno-menu-location")}/${barPlacement(fresh.body)}`,
+      );
+      for (const value of ["bar-top", "bar-bottom", "sidebar"]) {
+        const response = await read(`uno-nav=${value}`);
+        const honoured = value === "sidebar"
+          ? committed(response.body, "uno-menu-location") === "sidebar" && presentsRail(response.body)
+          : committed(response.body, "uno-menu-location") === value &&
+            barPlacement(response.body) === (value === "bar-top" ? "top" : "bottom");
+        check(`${label}: a saved ${value} is honoured on the next request`, response.status === 200 && honoured, `status ${response.status}`);
+      }
+      const invalid = await read("uno-nav=nonsense");
+      check(
+        `${label}: an unrecognised saved location falls back to Menu Bar Top`,
+        committed(invalid.body, "uno-menu-location") === "bar-top" && barPlacement(invalid.body) === "top",
+        `${committed(invalid.body, "uno-menu-location")}/${barPlacement(invalid.body)}`,
+      );
+      // The legacy token is the Site's own placement, never one this visitor did not choose. An omitted `barPosition` keeps its historical
+      // `bottom` default, which is why the expectation follows the declaration instead of a fixed value.
+      const legacy = await read("uno-nav=bar");
+      const expectedLegacy = entry.barPosition === "top" ? "bar-top" : "bar-bottom";
+      check(
+        `${label}: legacy uno-nav=bar keeps this Site's authored placement (${expectedLegacy})`,
+        committed(legacy.body, "uno-menu-location") === expectedLegacy,
+        String(committed(legacy.body, "uno-menu-location")),
+      );
+    }
+
+    if (entry.theme === "auto") {
+      controls += 1;
+      const dark = await read("uno-theme=dark");
+      check(
+        `${label}: a saved Dark is applied and stated`,
+        documentAttribute(dark.body, "data-theme") === "dark" && committed(dark.body, "uno-theme-choice") === "dark",
+        `${documentAttribute(dark.body, "data-theme")}/${committed(dark.body, "uno-theme-choice")}`,
+      );
+      const light = await read("uno-theme=light");
+      check(
+        `${label}: a saved Light is applied and stated`,
+        documentAttribute(light.body, "data-theme") === "light" && committed(light.body, "uno-theme-choice") === "light",
+        `${documentAttribute(light.body, "data-theme")}/${committed(light.body, "uno-theme-choice")}`,
+      );
+      const system = await read("uno-theme=auto");
+      check(
+        `${label}: System is stored without a document override`,
+        documentAttribute(system.body, "data-theme") === null && committed(system.body, "uno-theme-choice") === "auto",
+        String(documentAttribute(system.body, "data-theme")),
+      );
+      const unrecognised = await read("uno-theme=bogus");
+      check(
+        `${label}: an unrecognised saved scheme falls back to System`,
+        documentAttribute(unrecognised.body, "data-theme") === null && committed(unrecognised.body, "uno-theme-choice") === "auto",
+        String(documentAttribute(unrecognised.body, "data-theme")),
+      );
+    }
+
+    if (entry.modeChooser === true || entry.theme === "auto") {
+      // Four preferences at once: each still applies, so no control's value leaks into another's.
+      const combined = await read("uno-nav=sidebar; uno-theme=dark; uno-rail=expanded; uno-layout=wide");
+      check(
+        `${label}: menu, display, rail and width stay independent`,
+        presentsRail(combined.body) &&
+          documentAttribute(combined.body, "data-theme") === "dark" &&
+          documentAttribute(combined.body, "data-layout") === "wide" &&
+          /class="uno-rail"[^>]*data-state="expanded"/u.test(combined.body),
+        `${documentAttribute(combined.body, "data-theme")}/${documentAttribute(combined.body, "data-layout")}`,
+      );
+    }
+  }
+  check("the committed declaration offers at least one preference control to prove", controls > 0, String(controls));
+}
+
 /** Assert the visitor-facing content of the served homepage. */
 function checkHomePage(home, declaredHomes, directoryHomes) {
   const raw = home.body;
@@ -708,6 +835,23 @@ async function checkBrowserControls({ nextPort, controlPage }) {
     await page.goto(url, { waitUntil: "load" });
     await settle(page);
 
+    // `F1`/`F5`: a fresh profile meets a chooser-enabled Site at **Menu Bar Top**, and a fresh display choice is System — the server's own truth,
+    // asserted before any choice is submitted.
+    const freshMenu = page.locator("#uno-menu-location");
+    const freshTheme = page.locator("#uno-theme-choice");
+    check(
+      "a fresh visitor is served the Menu Bar Top default",
+      (await freshMenu.count()) === 1 && (await freshMenu.inputValue()) === "bar-top" &&
+        (await page.locator('.uno-frame[data-bar="top"]').count()) === 1,
+      `${(await freshMenu.count()) === 1 ? await freshMenu.inputValue() : "no control"}`,
+    );
+    check(
+      "a fresh visitor's display choice is System, with no fixed document override",
+      (await freshTheme.count()) === 1 && (await freshTheme.inputValue()) === "auto" &&
+        (await page.evaluate(() => document.documentElement.getAttribute("data-theme"))) === null,
+      `${(await freshTheme.count()) === 1 ? await freshTheme.inputValue() : "no control"}`,
+    );
+
     const bar = page.locator('nav[data-variant="bar"]');
     const rail = page.locator("nav.uno-rail");
     check(
@@ -721,14 +865,15 @@ async function checkBrowserControls({ nextPort, controlPage }) {
     const hasMenu = (await menu.count()) === 1;
     check("a chooser-enabled Site offers the menu-location control", hasMenu);
     if (hasMenu) {
-      await Promise.all([page.waitForNavigation(), menu.selectOption("bar-top")]);
+      // A fresh profile is already served Menu Bar Top, so re-choosing it must commit nothing and change nothing. The one-POST contract for a
+      // changed value is proved below with Menu Bar Bottom, where the choice genuinely differs from the served one.
+      const navChoicePosts = () => posts.filter((candidate) => candidate.includes("/uno-nav/choice")).length;
+      const served = navChoicePosts();
+      await menu.selectOption("bar-top");
+      await page.waitForTimeout(250);
+      check("re-choosing the served Menu Bar Top submits nothing", navChoicePosts() === served, `${navChoicePosts() - served}`);
       check(
-        "choosing Menu Bar Top submits exactly one bounded choice",
-        posts.filter((candidate) => candidate.includes("/uno-nav/choice")).length === 1,
-        `posts=${posts.filter((candidate) => candidate.includes("/uno-nav/choice")).length}`,
-      );
-      check(
-        "the chosen location is rendered by the server on return",
+        "the served location stays Menu Bar Top",
         (await page.locator("#uno-menu-location").inputValue()) === "bar-top" &&
           (await page.locator('.uno-frame[data-bar="top"]').count()) === 1,
       );
@@ -778,6 +923,35 @@ async function checkBrowserControls({ nextPort, controlPage }) {
     );
     check("collapse changes no destination, order or current Page", JSON.stringify(await shape()) === JSON.stringify(expanded));
     check("collapse does not move the header identity", sameBox(identityBefore, await identity.boundingBox()));
+
+    // `OWNER-LIVE-03` §2: the disclosure is document state, not a viewport state — it must survive resize in both directions and scrolling.
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.waitForTimeout(120);
+    check(
+      "the collapsed bar stays collapsed when the viewport narrows",
+      (await page.locator("details.uno-nav__disclosure:not([open])").count()) === 1 && (await links.first().isVisible()),
+    );
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.waitForTimeout(120);
+    check(
+      "the same collapsed bar stays collapsed when the viewport widens again",
+      (await page.locator("details.uno-nav__disclosure:not([open])").count()) === 1,
+    );
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForTimeout(150);
+    const pinnedCollapsed = await page.evaluate(() => {
+      const navigation = document.querySelector('nav[data-variant="bar"]');
+      return navigation === null
+        ? null
+        : { open: navigation.querySelector("details")?.hasAttribute("open") ?? null, top: navigation.getBoundingClientRect().top };
+    });
+    check(
+      "the collapsed bar stays collapsed and pinned once scrolled past its threshold",
+      pinnedCollapsed !== null && pinnedCollapsed.open === false && Math.abs(pinnedCollapsed.top) <= 1,
+      JSON.stringify(pinnedCollapsed),
+    );
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(120);
 
     // Keyboard: the native disclosure is stateful and operable from the summary itself.
     await page.locator("summary.uno-nav__toggle").focus();
@@ -872,6 +1046,35 @@ async function checkBrowserControls({ nextPort, controlPage }) {
         (await page.locator("#uno-menu-location").inputValue()) === "bar-bottom" &&
           (await page.locator('.uno-frame[data-bar="bottom"]').count()) === 1,
       );
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await page.waitForTimeout(150);
+      const bottomGeometry = await page.evaluate(() => {
+        const navigation = document.querySelector('nav[data-variant="bar"]');
+        const footer = document.querySelector("footer");
+        const frame = document.querySelector(".uno-frame");
+        if (navigation === null || footer === null || frame === null) return null;
+        return {
+          position: getComputedStyle(navigation).position,
+          reserved: Number.parseFloat(getComputedStyle(frame).paddingBottom),
+          navTop: navigation.getBoundingClientRect().top,
+          footerBottom: footer.getBoundingClientRect().bottom,
+          footerReached: footer.getBoundingClientRect().bottom <= window.innerHeight + 1,
+        };
+      });
+      check(
+        "switching to Menu Bar Bottom keeps the bar fixed with its reserve and leaves the footer reachable",
+        bottomGeometry !== null && bottomGeometry.position === "fixed" && bottomGeometry.reserved > 0 &&
+          bottomGeometry.footerBottom <= bottomGeometry.navTop + 1 && bottomGeometry.footerReached,
+        JSON.stringify(bottomGeometry),
+      );
+      await page.reload({ waitUntil: "load" });
+      await settle(page);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      check(
+        "the chosen Menu Bar Bottom survives a reload",
+        (await page.locator("#uno-menu-location").inputValue()) === "bar-bottom" &&
+          (await page.locator('.uno-frame[data-bar="bottom"]').count()) === 1,
+      );
       const settled = navPosts();
       await page.locator("#uno-menu-location").selectOption("bar-bottom");
       await page.waitForTimeout(250);
@@ -889,15 +1092,54 @@ async function checkBrowserControls({ nextPort, controlPage }) {
         (await page.locator("nav.uno-rail").count()) === 1 && (await page.locator('nav[data-variant="bar"]').count()) === 0 &&
           (await page.locator("nav.uno-rail ul li a").count()) > 0,
       );
+      await page.reload({ waitUntil: "load" });
+      check("the chosen Sidebar survives a reload", (await page.locator("nav.uno-rail").count()) === 1);
+      // `UX-01`/§3: the rail's own presentation is independent of the menu location and of the display choice.
+      const railState = () => page.locator("nav.uno-rail").getAttribute("data-state");
+      check("the rail starts in its canonical compact state", (await railState()) === "compact");
+      await Promise.all([page.waitForNavigation(), page.locator(".uno-rail__toggle-button").click()]);
+      check(
+        "the rail expands on its own control and shows its labels",
+        (await railState()) === "expanded" && (await page.locator("nav.uno-rail .uno-nav__label").first().isVisible()),
+      );
+      await page.setViewportSize({ width: 320, height: 640 });
+      await page.waitForTimeout(150);
+      const overlay = await page.evaluate(() => {
+        const rail = document.querySelector("nav.uno-rail");
+        const summary = rail?.querySelector("summary.uno-rail__summary") ?? null;
+        return rail === null
+          ? null
+          : {
+              overflow: document.documentElement.scrollWidth - window.innerWidth,
+              summaryVisible: summary !== null && summary.getBoundingClientRect().height > 0,
+            };
+      });
+      check(
+        "the narrow band presents the rail's own disclosure with no horizontal overflow",
+        overlay !== null && overlay.overflow <= 1 && overlay.summaryVisible,
+        JSON.stringify(overlay),
+      );
+      await page.locator("summary.uno-rail__summary").click();
+      await page.waitForTimeout(120);
+      check(
+        "the narrow rail's panel opens over the Page with its destinations reachable",
+        (await page.locator(".uno-rail__panel a").first().isVisible()),
+      );
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await page.waitForTimeout(120);
     }
 
     // `OWNER-LIVE-03` §4: the display chooser states and applies the effective scheme.
     await page.goto(url, { waitUntil: "load" });
+    await settle(page);
     const theme = page.locator("#uno-theme-choice");
     const hasTheme = (await theme.count()) === 1;
     check("an auto-theme Site offers the Display chooser", hasTheme);
     if (hasTheme) {
       const themePosts = () => posts.filter((candidate) => candidate.includes("/uno-theme/choice")).length;
+      // The light palette the stylesheet itself produces, captured with no saved choice at all.
+      await page.emulateMedia({ colorScheme: "light" });
+      const systemLight = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
       const beforeTheme = themePosts();
       await Promise.all([page.waitForNavigation(), theme.selectOption("dark")]);
       check("a changed display choice submits exactly one POST", themePosts() === beforeTheme + 1, `${themePosts() - beforeTheme}`);
@@ -907,24 +1149,57 @@ async function checkBrowserControls({ nextPort, controlPage }) {
         selected: document.querySelector("#uno-theme-choice")?.value ?? null,
       }));
       check("Dark is applied and stated by the server-rendered control", dark.attribute === "dark" && dark.selected === "dark", JSON.stringify(dark));
+      // A saved choice survives a reload: the server states it again rather than the profile starting over.
+      await page.reload({ waitUntil: "load" });
+      await settle(page);
+      check(
+        "the chosen Dark survives a reload",
+        (await page.locator("#uno-theme-choice").inputValue()) === "dark" &&
+          (await page.evaluate(() => document.documentElement.getAttribute("data-theme"))) === "dark",
+      );
       await page.emulateMedia({ colorScheme: "light" });
       const fixed = await page.evaluate(() => ({
         attribute: document.documentElement.getAttribute("data-theme"),
         background: getComputedStyle(document.body).backgroundColor,
       }));
       check("a fixed choice overrides an operating-system change", fixed.attribute === "dark" && fixed.background === dark.background, JSON.stringify(fixed));
+      // Light is equally fixed: chosen under a dark operating system it must stay Light.
+      await Promise.all([page.waitForNavigation(), page.locator("#uno-theme-choice").selectOption("light")]);
+      await page.emulateMedia({ colorScheme: "dark" });
+      await page.waitForTimeout(80);
+      const lightFixed = await page.evaluate(() => ({
+        attribute: document.documentElement.getAttribute("data-theme"),
+        background: getComputedStyle(document.body).backgroundColor,
+        selected: document.querySelector("#uno-theme-choice")?.value ?? null,
+      }));
+      check(
+        "Light is a fixed choice and wins over a dark operating system",
+        lightFixed.attribute === "light" && lightFixed.selected === "light" && lightFixed.background === systemLight,
+        JSON.stringify(lightFixed),
+      );
       await Promise.all([page.waitForNavigation(), page.locator("#uno-theme-choice").selectOption("auto")]);
       const system = await page.evaluate(() => document.documentElement.getAttribute("data-theme"));
       check("System is stored without a fixed document override", system === null, String(system));
+      // The round trip in one open document: light → dark → light, with the palette returning to exactly where it started.
       await page.emulateMedia({ colorScheme: "light" });
       const lightPalette = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
       await page.emulateMedia({ colorScheme: "dark" });
       await page.waitForTimeout(80);
       const darkPalette = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+      await page.emulateMedia({ colorScheme: "light" });
+      await page.waitForTimeout(80);
+      const roundTrip = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
       check(
-        "System follows the operating system in the same open document",
-        lightPalette !== darkPalette && (await page.locator("#uno-theme-choice").inputValue()) === "auto",
-        `${lightPalette} / ${darkPalette}`,
+        "System follows the operating system light → dark → light in the same open document",
+        lightPalette !== darkPalette && roundTrip === lightPalette &&
+          (await page.locator("#uno-theme-choice").inputValue()) === "auto",
+        `${lightPalette} / ${darkPalette} / ${roundTrip}`,
+      );
+      await page.reload({ waitUntil: "load" });
+      check(
+        "the chosen System survives a reload with no document override",
+        (await page.locator("#uno-theme-choice").inputValue()) === "auto" &&
+          (await page.evaluate(() => document.documentElement.getAttribute("data-theme"))) === null,
       );
       await page.emulateMedia({ colorScheme: "no-preference" });
     }
@@ -938,6 +1213,15 @@ async function checkBrowserControls({ nextPort, controlPage }) {
         (await page.locator(".uno-context__label.uno-visually-hidden").count()) >= 1 &&
           (await page.locator(".uno-context__label:not(.uno-visually-hidden)").first().isVisible()),
       );
+      // Each caption is still a real label with text — the control's programmatic name — not an empty or generic one.
+      const captions = await page
+        .locator(".uno-context__label")
+        .evaluateAll((elements) => elements.map((element) => (element.textContent ?? "").trim()));
+      check(
+        "every context caption keeps a non-empty programmatic name",
+        captions.length >= 1 && captions.every((caption) => caption.length > 0),
+        JSON.stringify(captions),
+      );
       const values = await contextSelect.locator("option").evaluateAll((options) => options.map((option) => option.value));
       const current = await contextSelect.inputValue();
       const other = values.find((value) => value !== current);
@@ -950,6 +1234,10 @@ async function checkBrowserControls({ nextPort, controlPage }) {
         await page.locator("#uno-context-site").selectOption(await page.locator("#uno-context-site").inputValue());
         await page.waitForTimeout(250);
         check("re-choosing the served context value submits nothing", contextPosts() === afterContext);
+        await page.locator("#uno-context-site").focus();
+        await page.keyboard.press("Escape");
+        await page.waitForTimeout(200);
+        check("dismissing a context selector submits nothing", contextPosts() === afterContext);
       }
     }
 
@@ -969,8 +1257,17 @@ async function checkBrowserControls({ nextPort, controlPage }) {
       );
       check(
         "without script each chooser renders an explicit submit control",
-        (await plain.locator(".uno-theme__go").count()) === 1,
+        (await plain.locator(".uno-theme__go").count()) === 1 && (await plain.locator(".uno-menu__go").count()) === 1,
       );
+      if ((await plain.locator("#uno-menu-location").count()) === 1) {
+        await plain.locator("#uno-menu-location").selectOption("bar-bottom");
+        await Promise.all([plain.waitForNavigation(), plain.locator(".uno-menu__go").click()]);
+        check(
+          "without script the explicit menu control records the same choice",
+          (await plain.locator("#uno-menu-location").inputValue()) === "bar-bottom" &&
+            (await plain.locator('.uno-frame[data-bar="bottom"]').count()) === 1,
+        );
+      }
       if ((await plain.locator("#uno-theme-choice").count()) === 1) {
         await plain.locator("#uno-theme-choice").selectOption("light");
         await Promise.all([plain.waitForNavigation(), plain.locator(".uno-theme__go").click()]);
@@ -1049,6 +1346,9 @@ async function main() {
     const home = await fetchText(`${base}/`);
     const declarations = { manifest, siteAddresses, presentation };
     checkHomePage(home, declaredSiteHomeUrls(declarations), declaredDirectoryHomeUrls(declarations));
+
+    // `OWNER-LIVE-03` §3–§4: the saved-preference matrix, one cookie at a time, for every declared Site that offers a control.
+    await checkPreferenceMatrix({ base, manifest, siteAddresses, presentation });
 
     // --- Every declared published Page, over real HTTP ---------------------------------
     // The manifest is a claim and the response is the fact. Each Page is addressed from its own Site's binding and stored

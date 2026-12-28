@@ -17,6 +17,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { planUnoServingDiscovery, planUnoServingPage, resolveUnoServingRequest, groupUnoSiteDirectoryEntries } from "../../src/config/uno-serving";
 import { selectUnoEntryBinding, validateUnoSiteAddressConfig } from "../../src/core/efs/uno-config";
+import { validateUnoPresentationConfig } from "../../src/core/efs/uno-presentation";
 
 
 const NEUTRAL = "uno-starter.example";
@@ -316,7 +317,7 @@ describe("OWNER-LIVE-03 — the website directory groups only where a Facet opts
     expect(grouped.map((candidate) => `${candidate.site.facetId}/${candidate.site.siteId}`)).toEqual(["cleaning/ww"]);
   });
 
-  it("reads the committed declaration: only the demonstration's Landscapes Facet opts in, through its own default Site", () => {
+  it("reads the committed declaration: every opted-in Facet names a representative of its own, and every label is authored text", () => {
     const presentation = JSON.parse(readFileSync("deployment/site.config.json", "utf8")) as {
       readonly context?: {
         readonly facets: readonly {
@@ -329,18 +330,57 @@ describe("OWNER-LIVE-03 — the website directory groups only where a Facet opts
       };
     };
     const facets = presentation.context?.facets ?? [];
-    // A neutral installation authors no context inventory: the platform rule above is the whole contract there.
-    if (facets.length === 0) return;
-    const opted = facets.filter((facet) => facet.directoryUseDefaultSite === true);
-    expect(opted.map((facet) => facet.facetId)).toEqual(["landscapes"]);
-    const landscapes = opted[0];
-    expect(landscapes === undefined ? null : landscapes.sites.some((site) => site.siteId === landscapes.defaultSiteId)).toBe(true);
-    // The two authored business names replace the demonstration placeholders in every authored locale entry.
-    const named = facets.find((facet) => facet.facetId === "landscapes");
-    const cleaning = facets.find((facet) => facet.facetId === "cleaning");
-    expect(named?.labels["en-001"]).toBe("Ashcombe Landscapes & Gardens");
-    expect(named?.labels["en-GB"]).toBe("Ashcombe Landscapes & Gardens");
-    expect(cleaning?.labels["en-US"]).toBe("Ashcombe Cleaning Co.");
-    expect(cleaning?.labels["en-CA"]).toBe("Ashcombe Cleaning Co.");
+    // A neutral installation authors no context inventory: the platform rule above is the whole contract there. Nothing here names a
+    // demonstration, a business or an address — an adopter's own inventory passes exactly the same generic invariants.
+    for (const facet of facets) {
+      const labels = Object.values(facet.labels);
+      expect(labels.length, facet.facetId).toBeGreaterThan(0);
+      for (const label of labels) expect(label.trim().length, `${facet.facetId} label`).toBeGreaterThan(0);
+      if (facet.directoryUseDefaultSite !== true) continue;
+      // `O4`: an opt-in that cannot name one of its own Sites is not a declaration this product can honour.
+      expect(typeof facet.defaultSiteId, facet.facetId).toBe("string");
+      expect(facet.sites.some((site) => site.siteId === facet.defaultSiteId), facet.facetId).toBe(true);
+    }
+  });
+});
+
+/**
+ * `OWNER-LIVE-03` §5 / binding `O4` — the directory opt-in fails closed.
+ *
+ * WHY SYNTHETIC CASES. No committed declaration is malformed, and an adopter's inventory must pass the same invariants this file asserts above. These
+ * cases mutate a copy of the committed presentation's own envelope with a synthetic Facet, so the refusal is proved against the real validator rather
+ * than described: a present non-boolean flag, a flag with no representative, and a representative that is not one of that Facet's Sites.
+ */
+describe("OWNER-LIVE-03 — the directory opt-in refuses rather than guessing", () => {
+  const committed = JSON.parse(readFileSync("deployment/site.config.json", "utf8")) as Record<string, unknown>;
+  const facet = (overrides: Record<string, unknown>) => ({
+    facetId: "alpha",
+    labels: { "en-001": "Alpha" },
+    sites: [
+      { siteId: "main", labels: { "en-001": "Main" } },
+      { siteId: "other", labels: { "en-001": "Other" } },
+    ],
+    ...overrides,
+  });
+  const reasonOf = (overrides: Record<string, unknown>): string => {
+    const result = validateUnoPresentationConfig({ ...committed, context: { facets: [facet(overrides)] } });
+    return result.accepted ? "accepted" : result.reason;
+  };
+
+  it("refuses a present flag that is not a boolean", () => {
+    expect(reasonOf({ directoryUseDefaultSite: "true" })).toBe("presentation:shell-invalid");
+    expect(reasonOf({ directoryUseDefaultSite: 1 })).toBe("presentation:shell-invalid");
+  });
+
+  it("refuses the opt-in with no representative", () => {
+    expect(reasonOf({ directoryUseDefaultSite: true })).toBe("presentation:shell-invalid");
+  });
+
+  it("refuses a representative that is not one of the Facet's own Sites", () => {
+    expect(reasonOf({ directoryUseDefaultSite: true, defaultSiteId: "nowhere" })).toBe("presentation:shell-invalid");
+  });
+
+  it("accepts the opt-in through one of its own Sites", () => {
+    expect(reasonOf({ directoryUseDefaultSite: true, defaultSiteId: "other" })).toBe("accepted");
   });
 });

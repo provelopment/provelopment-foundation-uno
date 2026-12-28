@@ -199,10 +199,13 @@ function MenuControl({
   readonly copy: UnoDictionary;
   readonly value: UnoMenuLocation;
 }) {
+  // THREE DISTINCT LABELS, ALWAYS (`O4`). The authored option names are optional keys, so a catalogue written before them must still render a
+  // chooser whose options can be told apart: the composition word plus a direction marker is unambiguous in any language the catalogue is written in,
+  // and it never repeats the same visible word for two different placements.
   const options: readonly { readonly value: UnoMenuLocation; readonly label: string }[] = [
     { value: "sidebar", label: copy["nav.menu.sidebar"] ?? copy["nav.composition.sidebar"] },
-    { value: "bar-top", label: copy["nav.menu.top"] ?? copy["nav.composition.bar"] },
-    { value: "bar-bottom", label: copy["nav.menu.bottom"] ?? copy["nav.composition.bar"] },
+    { value: "bar-top", label: copy["nav.menu.top"] ?? `${copy["nav.composition.bar"]} \u2191` },
+    { value: "bar-bottom", label: copy["nav.menu.bottom"] ?? `${copy["nav.composition.bar"]} \u2193` },
   ];
   return (
     <nav aria-label={copy["nav.composition.label"]} className="uno-menu">

@@ -876,6 +876,16 @@ main,
   margin-inline: auto;
 }
 
+/* `OWNER-LIVE-03` §2 / `N1`: a mark and its label are one destination, so they read as one: the same 0.4rem the rail uses separates them, and the
+   current Page keeps a visible surface of its own — which is the only indicator that survives collapsing to marks alone, where the label is gone. */
+.uno-nav[data-variant="bar"] a {
+  gap: 0.4rem;
+}
+
+.uno-nav[data-variant="bar"] a[aria-current="page"] {
+  background-color: var(--uno-accent-soft);
+}
+
 /* --- The bar's own disclosure (`OWNER-LIVE-03` §2) ------------------------------
    ONE LABELLED, STATEFUL TOGGLE, NATIVE. Expanded shows each destination's mark and its localized label. Collapsed shows the same links, in the
    same order, with the same `aria-current`, as marks alone — the labels stay in the accessibility tree as each link's own name — and the summary

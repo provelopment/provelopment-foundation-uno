@@ -80,12 +80,20 @@ export function unoAuthoredMenuLocation(input: {
 }
 
 /**
- * The menu location this document presents: the authored placement, replaced only by a saved choice the Site actually offered.
+ * The menu location this document presents (`OWNER-LIVE-03` §3): a saved choice the Site offered, otherwise **Top**.
  *
- * `stored` is the raw cookie value. The three explicit locations are honoured only where the Site enabled the chooser — a Site that offers no
- * choice rejects the write and ignores anything already stored, so a saved value can never take effect on a Site that never asked. The legacy
- * `bar` value is interpreted through the Site's **own** authored placement (and its existing bottom default) rather than collapsing every legacy
- * visitor onto one placement they did not choose.
+ * `stored` is the raw cookie value. Three rules, in order:
+ *
+ * 1. A Site that offers no chooser presents exactly what it authored, whatever a browser arrives with — a saved value can never take effect on a
+ *    Site that never asked, and the route that records choices refuses there.
+ * 2. On a Site that does offer the chooser, one of the three locations is honoured as saved.
+ * 3. The legacy `bar` token is interpreted through the Site's **own** authored placement (and its existing `bottom` default), so a visitor who
+ *    saved the old composition keeps the placement that Site actually authored rather than being collapsed onto one they did not choose; a
+ *    legacy `sidebar` is one of the three current values and is honoured by rule 2.
+ *
+ * The fallback is **Top**, not the authored placement: a fresh visitor on a chooser-enabled Site meets the menu bar below the header, and an
+ * absent, empty or unrecognised value can only ever reach that same safe state. Bottom remains reachable in one explicit choice, and every
+ * declaration written before the chooser existed keeps its authored presentation through rule 1.
  */
 export function unoResolveMenuLocation(
   plan: {
@@ -95,11 +103,10 @@ export function unoResolveMenuLocation(
   },
   stored: string | null | undefined,
 ): UnoMenuLocation {
-  const authored = unoAuthoredMenuLocation(plan);
-  if (!plan.navigationChooser) return authored;
+  if (!plan.navigationChooser) return unoAuthoredMenuLocation(plan);
   if (isUnoMenuLocation(stored)) return stored;
-  if (stored === "bar") return authored;
-  return authored;
+  if (stored === "bar") return plan.barPosition === "top" ? "bar-top" : "bar-bottom";
+  return "bar-top";
 }
 
 /** The document widths a Site may author. `narrow` is a reading column; `wide` is a full shell. */
@@ -216,6 +223,9 @@ export function unoResolveTheme(
   stored: string | null | undefined,
 ): { readonly document: "light" | "dark" | null; readonly choice: UnoTheme } {
   if (authored === "light" || authored === "dark") return { document: authored, choice: authored };
+  // A Site that authored **no** scheme offers no control (`unoThemeChoiceOffered(null)` is false), so a value saved on some other Site can never
+  // repaint it. It follows the operating system exactly as `auto` does: no document override and `auto` as the stated choice.
+  if (authored !== "auto") return { document: null, choice: "auto" };
   if (stored === "light" || stored === "dark") return { document: stored, choice: stored };
   return { document: null, choice: "auto" };
 }
