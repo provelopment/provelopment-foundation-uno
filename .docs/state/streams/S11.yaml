@@ -9,14 +9,16 @@ predecessors:
   - "MCA consolidated planning authority at ead4a1f1c57a47314eb1a98d2d045e7cabeb0463:.docs/assignments/OWNER-LIVE-03.md and .docs/reports/OWNER-LIVE-03/mca-dispatch/execution-report.md (S11 rr1); S10 staging held, not cancelled or closed"
   - "EP submitted OWNER-LIVE-03 r1, execution-plan.md rev 34 and S11 rr2 at 5a3f438b0cc8531e1fe826f9bd746c10864f0f1b:.docs/reports/OWNER-LIVE-03/ep-r1/execution-report.md"
   - "Independent REV readiness review of OWNER-LIVE-03 r1 and execution-plan.md rev 34 at S11 rr3 (attempt 1): READINESS ACCEPTED (readiness ONLY; High-impact full non-delegable route, delegation null, no D1-D4). Zero blocking findings; non-blocking observations O1-O6 carried in .docs/reports/OWNER-LIVE-03/rev-readiness-r1/execution-report.md; routed directly to MCA for separate EX implementation authority only"
-gate: implementation
-status: authorised
-candidate_ref: "wo/013-owner-live-03-main; wo/014-owner-live-03-neutral (authorised, not created)"
+  - "MCA EX implementation authority at d722a26668f23f8291c35a7c8453860f643d3f6a:.docs/reports/OWNER-LIVE-03/mca-ex-authority-r1/execution-report.md (S11 rr4, attempt 1; O1-O6 binding); Owner-authorised bounded intervention D during EX (redundant context defaultSiteId compaction and compact analytics fixture) recorded in the EX report"
+  - "EX submitted the verified candidate pair at S11 rr5: main wo/013-owner-live-03-main 0399fb225eb32ff8dc6bcd2ec63604b765e81606 and neutral wo/014-owner-live-03-neutral 2c32b4c0d990188f72673ed7cc3c2ad4989e4cbd, each green on ubuntu-24.04 and windows-2025 at its exact head_sha (runs 52277234379 and 52278486716); evidence in .docs/reports/OWNER-LIVE-03/ex-r1/execution-report.md"
+gate: candidate-acceptance
+status: submitted-for-review
+candidate_ref: "wo/013-owner-live-03-main @ 0399fb225eb32ff8dc6bcd2ec63604b765e81606; wo/014-owner-live-03-neutral @ 2c32b4c0d990188f72673ed7cc3c2ad4989e4cbd"
 base_sha: d64e74e817cae1d39dfb37ec70829fa19bbe380c
 candidate_sha: null
 target_ref: "main d64e74e817cae1d39dfb37ec70829fa19bbe380c; template/neutral 06276eccf9fb3a1557fa32bb22d0115389ebe60e"
 workspace: UNO-PERSISTENT
-actor: EX
+actor: REV
 attempt: 1
-next_action: "Implement and verify both exact candidates under MCA authority; submit pair to independent REV acceptance without integration or deployment"
-record_revision: 4
+next_action: "Independent REV candidate acceptance of the exact pair; no integration, deployment or closure without separate MCA/Owner authority (neutral first)"
+record_revision: 5
