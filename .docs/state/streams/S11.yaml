@@ -6,14 +6,14 @@ risk_class: high-impact
 delegation: null
 predecessors:
   - "Owner visual acceptance of OWNER-LIVE-02 and six new UI requirements; EX report at 3333650343ed72a7dfec2ad549dda64e3ca81695:.docs/reports/OWNER-LIVE-02/ex-live-02/execution-report.md"
-gate: planning
-status: authorised
-candidate_ref: null
+gate: readiness
+status: submitted-for-readiness
+candidate_ref: "Not created; proposed wo/013-owner-live-03-main and wo/014-owner-live-03-neutral, subject to EX authority"
 base_sha: d64e74e817cae1d39dfb37ec70829fa19bbe380c
 candidate_sha: null
 target_ref: "main d64e74e817cae1d39dfb37ec70829fa19bbe380c; template/neutral 06276eccf9fb3a1557fa32bb22d0115389ebe60e"
 workspace: UNO-PERSISTENT
-actor: EP
+actor: REV
 attempt: 1
-next_action: "Prepare one coordinated executable order and submit to independent REV readiness"
-record_revision: 1
+next_action: "Independently review OWNER-LIVE-03 r1, plan rev 34 and EP report; accept or withhold readiness only, then route accepted readiness to MCA for separate EX authority"
+record_revision: 2
