@@ -168,10 +168,13 @@ header's controls region, before the navigation landmark. They are authored pres
   `role="note"` paragraph in the reading column, below the selector row and above the Page's first heading. It is authored demonstration content:
   not dismissible, not stored, not conditional on a locale guess and unaffected by selector visibility. A Site that authors no `notice` renders
   nothing at all — no paragraph and no wrapper — which is why an ordinary or neutral installation is unchanged.
-- **How a choice is made.** Each multi-choice selector is a `<select>` inside `<form method="post" action="/uno-context">` with one explicit submit
-  control. The chosen option's value is the destination's own proved path, and `POST /uno-context` answers `303` to that Page's canonical address,
-  refusing anything this authority does not publish. It writes no cookie: choosing a context chooses a destination, not a stored preference.
-  Activation needs no script, and `GET /uno-context` changes nothing.
+- **How a choice is made.** Each multi-choice selector is a `<select>` inside `<form method="post" action="/uno-context">`, and choosing an option
+  submits that form immediately — from a pointer or from the keyboard — so the choice is the activation and the row carries no adjacent button.
+  One delegated `change` listener, installed once per document, acts only on a selector whose value actually changed, so opening a list and
+  dismissing it commits nothing. A client with scripting unavailable falls back to a submit control rendered inside `<noscript>`, so the row works
+  there too. The chosen option's value is the destination's own proved path, and `POST /uno-context` answers `303` to that Page's canonical
+  address, refusing anything this authority does not publish. It writes no cookie: choosing a context chooses a destination, not a stored
+  preference. `GET /uno-context` changes nothing.
 
 ### Navigation placement and artwork (`WO-STD-008a`)
 

@@ -475,8 +475,8 @@ main,
 /* `WO-STD-008a` reflow: the row may shrink to the column at any text size instead of pushing the document sideways. Before this,
    the select kept its flex automatic minimum (the width of its longest option) and, with the `14rem` cap at a 320 px viewport or a
    200 % root, the row was wider than the window. The select now shrinks inside its field (its option list still opens at full
-   width natively, and the label stays visible), the submit button keeps its own 2.25rem target rather than being squashed, and
-   nothing is clipped or masked: the document simply fits. */
+   width natively, and the label stays visible), a no-script fallback button keeps its own 2.25rem target rather than being squashed,
+   and nothing is clipped or masked: the document simply fits. */
 .uno-context__form {
   min-inline-size: 0;
   max-inline-size: 100%;
@@ -489,6 +489,10 @@ main,
   min-inline-size: 0;
   max-inline-size: 100%;
 }
+
+/* The submit control exists only in the `<noscript>` fallback, so nothing here may give that element a display value: the user agent's own
+   `noscript { display: none }` is what keeps the fallback out of a scripted document, and the element's content is a real button only where
+   scripting is unavailable. With scripting available the selector alone fills the row. */
 
 .uno-context__select {
   min-block-size: 2.25rem;
@@ -505,8 +509,8 @@ main,
   font-size: 0.9rem;
 }
 
-/* `WO-STD-008` §7.3: activation is explicit and needs no script, so each select carries one submit control. It is a 44px target, it inherits
-   the visible focus ring, and it carries the field's own name rather than an invented word. */
+/* The no-script fallback control: activation is explicit where nothing can commit on a change. It is a 44px target, it inherits the visible
+   focus ring, and it carries the field's own name rather than an invented word. */
 .uno-context__go {
   display: inline-flex;
   align-items: center;
@@ -1506,7 +1510,7 @@ html[data-layout="wide"] main.uno-narrow {
   /* `WO-STD-008a` reflow: in the stacked controls the context row is a column-flex child, so its width was its
      content's fit-content size — bounded by the widest option in a select, which at a 320 px viewport or a 200 % root is
      wider than the window. The row takes the column's own width instead and its fields shrink to fit (the select has
-     `min-inline-size: 0` and the submit button keeps its own target). Nothing is clipped or masked; the row simply fits. */
+     `min-inline-size: 0` and a no-script fallback button keeps its own target). Nothing is clipped or masked; the row simply fits. */
   .uno-header__controls > .uno-context {
     inline-size: 100%;
   }
