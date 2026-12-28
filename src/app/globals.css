@@ -1302,8 +1302,17 @@ html[data-layout="wide"] main.uno-narrow {
 .uno-theme {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.4rem;
   min-inline-size: 0;
+}
+
+/* `OWNER-LIVE-03` reflow: a labelled native chooser is a field, not a fixed row. In the sidebar composition the fixed rail strip narrows the
+   header, and on a 320 px document the label and its control no longer fit side by side on every platform's text metrics — the pair then
+   stacked instead of pushing the document sideways. The control keeps its own native option list and its 14rem cap. */
+.uno-menu__label,
+.uno-theme__label {
+  overflow-wrap: anywhere;
 }
 
 .uno-language__link,
