@@ -147,12 +147,20 @@ header's controls region, before the navigation landmark. They are authored pres
 - **The Facet inventory.** A top-level `context.facets` array, in the order visitors see it. Each Facet states its `facetId`, `labels` (one entry per
   authored locale tag), the `sites` it offers (each with its own `siteId` and `labels`) and optionally `defaultSiteId`, which must name one of that
   Facet's own Sites. Nothing is derived from an id, a list position or a Site title: the labels you write are the words on screen.
+- **Directory grouping (`directoryUseDefaultSite`).** A Facet may set `"directoryUseDefaultSite": true` (it then **must** also name a valid
+  `defaultSiteId`) to make the project introduction's website directory present that Facet through its one proved default-Site Home instead of one
+  entry per Site. The entry appears only if that Home is proven published; if it is not, the group contributes nothing rather than substituting
+  another Site. The flag is absent by default, so every existing inventory keeps one entry per proven Site, and it is presentation only: it
+  publishes nothing, changes no address and does not relax the introduction's link confinement.
 - **The `/project/` binding.** `deployment/uno.config.json` binds the `uno`/`project` Site at `{ "pathPrefix": "/project/" }`. That prefix collides
   with neither the root binding nor any other whole-segment prefix, and `tests/unit/uno-serving-qualified-authority.test.ts` re-checks the committed
   declaration on every run. A Site is offered only where it is bound to the authority the visitor is already reading.
 - **Selector names.** Four optional dictionary keys — `context.facet`, `context.site`, `context.page` and `context.language` — present in all five
   shipped dictionaries. A dictionary written before they existed still renders: `context.site` falls back to `site.label`, `context.language` to
   `language.label`, and the Facet and Page selectors to the authored value they are already showing. Add the keys to any new locale you author.
+- **Visible captions.** The Facet, Site and Page captions are visually hidden and remain each control's programmatic name; the selected value stays
+  visible (and a one-choice selector still states its value as text). Language keeps its visible caption wherever it is offered, because an endonym
+  does not state what it is. Nothing about eligibility, order or visibility changes.
 - **One choice is not a choice.** A selector whose eligible set has one member renders that value as text, not a dropdown, and costs no focus stop.
   That is why Uno Project shows a static Site, Page and Language today, and why every Site shows Language as text: each declares exactly one locale.
   Declare a second locale on a Site and its Language becomes a dropdown with no code change.
@@ -190,6 +198,12 @@ Two optional presentation keys place the menu bar and name the artwork the navig
   heading, notice, CTA, focus target or the footer is ever covered. A `sidebar` Site ignores the setting entirely — it renders the rail — and
   a visitor who returns to `bar` gets the Site's authored placement back, because the value is authored presentation and never a stored
   preference.
+- **Menu location (`modeChooser` + `uno-nav`).** Where a Site sets `"modeChooser": true`, its header offers one native chooser —
+  **Sidebar**, **Menu Bar Top**, **Menu Bar Bottom** — and records the chosen location in the existing `uno-nav` cookie. A Site that omits the
+  chooser keeps its authored `mode`/`barPosition`, renders no control and refuses the write. The saved values are `sidebar`, `bar-top` and
+  `bar-bottom`; a legacy saved `bar` is interpreted through the Site's own authored placement (and the `bottom` default), and a legacy saved
+  `sidebar` keeps its meaning. The bar's own disclosure is native: expanded shows marks and labels, collapsed shows the same links, order and
+  `aria-current` with the labels visually hidden (each link keeps its authored name), nothing is stored and a no-script client starts expanded.
 - **Destination artwork (`navigation.items[].artwork`).** An item keeps its built-in `icon` token (the closed vocabulary in
   `src/core/efs/uno-navigation-icon.ts`, unchanged) and may additionally name **one** local artwork reference. Either the shared
   confined-asset declaration — `{ "zone": "brand", "path": "icon-home.svg" }` — or its flat file-name shorthand `"icon-home.svg"`; the zone
@@ -269,6 +283,10 @@ serve the Page (the audit above names yours by exact key):
 | `nav.composition.sidebar` | `UX-05` | the name of the `sidebar` composition inside that group |
 | `nav.composition.bar` | `UX-05` | the name of the `bar` composition inside that group |
 | `site.label` | `R1` | **optional** — the name of the control that moves a visitor between the published websites of this one Entity. A dictionary written before this key is still complete: the switcher is simply not rendered in that locale, and nothing else is affected |
+| `nav.menu.label` | `OWNER-LIVE-03` | **optional** — the collapsed menu bar's disclosure control. An older catalogue falls back to `nav.rail.label` |
+| `nav.menu.sidebar` | `OWNER-LIVE-03` | **optional** — the menu-location chooser's Sidebar option. Falls back to `nav.composition.sidebar` |
+| `nav.menu.top` | `OWNER-LIVE-03` | **optional** — the Menu Bar Top option. Falls back to `nav.composition.bar` |
+| `nav.menu.bottom` | `OWNER-LIVE-03` | **optional** — the Menu Bar Bottom option. Falls back to `nav.composition.bar` |
 
 The four navigation keys are the ones this release adds, and they behave like every other key: a dictionary that predates them is incomplete, and the
 product **refuses** to render a Page in that locale rather than showing it with English labels. That refusal is deliberate and was proved end to end — a

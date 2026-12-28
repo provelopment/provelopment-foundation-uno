@@ -333,16 +333,20 @@ describe("the optional dictionary keys", () => {
     return partial;
   };
 
-  it("keeps the four selector names and `site.label` optional, and the reference set complete anyway", () => {
+  it("keeps the selector names, the menu words and `site.label` optional, and the reference set complete anyway", () => {
     // The optional list is the migration contract: exactly the keys a dictionary authored before the key existed may omit. `WO-STD-008`
-    // added the four selector names, so an installation that has not authored them keeps rendering rather than refusing every Page over one
-    // missing word — the selector falls back instead.
+    // added the four selector names and `OWNER-LIVE-03` the four menu words, so an installation that has not authored them keeps rendering
+    // rather than refusing every Page over one missing word — the control falls back instead.
     expect([...UNO_DICTIONARY_OPTIONAL_KEYS]).toEqual([
       "site.label",
       "context.facet",
       "context.site",
       "context.page",
       "context.language",
+      "nav.menu.label",
+      "nav.menu.sidebar",
+      "nav.menu.top",
+      "nav.menu.bottom",
     ]);
     for (const key of UNO_DICTIONARY_OPTIONAL_KEYS) {
       expect(UNO_DICTIONARY_REQUIRED_KEYS).not.toContain(key);

@@ -2225,7 +2225,12 @@ async function proveSiteDestination(input: {
  * contributes nothing, and neither does one whose destination cannot be proven — the caller offers what is really there.
  */
 async function collectProvenSites(intent: UnoSiteDestinationIntent): Promise<
-  | { readonly status: "planned"; readonly candidates: readonly UnoSiteSwitchCandidate[] }
+  | {
+      readonly status: "planned";
+      readonly candidates: readonly UnoSiteSwitchCandidate[];
+      /** The authored context facets, carried so the introduction's directory can apply its opt-in projection without a second file read. */
+      readonly facets: readonly UnoSiteDirectoryGrouping[];
+    }
   | { readonly status: "absent"; readonly reason: UnoServingSiteSwitchAbsence }
 > {
   const authority = readAuthority();
@@ -2266,7 +2271,51 @@ async function collectProvenSites(intent: UnoSiteDestinationIntent): Promise<
       }),
     );
   }
-  return { status: "planned", candidates: Object.freeze(candidates) };
+  const grouping: UnoSiteDirectoryGrouping[] = (presentation.config.context?.facets ?? []).map((facet) =>
+    Object.freeze({
+      facetId: facet.facetId,
+      defaultSiteId: facet.defaultSiteId,
+      directoryUseDefaultSite: facet.directoryUseDefaultSite,
+    }),
+  );
+  return { status: "planned", candidates: Object.freeze(candidates), facets: Object.freeze(grouping) };
+}
+
+/**
+ * One authored Facet's directory projection (`OWNER-LIVE-03` §5), as the introduction's planner needs it.
+ *
+ * It carries the declared representative and the opt-in flag and nothing else: no Page, no route and no destination. The proven candidate list
+ * remains the only source of addresses.
+ */
+export interface UnoSiteDirectoryGrouping {
+  readonly facetId: string;
+  readonly defaultSiteId: string | null;
+  readonly directoryUseDefaultSite: boolean;
+}
+
+/**
+ * Apply the authored directory grouping to the proven candidates, preserving their order.
+ *
+ * THE RULE. A Facet that opted in (`directoryUseDefaultSite: true`) contributes only its declared representative — the one proven Home of its
+ * `defaultSiteId` — so six regional Sites of one business appear once, at the representative's own proven address. A representative that could not
+ * be proven contributes nothing at all: the flag names the Site that must answer, and substituting another Site's Home would advertise a website
+ * the operator did not choose. Every Facet without the flag keeps exactly the one-entry-per-proven-Site behaviour it had, in the same order.
+ */
+export function groupUnoSiteDirectoryEntries(
+  entries: readonly UnoSiteSwitchCandidate[],
+  facets: readonly UnoSiteDirectoryGrouping[],
+): readonly UnoSiteSwitchCandidate[] {
+  const representatives = new Map<string, string>();
+  for (const facet of facets) {
+    if (facet.directoryUseDefaultSite && facet.defaultSiteId !== null) representatives.set(facet.facetId, facet.defaultSiteId);
+  }
+  if (representatives.size === 0) return entries;
+  return Object.freeze(
+    entries.filter((entry) => {
+      const representative = representatives.get(entry.site.facetId);
+      return representative === undefined || entry.site.siteId === representative;
+    }),
+  );
 }
 
 /**
@@ -2306,9 +2355,11 @@ export type UnoServingSiteDirectoryOutcome =
 export async function planUnoServingSiteDirectory(): Promise<UnoServingSiteDirectoryOutcome> {
   const collected = await collectProvenSites(null);
   if (collected.status === "absent") return collected;
-  return collected.candidates.length === 0
+  // `OWNER-LIVE-03` §5: the opt-in projection is applied here and only here — after every destination was proven, over the authored facets.
+  const entries = groupUnoSiteDirectoryEntries(collected.candidates, collected.facets);
+  return entries.length === 0
     ? { status: "absent", reason: "site-switch:no-eligible-site" }
-    : { status: "planned", entries: collected.candidates };
+    : { status: "planned", entries };
 }
 
 /**

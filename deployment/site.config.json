@@ -61,12 +61,13 @@
       {
         "facetId": "landscapes",
         "defaultSiteId": "ww",
+        "directoryUseDefaultSite": true,
         "labels": {
-          "en-001": "Demo Business 1",
-          "en-GB": "Demo Business 1",
-          "en-US": "Demo Business 1",
-          "en-AU": "Demo Business 1",
-          "en-CA": "Demo Business 1"
+          "en-001": "Ashcombe Landscapes & Gardens",
+          "en-GB": "Ashcombe Landscapes & Gardens",
+          "en-US": "Ashcombe Landscapes & Gardens",
+          "en-AU": "Ashcombe Landscapes & Gardens",
+          "en-CA": "Ashcombe Landscapes & Gardens"
         },
         "sites": [
           {
@@ -135,11 +136,11 @@
         "facetId": "cleaning",
         "defaultSiteId": "ww",
         "labels": {
-          "en-001": "Demo Business 2",
-          "en-GB": "Demo Business 2",
-          "en-US": "Demo Business 2",
-          "en-AU": "Demo Business 2",
-          "en-CA": "Demo Business 2"
+          "en-001": "Ashcombe Cleaning Co.",
+          "en-GB": "Ashcombe Cleaning Co.",
+          "en-US": "Ashcombe Cleaning Co.",
+          "en-AU": "Ashcombe Cleaning Co.",
+          "en-CA": "Ashcombe Cleaning Co."
         },
         "sites": [
           {

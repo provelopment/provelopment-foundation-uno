@@ -27,9 +27,18 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { isUnoBrandFileName, resolveUnoBrandAsset, validateUnoSvgArtwork } from "../../src/adapters/brand/uno-brand-asset";
-import { UnoNavigationGlyph, UnoSiteFrame, UnoSiteRail } from "../../src/components/uno-site-shell";
+import { UnoNavigationGlyph, UnoSiteFrame, UnoSiteNavigation, UnoSiteRail } from "../../src/components/uno-site-shell";
 import { UNO_NAVIGATION_ICONS, isUnoNavigationIcon } from "../../src/core/efs/uno-navigation-icon";
-import { readUnoBarPosition, readUnoNavigationToggleArtwork } from "../../src/core/efs/uno-presentation-shell";
+import {
+  UNO_MENU_LOCATIONS,
+  isUnoMenuLocation,
+  readUnoBarPosition,
+  readUnoNavigationToggleArtwork,
+  unoAuthoredMenuLocation,
+  unoResolveMenuLocation,
+  unoResolveTheme,
+  unoThemeChoiceOffered,
+} from "../../src/core/efs/uno-presentation-shell";
 import type { UnoDictionary } from "../../src/core/i18n/uno-dictionary";
 
 /** One accepted Page plan, with only the fields navigation actually reads. */
@@ -766,5 +775,80 @@ describe("the committed configuration agrees with the committed manifest", () =>
         }
       }
     }
+  });
+});
+
+/**
+ * `OWNER-LIVE-03` §2–§4 — the menu location, the bar disclosure and the display scheme.
+ *
+ * WHY THESE ARE PURE CASES PLUS ONE RENDER. The three values, the legacy interpretation and the scheme precedence are decisions a server makes from a
+ * declaration and two saved preferences; the rendered landmark is server HTML with one native disclosure and one list. Nothing here asserts an
+ * address, a demo title or a Site: the values are the test's own.
+ */
+describe("OWNER-LIVE-03 — menu location, bar disclosure and display scheme", () => {
+  it("maps the authored composition and placement to exactly one of three locations", () => {
+    expect([...UNO_MENU_LOCATIONS]).toEqual(["sidebar", "bar-top", "bar-bottom"]);
+    expect(isUnoMenuLocation("sidebar")).toBe(true);
+    expect(isUnoMenuLocation("bar")).toBe(false);
+    expect(unoAuthoredMenuLocation({ mode: "sidebar", barPosition: null })).toBe("sidebar");
+    expect(unoAuthoredMenuLocation({ mode: "bar", barPosition: "top" })).toBe("bar-top");
+    expect(unoAuthoredMenuLocation({ mode: "bar", barPosition: "bottom" })).toBe("bar-bottom");
+    // An omitted placement keeps the historical bottom default; so does a Site that authored no composition at all.
+    expect(unoAuthoredMenuLocation({ mode: "bar", barPosition: null })).toBe("bar-bottom");
+    expect(unoAuthoredMenuLocation({ mode: null, barPosition: null })).toBe("bar-bottom");
+  });
+
+  it("honours a saved location only where the Site offered the chooser, and reads legacy `bar` through its own placement", () => {
+    const offered = { mode: "bar" as const, barPosition: "top" as const, navigationChooser: true };
+    expect(unoResolveMenuLocation(offered, "sidebar")).toBe("sidebar");
+    expect(unoResolveMenuLocation(offered, "bar-bottom")).toBe("bar-bottom");
+    expect(unoResolveMenuLocation(offered, "bar")).toBe("bar-top");
+    expect(unoResolveMenuLocation(offered, "nonsense")).toBe("bar-top");
+    expect(unoResolveMenuLocation(offered, undefined)).toBe("bar-top");
+    // A chooser-disabled Site keeps its authored presentation whatever a browser arrives with.
+    const fixed = { mode: "bar" as const, barPosition: "bottom" as const, navigationChooser: false };
+    expect(unoResolveMenuLocation(fixed, "sidebar")).toBe("bar-bottom");
+    expect(unoResolveMenuLocation(fixed, "bar-top")).toBe("bar-bottom");
+  });
+
+  it("resolves the document scheme: a fixed authored scheme wins, an auto Site follows Light/Dark and otherwise System", () => {
+    expect(unoThemeChoiceOffered("auto")).toBe(true);
+    expect(unoThemeChoiceOffered("light")).toBe(false);
+    expect(unoThemeChoiceOffered(null)).toBe(false);
+    expect(unoResolveTheme("light", "dark")).toEqual({ document: "light", choice: "light" });
+    expect(unoResolveTheme("dark", "auto")).toEqual({ document: "dark", choice: "dark" });
+    expect(unoResolveTheme("auto", "dark")).toEqual({ document: "dark", choice: "dark" });
+    // System is the absence of a document override, so the stylesheet's media query keeps answering the operating system.
+    expect(unoResolveTheme("auto", "auto")).toEqual({ document: null, choice: "auto" });
+    expect(unoResolveTheme("auto", "nonsense")).toEqual({ document: null, choice: "auto" });
+    expect(unoResolveTheme(null, "light")).toEqual({ document: "light", choice: "light" });
+  });
+
+  it("renders one native disclosure over the same links, order, current Page and authored names", () => {
+    const dictionary = JSON.parse(
+      readFileSync(resolve(process.cwd(), "deployment/i18n/en-001.json"), "utf8"),
+    ) as UnoDictionary;
+    const html = renderToStaticMarkup(
+      createElement(UnoSiteNavigation, {
+        copy: dictionary,
+        entries: [
+          { pageId: "home", href: "/en-001", label: "Home", current: true, icon: "home" as const },
+          { pageId: "about", href: "/en-001/about", label: "About", current: false, icon: "about" as const },
+        ],
+        variant: "bar",
+      }),
+    );
+    // One list, expanded by default, behind one labelled native toggle.
+    expect(html).toContain('<details class="uno-nav__disclosure" open="">');
+    expect(html).toContain('<summary class="uno-nav__toggle">');
+    expect((html.match(/<ul class="uno-nav__list">/gu) ?? []).length).toBe(1);
+    expect((html.match(/<li>/gu) ?? []).length).toBe(2);
+    // The authored label is the link's accessible name in both states, so the collapsed mark can never be an unnamed link.
+    expect(html).toContain('aria-label="Home"');
+    expect(html).toContain('aria-label="About"');
+    expect((html.match(/aria-current="page"/gu) ?? []).length).toBe(1);
+    expect((html.match(/<span class="uno-nav__label">/gu) ?? []).length).toBe(2);
+    // A confined mark or the built-in glyph, per destination, always decorative.
+    expect((html.match(/<svg aria-hidden="true" class="uno-nav__icon"/gu) ?? []).length).toBe(2);
   });
 });
