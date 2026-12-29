@@ -905,3 +905,77 @@ describe("OWNER-LIVE-03 — menu location, bar disclosure and display scheme", (
     expect((html.match(/<svg aria-hidden="true" class="uno-nav__icon"/gu) ?? []).length).toBe(2);
   });
 });
+
+/**
+ * `OWNER-LIVE-04` AC1 — a collapsed destination's authored label returns as a tooltip.
+ *
+ * WHY THIS IS A CONTRACT, NOT A SCREENSHOT. The rendered HTML already carries each destination's localized `entry.label` as both the
+ * link's accessible name and its caption; what AC1 restores is a stylesheet-only presentation of that same node, plus one dismissal key
+ * in the existing focus island. The real geometry, hover, focus, clipping and contrast behaviour is proved in Chromium by
+ * `scripts/verify-u01-http.mjs`; here the shell and the stylesheet must not regress the contract those rules depend on.
+ */
+describe("OWNER-LIVE-04 — collapsed navigation tooltips", () => {
+  const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
+  const dictionary = JSON.parse(read("deployment/i18n/en-001.json")) as UnoDictionary;
+  const stylesheet = read("src/app/globals.css");
+  const island = read("src/components/uno-focus-visibility.tsx");
+
+  // Deliberately not English navigation words: the tooltip must show whatever the Site authored, never a string of its own.
+  const entries = [
+    { pageId: "home", href: "/en-001", label: "Startseite", current: true, icon: "home" as const },
+    { pageId: "about", href: "/en-001/about", label: "Über uns", current: false, icon: "about" as const },
+  ];
+
+  it("renders each localized label once per destination, as both its caption and its accessible name, with no title attribute", () => {
+    for (const html of [
+      renderToStaticMarkup(createElement(UnoSiteNavigation, { copy: dictionary, entries, variant: "bar" })),
+      renderToStaticMarkup(
+        createElement(UnoSiteRail, { copy: dictionary, entries, railHrefOf: null, state: "compact" }),
+      ),
+    ]) {
+      for (const entry of entries) {
+        expect(html).toContain(`aria-label="${entry.label}"`);
+        expect(html).toContain(`<span class="uno-nav__label">${entry.label}</span>`);
+      }
+      // One caption per destination: the panel's own label is a different node, so a duplicated tooltip cannot appear.
+      expect((html.match(/<span class="uno-nav__label">/gu) ?? []).length).toBe(entries.length);
+      // A native `title` would not open on keyboard focus and would double the styled box.
+      expect(html).not.toMatch(/\stitle=/u);
+    }
+  });
+
+  it("paints that caption as a tooltip only in a collapsed state, and only where anchor positioning can keep it unclipped", () => {
+    expect(stylesheet).toContain(
+      "@supports (anchor-name: --uno-nav-tooltip) and (position-anchor: --uno-nav-tooltip) and (anchor-scope: --uno-nav-tooltip)",
+    );
+    // The closed menu bar, at every width.
+    expect(stylesheet).toContain(
+      ".uno-nav__disclosure:not([open]) .uno-nav__list a:is(:hover, :focus):not([data-uno-tooltip-dismissed]) > .uno-nav__label",
+    );
+    // The compact rail above the band, and the narrow strip below it.
+    expect(stylesheet).toContain(
+      '.uno-rail[data-state="compact"] .uno-rail__list a:is(:hover, :focus):not([data-uno-tooltip-dismissed]) > .uno-nav__label',
+    );
+    expect(stylesheet).toContain(
+      ".uno-rail__list a:is(:hover, :focus):not([data-uno-tooltip-dismissed]) > .uno-nav__label",
+    );
+    // An expanded bar or rail keeps its caption in place and never gains a floating copy.
+    expect(stylesheet).not.toContain(".uno-nav__disclosure[open] .uno-nav__list a:is(:hover");
+    expect(stylesheet).not.toContain('.uno-rail[data-state="expanded"] .uno-rail__list a:is(:hover');
+    // The rail shares the same anchor contract: its list is `.uno-rail__list`, not the bar's `.uno-nav__list`.
+    expect(stylesheet).toContain(".uno-rail__list a:has(> .uno-nav__label) {");
+    // The box is anchored per destination, never absolutely positioned inside a scroll container that would clip it.
+    expect(stylesheet).toContain("anchor-scope: --uno-nav-tooltip");
+    expect(stylesheet).toContain("position: fixed;");
+  });
+
+  it("dismisses on Escape through the existing focus island without adding state or a second script", () => {
+    expect(island).toContain("const NAV_TOOLTIP_DISMISSED = 'data-uno-tooltip-dismissed';");
+    expect(island).toContain("event.key !== 'Escape'");
+    expect(island).toContain("'pointerover'");
+    // The island stays an enhancement with no rendered output and no React state of its own.
+    expect(island).not.toContain("useState");
+    expect(island).toContain("return null;");
+  });
+});
+
