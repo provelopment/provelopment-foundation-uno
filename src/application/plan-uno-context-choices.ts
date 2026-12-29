@@ -56,6 +56,12 @@ export interface UnoContextPageCandidate {
   readonly pageId: string;
   readonly label: string;
   readonly href: string;
+  /**
+   * `OWNER-LIVE-05` AC5: the declaration-derived group this Page belongs to. `content` (the default, so an existing caller stays valid) is
+   * the Site's own navigation and informational Pages; `legal` is the set the Site explicitly declared in its footer's legal link set.
+   * It is presentation grouping only — it changes no destination, no eligibility and no order inside either group.
+   */
+  readonly group?: "content" | "legal";
 }
 
 /** One eligible language of the selected Site. */
@@ -83,12 +89,14 @@ export interface UnoContextChoicesInput {
   };
 }
 
-/** One rendered choice: the proved destination, the authored label, and whether this is where the visitor already is. */
+/** One rendered choice: the proved destination, the authored label, whether this is where the visitor already is, and its declared group. */
 export interface UnoContextOption {
   /** The proved same-origin destination path, which is also the form's action suffix. Never empty. */
   readonly value: string;
   readonly label: string;
   readonly current: boolean;
+  /** `OWNER-LIVE-05` AC5: the group this choice is presented under. Always present, defaulting to `content`. */
+  readonly group: "content" | "legal";
 }
 
 /** One planned selector. `kind` is the form the shell must render, and `visible` is the authored decision applied. */
@@ -184,7 +192,12 @@ export function resolveUnoContextGroupTarget(input: {
 
 /** One selector's options: anything unproved is dropped, and two choices for one destination are one choice. */
 function optionsOf(
-  candidates: readonly { readonly label: unknown; readonly href: unknown; readonly current: boolean }[],
+  candidates: readonly {
+    readonly label: unknown;
+    readonly href: unknown;
+    readonly current: boolean;
+    readonly group?: "content" | "legal";
+  }[],
 ): UnoContextOption[] {
   const options: UnoContextOption[] = [];
   const seen = new Set<string>();
@@ -193,7 +206,15 @@ function optionsOf(
     if (!isOptionLabel(candidate.label)) continue;
     if (seen.has(candidate.href)) continue;
     seen.add(candidate.href);
-    options.push(Object.freeze({ value: candidate.href, label: candidate.label, current: candidate.current }));
+    options.push(
+      Object.freeze({
+        value: candidate.href,
+        label: candidate.label,
+        current: candidate.current,
+        // `OWNER-LIVE-05` AC5: an older caller supplies no group, which is exactly the `content` group.
+        group: candidate.group === "legal" ? "legal" : "content",
+      }),
+    );
   }
   return options;
 }
@@ -210,15 +231,21 @@ function planSelector(
   options: readonly UnoContextOption[],
 ): UnoContextSelectorPlan | null {
   if (options.length === 0) return null;
-  const current = options.find((option) => option.current) ?? options[0];
+  // `OWNER-LIVE-05` AC5: `content` precedes `legal` and each group keeps its own order. The serving layer already supplies this order;
+  // the stable partition makes the invariant hold for any caller rather than only for the one that remembered to sort.
+  const ordered = [
+    ...options.filter((option) => option.group !== "legal"),
+    ...options.filter((option) => option.group === "legal"),
+  ];
+  const current = ordered.find((option) => option.current) ?? ordered[0];
   if (current === undefined) return null;
   return Object.freeze({
     key,
     visible,
-    kind: options.length > 1 ? "select" : "static",
+    kind: ordered.length > 1 ? "select" : "static",
     currentLabel: current.label,
     currentValue: current.value,
-    options: Object.freeze([...options]),
+    options: Object.freeze([...ordered]),
   });
 }
 
@@ -260,6 +287,7 @@ export function planUnoContextChoices(input: UnoContextChoicesInput): UnoContext
       label: page.label,
       href: page.href,
       current: page.pageId === input.current.pageId,
+      group: page.group,
     })),
   );
 

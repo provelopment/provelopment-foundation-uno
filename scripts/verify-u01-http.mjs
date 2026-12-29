@@ -380,6 +380,8 @@ function selectPreferenceControlTarget({ manifest, siteAddresses, presentation }
   );
 
   const candidates = [];
+  /** `OWNER-LIVE-05` AC5: the first Site that declares a legal set, for the grouped Page-selector proof. */
+  const groupingCandidates = [];
   for (const entry of declared) {
     const facetId = entry?.site?.facetId;
     const siteId = entry?.site?.siteId;
@@ -413,16 +415,28 @@ function selectPreferenceControlTarget({ manifest, siteAddresses, presentation }
       locale: locale.toLowerCase(),
       routePath: isHome(page) ? "" : page.route.join("/"),
     });
+    if ((entry?.footer?.legal?.items ?? []).length > 0) {
+      groupingCandidates.push({
+        groupingSite: `${facetId}/${siteId}`,
+        prefix: String(binding.pathPrefix ?? "").replace(/\/$/u, ""),
+        locale: locale.toLowerCase(),
+        routePath: isHome(page) ? "" : page.route.join("/"),
+      });
+    }
   }
 
   const target = candidates.find((candidate) => candidate.prefix !== "") ?? candidates[0];
-  if (target === undefined) return singleSite;
+  const grouping = groupingCandidates[0];
   // A Home Page is the Site root itself: `${prefix}/${locale}`, with no `/home` segment to invent.
-  const controlPage =
-    target.routePath === ""
-      ? `${target.prefix}/${target.locale}`
-      : `${target.prefix}/${target.locale}/${target.routePath}`;
-  return { controlSite: target.controlSite, controlPage, controlLocale: target.locale };
+  const pageOf = (candidate) =>
+    candidate.routePath === "" ? `${candidate.prefix}/${candidate.locale}` : `${candidate.prefix}/${candidate.locale}/${candidate.routePath}`;
+  return {
+    controlSite: target?.controlSite ?? singleSite.controlSite,
+    controlPage: target === undefined ? singleSite.controlPage : pageOf(target),
+    controlLocale: target?.locale ?? singleSite.controlLocale,
+    groupingSite: grouping?.groupingSite ?? null,
+    groupingPage: grouping === undefined ? null : pageOf(grouping),
+  };
 }
 
 /**
@@ -476,6 +490,28 @@ async function checkPreferenceMatrix({ base, manifest, siteAddresses, presentati
     if (!check(`${label}: ${home} serves its Home for the preference matrix`, fresh.status === 200, `status ${fresh.status}`)) {
       continue;
     }
+    // `OWNER-LIVE-05` AC1–AC3: the three preference controls are footer controls. Each Site that offers one renders it inside the footer landmark
+    // and never inside the header, which keeps the header for identity, context and language.
+    const footerLandmark = fresh.body.match(/<footer class="uno-footer"[\s\S]*?<\/footer>/u)?.[0] ?? "";
+    const headerLandmark = fresh.body.match(/<header class="uno-header"[\s\S]*?<\/header>/u)?.[0] ?? "";
+    const offeredControls = ["uno-layout-choice", "uno-menu-location", "uno-theme-choice"].filter((id) =>
+      fresh.body.includes(`id="${id}"`),
+    );
+    check(
+      `${label}: every preference control it offers is a footer control`,
+      offeredControls.length > 0 &&
+        offeredControls.every(
+          (id) => footerLandmark.includes(`id="${id}"`) && !headerLandmark.includes(`id="${id}"`),
+        ),
+      `${offeredControls.join(",")}`,
+    );
+    // `OWNER-LIVE-05` AC3 (`O5`): one listener per document, counted by content — a served document also carries the focus island and Next runtime.
+    const commitScript = 'if (!root || root.hasAttribute("data-uno-commit-on-change-installed")) return;';
+    check(
+      `${label}: exactly one commit-on-change script is emitted`,
+      fresh.body.split(commitScript).length - 1 === 1,
+      `${fresh.body.split(commitScript).length - 1}`,
+    );
     if (entry.modeChooser === true) {
       controls += 1;
       check(
@@ -536,6 +572,33 @@ async function checkPreferenceMatrix({ base, manifest, siteAddresses, presentati
       );
     }
 
+    if (entry.layout === "narrow" || entry.layout === "wide") {
+      controls += 1;
+      // `OWNER-LIVE-05` AC1: a fresh visitor is served the Site's own width; the control states it and no document override is present.
+      check(
+        `${label}: the served Layout states this Site's authored width`,
+        committed(fresh.body, "uno-layout-choice") === entry.layout && documentAttribute(fresh.body, "data-layout") === null,
+        `${committed(fresh.body, "uno-layout-choice")}/${documentAttribute(fresh.body, "data-layout")}`,
+      );
+      for (const value of ["narrow", "wide"]) {
+        const response = await read(`uno-layout=${value}`);
+        check(
+          `${label}: a saved ${value} width is applied and stated`,
+          response.status === 200 &&
+            documentAttribute(response.body, "data-layout") === value &&
+            committed(response.body, "uno-layout-choice") === value,
+          `${documentAttribute(response.body, "data-layout")}/${committed(response.body, "uno-layout-choice")}`,
+        );
+      }
+      const unrecognisedLayout = await read("uno-layout=bogus");
+      check(
+        `${label}: an unrecognised saved width falls back to the authored one`,
+        documentAttribute(unrecognisedLayout.body, "data-layout") === null &&
+          committed(unrecognisedLayout.body, "uno-layout-choice") === entry.layout,
+        `${documentAttribute(unrecognisedLayout.body, "data-layout")}/${committed(unrecognisedLayout.body, "uno-layout-choice")}`,
+      );
+    }
+
     if (entry.modeChooser === true || entry.theme === "auto") {
       // Four preferences at once: each still applies, so no control's value leaks into another's.
       const combined = await read("uno-nav=sidebar; uno-theme=dark; uno-rail=expanded; uno-layout=wide");
@@ -550,6 +613,119 @@ async function checkPreferenceMatrix({ base, manifest, siteAddresses, presentati
     }
   }
   check("the committed declaration offers at least one preference control to prove", controls > 0, String(controls));
+}
+
+/**
+ * `OWNER-LIVE-05` AC4/AC5 — the Page selector: 100 % retention, concise authored names and declaration-derived Content/Legal grouping.
+ *
+ * WHY IT IS DERIVED. The eligible Page set is the Site's own published Pages at its own prefix and declared locale, the concise name is the
+ * authored navigation label that Site already renders in its bar/rail, and the legal group is exactly the footer legal set minus anything the
+ * primary navigation already places. Every expectation is read from the committed declarations, so a renamed Site, a new Page or a re-authored
+ * label moves the proof with it. No Site, Page, locale or business word is named here.
+ */
+async function checkPageSelectorGrouping({ base, manifest, siteAddresses, presentation }) {
+  const bindings = Array.isArray(siteAddresses?.sites) ? siteAddresses.sites : [];
+  const declared = Array.isArray(presentation?.sites) ? presentation.sites : [];
+  const inventory = Array.isArray(presentation?.context?.facets) ? presentation.context.facets : null;
+  const sites = (manifest?.entities ?? []).flatMap((entity) =>
+    (entity?.facets ?? []).flatMap((facet) =>
+      (facet?.sites ?? []).map((site) => ({ facetId: facet.id, siteId: site.id, site })),
+    ),
+  );
+  const optionsOf = (selectBody) =>
+    [...selectBody.matchAll(/<option\b[^>]*value="([^"]*)"[^>]*>([^<]*)<\/option>/gu)].map((match) => ({
+      value: match[1] ?? "",
+      label: (match[2] ?? "").trim(),
+    }));
+
+  for (const entry of declared) {
+    const facetId = entry?.site?.facetId;
+    const siteId = entry?.site?.siteId;
+    if (typeof facetId !== "string" || typeof siteId !== "string") continue;
+    const binding = bindings.find((candidate) => candidate?.facetId === facetId && candidate?.siteId === siteId);
+    const site = sites.find((candidate) => candidate.facetId === facetId && candidate.siteId === siteId)?.site;
+    const locale = site?.locales?.defaultLocale;
+    if (binding === undefined || typeof locale !== "string") continue;
+    const published = (site?.pages ?? []).filter((page) => page?.publication === "published" && Array.isArray(page?.route));
+    if (published.length < 2) continue;
+
+    const prefix = String(binding.pathPrefix ?? "").replace(/\/$/u, "");
+    const localeTag = locale.toLowerCase();
+    const hrefOfPage = (page) =>
+      page.route.length === 1 && page.route[0] === "home"
+        ? `${prefix}/${localeTag}`
+        : `${prefix}/${localeTag}/${page.route.join("/")}`;
+    const pageById = new Map(published.map((page) => [page.id, page]));
+    const home = `${prefix}/${localeTag}`;
+    const response = await request(`${base}${home}`);
+    if (!check(`${facetId}/${siteId}: ${home} serves its Home for the Page selector`, response.status === 200, `status ${response.status}`)) {
+      continue;
+    }
+    const selectBody = response.body.match(/<select\b[^>]*id="uno-context-page"[^>]*>([\s\S]*?)<\/select>/u)?.[1] ?? null;
+    if (inventory === null) {
+      check(`${facetId}/${siteId}: an installation with no context inventory renders no Page selector`, selectBody === null);
+      continue;
+    }
+    if (!check(`${facetId}/${siteId}: the Page selector is rendered`, selectBody !== null)) continue;
+
+    const options = optionsOf(selectBody);
+    const expectedValues = [...new Set(published.map(hrefOfPage))].sort();
+    check(
+      `${facetId}/${siteId}: the Page selector retains every eligible Page exactly once`,
+      JSON.stringify(options.map((option) => option.value).sort()) === JSON.stringify(expectedValues),
+      `${options.length} of ${expectedValues.length}`,
+    );
+    check(
+      `${facetId}/${siteId}: every Page option has a non-empty label and no destination repeats`,
+      options.every((option) => option.label.length > 0) && new Set(options.map((option) => option.value)).size === options.length,
+    );
+
+    // `AC4`: the concise name is the authored navigation label for this locale, not the Page's verbose heading.
+    for (const item of entry?.navigation?.items ?? []) {
+      const label = item?.labels?.[locale];
+      const page = pageById.get(item?.page);
+      if (typeof label !== "string" || label.length === 0 || page === undefined) continue;
+      const option = options.find((candidate) => candidate.value === hrefOfPage(page));
+      check(
+        `${facetId}/${siteId}: the Page option for ${item.page} uses its authored navigation label`,
+        option !== undefined && option.label === label,
+        option === undefined ? "no option" : option.label,
+      );
+    }
+    // `AC5`: the legal group is the authored footer legal set, minus any Page the primary navigation already places; Content leads.
+    const primaryIds = new Set((entry?.navigation?.items ?? []).map((item) => item?.page));
+    const legalHrefs = (entry?.footer?.legal?.items ?? [])
+      .map((item) => item?.page)
+      .filter((pageId) => typeof pageId === "string" && !primaryIds.has(pageId))
+      .map((pageId) => pageById.get(pageId))
+      .filter((page) => page !== undefined)
+      .map(hrefOfPage);
+    const groupBodies = [...selectBody.matchAll(/<optgroup\b[^>]*label="([^"]*)"[^>]*>([\s\S]*?)<\/optgroup>/gu)];
+    if (legalHrefs.length === 0) {
+      check(`${facetId}/${siteId}: a single-group Site renders a flat option list with no empty group`, groupBodies.length === 0, `${groupBodies.length}`);
+      continue;
+    }
+    check(`${facetId}/${siteId}: the Page selector separates Content and Legal with two native groups`, groupBodies.length === 2, `${groupBodies.length}`);
+    if (groupBodies.length !== 2) continue;
+    const [contentGroup, legalGroup] = groupBodies;
+    check(
+      `${facetId}/${siteId}: every group is visibly named`,
+      (contentGroup?.[1] ?? "").trim().length > 0 && (legalGroup?.[1] ?? "").trim().length > 0,
+      `${contentGroup?.[1] ?? ""}/${legalGroup?.[1] ?? ""}`,
+    );
+    check(
+      `${facetId}/${siteId}: the Legal group holds exactly the authored legal Pages in authored order`,
+      JSON.stringify(optionsOf(legalGroup?.[2] ?? "").map((option) => option.value)) === JSON.stringify(legalHrefs),
+      JSON.stringify(optionsOf(legalGroup?.[2] ?? "").map((option) => option.value)),
+    );
+    const contentValues = optionsOf(contentGroup?.[2] ?? "").map((option) => option.value);
+    check(
+      `${facetId}/${siteId}: Content leads and holds every other eligible Page`,
+      JSON.stringify(contentValues) ===
+        JSON.stringify(options.filter((option) => !legalHrefs.includes(option.value)).map((option) => option.value)),
+      `${contentValues.length} content`,
+    );
+  }
 }
 
 /** Assert the visitor-facing content of the served homepage. */
@@ -1027,7 +1203,7 @@ function startAuthorityProxy(targetPort) {
  * committed declarations, and every branch that depends on authored content (context selectors, a chooser) is entered only when that content is
  * actually rendered. It writes nothing durable: each context is closed, and the choices it records live only in that ephemeral profile.
  */
-async function checkBrowserControls({ nextPort, controlPage }) {
+async function checkBrowserControls({ nextPort, controlPage, groupingPage }) {
   const chromium = await loadChromium();
   if (chromium === null) {
     check("the pinned Playwright Chromium is available", false, "playwright/chromium could not be loaded");
@@ -1050,6 +1226,40 @@ async function checkBrowserControls({ nextPort, controlPage }) {
     const url = `http://${HOST}:${proxyPort}${controlPage}`;
     await page.goto(url, { waitUntil: "load" });
     await settle(page);
+
+    // `OWNER-LIVE-05` AC1–AC3: the three display preferences are footer controls with visible labels, and the header no longer carries them.
+    const placement = await page.evaluate(() => {
+      const footer = document.querySelector("footer.uno-footer");
+      const header = document.querySelector("header.uno-header");
+      return ["uno-layout-choice", "uno-menu-location", "uno-theme-choice"].map((id) => {
+        const control = document.getElementById(id);
+        const label = document.querySelector(`label[for="${id}"]`);
+        return {
+          id,
+          exists: control !== null,
+          footer: control !== null && footer !== null && footer.contains(control),
+          header: control !== null && header !== null && header.contains(control),
+          labelled: label !== null && (label.textContent ?? "").trim().length > 0 && label.getBoundingClientRect().height > 0,
+        };
+      });
+    });
+    check(
+      "every offered display preference is a visibly labelled footer control, absent from the header",
+      placement.every((entry) => entry.exists && entry.footer && !entry.header && entry.labelled),
+      JSON.stringify(placement),
+    );
+    // `OWNER-LIVE-05` AC3 (`O5`): count the listener by its own text, once per document.
+    check(
+      "the document carries exactly one commit-on-change listener",
+      (await page.evaluate(
+        () => (document.documentElement.innerHTML.match(/data-uno-commit-on-change-installed"\)\) return;/gu) ?? []).length,
+      )) === 1,
+    );
+    // `OWNER-LIVE-05` AC5: the control Site declares no legal set, so its Page dropdown is flat and carries no empty group.
+    check(
+      "a Site with one Page group renders its options flat, with no empty group",
+      (await page.locator("#uno-context-page optgroup").count()) === 0,
+    );
 
     // `F1`/`F5`: a fresh profile meets a chooser-enabled Site at **Menu Bar Top**, and a fresh display choice is System — the server's own truth,
     // asserted before any choice is submitted.
@@ -1420,6 +1630,83 @@ async function checkBrowserControls({ nextPort, controlPage }) {
       await page.emulateMedia({ colorScheme: "no-preference" });
     }
 
+    // `OWNER-LIVE-05` AC1: the footer Layout dropdown applies the chosen width, persists it, leaves nav/theme/identity alone, and commits only a
+    // changed value. The keyboard path is the same native control, so it is exercised from the option the pointer left the document on.
+    await page.goto(url, { waitUntil: "load" });
+    await settle(page);
+    const layout = page.locator("#uno-layout-choice");
+    const hasLayout = (await layout.count()) === 1;
+    check("a Site that declares a width offers the Layout dropdown", hasLayout);
+    if (hasLayout) {
+      const layoutPosts = () => posts.filter((candidate) => candidate.includes("/uno-layout/choice")).length;
+      const servedLayout = await layout.inputValue();
+      const otherLayout = servedLayout === "narrow" ? "wide" : "narrow";
+      const columnWidth = () => page.evaluate(() => document.querySelector("main#main")?.getBoundingClientRect().width ?? 0);
+      const identityOf = () =>
+        page.evaluate(() => ({
+          path: location.pathname,
+          lang: document.documentElement.lang,
+          canonical: document.querySelector('link[rel="canonical"]')?.getAttribute("href") ?? "",
+          h1: [...document.querySelectorAll("h1")].map((node) => (node.textContent ?? "").trim()),
+        }));
+      const beforeWidth = await columnWidth();
+      const beforeIdentity = await identityOf();
+      const beforePreferences = await page.evaluate(() => ({
+        menu: document.querySelector("#uno-menu-location")?.value ?? null,
+        theme: document.querySelector("#uno-theme-choice")?.value ?? null,
+      }));
+      const served = layoutPosts();
+      await layout.selectOption(servedLayout);
+      await page.waitForTimeout(250);
+      check("re-choosing the served Layout submits nothing", layoutPosts() === served, `${layoutPosts() - served}`);
+      await layout.focus();
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(200);
+      check("dismissing the Layout dropdown submits nothing", layoutPosts() === served, `${layoutPosts() - served}`);
+
+      const beforeChange = layoutPosts();
+      await Promise.all([page.waitForNavigation(), layout.selectOption(otherLayout)]);
+      const changed = await page.evaluate(() => ({
+        layout: document.documentElement.getAttribute("data-layout"),
+        selected: document.querySelector("#uno-layout-choice")?.value ?? null,
+        menu: document.querySelector("#uno-menu-location")?.value ?? null,
+        theme: document.querySelector("#uno-theme-choice")?.value ?? null,
+      }));
+      const changedWidth = await columnWidth();
+      check("a changed Layout submits exactly one POST", layoutPosts() === beforeChange + 1, `${layoutPosts() - beforeChange}`);
+      check(
+        "the chosen width is applied to the document and stated by the control",
+        changed.layout === otherLayout && changed.selected === otherLayout,
+        JSON.stringify(changed),
+      );
+      check("the chosen width really changes the reading column", Math.abs(changedWidth - beforeWidth) > 20, `${beforeWidth}px → ${changedWidth}px`);
+      check(
+        "changing the width leaves navigation style, colour scheme and Page identity intact",
+        changed.menu === beforePreferences.menu &&
+          changed.theme === beforePreferences.theme &&
+          JSON.stringify(await identityOf()) === JSON.stringify(beforeIdentity),
+        JSON.stringify(changed),
+      );
+      await page.reload({ waitUntil: "load" });
+      await settle(page);
+      check(
+        "the chosen width survives a reload",
+        (await page.locator("#uno-layout-choice").inputValue()) === otherLayout &&
+          (await page.evaluate(() => document.documentElement.getAttribute("data-layout"))) === otherLayout,
+      );
+      const beforeKeyboard = layoutPosts();
+      await Promise.all([
+        page.waitForNavigation(),
+        page.locator("#uno-layout-choice").press(otherLayout === "wide" ? "ArrowUp" : "ArrowDown"),
+      ]);
+      check("a keyboard change is committed once and restores the authored width", layoutPosts() === beforeKeyboard + 1);
+      check(
+        "the keyboard-chosen width is stated and painted",
+        (await page.locator("#uno-layout-choice").inputValue()) === servedLayout &&
+          (await page.evaluate(() => document.documentElement.getAttribute("data-layout"))) === servedLayout,
+      );
+    }
+
     // `OWNER-LIVE-03` §1 and the preserved context contract, where the installation authored the inventory.
     await page.goto(url, { waitUntil: "load" });
     const contextSelect = page.locator("#uno-context-site");
@@ -1457,6 +1744,67 @@ async function checkBrowserControls({ nextPort, controlPage }) {
       }
     }
 
+    // `OWNER-LIVE-05` AC5: a Site that declares legal Pages separates them into a second native group.
+    if (typeof groupingPage === "string" && groupingPage.length > 0) {
+      const grouped = await context.newPage();
+      watch(grouped);
+      await grouped.goto(`http://${HOST}:${proxyPort}${groupingPage}`, { waitUntil: "load" });
+      const pageSelect = grouped.locator("#uno-context-page");
+      check("the Site with a declared legal set renders the Page dropdown", (await pageSelect.count()) === 1);
+      if ((await pageSelect.count()) === 1) {
+        const groupLabels = await pageSelect.locator("optgroup").evaluateAll((elements) =>
+          elements.map((element) => (element.getAttribute("label") ?? "").trim()),
+        );
+        check(
+          "the Page dropdown renders two visibly named native groups",
+          groupLabels.length === 2 && groupLabels.every((label) => label.length > 0),
+          JSON.stringify(groupLabels),
+        );
+        const servedOption = await grouped.evaluate(() => {
+          const control = document.querySelector("#uno-context-page");
+          const selected = control?.selectedOptions?.[0] ?? null;
+          const groups = control?.querySelectorAll("optgroup") ?? [];
+          return {
+            value: selected?.value ?? null,
+            groupIndex: selected?.parentElement === groups[0] ? 0 : selected?.parentElement === groups[1] ? 1 : -1,
+          };
+        });
+        check("the served Page option is inside the Content group", servedOption.groupIndex === 0, JSON.stringify(servedOption));
+        const beforeGroupChoice = posts.filter((candidate) => candidate.includes("/uno-context")).length;
+        await pageSelect.selectOption(servedOption.value ?? "");
+        await grouped.waitForTimeout(250);
+        check(
+          "re-choosing the served Page submits nothing",
+          posts.filter((candidate) => candidate.includes("/uno-context")).length === beforeGroupChoice,
+        );
+        const legalValues = await pageSelect
+          .locator("optgroup")
+          .nth(1)
+          .locator("option")
+          .evaluateAll((options) => options.map((option) => option.value));
+        check("the Legal group offers at least one Page", legalValues.length > 0, `${legalValues.length}`);
+        if (legalValues.length > 0) {
+          await Promise.all([grouped.waitForNavigation(), pageSelect.selectOption(legalValues[0])]);
+          const landed = await grouped.evaluate(() => {
+            const control = document.querySelector("#uno-context-page");
+            const selected = control?.selectedOptions?.[0] ?? null;
+            const groups = control?.querySelectorAll("optgroup") ?? [];
+            return {
+              path: location.pathname,
+              value: selected?.value ?? null,
+              groupIndex: selected?.parentElement === groups[0] ? 0 : selected?.parentElement === groups[1] ? 1 : -1,
+            };
+          });
+          check(
+            "a Legal Page is reachable from the grouped dropdown and stays selected in the Legal group",
+            landed.path === legalValues[0] && landed.value === legalValues[0] && landed.groupIndex === 1,
+            JSON.stringify(landed),
+          );
+        }
+      }
+      await grouped.close();
+    }
+
     // No script: the same controls, a usable native state and an explicit submit for each chooser.
     const noScript = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1280, height: 720 } });
     try {
@@ -1473,8 +1821,20 @@ async function checkBrowserControls({ nextPort, controlPage }) {
       );
       check(
         "without script each chooser renders an explicit submit control",
-        (await plain.locator(".uno-theme__go").count()) === 1 && (await plain.locator(".uno-menu__go").count()) === 1,
+        (await plain.locator(".uno-theme__go").count()) === 1 &&
+          (await plain.locator(".uno-menu__go").count()) === 1 &&
+          (await plain.locator(".uno-layout__go").count()) === 1,
       );
+      if ((await plain.locator("#uno-layout-choice").count()) === 1) {
+        const authoredWidth = await plain.locator("#uno-layout-choice").inputValue();
+        const otherWidth = authoredWidth === "narrow" ? "wide" : "narrow";
+        await plain.locator("#uno-layout-choice").selectOption(otherWidth);
+        await Promise.all([plain.waitForNavigation(), plain.locator(".uno-layout__go").click()]);
+        check(
+          "without script the explicit Layout control records the same choice",
+          (await plain.evaluate(() => document.documentElement.getAttribute("data-layout"))) === otherWidth,
+        );
+      }
       if ((await plain.locator("#uno-menu-location").count()) === 1) {
         await plain.locator("#uno-menu-location").selectOption("bar-bottom");
         await Promise.all([plain.waitForNavigation(), plain.locator(".uno-menu__go").click()]);
@@ -1711,6 +2071,8 @@ async function main() {
     checkHomePage(home, declaredSiteHomeUrls(declarations), declaredDirectoryHomeUrls(declarations));
     // `OWNER-LIVE-04` AC2/AC3: the directory projection and the authored naming, read from the same declarations.
     await checkDirectoryProjection({ base, home, ...declarations });
+    // `OWNER-LIVE-05` AC4/AC5: the Page selector's retention, concise names and Content/Legal grouping, from the same declarations.
+    await checkPageSelectorGrouping({ base, ...declarations });
 
     // `OWNER-LIVE-03` §3–§4: the saved-preference matrix, one cookie at a time, for every declared Site that offers a control.
     await checkPreferenceMatrix({ base, manifest, siteAddresses, presentation });
@@ -1903,7 +2265,11 @@ async function main() {
     // The same production build, driven through a browser that resolves the declared authority to loopback: the menu-location chooser, the bar's own
     // disclosure, the display chooser and (where authored) the context selectors, at the required widths and with scripting unavailable.
     const browserTarget = selectPreferenceControlTarget({ manifest, siteAddresses, presentation });
-    await checkBrowserControls({ nextPort: port, controlPage: browserTarget.controlPage });
+    await checkBrowserControls({
+      nextPort: port,
+      controlPage: browserTarget.controlPage,
+      groupingPage: browserTarget.groupingPage,
+    });
     // --- `OWNER-LIVE-04` AC1: the collapsed-navigation tooltip, on the same production build -------------------------
     await checkBrowserTooltips({ nextPort: port, controlPage: browserTarget.controlPage });
 

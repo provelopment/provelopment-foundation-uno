@@ -47,6 +47,9 @@ export const UNO_DICTIONARY_CATALOGUE = Object.freeze({
   "context.facet": Object.freeze([]),
   "context.site": Object.freeze([]),
   "context.page": Object.freeze([]),
+  /** `OWNER-LIVE-05` AC5: the Page selector's two group names. Optional, with existing generic fallbacks (see the list below). */
+  "context.page.content": Object.freeze([]),
+  "context.page.legal": Object.freeze([]),
   "context.language": Object.freeze([]),
   "language.label": Object.freeze([]),
   "language.name": Object.freeze([]),
@@ -136,6 +139,11 @@ export const UNO_DICTIONARY_OPTIONAL_KEYS = Object.freeze([
   "context.facet",
   "context.site",
   "context.page",
+  // `OWNER-LIVE-05` AC5: the Page selector's two group names arrived after every shipped dictionary was written, so each is optional.
+  // An older catalogue still renders a grouped selector through the required `nav.primary` and `footer.legal` words, exactly as it renders
+  // the selector's own name through `context.page`; no English word is ever invented for a non-English catalogue.
+  "context.page.content",
+  "context.page.legal",
   "context.language",
   // `OWNER-LIVE-03`: the menu-location and menu-toggle words arrived after every shipped dictionary was written, so each is optional. An older
   // catalogue keeps rendering the same controls through the original composition words (`nav.composition.*` / `nav.rail.label`) instead of refusing
@@ -389,6 +397,8 @@ export const UNO_DICTIONARY_REFERENCE: Readonly<Record<UnoDictionaryKey, string>
   "context.facet": "Facet",
   "context.site": "Site",
   "context.page": "Page",
+  "context.page.content": "Content",
+  "context.page.legal": "Legal",
   "context.language": "Language",
   "language.label": "Language",
   "language.name": "English",
@@ -449,7 +459,7 @@ export const UNO_DICTIONARY_REFERENCE: Readonly<Record<UnoDictionaryKey, string>
   "business.social": "Elsewhere",
   "business.locations": "Locations",
   "business.directions": "Directions",
-  "layout.label": "Reading width",
+  "layout.label": "Layout",
   "layout.narrow": "Narrow",
   "layout.wide": "Wide",
   "business.closed": "Closed",

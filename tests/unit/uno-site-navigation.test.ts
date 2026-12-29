@@ -27,15 +27,17 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { isUnoBrandFileName, resolveUnoBrandAsset, validateUnoSvgArtwork } from "../../src/adapters/brand/uno-brand-asset";
-import { UnoNavigationGlyph, UnoSiteFrame, UnoSiteHeader, UnoSiteNavigation, UnoSiteRail } from "../../src/components/uno-site-shell";
+import { UnoNavigationGlyph, UnoSiteFooter, UnoSiteFrame, UnoSiteHeader, UnoSiteNavigation, UnoSiteRail } from "../../src/components/uno-site-shell";
 import { UNO_NAVIGATION_ICONS, isUnoNavigationIcon } from "../../src/core/efs/uno-navigation-icon";
 import {
+  UNO_LAYOUT_COOKIE,
   UNO_MENU_LOCATIONS,
   isUnoMenuLocation,
   readUnoBarPosition,
   readUnoNavigationToggleArtwork,
   unoAuthoredMenuLocation,
   unoCompositionChoiceOffered,
+  unoResolveLayout,
   unoResolveMenuLocation,
   unoResolveTheme,
   unoThemeChoiceOffered,
@@ -849,11 +851,12 @@ describe("OWNER-LIVE-03 — menu location, bar disclosure and display scheme", (
     expect(unoResolveTheme(null, "dark")).toEqual({ document: null, choice: "auto" });
   });
 
-  it("renders the menu chooser with three distinct, non-empty labels when the optional catalogue words are absent", () => {
-    // `F3`: older catalogues omit `nav.menu.*`; the fallback must still tell Top from Bottom (binding `O4`).
+  it("places the three display preferences in the footer and leaves the header to identity, context and language", () => {
+    // `OWNER-LIVE-05` AC1–AC3: the relocated choosers are footer controls. The catalogue words the menu chooser may lack are deleted, so the
+    // fallback must still tell Top from Bottom (binding `O4`), and every visible option in the group must be distinct and non-empty.
     const partial = { ...UNO_DICTIONARY_REFERENCE } as Record<string, string>;
     for (const key of ["nav.menu.label", "nav.menu.sidebar", "nav.menu.top", "nav.menu.bottom"]) delete partial[key];
-    const html = renderToStaticMarkup(
+    const header = renderToStaticMarkup(
       createElement(UnoSiteHeader, {
         action: null,
         brand: null,
@@ -863,16 +866,44 @@ describe("OWNER-LIVE-03 — menu location, bar disclosure and display scheme", (
         currentLocaleTag: "en-001",
         languages: [],
         mode: "bar",
-        menuChooser: { action: "/uno-nav/choice/en-001", value: "bar-top" },
         preferredLocaleTag: null,
         returnLink: null,
         context: null,
         theme: "auto",
+      }),
+    );
+    // The header no longer renders any of the three preference controls — only identity, actions, context and language remain.
+    expect(header).not.toContain('id="uno-menu-location"');
+    expect(header).not.toContain('id="uno-theme-choice"');
+    expect(header).not.toContain('id="uno-layout-choice"');
+    expect(header).not.toContain("<script");
+    expect(header).not.toContain("uno-theme__select");
+    expect(header).not.toContain("uno-menu__select");
+
+    const footer = renderToStaticMarkup(
+      createElement(UnoSiteFooter, {
+        brand: null,
+        business: null,
+        contact: [],
+        copy: partial as unknown as UnoDictionary,
+        footer: null,
+        layoutChooser: { action: "/uno-layout/choice/en-001", value: "narrow" },
+        localeTag: "en-001",
+        locations: [],
+        menuChooser: { action: "/uno-nav/choice/en-001", value: "bar-top" },
         themeChooser: { action: "/uno-theme/choice/en-001", value: "auto" },
       }),
     );
-    const labels = [...html.matchAll(/<option[^>]*>([^<]*)<\/option>/gu)].map((match) => (match[1] ?? "").trim());
-    expect(labels.length).toBeGreaterThanOrEqual(3);
+    // A footer with no authored link set still renders because a preference chooser is present (the AC3 guard).
+    expect(footer).toContain('class="uno-footer"');
+    expect(footer).toContain('class="uno-footer__preferences"');
+    for (const id of ["uno-layout-choice", "uno-menu-location", "uno-theme-choice"]) {
+      expect(footer).toContain(`id="${id}"`);
+      expect(footer).toContain(`for="${id}"`);
+    }
+    expect((footer.match(/data-uno-commit-on-change=""/gu) ?? []).length).toBe(3);
+    const labels = [...footer.matchAll(/<option[^>]*>([^<]*)<\/option>/gu)].map((match) => (match[1] ?? "").trim());
+    expect(labels.length).toBe(8);
     expect(labels.every((label) => label.length > 0)).toBe(true);
     expect(new Set(labels).size).toBe(labels.length);
   });
@@ -969,6 +1000,7 @@ describe("OWNER-LIVE-04 — collapsed navigation tooltips", () => {
     expect(stylesheet).toContain("position: fixed;");
   });
 
+
   it("dismisses on Escape through the existing focus island without adding state or a second script", () => {
     expect(island).toContain("const NAV_TOOLTIP_DISMISSED = 'data-uno-tooltip-dismissed';");
     expect(island).toContain("event.key !== 'Escape'");
@@ -976,6 +1008,84 @@ describe("OWNER-LIVE-04 — collapsed navigation tooltips", () => {
     // The island stays an enhancement with no rendered output and no React state of its own.
     expect(island).not.toContain("useState");
     expect(island).toContain("return null;");
+  });
+});
+
+/**
+ * `OWNER-LIVE-05` AC1 — the footer Layout dropdown and the width it states.
+ *
+ * WHY THIS IS A PURE MATRIX PLUS A STYLESHEET CONTRACT. The document attribute and the control's stated value are one server decision made from
+ * the Site's declaration and one cookie; the real pointer/keyboard/reload/no-script behaviour is proved against the running build. Nothing here
+ * names a Site, a Page or a locale: every value is the test's own.
+ */
+describe("OWNER-LIVE-05 — footer Layout preference", () => {
+  const read = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
+
+  it("names the preference in one place, beside the vocabulary it holds", () => {
+    expect(UNO_LAYOUT_COOKIE).toBe("uno-layout");
+  });
+
+  it("applies a valid saved width, keeps the authored width otherwise, and offers no control where none was declared", () => {
+    // A fresh visitor sees the Site's own width: no document override, and the control states the authored value.
+    expect(unoResolveLayout("narrow", undefined)).toEqual({ document: null, choice: "narrow" });
+    expect(unoResolveLayout("wide", null)).toEqual({ document: null, choice: "wide" });
+    // A saved width overrides the authored one on both halves of the answer.
+    expect(unoResolveLayout("narrow", "wide")).toEqual({ document: "wide", choice: "wide" });
+    expect(unoResolveLayout("wide", "narrow")).toEqual({ document: "narrow", choice: "narrow" });
+    // An unrecognised or empty saved value is no override; the declaration stays in force.
+    for (const stored of ["", "WIDE", "nonsense", "bar"]) {
+      expect(unoResolveLayout("wide", stored)).toEqual({ document: null, choice: "wide" });
+    }
+    // A Site that declared no width offers no control, and a value saved elsewhere can never widen it.
+    expect(unoResolveLayout(null, "wide")).toEqual({ document: null, choice: null });
+    expect(unoResolveLayout(null, undefined)).toEqual({ document: null, choice: null });
+  });
+
+  it("renders one labelled native select whose served value is the commit baseline", () => {
+    const html = renderToStaticMarkup(
+      createElement(UnoSiteFooter, {
+        brand: null,
+        business: null,
+        contact: [],
+        copy: UNO_DICTIONARY_REFERENCE as unknown as UnoDictionary,
+        footer: null,
+        layoutChooser: { action: "/uno-layout/choice/demo/en-001/about", value: "wide" },
+        localeTag: "en-001",
+        locations: [],
+        menuChooser: null,
+        themeChooser: null,
+      }),
+    );
+    expect(html).toContain('action="/uno-layout/choice/demo/en-001/about"');
+    expect(html).toContain('class="uno-layout__form"');
+    expect(html).toContain('method="post"');
+    expect(html).toContain('rel="nofollow"');
+    expect(html).toContain('<label class="uno-layout__label" for="uno-layout-choice">Layout</label>');
+    expect(html).toContain('id="uno-layout-choice"');
+    expect(html).toContain('name="target"');
+    expect(html).toContain('data-uno-commit-on-change=""');
+    expect(html).toContain('data-uno-committed-value="wide"');
+    expect(html).toContain('<option value="narrow">Narrow</option>');
+    // The served value is the one the server marks selected, so the closed control states the width being painted.
+    expect(html).toContain('<option value="wide" selected="">Wide</option>');
+    expect(html).toContain('<noscript><button aria-label="Layout" class="uno-layout__go" type="submit">');
+    // The two former submit buttons are gone: the choice is the dropdown, not a pair of forms per option.
+    expect((html.match(/uno-layout__link/gu) ?? []).length).toBe(0);
+  });
+
+  it("groups the footer preferences and keeps a visible focus ring in the stylesheet", () => {
+    const stylesheet = read("src/app/globals.css");
+    expect(stylesheet).toContain(".uno-footer__preferences {");
+    expect(stylesheet).toContain(".uno-layout__select {");
+    expect(stylesheet).toContain(".uno-layout__select:focus-visible");
+    // The relocated controls share the one group rather than drifting into separate rows.
+    expect(stylesheet).toContain(".uno-menu,\n.uno-theme,\n.uno-layout {");
+  });
+
+  it("keeps the new Page group names optional, so an older catalogue is never refused", () => {
+    expect(UNO_DICTIONARY_REFERENCE["context.page.content"]).toBe("Content");
+    expect(UNO_DICTIONARY_REFERENCE["context.page.legal"]).toBe("Legal");
+    expect(UNO_DICTIONARY_REFERENCE["layout.label"]).toBe("Layout");
   });
 });
 

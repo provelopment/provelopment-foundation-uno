@@ -114,6 +114,32 @@ export const UNO_LAYOUTS = Object.freeze(["narrow", "wide"] as const);
 export type UnoLayout = (typeof UNO_LAYOUTS)[number];
 
 /**
+ * The reading-width preference's own name (`OWNER-LIVE-05`).
+ *
+ * Declared here — beside the vocabulary it holds — so the route that writes it and the layout, shell and footer that read it cannot
+ * drift into two spellings. It is read only at the edge: `layout.tsx` decides the document attribute and the shell states the effective
+ * choice; no Page ever reads it.
+ */
+export const UNO_LAYOUT_COOKIE = "uno-layout";
+
+/**
+ * The width this document presents, and the choice the footer control states (`OWNER-LIVE-05` AC1).
+ *
+ * TWO FACTS, ONE ANSWER. `document` is the visitor's override for the `<html>` element: a valid saved `narrow`/`wide` on a Site that
+ * declared a width, and `null` when there is no override — an absent cookie, an unrecognised value, or a Site that authored no width
+ * at all — so the Site's own declaration stays the document's default. `choice` is what the server-rendered control shows: the effective
+ * width, or `null` where the Site offers no control, which is exactly when the footer omits the dropdown and the route refuses a write.
+ */
+export function unoResolveLayout(
+  authored: UnoLayout | null,
+  stored: string | null | undefined,
+): { readonly document: UnoLayout | null; readonly choice: UnoLayout | null } {
+  if (authored === null) return { document: null, choice: null };
+  if (stored === "narrow" || stored === "wide") return { document: stored, choice: stored };
+  return { document: null, choice: authored };
+}
+
+/**
  * The two presentations of the navigation rail (`UX-01`).
  *
  * `compact` is the canonical state: the rail is present at every width but shows only the destination mark, so the reading column keeps the space. `expanded`

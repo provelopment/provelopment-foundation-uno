@@ -27,7 +27,7 @@ import type {
   UnoSiteNavigationEntry,
 } from "../application/plan-uno-site-navigation";
 import type { UnoSiteLanguageEntry } from "../application/plan-uno-language-options";
-import type { UnoContextOrderedSelectorKey, UnoContextSelectorPlan } from "../application/plan-uno-context-choices";
+import type { UnoContextOption, UnoContextOrderedSelectorKey, UnoContextSelectorPlan } from "../application/plan-uno-context-choices";
 import type { UnoNavigationIcon } from "../core/efs/uno-navigation-icon";
 import type {
   UnoBarPosition,
@@ -72,12 +72,6 @@ export interface UnoSiteHeaderProps {
   readonly currentLocaleTag: string;
   readonly languages: readonly UnoSiteLanguageEntry[];
   readonly mode: "bar" | "sidebar" | null;
-  /**
-   * `OWNER-LIVE-03` §3: the menu-location chooser, or `null` where the Site fixed its presentation and offers no choice. The action is the one
-   * address that records a choice; the value is the location this document actually presents, so the server-rendered selection is the truth a
-   * visitor sees rather than an authored default.
-   */
-  readonly menuChooser: { readonly action: string; readonly value: UnoMenuLocation } | null;
   readonly preferredLocaleTag: string | null;
   /** `M1`: the optional authored return path to the installation's own introduction, or `null` when the Site published none. */
   readonly returnLink: { readonly href: string; readonly label: string } | null;
@@ -88,11 +82,6 @@ export interface UnoSiteHeaderProps {
    */
   readonly context: readonly UnoContextSelectorPlan[] | null;
   readonly theme: UnoTheme | null;
-  /**
-   * `OWNER-LIVE-03` §4: the Display chooser, or `null` where the Site fixed its scheme. `value` is the effective choice — the fixed scheme, a
-   * saved Light/Dark choice, or `auto` for System — so the control states what the document is actually presenting.
-   */
-  readonly themeChooser: { readonly action: string; readonly value: UnoSiteThemeValue } | null;
 }
 
 /** The brand: a link when the home Page is eligible, a paragraph when it is not, and never an empty anchor. */
@@ -117,7 +106,7 @@ function Brand({ brand, mark }: { readonly brand: UnoSiteNavigationBrand; readon
 }
 
 /**
- * The Display chooser (`OWNER-LIVE-03` §4): one native `<select>` over Light, Dark and System.
+ * The Display chooser (`OWNER-LIVE-03` §4, relocated to the footer by `OWNER-LIVE-05` AC3): one native `<select>` over Light, Dark and System.
  *
  * WHY A SELECT AND NOT THREE BUTTONS. The Owner requirement is a native chooser, and the platform already has one bounded mechanism for a
  * native choice that must be submitted: the form whose `<select>` commits on a **changed** value through the one delegated listener the shell
@@ -184,7 +173,64 @@ function ChoiceGlyph() {
 }
 
 /**
- * The menu-location chooser (`OWNER-LIVE-03` §3): Sidebar, Menu Bar Top, Menu Bar Bottom.
+ * The Layout chooser (`OWNER-LIVE-05` AC1): one native `<select>` over Narrow and Wide.
+ *
+ * WHY A SELECT AND NOT TWO BUTTONS. The Owner requirement is one visibly labelled dropdown, and the platform already has one bounded mechanism
+ * for a native choice that must be submitted: a form whose `<select>` commits on a **changed** value through the one delegated listener the shell
+ * installs (`UNO_CONTEXT_COMMIT_ON_CHANGE`). The two options are the same two reading widths the buttons offered, the form posts to the one
+ * address that records a width, and a no-script client still gets an explicit submit control inside `<noscript>`.
+ *
+ * WHAT THE SERVER DECIDES. `value` is the effective width for this document, so the closed control states what is actually being painted — the
+ * Site's authored width, or the visitor's saved choice. A Site that declared no width renders no control at all.
+ */
+function LayoutControl({
+  action,
+  copy,
+  value,
+}: {
+  readonly action: string;
+  readonly copy: UnoDictionary;
+  readonly value: UnoLayout;
+}) {
+  const options: readonly { readonly value: UnoLayout; readonly label: string }[] = [
+    { value: "narrow", label: copy["layout.narrow"] },
+    { value: "wide", label: copy["layout.wide"] },
+  ];
+  return (
+    <nav aria-label={copy["layout.label"]} className="uno-layout">
+      <form action={action} className="uno-layout__form" method="post" rel="nofollow">
+        <label className="uno-layout__label" htmlFor="uno-layout-choice">
+          {copy["layout.label"]}
+        </label>
+        <div className="uno-layout__control">
+          {/* The served width is the commit baseline: opening and dismissing the list, or re-choosing what is already shown, submits nothing. */}
+          <select
+            className="uno-layout__select"
+            data-uno-commit-on-change=""
+            data-uno-committed-value={value}
+            defaultValue={value}
+            id="uno-layout-choice"
+            name="target"
+          >
+            {options.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <noscript>
+            <button aria-label={copy["layout.label"]} className="uno-layout__go" type="submit">
+              <ChoiceGlyph />
+            </button>
+          </noscript>
+        </div>
+      </form>
+    </nav>
+  );
+}
+
+/**
+ * The menu-location chooser (`OWNER-LIVE-03` §3, relocated to the footer by `OWNER-LIVE-05` AC2): Sidebar, Menu Bar Top, Menu Bar Bottom.
  *
  * ONE CONTROL, THREE PRESENTATIONS. The value names where the one navigation landmark sits — not a second navigation list — and the route that
  * records it validates the value against the same closed vocabulary the server renders. The authored labels are optional dictionary keys with the
@@ -679,6 +725,16 @@ export function UnoSiteContext({
         // does not state what it is.
         const hiddenCaption = selector.key !== "language";
         const labelClass = hiddenCaption ? "uno-context__label uno-visually-hidden" : "uno-context__label";
+        // `OWNER-LIVE-05` AC5: a Page selector that carries both declaration-derived groups is separated with native `<optgroup>` elements
+        // (WCAG Technique H85), Content first. A selector with one group keeps a flat option list, so no empty group is ever rendered.
+        const contentOptions = selector.options.filter((option) => option.group !== "legal");
+        const legalOptions = selector.options.filter((option) => option.group === "legal");
+        const grouped = selector.key === "page" && contentOptions.length > 0 && legalOptions.length > 0;
+        const optionOf = (option: UnoContextOption) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        );
         return (
           <div className="uno-context__field" key={selector.key}>
             {selector.kind === "select" ? (
@@ -697,11 +753,18 @@ export function UnoSiteContext({
                     id={id}
                     name="target"
                   >
-                    {selector.options.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
+                    {grouped ? (
+                      <>
+                        <optgroup label={copy["context.page.content"] ?? copy["nav.primary"]}>
+                          {contentOptions.map(optionOf)}
+                        </optgroup>
+                        <optgroup label={copy["context.page.legal"] ?? copy["footer.legal"]}>
+                          {legalOptions.map(optionOf)}
+                        </optgroup>
+                      </>
+                    ) : (
+                      selector.options.map(optionOf)
+                    )}
                   </select>
                   {/* The one submit control, and only where nothing can commit on a change: a no-script client still activates the choice
                       explicitly, and a scripted client never renders this element at all, so no redundant button is offered beside the
@@ -759,18 +822,11 @@ export function UnoSiteHeader({
   currentLocaleTag,
   languages,
   mode,
-  menuChooser,
   preferredLocaleTag,
   returnLink,
   context,
   theme,
-  themeChooser,
 }: UnoSiteHeaderProps) {
-  // One script, one place: the region that owns every dropdown decides whether the document needs the listener at all.
-  const hasSelect =
-    (context ?? []).some((selector) => selector.visible && selector.kind === "select") ||
-    menuChooser !== null ||
-    themeChooser !== null;
   return (
     <header className="uno-header" data-nav={mode ?? "bar"} data-theme={theme ?? undefined}>
       <div className="uno-shell uno-header__row">
@@ -802,8 +858,6 @@ export function UnoSiteHeader({
               {action.label}
             </a>
           )}
-          {menuChooser === null ? null : <MenuControl action={menuChooser.action} copy={copy} value={menuChooser.value} />}
-          {themeChooser === null ? null : <ThemeControl action={themeChooser.action} copy={copy} value={themeChooser.value} />}
           <UnoLanguageSelector
             choiceHrefOf={choiceHrefOf}
             copy={copy}
@@ -811,7 +865,6 @@ export function UnoSiteHeader({
             entries={languages}
             preferredLocaleTag={preferredLocaleTag}
           />
-          <UnoCommitOnChange active={hasSelect} />
         </div>
       </div>
     </header>
@@ -1001,22 +1054,30 @@ export function UnoSiteFooter({
   contact,
   copy,
   footer,
-  layout,
-  layoutHrefOf,
+  layoutChooser,
   localeTag,
   locations,
+  menuChooser,
+  themeChooser,
 }: {
   readonly brand: UnoSiteFooterBrand | null;
   readonly business: UnoBusiness | null;
   readonly contact: readonly UnoShellContactFact[];
   readonly copy: UnoDictionary;
   readonly footer: UnoSiteFooterPlan | null;
+  /**
+   * `OWNER-LIVE-05` AC1: the one Layout chooser, or `null` where the Site declared no width (and therefore offers no control). `value` is the
+   * effective width this document is painting, so the server-rendered selection is the truth a visitor sees.
+   */
+  readonly layoutChooser: { readonly action: string; readonly value: UnoLayout } | null;
+  /**
+   * `OWNER-LIVE-05` AC2/AC3: the relocated Navigation-style and Colour-scheme choosers, each `null` where the Site fixed that presentation.
+   * They live beside the Layout chooser so every visitor display preference is one coherent group.
+   */
+  readonly menuChooser: { readonly action: string; readonly value: UnoMenuLocation } | null;
+  readonly themeChooser: { readonly action: string; readonly value: UnoSiteThemeValue } | null;
   /** The public locations the publication authorized for this Page. Rendered by the business panel, never on their own. */
   readonly locations: readonly UnoShellLocation[];
-  /** The width the Site declared, or `null` when it declared none. */
-  readonly layout: UnoLayout | null;
-  /** The one address that records a visitor's own width, or `null` when this Site declared none to override. */
-  readonly layoutHrefOf: ((layout: UnoLayout) => string) | null;
   readonly localeTag: string;
 }) {
   const hasFacts = contact.length > 0;
@@ -1025,12 +1086,22 @@ export function UnoSiteFooter({
   const panelBusiness = business !== null && business.expose.includes("panel") ? business : null;
   const showsBrand = brand !== null && brand.declared;
   const showsBrandFallback = showsBrand && brand.mark === null && brand.name !== null;
-  if (footer === null && business === null && !showsBrand && locations.length === 0) return null;
+  // `OWNER-LIVE-05` AC3: a preference chooser is footer content. A Site with no authored footer link set may still offer one, and losing the
+  // whole landmark would silently remove every display control — so the guards below count all three choosers, not only the links.
+  const showsPreferences = layoutChooser !== null || menuChooser !== null || themeChooser !== null;
+  if (footer === null && business === null && !showsBrand && locations.length === 0 && !showsPreferences) return null;
   const navigation = footer?.navigation ?? null;
   const legal = footer?.legal ?? null;
   const showsFacts = footer?.contact === true && hasFacts;
-  const showsLayout = layoutHrefOf !== null && layout !== null;
-  if (navigation === null && legal === null && !showsFacts && business === null && locations.length === 0 && !showsLayout && !showsBrand) {
+  if (
+    navigation === null &&
+    legal === null &&
+    !showsFacts &&
+    business === null &&
+    locations.length === 0 &&
+    !showsPreferences &&
+    !showsBrand
+  ) {
     return null;
   }
 
@@ -1061,29 +1132,19 @@ export function UnoSiteFooter({
             </ul>
           </section>
         ) : null}
-        {layoutHrefOf === null || layout === null ? null : (
-          // A reading width is the visitor's own comfort, so it is offered beside the other display preferences rather than in the header: the
-          // navigation composition stays the Site's decision, and only the column width is theirs to widen.
-          <nav aria-label={copy["layout.label"]} className="uno-layout">
-            <ul className="uno-layout__list">
-              {(
-                [
-                  { value: "narrow", label: copy["layout.narrow"] },
-                  { value: "wide", label: copy["layout.wide"] },
-                ] as const
-              ).map((option) => (
-                <li key={option.value}>
-                  {/* A reading width is a preference like the scheme: submitted, never merely followed. */}
-                  <form action={layoutHrefOf(option.value)} className="uno-layout__form" method="post" rel="nofollow">
-                    <button className="uno-layout__link" type="submit">
-                      {option.label}
-                    </button>
-                  </form>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        )}
+        {showsPreferences ? (
+          // `OWNER-LIVE-05` AC1–AC3: one coherent group of visitor display preferences — Layout, Navigation style and Colour scheme — each a
+          // visibly labelled native control. They sit beside the footer's other authored facts rather than the header's identity and context row.
+          <div className="uno-footer__preferences">
+            {layoutChooser === null ? null : (
+              <LayoutControl action={layoutChooser.action} copy={copy} value={layoutChooser.value} />
+            )}
+            {menuChooser === null ? null : <MenuControl action={menuChooser.action} copy={copy} value={menuChooser.value} />}
+            {themeChooser === null ? null : (
+              <ThemeControl action={themeChooser.action} copy={copy} value={themeChooser.value} />
+            )}
+          </div>
+        ) : null}
         {panelBusiness === null && locations.length === 0 ? null : (
           <BusinessPanel
             business={panelBusiness ?? EMPTY_BUSINESS}

@@ -340,8 +340,7 @@ main,
 
 .uno-mode__list,
 .uno-theme__list,
-.uno-language__list,
-.uno-layout__list {
+.uno-language__list {
   flex-wrap: wrap;
 }
 
@@ -477,7 +476,8 @@ main,
 
 .uno-context__label,
 .uno-menu__label,
-.uno-theme__label {
+.uno-theme__label,
+.uno-layout__label {
   color: var(--uno-muted);
   font-size: 0.7rem;
   font-weight: 600;
@@ -500,7 +500,8 @@ main,
 
 .uno-context__control,
 .uno-menu__control,
-.uno-theme__control {
+.uno-theme__control,
+.uno-layout__control {
   display: flex;
   align-items: stretch;
   gap: 0.25rem;
@@ -514,7 +515,8 @@ main,
 
 .uno-context__select,
 .uno-menu__select,
-.uno-theme__select {
+.uno-theme__select,
+.uno-layout__select {
   min-block-size: 2.25rem;
   max-inline-size: 14rem;
   min-inline-size: 0;
@@ -533,7 +535,8 @@ main,
    focus ring, and it carries the field's own name rather than an invented word. */
 .uno-context__go,
 .uno-menu__go,
-.uno-theme__go {
+.uno-theme__go,
+.uno-layout__go {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -548,20 +551,23 @@ main,
 
 .uno-context__go svg,
 .uno-menu__go svg,
-.uno-theme__go svg {
+.uno-theme__go svg,
+.uno-layout__go svg {
   inline-size: 1rem;
   block-size: 1rem;
 }
 
 .uno-context__go:hover,
 .uno-menu__go:hover,
-.uno-theme__go:hover {
+.uno-theme__go:hover,
+.uno-layout__go:hover {
   background-color: var(--uno-surface-strong);
 }
 
 .uno-context__go:focus-visible,
 .uno-menu__go:focus-visible,
-.uno-theme__go:focus-visible {
+.uno-theme__go:focus-visible,
+.uno-layout__go:focus-visible {
   outline: 3px solid var(--uno-focus);
   outline-offset: 2px;
 }
@@ -1433,27 +1439,29 @@ html[data-layout="wide"] main.uno-narrow {
   margin: 0;
 }
 
-/* The menu-location and Display choosers are one labelled native control each, laid out like the context fields. */
+/* The Layout, Navigation-style and Display choosers are one labelled native control each, laid out like the context fields. */
 .uno-menu,
-.uno-theme {
+.uno-theme,
+.uno-layout {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 0.4rem;
   min-inline-size: 0;
+  max-inline-size: 100%;
 }
 
-/* `OWNER-LIVE-03` reflow: a labelled native chooser is a field, not a fixed row. In the sidebar composition the fixed rail strip narrows the
-   header, and on a 320 px document the label and its control no longer fit side by side on every platform's text metrics — the pair then
-   stacked instead of pushing the document sideways. The control keeps its own native option list and its 14rem cap. */
+/* `OWNER-LIVE-03` reflow (extended by `OWNER-LIVE-05` to the footer group): a labelled native chooser is a field, not a fixed row. In a
+   narrow column the label and its control no longer fit side by side on every platform's text metrics — the pair then stacked instead of
+   pushing the document sideways. The control keeps its own native option list and its 14rem cap. */
 .uno-menu__label,
-.uno-theme__label {
+.uno-theme__label,
+.uno-layout__label {
   overflow-wrap: anywhere;
 }
 
 .uno-language__link,
-.uno-theme__link,
-.uno-layout__link {
+.uno-theme__link {
   appearance: none;
   border: 0;
   margin: 0;
@@ -1464,25 +1472,29 @@ html[data-layout="wide"] main.uno-narrow {
 }
 
 .uno-language__link:focus-visible,
-.uno-theme__link:focus-visible,
-.uno-layout__link:focus-visible {
+.uno-theme__link:focus-visible {
   outline: var(--uno-focus-ring-width, 3px) solid var(--uno-focus);
   outline-offset: 2px;
 }
 
-.uno-layout__link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-  padding-inline: 0.35rem;
-  border-radius: var(--uno-radius);
-  color: var(--uno-muted);
-  font-size: 0.9rem;
+/* `OWNER-LIVE-05` AC3: the three preference dropdowns are one group in the footer, wrapping as a set rather than one control per row. */
+.uno-footer__preferences {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.85rem 1.75rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }
 
-.uno-layout__link:hover {
-  background-color: var(--uno-surface-strong);
-  color: var(--uno-foreground);
+/* The native select keeps the platform's own keyboard behaviour; the visible focus ring is this product's, because a default outline is
+   not guaranteed to survive the token background in either colour scheme. */
+.uno-context__select:focus-visible,
+.uno-menu__select:focus-visible,
+.uno-theme__select:focus-visible,
+.uno-layout__select:focus-visible {
+  outline: var(--uno-focus-ring-width, 3px) solid var(--uno-focus);
+  outline-offset: 2px;
 }
 
 .uno-business__locations {
@@ -1500,14 +1512,6 @@ html[data-layout="wide"] main.uno-narrow {
 
 .uno-business__locations address span {
   display: block;
-}
-
-.uno-layout__list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem 0.9rem;
-  padding: 0;
-  list-style: none;
 }
 
 

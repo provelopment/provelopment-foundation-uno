@@ -198,7 +198,10 @@
           },
           {
             "page": "about",
-            "icon": "about"
+            "icon": "about",
+            "labels": {
+              "en-001": "About"
+            }
           },
           {
             "page": "components",
@@ -225,11 +228,7 @@
       },
       "context": {
         "notice": {
-          "en-001": "This is a demonstration website for Foundation Uno. Nothing here is a real business or an offer.",
-          "en-GB": "This is a demonstration website for Foundation Uno. Nothing here is a real business or an offer.",
-          "en-US": "This is a demonstration website for Foundation Uno. Nothing here is a real business or an offer.",
-          "en-AU": "This is a demonstration website for Foundation Uno. Nothing here is a real business or an offer.",
-          "en-CA": "This is a demonstration website for Foundation Uno. Nothing here is a real business or an offer."
+          "en-001": "This is a demonstration website for Foundation Uno. Nothing here is a real business or an offer."
         }
       }
     },
@@ -274,7 +273,10 @@
           },
           {
             "page": "about",
-            "icon": "about"
+            "icon": "about",
+            "labels": {
+              "en-001": "About"
+            }
           },
           {
             "page": "berlin",
@@ -308,11 +310,7 @@
       },
       "context": {
         "notice": {
-          "en-001": "This is a demonstration website for Foundation Uno. Nothing here is a real business or an offer.",
-          "en-GB": "This is a demonstration website for Foundation Uno. Nothing here is a real business or an offer.",
-          "en-US": "This is a demonstration website for Foundation Uno. Nothing here is a real business or an offer.",
-          "en-AU": "This is a demonstration website for Foundation Uno. Nothing here is a real business or an offer.",
-          "en-CA": "This is a demonstration website for Foundation Uno. Nothing here is a real business or an offer."
+          "en-001": "This is a demonstration website for Foundation Uno. Nothing here is a real business or an offer."
         }
       }
     },
@@ -380,10 +378,16 @@
           {
             "page": "contact",
             "icon": "contact",
-            "artwork": "icon-contact.svg"
+            "artwork": "icon-contact.svg",
+            "labels": {
+              "en-001": "Contact"
+            }
           }
         ],
-        "artwork": { "open": "sidebar-open.svg", "close": "sidebar-close.svg" }
+        "artwork": {
+          "open": "sidebar-open.svg",
+          "close": "sidebar-close.svg"
+        }
       },
       "footer": {
         "navigation": {
@@ -420,11 +424,7 @@
       },
       "context": {
         "notice": {
-          "en-001": "This is a demo site, not a real business. Names, prices and contact details are examples.",
-          "en-GB": "This is a demo site, not a real business. Names, prices and contact details are examples.",
-          "en-US": "This is a demo site, not a real business. Names, prices and contact details are examples.",
-          "en-AU": "This is a demo site, not a real business. Names, prices and contact details are examples.",
-          "en-CA": "This is a demo site, not a real business. Names, prices and contact details are examples."
+          "en-001": "This is a demo site, not a real business. Names, prices and contact details are examples."
         },
         "pageGroups": {
           "about": "about",
@@ -505,10 +505,16 @@
           {
             "page": "contact",
             "icon": "contact",
-            "artwork": "icon-contact.svg"
+            "artwork": "icon-contact.svg",
+            "labels": {
+              "en-GB": "Contact"
+            }
           }
         ],
-        "artwork": { "open": "sidebar-open.svg", "close": "sidebar-close.svg" }
+        "artwork": {
+          "open": "sidebar-open.svg",
+          "close": "sidebar-close.svg"
+        }
       },
       "footer": {
         "navigation": {
@@ -525,6 +531,15 @@
           "items": [
             {
               "page": "legal"
+            },
+            {
+              "page": "privacy"
+            },
+            {
+              "page": "terms"
+            },
+            {
+              "page": "cookies"
             }
           ]
         },
@@ -536,11 +551,7 @@
       },
       "context": {
         "notice": {
-          "en-001": "This is a demo site, not a real business. Names, prices and contact details are examples.",
-          "en-GB": "This is a demo site, not a real business. Names, prices and contact details are examples.",
-          "en-US": "This is a demo site, not a real business. Names, prices and contact details are examples.",
-          "en-AU": "This is a demo site, not a real business. Names, prices and contact details are examples.",
-          "en-CA": "This is a demo site, not a real business. Names, prices and contact details are examples."
+          "en-GB": "This is a demo site, not a real business. Names, prices and contact details are examples."
         },
         "pageGroups": {
           "about": "about",
@@ -614,10 +625,16 @@
           {
             "page": "contact",
             "icon": "contact",
-            "artwork": "icon-contact.svg"
+            "artwork": "icon-contact.svg",
+            "labels": {
+              "en-US": "Contact"
+            }
           }
         ],
-        "artwork": { "open": "sidebar-open.svg", "close": "sidebar-close.svg" }
+        "artwork": {
+          "open": "sidebar-open.svg",
+          "close": "sidebar-close.svg"
+        }
       },
       "footer": {
         "navigation": {
@@ -634,6 +651,15 @@
           "items": [
             {
               "page": "legal"
+            },
+            {
+              "page": "privacy"
+            },
+            {
+              "page": "terms"
+            },
+            {
+              "page": "cookies"
             }
           ]
         },
@@ -645,11 +671,7 @@
       },
       "context": {
         "notice": {
-          "en-001": "This is a demo site, not a real business. Names, prices and contact details are examples.",
-          "en-GB": "This is a demo site, not a real business. Names, prices and contact details are examples.",
-          "en-US": "This is a demo site, not a real business. Names, prices and contact details are examples.",
-          "en-AU": "This is a demo site, not a real business. Names, prices and contact details are examples.",
-          "en-CA": "This is a demo site, not a real business. Names, prices and contact details are examples."
+          "en-US": "This is a demo site, not a real business. Names, prices and contact details are examples."
         },
         "pageGroups": {
           "about": "about",
@@ -723,10 +745,16 @@
           {
             "page": "contact",
             "icon": "contact",
-            "artwork": "icon-contact.svg"
+            "artwork": "icon-contact.svg",
+            "labels": {
+              "en-US": "Contact"
+            }
           }
         ],
-        "artwork": { "open": "sidebar-open.svg", "close": "sidebar-close.svg" }
+        "artwork": {
+          "open": "sidebar-open.svg",
+          "close": "sidebar-close.svg"
+        }
       },
       "footer": {
         "navigation": {
@@ -743,6 +771,15 @@
           "items": [
             {
               "page": "legal"
+            },
+            {
+              "page": "privacy"
+            },
+            {
+              "page": "terms"
+            },
+            {
+              "page": "cookies"
             }
           ]
         },
@@ -754,11 +791,7 @@
       },
       "context": {
         "notice": {
-          "en-001": "This is a demo site, not a real business. Names, prices and contact details are examples.",
-          "en-GB": "This is a demo site, not a real business. Names, prices and contact details are examples.",
-          "en-US": "This is a demo site, not a real business. Names, prices and contact details are examples.",
-          "en-AU": "This is a demo site, not a real business. Names, prices and contact details are examples.",
-          "en-CA": "This is a demo site, not a real business. Names, prices and contact details are examples."
+          "en-US": "This is a demo site, not a real business. Names, prices and contact details are examples."
         },
         "pageGroups": {
           "about": "about",
@@ -832,10 +865,16 @@
           {
             "page": "contact",
             "icon": "contact",
-            "artwork": "icon-contact.svg"
+            "artwork": "icon-contact.svg",
+            "labels": {
+              "en-AU": "Contact"
+            }
           }
         ],
-        "artwork": { "open": "sidebar-open.svg", "close": "sidebar-close.svg" }
+        "artwork": {
+          "open": "sidebar-open.svg",
+          "close": "sidebar-close.svg"
+        }
       },
       "footer": {
         "navigation": {
@@ -852,6 +891,15 @@
           "items": [
             {
               "page": "legal"
+            },
+            {
+              "page": "privacy"
+            },
+            {
+              "page": "terms"
+            },
+            {
+              "page": "cookies"
             }
           ]
         },
@@ -863,11 +911,7 @@
       },
       "context": {
         "notice": {
-          "en-001": "This is a demo site, not a real business. Names, prices and contact details are examples.",
-          "en-GB": "This is a demo site, not a real business. Names, prices and contact details are examples.",
-          "en-US": "This is a demo site, not a real business. Names, prices and contact details are examples.",
-          "en-AU": "This is a demo site, not a real business. Names, prices and contact details are examples.",
-          "en-CA": "This is a demo site, not a real business. Names, prices and contact details are examples."
+          "en-AU": "This is a demo site, not a real business. Names, prices and contact details are examples."
         },
         "pageGroups": {
           "about": "about",
@@ -941,10 +985,16 @@
           {
             "page": "contact",
             "icon": "contact",
-            "artwork": "icon-contact.svg"
+            "artwork": "icon-contact.svg",
+            "labels": {
+              "en-CA": "Contact"
+            }
           }
         ],
-        "artwork": { "open": "sidebar-open.svg", "close": "sidebar-close.svg" }
+        "artwork": {
+          "open": "sidebar-open.svg",
+          "close": "sidebar-close.svg"
+        }
       },
       "footer": {
         "navigation": {
@@ -961,6 +1011,15 @@
           "items": [
             {
               "page": "legal"
+            },
+            {
+              "page": "privacy"
+            },
+            {
+              "page": "terms"
+            },
+            {
+              "page": "cookies"
             }
           ]
         },
@@ -972,10 +1031,6 @@
       },
       "context": {
         "notice": {
-          "en-001": "This is a demo site, not a real business. Names, prices and contact details are examples.",
-          "en-GB": "This is a demo site, not a real business. Names, prices and contact details are examples.",
-          "en-US": "This is a demo site, not a real business. Names, prices and contact details are examples.",
-          "en-AU": "This is a demo site, not a real business. Names, prices and contact details are examples.",
           "en-CA": "This is a demo site, not a real business. Names, prices and contact details are examples."
         },
         "pageGroups": {
@@ -1036,7 +1091,10 @@
           {
             "page": "how-it-works",
             "icon": "documents",
-            "artwork": "icon-process.svg"
+            "artwork": "icon-process.svg",
+            "labels": {
+              "en-001": "How it works"
+            }
           },
           {
             "page": "about",
@@ -1046,7 +1104,10 @@
           {
             "page": "faqs",
             "icon": "documents",
-            "artwork": "icon-faq.svg"
+            "artwork": "icon-faq.svg",
+            "labels": {
+              "en-001": "FAQs"
+            }
           },
           {
             "page": "contact",
@@ -1054,7 +1115,10 @@
             "artwork": "icon-contact.svg"
           }
         ],
-        "artwork": { "open": "sidebar-open.svg", "close": "sidebar-close.svg" }
+        "artwork": {
+          "open": "sidebar-open.svg",
+          "close": "sidebar-close.svg"
+        }
       },
       "footer": {
         "navigation": {
@@ -1088,11 +1152,7 @@
       },
       "context": {
         "notice": {
-          "en-001": "This is a demo site, not a real business. Names, prices and contact details are examples.",
-          "en-GB": "This is a demo site, not a real business. Names, prices and contact details are examples.",
-          "en-US": "This is a demo site, not a real business. Names, prices and contact details are examples.",
-          "en-AU": "This is a demo site, not a real business. Names, prices and contact details are examples.",
-          "en-CA": "This is a demo site, not a real business. Names, prices and contact details are examples."
+          "en-001": "This is a demo site, not a real business. Names, prices and contact details are examples."
         },
         "pageGroups": {
           "about": "about",
@@ -1160,11 +1220,7 @@
       },
       "context": {
         "notice": {
-          "en-001": "This is a demonstration website for Foundation Uno. Nothing here is a real business or an offer.",
-          "en-GB": "This is a demonstration website for Foundation Uno. Nothing here is a real business or an offer.",
-          "en-US": "This is a demonstration website for Foundation Uno. Nothing here is a real business or an offer.",
-          "en-AU": "This is a demonstration website for Foundation Uno. Nothing here is a real business or an offer.",
-          "en-CA": "This is a demonstration website for Foundation Uno. Nothing here is a real business or an offer."
+          "en-001": "This is a demonstration website for Foundation Uno. Nothing here is a real business or an offer."
         }
       }
     }

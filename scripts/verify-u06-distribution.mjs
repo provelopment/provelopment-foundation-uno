@@ -296,18 +296,40 @@ async function checkInstalledAdopterGeometry(report, served, target, activeGener
     note("R6 the served document carries the adopter's own edit", wide.text.includes(marker), marker);
     note("R6 the served canonical is the adopter's declared canonical", wide.canonical === `${served.base.canonical}${path}`, wide.canonical);
     note("R6 the visitor has stated no layout override yet", wide.layout === null, String(wide.layout));
-    note("R6 the declared shell paints a reading column", wide.column > 0 && wide.main > 0, `${wide.main}/${wide.column}`);
+    note("R6 the deployed shell paints a reading column", wide.main > 0 && wide.column > 0, `${wide.main}/${wide.column}`);
+    // `OWNER-LIVE-05` AC1: the width control is a footer dropdown, not a header control and not a pair of buttons.
+    const layoutPlacement = await page.evaluate(() => {
+      const control = document.querySelector("#uno-layout-choice");
+      const footer = document.querySelector("footer.uno-footer");
+      const header = document.querySelector("header.uno-header");
+      const label = document.querySelector('label[for="uno-layout-choice"]');
+      return {
+        exists: control !== null && control.tagName === "SELECT",
+        footer: control !== null && footer !== null && footer.contains(control),
+        header: control !== null && header !== null && header.contains(control),
+        labelled: label !== null && (label.textContent ?? "").trim().length > 0,
+      };
+    });
+    note(
+      "R6 the Layout preference is a visibly labelled footer dropdown",
+      layoutPlacement.exists && layoutPlacement.footer && !layoutPlacement.header && layoutPlacement.labelled,
+      JSON.stringify(layoutPlacement),
+    );
     const prefer = async (value) => {
-      const action = `/uno-layout/${value}${path}`;
-      const button = page.locator(`form[action="${action}"] button`).first();
-      if ((await button.count()) === 0) return { action, status: null, location: null };
+      // `OWNER-LIVE-05` AC1: the installed Page renders one Layout `<select>` in its footer, and a chosen option submits the `choice` spelling.
+      const action = `/uno-layout/choice${path}`;
+      const control = page.locator("#uno-layout-choice");
+      if ((await control.count()) === 0) return { action, status: null, location: null };
+      await page.waitForFunction(() => document.documentElement.hasAttribute("data-uno-commit-on-change-installed")).catch(() => undefined);
       const response = page.waitForResponse(
         (candidate) => candidate.request().method() === "POST" && new URL(candidate.url()).pathname === action,
         { timeout: 20000 },
       );
-      await button.click();
+      // The 303 is a real document navigation, so the next measurement must wait for the new document rather than for the old one's `load`.
+      const navigation = page.waitForNavigation({ waitUntil: "load" }).catch(() => null);
+      await control.selectOption(value);
       const posted = await response.catch(() => null);
-      await page.waitForLoadState("load").catch(() => undefined);
+      await navigation;
       return { action, status: posted === null ? null : posted.status(), location: posted === null ? null : posted.headers().location ?? null };
     };
     const identityStable = (state) =>
