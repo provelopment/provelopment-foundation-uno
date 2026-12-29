@@ -155,9 +155,11 @@ header's controls region, before the navigation landmark. They are authored pres
 - **The `/project/` binding.** `deployment/uno.config.json` binds the `uno`/`project` Site at `{ "pathPrefix": "/project/" }`. That prefix collides
   with neither the root binding nor any other whole-segment prefix, and `tests/unit/uno-serving-qualified-authority.test.ts` re-checks the committed
   declaration on every run. A Site is offered only where it is bound to the authority the visitor is already reading.
-- **Selector names.** Four optional dictionary keys — `context.facet`, `context.site`, `context.page` and `context.language` — present in all five
-  shipped dictionaries. A dictionary written before they existed still renders: `context.site` falls back to `site.label`, `context.language` to
-  `language.label`, and the Facet and Page selectors to the authored value they are already showing. Add the keys to any new locale you author.
+- **Selector names.** Six optional dictionary keys — `context.facet`, `context.site`, `context.page`, `context.language`, and the Page selector's two
+  group names `context.page.content` ("Content") and `context.page.legal` ("Legal") — present in the shipped English dictionaries. A dictionary
+  written before them existed still renders: `context.site` falls back to `site.label`, `context.language` to `language.label`, the Page selector to
+  the authored value it is already showing, and each group name to the required `nav.primary` and `footer.legal` words (never an invented English
+  word in another language). Add the keys to any new locale you author.
 - **Visible captions.** The Facet, Site and Page captions are visually hidden and remain each control's programmatic name; the selected value stays
   visible (and a one-choice selector still states its value as text). Language keeps its visible caption wherever it is offered, because an endonym
   does not state what it is. Nothing about eligibility, order or visibility changes.
@@ -172,10 +174,18 @@ header's controls region, before the navigation landmark. They are authored pres
   same group in the target Site when that Site publishes one, and otherwise on that Site's authored Home. The demonstration groups `about`,
   `offerings`, `contact`, `faqs` and `testimonials` across its seven business Sites and deliberately leaves the legal Pages ungrouped, so the Home
   fallback is observable rather than hypothetical. Never rename a group to match a slug: the match is by authored name only.
-- **The notice.** `context.notice`, one entry per authored locale tag. Each Site renders the entry for the one locale it declares, as a single
-  `role="note"` paragraph in the reading column, below the selector row and above the Page's first heading. It is authored demonstration content:
-  not dismissible, not stored, not conditional on a locale guess and unaffected by selector visibility. A Site that authors no `notice` renders
-  nothing at all — no paragraph and no wrapper — which is why an ordinary or neutral installation is unchanged.
+- **Page names and grouping in the Page dropdown (`OWNER-LIVE-05`).** The Page selector keeps **every** eligible published Page of the current Site
+  in the served locale and names each one concisely: an authored `navigation.items[].labels[<locale>]` override first (the same word the bar, rail
+  and collapsed tooltip use), then the same override in `footer.navigation.items`, then in `footer.legal.items`, and only then the Page's own
+  `title` heading. Pages are grouped from the declarations: those the footer's `legal.items` names (and the primary navigation does not) are
+  **Legal**, and everything else — primary navigation in its authored order, then the footer navigation, then the remaining published Pages — is
+  **Content**. When both groups exist the selector renders two native `<optgroup>` elements, Content first; a Site with only one group renders a
+  flat option list and zero empty groups. Nothing is parsed from an id, a slug or a route, and grouping publishes nothing.
+- **The notice.** `context.notice` is authored content for the one locale each Site declares: give it an entry for that Site's own locale (the
+  shipped file now does exactly that), and the Site renders it as a single `role="note"` paragraph in the reading column, below the selector row
+  and above the Page's first heading. It is authored demonstration content: not dismissible, not stored, not conditional on a locale guess and
+  unaffected by selector visibility. A Site that authors no `notice` renders nothing at all — no paragraph and no wrapper — which is why an
+  ordinary or neutral installation is unchanged.
 - **How a choice is made.** Each multi-choice selector is a `<select>` inside `<form method="post" action="/uno-context">`, and choosing an option
   submits that form immediately — from a pointer or from the keyboard — so the choice is the activation and the row carries no adjacent button.
   One delegated `change` listener, installed once per document, acts only on a selector whose value actually changed, so opening a list and
@@ -198,13 +208,23 @@ Two optional presentation keys place the menu bar and name the artwork the navig
   heading, notice, CTA, focus target or the footer is ever covered. A `sidebar` Site ignores the setting entirely — it renders the rail — and
   a visitor who returns to `bar` gets the Site's authored placement back, because the value is authored presentation and never a stored
   preference.
-- **Menu location (`modeChooser` + `uno-nav`).** Where a Site sets `"modeChooser": true`, its header offers one native chooser —
+- **Menu location (`modeChooser` + `uno-nav`).** Where a Site sets `"modeChooser": true`, its footer offers one native chooser —
   **Sidebar**, **Menu Bar Top**, **Menu Bar Bottom** — and records the chosen location in the existing `uno-nav` cookie. A Site that omits the
   chooser keeps its authored `mode`/`barPosition`, renders no control and refuses the write. The saved values are `sidebar`, `bar-top` and
   `bar-bottom`; with no valid saved value a chooser-enabled Site presents **Menu Bar Top**, a legacy saved `bar` is interpreted through the Site's
-  own authored placement (and the `bottom` default), and a legacy saved `sidebar` keeps its meaning. The bar's own disclosure is native:
-  expanded shows marks and labels, collapsed shows the same links, order and `aria-current` with the labels visually hidden (each link keeps its
-  authored name), nothing is stored and a no-script client starts expanded.
+  own authored placement (and the `bottom` default), and a legacy saved `sidebar` keeps its meaning. The chooser submits to
+  `POST /uno-nav/choice/<served path>`, while `POST /uno-nav/<value>/<served path>` keeps every existing address working. The bar's own disclosure
+  is native: expanded shows marks and labels, collapsed shows the same links, order and `aria-current` with the labels visually hidden (each link
+  keeps its authored name), nothing is stored and a no-script client starts expanded.
+- **Footer display preferences (`OWNER-LIVE-05`).** The footer groups three visibly labelled native dropdowns — **Layout** (`layout.label`;
+  options Narrow/Wide, `#uno-layout-choice`), **Navigation style** (`nav.composition.label`) and **Colour scheme** (`theme.label`) — beside the
+  Site's other authored footer facts, while the header keeps only its identity, primary action, context row and language list. The Layout chooser
+  is offered only where the Site declares `layout: "narrow" | "wide"`; it submits to `POST /uno-layout/choice/<served path>` (the legacy
+  `POST /uno-layout/<narrow|wide>/<served path>` still works), records `uno-layout` and answers `303` to the Page it came from. A saved width
+  overrides the authored one on the document; an absent or unrecognised value leaves the Site's declaration in force; a Site that declares no
+  width offers no control and the route refuses the write. The three choosers share one commit-on-change listener, emitted once per document, so a
+  native `<select>` change is the activation and a no-script client still gets an explicit submit control inside `<noscript>`. The Colour-scheme
+  chooser records `uno-theme` the same way and keeps System reactive to the operating system in the same open document.
 - **Destination artwork (`navigation.items[].artwork`).** An item keeps its built-in `icon` token (the closed vocabulary in
   `src/core/efs/uno-navigation-icon.ts`, unchanged) and may additionally name **one** local artwork reference. Either the shared
   confined-asset declaration — `{ "zone": "brand", "path": "icon-home.svg" }` — or its flat file-name shorthand `"icon-home.svg"`; the zone

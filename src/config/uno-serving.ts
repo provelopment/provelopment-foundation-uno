@@ -2517,7 +2517,8 @@ export async function planUnoServingContext(request: {
   if (!currentLocales.accepted) return { status: "absent", reason: "serving:authority-unavailable" };
   const currentDefaultLocale = currentLocales.localePolicy.defaultLocale;
 
-  const siteContext = selectUnoPresentationSite(presentation.config, request.site)?.context ?? null;
+  const sitePresentation = selectUnoPresentationSite(presentation.config, request.site);
+  const siteContext = sitePresentation?.context ?? null;
   const groups = siteContext?.pageGroups ?? Object.freeze({} as Record<string, string>);
 
   /** The target Site's declared locale for this request: the current locale when it publishes it, else its own declared default. */
@@ -2599,20 +2600,91 @@ export async function planUnoServingContext(request: {
     );
   }
 
-  // The Pages this Site publishes in the locale being read: the Page selector's own eligible set, in the Site's published order.
+  // The Pages this Site publishes in the locale being read: the Page selector's own eligible set, in the Site's own published order — then
+  // reordered below by the declaration-derived grouping and naming rules of `OWNER-LIVE-05` AC4/AC5.
   const ownCandidates = index.candidates.filter(
     (candidate) => candidate.facetId === request.site.facetId && candidate.siteId === request.site.siteId,
   );
   const decisions = await collectSiteDecisions(authority, currentBinding, host, ownCandidates);
-  const pages: UnoContextPageCandidate[] = [];
+  const eligiblePages: { readonly pageId: string; readonly title: string; readonly href: string }[] = [];
   for (const decision of decisions) {
     if (decision.identity.localeTag !== request.localeTag) continue;
     const title = decision.document.title;
     if (typeof title !== "string" || title.length === 0) continue;
     const href = unoPreferenceReturnPath(decision.delivery.canonicalUrl);
     if (href === null) continue;
-    pages.push(Object.freeze({ pageId: decision.identity.pageId, label: title, href }));
+    eligiblePages.push(Object.freeze({ pageId: decision.identity.pageId, title, href }));
   }
+  const pageById = new Map(eligiblePages.map((page) => [page.pageId, page]));
+
+  // `OWNER-LIVE-05` AC4: the concise Page name comes from the Site's already-loaded, validated presentation — the same authored overrides
+  // its navigation bar/rail and collapsed tooltips use — and only then from the Page's own heading. Precedence is the order below; every
+  // step is an explicit locale key on a declaration this request already read, so nothing is parsed from an id, a slug or a route, and no
+  // file, decision or navigation plan is read again.
+  const navigationItems = sitePresentation?.navigation?.items ?? [];
+  const footerNavigationItems = sitePresentation?.shell.footer?.navigation?.items ?? [];
+  const footerLegalItems = sitePresentation?.shell.footer?.legal?.items ?? [];
+  const overrideOf = (
+    items: readonly { readonly pageId: string; readonly labels: Readonly<Record<string, string>> }[],
+    pageId: string,
+  ): string | null => {
+    const item = items.find((candidate) => candidate.pageId === pageId);
+    if (item === undefined) return null;
+    const label = Object.hasOwn(item.labels, request.localeTag) ? item.labels[request.localeTag] : undefined;
+    return typeof label === "string" && label.length > 0 ? label : null;
+  };
+  const pageLabelOf = (page: { readonly pageId: string; readonly title: string }): string =>
+    overrideOf(navigationItems, page.pageId) ??
+    overrideOf(footerNavigationItems, page.pageId) ??
+    overrideOf(footerLegalItems, page.pageId) ??
+    page.title;
+
+  // `OWNER-LIVE-05` AC5: the group is declaration-derived, never guessed. A Page the Site names in its primary navigation stays a content
+  // destination even if it were also listed as legal; a Page the footer legal set names (and the primary navigation does not) is legal; every
+  // other eligible Page is content. Distinct from the authored `context.pageGroups`, which answers a different question (cross-Site
+  // counterparts) and is untouched.
+  const primaryNavigationPageIds = new Set(navigationItems.map((item) => item.pageId));
+  const legalPageIds = new Set(footerLegalItems.map((item) => item.pageId));
+  const groupOf = new Map<string, "content" | "legal">();
+  for (const item of navigationItems) {
+    if (pageById.has(item.pageId) && !groupOf.has(item.pageId)) groupOf.set(item.pageId, "content");
+  }
+  for (const item of footerNavigationItems) {
+    if (pageById.has(item.pageId) && !groupOf.has(item.pageId)) groupOf.set(item.pageId, "content");
+  }
+  for (const item of footerLegalItems) {
+    if (pageById.has(item.pageId) && !groupOf.has(item.pageId) && !primaryNavigationPageIds.has(item.pageId)) {
+      groupOf.set(item.pageId, "legal");
+    }
+  }
+  for (const page of eligiblePages) {
+    if (!groupOf.has(page.pageId) && !legalPageIds.has(page.pageId)) groupOf.set(page.pageId, "content");
+  }
+
+  // Content leads: primary navigation order, then the remaining footer navigation order, then every other non-legal Page in published order.
+  // Legal follows in its authored footer order, so `content` always precedes `legal` and each group keeps its own authored order.
+  const pages: UnoContextPageCandidate[] = [];
+  const emittedPageIds = new Set<string>();
+  const pushPage = (pageId: string): void => {
+    if (emittedPageIds.has(pageId)) return;
+    const page = pageById.get(pageId);
+    if (page === undefined) return;
+    emittedPageIds.add(pageId);
+    pages.push(
+      Object.freeze({
+        pageId: page.pageId,
+        label: pageLabelOf(page),
+        href: page.href,
+        group: groupOf.get(pageId) ?? "content",
+      }),
+    );
+  };
+  for (const item of navigationItems) pushPage(item.pageId);
+  for (const item of footerNavigationItems) pushPage(item.pageId);
+  for (const page of eligiblePages) {
+    if (!legalPageIds.has(page.pageId)) pushPage(page.pageId);
+  }
+  for (const item of footerLegalItems) pushPage(item.pageId);
 
   // The languages this Site declares for this Page. One locale is a stated value, never a dropdown; each href is the same Page in that locale,
   // proved like every other destination, and each name is that language's own endonym from its own dictionary.

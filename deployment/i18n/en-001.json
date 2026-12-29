@@ -67,9 +67,11 @@
   "business.exceptional": "Exceptional hours",
   "business.social": "Elsewhere",
   "business.closed": "Closed",
-  "layout.label": "Reading width",
+  "layout.label": "Layout",
   "layout.narrow": "Narrow",
   "layout.wide": "Wide",
   "business.locations": "Locations",
-  "business.directions": "Directions"
+  "business.directions": "Directions",
+  "context.page.content": "Content",
+  "context.page.legal": "Legal"
 }

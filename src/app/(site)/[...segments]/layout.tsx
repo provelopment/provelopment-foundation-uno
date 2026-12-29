@@ -28,11 +28,8 @@ import { cache } from 'react';
 import { planUnoServingLanguageEntry } from '../../../config/uno-language-entry';
 import { resolveUnoServingRequest, type UnoServingDecision } from '../../../config/uno-serving';
 import { resolveUnoLanguagePreference } from '../../../core/i18n/uno-language-preference';
-import { UNO_THEME_COOKIE, unoResolveTheme } from '../../../core/efs/uno-presentation-shell';
+import { UNO_LAYOUT_COOKIE, UNO_THEME_COOKIE, unoResolveLayout, unoResolveTheme } from '../../../core/efs/uno-presentation-shell';
 import { readSiteNavigationPlan, renderSiteShell } from './site-shell';
-
-/** The cookie the shell reads for the visitor's own reading width. Written only by `src/app/uno-layout/[...target]/route.ts`. */
-const UNO_LAYOUT_COOKIE = 'uno-layout';
 
 /** The `lang` attribute value: the authored tag itself, or the neutral `en` a refusal already names. */
 function logicalLang(tag: string): string {
@@ -141,9 +138,13 @@ export default async function SiteLayout({
   const authoredTheme = navigation === null || navigation.status !== 'planned' ? null : navigation.plan.theme;
   const storedTheme = (await cookies()).get(UNO_THEME_COOKIE)?.value;
   const theme = unoResolveTheme(authoredTheme, storedTheme).document;
-  // The visitor's reading width. An absent or unrecognised value is no override, and the Site's own declaration applies.
+  // `OWNER-LIVE-05` AC1: the visitor's reading width, resolved by the one pure function the shell and the route also read. An absent or
+  // unrecognised value is no override, the Site's own declaration applies, and a Site that authored no width never gains one.
   const storedLayout = (await cookies()).get(UNO_LAYOUT_COOKIE)?.value;
-  const layout = storedLayout === 'narrow' || storedLayout === 'wide' ? storedLayout : null;
+  const layout = unoResolveLayout(
+    navigation === null || navigation.status !== 'planned' ? null : navigation.plan.layout,
+    storedLayout,
+  );
 
   // The shell — header, navigation rail or bar, content column and footer — is composed here, at the edge, because it is the thing that reads a saved
   // preference (`UX-01`/`UX-05`). The Page below it renders the same document for every visitor; a composition or a rail state can never reach it.
@@ -153,7 +154,7 @@ export default async function SiteLayout({
       : null;
 
   return (
-    <html data-layout={layout ?? undefined} data-theme={theme ?? undefined} lang={logicalLang(lang)}>
+    <html data-layout={layout.document ?? undefined} data-theme={theme ?? undefined} lang={logicalLang(lang)}>
       <body>{shell ?? children}</body>
     </html>
   );

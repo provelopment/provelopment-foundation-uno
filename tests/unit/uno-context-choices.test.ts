@@ -320,4 +320,65 @@ describe("destination rejection", () => {
   });
 });
 
+/**
+ * `OWNER-LIVE-05` AC5 — the Page selector's declaration-derived grouping.
+ *
+ * WHY HERE. The planner does not decide which Page is legal; the serving layer derives that from the Site's footer declarations. What the planner
+ * must guarantee is the presentation invariant every caller relies on: `content` precedes `legal`, each group keeps its own order, and a caller that
+ * knows nothing about groups still gets the compatibility answer (`content`). The cases below are the test's own data, not a Site or a Page.
+ */
+describe("Page grouping", () => {
+  // Declared-position independent: the first declared Site is the neutral starter's own Site on either lineage, so this suite asserts the
+  // planner's contract without depending on any demonstration's Site id, Page count or locale.
+  const firstFacet = declared[0];
+  const firstSite = firstFacet?.sites[0];
+  const base = inputFor(
+    firstFacet?.facetId ?? "",
+    firstSite?.siteId ?? "",
+    firstSite?.pages[0] ?? "home",
+    firstSite?.locales[0] ?? "en-001",
+  );
 
+  it("defaults an ungrouped Page to content, so an older caller is unchanged", () => {
+    const outcome = planUnoContextChoices(base);
+    expect(outcome.status).toBe("planned");
+    if (outcome.status !== "planned") return;
+    const page = outcome.selectors[2];
+    expect(page.options.every((option) => option.group === "content")).toBe(true);
+  });
+
+  it("keeps content before legal and preserves the order inside each group, from any input order", () => {
+    const outcome = planUnoContextChoices({
+      ...base,
+      pages: [
+        // Deliberately supplied legal-first, so the planner's own partition is what the assertion proves.
+        { pageId: "legal-one", label: "Legal one", href: "/grouping/a", group: "legal" },
+        { pageId: "content-one", label: "Content one", href: "/grouping/b", group: "content" },
+        { pageId: "legal-two", label: "Legal two", href: "/grouping/c", group: "legal" },
+        { pageId: "content-two", label: "Content two", href: "/grouping/d", group: "content" },
+      ],
+    });
+    expect(outcome.status).toBe("planned");
+    if (outcome.status !== "planned") return;
+    expect(outcome.selectors[2].options.map((option) => [option.label, option.group])).toEqual([
+      ["Content one", "content"],
+      ["Content two", "content"],
+      ["Legal one", "legal"],
+      ["Legal two", "legal"],
+    ]);
+  });
+
+  it("drops a duplicate destination before grouping, so one Page never appears twice", () => {
+    const outcome = planUnoContextChoices({
+      ...base,
+      pages: [
+        { pageId: "a", label: "Legal copy", href: "/grouping/same", group: "legal" },
+        { pageId: "b", label: "Content copy", href: "/grouping/same", group: "content" },
+      ],
+    });
+    expect(outcome.status).toBe("planned");
+    if (outcome.status !== "planned") return;
+    expect(outcome.selectors[2].options).toHaveLength(1);
+    expect(outcome.selectors[2].options[0]?.group).toBe("legal");
+  });
+});

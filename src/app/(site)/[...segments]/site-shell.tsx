@@ -17,6 +17,7 @@ import type { UnoSiteNavigationEntry } from '../../../application/plan-uno-site-
 import type { UnoPublishedPageAccepted } from '../../../application/plan-uno-published-page';
 import type { UnoPageMedia } from '../../../core/assets/uno-owned-media';
 import {
+  UnoCommitOnChange,
   UnoSiteFooter,
   UnoSiteFrame,
   UnoSiteHeader,
@@ -38,9 +39,11 @@ import { readUnoServingBrandMark, readUnoServingContactLinks } from '../../../co
 import { UnoFocusVisibility } from '../../../components/uno-focus-visibility';
 import { resolveUnoLanguagePreference } from '../../../core/i18n/uno-language-preference';
 import {
+  UNO_LAYOUT_COOKIE,
   UNO_NAVIGATION_COOKIE,
   UNO_RAIL_COOKIE,
   UNO_THEME_COOKIE,
+  unoResolveLayout,
   unoResolveMenuLocation,
   unoResolveTheme,
   unoThemeChoiceOffered,
@@ -112,6 +115,11 @@ export async function renderSiteShell(input: UnoSiteShellInput): Promise<ReactNo
   const storedTheme = (await cookies()).get(UNO_THEME_COOKIE)?.value;
   const resolvedTheme = unoResolveTheme(navigation.plan.theme, storedTheme);
 
+  // `OWNER-LIVE-05` AC1: the visitor's reading width, from the same pure resolver the document layout reads. The control states the effective
+  // width, and the dropdown exists only where the Site declared one — exactly where this route also accepts a choice.
+  const storedLayout = (await cookies()).get(UNO_LAYOUT_COOKIE)?.value;
+  const resolvedLayout = unoResolveLayout(navigation.plan.layout, storedLayout);
+
   // `F4`: the interface copy of this Page's own locale, with the Site's declared default as the fallback it may name.
   const dictionary = readUnoServingDictionary({
     facetId: page.identity.facetId,
@@ -168,10 +176,12 @@ export async function renderSiteShell(input: UnoSiteShellInput): Promise<ReactNo
   const menuChooser = modeChooser
     ? { action: unoPreferenceHref('uno-nav', 'choice', servedPathname), value: menuLocation }
     : null;
-  const layoutHrefOf =
-    navigation.plan.layout === null
+  // `OWNER-LIVE-05` AC1: one form serves both widths, so its action is the `choice` spelling and the selected option is the field. A Site that
+  // declared no width offers no control and the route refuses a write there.
+  const layoutChooser =
+    navigation.plan.layout === null || resolvedLayout.choice === null
       ? null
-      : (value: 'narrow' | 'wide') => unoPreferenceHref('uno-layout', value, servedPathname);
+      : { action: unoPreferenceHref('uno-layout', 'choice', servedPathname), value: resolvedLayout.choice };
   const railHrefOf = (value: 'compact' | 'expanded') => unoPreferenceHref('uno-rail', value, servedPathname);
 
   // `F5`/`F6`: the brand slots are confined files the reader proved exist; an absent one renders the wordmark instead of a broken image, and a footer the
@@ -227,6 +237,15 @@ export async function renderSiteShell(input: UnoSiteShellInput): Promise<ReactNo
   // `</main>` and before the footer. The Page below cannot place them itself — it renders the children this shell wraps — and a `script` inside the landmark
   // would be content the Page never authored.
   const trailer = renderPageTrailer(page, media);
+  // `OWNER-LIVE-05` AC3: exactly one commit-on-change listener per document. The shell owns every dropdown now — the context row in the header
+  // and the three preference choosers in the footer — so this is the one place that can state, truthfully, whether the document needs it and emit
+  // it once. `template/neutral` authors no context inventory yet still gets its one script from the footer choosers; a `main` document with both
+  // regions gets one, not two.
+  const hasSelect =
+    (contextPlan?.selectors.some((selector) => selector.visible && selector.kind === "select") ?? false) ||
+    layoutChooser !== null ||
+    menuChooser !== null ||
+    themeChooser !== null;
   return (
     <>
       {/* `UNO-WO-129 / R01`: the skip affordance precedes every landmark, so a keyboard visitor can bypass the navigation without meeting an authored
@@ -252,12 +271,10 @@ export async function renderSiteShell(input: UnoSiteShellInput): Promise<ReactNo
         currentLocaleTag={page.identity.localeTag}
         languages={languages}
         mode={mode}
-        menuChooser={menuChooser}
         preferredLocaleTag={preferredLocaleTag}
         returnLink={navigation.plan.returnLink}
         context={contextPlan === null ? null : contextPlan.selectors}
         theme={navigation.plan.theme}
-        themeChooser={themeChooser}
       />
       {mode === 'sidebar' ? (
         <div className="uno-frame__body" data-nav="sidebar">
@@ -294,11 +311,13 @@ export async function renderSiteShell(input: UnoSiteShellInput): Promise<ReactNo
         contact={contactLinks}
         copy={copy}
         footer={navigation.plan.footer}
-        layout={navigation.plan.layout}
-        layoutHrefOf={layoutHrefOf}
+        layoutChooser={layoutChooser}
         localeTag={page.identity.localeTag}
         locations={locations}
+        menuChooser={menuChooser}
+        themeChooser={themeChooser}
       />
+      <UnoCommitOnChange active={hasSelect} />
     </UnoSiteFrame>
     </>
   );
