@@ -1,0 +1,23 @@
+stream_id: S13
+assignment: OWNER-LIVE-05
+revision: 1
+milestone: NEXT
+risk_class: high-impact
+delegation: null
+predecessors:
+  - "Owner direction for OWNER-LIVE-05 and SEAOP role-briefing amendment recorded by MCA at seaop/communication@7d8f471f31907f3e8a0cd0b7f3d734ba51a7f8f3:.docs/reports/OWNER-LIVE-05/mca-owner-direction-r1/execution-report.md (2026-12-29)"
+  - "Independent REV acceptance of the 29 Dec 2026 SEAOP role-briefing amendment (.seaop/skills/frontend-quality/SKILL.md and five role briefings; 33/33 manifest digests verified) at seaop/communication@9ab7af0f3c2b8948371fff842cbb8a31d6aa00fe:.docs/reports/OWNER-LIVE-05/rev-framework-amendment-r1/execution-report.md"
+  - "Integrated and REV-confirmed main baseline 7e14ecffbfa6b29610f028f5c9e8f5982f57a880 (tree 907a875b303b71113c161442dfe3dac1f9d1d97c, 614 tracked; green post-push two-host CI 52489685860; automatic production deployment GitHub 8926732327 / Railway 3d14ae12-6ea1-4b2c-83e1-0760d70694f6 SUCCESS; REV confirmation at 9ab7af0f3c2b8948371fff842cbb8a31d6aa00fe:.docs/reports/OWNER-LIVE-04/rev-main-integration-r1/execution-report.md, S12 rr14)"
+  - "Integrated and REV-confirmed template/neutral baseline c8d488a7dde5130c314720387b06db765cd69935 (tree 57c5b6960837689e96df47c46e3d973f30be8df6, 441 tracked; green two-host CI 52445635264; 367/367 shared-byte parity and 60/60 Form A .docs parity; REV confirmation at 7a31851c7173d757631df7e182f2ffc28022efd4:.docs/reports/OWNER-LIVE-04/rev-neutral-integration-r1/execution-report.md, S12 rr10)"
+  - "EP planning dispatch for OWNER-LIVE-05 r1 pinned at seaop/communication@9ab7af0f3c2b8948371fff842cbb8a31d6aa00fe (2026-12-29); S10, S11 and S12 preserved untouched"
+gate: readiness
+status: submitted-for-readiness
+candidate_ref: "proposed (pending separate EX authority): wo/017-owner-live-05-main (main) and wo/018-owner-live-05-neutral (template/neutral) — neither created"
+base_sha: 7e14ecffbfa6b29610f028f5c9e8f5982f57a880
+candidate_sha: null
+target_ref: "main (expected tip 7e14ecffbfa6b29610f028f5c9e8f5982f57a880, tree 907a875b303b71113c161442dfe3dac1f9d1d97c) and template/neutral (expected tip c8d488a7dde5130c314720387b06db765cd69935, tree 57c5b6960837689e96df47c46e3d973f30be8df6)"
+workspace: UNO-PERSISTENT
+actor: REV
+attempt: 1
+next_action: "Independent REV readiness review of OWNER-LIVE-05 r1 (.docs/assignments/OWNER-LIVE-05.md), execution-plan.md rev 36 and S13 rr1 (applying .seaop/skills/frontend-quality/SKILL.md) at allocated report slot .docs/reports/OWNER-LIVE-05/rev-readiness-r1/execution-report.md and S13 rr2; route accepted readiness directly to Owner/MCA for separate written EX candidate-authoring authority (no EX execution, CI, integration, deployment, rollback, closure or release granted here)"
+record_revision: 1
