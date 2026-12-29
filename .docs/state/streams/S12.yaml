@@ -22,9 +22,9 @@ status: integration-authorised
 candidate_ref: "wo/015-owner-live-04-main @ 7e14ecffbfa6b29610f028f5c9e8f5982f57a880; wo/016-owner-live-04-neutral @ c8d488a7dde5130c314720387b06db765cd69935"
 base_sha: f922b80461aac7b8fcb5cc17319d5a140ed9de00
 candidate_sha: 7e14ecffbfa6b29610f028f5c9e8f5982f57a880
-target_ref: "main f922b80461aac7b8fcb5cc17319d5a140ed9de00 (unchanged, held; no target authority issued); template/neutral c8d488a7dde5130c314720387b06db765cd69935 (integrated and independently REV-confirmed at rr10, tree 57c5b6960837689e96df47c46e3d973f30be8df6; was fe19d7179c04597bbf567fe5125943e42a2505e9)"
+target_ref: "main f922b80461aac7b8fcb5cc17319d5a140ed9de00 (expected tip; main integration authorised); template/neutral c8d488a7dde5130c314720387b06db765cd69935 (integrated and independently REV-confirmed at rr10, tree 57c5b6960837689e96df47c46e3d973f30be8df6; was fe19d7179c04597bbf567fe5125943e42a2505e9)"
 workspace: UNO-PERSISTENT
 actor: EX
 attempt: 2
 next_action: "EX normal local Git fast-forward main to exact accepted candidate, automatic Railway deployment authorised; verify remote readback and post-push CI, publish rr12 and return to MCA for live verification and REV confirmation"
-record_revision: 11
+record_revision: 12
