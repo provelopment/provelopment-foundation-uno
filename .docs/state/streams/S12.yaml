@@ -11,14 +11,15 @@ predecessors:
   - "MCA O6 confirmation of generic opt-in directoryUseDefaultSite projection under ADR-002 §5 at d722a26668f23f8291c35a7c8453860f643d3f6a:.docs/reports/OWNER-LIVE-03/mca-ex-authority-r1/execution-report.md and REV acceptance at 2c51c5ec5a8a63c7b57aa07855606c0866001583:.docs/reports/OWNER-LIVE-03/rev-acceptance-r1-a2/execution-report.md"
   - "REV readiness accepted at 62e5b60ed3f5912e387689eda9a9a8d97dcc1c3e; MCA EX authority in .docs/reports/OWNER-LIVE-04/mca-ex-authority-r1/execution-report.md; AC1–AC5 and REV observations binding"
   - "EX submitted the candidate pair at S12 rr5 (attempt 1): main wo/015-owner-live-04-main 59a6cf4118890955ed22ba773c831ddd4b5fd5c7 (tree 1a2df3af2a7eb2a0677729517686aa92d857f9e5) and neutral wo/016-owner-live-04-neutral c8d488a7dde5130c314720387b06db765cd69935 (tree 57c5b6960837689e96df47c46e3d973f30be8df6), each green on ubuntu-24.04 and windows-2025 at its exact head_sha (runs 52444575290 and 52445635264, run_attempt 1); 367/367 shared and 60/60 .docs byte parity; blocking F1: main's exact-tree test:distribution is red because the upgrade fixture re-serialises deployment/site.config.json to 32,770 B, 2 B over the 32,768 B cap, so the adopter presentation is refused (base 32,657 B passes; neutral 594/0/1 skip); evidence in .docs/reports/OWNER-LIVE-04/ex-r1/execution-report.md; F1 resolution requires EP/MCA authority outside the EX edit boundary"
+  - "Private MCA Option A corrective dispatch at seaop/communication@b00bb8791045502c44e80f38dfb1be53554774ed authorised bounded shortening of main-only SEO descriptions in deployment/site.config.json (~100-200 B) and direct submission to REV; EX attempt 2 shortened 9 main-only SEO descriptions by 133 B (32,564 -> 32,431 B LF, 0 CR; upgrade fixture 32,637 B vs 32,768 B cap) on wo/015-owner-live-04-main@7e14ecffbfa6b29610f028f5c9e8f5982f57a880 (tree 907a875b303b71113c161442dfe3dac1f9d1d97c, parent 59a6cf41...); neutral wo/016-owner-live-04-neutral@c8d488a7dde5130c314720387b06db765cd69935 unchanged; 367/367 shared and 60/60 .docs parity; green Windows + WSL Ubuntu-26.04 Linux gates including exact-tree distribution (main 1477/0/1 Win & 1478/0/0 Linux digest 9b0989607b31ef59a08fb1c06807eed10df8425493e0f72825d6f58797703d2b; neutral 595/0/0 Linux digest dc24f9e1f388b6d6f2f4cb7136f724a71e30c43021fb8acf005f989015c83de0); fresh free two-host CI 52465316902 green on corrected main (run_attempt 1) and reused 52445635264 on unchanged neutral; evidence in .docs/reports/OWNER-LIVE-04/ex-r1-a2/execution-report.md"
 gate: acceptance
 status: submitted-for-review
-candidate_ref: "wo/015-owner-live-04-main @ 59a6cf4118890955ed22ba773c831ddd4b5fd5c7; wo/016-owner-live-04-neutral @ c8d488a7dde5130c314720387b06db765cd69935"
+candidate_ref: "wo/015-owner-live-04-main @ 7e14ecffbfa6b29610f028f5c9e8f5982f57a880; wo/016-owner-live-04-neutral @ c8d488a7dde5130c314720387b06db765cd69935"
 base_sha: f922b80461aac7b8fcb5cc17319d5a140ed9de00
-candidate_sha: 59a6cf4118890955ed22ba773c831ddd4b5fd5c7
+candidate_sha: 7e14ecffbfa6b29610f028f5c9e8f5982f57a880
 target_ref: "main f922b80461aac7b8fcb5cc17319d5a140ed9de00; template/neutral fe19d7179c04597bbf567fe5125943e42a2505e9"
 workspace: UNO-PERSISTENT
 actor: EX
-attempt: 1
-next_action: "REV candidate acceptance of the exact pair; main's exact-tree distribution is red under F1 (upgrade fixture re-serialises site.config.json to 32,770 B against the 32,768 B cap), which needs an EP/MCA decision outside the EX boundary before acceptance can be granted; no integration, provider action, deployment, rollback, release or closure is authorised"
-record_revision: 5
+attempt: 2
+next_action: "Independent REV candidate acceptance of the exact pair wo/015-owner-live-04-main@7e14ecffbfa6b29610f028f5c9e8f5982f57a880 and wo/016-owner-live-04-neutral@c8d488a7dde5130c314720387b06db765cd69935; F1 resolved under Option A with green Windows, WSL Ubuntu-26.04 Linux, exact-tree distribution (0 skips on Linux) and two-host CI; no additional EP cycle, integration, provider change, deployment, rollback, release or closure is authorised"
+record_revision: 6
