@@ -10,14 +10,14 @@ predecessors:
   - "Confirmed template/neutral baseline fe19d7179c04597bbf567fe5125943e42a2505e9 (tree febf884ee7da3f0ff0a2ee1fcd5f4eebc14f2734, 441 tracked; green two-host CI 52308553187; 367/367 shared-byte parity; REV neutral confirmation at 23bc2fa586c4e1f29617a38c82b8bcc931e4a9c1:.docs/reports/OWNER-LIVE-03/rev-neutral-integration-r1/execution-report.md)"
   - "MCA O6 confirmation of generic opt-in directoryUseDefaultSite projection under ADR-002 §5 at d722a26668f23f8291c35a7c8453860f643d3f6a:.docs/reports/OWNER-LIVE-03/mca-ex-authority-r1/execution-report.md and REV acceptance at 2c51c5ec5a8a63c7b57aa07855606c0866001583:.docs/reports/OWNER-LIVE-03/rev-acceptance-r1-a2/execution-report.md"
   - "REV readiness accepted at 62e5b60ed3f5912e387689eda9a9a8d97dcc1c3e; MCA EX authority in .docs/reports/OWNER-LIVE-04/mca-ex-authority-r1/execution-report.md; AC1–AC5 and REV observations binding"
-gate: execution
+gate: implementation
 status: authorised
-candidate_ref: "Not created; proposed wo/015-owner-live-04-main and wo/016-owner-live-04-neutral, subject to EX authority"
+candidate_ref: "wo/015-owner-live-04-main; wo/016-owner-live-04-neutral (authorised, not created)"
 base_sha: f922b80461aac7b8fcb5cc17319d5a140ed9de00
 candidate_sha: null
 target_ref: "main f922b80461aac7b8fcb5cc17319d5a140ed9de00; template/neutral fe19d7179c04597bbf567fe5125943e42a2505e9"
 workspace: UNO-PERSISTENT
 actor: EX
 attempt: 1
-next_action: "EX execute pinned assignment and REV observations; author and verify both candidates serially, free sequential candidate CI, publish report and S12 rr4 for REV acceptance; no integration or deployment"
-record_revision: 3
+next_action: "EX execute pinned assignment and REV observations; author and verify both candidates serially, free sequential candidate CI, publish report and S12 rr5 for REV acceptance; no integration or deployment"
+record_revision: 4
