@@ -5,18 +5,18 @@ milestone: NEXT
 risk_class: high-impact
 delegation: null
 predecessors:
-  - "Owner direct dispatch OWNER-LIVE-04 (2026-12-29) at seaop/communication@dff754052957db862a1fddb2c1d00bfc0bceb045 requesting one compact implementation-ready order for collapsed navigation tooltips, Foundation Uno directory grouping and About Foundation Uno naming, preserving OWNER-LIVE-03 behaviour and neutral parity"
+  - "Private MCA REV readiness dispatch for OWNER-LIVE-04 r1 (2026-12-29); pinned order and EP handoff at seaop/communication@ec85651af84a441e2a2a9452f5cdbbb35c6b2784; dff754052957db862a1fddb2c1d00bfc0bceb045 is S11 predecessor evidence, not REV authority"
   - "Integrated main baseline f922b80461aac7b8fcb5cc17319d5a140ed9de00 (tree b8d715c9640c9affb08e8fe640052b83e32b5864, 614 tracked; green post-push two-host CI 52319736283; automatic Railway deployment 8906093553 reported success; EX integration report at dff754052957db862a1fddb2c1d00bfc0bceb045:.docs/reports/OWNER-LIVE-03/ex-main-integration-r1/execution-report.md)"
   - "Confirmed template/neutral baseline fe19d7179c04597bbf567fe5125943e42a2505e9 (tree febf884ee7da3f0ff0a2ee1fcd5f4eebc14f2734, 441 tracked; green two-host CI 52308553187; 367/367 shared-byte parity; REV neutral confirmation at 23bc2fa586c4e1f29617a38c82b8bcc931e4a9c1:.docs/reports/OWNER-LIVE-03/rev-neutral-integration-r1/execution-report.md)"
   - "MCA O6 confirmation of generic opt-in directoryUseDefaultSite projection under ADR-002 §5 at d722a26668f23f8291c35a7c8453860f643d3f6a:.docs/reports/OWNER-LIVE-03/mca-ex-authority-r1/execution-report.md and REV acceptance at 2c51c5ec5a8a63c7b57aa07855606c0866001583:.docs/reports/OWNER-LIVE-03/rev-acceptance-r1-a2/execution-report.md"
 gate: readiness
-status: submitted-for-readiness
+status: accepted
 candidate_ref: "Not created; proposed wo/015-owner-live-04-main and wo/016-owner-live-04-neutral, subject to EX authority"
 base_sha: f922b80461aac7b8fcb5cc17319d5a140ed9de00
 candidate_sha: null
 target_ref: "main f922b80461aac7b8fcb5cc17319d5a140ed9de00; template/neutral fe19d7179c04597bbf567fe5125943e42a2505e9"
 workspace: UNO-PERSISTENT
-actor: REV
+actor: MCA
 attempt: 1
-next_action: "Independently review OWNER-LIVE-04 r1, execution-plan rev 35 and EP report; accept or withhold readiness only, then route accepted readiness directly to Owner/MCA for separate EX candidate-authoring authority"
-record_revision: 1
+next_action: "Read the REV readiness report at .docs/reports/OWNER-LIVE-04/rev-readiness-r1/execution-report.md in this publication; MCA/Owner to issue separate written EX candidate-authoring authority after checking exact bases, unoccupied refs and trigger isolation. Readiness only; no candidate, integration or deployment authority granted."
+record_revision: 2
