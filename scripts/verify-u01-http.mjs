@@ -745,6 +745,222 @@ function checkHomePage(home, declaredHomes, directoryHomes) {
   );
 }
 
+/**
+ * `OWNER-LIVE-04` AC1 — the collapsed destination tooltip, in real Chromium over the same production build.
+ *
+ * WHAT IT PROVES. Each collapsed navigation state — the compact rail above the band, the narrow strip below it and the closed menu bar at
+ * either placement — shows its authored label on pointer hover and keyboard focus, unclipped inside the window, with no document overflow,
+ * in Light and Dark, and hides it again on pointer leave, on blur, on `Escape` (without moving focus) or when the bar or rail is expanded.
+ * Every expectation is read from the rendered document: the tooltip text must be the destination's own `aria-label`, so no string, Page or
+ * Site is named here, and a native `title` (which would not open on focus and would double the styled box) fails the proof outright.
+ */
+async function checkBrowserTooltips({ nextPort, controlPage }) {
+  const chromium = await loadChromium();
+  if (chromium === null) {
+    check("the pinned Playwright Chromium is available for the tooltip proof", false, "playwright/chromium could not be loaded");
+    return;
+  }
+  const { server: proxyServer, port: proxyPort } = await startAuthorityProxy(nextPort);
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const page = await context.newPage();
+    const url = `http://${HOST}:${proxyPort}${controlPage}`;
+    const settle = (target) => target.waitForFunction(() => document.documentElement.hasAttribute("data-uno-commit-on-change-installed"));
+
+    /** One destination's caption as the stylesheet presents it, with the geometry, hit test, palette and focus facts each claim needs. */
+    const tip = (selector, index = 0) =>
+      page.evaluate(([navSelector, position]) => {
+        const navigation = document.querySelector(navSelector);
+        const links = navigation === null ? [] : [...navigation.querySelectorAll(".uno-nav__list a, .uno-rail__list a")];
+        const link = links[position] ?? null;
+        const label = link?.querySelector(".uno-nav__label") ?? null;
+        if (navigation === null || link === null || label === null) return null;
+        const box = label.getBoundingClientRect();
+        const linkBox = link.getBoundingClientRect();
+        const style = getComputedStyle(label);
+        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        const channels = (value) => (value.match(/\d+(?:\.\d+)?/gu) ?? []).slice(0, 3).map(Number);
+        const luminance = (value) => {
+          const linear = (channel) => {
+            const unit = channel / 255;
+            return unit <= 0.04045 ? unit / 12.92 : ((unit + 0.055) / 1.055) ** 2.4;
+          };
+          const [r, g, b] = channels(value);
+          return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+        };
+        const ratio = (foreground, background) => {
+          const [high, low] = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
+          return (high + 0.05) / (low + 0.05);
+        };
+        return {
+          text: (label.textContent ?? "").trim(),
+          name: link.getAttribute("aria-label"),
+          current: link.getAttribute("aria-current"),
+          shown: style.display !== "none" && box.width > 0 && box.height > 0,
+          position: style.position,
+          contrast: ratio(style.color, style.backgroundColor),
+          box: { left: box.left, top: box.top, right: box.right, bottom: box.bottom },
+          link: { left: linkBox.left, top: linkBox.top, right: linkBox.right, bottom: linkBox.bottom },
+          inside: box.left >= -1 && box.top >= -1 && box.right <= window.innerWidth + 1 && box.bottom <= window.innerHeight + 1,
+          unclipped: hit !== null && (hit === label || link.contains(hit)),
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          focused: document.activeElement === link,
+          titles: navigation.querySelectorAll("[title]").length,
+        };
+      }, [selector, index]);
+
+    const shown = (state) => state !== null && state.shown;
+    const sound = (state) =>
+      state !== null && state.shown && state.inside && state.unclipped && state.overflow <= 1 && state.text === state.name &&
+      state.text.length > 0 && state.contrast >= 4.5 && state.titles === 0;
+
+    const barSelector = 'nav[data-variant="bar"]';
+    const bar = page.locator(barSelector);
+    const barLink = bar.locator(".uno-nav__list a").first();
+    const railSelector = "nav.uno-rail";
+    const collapseBar = async () => {
+      await page.locator("summary.uno-nav__toggle").click();
+      await page.waitForTimeout(120);
+    };
+    const hoverBar = async (index = 0) => {
+      await bar.locator(".uno-nav__list a").nth(index).hover();
+      await page.waitForTimeout(60);
+      return tip(barSelector, index);
+    };
+
+    await page.goto(url, { waitUntil: "load" });
+    await settle(page);
+    check("the tooltip proof reaches a Site that offers the menu-location chooser", (await page.locator("#uno-menu-location").count()) === 1);
+    await collapseBar();
+    check("the bar is collapsed for the tooltip proof", (await page.locator("details.uno-nav__disclosure:not([open])").count()) === 1);
+    check("a collapsed destination shows no caption until it is reached", !shown(await tip(barSelector)));
+
+    const topHover = await hoverBar();
+    check("hover shows a collapsed top-bar destination's localized label, unclipped and legible", sound(topHover), JSON.stringify(topHover));
+    check("the top bar's tooltip opens below its destination, not over it", topHover !== null && topHover.box.top >= topHover.link.bottom - 1);
+    await page.mouse.move((topHover.box.left + topHover.box.right) / 2, (topHover.box.top + topHover.box.bottom) / 2);
+    check("the tooltip survives the pointer travelling onto it", sound(await tip(barSelector)));
+    await page.mouse.move(640, 200);
+    check("the tooltip closes when the pointer leaves", !shown(await tip(barSelector)));
+
+    await barLink.focus();
+    const focusedBar = await tip(barSelector);
+    check("keyboard focus shows the same tooltip", sound(focusedBar) && focusedBar.focused);
+    await page.keyboard.press("Escape");
+    const escapedBar = await tip(barSelector);
+    check("Escape dismisses the tooltip without moving focus", escapedBar !== null && !escapedBar.shown && escapedBar.focused);
+    await page.locator(`${barSelector} .uno-nav__list a`).nth(1).focus();
+    const nextBar = await tip(barSelector, 1);
+    check("focusing another destination hides the first tooltip and shows its own", !shown(await tip(barSelector)) && sound(nextBar) && nextBar.focused);
+
+    // An expanded bar keeps its captions in place: the same node, in flow, never a floating copy.
+    await page.locator("summary.uno-nav__toggle").click();
+    const expandedBar = await tip(barSelector);
+    check("an expanded bar renders its captions in place, with no floating tooltip", shown(expandedBar) && expandedBar.position === "static");
+
+    // The collapsed top bar across the required widths, including the short window where a popout has least room.
+    await collapseBar();
+    for (const viewport of [
+      { width: 320, height: 640 },
+      { width: 390, height: 640 },
+      { width: 768, height: 720 },
+      { width: 1280, height: 400 },
+      { width: 1280, height: 720 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.waitForTimeout(90);
+      const state = await hoverBar();
+      check(
+        `the collapsed top-bar tooltip stays inside the window at ${viewport.width}×${viewport.height}`,
+        sound(state),
+        JSON.stringify(state),
+      );
+    }
+
+    // The same bar, sticky-pinned at the start of the window after the Page has scrolled under it.
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForTimeout(150);
+    const pinnedTop = await page.evaluate(() => document.querySelector('nav[data-variant="bar"]')?.getBoundingClientRect().top ?? null);
+    check("the top bar is pinned while the Page scrolls under it", typeof pinnedTop === "number" && Math.abs(pinnedTop) <= 1, String(pinnedTop));
+    const pinnedTip = await hoverBar();
+    check("the pinned bar's tooltip still opens below the bar and inside the window", sound(pinnedTip), JSON.stringify(pinnedTip));
+
+    // Light and Dark: the same tokens, both legible.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.emulateMedia({ colorScheme: "light" });
+    const lightTip = await hoverBar();
+    check("the tooltip is legible in Light", sound(lightTip) && lightTip.contrast >= 4.5, `${lightTip?.contrast}`);
+    await page.emulateMedia({ colorScheme: "dark" });
+    const darkTip = await hoverBar();
+    check("the tooltip is legible in Dark", sound(darkTip) && darkTip.contrast >= 4.5, `${darkTip?.contrast}`);
+    await page.emulateMedia({ colorScheme: "no-preference" });
+
+    // The other placement and the rail, chosen through the Site's own control as the preference matrix already proves it.
+    const chooser = page.locator("#uno-menu-location");
+    await Promise.all([page.waitForNavigation(), chooser.selectOption("bar-bottom")]);
+    await settle(page);
+    check("the bottom bar placement is served for the remaining tooltip proofs", (await page.locator('.uno-frame[data-bar="bottom"]').count()) === 1);
+    await collapseBar();
+    const bottomTip = await hoverBar();
+    check("hover shows a collapsed bottom-bar destination's localized label, unclipped and legible", sound(bottomTip), JSON.stringify(bottomTip));
+    check("the bottom bar's tooltip opens above its destination, not over it", bottomTip !== null && bottomTip.box.bottom <= bottomTip.link.top + 1);
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.waitForTimeout(90);
+    const bottomNarrow = await hoverBar();
+    check("the bottom-bar tooltip stays inside a 320 px window", sound(bottomNarrow), JSON.stringify(bottomNarrow));
+
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await Promise.all([page.waitForNavigation(), chooser.selectOption("sidebar")]);
+    await settle(page);
+    const railLink = page.locator(`${railSelector} .uno-rail__list a`).first();
+    check("the rail composition is served", (await page.locator(railSelector).count()) === 1);
+    await railLink.hover();
+    await page.waitForTimeout(60);
+    const railTip = await tip(railSelector);
+    check("hover shows a compact-rail destination's localized label, unclipped and legible", sound(railTip), JSON.stringify(railTip));
+    check("the compact rail's tooltip opens at the inline-end of its destination", railTip !== null && railTip.box.left >= railTip.link.right - 1);
+    await railLink.focus();
+    const railFocused = await tip(railSelector);
+    check("keyboard focus shows the rail tooltip too", sound(railFocused) && railFocused.focused);
+    await page.keyboard.press("Escape");
+    const railEscaped = await tip(railSelector);
+    check("Escape dismisses the rail tooltip without moving focus", railEscaped !== null && !railEscaped.shown && railEscaped.focused);
+    await page.evaluate(() => document.activeElement?.blur());
+
+    // An expanded rail renders the same labels in flow.
+    await Promise.all([page.waitForNavigation(), page.locator(".uno-rail__toggle-button").click()]);
+    const expandedRail = await tip(railSelector);
+    check("an expanded rail renders its captions in place, with no floating tooltip", shown(expandedRail) && expandedRail.position === "static");
+
+    // The narrow strip below the band, and the labelled panel that replaces it.
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 640 });
+      await page.waitForTimeout(120);
+      await page.locator(`${railSelector} .uno-rail__list a`).first().hover();
+      await page.waitForTimeout(60);
+      const strip = await tip(railSelector);
+      check(`the narrow strip's tooltip stays inside a ${width} px window`, sound(strip), JSON.stringify(strip));
+    }
+    await page.locator("summary.uno-rail__summary").click();
+    await page.waitForTimeout(120);
+    const panel = await page.evaluate(() => {
+      const list = document.querySelector("nav.uno-rail .uno-rail__list");
+      const labels = [...document.querySelectorAll("nav.uno-rail .uno-rail__panel-label")];
+      return {
+        listHidden: list === null || getComputedStyle(list).display === "none",
+        panelLabels: labels.length > 0 && labels.every((element) => element.getBoundingClientRect().height > 0),
+      };
+    });
+    check("the open rail panel replaces the strip and shows its labels in place", panel.listHidden && panel.panelLabels, JSON.stringify(panel));
+
+    await context.close();
+  } finally {
+    await browser.close();
+    proxyServer.close();
+  }
+}
+
 /** The repository-local headless Chromium the workflow installs (`verify-u01.yml`), never a shared user cache. */
 const BROWSERS_PATH = ".temp/uno-u03-browsers";
 
@@ -1287,6 +1503,153 @@ async function checkBrowserControls({ nextPort, controlPage }) {
   }
 }
 
+/**
+ * `OWNER-LIVE-04` AC2/AC3 — the Website Directory and the authored naming, derived from the declarations.
+ *
+ * WHY DERIVED. The grouping opt-in and the two authored names are configuration, so the expectation is read from the same files the product
+ * reads: the projected list is every presentation Site in its own order, filtered to the declared representative of each opted-in Facet;
+ * each label is that Site's authored `seo.title` (the directory's own precedence over the brand name); each destination is the Home of its
+ * own binding. A locale's Facet labels are then proved from a page actually served *in that locale*, because the selector resolves them per
+ * request — not by inventing one address per translation. No Site, business or region is named here.
+ */
+async function checkDirectoryProjection({ base, home, manifest, siteAddresses, presentation }) {
+  const declared = Array.isArray(presentation?.sites) ? presentation.sites : [];
+  const facets = Array.isArray(presentation?.context?.facets) ? presentation.context.facets : [];
+  const bindings = Array.isArray(siteAddresses?.sites) ? siteAddresses.sites : [];
+  const representatives = new Map(
+    facets
+      .filter((facet) => facet?.directoryUseDefaultSite === true && typeof facet?.defaultSiteId === "string")
+      .map((facet) => [facet.facetId, facet.defaultSiteId]),
+  );
+  const declaredSite = (facetId, siteId) =>
+    (manifest?.entities ?? [])
+      .flatMap((entity) => entity?.facets ?? [])
+      .flatMap((facet) => (facet?.sites ?? []).map((site) => ({ facetId: facet?.id, site })))
+      .find((entry) => entry.facetId === facetId && entry.site?.id === siteId)?.site ?? null;
+
+  const projectedEntries = [];
+  for (const entry of declared) {
+    const facetId = entry?.site?.facetId;
+    const siteId = entry?.site?.siteId;
+    if (typeof facetId !== "string" || typeof siteId !== "string") continue;
+    const representative = representatives.get(facetId);
+    if (representative !== undefined && representative !== siteId) continue;
+    const binding = bindings.find((candidate) => candidate?.facetId === facetId && candidate?.siteId === siteId);
+    const site = declaredSite(facetId, siteId);
+    if (binding === undefined || site === null) continue;
+    const origin = String(binding.origin ?? "").replace(/\/$/u, "");
+    const prefix = String(binding.pathPrefix ?? "").replace(/\/$/u, "");
+    const locale = String(site?.locales?.defaultLocale ?? "").toLowerCase();
+    if (origin === "" || locale === "") continue;
+    projectedEntries.push({
+      facetId,
+      siteId,
+      url: `${origin}${prefix}/${locale}`,
+      label: entry?.seo?.title ?? entry?.brand?.name ?? null,
+    });
+  }
+
+  const directory = home.body.match(/<ul class="uno-actions uno-actions--list">([\s\S]*?)<\/ul>/u)?.[1] ?? "";
+  const rendered = [...directory.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gu)].map((match) => ({
+    href: new URL(match[1], "https://placeholder.invalid").href,
+    label: textOf(match[2] ?? ""),
+  }));
+  check(
+    "the Website Directory renders exactly the projected Home of every declared Site, in the authored order",
+    JSON.stringify(rendered.map((entry) => entry.href)) === JSON.stringify(projectedEntries.map((entry) => entry.url)),
+    `rendered=${rendered.map((entry) => entry.href).join(",")} projected=${projectedEntries.map((entry) => entry.url).join(",")}`,
+  );
+  check(
+    "every directory entry carries the Site's own authored label",
+    rendered.length === projectedEntries.length &&
+      rendered.every((entry, index) => entry.label === projectedEntries[index].label),
+    JSON.stringify(rendered.map((entry) => entry.label)),
+  );
+  // A Facet that opted into grouping contributes one entry, so every Home it did not project is absent from the directory — proved from the
+  // declarations, without naming the region that is grouped away.
+  const allHomes = [...declaredSiteHomeUrls({ manifest, siteAddresses, presentation })];
+  const notProjected = allHomes.filter((url) => !projectedEntries.some((entry) => entry.url === url));
+  check(
+    "the directory omits every Home the grouping declaration does not project",
+    notProjected.every((url) => !rendered.some((entry) => entry.href === url)),
+    `${notProjected.length} not projected`,
+  );
+
+  // Each authored Facet label, in the locale a served page is actually requested in.
+  // Every authored label key, compared case-insensitively: the Site's default locale is served lower-case, the catalogue key is not.
+  const localeKeys = [...new Set(facets.flatMap((facet) => Object.keys(facet?.labels ?? {})))];
+  const authoredKeyOf = (locale) => localeKeys.find((key) => key.toLowerCase() === locale) ?? null;
+  const locales = localeKeys.map((key) => key.toLowerCase()).sort();
+  const servedOptions = new Map();
+  const servedTitles = new Set();
+  const servedFacetLabelLocales = new Set();
+  // Each declared Site's Home, in its own default locale: that is where its authored title is served, and where the Facet selector resolves
+  // the labels for that locale. Ten small documents, once, instead of a second pass over every Page.
+  for (const entry of declared) {
+    const facetId = entry?.site?.facetId;
+    const siteId = entry?.site?.siteId;
+    if (typeof facetId !== "string" || typeof siteId !== "string") continue;
+    const binding = bindings.find((candidate) => candidate?.facetId === facetId && candidate?.siteId === siteId);
+    const site = declaredSite(facetId, siteId);
+    if (binding === undefined || site === null) continue;
+    const prefix = String(binding.pathPrefix ?? "").replace(/\/$/u, "");
+    const locale = String(site?.locales?.defaultLocale ?? "").toLowerCase();
+    if (locale === "") continue;
+    const response = await fetchText(`${base}${prefix}/${locale}`);
+    if (response.status !== 200) continue;
+    const title = response.body.match(/<title>([\s\S]*?)<\/title>/i)?.[1] ?? "";
+    if (typeof entry?.seo?.title === "string" && entry.seo.title.length > 0) {
+      servedTitles.add(`${facetId}/${siteId}`);
+      check(
+        `${facetId}/${siteId}: the served title carries the Site's authored title`,
+        normalise(title).includes(normalise(entry.seo.title)),
+        title,
+      );
+    }
+    // The context is served in the header. A Facet with only one eligible Site in this locale is stated as text rather than a list
+    // (a one-item dropdown asks a visitor to open a list to learn what is already true), so this is where its authored label is proved.
+    const header = response.body.match(/<header class="uno-header"[\s\S]*?<\/header>/u)?.[0] ?? "";
+    const headerText = textOf(header);
+    const facetLabel = facets.find((facet) => facet?.facetId === facetId)?.labels?.[authoredKeyOf(locale)];
+    if (typeof facetLabel === "string" && facetLabel.length > 0) {
+      servedFacetLabelLocales.add(locale);
+      check(
+        `${facetId}/${siteId}: the served context states its Facet's authored label for ${locale}`,
+        headerText.includes(normalise(facetLabel)),
+        headerText.slice(0, 160),
+      );
+    }
+    if (servedOptions.has(locale)) continue;
+    const select = response.body.match(/<select\b[^>]*id="uno-context-facet"[^>]*>([\s\S]*?)<\/select>/u)?.[1] ?? "";
+    const options = [...select.matchAll(/<option\b[^>]*>([^<]*)<\/option>/gu)].map((match) => normalise(match[1] ?? ""));
+    if (options.length > 0) servedOptions.set(locale, options);
+  }
+  for (const locale of locales) {
+    const expected = facets
+      .map((facet) => facet?.labels?.[authoredKeyOf(locale)])
+      .filter((label) => typeof label === "string" && label.length > 0)
+      .map(normalise);
+    const options = servedOptions.get(locale);
+    if (options === undefined) {
+      // In this locale only one Facet publishes a Site, so its selector is the stated single choice and the per-Site check above is the proof.
+      check(`${locale}: the served context states its Facet's authored label`, servedFacetLabelLocales.has(locale));
+      continue;
+    }
+    check(
+      `${locale}: the served Facet selector names every authored Facet label`,
+      expected.every((label) => options.includes(label)),
+      JSON.stringify(expected.filter((label) => !options.includes(label))),
+    );
+  }
+  check(
+    "every authored Site title is proved by the Home that Site serves",
+    declared
+      .filter((entry) => typeof entry?.seo?.title === "string" && entry.seo.title.length > 0)
+      .every((entry) => servedTitles.has(`${entry.site.facetId}/${entry.site.siteId}`)),
+    `${servedTitles.size} Site title(s)`,
+  );
+}
+
 async function main() {
   process.stdout.write("verify-u01-http: real production HTTP assertions for GET /\n");
 
@@ -1346,6 +1709,8 @@ async function main() {
     const home = await fetchText(`${base}/`);
     const declarations = { manifest, siteAddresses, presentation };
     checkHomePage(home, declaredSiteHomeUrls(declarations), declaredDirectoryHomeUrls(declarations));
+    // `OWNER-LIVE-04` AC2/AC3: the directory projection and the authored naming, read from the same declarations.
+    await checkDirectoryProjection({ base, home, ...declarations });
 
     // `OWNER-LIVE-03` §3–§4: the saved-preference matrix, one cookie at a time, for every declared Site that offers a control.
     await checkPreferenceMatrix({ base, manifest, siteAddresses, presentation });
@@ -1539,6 +1904,8 @@ async function main() {
     // disclosure, the display chooser and (where authored) the context selectors, at the required widths and with scripting unavailable.
     const browserTarget = selectPreferenceControlTarget({ manifest, siteAddresses, presentation });
     await checkBrowserControls({ nextPort: port, controlPage: browserTarget.controlPage });
+    // --- `OWNER-LIVE-04` AC1: the collapsed-navigation tooltip, on the same production build -------------------------
+    await checkBrowserTooltips({ nextPort: port, controlPage: browserTarget.controlPage });
 
     // --- Brand assets over real HTTP --------------------------------------------------
     const logo = await fetchText(base + LOGO_SRC);

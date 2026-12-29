@@ -5,11 +5,11 @@
       {
         "facetId": "uno",
         "labels": {
-          "en-001": "Uno Project",
-          "en-GB": "Uno Project",
-          "en-US": "Uno Project",
-          "en-AU": "Uno Project",
-          "en-CA": "Uno Project"
+          "en-001": "About Foundation Uno",
+          "en-GB": "About Foundation Uno",
+          "en-US": "About Foundation Uno",
+          "en-AU": "About Foundation Uno",
+          "en-CA": "About Foundation Uno"
         },
         "sites": [
           {
@@ -26,6 +26,8 @@
       },
       {
         "facetId": "foundation",
+        "defaultSiteId": "main",
+        "directoryUseDefaultSite": true,
         "labels": {
           "en-001": "Uno demo",
           "en-GB": "Uno demo",
@@ -1125,7 +1127,7 @@
         }
       },
       "seo": {
-        "title": "Foundation Uno — project",
+        "title": "About Foundation Uno",
         "descriptions": {
           "en-001": "The Uno Project: what Foundation Uno is, and how its Facets, Sites, Pages and languages are declared before anything is served."
         }

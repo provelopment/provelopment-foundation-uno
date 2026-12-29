@@ -101,6 +101,25 @@ function dismissOnEscape(event: KeyboardEvent): void {
   if (summary instanceof HTMLElement) summary.focus();
 }
 
+/**
+ * `OWNER-LIVE-04` AC1: a collapsed destination's label is a stylesheet-painted tooltip, and `Escape` is the one dismissal CSS cannot
+ * express. The mark stays on the link until focus leaves it, so the tooltip closes without moving focus, without touching a disclosure the
+ * reader did not ask to close, and without a second script or any state a render could overwrite.
+ *
+ * WHY A DATA ATTRIBUTE. The stylesheet already selects the collapsed tooltip on `:hover`/`:focus-visible`; one attribute on the trigger is
+ * enough to exclude it. A pointer-only reader is covered too: the trigger the pointer is over is remembered when it enters one, so
+ * `Escape` dismisses a tooltip that was never focused.
+ */
+const NAV_TOOLTIP_DISMISSED = 'data-uno-tooltip-dismissed';
+
+function tooltipLinkOf(target: EventTarget | null): HTMLElement | null {
+  if (!(target instanceof Element)) return null;
+  const link = target.closest('a');
+  if (!(link instanceof HTMLElement)) return null;
+  // Only a destination whose own caption can be collapsed is a trigger; a panel, footer or brand link carries no `.uno-nav__label`.
+  return link.querySelector(':scope > .uno-nav__label') === null ? null : link;
+}
+
 export function UnoFocusVisibility() {
   useEffect(() => {
     const onFocusIn = (event: FocusEvent) => {
@@ -118,13 +137,50 @@ export function UnoFocusVisibility() {
       if (below > 0) window.scrollBy({ top: below, behavior: 'instant' });
       else if (above > 0) window.scrollBy({ top: -above, behavior: 'instant' });
     };
+    // The pointer's current tooltip trigger, remembered only so `Escape` can dismiss a tooltip that is hovered but not focused.
+    let hoveredTooltipLink: HTMLElement | null = null;
+    const dismissTooltip = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      for (const link of [tooltipLinkOf(document.activeElement), hoveredTooltipLink]) {
+        if (link !== null && link.isConnected) link.setAttribute(NAV_TOOLTIP_DISMISSED, '');
+      }
+    };
+    const forgetTooltipDismissal = (event: FocusEvent) => {
+      tooltipLinkOf(event.target)?.removeAttribute(NAV_TOOLTIP_DISMISSED);
+    };
+    const trackTooltipPointer = (event: PointerEvent) => {
+      hoveredTooltipLink = tooltipLinkOf(event.target);
+    };
+    const forgetTooltipPointer = () => {
+      hoveredTooltipLink = null;
+    };
+    // A hover-only dismissal lasts while the pointer stays on that destination: leaving it (without moving onto its own tooltip)
+    // restores the tooltip, while a dismissal on a focused destination lasts until focus leaves, so `Escape` is never undone by a
+    // pointer that happens to move.
+    const forgetHoverDismissal = (event: PointerEvent) => {
+      const link = tooltipLinkOf(event.target);
+      if (link === null || link === document.activeElement) return;
+      const to = event.relatedTarget;
+      if (to instanceof Node && link.contains(to)) return;
+      link.removeAttribute(NAV_TOOLTIP_DISMISSED);
+    };
     document.addEventListener('focusin', onFocusIn, true);
     document.addEventListener('focusout', dismissOnLeave, true);
+    document.addEventListener('focusout', forgetTooltipDismissal, true);
     document.addEventListener('keydown', dismissOnEscape, true);
+    document.addEventListener('keydown', dismissTooltip, true);
+    document.addEventListener('pointerover', trackTooltipPointer, true);
+    document.addEventListener('pointerout', forgetHoverDismissal, true);
+    document.addEventListener('pointerleave', forgetTooltipPointer, true);
     return () => {
       document.removeEventListener('focusin', onFocusIn, true);
       document.removeEventListener('focusout', dismissOnLeave, true);
+      document.removeEventListener('focusout', forgetTooltipDismissal, true);
       document.removeEventListener('keydown', dismissOnEscape, true);
+      document.removeEventListener('keydown', dismissTooltip, true);
+      document.removeEventListener('pointerover', trackTooltipPointer, true);
+      document.removeEventListener('pointerout', forgetHoverDismissal, true);
+      document.removeEventListener('pointerleave', forgetTooltipPointer, true);
     };
   }, []);
   return null;
