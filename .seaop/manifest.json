@@ -27,23 +27,23 @@
     },
     {
       "path": ".seaop/roles/aud.md",
-      "sha256": "271eea7770992b067d1836b0a845815ccffa03509cb717ab62398881823c8c37"
+      "sha256": "ba8386f4f631c7d3e17b897cb7a346c8c7f9af0b668449d810dd27169aa5fb69"
     },
     {
       "path": ".seaop/roles/ep.md",
-      "sha256": "17efccd6ad5afbe76b7b50e974b47afcbaa06bde014a9c540d4279219d2554ab"
+      "sha256": "67ecbf92c04cd87be8185ff2523f3909651bf4cd6ab7783c27ce5014b6d3e44f"
     },
     {
       "path": ".seaop/roles/ex.md",
-      "sha256": "9d59db55aa079523436f97ceef45738bbd988b5c22d7b99c2af293210541b2f1"
+      "sha256": "16a205510f2cbb735a0542dd5533a4b74577f4111e30329cb6141c9824d419ee"
     },
     {
       "path": ".seaop/roles/mca.md",
-      "sha256": "affae284d5d441c791932f63d7097a38b66dac9d9b024602e171bf9124cadbc8"
+      "sha256": "930cfc04cf66cd01c578c8c3238538bcb708aca6971161a9c09115d41c373cfd"
     },
     {
       "path": ".seaop/roles/rev.md",
-      "sha256": "3f15e077202db4500c7b7334dd291873b15f35a2a34faa12e46ae8f157d999de"
+      "sha256": "35e8a11aff193e2cd7ec5c0c3533fe7511b790b467372419e018dc5454c2927f"
     },
     {
       "path": ".seaop/schemas/stream.schema.json",
@@ -52,6 +52,10 @@
     {
       "path": ".seaop/skills/cline-mcp/SKILL.md",
       "sha256": "d1b20d7437dbc2066184b4b5a64d5a03fa58280543627c46982721e56c2813c5"
+    },
+    {
+      "path": ".seaop/skills/frontend-quality/SKILL.md",
+      "sha256": "9e1d6b08c64e9af2634fc421e63e2298c0212fbd4be4c7a07822923f35b12c77"
     },
     {
       "path": ".seaop/skills/git-github/SKILL.md",
@@ -130,5 +134,5 @@
       "sha256": "1c2649b1d733026caa91e1925dfff1121139c408ffdd66e4d0c8f2e38cba5ed0"
     }
   ],
-  "validation": "Verify raw Git and physical local bytes per AGENTS.md; inventory is not approval or local parity. SEAOP 0.10 is the Owner-authorised 22 Dec 2026 productivity refinement (risk-proportionate Lightweight, Standard, High-impact and Spike routes with recorded D1-D4 delegation, combined decisions, evidence reuse, observation folding and mandatory Owner progress reporting after every Actor run), independently assured and finally accepted. Its three assurance observations are reconciled: Lightweight closure timing, reuse of checks with time-varying external inputs, and clarified wording in the decision rules, AUD audit scope and assignment template. All-Actor execution reporting and exact-length object identifier validation are retained."
+  "validation": "Verify raw Git and physical local bytes per AGENTS.md; inventory is not approval or local parity. SEAOP 0.10 is the Owner-authorised 22 Dec 2026 productivity refinement (risk-proportionate Lightweight, Standard, High-impact and Spike routes with recorded D1-D4 delegation, combined decisions, evidence reuse, observation folding and mandatory Owner progress reporting after every Actor run), independently assured and finally accepted. Its three assurance observations are reconciled: Lightweight closure timing, reuse of checks with time-varying external inputs, and clarified wording in the decision rules, AUD audit scope and assignment template. All-Actor execution reporting and exact-length object identifier validation are retained. Owner-authorised 29 Dec 2026 role-briefing amendment adds frontend-quality references; independent assurance of this amendment pending, existing v0.10 gates unchanged."
 }

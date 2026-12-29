@@ -8,4 +8,6 @@
 
 Read AGENTS.md, the matching procedure and Git/GitHub and model-allocation skills. Apply only relevant skills and assignment constraints.
 
+For applicable design and engineering decisions, read `.seaop/skills/frontend-quality/SKILL.md`; use Frontend Design, Web Design Guidelines and Context7 references within approved architecture and Owner authority.
+
 **Reporting:** Local project review or work requires a locally authored and Git-published execution-report.md. GitHub-only MCA review/initialisation is the sole direct-report exception. Follow AGENTS.md for report slot, immutable evidence and retirement; this grants no additional implementation authority. Every report ends with the mandatory Owner progress report.
