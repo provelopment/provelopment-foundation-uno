@@ -1,6 +1,6 @@
 stream_id: S14
 assignment: OWNER-LIVE-06
-revision: 2
+revision: 1
 milestone: NEXT
 risk_class: high-impact
 delegation: null
@@ -8,15 +8,16 @@ predecessors:
   - "Owner OWNER-LIVE-06 EP planning dispatch (2026-12-30) pinned at seaop/communication@8e7feb98b132d1882a3256b254c507b3985971ee and the MCA implementation dispatch that authorised candidate authoring, local verification and sequential free candidate CI under OWNER-LIVE-06 r1 at seaop/communication@e0e8e55d76a58ba75a81d637ac9c0a8092c98b42"
   - "Integrated main baseline 8f97df09ec76d1e1e315d023eb962978788e925e (tree 80ce05ee4aeb887205d10144a54011a92a4daeb1, 614 tracked; S13 rr6)"
   - "Integrated template/neutral baseline a5cb6fe14c83242f7d4b343e82f8980042810cea (tree f2b9881edd92928736f43547555614c21f6b2c76, 441 tracked; S13 rr5); 367/367 shared-byte parity and 60/60 Form A .docs parity re-verified from origin/main and origin/template/neutral before the candidates were created"
-  - "EX candidate-authoring and verification report at seaop/communication:.docs/reports/OWNER-LIVE-06/ex-r1/execution-report.md (this publication, S14 rr2)"
-gate: acceptance
-status: submitted-for-review
-candidate_ref: "wo/019-owner-live-06-main = 5ca220a9dce9087c213d430cecfd6e45a4b7d8b5 (tree f3cd9fa83cc323a22d7e45175621880397f40a64, single parent 953f3e35d8ed300437107ac9719fff485d48641f above base 8f97df09ec76d1e1e315d023eb962978788e925e) and wo/020-owner-live-06-neutral = b1407fd8498ba369f21866c0ccb5a4de7cadcdb2 (tree f2ed631246fea5106aaa1bf5321deb4ca4eca07a, single parent d65ce636ff49178606cd282ddad14f34cb8e9994 above base a5cb6fe14c83242f7d4b343e82f8980042810cea); both published to origin, neither ref existing before this run, neither deploy-triggering"
+  - "EX candidate-authoring and verification report at seaop/communication@7e0b3a2dea6f6a9e454a113944ba59d8340c6aa7:.docs/reports/OWNER-LIVE-06/ex-r1/execution-report.md (S14 rr2)"
+  - "Independent REV candidate acceptance at .docs/reports/OWNER-LIVE-06/rev-acceptance-r1/execution-report.md (this publication, S14 rr3; High-impact, delegation null; clerical revision 2 -> 1 repaired): accepted main wo/019-owner-live-06-main@5ca220a9dce9087c213d430cecfd6e45a4b7d8b5 (tree f3cd9fa83cc323a22d7e45175621880397f40a64, 614 tracked, 73 permitted M paths) and neutral wo/020-owner-live-06-neutral@b1407fd8498ba369f21866c0ccb5a4de7cadcdb2 (tree f2ed631246fea5106aaa1bf5321deb4ca4eca07a, 441 tracked, 15 permitted M paths); independently reproduced 33/33 SEAOP v0.10 manifest digests, 367/367 shared and 60/60 .docs byte parity, neutral deployment 12 (only en-001.json changed, site.config.json 1315 B unchanged) and public 2 unchanged, main site.config.json 29686 B unchanged, 54 main content JSON files with 135 exact markdown:true additions (0 wording diffs, 0 CR), 0 demo identifiers in shared diffs, AC1-AC5 code/security/escape/language-label/HTTP-gate audit, and read-only authentication of sequential exact-SHA CI runs 52701883777 and 52702924864 (workflow_dispatch, attempt 1, ubuntu-24.04 & windows-2025 success, 0 tags, 0 open PRs); 0 blocking findings, 4 non-blocking observations O1-O4; acceptance only granted, integration/deployment/rollback/closure/release withheld"
+gate: integration-authority
+status: accepted
+candidate_ref: "wo/019-owner-live-06-main = 5ca220a9dce9087c213d430cecfd6e45a4b7d8b5 (tree f3cd9fa83cc323a22d7e45175621880397f40a64, linear above base 8f97df09ec76d1e1e315d023eb962978788e925e via 953f3e35d8ed300437107ac9719fff485d48641f) and wo/020-owner-live-06-neutral = b1407fd8498ba369f21866c0ccb5a4de7cadcdb2 (tree f2ed631246fea5106aaa1bf5321deb4ca4eca07a, linear above base a5cb6fe14c83242f7d4b343e82f8980042810cea via d65ce636ff49178606cd282ddad14f34cb8e9994); both independently accepted by REV (High-impact, delegation null)"
 base_sha: 8f97df09ec76d1e1e315d023eb962978788e925e
 candidate_sha: 5ca220a9dce9087c213d430cecfd6e45a4b7d8b5
-target_ref: "template/neutral (expected tip a5cb6fe14c83242f7d4b343e82f8980042810cea) then main (expected tip 8f97df09ec76d1e1e315d023eb962978788e925e, auto-deploying existing Railway production service d205f9a5-7c97-4c47-838e-50f14a613804); fast-forward only under separate Owner/MCA authority after independent REV acceptance (candidate_sha names the main candidate; the neutral candidate SHA is recorded in candidate_ref because this schema carries one slot)"
+target_ref: "template/neutral (expected tip a5cb6fe14c83242f7d4b343e82f8980042810cea) then main (expected tip 8f97df09ec76d1e1e315d023eb962978788e925e, auto-deploying existing Railway production service d205f9a5-7c97-4c47-838e-50f14a613804); fast-forward only under separate Owner/MCA integration and production-deployment authority (candidate_sha names the accepted main candidate; the accepted neutral candidate SHA is recorded in candidate_ref)"
 workspace: UNO-PERSISTENT
-actor: REV
+actor: MCA
 attempt: 1
-next_action: "REV independently accepts or directs rework of the two exact published candidates (main 5ca220a9dce9087c213d430cecfd6e45a4b7d8b5, neutral b1407fd8498ba369f21866c0ccb5a4de7cadcdb2) against AC1-AC5 and the order's evidence table; integration, the automatic Railway production deployment, rollback, closure and release remain withheld pending separate Owner/MCA authority after acceptance"
-record_revision: 2
+next_action: "MCA issues written combined integration and production-deployment authority for the two REV-accepted candidates (normal local-Git fast-forward of template/neutral a5cb6fe1... -> b1407fd8... with zero-deploy confirmation first, then main 8f97df09... -> 5ca220a9... with pre-push redacted Railway posture/running-SHA/rollback readback and explicit Owner authority for the automatic production deployment of service d205f9a5-7c97-4c47-838e-50f14a613804, reusing accepted CI runs 52701883777/52702924864 and exact-tree distribution evidence, followed by automatic post-push main CI, SHA-attributed live verification, one combined independent REV post-integration confirmation, Owner visual acceptance and MCA S14 closure)"
+record_revision: 3
