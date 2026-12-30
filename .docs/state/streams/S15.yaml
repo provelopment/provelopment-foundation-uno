@@ -1,0 +1,21 @@
+stream_id: S15
+assignment: OWNER-LIVE-07
+revision: 1
+milestone: NEXT
+risk_class: high-impact
+delegation: null
+predecessors:
+  - "Owner OWNER-LIVE-07 EP planning dispatch (2026-12-30) pinned at seaop/communication@1f394ad56e04dad6d6b64f73ab496a11008c71ea directing EP to trace Git history, publish the bounded execution order restoring independent contact functionality across all applicable demo business Contact and Connect pages, and return directly to MCA for implementation authority without a redundant readiness cycle or unrelated work"
+  - "Integrated main baseline 5ca220a9dce9087c213d430cecfd6e45a4b7d8b5 (tree f3cd9fa83cc323a22d7e45175621880397f40a64, 614 tracked; green post-push CI 52708613180; automatic Railway production deployment 9392d6f0-9b86-4399-b9fd-2231ce0a2f96 SUCCESS on service d205f9a5-7c97-4c47-838e-50f14a613804; S14 rr4 at seaop/communication@1f394ad56e04dad6d6b64f73ab496a11008c71ea) and integrated template/neutral baseline b1407fd8498ba369f21866c0ccb5a4de7cadcdb2 (tree f2ed631246fea5106aaa1bf5321deb4ca4eca07a, 441 tracked; green candidate CI 52702924864; S14 rr4 at seaop/communication@1f394ad56e04dad6d6b64f73ab496a11008c71ea); 367/367 shared and 60/60 Form A .docs parity verified at planning"
+  - "EP bounded execution order at .docs/assignments/OWNER-LIVE-07.md, execution-plan.md rev 38 and EP report at .docs/reports/OWNER-LIVE-07/ep-r1/execution-report.md (this publication, S15 rr1)"
+gate: readiness
+status: submitted-for-readiness
+candidate_ref: "proposed unoccupied refs wo/021-owner-live-07-main (above main@5ca220a9dce9087c213d430cecfd6e45a4b7d8b5) and wo/022-owner-live-07-neutral (above template/neutral@b1407fd8498ba369f21866c0ccb5a4de7cadcdb2); neither created or authorised"
+base_sha: 5ca220a9dce9087c213d430cecfd6e45a4b7d8b5
+candidate_sha: null
+target_ref: "main @ 5ca220a9dce9087c213d430cecfd6e45a4b7d8b5 (expected target, automatic Railway production deployment on service d205f9a5-7c97-4c47-838e-50f14a613804) and template/neutral @ b1407fd8498ba369f21866c0ccb5a4de7cadcdb2 (expected target)"
+workspace: UNO-PERSISTENT
+actor: MCA
+attempt: 1
+next_action: "MCA reviews .docs/assignments/OWNER-LIVE-07.md, .docs/execution-plan.md rev 38, .docs/state/streams/S15.yaml rr1 and .docs/reports/OWNER-LIVE-07/ep-r1/execution-report.md and, under the Owner's direct-return proportionate-route direction, issues written EX candidate-authoring authority pinning exact bases (main@5ca220a9dce9087c213d430cecfd6e45a4b7d8b5, template/neutral@b1407fd8498ba369f21866c0ccb5a4de7cadcdb2), unoccupied candidate refs (wo/021-owner-live-07-main, wo/022-owner-live-07-neutral), serial UNO-PERSISTENT, the Exact candidate path boundary, focused local Windows/Linux/Chromium/distribution gates and sequential free two-host candidate CI (or routes to REV readiness first only if MCA identifies a blocking ambiguity). No integration, deployment, provider change, rollback, closure or release authority is granted here."
+record_revision: 1
