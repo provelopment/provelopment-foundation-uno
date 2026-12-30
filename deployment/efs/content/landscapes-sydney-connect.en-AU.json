@@ -31,6 +31,33 @@
           }
         ]
       }
+    },
+    {
+      "id": "contact-details",
+      "module": "content.prose",
+      "props": {
+        "variant": "list",
+        "items": [
+          {
+            "label": "enquiries@ashcombegardens.example",
+            "linkId": "public-contact-email"
+          },
+          {
+            "label": "+442079460142",
+            "linkId": "public-contact-telephone"
+          }
+        ]
+      }
     }
-  ]
+  ],
+  "links": {
+    "public-contact-email": {
+      "reference": "applicationLink",
+      "key": "public-contact-email"
+    },
+    "public-contact-telephone": {
+      "reference": "applicationLink",
+      "key": "public-contact-telephone"
+    }
+  }
 }

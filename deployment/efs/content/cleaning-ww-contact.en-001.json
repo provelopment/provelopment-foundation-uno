@@ -51,10 +51,12 @@
         "variant": "list",
         "items": [
           {
-            "label": "Email"
+            "label": "enquiries@ashcombecleaning.example",
+            "linkId": "public-contact-email"
           },
           {
-            "label": "Phone / text"
+            "label": "+447700900123",
+            "linkId": "public-contact-telephone"
           }
         ]
       }
@@ -65,6 +67,31 @@
       "props": {
         "text": "We're often out cleaning during the day, so if we can't answer immediately, please leave a message with your postcode and the best time to call you back."
       }
+    },
+    {
+      "id": "contact-enquiry",
+      "module": "interaction.contact",
+      "props": {
+        "heading": "Send an enquiry",
+        "description": "Four fields and no account. Nothing is stored by this page.",
+        "fields": [
+          "name",
+          "email",
+          "subject",
+          "message"
+        ],
+        "submitLabel": "Send enquiry"
+      }
     }
-  ]
+  ],
+  "links": {
+    "public-contact-email": {
+      "reference": "applicationLink",
+      "key": "public-contact-email"
+    },
+    "public-contact-telephone": {
+      "reference": "applicationLink",
+      "key": "public-contact-telephone"
+    }
+  }
 }

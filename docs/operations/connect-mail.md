@@ -57,6 +57,19 @@ Three things must all be true, and the form appears only when all three hold:
 2. **The operator enables it for this Page.** `UNO_CONTACT_FORM_ENABLED=1`, `UNO_CONTACT_FORM_SITE` naming the exact
    `facetId/siteId`, and `UNO_CONTACT_FORM_PAGE` naming the exact Page id. Any of the three missing or different means no form
    on this Page — not a fallback, not a global enable.
+   **Several Sites at once.** `UNO_CONTACT_FORM_SITE` also accepts a comma-separated list, so one installation can demonstrate
+   a Contact Page on every Site it publishes. Each entry is either `facetId/siteId` — placed on the shared
+   `UNO_CONTACT_FORM_PAGE` — or an explicit `facetId/siteId:pageId`, which is what places different Pages on different Sites:
+
+   ```text
+   UNO_CONTACT_FORM_ENABLED=1
+   UNO_CONTACT_FORM_SITE=facet-a/site-one:contact,facet-b/site-two:contact,facet-c/site-three:home
+   ```
+
+   The list is bounded to 64 entries and read as **one** declaration: an empty, padded, repeated, wildcarded or malformed entry
+   closes all of it, and nothing is enabled. A Site the list does not name still answers `409 contact:site-disabled`, and a Page
+   it does not name still answers `403 contact:form-placement`. Leave `UNO_CONTACT_FORM_PAGE` unset when every entry carries its
+   own `:pageId`. No additional environment name exists for this: the declaration an operator already wrote keeps its meaning.
 3. **A transport exists that can carry what the Page declared.** The adapter must be able to express every field the form
    offers; today all three adapters carry the complete contract, and the check exists so a future narrower adapter cannot present
    a form it would refuse. The renderer and the endpoint evaluate the same chain, so a form is shown exactly when a submission
@@ -201,8 +214,8 @@ Every example value in that file is a placeholder.
 | `UNO_CONTACT_REPLY_TO` | `visitor` (default) or `none` |
 | `UNO_CONTACT_ABUSE_PROTECTION` | `single-instance` or `platform`; required for any transmitting adapter |
 | `UNO_CONTACT_FORM_ENABLED` | `1`/`true` to allow a form at all |
-| `UNO_CONTACT_FORM_SITE` | the exact `facetId/siteId` the form may serve |
-| `UNO_CONTACT_FORM_PAGE` | the exact Page id whose declared form may submit |
+| `UNO_CONTACT_FORM_SITE` | the exact `facetId/siteId` the form may serve, or a comma-separated list of `facetId/siteId` and `facetId/siteId:pageId` entries (maximum 64) |
+| `UNO_CONTACT_FORM_PAGE` | the exact Page id whose declared form may submit, for every entry that names none itself |
 | `UNO_CONTACT_WEBHOOK_URL` | the exact HTTPS destination (webhook only) |
 | `UNO_CONTACT_WEBHOOK_HOSTS` | the hosts that destination may belong to |
 | `UNO_CONTACT_WEBHOOK_TOKEN` | optional bearer token for that destination |

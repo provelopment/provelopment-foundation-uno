@@ -26,6 +26,48 @@
         "text": "For many climate-appropriate trees, shrubs, and perennial plants, the cooler months can provide favorable establishment conditions before the following summer. However, the best planting period depends on the particular species and site conditions.\n\nSome maintenance and construction activities can take place at other times when weather and site conditions are suitable.\n\nA responsible landscaping business should explain the advantages and limitations of the proposed schedule rather than assume that every project is equally suitable at any time.\n\n## Understanding quotations and estimates\n\nA clear quotation helps customers understand what they are agreeing to before work begins.\n\nFor straightforward maintenance or clearly defined landscaping tasks, a fixed-price quotation may be practical.\n\nLarger projects involving excavation, drainage, existing structures, or uncertain ground conditions may require an estimate, additional assessment, or staged pricing.\n\nA useful proposal should explain:\n\n- **Scope of work:** The tasks and areas included in the proposed project.\n- **Materials and plants:** What is included, along with any relevant choices or allowances.\n- **Site preparation:** Whether soil improvement, clearance, grading, or other preparation is required.\n- **Access and logistics:** Any significant arrangements for equipment, deliveries, or material movement.\n- **Waste removal:** What will be removed and whether disposal is included.\n- **Assumptions and exclusions:** Conditions or activities that are not covered by the quoted price.\n- **Additional work:** How unexpected requirements or requested changes would be discussed and approved.\n- **Aftercare:** Any maintenance responsibilities following planting or completion.\n\nClear expectations help customers compare proposals and reduce the risk of misunderstandings.\n\n## Other ways to get in touch\n\nA genuine Los Angeles landscaping business might offer several ways to discuss a potential project:\n\n- **Email:** [enquiries@ashcombegardens.example](mailto:enquiries@ashcombegardens.example)\n- **Phone or text:** The example telephone number for the Los Angeles operating location is displayed on this page.\n- **Online enquiry:** The demonstration form illustrates how customers can describe their requirements and preferred contact method.\n\nFor a real enquiry, including your ZIP code, the type of work required, and a convenient time to be contacted would help the business respond appropriately.\n\nThe Los Angeles operating location uses its configured local contact details and opening hours.\n\nAny contact information or availability indicators displayed on this demonstration website are illustrative and do not represent a staffed business.",
         "markdown": true
       }
+    },
+    {
+      "id": "contact-details",
+      "module": "content.prose",
+      "props": {
+        "variant": "list",
+        "items": [
+          {
+            "label": "enquiries@ashcombegardens.example",
+            "linkId": "public-contact-email"
+          },
+          {
+            "label": "+442079460142",
+            "linkId": "public-contact-telephone"
+          }
+        ]
+      }
+    },
+    {
+      "id": "contact-enquiry",
+      "module": "interaction.contact",
+      "props": {
+        "heading": "Send an enquiry",
+        "description": "Four fields and no account. Nothing is stored by this page.",
+        "fields": [
+          "name",
+          "email",
+          "subject",
+          "message"
+        ],
+        "submitLabel": "Send enquiry"
+      }
     }
-  ]
+  ],
+  "links": {
+    "public-contact-email": {
+      "reference": "applicationLink",
+      "key": "public-contact-email"
+    },
+    "public-contact-telephone": {
+      "reference": "applicationLink",
+      "key": "public-contact-telephone"
+    }
+  }
 }

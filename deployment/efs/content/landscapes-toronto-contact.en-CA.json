@@ -42,6 +42,48 @@
         "text": "For an actual enquiry, including the property's municipality, neighbourhood, postal code, relevant access arrangements and preferred contact time would help the business assess the request.\n\nThe Toronto operating location uses its own configured address, telephone number, opening hours, holiday calendar and **America/Toronto** time zone.\n\nIts displayed Open/Closed indicator demonstrates location-aware website functionality and does not indicate that a real business is staffed.\n\n## English and French language support\n\nThe Toronto demonstration location publishes content in **English and French**.\n\nVisitors can use the website's Language menu to switch between the available versions.\n\nBoth versions are intended to communicate naturally with their audiences while presenting consistent information about the fictional business and its demonstration services.\n\nThe French version should use appropriate Canadian French terminology, including locally natural language for quotes, garden maintenance, landscaping and customer enquiries.\n\nLanguage availability is a feature of the demonstration website, not evidence of genuine customer support or commercial services.",
         "markdown": true
       }
+    },
+    {
+      "id": "contact-details",
+      "module": "content.prose",
+      "props": {
+        "variant": "list",
+        "items": [
+          {
+            "label": "enquiries@ashcombegardens.example",
+            "linkId": "public-contact-email"
+          },
+          {
+            "label": "+442079460142",
+            "linkId": "public-contact-telephone"
+          }
+        ]
+      }
+    },
+    {
+      "id": "contact-enquiry",
+      "module": "interaction.contact",
+      "props": {
+        "heading": "Send an enquiry",
+        "description": "Four fields and no account. Nothing is stored by this page.",
+        "fields": [
+          "name",
+          "email",
+          "subject",
+          "message"
+        ],
+        "submitLabel": "Send enquiry"
+      }
     }
-  ]
+  ],
+  "links": {
+    "public-contact-email": {
+      "reference": "applicationLink",
+      "key": "public-contact-email"
+    },
+    "public-contact-telephone": {
+      "reference": "applicationLink",
+      "key": "public-contact-telephone"
+    }
+  }
 }

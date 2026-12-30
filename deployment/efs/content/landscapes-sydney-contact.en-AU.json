@@ -42,6 +42,48 @@
         "text": "For a real enquiry, including your suburb, postcode, type of work, relevant access arrangements and a convenient time to be contacted would help the business respond appropriately.\n\nThe Sydney operating location uses its own configured contact details, opening hours and local schedule.\n\nAny telephone numbers, office details or availability indicators displayed on this website are illustrative and do not represent a staffed business.",
         "markdown": true
       }
+    },
+    {
+      "id": "contact-details",
+      "module": "content.prose",
+      "props": {
+        "variant": "list",
+        "items": [
+          {
+            "label": "enquiries@ashcombegardens.example",
+            "linkId": "public-contact-email"
+          },
+          {
+            "label": "+442079460142",
+            "linkId": "public-contact-telephone"
+          }
+        ]
+      }
+    },
+    {
+      "id": "contact-enquiry",
+      "module": "interaction.contact",
+      "props": {
+        "heading": "Send an enquiry",
+        "description": "Four fields and no account. Nothing is stored by this page.",
+        "fields": [
+          "name",
+          "email",
+          "subject",
+          "message"
+        ],
+        "submitLabel": "Send enquiry"
+      }
     }
-  ]
+  ],
+  "links": {
+    "public-contact-email": {
+      "reference": "applicationLink",
+      "key": "public-contact-email"
+    },
+    "public-contact-telephone": {
+      "reference": "applicationLink",
+      "key": "public-contact-telephone"
+    }
+  }
 }

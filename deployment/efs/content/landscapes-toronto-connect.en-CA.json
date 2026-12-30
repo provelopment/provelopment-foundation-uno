@@ -39,6 +39,33 @@
         "text": "Any displayed telephone numbers, office details, opening hours or live Open/Closed indicators illustrate the platform's location-aware functionality.\n\nThey do not indicate that a real office is staffed or available to receive enquiries.\n\n## English and French language support\n\nThe Toronto demonstration location publishes content in **English and French**.\n\nVisitors can use the website's Language menu to switch between the available language versions.\n\nBoth versions are intended to communicate naturally with their respective audiences while presenting consistent information about the fictional business.\n\nThe French version should use appropriate Canadian French terminology rather than simply translate English expressions word for word.\n\nThe language menu demonstrates how Provelopment Foundation supports multilingual content within an individual operating location.",
         "markdown": true
       }
+    },
+    {
+      "id": "contact-details",
+      "module": "content.prose",
+      "props": {
+        "variant": "list",
+        "items": [
+          {
+            "label": "enquiries@ashcombegardens.example",
+            "linkId": "public-contact-email"
+          },
+          {
+            "label": "+442079460142",
+            "linkId": "public-contact-telephone"
+          }
+        ]
+      }
     }
-  ]
+  ],
+  "links": {
+    "public-contact-email": {
+      "reference": "applicationLink",
+      "key": "public-contact-email"
+    },
+    "public-contact-telephone": {
+      "reference": "applicationLink",
+      "key": "public-contact-telephone"
+    }
+  }
 }

@@ -204,7 +204,7 @@
             ],
             "phones": [
               {
-                "ref": "enquiries",
+                "ref": "enquiries-phone",
                 "value": "+442079460142",
                 "exposure": "public",
                 "expose": [
@@ -212,6 +212,10 @@
                   "structuredData"
                 ]
               }
+            ],
+            "suppress": [
+              "entity:e_7a3knkx60eacyhca7a0cr1k6e1#hello",
+              "entity:e_7a3knkx60eacyhca7a0cr1k6e1#reception"
             ]
           },
           "sites": [
@@ -2578,7 +2582,7 @@
             ],
             "phones": [
               {
-                "ref": "enquiries",
+                "ref": "enquiries-phone",
                 "value": "+447700900123",
                 "exposure": "public",
                 "expose": [
@@ -2586,6 +2590,10 @@
                   "structuredData"
                 ]
               }
+            ],
+            "suppress": [
+              "entity:e_7a3knkx60eacyhca7a0cr1k6e1#hello",
+              "entity:e_7a3knkx60eacyhca7a0cr1k6e1#reception"
             ]
           },
           "sites": [

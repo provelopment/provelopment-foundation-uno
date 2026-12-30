@@ -18,6 +18,48 @@
         "text": "- What work is included.\n- Which materials and services are covered.\n- Whether waste removal and disposal are included.\n- What assumptions have been made about site conditions and access.\n- Which activities or materials are excluded.\n- How additional or unexpected work would be discussed and approved.\n\nClear expectations at the beginning can prevent misunderstandings later.\n\n## Other ways to get in touch\n\nA genuine local business may offer several ways to discuss a potential project:\n\n- **Email:** [enquiries@ashcombegardens.example](mailto:enquiries@ashcombegardens.example)\n- **Phone or text:** The example contact number for the selected operating location is displayed on this page.\n- **Online enquiry:** The demonstration form illustrates how customers can describe their requirements and indicate their preferred method of contact.\n\nFor a real enquiry, providing your general location and a convenient time to be contacted can make the initial conversation easier.\n\nThe appropriate timing for gardening and landscaping work depends on the local climate, weather, site conditions, and the nature of the proposed work.",
         "markdown": true
       }
+    },
+    {
+      "id": "contact-details",
+      "module": "content.prose",
+      "props": {
+        "variant": "list",
+        "items": [
+          {
+            "label": "enquiries@ashcombegardens.example",
+            "linkId": "public-contact-email"
+          },
+          {
+            "label": "+442079460142",
+            "linkId": "public-contact-telephone"
+          }
+        ]
+      }
+    },
+    {
+      "id": "contact-enquiry",
+      "module": "interaction.contact",
+      "props": {
+        "heading": "Send an enquiry",
+        "description": "Four fields and no account. Nothing is stored by this page.",
+        "fields": [
+          "name",
+          "email",
+          "subject",
+          "message"
+        ],
+        "submitLabel": "Send enquiry"
+      }
     }
-  ]
+  ],
+  "links": {
+    "public-contact-email": {
+      "reference": "applicationLink",
+      "key": "public-contact-email"
+    },
+    "public-contact-telephone": {
+      "reference": "applicationLink",
+      "key": "public-contact-telephone"
+    }
+  }
 }

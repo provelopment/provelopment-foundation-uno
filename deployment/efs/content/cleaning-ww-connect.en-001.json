@@ -18,13 +18,16 @@
         "variant": "list",
         "items": [
           {
-            "label": "Get a free quote"
+            "label": "Get a free quote",
+            "routeTarget": "contact"
           },
           {
-            "label": "Email us"
+            "label": "Email us",
+            "linkId": "public-contact-email"
           },
           {
-            "label": "Call us"
+            "label": "Call us",
+            "linkId": "public-contact-telephone"
           }
         ]
       }
@@ -44,13 +47,25 @@
         "variant": "list",
         "items": [
           {
-            "label": "Contact email"
+            "label": "enquiries@ashcombecleaning.example",
+            "linkId": "public-contact-email"
           },
           {
-            "label": "Phone / text"
+            "label": "+447700900123",
+            "linkId": "public-contact-telephone"
           }
         ]
       }
     }
-  ]
+  ],
+  "links": {
+    "public-contact-email": {
+      "reference": "applicationLink",
+      "key": "public-contact-email"
+    },
+    "public-contact-telephone": {
+      "reference": "applicationLink",
+      "key": "public-contact-telephone"
+    }
+  }
 }

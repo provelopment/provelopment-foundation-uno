@@ -34,6 +34,48 @@
         "text": "Prices for a genuine New York landscaping business would normally be expressed in **US dollars (USD)**.\n\nA quotation should make clear whether the price is fixed for an agreed scope or represents an estimate that may change under specified circumstances.\n\n## Choosing the right scope of work\n\nNot every gardening problem requires a major project.\n\nAn overgrown courtyard may benefit from a one-time cleanup followed by occasional maintenance.\n\nA garden with poor planting performance may need better soil preparation, changes to plant selection, or improved drainage.\n\nA terrace with unsuitable containers may be improved without rebuilding the entire outdoor area.\n\nFor larger projects, it can be practical to complete essential work first and leave optional improvements for a later stage.\n\nThis allows customers to prioritize the changes that matter most while keeping costs and disruption manageable.\n\nA useful landscaping quotation should help explain those options rather than automatically recommend the most extensive work.\n\n## Other ways to get in touch\n\nA genuine New York landscaping business might offer several ways to discuss a potential project:\n\n- **Email:** [enquiries@ashcombegardens.example](mailto:enquiries@ashcombegardens.example)\n- **Phone or text:** The example telephone number for the New York operating location is displayed on this page.\n- **Online enquiry:** The demonstration form illustrates how customers can describe their requirements and preferred contact method.\n\nFor a real enquiry, including your borough or ZIP code, the type of work required, any relevant building access arrangements, and a convenient time to be contacted would help the business respond appropriately.\n\nThe New York operating location uses its own configured contact details, opening hours, and local schedule.\n\nAny telephone numbers, office details, or availability indicators displayed on this website are illustrative and do not represent a staffed business.",
         "markdown": true
       }
+    },
+    {
+      "id": "contact-details",
+      "module": "content.prose",
+      "props": {
+        "variant": "list",
+        "items": [
+          {
+            "label": "enquiries@ashcombegardens.example",
+            "linkId": "public-contact-email"
+          },
+          {
+            "label": "+442079460142",
+            "linkId": "public-contact-telephone"
+          }
+        ]
+      }
+    },
+    {
+      "id": "contact-enquiry",
+      "module": "interaction.contact",
+      "props": {
+        "heading": "Send an enquiry",
+        "description": "Four fields and no account. Nothing is stored by this page.",
+        "fields": [
+          "name",
+          "email",
+          "subject",
+          "message"
+        ],
+        "submitLabel": "Send enquiry"
+      }
     }
-  ]
+  ],
+  "links": {
+    "public-contact-email": {
+      "reference": "applicationLink",
+      "key": "public-contact-email"
+    },
+    "public-contact-telephone": {
+      "reference": "applicationLink",
+      "key": "public-contact-telephone"
+    }
+  }
 }
