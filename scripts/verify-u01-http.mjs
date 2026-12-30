@@ -2283,9 +2283,19 @@ async function main() {
       labelEvidence.set(key, { served, labels });
     }
     for (const [key, { served, labels }] of labelEvidence) {
-      if (labels.length === 0) continue;
       const authored = committedLanguageName(served.locale);
       if (authored === null) continue;
+      if (labels.length === 0) {
+        // A Site with no context inventory renders no language control at all (its single locale is served by its address). There is no visible
+        // label to read, so the assertion is made against the value a control *would* state: the committed dictionary's own name, which must be a
+        // human name rather than a locale tag.
+        check(
+          `${key}: the committed dictionary names its language ${JSON.stringify(authored)}`,
+          authored.length > 0 && !TECHNICAL_LOCALE_TAG.test(authored),
+          authored,
+        );
+        continue;
+      }
       check(
         `${key}: the language control states the authored name ${JSON.stringify(authored)}`,
         labels.includes(authored),
