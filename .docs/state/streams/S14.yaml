@@ -1,0 +1,22 @@
+stream_id: S14
+assignment: OWNER-LIVE-06
+revision: 1
+milestone: NEXT
+risk_class: high-impact
+delegation: null
+predecessors:
+  - "Owner OWNER-LIVE-06 EP planning dispatch (2026-12-30) pinned at seaop/communication@8e7feb98b132d1882a3256b254c507b3985971ee: Owner accepts the five OWNER-LIVE-05 refinements, requests durable correction of recurring literal Markdown formatting leakage (specifically **Berlin** and **Frankfurt** under 'Locations belong inside the website' at /germany/en-001, preserving intentional escapes, code examples and rendering security) and generic localized human-readable language labels (English (International), English (UK), English (US), English (CA), English (AU)), and directs EP to publish the bounded execution order on a proportionate route and return directly to MCA for implementation dispatch"
+  - "Integrated main baseline 8f97df09ec76d1e1e315d023eb962978788e925e (tree 80ce05ee4aeb887205d10144a54011a92a4daeb1, single parent 7e14ecffbfa6b29610f028f5c9e8f5982f57a880, 614 tracked; green post-push two-host CI 52669353815; automatic Railway production deployment e7e0115c-5d08-4208-91e7-f194e9cba7e9 SUCCESS; EX integration report at 8e7feb98b132d1882a3256b254c507b3985971ee:.docs/reports/OWNER-LIVE-05/ex-main-integration-r1/execution-report.md, S13 rr6)"
+  - "Integrated template/neutral baseline a5cb6fe14c83242f7d4b343e82f8980042810cea (tree f2b9881edd92928736f43547555614c21f6b2c76, single parent c8d488a7dde5130c314720387b06db765cd69935, 441 tracked; green two-host CI 52532983019; 367/367 shared-byte parity and 60/60 Form A .docs parity; EX integration report at 22279df7d78f2efa8a96662057a745a7e21a1343:.docs/reports/OWNER-LIVE-05/ex-neutral-integration-r1/execution-report.md, S13 rr5)"
+  - "Independent REV acceptance of the 29 Dec 2026 SEAOP role-briefing amendment (.seaop/skills/frontend-quality/SKILL.md and five role briefings; 33/33 manifest digests verified) at seaop/communication@9ab7af0f3c2b8948371fff842cbb8a31d6aa00fe:.docs/reports/OWNER-LIVE-05/rev-framework-amendment-r1/execution-report.md; S10, S11, S12 and S13 preserved untouched"
+gate: readiness
+status: submitted-for-readiness
+candidate_ref: "proposed unoccupied wo/019-owner-live-06-main (above main 8f97df09ec76d1e1e315d023eb962978788e925e) and wo/020-owner-live-06-neutral (above template/neutral a5cb6fe14c83242f7d4b343e82f8980042810cea); neither created"
+base_sha: 8f97df09ec76d1e1e315d023eb962978788e925e
+candidate_sha: null
+target_ref: "template/neutral (expected tip a5cb6fe14c83242f7d4b343e82f8980042810cea) then main (expected tip 8f97df09ec76d1e1e315d023eb962978788e925e, auto-deploying existing Railway production service d205f9a5-7c97-4c47-838e-50f14a613804); fast-forward only under separate Owner/MCA authority"
+workspace: UNO-PERSISTENT
+actor: MCA
+attempt: 1
+next_action: "MCA review OWNER-LIVE-06 r1 (.docs/assignments/OWNER-LIVE-06.md), execution-plan.md rev 37, S14 rr1 and .docs/reports/OWNER-LIVE-06/ep-r1/execution-report.md and, per Owner direct-return proportionate-route direction, issue written EX candidate-authoring authority for wo/019-owner-live-06-main and wo/020-owner-live-06-neutral (or route to independent REV readiness first if MCA identifies an ambiguity); zero EX, CI, integration, deployment, closure or release authority granted by EP"
+record_revision: 1
