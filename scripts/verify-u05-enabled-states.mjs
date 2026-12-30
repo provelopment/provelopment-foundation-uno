@@ -253,9 +253,16 @@ function startReceiver(mode = "complete") {
   });
 }
 
-/** Start the production server with one environment, and wait until it answers the Home Page. */
+/**
+ * Start the production server with one environment, and wait until it answers the Home Page.
+ *
+ * ONE PORT PER RUN. A run must never be answered by the process before it: a Next server that is shutting down still answers,
+ * with `503`, and a shared loopback port let that answer become the next run's evidence. Each start therefore allocates its own
+ * port, and the gate's edge resolver follows the newest one.
+ */
 async function startServer(env) {
-  const port = GATE_PORT === 0 ? await freePort() : GATE_PORT;
+  const port = await freePort();
+  GATE_PORT = port;
   const child = spawn(
     process.execPath,
     [resolve(ROOT, "node_modules/next/dist/bin/next"), "start", "-H", HOST, "-p", String(port)],
@@ -1801,6 +1808,9 @@ async function runDeclaredContactMatrix(browser, report) {
     const target = primary.find((entry) => entry.prefix !== "") ?? primary[0];
     if (target === undefined) return;
     await checkContactIndependence(browser, report, matrixEnv, target);
+    // Each page proof ran on its own port, so the edge is pointed back at the process that owns the endpoint half before the
+    // responsive pass addresses it.
+    GATE_PORT = server.port;
     // Responsive reach: four widths, two schemes, no horizontal overflow, a reachable form and submit.
     const responsive = await browser.newContext({ viewport: { width: 320, height: 800 } });
     try {
