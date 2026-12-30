@@ -91,13 +91,6 @@ All checks below were run on the **exact committed trees** above, Node `26.13.1`
 - **Required output / routing:** accept or direct rework of the exact candidates. On acceptance, route to the Owner/MCA for separate integration and production-deployment authority (pre-push redacted Railway readback plus explicit Owner authority for the automatic deployment of the accepted `main` SHA), then the combined independent post-integration confirmation.
 - **Model route:** Owner selects the next actor's model (`deepseek-v4.1-flash` default per `model-allocation` unless the Owner chooses another).
 
-## Owner progress report
-
-- **What I did.** Validated the dispatch and both pinned tips, established parity from the remote refs, then built the two candidates serially: the shared Markdown work (parse-based detection, escape-aware emphasis scanning, bounded inline runs for `.md` Pages, the migration fix and the 135 authored `"markdown": true` flags), the shared language-label work (authored variant names, one pure collision-aware resolver using `Intl.DisplayNames`, no tag suffix, identities untouched), the focused unit cases, the HTTP/Chromium gate extension and an operator note in `OPERATIONS.md`. Both candidates are published and verified on the exact trees.
-- **The evidence.** `main` `5ca220a`: lint, typecheck, **2132** unit tests, architecture, boundaries (0 violations), docs, build, bundle privacy, 23/23 function-input traces, **1362** HTTP/Chromium checks, distribution **1478 passed / 1 honest skip (Windows)** and **1479 passed / 0 skipped (Linux)**, digest `27abcd8f…`. `template/neutral` `b1407fd`: the same gates with **296** HTTP checks and distribution **595 / 1 skip** and **596 / 0 skipped**, digest `12c17337…`. **367/367** shared files and **60/60** `.docs` files byte-identical between the two candidates, and both digests identical across Windows and Linux.
-- **What remains.** Independent REV acceptance of these two candidates; then Owner/MCA integration and production-deployment authority (Railway readback + explicit Owner authority for the automatic `main` deployment), `template/neutral` then `main` fast-forwards with live SHA-attributed verification, one combined REV post-integration confirmation, your visual acceptance, and MCA `S14` closure.
-- **Spend, CI, deployment and authority effect.** **Zero spend.** Free public `workflow_dispatch` runs of `verify-u01.yml` on the two candidate branches (results below); no push to `main` or `template/neutral`, **no Railway/Vercel/DNS access, no deployment and no provider change**. Integration, deployment, rollback, closure and release remain **withheld**; this report grants none of them.
-
 ## Sequential free public CI
 
 | Candidate | Run | `run_attempt` | `head_sha` | `ubuntu-24.04` | `windows-2025` |
@@ -105,11 +98,11 @@ All checks below were run on the **exact committed trees** above, Node `26.13.1`
 | `wo/019-owner-live-06-main` | `52701883777` | 1 | `5ca220a9dce9087c213d430cecfd6e45a4b7d8b5` | **success** | **success** |
 | `wo/020-owner-live-06-neutral` | `52702924864` | 1 | `b1407fd8498ba369f21866c0ccb5a4de7cadcdb2` | **success** | **success** |
 
-Both runs were `workflow_dispatch` on the candidate refs (the workflow's `push` trigger covers `main` and `work/uno-assurance` only, so publishing a candidate started nothing and deployed nothing). The suite includes `pnpm audit` against the live advisory feed, `pnpm test:http` against a production build and real Chromium — free public runners only, `run_attempt` `1`, exact `head_sha` as recorded.
+Both runs were `workflow_dispatch` on the candidate refs (the workflow's `push` trigger covers `main` and `work/uno-assurance` only, so publishing a candidate started nothing and deployed nothing). The suite includes `pnpm audit` against the live advisory feed and `pnpm test:http` against a production build with real Chromium — free public runners only, `run_attempt` `1`, exact `head_sha` as recorded. The neutral run was dispatched only after the main run reported `success`, so the two are sequential.
 
+## Owner progress report
 
-
-
-
-
-
+- **What I did.** Validated the dispatch and both pinned tips, established parity from the remote refs, then built the two candidates serially: the shared Markdown work (parse-based detection, escape-aware emphasis scanning, bounded inline runs for `.md` Pages, the migration fix and the 135 authored `"markdown": true` flags), the shared language-label work (authored variant names, one pure collision-aware resolver using `Intl.DisplayNames`, no tag suffix, identities untouched), the focused unit cases, the HTTP/Chromium gate extension and an operator note in `OPERATIONS.md`. Both candidates are published and verified on the exact trees.
+- **The evidence.** `main` `5ca220a`: lint, typecheck, **2132** unit tests, architecture, boundaries (0 violations), docs, build, bundle privacy, 23/23 function-input traces, **1362** HTTP/Chromium checks, distribution **1478 passed / 1 honest skip (Windows)** and **1479 passed / 0 skipped (Linux)**, digest `27abcd8f…`. `template/neutral` `b1407fd`: the same gates with **296** HTTP checks and distribution **595 / 1 skip** and **596 / 0 skipped**, digest `12c17337…`. **367/367** shared files and **60/60** `.docs` files byte-identical between the two candidates, and both digests identical across Windows and Linux.
+- **What remains.** Independent REV acceptance of these two candidates; then Owner/MCA integration and production-deployment authority (Railway readback + explicit Owner authority for the automatic `main` deployment), `template/neutral` then `main` fast-forwards with live SHA-attributed verification, one combined REV post-integration confirmation, your visual acceptance, and MCA `S14` closure.
+- **Spend, CI, deployment and authority effect.** **Zero spend.** Free public `workflow_dispatch` runs of `verify-u01.yml` on the two candidate branches (results in the CI table above); no push to `main` or `template/neutral`, **no Railway/Vercel/DNS access, no deployment and no provider change**. Integration, deployment, rollback, closure and release remain **withheld**; this report grants none of them.
