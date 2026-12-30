@@ -11,13 +11,16 @@ import {
   UNO_DICTIONARY_CATALOGUE,
   UNO_DICTIONARY_OPTIONAL_KEYS,
   UNO_DICTIONARY_REFERENCE,
+  UNO_DICTIONARY_REFERENCE_LOCALE,
   UNO_DICTIONARY_REQUIRED_KEYS,
   applyUnoDictionaryOverride,
   formatUnoDictionaryTemplate,
   formatUnoDictionaryText,
   readUnoDictionary,
   readUnoDictionaryOverride,
+  resolveUnoLanguageLabels,
   unoDictionaryPlaceholders,
+  unoLanguageEndonym,
   type UnoDictionary,
   type UnoDictionaryKey,
 } from "../../src/core/i18n/uno-dictionary";
@@ -401,5 +404,85 @@ describe("the optional dictionary keys", () => {
         issue: { reason: "i18n:missing-key", key },
       });
     }
+  });
+});
+
+/**
+ * `OWNER-LIVE-06` AC2 — the visible label of an offered language.
+ *
+ * WHY THE LABEL NEEDED A CONTRACT. `planUnoServingContext` appended the locale tag to every name that differed from it, so five English editions
+ * read `English (en-001)`, `English (en-GB)` and so on: a technical identifier in a place a visitor reads. Removing the suffix is only safe if
+ * two names that would collide stay distinguishable, and if a locale with no dictionary of its own never borrows another edition's variant.
+ * These cases pin all three properties, and pin that a unique authored name is passed through untouched.
+ */
+describe("OWNER-LIVE-06 — human-readable language labels", () => {
+  it("names the reference locale as the international edition it is", () => {
+    expect(UNO_DICTIONARY_REFERENCE_LOCALE).toBe("en-001");
+    expect(UNO_DICTIONARY_REFERENCE["language.name"]).toBe("English (International)");
+  });
+
+  it("shows a unique authored name verbatim, with no technical tag appended", () => {
+    const labels = resolveUnoLanguageLabels([
+      { localeTag: "en-001", name: "English (International)" },
+      { localeTag: "en-GB", name: "English (UK)" },
+      { localeTag: "en-US", name: "English (US)" },
+      { localeTag: "de-CH", name: "Deutsch" },
+    ]);
+    expect([...labels.values()]).toEqual(["English (International)", "English (UK)", "English (US)", "Deutsch"]);
+    for (const label of labels.values()) {
+      expect(label).not.toMatch(/\((?:en-001|en-GB|en-US|de-CH)\)/u);
+    }
+  });
+
+  it("disambiguates only colliding legacy names, with the localized region and not the tag", () => {
+    const labels = resolveUnoLanguageLabels([
+      { localeTag: "de-DE", name: "Deutsch" },
+      { localeTag: "de-CH", name: "Deutsch" },
+      { localeTag: "en-001", name: "English (International)" },
+    ]);
+    const germany = labels.get("de-DE") ?? "";
+    const switzerland = labels.get("de-CH") ?? "";
+    expect(germany).toMatch(/^Deutsch \(.+\)$/u);
+    expect(switzerland).toMatch(/^Deutsch \(.+\)$/u);
+    expect(germany).not.toBe(switzerland);
+    expect(germany).not.toContain("(de-DE)");
+    expect(switzerland).not.toContain("(de-CH)");
+    // A name that does not collide is untouched, however many other locales are offered.
+    expect(labels.get("en-001")).toBe("English (International)");
+  });
+
+  it("falls back to the tag only where no region can be named", () => {
+    const labels = resolveUnoLanguageLabels([
+      { localeTag: "en", name: "English" },
+      { localeTag: "en-GB", name: "English" },
+    ]);
+    // `en` names no region at all, so the tag is the honest qualifier; the other entry is named by its region.
+    expect(labels.get("en")).toBe("English (en)");
+    expect(labels.get("en-GB")).toMatch(/^English \(.+\)$/u);
+    expect(labels.get("en-GB")).not.toBe("English (en)");
+  });
+
+  it("names a locale with no exact dictionary by its own language, never another edition's variant", () => {
+    expect(unoLanguageEndonym("en-GB")).toBe("English");
+    expect(unoLanguageEndonym("de-CH")).toBe("Deutsch");
+    // The reference's variant name is a dictionary value, not a language name: it must never be the fallback for another edition.
+    expect(unoLanguageEndonym("en-GB")).not.toBe(UNO_DICTIONARY_REFERENCE["language.name"]);
+    // A tag the platform cannot read is shown exactly as given, never guessed.
+    expect(unoLanguageEndonym("not a tag")).toBe("not a tag");
+  });
+
+  it("keeps the planner's tag fallback and only disambiguates a collision", () => {
+    const entries = planUnoLanguageOptions({
+      currentLocaleTag: "en-GB",
+      currentHref: "https://uno.example/en-gb",
+      alternates: [{ localeTag: "en-US", href: "https://uno.example/en-us" }],
+      endonymOf: () => "English",
+    });
+    expect(entries.map((entry) => entry.localeTag)).toEqual(["en-GB", "en-US"]);
+    expect(entries[0]?.name).toMatch(/^English \(.+\)$/u);
+    expect(entries[0]?.name).not.toBe(entries[1]?.name);
+    // Identity and destination are untouched: only the words a visitor reads were qualified.
+    expect(entries[0]?.href).toBe("https://uno.example/en-gb");
+    expect(entries[1]?.href).toBe("https://uno.example/en-us");
   });
 });

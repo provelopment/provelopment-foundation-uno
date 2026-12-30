@@ -155,6 +155,54 @@ function textOf(fragment) {
   return normalise(fragment.replace(/<[^>]+>/g, " ")).trim();
 }
 
+/**
+ * `OWNER-LIVE-06` AC1 — what a visitor actually reads, with code and preformatted text removed.
+ *
+ * WHY CODE IS REMOVED. Markdown delimiters are *content* inside a code span or a fenced block: `` `**Berlin**` `` is supposed to show its
+ * asterisks. The defect this gate now watches for is the opposite — a delimiter that reached the prose because the reader was never asked —
+ * so the assertion strips exactly the two elements where a literal delimiter is correct, and then looks for one.
+ */
+function proseHtml(html) {
+  return visibleHtml(html)
+    .replace(/<pre[\s\S]*?<\/pre>/gi, " ")
+    .replace(/<code[\s\S]*?<\/code>/gi, " ");
+}
+
+/** A parenthesised technical locale tag: what a visible language label must never contain (`OWNER-LIVE-06` AC2). */
+const TECHNICAL_LOCALE_TAG = /\([a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*\)/u;
+
+/**
+ * Every visible label of the language field, from either of the two shapes the shell renders.
+ *
+ * A multi-choice selector is a `<select id="uno-context-language">`; a one-choice Site states its value as text in the last
+ * `.uno-context__current` (the shell renders Facet → Site → Page → Language, so the language is last). Nothing here assumes a Site or a locale:
+ * it reads the markup the build actually produced.
+ */
+function languageFieldLabels(html) {
+  const select = /<select[^>]*id="uno-context-language"[^>]*>([\s\S]*?)<\/select>/u.exec(html);
+  if (select !== null) {
+    return [...(select[1] ?? "").matchAll(/<option[^>]*>([\s\S]*?)<\/option>/gu)].map((match) => textOf(match[1] ?? ""));
+  }
+  const stated = [...html.matchAll(/<span class="uno-context__current">([\s\S]*?)<\/span>/gu)];
+  const last = stated[stated.length - 1];
+  return last === undefined ? [] : [textOf(last[1] ?? "")];
+}
+
+/**
+ * The authored `language.name` of one committed dictionary, or `null` when the locale has none.
+ *
+ * Derived from `deployment/i18n/<locale>.json`, which is the same file the serving boundary reads. A lineage that publishes a locale without a
+ * dictionary has nothing to compare and contributes no assertion, rather than an invented expectation.
+ */
+function committedLanguageName(localeTag) {
+  try {
+    const dictionary = JSON.parse(readFileSync(`deployment/i18n/${String(localeTag).toLowerCase()}.json`, "utf8"));
+    return typeof dictionary["language.name"] === "string" ? dictionary["language.name"] : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The pinned local Next CLI entry point. */
 function nextBinPath() {
   for (const candidate of [
@@ -1203,7 +1251,7 @@ function startAuthorityProxy(targetPort) {
  * committed declarations, and every branch that depends on authored content (context selectors, a chooser) is entered only when that content is
  * actually rendered. It writes nothing durable: each context is closed, and the choices it records live only in that ephemeral profile.
  */
-async function checkBrowserControls({ nextPort, controlPage, groupingPage }) {
+async function checkBrowserControls({ nextPort, controlPage, groupingPage, languageLabel = null }) {
   const chromium = await loadChromium();
   if (chromium === null) {
     check("the pinned Playwright Chromium is available", false, "playwright/chromium could not be loaded");
@@ -1396,6 +1444,30 @@ async function checkBrowserControls({ nextPort, controlPage, groupingPage }) {
       await page.waitForTimeout(90);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       check(`no horizontal document overflow at ${viewport.width}×${viewport.height}`, overflow <= 1, `${overflow}px`);
+      // `OWNER-LIVE-06` AC2: the longer human label is what the header must actually state and fit. The check reads the rendered control — the
+      // selected option of the language `<select>`, or the stated single choice — and requires it to be visible and to be exactly the authored name.
+      if (languageLabel !== null) {
+        const stated = await page.evaluate(() => {
+          const select = document.querySelector("#uno-context-language");
+          if (select !== null) {
+            const option = select.selectedOptions[0] ?? null;
+            const box = select.getBoundingClientRect();
+            return { text: (option?.textContent ?? "").trim(), visible: box.width > 0 && box.height > 0 };
+          }
+          const statedValues = document.querySelectorAll(".uno-context__current");
+          const last = statedValues[statedValues.length - 1] ?? null;
+          if (last === null) return null;
+          const box = last.getBoundingClientRect();
+          return { text: (last.textContent ?? "").trim(), visible: box.width > 0 && box.height > 0 };
+        });
+        if (stated !== null) {
+          check(
+            `the header states ${JSON.stringify(languageLabel)} at ${viewport.width}px`,
+            stated.visible && stated.text === languageLabel,
+            JSON.stringify(stated),
+          );
+        }
+      }
       await links.first().focus();
       const box = await links.first().boundingBox();
       check(
@@ -2081,6 +2153,9 @@ async function main() {
     // The manifest is a claim and the response is the fact. Each Page is addressed from its own Site's binding and stored
     // default locale, so this qualifies the whole deployment rather than one Site, and keeps doing so as Sites are added.
 
+    /** Every Page this run actually served, so whole-corpus properties are asserted over the real responses (`OWNER-LIVE-06`). */
+    const servedPages = [];
+
     /** The published address of one declared Page, inside its own Site. */
     const addressOf = (facetId, site, routePath) => {
       const binding = siteAddresses.sites.find((entry) => entry.facetId === facetId && entry.siteId === site.id);
@@ -2122,6 +2197,20 @@ async function main() {
               response.reason === undefined ? `status ${response.status}` : String(response.reason),
             );
             if (response.status !== 200) continue;
+
+            // `OWNER-LIVE-06` AC1: no literal Markdown delimiter reaches the prose of any Page, in either source form. Code spans and fenced
+            // blocks are excluded because their delimiters are content; everywhere else a `**` is a reader that was never asked.
+            check(
+              `${facet.id}/${site.id}: ${pathname} renders no literal Markdown delimiter`,
+              !proseHtml(response.body).includes("**"),
+            );
+            servedPages.push({
+              facetId: facet.id,
+              siteId: site.id,
+              locale: String(site.locales.defaultLocale),
+              pathname,
+              html: response.body,
+            });
 
             // --- The Page's own authored destinations are ACTIVE links, not prose -------------------------------------------------
             // A document that declares a site-local `routeTarget` is served only because the boundary proved it against this same
@@ -2178,6 +2267,63 @@ async function main() {
           }
         }
       }
+
+    // --- `OWNER-LIVE-06` AC2: the language a visitor reads is a name, not a tag -------------------------------------------
+    // Every assertion is derived from the Site's own committed dictionary: the visible label must be exactly the authored `language.name`, and no
+    // offered label may be a parenthesised locale tag. The internal identity is checked at the same time — `<html lang>` and the canonical address
+    // keep the exact BCP 47 value — because the point of the change is that only the words moved. A Page where the Site authored the language
+    // selector hidden states nothing, so the first Page of that Site that does state a language is the one judged.
+    const labelEvidence = new Map();
+    for (const served of servedPages) {
+      const key = `${served.facetId}/${served.siteId}`;
+      const known = labelEvidence.get(key);
+      if (known !== undefined && known.labels.length > 0) continue;
+      const labels = languageFieldLabels(served.html);
+      if (known !== undefined && labels.length === 0) continue;
+      labelEvidence.set(key, { served, labels });
+    }
+    for (const [key, { served, labels }] of labelEvidence) {
+      if (labels.length === 0) continue;
+      const authored = committedLanguageName(served.locale);
+      if (authored === null) continue;
+      check(
+        `${key}: the language control states the authored name ${JSON.stringify(authored)}`,
+        labels.includes(authored),
+        labels.join(" | "),
+      );
+      check(
+        `${key}: no visible language label is a technical locale tag`,
+        labels.every((label) => !TECHNICAL_LOCALE_TAG.test(label)),
+        labels.join(" | "),
+      );
+      check(
+        `${key}: the served locale identity survives in lang and the canonical address`,
+        new RegExp(`<html[^>]*lang="${served.locale}"`, "u").test(served.html) &&
+          served.html.includes(`/${served.locale.toLowerCase()}`),
+      );
+    }
+
+    // --- `OWNER-LIVE-06` AC1: the emphasised locations render as emphasis ----------------------------------------------
+    // The heading, not a Site id, identifies the Page: wherever this authored paragraph is published, its two locations must be `<strong>` and the
+    // delimiters must be gone. A lineage that does not publish it contributes no assertion and no invented expectation.
+    const emphasised = servedPages.find((served) => served.html.includes("Locations belong inside the website"));
+    if (emphasised !== undefined) {
+      check(
+        "the emphasised locations render <strong>Berlin</strong>",
+        emphasised.html.includes('<strong class="uno-family-md-strong">Berlin</strong>'),
+        emphasised.pathname,
+      );
+      check(
+        "the emphasised locations render <strong>Frankfurt</strong>",
+        emphasised.html.includes('<strong class="uno-family-md-strong">Frankfurt</strong>'),
+        emphasised.pathname,
+      );
+      check(
+        "the emphasised locations publish no literal delimiters",
+        !emphasised.html.includes("**Berlin**") && !emphasised.html.includes("**Frankfurt**"),
+        emphasised.pathname,
+      );
+    }
 
     // --- Preference controls: real activation, same-Page return, deliberate POST, hostiles -------------------------------
     // The controls on a PREFIXED Site are the case that was broken: the form submitted a Site-local path and the route answered
@@ -2265,10 +2411,21 @@ async function main() {
     // The same production build, driven through a browser that resolves the declared authority to loopback: the menu-location chooser, the bar's own
     // disclosure, the display chooser and (where authored) the context selectors, at the required widths and with scripting unavailable.
     const browserTarget = selectPreferenceControlTarget({ manifest, siteAddresses, presentation });
+    // `OWNER-LIVE-06` AC2: the control Site's own committed dictionary supplies the label the header must state, so the browser proof asserts the
+    // authored name rather than a spelling of it. A Site whose dictionary is absent contributes no label expectation.
+    const browserSite = manifest.entities
+      .flatMap((entity) =>
+        entity.facets.flatMap((facet) => facet.sites.map((site) => ({ key: `${facet.id}/${site.id}`, site }))),
+      )
+      .find((entry) => entry.key === browserTarget.controlSite);
+    const browserLanguage = committedLanguageName(
+      browserSite?.site?.locales?.defaultLocale ?? browserTarget.controlLocale ?? "",
+    );
     await checkBrowserControls({
       nextPort: port,
       controlPage: browserTarget.controlPage,
       groupingPage: browserTarget.groupingPage,
+      languageLabel: browserLanguage,
     });
     // --- `OWNER-LIVE-04` AC1: the collapsed-navigation tooltip, on the same production build -------------------------
     await checkBrowserTooltips({ nextPort: port, controlPage: browserTarget.controlPage });

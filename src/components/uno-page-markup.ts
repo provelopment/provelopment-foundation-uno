@@ -9,7 +9,11 @@
  * WHAT THIS IS NOT. No routing, no publication, no document validation and no client code. Every value is already
  * accepted document output or an already-resolved server projection.
  */
-import { readUnoFamilyMarkdown, type UnoFamilyBlock } from "../core/page-document";
+import {
+  hasUnoFamilyMarkdownSyntax,
+  readUnoFamilyMarkdown,
+  type UnoFamilyBlock,
+} from "../core/page-document";
 import type { UnoContactField } from "../core/modules/builtin/interaction-contact";
 import type { UnoPageMedia, UnoSectionMedia } from "../core/assets/uno-owned-media";
 
@@ -69,4 +73,33 @@ export function parseFamilyMarkdown(text: string | undefined): readonly UnoFamil
   if (text === undefined) return null;
   const parsed = readUnoFamilyMarkdown(text);
   return parsed.ok ? parsed.blocks : null;
+}
+
+/**
+ * One authored prose body, parsed whether the document declared Markdown or merely authored it (`OWNER-LIVE-06`).
+ *
+ * WHY THIS EXISTS. `"markdown": true` is an opt-in flag, and an author or a migration path that forgets it publishes raw
+ * `**Berlin**` into a live paragraph. Reading the field is a decision the platform can make for itself: the same accepted
+ * reader that already renders declared Markdown decides whether an undeclared field authors any, and a field it refuses —
+ * or a single plain paragraph — returns `null`, so the committed plain element is kept byte for byte. `null` always means
+ * "render the plain text", never "render part of it".
+ */
+export function parseAuthoredMarkdown(
+  text: string | undefined,
+  declared: boolean,
+): readonly UnoFamilyBlock[] | null {
+  if (text === undefined) return null;
+  if (!declared && !hasUnoFamilyMarkdownSyntax(text)) return null;
+  const parsed = readUnoFamilyMarkdown(text);
+  return parsed.ok ? parsed.blocks : null;
+}
+
+/**
+ * True when a field authors Markdown the platform will render even without the declared flag (`OWNER-LIVE-06`).
+ *
+ * The same shared decision `parseAuthoredMarkdown` makes, asked once, so a caller can choose the rich container without
+ * parsing twice and without knowing how detection works.
+ */
+export function hasAuthoredMarkdown(text: string | undefined): boolean {
+  return text !== undefined && hasUnoFamilyMarkdownSyntax(text);
 }

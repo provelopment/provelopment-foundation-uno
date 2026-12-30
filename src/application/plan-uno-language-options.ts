@@ -9,9 +9,15 @@
  * locale, or invent a name for a locale no dictionary describes (the tag itself is then shown — visibly plain, never a guess). It cannot see an
  * unlisted representation, because an unlisted Page advertises no alternate at all.
  *
+ * WHAT IT ADDS (`OWNER-LIVE-06` AC2). When two offered locales would show the same word — an adopter's older catalogue naming both `en-GB`
+ * and `en-US` “English” — the shared resolver qualifies only those entries with the localized name of their own region, so a visitor can tell
+ * them apart without meeting a technical tag. A unique authored name is passed through exactly as authored.
+ *
  * WHAT IT IS NOT. It is not a router and not a preference: every href is a canonical URL the publication already proved, and the caller decides
  * only how to mark the visitor's preference among them.
  */
+
+import { resolveUnoLanguageLabels } from "../core/i18n/uno-dictionary";
 
 /** One destination a selector may render. */
 export interface UnoSiteLanguageEntry {
@@ -61,17 +67,24 @@ export function planUnoLanguageOptions(input: UnoSiteLanguageOptionsInput): read
     }
   };
 
-  const entries: UnoSiteLanguageEntry[] = [];
+  const offered: { readonly localeTag: string; readonly href: string; readonly name: string }[] = [];
   const seen = new Set<string>();
   const add = (localeTag: string, href: string): void => {
     if (!LOCALE_TAG.test(localeTag) || !isDestinationHref(href)) return;
     if (seen.has(localeTag)) return;
     seen.add(localeTag);
-    entries.push(Object.freeze({ localeTag, href, name: nameOf(localeTag) }));
+    offered.push({ localeTag, href, name: nameOf(localeTag) });
   };
 
   add(input.currentLocaleTag, input.currentHref);
   const alternates = [...input.alternates].sort((left, right) => left.localeTag.localeCompare(right.localeTag));
   for (const alternate of alternates) add(alternate.localeTag, alternate.href);
-  return Object.freeze(entries);
+
+  // Names are resolved together, because a collision is a property of the whole set: one locale alone can never be a duplicate.
+  const labels = resolveUnoLanguageLabels(offered.map(({ localeTag, name }) => ({ localeTag, name })));
+  return Object.freeze(
+    offered.map(({ localeTag, href, name }) =>
+      Object.freeze({ localeTag, href, name: labels.get(localeTag) ?? name }),
+    ),
+  );
 }

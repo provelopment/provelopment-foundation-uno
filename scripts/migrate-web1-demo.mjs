@@ -295,6 +295,24 @@ function card(item, business, site) {
 }
 
 /**
+ * True when one converted donor field authors Markdown the accepted family reader will render (`OWNER-LIVE-06` AC1).
+ *
+ * WHY THE CONVERTER MUST ASK. Every prose section converted from a donor **JSON** Page was published without `markdown: true`,
+ * while sections converted from a donor **Markdown** Page carried it — so the same authored emphasis leaked as literal
+ * `**Berlin**` on JSON Pages and rendered on Markdown Pages. The flag is metadata about the field, and the converter is the one
+ * place that knows what the donor actually wrote: it declares Markdown only for a construct the reader implements (paired
+ * emphasis, a code span, an inline link, a heading, a list, a fence or a paragraph break), and never for a plain sentence, so
+ * ordinary prose keeps its exact plain markup.
+ */
+const DONOR_MARKDOWN_PATTERN =
+  /(?:\*\*[^*\n]+\*\*|__[^_\n]+__|`[^`\n]+`|\[[^\]\n]+\]\([^)\n]+\)|(?:^|\n)[ \t]{0,3}(?:#{2,6}[ \t]|[-*+][ \t]|\d{1,9}[.)][ \t]|```)|\*[^*\n]+\*|_[^_\n]+_|\n[ \t]*\n)/u;
+
+/** True when one donor field carries a bounded Markdown construct the family reader can render. */
+function hasDonorMarkdown(text) {
+  return typeof text === "string" && DONOR_MARKDOWN_PATTERN.test(text);
+}
+
+/**
  * A donor heading emitted as its own native heading, when the target capability cannot own one.
  *
  * `content.prose`'s list variant, the disclosure group and the timeline carry their own heading or none, so a donor heading
@@ -323,6 +341,8 @@ function convertSection(section, index, context) {
       }
       const props = { text: translated.text.length === 0 ? heading : translated.text };
       if (heading.length > 0 && translated.text.length > 0) props.heading = heading;
+      // `OWNER-LIVE-06` AC1: the body's own Markdown is declared, exactly as `markdownPageDocument` already declares it.
+      if (hasDonorMarkdown(props.text)) props.markdown = true;
       return [
         { ...base("prose"), module: "content.prose", props },
         ...actionSections(translated.routes, `${base("prose").id}-link`),
@@ -429,11 +449,13 @@ function convertSection(section, index, context) {
         const group = entries.slice(start, start + 8);
         if (group.length === 0) break;
         const groupIndex = start / 8;
-        const children = group.map((entry, offset) => ({
-          id: `s${index}-faq-${groupIndex}-${offset}`,
-          module: "content.prose",
-          props: { text: String(entry.answer ?? "") },
-        }));
+        const children = group.map((entry, offset) => {
+          const answer = String(entry.answer ?? "");
+          const props = { text: answer };
+          // `OWNER-LIVE-06` AC1: an answer that authors Markdown is declared, so the reader validates it and the family renderer draws it.
+          if (hasDonorMarkdown(answer)) props.markdown = true;
+          return { id: `s${index}-faq-${groupIndex}-${offset}`, module: "content.prose", props };
+        });
         nodes.push({
           id: `s${index}-faq-${groupIndex}`,
           module: "interaction.accordion",
@@ -483,6 +505,8 @@ function convertSection(section, index, context) {
         props.tone = section.tone;
       }
       if (typeof section.heading === "string" && section.heading.length > 0) props.heading = section.heading;
+      // `OWNER-LIVE-06` AC1: a callout body that authors Markdown is declared too, so it is read (and therefore rendered) the same way.
+      if (hasDonorMarkdown(props.text)) props.markdown = true;
       return [
         { ...base("callout"), module: "content.prose", props },
         ...actionSections(translated.routes, `${base("callout").id}-link`),
@@ -504,10 +528,13 @@ function convertSection(section, index, context) {
           });
         }
         if (body.length > 0) {
+          const props = { text: body };
+          // `OWNER-LIVE-06` AC1: a column body is prose and is declared when it authors Markdown, like every other converted body.
+          if (hasDonorMarkdown(body)) props.markdown = true;
           nodes.push({
             id: `s${index}-column-${offset}-prose`,
             module: "content.prose",
-            props: { text: body },
+            props,
           });
         }
       });

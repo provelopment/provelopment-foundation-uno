@@ -382,3 +382,50 @@ describe("Page grouping", () => {
     expect(outcome.selectors[2].options[0]?.group).toBe("legal");
   });
 });
+
+/**
+ * `OWNER-LIVE-06` AC2 — the language row carries the resolved words, and nothing else changes.
+ *
+ * WHY THIS BELONGS IN THE PLANNER SUITE. `OWNER-LIVE-06` removes a technical tag from the visible language label; the planner is the last
+ * place that could silently re-add one, reorder the row, or rewrite a destination. These cases therefore assert the opposite: whatever words
+ * the serving layer resolved arrive unchanged, in their declared order, with the href the publication proved.
+ */
+describe("language labels", () => {
+  // The declarations decide what is offered: pick the first Site that offers more than one locale, so the case is real on either lineage.
+  const positions = declared.flatMap((facet) =>
+    facet.sites.map((site) => ({ facetId: facet.facetId, siteId: site.siteId, site })),
+  );
+  const chosen = positions.find((position) => position.site.locales.length >= 2) ?? positions[0];
+  const base = inputFor(
+    chosen?.facetId ?? "",
+    chosen?.siteId ?? "",
+    chosen?.site.pages[0] ?? "home",
+    chosen?.site.locales[0] ?? "en-001",
+  );
+  // The destinations stay exactly the paths the declarations proved; only the visible words are the test's own.
+  const labels = ["English (International)", "English (UK)", "English (US)", "English (CA)", "English (AU)"];
+  const languages = base.languages.map((entry, index) => ({ ...entry, label: labels[index] ?? entry.label }));
+
+  it("carries each language's resolved label and href verbatim, in declared order", () => {
+    const outcome = planUnoContextChoices({ ...base, languages });
+    expect(outcome.status).toBe("planned");
+    if (outcome.status !== "planned") return;
+    const language = outcome.selectors[3];
+    expect(language.options.map((option) => [option.label, option.value])).toEqual(
+      languages.map((entry) => [entry.label, entry.href]),
+    );
+    // A resolved human label never carries a technical tag, and the planner never invents a second destination.
+    expect(language.options.every((option) => !/\([a-z]{2,3}(?:-[A-Za-z0-9]{2,8})+\)$/u.test(option.label))).toBe(true);
+    expect(new Set(language.options.map((option) => option.value)).size).toBe(language.options.length);
+  });
+
+  it("keeps the served locale marked current by its identity, not by its label", () => {
+    const outcome = planUnoContextChoices({ ...base, languages });
+    expect(outcome.status).toBe("planned");
+    if (outcome.status !== "planned") return;
+    const language = outcome.selectors[3];
+    const current = language.options.filter((option) => option.current);
+    expect(current).toHaveLength(1);
+    expect(current[0]?.value).toBe(base.languages.find((entry) => entry.localeTag === base.current.localeTag)?.href);
+  });
+});

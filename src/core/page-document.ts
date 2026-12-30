@@ -1964,6 +1964,15 @@ const FENCE_LANGUAGE_PATTERN = /^[A-Za-z0-9+#._-]*$/u;
 /** Controls other than newline and tab are refused: they can corrupt a terminal, a log or a header. */
 const CONTROL_PATTERN = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/u;
 
+/**
+ * A backslash-escaped Markdown punctuation character (`OWNER-LIVE-06`).
+ *
+ * The only Markdown construct that leaves no inline structure behind: `\*\*Berlin\*\*` parses to one text run whose
+ * characters differ from the source by the escapes alone. Detection therefore still recognises the field as Markdown, so
+ * the reader — not the browser — decides that those asterisks are literal, and the backslash itself is never rendered.
+ */
+const FAMILY_MARKDOWN_ESCAPE_PATTERN = /\\[*_`[\]\\#+\-.!()]/u;
+
 /** A heading line. A level-one heading is refused because the Page title is the single `h1`. */
 const HEADING_PATTERN = /^(#{1,6})[ \t]+(.+)$/u;
 
@@ -1976,6 +1985,35 @@ function frozen<T extends object>(value: T): T {
 }
 
 
+
+/**
+ * Find the closing delimiter of one emphasis run (`OWNER-LIVE-06`).
+ *
+ * WHY NOT `indexOf`. Two constructs make a delimiter literal rather than closing: a backslash escape (`\*`) and an inline
+ * code span (`` `**` ``). Scanning naively for the next `*` closes the emphasis in the middle of either one, which both
+ * corrupts the sentence and can hide an intentional escape. The scan below skips exactly those two constructs, so the
+ * closing marker is the first one the author actually wrote as Markdown. An unterminated code span or an escape at the end
+ * of the field refuses (`-1`), which is the same answer the inline parser itself gives.
+ */
+function findInlineClose(source: string, from: number, marker: string): number {
+  let index = from;
+  while (index < source.length) {
+    const character = source[index] ?? "";
+    if (character === "\\") {
+      index += 2;
+      continue;
+    }
+    if (character === "`") {
+      const close = source.indexOf("`", index + 1);
+      if (close === -1) return -1;
+      index = close + 1;
+      continue;
+    }
+    if (source.startsWith(marker, index)) return index;
+    index += 1;
+  }
+  return -1;
+}
 
 /**
  * Parse one inline run. Returns `null` for every refusal so the block parser can fail the whole field.
@@ -2060,7 +2098,7 @@ function parseInline(
       const before = index === 0 ? "" : (source[index - 1] ?? "");
       const boundaryBefore = before === "" || !/[\p{L}\p{N}]/u.test(before);
       if (boundaryBefore) {
-        const close = source.indexOf(marker, index + marker.length);
+        const close = findInlineClose(source, index + marker.length, marker);
         if (close !== -1) {
           const inner = source.slice(index + marker.length, close);
           const after = source[close + marker.length] ?? "";
@@ -2086,7 +2124,7 @@ function parseInline(
     if (character === "*") {
       const strong = source[index + 1] === "*";
       const marker = strong ? "**" : "*";
-      const close = source.indexOf(marker, index + marker.length);
+      const close = findInlineClose(source, index + marker.length, marker);
       if (close === -1) return null;
       const inner = source.slice(index + marker.length, close);
       if (inner.length === 0) return null;
@@ -2221,5 +2259,47 @@ export function readUnoFamilyMarkdown(source: unknown): UnoFamilyMarkdownResult 
     return { ok: false, reason: "markdown:too-large" };
   }
   return { ok: true, blocks: Object.freeze(blocks) };
+}
+
+/**
+ * True when an authored field the document did **not** declare as Markdown nonetheless authors Markdown (`OWNER-LIVE-06`).
+ *
+ * WHY PARSING IS THE DETECTOR. A separate regular expression would be a second grammar that can disagree with the renderer:
+ * it can call ordinary prose Markdown, or call Markdown ordinary, and the visitor pays for the difference. Asking the accepted
+ * reader is the only test that cannot disagree with what will be rendered, and it is already fail-closed — a field carrying
+ * unbalanced emphasis, raw HTML, an image or an unsafe destination is *not* detected, so it keeps the inert plain-text path it
+ * has always had instead of being refused or half-rendered.
+ *
+ * WHAT COUNTS. Structure the plain path cannot express: a heading, list or fenced block; more than one paragraph; any
+ * strong/emphasis/code/link run; or an intentional backslash escape, whose backslash must not reach the visitor as text. A
+ * single paragraph of plain prose — including a soft-wrapped one, which the reader joins the way HTML already collapses it —
+ * is deliberately *not* Markdown, so every unflagged plain field keeps byte-identical markup.
+ */
+export function hasUnoFamilyMarkdownSyntax(source: string): boolean {
+  if (typeof source !== "string" || source.length === 0) return false;
+  const parsed = readUnoFamilyMarkdown(source);
+  if (!parsed.ok) return false;
+  if (parsed.blocks.length > 1) return true;
+  const only = parsed.blocks[0];
+  if (only === undefined) return false;
+  if (only.kind !== "paragraph") return true;
+  if (only.children.some((node) => node.kind !== "text")) return true;
+  return FAMILY_MARKDOWN_ESCAPE_PATTERN.test(source);
+}
+
+/**
+ * Parse one already-accepted inline run with the same bounded grammar the family reader uses (`OWNER-LIVE-06`).
+ *
+ * Provided for a caller that owns its own block structure — the `.md` Page renderer does — so the two renderers share one
+ * inline grammar instead of drifting into two. Every refusal is the family reader's own refusal: `null` means "render this
+ * as inert text", never "render part of it".
+ */
+export function readUnoFamilyMarkdownInline(source: string): readonly UnoFamilyInline[] | null {
+  if (typeof source !== "string" || source.length === 0) return null;
+  if (codePointCount(source) > UNO_FAMILY_MARKDOWN_LIMITS.blockChars) return null;
+  if (!isWellFormedUnicodeText(source)) return null;
+  if (CONTROL_PATTERN.test(source)) return null;
+  if (source.includes("![") || MARKUP_OPENER_PATTERN.test(source)) return null;
+  return parseInline(source, 1, { nodes: 0 });
 }
 
