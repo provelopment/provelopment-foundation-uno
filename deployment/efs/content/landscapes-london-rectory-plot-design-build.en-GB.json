@@ -19,7 +19,8 @@
       "id": "s1-prose",
       "module": "content.prose",
       "props": {
-        "text": "**Before:** The large, south-facing rear garden had plenty of space but very little structure: an open lawn, a few struggling conifers and no clear areas for sitting, playing or planting. The family wanted a garden they could use every day without creating something overly formal or demanding to maintain.\n\n**After:** We developed the garden in stages, introducing two distinct terrace areas, a reshaped lawn and generous planting around the boundaries. One terrace created space for outdoor dining, while the other provided a practical family area. The lawn was designed to cope with children and dogs, and the planting added structure and seasonal interest without requiring constant attention."
+        "text": "**Before:** The large, south-facing rear garden had plenty of space but very little structure: an open lawn, a few struggling conifers and no clear areas for sitting, playing or planting. The family wanted a garden they could use every day without creating something overly formal or demanding to maintain.\n\n**After:** We developed the garden in stages, introducing two distinct terrace areas, a reshaped lawn and generous planting around the boundaries. One terrace created space for outdoor dining, while the other provided a practical family area. The lawn was designed to cope with children and dogs, and the planting added structure and seasonal interest without requiring constant attention.",
+        "markdown": true
       }
     },
     {
@@ -27,7 +28,8 @@
       "module": "content.prose",
       "props": {
         "text": "- Produced a measured garden design with the family and planned the work in practical stages across two seasons.\n- Built two new terrace areas on properly prepared bases, with steps designed to connect the different garden levels naturally.\n- Re-graded and re-seeded the lawn, replacing awkward edges with simpler shapes that are easier to use and maintain.\n- Added structural planting, including native boundary hedging, multi-stem trees and generous herbaceous borders selected for a realistic maintenance level.\n- Improved the existing conifer boundary over two seasons so it formed a more consistent and manageable screen.",
-        "heading": "What we did"
+        "heading": "What we did",
+        "markdown": true
       }
     },
     {

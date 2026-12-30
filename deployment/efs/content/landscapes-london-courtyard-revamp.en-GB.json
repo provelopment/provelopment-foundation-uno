@@ -19,7 +19,8 @@
       "id": "s1-prose",
       "module": "content.prose",
       "props": {
-        "text": "**Before:** The small town courtyard was almost entirely paved, drained poorly and offered little reason to spend time outside. A struggling climber provided the only significant planting, while the repeated layers of paint on the boundary walls had left the space feeling flat and enclosed.\n\n**After:** We turned it into a proper garden rather than simply replacing one hard surface with another. The levels and drainage were corrected, a new patio was laid, and raised beds introduced height, softness and privacy. Planting was chosen for the courtyard's sheltered conditions, with climbers, evergreen structure and seasonal interest helping the space feel greener throughout the year."
+        "text": "**Before:** The small town courtyard was almost entirely paved, drained poorly and offered little reason to spend time outside. A struggling climber provided the only significant planting, while the repeated layers of paint on the boundary walls had left the space feeling flat and enclosed.\n\n**After:** We turned it into a proper garden rather than simply replacing one hard surface with another. The levels and drainage were corrected, a new patio was laid, and raised beds introduced height, softness and privacy. Planting was chosen for the courtyard's sheltered conditions, with climbers, evergreen structure and seasonal interest helping the space feel greener throughout the year.",
+        "markdown": true
       }
     },
     {
@@ -27,7 +28,8 @@
       "module": "content.prose",
       "props": {
         "text": "- Re-graded the courtyard and improved the drainage before any new surfaces were laid.\n- Installed a new patio on a properly prepared base, with appropriate falls to carry water away.\n- Built two raised beds to introduce planting, height and additional privacy.\n- Developed a planting scheme suited to the partly shaded courtyard, using ferns, grasses, climbers and a small Japanese maple as a focal point.\n- Added a practical tap and hose point while the paving was lifted, avoiding the need to disturb the finished courtyard later.\n- Created a more discreet position for bins so they remained accessible without dominating the view.",
-        "heading": "What we did"
+        "heading": "What we did",
+        "markdown": true
       }
     },
     {

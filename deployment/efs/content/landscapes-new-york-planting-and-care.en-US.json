@@ -62,7 +62,8 @@
       "id": "s3-prose",
       "module": "content.prose",
       "props": {
-        "text": "**Good planting starts with the conditions already on the property.** Sunlight, soil, drainage, exposure, root competition and the amount of maintenance you want all influence what will perform well. We plan around those realities rather than choosing plants for appearance alone, helping create planting that looks considered and is practical to care for."
+        "text": "**Good planting starts with the conditions already on the property.** Sunlight, soil, drainage, exposure, root competition and the amount of maintenance you want all influence what will perform well. We plan around those realities rather than choosing plants for appearance alone, helping create planting that looks considered and is practical to care for.",
+        "markdown": true
       }
     },
     {
@@ -70,7 +71,8 @@
       "module": "content.prose",
       "props": {
         "text": "- **Planting plans** — a practical scheme showing suitable plants, quantities and positions, with the option for us to source and install them for you.\n- **Trees and shrubs** — structural planting selected to provide shape, screening, seasonal interest and long-term value.\n- **Beds and borders** — new or refreshed planting designed around the character of the property and the conditions in each area.\n- **Containers** — planting for entrances, terraces, courtyards and other spaces where pots and planters can add color and structure.\n- **Seasonal care** — pruning, feeding, deadheading and other timely maintenance to help established planting stay healthy and perform well.",
-        "heading": "What we offer"
+        "heading": "What we offer",
+        "markdown": true
       }
     },
     {
@@ -78,7 +80,8 @@
       "module": "content.prose",
       "props": {
         "text": "Growing conditions can change significantly from one property to the next. A shaded city courtyard, an exposed rooftop-level space, a compact suburban yard and a larger property outside the city can all present very different planting challenges.\n\nWe'll look at factors such as sunlight, drainage, soil condition, exposure and competition from established trees before recommending plants. The aim is to choose a palette that suits the site rather than creating an ongoing struggle with plants that were never likely to thrive there.\n\n**Request a free quote →** — tell us about the area you'd like planted and we'll arrange the appropriate next step.",
-        "heading": "Choosing plants for New York conditions"
+        "heading": "Choosing plants for New York conditions",
+        "markdown": true
       }
     },
     {

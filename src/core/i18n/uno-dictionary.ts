@@ -401,7 +401,9 @@ export const UNO_DICTIONARY_REFERENCE: Readonly<Record<UnoDictionaryKey, string>
   "context.page.legal": "Legal",
   "context.language": "Language",
   "language.label": "Language",
-  "language.name": "English",
+  // `OWNER-LIVE-06` AC2: the reference locale names itself as what it is — the international English edition — so a Site that
+  // offers several English editions shows a distinguishable human label rather than a technical tag beside one shared word.
+  "language.name": "English (International)",
   "language.current": "Current language",
   "language.preferred": "Your earlier choice",
   "carousel.label": "Image carousel",
@@ -465,3 +467,109 @@ export const UNO_DICTIONARY_REFERENCE: Readonly<Record<UnoDictionaryKey, string>
   "business.closed": "Closed",
   "error.home": "Go to the homepage",
 });
+
+/*
+ * `OWNER-LIVE-06` AC2 — the visible label of an offered language.
+ *
+ * WHY THIS IS HERE. A language selector has to answer one question in words: which language is this? The authored
+ * `language.name` answers it, but three things can go wrong around that answer, and all three are this module's business:
+ * a Site can offer several editions of one language and author the same word for each; an adopter's older catalogue can do
+ * the same; and a locale with no exact dictionary must not borrow another edition's variant name. The fix must not be a
+ * hardcoded table of languages or regions — that would be a translation the platform invented — so the only outside
+ * knowledge used is the platform's own locale data (`Intl.DisplayNames`, ECMA-402), wrapped so a host without it still
+ * renders.
+ *
+ * WHAT IT NEVER DOES. It never changes an identity: the caller keeps the locale tag, the href and every attribute. It never
+ * appends a technical tag to a name that is already unique. And it never invents a name for a locale: the caller decides
+ * what the base name is (authored, endonym or tag), and this module only disambiguates a collision.
+ */
+
+/** One offered locale's base name, as its caller resolved it. */
+export interface UnoLanguageLabelCandidate {
+  readonly localeTag: string;
+  /** The name to show when nothing collides: an authored `language.name`, a readable endonym, or the tag itself. */
+  readonly name: string;
+}
+
+/** The tag shape this resolver will qualify. A tag it cannot read is shown exactly as the caller passed it. */
+const LANGUAGE_TAG_PATTERN = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/u;
+
+/** One shown name's bound: a dictionary value is already bounded, and a generated one must be bounded too. */
+const LANGUAGE_LABEL_CHARS = 64;
+
+/**
+ * The human-readable endonym of one locale (`English`, `Deutsch`, `français`), or the tag when the platform has no name.
+ *
+ * This is the answer for a locale with **no exact dictionary**. It deliberately names the language, not the edition: a
+ * variant name belongs to a dictionary that authored one, and printing another edition's variant here is exactly the
+ * mislabelling this contract exists to prevent. `Intl.DisplayNames` is ECMAScript, not Node or React, so this stays a pure
+ * core function; a host that lacks it gets the tag, which is honest and visible.
+ */
+export function unoLanguageEndonym(localeTag: string): string {
+  if (!LANGUAGE_TAG_PATTERN.test(localeTag)) return localeTag;
+  try {
+    const primary = localeTag.split("-")[0] ?? localeTag;
+    const names = new Intl.DisplayNames([localeTag], { type: "language" });
+    const name = names.of(primary);
+    return typeof name === "string" && name.length > 0 && name.length <= LANGUAGE_LABEL_CHARS ? name : localeTag;
+  } catch {
+    return localeTag;
+  }
+}
+
+/** The localized name of one tag's region (`United Kingdom`, `Schweiz`), or `null` when the tag names no region. */
+function unoLanguageRegionName(localeTag: string): string | null {
+  const region = localeTag
+    .split("-")
+    .slice(1)
+    .find((part) => /^[A-Za-z]{2}$/u.test(part) || /^\d{3}$/u.test(part));
+  if (region === undefined) return null;
+  try {
+    const names = new Intl.DisplayNames([localeTag], { type: "region" });
+    const name = names.of(region.toUpperCase());
+    return typeof name === "string" && name.length > 0 && name.length <= LANGUAGE_LABEL_CHARS ? name : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolve the visible label of every locale one Site offers.
+ *
+ * A unique base name is used verbatim: `English (International)` stays exactly that, with no tag appended. Only when two or
+ * more offered locales would show the **same** word — an adopter's legacy catalogue authoring `English` for both `en-GB`
+ * and `en-US`, or `Deutsch` for both `de-DE` and `de-CH` — is each colliding entry qualified with the localized name of its
+ * own region. That keeps every option distinguishable and human-readable, and it touches only the entries that actually
+ * collide, so a correctly authored catalogue is unchanged. If the platform cannot name a region (or the tag names none), the
+ * entry falls back to the tag in parentheses — the previous behaviour, now only where nothing better is available.
+ */
+export function resolveUnoLanguageLabels(
+  candidates: readonly UnoLanguageLabelCandidate[],
+): ReadonlyMap<string, string> {
+  const bases = candidates.map((candidate) => (candidate.name.length === 0 ? candidate.localeTag : candidate.name));
+  const counts = new Map<string, number>();
+  for (const base of bases) counts.set(base, (counts.get(base) ?? 0) + 1);
+
+  const proposed = candidates.map((candidate, index) => {
+    const base = bases[index] ?? candidate.localeTag;
+    if ((counts.get(base) ?? 0) <= 1) return base;
+    const region = unoLanguageRegionName(candidate.localeTag);
+    return region === null ? `${base} (${candidate.localeTag})` : `${base} (${region})`;
+  });
+
+  // A region qualifier can still collide — two tags can name one region — so a remaining duplicate falls back to the tag
+  // itself. One pass over the proposals keeps that decision deterministic and independent of candidate order.
+  const proposalCounts = new Map<string, number>();
+  for (const label of proposed) proposalCounts.set(label, (proposalCounts.get(label) ?? 0) + 1);
+
+  const labels = new Map<string, string>();
+  candidates.forEach((candidate, index) => {
+    const label = proposed[index] ?? candidate.localeTag;
+    const base = bases[index] ?? candidate.localeTag;
+    labels.set(
+      candidate.localeTag,
+      (proposalCounts.get(label) ?? 0) <= 1 || label === base ? label : `${base} (${candidate.localeTag})`,
+    );
+  });
+  return labels;
+}

@@ -7,7 +7,8 @@
       "id": "s0-prose",
       "module": "content.prose",
       "props": {
-        "text": "The easiest ways to contact **Ashcombe Cleaning Co.** are shown below."
+        "text": "The easiest ways to contact **Ashcombe Cleaning Co.** are shown below.",
+        "markdown": true
       }
     },
     {
@@ -32,7 +33,8 @@
       "id": "s2-prose",
       "module": "content.prose",
       "props": {
-        "text": "We serve **Ashcombe and the surrounding villages**. If you're unsure whether we cover your area, get in touch and we'll be happy to confirm."
+        "text": "We serve **Ashcombe and the surrounding villages**. If you're unsure whether we cover your area, get in touch and we'll be happy to confirm.",
+        "markdown": true
       }
     },
     {

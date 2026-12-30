@@ -97,6 +97,22 @@ nothing, and every request is served from the files on disk.
   `unlisted` Pages render but are excluded from discovery; `draft` Pages are refused.
 - **Locale identity.** A locale is the authored full tag (`en-001`, `de-DE`). It is never inferred from `Accept-Language`, a cookie
   or an environment value, and a locale that is not authored is refused.
+- **Language names (`OWNER-LIVE-06`).** The words a visitor reads in a language selector come from `"language.name"` in
+  `deployment/i18n/<locale>.json`. Name each edition as people say it — `"English (International)"`, `"English (UK)"`, `"English (US)"` —
+  rather than leaving several editions called `English`: the product shows a unique authored name exactly as written, and never appends
+  the locale tag to it. Two consequences worth knowing. If two offered dictionaries do author the same word (an older catalogue, or
+  `Deutsch` for both `de-DE` and `de-CH`), only those colliding entries are qualified with their own region's localized name, so the list
+  stays distinguishable without a technical code appearing. And a locale with no exact dictionary is named by the platform's own endonym
+  for its language (ECMA-402 `Intl.DisplayNames`), never by another edition's variant name. Internal identities — the tag, the address,
+  `<html lang>`, `hreflang`, canonical URLs and the preference cookie — are unaffected by any of this.
+- **Markdown in prose (`OWNER-LIVE-06`).** A `content.prose` body (and a callout) may author the bounded Markdown subset: `**strong**`,
+  `*emphasis*`, `` `code` ``, classified `https`/`mailto` links, `##`–`######` in-field headings, `-`/`1.` lists, fenced code and paragraph
+  breaks. Declaring `"markdown": true` puts that field through the **strict** reader, which refuses the whole Page on raw HTML, images,
+  an unsafe destination, unbalanced syntax or a cap breach — so declaration is the safer choice, and the migration tool that converts
+  donor content declares it. A field that does **not** declare it is still read: the same reader decides whether the text authors
+  Markdown, and renders it when it does, which is why a forgotten flag no longer publishes literal asterisks. A plain sentence, a
+  soft-wrapped line or an intentional escape (`\*literal\*`) stays exactly as authored — a backslash escape is resolved by the reader and
+  its backslash is never shown. Code spans and fenced blocks are always literal, including any asterisks inside them.
 - **Media.** Every image must be owned by the operator and placed in the zone that actually serves it — there are four, and the reader
   declares them, so there is nothing to infer. **Authored Page media** goes under
   `deployment/efs/capsule/<entity>/<facet>/<site>/`, where the three trailing segments are the accepted Page's own identity: an asset can

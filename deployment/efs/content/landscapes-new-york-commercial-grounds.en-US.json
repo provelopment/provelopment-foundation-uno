@@ -19,7 +19,8 @@
       "id": "s1-prose",
       "module": "content.prose",
       "props": {
-        "text": "**Before:** The shared courtyard behind several neighborhood retail and office spaces had gradually become nobody's responsibility. Planters were filled with tired seasonal plants, weeds were appearing between the paving joints, and the small lawn was being cut only when someone happened to take care of it. The tenants all used the space, but there was no clear maintenance plan.\n\n**After:** We introduced a straightforward program designed for a shared commercial property. The planters were replanted with durable shrubs and perennials, seasonal color was used selectively, and the lawn, paved areas and boundaries were put on a regular maintenance schedule. The goal was a courtyard that looked cared for throughout the year without requiring intensive upkeep."
+        "text": "**Before:** The shared courtyard behind several neighborhood retail and office spaces had gradually become nobody's responsibility. Planters were filled with tired seasonal plants, weeds were appearing between the paving joints, and the small lawn was being cut only when someone happened to take care of it. The tenants all used the space, but there was no clear maintenance plan.\n\n**After:** We introduced a straightforward program designed for a shared commercial property. The planters were replanted with durable shrubs and perennials, seasonal color was used selectively, and the lawn, paved areas and boundaries were put on a regular maintenance schedule. The goal was a courtyard that looked cared for throughout the year without requiring intensive upkeep.",
+        "markdown": true
       }
     },
     {
@@ -27,7 +28,8 @@
       "module": "content.prose",
       "props": {
         "text": "- Replanted the existing containers and beds with shrubs and perennials for year-round structure, supplemented by seasonal color.\n- Introduced a monthly maintenance visit covering weeding, lawn care, edging and general cleanup.\n- Scheduled more thorough spring and fall visits for seasonal work and heavier maintenance.\n- Created a simple one-page maintenance plan so each tenant could see what was included, when work would be carried out and how the shared cost was organized.",
-        "heading": "What we did"
+        "heading": "What we did",
+        "markdown": true
       }
     },
     {

@@ -43,7 +43,8 @@
       "module": "content.prose",
       "props": {
         "text": "**Berlin** and **Frankfurt** are locations within this website. Choosing a location keeps you on the same website and in the same language while showing the information that applies to that location.",
-        "heading": "Locations belong inside the website"
+        "heading": "Locations belong inside the website",
+        "markdown": true
       }
     },
     {

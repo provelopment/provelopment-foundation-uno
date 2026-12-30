@@ -19,7 +19,8 @@
       "id": "s1-prose",
       "module": "content.prose",
       "props": {
-        "text": "**Before:** The large backyard had plenty of space but very little structure: an open lawn, a few struggling evergreens and no clear areas for dining, relaxing or play. The family wanted to make better use of the property without creating a formal show garden or something that would require constant maintenance.\n\n**After:** We developed a practical design that gave the yard distinct areas while keeping it open and family-friendly. Two terrace spaces created room for outdoor dining and everyday use, the lawn was reshaped to work better for children and pets, and generous planting around the edges added structure, screening and seasonal interest without demanding daily attention."
+        "text": "**Before:** The large backyard had plenty of space but very little structure: an open lawn, a few struggling evergreens and no clear areas for dining, relaxing or play. The family wanted to make better use of the property without creating a formal show garden or something that would require constant maintenance.\n\n**After:** We developed a practical design that gave the yard distinct areas while keeping it open and family-friendly. Two terrace spaces created room for outdoor dining and everyday use, the lawn was reshaped to work better for children and pets, and generous planting around the edges added structure, screening and seasonal interest without demanding daily attention.",
+        "markdown": true
       }
     },
     {
@@ -27,7 +28,8 @@
       "module": "content.prose",
       "props": {
         "text": "- Produced a measured landscape plan with the family and organized the work into practical phases across two growing seasons.\n- Built two terrace areas on properly prepared bases, with steps designed to connect the different levels naturally.\n- Regraded and reseeded the lawn, replacing awkward corners with simpler shapes that are easier to use and maintain.\n- Added structural planting, including boundary screening, multi-stem trees and generous perennial beds selected for a realistic level of ongoing care.\n- Improved the existing evergreen boundary over two seasons so it developed into a more consistent and manageable screen.",
-        "heading": "What we did"
+        "heading": "What we did",
+        "markdown": true
       }
     },
     {

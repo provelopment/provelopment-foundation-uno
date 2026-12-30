@@ -49,6 +49,11 @@ import {
 import { decideUnoReadiness, type UnoReadinessOutcome } from "../core/deploy/uno-readiness";
 import { localePathKey } from "../core/efs/uno-locales";
 import {
+  resolveUnoLanguageLabels,
+  UNO_DICTIONARY_REFERENCE_LOCALE,
+  unoLanguageEndonym,
+} from "../core/i18n/uno-dictionary";
+import {
   validateUnoPresentationConfig,
   selectUnoPresentationSite,
   type UnoPresentationConfig,
@@ -2692,7 +2697,7 @@ export async function planUnoServingContext(request: {
     ownCandidates.find(
       (candidate) => candidate.pageId === request.pageId && candidate.localeTag === request.localeTag,
     )?.routePath ?? null;
-  const languages: UnoContextLanguageCandidate[] = [];
+  const offeredLanguages: { readonly localeTag: string; readonly href: string; readonly name: string }[] = [];
   for (const localeTag of currentLocales.localePolicy.supportedLocales) {
     const href = await proveLanding(currentBinding, localeTag, currentRoute);
     if (href === null) continue;
@@ -2702,12 +2707,27 @@ export async function planUnoServingContext(request: {
       localeTag,
       defaultLocale: currentDefaultLocale,
     });
-    const name = copy.ok ? copy.dictionary["language.name"] : localeTag;
-    // The existing endonym names the language; the tag names the representation. A Site that publishes several editions of one language
-    // (`en-GB` beside `en-US`) would otherwise offer the same word twice, so both authored values are shown and neither is invented.
-    const label = name.length === 0 ? localeTag : name === localeTag ? name : `${name} (${localeTag})`;
-    languages.push(Object.freeze({ localeTag, label, href }));
+    // `OWNER-LIVE-06` AC2: an authored `language.name` is shown verbatim, and only an **exact** dictionary (or the reference
+    // set answering for its own locale) authors one. A locale answered by a borrowed default or by the reference set is not
+    // that edition, so it takes the platform's endonym for the language rather than another edition's variant name — a Page
+    // in `en-GB` answered in English must never read "English (International)".
+    const authored =
+      copy.ok &&
+      (copy.source === "exact" ||
+        (copy.source === "reference" && localeTag.toLowerCase() === UNO_DICTIONARY_REFERENCE_LOCALE))
+        ? copy.dictionary["language.name"]
+        : "";
+    const name = authored.length > 0 ? authored : unoLanguageEndonym(localeTag);
+    offeredLanguages.push({ localeTag, href, name });
   }
+  // One shared resolver decides the visible words for the whole offered set: a unique authored name is untouched, and only
+  // locales whose names would collide are qualified (with their own region, localized) so no two choices read the same.
+  const languageLabels = resolveUnoLanguageLabels(
+    offeredLanguages.map(({ localeTag, name }) => ({ localeTag, name })),
+  );
+  const languages: UnoContextLanguageCandidate[] = offeredLanguages.map(({ localeTag, href, name }) =>
+    Object.freeze({ localeTag, label: languageLabels.get(localeTag) ?? name, href }),
+  );
 
   const planned = planUnoContextChoices({
     facets: Object.freeze(facets),

@@ -19,7 +19,8 @@
       "id": "s1-prose",
       "module": "content.prose",
       "props": {
-        "text": "**Before:** The compact courtyard was almost entirely paved, drained poorly and offered little reason to spend time outside. A struggling climber provided the only significant planting, while the surrounding walls made the space feel enclosed without adding much privacy or greenery.\n\n**After:** We redesigned the courtyard as a genuine outdoor living space. The levels and drainage were corrected, a new patio was laid, and raised planting beds introduced height, softness and screening. The planting was selected for the sheltered, partly shaded conditions, with climbers, foliage plants and year-round structure helping the space feel greener without becoming overcrowded."
+        "text": "**Before:** The compact courtyard was almost entirely paved, drained poorly and offered little reason to spend time outside. A struggling climber provided the only significant planting, while the surrounding walls made the space feel enclosed without adding much privacy or greenery.\n\n**After:** We redesigned the courtyard as a genuine outdoor living space. The levels and drainage were corrected, a new patio was laid, and raised planting beds introduced height, softness and screening. The planting was selected for the sheltered, partly shaded conditions, with climbers, foliage plants and year-round structure helping the space feel greener without becoming overcrowded.",
+        "markdown": true
       }
     },
     {
@@ -27,7 +28,8 @@
       "module": "content.prose",
       "props": {
         "text": "- Re-graded the courtyard and improved the drainage before installing any new surfaces.\n- Laid a new patio on a properly prepared base with suitable falls to carry water away.\n- Built two raised planting beds to introduce greenery, height and additional privacy.\n- Developed a planting scheme suited to the partly shaded conditions, using ferns, grasses, climbers and a small ornamental tree as a focal point.\n- Installed a simple outdoor tap and hose point while the paving was lifted, avoiding unnecessary disruption later.\n- Created a more discreet area for bins and storage so practical items remained accessible without dominating the view.",
-        "heading": "What we did"
+        "heading": "What we did",
+        "markdown": true
       }
     },
     {

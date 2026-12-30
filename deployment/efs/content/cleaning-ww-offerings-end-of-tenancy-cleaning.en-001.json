@@ -61,7 +61,8 @@
       "id": "s3-prose",
       "module": "content.prose",
       "props": {
-        "text": "**Leave the property ready for handover.** End-of-tenancy cleaning goes beyond an ordinary tidy-up. We work through a detailed checklist to help tenants, landlords and property managers leave the property clean, presentable and ready for inspection."
+        "text": "**Leave the property ready for handover.** End-of-tenancy cleaning goes beyond an ordinary tidy-up. We work through a detailed checklist to help tenants, landlords and property managers leave the property clean, presentable and ready for inspection.",
+        "markdown": true
       }
     },
     {
@@ -69,7 +70,8 @@
       "module": "content.prose",
       "props": {
         "text": "- **Kitchen** — oven, appliance exteriors and accessible interiors, cupboards, worktops, sinks and splashbacks thoroughly cleaned.\n- **Bathrooms** — basins, toilets, showers, baths, tiles and fittings cleaned and descaled for a fresh finish.\n- **Throughout the property** — floors vacuumed or mopped, with doors, skirting boards, accessible walls and other surfaces wiped down.\n- **Internal windows** — glass, sills and frames cleaned where safely accessible.\n- **Our guarantee** — if an agreed area has been missed, let us know and we'll return to put it right at no additional charge.",
-        "heading": "What an end-of-tenancy clean covers"
+        "heading": "What an end-of-tenancy clean covers",
+        "markdown": true
       }
     },
     {
@@ -124,7 +126,8 @@
       "id": "s7-prose",
       "module": "content.prose",
       "props": {
-        "text": "**Get a free quote →** — tell us the size of the property and your planned handover date."
+        "text": "**Get a free quote →** — tell us the size of the property and your planned handover date.",
+        "markdown": true
       }
     },
     {

@@ -19,7 +19,8 @@
       "id": "s1-prose",
       "module": "content.prose",
       "props": {
-        "text": "**Before:** The compact courtyard behind the terrace was almost entirely paved, drained poorly and offered little reason to spend time outside. A struggling climber provided most of the greenery, while the surrounding walls made the space feel enclosed without creating much privacy or shade relief.\n\n**After:** We redesigned the courtyard as a practical outdoor living space. The levels and drainage were corrected, new paving was laid, and raised planting beds introduced height, softness and screening. The planting was chosen for the sheltered, partly shaded conditions, with climbers, foliage plants and evergreen structure helping the courtyard feel greener without making it cramped."
+        "text": "**Before:** The compact courtyard behind the terrace was almost entirely paved, drained poorly and offered little reason to spend time outside. A struggling climber provided most of the greenery, while the surrounding walls made the space feel enclosed without creating much privacy or shade relief.\n\n**After:** We redesigned the courtyard as a practical outdoor living space. The levels and drainage were corrected, new paving was laid, and raised planting beds introduced height, softness and screening. The planting was chosen for the sheltered, partly shaded conditions, with climbers, foliage plants and evergreen structure helping the courtyard feel greener without making it cramped.",
+        "markdown": true
       }
     },
     {
@@ -27,7 +28,8 @@
       "module": "content.prose",
       "props": {
         "text": "- Re-graded the courtyard and corrected the drainage before any new surfaces were installed.\n- Laid new paving on a properly prepared base with suitable falls to carry water away.\n- Built two raised planting beds to add greenery, height and additional privacy.\n- Developed a planting scheme for the partly shaded, sheltered conditions using ferns, grasses, climbers and a small ornamental tree as a focal point.\n- Installed a simple outdoor tap and hose connection while the paving was lifted, avoiding unnecessary disruption later.\n- Created a more discreet position for bins and storage so the practical parts of the courtyard did not dominate the view.",
-        "heading": "What we did"
+        "heading": "What we did",
+        "markdown": true
       }
     },
     {

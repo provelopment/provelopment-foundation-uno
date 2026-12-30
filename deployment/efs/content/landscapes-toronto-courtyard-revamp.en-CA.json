@@ -19,7 +19,8 @@
       "id": "s1-prose",
       "module": "content.prose",
       "props": {
-        "text": "**Before:** The compact courtyard behind the townhouse was almost entirely paved, drained poorly and offered little reason to spend time outside. A struggling climber provided most of the greenery, while the surrounding walls made the space feel enclosed without adding much privacy or interest.\n\n**After:** We redesigned the courtyard as a practical outdoor living space. The levels and drainage were corrected, new paving was installed on a properly prepared base, and raised planting beds introduced height, softness and screening. The planting was selected for the sheltered, partly shaded conditions and for Toronto's seasonal temperature changes, using a mix of foliage plants, climbers and durable structural planting."
+        "text": "**Before:** The compact courtyard behind the townhouse was almost entirely paved, drained poorly and offered little reason to spend time outside. A struggling climber provided most of the greenery, while the surrounding walls made the space feel enclosed without adding much privacy or interest.\n\n**After:** We redesigned the courtyard as a practical outdoor living space. The levels and drainage were corrected, new paving was installed on a properly prepared base, and raised planting beds introduced height, softness and screening. The planting was selected for the sheltered, partly shaded conditions and for Toronto's seasonal temperature changes, using a mix of foliage plants, climbers and durable structural planting.",
+        "markdown": true
       }
     },
     {
@@ -27,7 +28,8 @@
       "module": "content.prose",
       "props": {
         "text": "- Re-graded the courtyard and improved the drainage before installing any new surfaces.\n- Laid new paving on a properly prepared base with suitable falls and consideration for seasonal freeze-thaw movement.\n- Built two raised planting beds to introduce greenery, height and additional privacy.\n- Developed a planting scheme for the partly shaded conditions, using ferns, grasses, climbers and a small ornamental tree as a focal point.\n- Chose planting with suitable cold hardiness for the site rather than relying only on summer appearance.\n- Installed a simple outdoor tap and hose connection while the paving was lifted, avoiding unnecessary disruption later.\n- Created a more discreet area for bins and storage so practical items remained accessible without dominating the view.",
-        "heading": "What we did"
+        "heading": "What we did",
+        "markdown": true
       }
     },
     {

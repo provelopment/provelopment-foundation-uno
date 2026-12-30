@@ -62,7 +62,8 @@
       "id": "s3-prose",
       "module": "content.prose",
       "props": {
-        "text": "**Good planting starts with the conditions already in your garden.** Soil, sunlight, drainage, exposure and the amount of maintenance you want all affect what will grow well. We plan planting around those realities rather than choosing plants on appearance alone, helping create beds and containers that look good and are practical to care for."
+        "text": "**Good planting starts with the conditions already in your garden.** Soil, sunlight, drainage, exposure and the amount of maintenance you want all affect what will grow well. We plan planting around those realities rather than choosing plants on appearance alone, helping create beds and containers that look good and are practical to care for.",
+        "markdown": true
       }
     },
     {
@@ -70,7 +71,8 @@
       "module": "content.prose",
       "props": {
         "text": "- **Planting plans** — a practical scheme showing suitable plants, quantities and positions, with the option for us to supply and plant them for you.\n- **Trees and shrubs** — carefully selected structural planting that can give the garden shape, screening and interest for years to come.\n- **Beds and borders** — new or refreshed planting designed around the character of the garden and the conditions in each area.\n- **Containers** — planting for entrances, patios, courtyards and other spaces where pots and planters can add colour and structure.\n- **Seasonal care** — pruning, feeding, dead-heading and other timely maintenance to help established planting remain healthy and perform well.",
-        "heading": "What we offer"
+        "heading": "What we offer",
+        "markdown": true
       }
     },
     {
@@ -78,7 +80,8 @@
       "module": "content.prose",
       "props": {
         "text": "Growing conditions can change considerably from one garden to the next, even within the same area. Soil type, drainage, shade, exposure and competition from established trees all influence which plants are likely to thrive.\n\nWe'll look at the garden with you, explain the conditions we find and recommend planting that has a sensible chance of succeeding rather than creating an ongoing battle with the site.\n\n**Request a free quote →** — tell us about the area you'd like planted and we'll arrange the appropriate next step.",
-        "heading": "Choosing plants for the conditions"
+        "heading": "Choosing plants for the conditions",
+        "markdown": true
       }
     },
     {

@@ -19,7 +19,8 @@
       "id": "s1-prose",
       "module": "content.prose",
       "props": {
-        "text": "**Before:** The property still had the structure of a mature garden, but several years of limited maintenance had allowed grass, weeds and unwanted growth to spread through the beds. The lawn had become thin and patchy, borders had lost their definition, and mature trees and overgrown shrubs were reducing the light reaching much of the original planting.\n\n**After:** We focused on restoring what was already there rather than replacing the garden unnecessarily. Overgrowth was cleared, the existing lawn was improved through appropriate renovation and reseeding, the beds were re-edged and mulched, and selective pruning opened up more light beneath the mature trees. The aim was to recover the garden's structure while keeping its established character."
+        "text": "**Before:** The property still had the structure of a mature garden, but several years of limited maintenance had allowed grass, weeds and unwanted growth to spread through the beds. The lawn had become thin and patchy, borders had lost their definition, and mature trees and overgrown shrubs were reducing the light reaching much of the original planting.\n\n**After:** We focused on restoring what was already there rather than replacing the garden unnecessarily. Overgrowth was cleared, the existing lawn was improved through appropriate renovation and reseeding, the beds were re-edged and mulched, and selective pruning opened up more light beneath the mature trees. The aim was to recover the garden's structure while keeping its established character.",
+        "markdown": true
       }
     },
     {
@@ -27,7 +28,8 @@
       "module": "content.prose",
       "props": {
         "text": "- Cleared invasive growth, weeds and unwanted self-seeded plants from the established beds.\n- Restored the lawn through scarifying or dethatching where appropriate, feeding, reseeding and a more suitable mowing routine.\n- Reworked the main planting areas with species selected for the light, soil and root competition beneath mature trees.\n- Pruned shrubs, hedges and lower tree growth to improve light and restore the garden's structure.\n- Added the main seasonal pruning and maintenance work to a simple ongoing plan so the property would remain manageable.",
-        "heading": "What we did"
+        "heading": "What we did",
+        "markdown": true
       }
     },
     {

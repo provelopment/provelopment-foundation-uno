@@ -19,7 +19,8 @@
       "id": "s1-prose",
       "module": "content.prose",
       "props": {
-        "text": "**Before:** The large rear garden had plenty of space but very little structure — a broad lawn, a few struggling boundary plants and no clear areas for dining, relaxing or play. The family wanted a garden that could handle everyday use by children and pets without becoming overly formal or demanding constant maintenance.\n\n**After:** We developed a practical layout that divided the garden into useful areas while keeping it open and family-friendly. Two patio areas created space for outdoor dining and everyday use, the lawn was reshaped to make it easier to use and maintain, and generous planting around the boundaries added privacy, structure and seasonal interest."
+        "text": "**Before:** The large rear garden had plenty of space but very little structure — a broad lawn, a few struggling boundary plants and no clear areas for dining, relaxing or play. The family wanted a garden that could handle everyday use by children and pets without becoming overly formal or demanding constant maintenance.\n\n**After:** We developed a practical layout that divided the garden into useful areas while keeping it open and family-friendly. Two patio areas created space for outdoor dining and everyday use, the lawn was reshaped to make it easier to use and maintain, and generous planting around the boundaries added privacy, structure and seasonal interest.",
+        "markdown": true
       }
     },
     {
@@ -27,7 +28,8 @@
       "module": "content.prose",
       "props": {
         "text": "- Produced a measured garden design with the family and organized the work into practical phases across two growing seasons.\n- Built two patio areas on properly prepared bases, with drainage and seasonal freeze-thaw movement considered in the construction.\n- Re-graded and reseeded the lawn, replacing awkward corners with simpler shapes that are easier to mow, use and maintain.\n- Added structural planting around the boundaries, including screening shrubs, small trees and generous perennial beds selected for Toronto's seasonal climate.\n- Improved the existing boundary planting where it was still healthy rather than replacing everything unnecessarily.\n- Planned the planting so new areas could establish gradually through the growing seasons and remain manageable once mature.",
-        "heading": "What we did"
+        "heading": "What we did",
+        "markdown": true
       }
     },
     {

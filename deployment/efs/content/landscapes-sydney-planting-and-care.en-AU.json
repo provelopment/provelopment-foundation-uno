@@ -62,7 +62,8 @@
       "id": "s3-prose",
       "module": "content.prose",
       "props": {
-        "text": "**Good planting starts with the conditions already in your garden.** The amount of sun, reflected heat, drainage, soil, exposure and the level of maintenance you want all influence what will grow well. We plan planting around those realities rather than choosing plants for appearance alone, helping create gardens that look considered and are practical to care for."
+        "text": "**Good planting starts with the conditions already in your garden.** The amount of sun, reflected heat, drainage, soil, exposure and the level of maintenance you want all influence what will grow well. We plan planting around those realities rather than choosing plants for appearance alone, helping create gardens that look considered and are practical to care for.",
+        "markdown": true
       }
     },
     {
@@ -70,7 +71,8 @@
       "module": "content.prose",
       "props": {
         "text": "- **Planting plans** — a practical scheme showing suitable plants, quantities and positions, with the option for us to supply and plant them for you.\n- **Trees and shrubs** — structural planting selected to provide shape, screening, shade or long-term interest where appropriate.\n- **Garden beds and borders** — new or refreshed planting designed around the character of the property and the conditions in each area.\n- **Containers and planters** — planting for entrances, courtyards, balconies and paved outdoor spaces where pots can add colour and structure.\n- **Seasonal care** — pruning, feeding, deadheading and other timely maintenance to help established planting remain healthy and perform well.",
-        "heading": "What we offer"
+        "heading": "What we offer",
+        "markdown": true
       }
     },
     {
@@ -78,7 +80,8 @@
       "module": "content.prose",
       "props": {
         "text": "Sydney gardens can vary enormously. A sheltered inner-city courtyard, a sunny coastal garden, an exposed balcony and a larger suburban block may all need very different planting even when they are only a short distance apart.\n\nWe look at practical factors such as **sun and shade, soil type, drainage, reflected heat, wind exposure and competition from established trees** before recommending plants. We also consider how much watering, pruning and general maintenance you realistically want to do.\n\nThe aim is not simply to fill a garden with plants that look good on installation day. It is to choose planting with a realistic chance of settling in, growing well and still making sense several years later.\n\n**Request a free quote →** — tell us about the area you'd like planted and we'll arrange the appropriate next step.",
-        "heading": "Choosing plants for Sydney conditions"
+        "heading": "Choosing plants for Sydney conditions",
+        "markdown": true
       }
     },
     {

@@ -62,7 +62,8 @@
       "id": "s3-prose",
       "module": "content.prose",
       "props": {
-        "text": "**Regular care makes the biggest difference.** A well-maintained garden does not usually need dramatic intervention — it needs the right jobs done at the right time. Our maintenance visits are planned around your garden, the season and the level of care you want, helping keep the space tidy, healthy and enjoyable throughout the year."
+        "text": "**Regular care makes the biggest difference.** A well-maintained garden does not usually need dramatic intervention — it needs the right jobs done at the right time. Our maintenance visits are planned around your garden, the season and the level of care you want, helping keep the space tidy, healthy and enjoyable throughout the year.",
+        "markdown": true
       }
     },
     {
@@ -70,7 +71,8 @@
       "module": "content.prose",
       "props": {
         "text": "- **Lawns** — mowing at an appropriate height for the season, edging and attention to small areas that need repair.\n- **Beds and borders** — weeding, tidying, mulching and seasonal care to keep planting healthy and under control.\n- **Hedges and shrubs** — regular trimming and appropriate pruning to maintain shape, encourage healthy growth and prevent plants becoming unmanageable.\n- **General garden care** — clearing paths and working areas, removing green waste and keeping simple garden features tidy as part of the agreed visit.",
-        "heading": "What a maintenance visit covers"
+        "heading": "What a maintenance visit covers",
+        "markdown": true
       }
     },
     {
@@ -78,7 +80,8 @@
       "module": "content.prose",
       "props": {
         "text": "If something we've agreed to complete during a visit is not up to standard, let us know within 48 hours and we'll return to put it right at no additional charge. That's the standard we apply to every regular maintenance plan.\n\n**Request a free quote →** — tell us your postcode and the approximate size of your garden, and we'll arrange a suitable next step.",
-        "heading": "The Ashcombe Landscapes & Gardens standard"
+        "heading": "The Ashcombe Landscapes & Gardens standard",
+        "markdown": true
       }
     },
     {

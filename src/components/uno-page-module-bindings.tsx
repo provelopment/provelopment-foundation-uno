@@ -42,7 +42,14 @@ import type { UnoLayoutLayersProps } from "../core/modules/builtin/layout-layers
 import type { UnoLayoutStackPropsShape } from "../core/modules/builtin/layout-stack";
 import type { UnoVerificationNoticeProps } from "../core/modules/builtin/verification-notice";
 import type { UnoModuleRenderer } from "./uno-module-host";
-import { HEADING_TAGS, mediaOf, parseFamilyMarkdown, type UnoSectionContact } from "./uno-page-markup";
+import {
+  HEADING_TAGS,
+  hasAuthoredMarkdown,
+  mediaOf,
+  parseAuthoredMarkdown,
+  parseFamilyMarkdown,
+  type UnoSectionContact,
+} from "./uno-page-markup";
 import { isUnoExternalVideoProps, readUnoFamilyMarkdown } from "../core/page-document";
 import type { UnoResolvedImage } from "../core/assets/uno-owned-media";
 import Image from "next/image";
@@ -661,31 +668,37 @@ const timelineBinding: UnoModuleRenderer = ({ props, section }) => {
   );
 };
 
-/** True when a prose body carries any donor-rich field; otherwise the original plain-text element is kept byte-exact. */
+/**
+ * True when a prose body carries any donor-rich field, or authors Markdown the platform reads without the declared flag
+ * (`OWNER-LIVE-06`); otherwise the original plain-text element is kept byte-exact.
+ */
 function isRichProseBody(body: UnoContentProseBody): boolean {
-  return body.heading !== undefined || body.lede !== undefined || body.markdown === true;
+  if (body.heading !== undefined || body.lede !== undefined || body.markdown === true) return true;
+  return hasAuthoredMarkdown(body.text);
 }
 
 /**
  * Render one rich prose/callout body in authored order: heading, lede, then body.
  *
  * A Markdown field is rendered from the accepted AST; a plain field stays one escaped paragraph. A field that does not
- * parse yields nothing rather than a partial or best-effort render, so a visitor never receives half a sentence.
+ * parse yields nothing rather than a partial or best-effort render, so a visitor never receives half a sentence. `OWNER-LIVE-06`:
+ * an undeclared field that authors Markdown is read the same way a declared one is, so an author who forgets the flag publishes
+ * formatted prose rather than raw asterisks.
  */
 function ProseBodyContent({ body }: { readonly body: UnoContentProseBody }) {
   const lede = body.lede;
-  const ledeParsed = body.markdown === true && lede !== undefined ? readUnoFamilyMarkdown(lede) : null;
-  const textParsed = body.markdown === true ? readUnoFamilyMarkdown(body.text) : null;
+  const ledeParsed = parseAuthoredMarkdown(lede, body.markdown === true);
+  const textParsed = parseAuthoredMarkdown(body.text, body.markdown === true);
   return (
     <>
       {body.heading === undefined ? null : <h2 className="uno-json-prose-heading">{body.heading}</h2>}
-      {lede === undefined ? null : ledeParsed !== null && ledeParsed.ok ? (
-        <UnoFamilyMarkdown blocks={ledeParsed.blocks} className="uno-json-prose-lede" />
+      {lede === undefined ? null : ledeParsed !== null ? (
+        <UnoFamilyMarkdown blocks={ledeParsed} className="uno-json-prose-lede" />
       ) : (
         <p className="uno-json-prose-lede">{lede}</p>
       )}
-      {textParsed !== null && textParsed.ok ? (
-        <UnoFamilyMarkdown blocks={textParsed.blocks} className="uno-json-prose-text" />
+      {textParsed !== null ? (
+        <UnoFamilyMarkdown blocks={textParsed} className="uno-json-prose-text" />
       ) : (
         <p className="uno-json-prose-text">{body.text}</p>
       )}

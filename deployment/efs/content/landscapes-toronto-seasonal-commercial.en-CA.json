@@ -70,7 +70,8 @@
       "module": "content.prose",
       "props": {
         "text": "- **Spring** — clearing winter debris, assessing winter damage, tidying planting beds, mulching and preparing lawns and gardens for new growth.\n- **Summer** — mowing, weeding, trimming and general maintenance during the main growing season.\n- **Fall** — leaf cleanup, final lawn care, pruning where appropriate and preparing beds and shrubs for colder weather.\n- **Winter** — maintenance is more limited, with selective pruning and other suitable work carried out when conditions allow.",
-        "heading": "Seasonal garden work"
+        "heading": "Seasonal garden work",
+        "markdown": true
       }
     },
     {
@@ -78,7 +79,8 @@
       "module": "content.prose",
       "props": {
         "text": "We also maintain smaller outdoor spaces such as **office courtyards, retail entrances, shared gardens and community spaces**. The approach is straightforward: agree on what needs attention, set a practical schedule and keep the property consistently tidy and presentable.\n\nServices can include lawns, planters, planting beds, hedges, paved areas and general seasonal care depending on the site. Spring visits can also address winter debris and salt-affected areas where appropriate.\n\n**Request a free quote →** — for commercial or shared-site inquiries, include the property address and an approximate description of the area involved.",
-        "heading": "Small commercial and shared grounds"
+        "heading": "Small commercial and shared grounds",
+        "markdown": true
       }
     },
     {

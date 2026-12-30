@@ -19,7 +19,8 @@
       "id": "s1-prose",
       "module": "content.prose",
       "props": {
-        "text": "**Before:** The property had the structure of a beautiful established garden, but several years of limited maintenance had allowed grass, weeds and invasive growth to spread through the beds. The lawn had become thin and mossy in places, borders had lost their definition, and mature trees and overgrown shrubs were reducing the light reaching much of the original planting.\n\n**After:** We focused on restoring what was already there rather than replacing the garden unnecessarily. Overgrowth was cleared, the existing lawn was improved through dethatching, feeding and overseeding, beds were re-edged and mulched, and selective pruning opened up light beneath the mature trees. The result was a garden that felt cared for again without losing the character that had developed over time."
+        "text": "**Before:** The property had the structure of a beautiful established garden, but several years of limited maintenance had allowed grass, weeds and invasive growth to spread through the beds. The lawn had become thin and mossy in places, borders had lost their definition, and mature trees and overgrown shrubs were reducing the light reaching much of the original planting.\n\n**After:** We focused on restoring what was already there rather than replacing the garden unnecessarily. Overgrowth was cleared, the existing lawn was improved through dethatching, feeding and overseeding, beds were re-edged and mulched, and selective pruning opened up light beneath the mature trees. The result was a garden that felt cared for again without losing the character that had developed over time.",
+        "markdown": true
       }
     },
     {
@@ -27,7 +28,8 @@
       "module": "content.prose",
       "props": {
         "text": "- Cleared invasive growth, weeds and unwanted volunteer saplings from the established planting beds.\n- Restored the lawn through dethatching, feeding, overseeding and a more appropriate mowing routine.\n- Reworked the main beds with planting selected for the filtered light and root competition beneath mature trees.\n- Pruned shrubs and lower tree growth to improve light, visibility and the overall structure of the garden.\n- Added the major seasonal pruning and cleanup work to a simple maintenance plan so the property would remain manageable.",
-        "heading": "What we did"
+        "heading": "What we did",
+        "markdown": true
       }
     },
     {

@@ -62,7 +62,8 @@
       "id": "s3-prose",
       "module": "content.prose",
       "props": {
-        "text": "**Good garden maintenance in Los Angeles is about responding to what the garden actually needs, not repeating the same checklist every visit.** A lawn, drought-tolerant border, shaded courtyard and container garden can all need very different attention even when they are only a few yards apart.\n\nWe look at current growth, soil moisture, weeds, plant condition and irrigation before deciding what deserves attention. Visit frequency can then change with the garden rather than forcing the same amount of work throughout the year."
+        "text": "**Good garden maintenance in Los Angeles is about responding to what the garden actually needs, not repeating the same checklist every visit.** A lawn, drought-tolerant border, shaded courtyard and container garden can all need very different attention even when they are only a few yards apart.\n\nWe look at current growth, soil moisture, weeds, plant condition and irrigation before deciding what deserves attention. Visit frequency can then change with the garden rather than forcing the same amount of work throughout the year.",
+        "markdown": true
       }
     },
     {
@@ -70,7 +71,8 @@
       "module": "content.prose",
       "props": {
         "text": "- **Lawns** — mowing and edging at an appropriate height, with attention to thin, heat-stressed or uneven areas rather than cutting simply because a visit is scheduled.\n- **Beds and planting areas** — weeding, tidying, mulch checks and removal of unwanted growth before it becomes established.\n- **Shrubs and hedges** — proportionate trimming and light pruning to keep plants healthy and prevent them from obstructing paths, windows or neighboring planting.\n- **Plant condition** — checking for obvious signs of drought stress, overwatering, damaged growth or plants that are struggling in their position.\n- **General cleanup** — collecting leaves, clippings and other plant debris produced by the agreed maintenance work.",
-        "heading": "What a maintenance visit can cover"
+        "heading": "What a maintenance visit can cover",
+        "markdown": true
       }
     },
     {
@@ -78,7 +80,8 @@
       "module": "content.prose",
       "props": {
         "text": "Long dry periods and summer heat can change what a garden needs very quickly. Newly planted areas, containers and exposed beds may need closer moisture checks, while established plants that are well matched to the site may need far less intervention.\n\nWatering should be based on the soil and the plant rather than an automatic assumption that everything needs water on the same schedule. Where irrigation is already installed, routine maintenance can include looking for obvious issues such as blocked emitters, overspray, leaking fittings or areas that remain noticeably too wet or too dry.\n\nMulch can also help reduce moisture loss and weed growth where it is appropriate, but it should not be piled against trunks or plant crowns.",
-        "heading": "Maintenance for hot, dry conditions"
+        "heading": "Maintenance for hot, dry conditions",
+        "markdown": true
       }
     },
     {
@@ -86,7 +89,8 @@
       "module": "content.prose",
       "props": {
         "text": "Some gardens have large lawn areas, some use only a small patch, and others are designed with little or no conventional lawn at all. Maintenance should reflect the garden that actually exists rather than treating turf as the default feature of every property.\n\nWhere lawn is retained, mowing frequency depends on the grass type, growth rate, irrigation and weather. If an area repeatedly struggles because of shade, heat, traffic or limited water, it may be more sensible to address the underlying condition than to keep repairing the same patch.",
-        "heading": "Not every Los Angeles garden needs the same kind of lawn care"
+        "heading": "Not every Los Angeles garden needs the same kind of lawn care",
+        "markdown": true
       }
     },
     {
@@ -94,7 +98,8 @@
       "module": "content.prose",
       "props": {
         "text": "Los Angeles gardens can spend long periods dry and then receive concentrated rainfall. After heavier rain, it can be useful to check whether water is collecting in low areas, whether mulch or soil has washed onto paths, and whether irrigation should be adjusted rather than continuing unchanged.\n\nDry, windy weather can also leave fallen leaves, broken small growth and stressed container plants. Routine maintenance can deal with debris and light work that is safe from ground level. Large branches, hazardous trees or work requiring climbing or specialist equipment should be handled by an appropriately qualified tree professional.",
-        "heading": "After rain or windy weather"
+        "heading": "After rain or windy weather",
+        "markdown": true
       }
     },
     {
@@ -102,7 +107,8 @@
       "module": "content.prose",
       "props": {
         "text": "There is no reason for every garden to receive exactly the same amount of work every month. Faster growth, active lawn areas and persistent weeds may justify more frequent visits at some times, while a well-established, lower-maintenance garden may need less intervention during slower periods.\n\nA sensible maintenance plan can therefore change over time, keeping the garden presentable without creating unnecessary work simply to fill a fixed schedule.",
-        "heading": "Visit frequency should follow the garden"
+        "heading": "Visit frequency should follow the garden",
+        "markdown": true
       }
     },
     {
@@ -110,7 +116,8 @@
       "module": "content.prose",
       "props": {
         "text": "If you are unhappy with an agreed maintenance task, let us know within 48 hours. We will review the issue and return to correct work that falls within the agreed scope at no additional charge.\n\n**Request a free estimate →** — tell us the approximate garden size, what currently needs attention and the level of ongoing maintenance you are looking for.",
-        "heading": "Our quality promise"
+        "heading": "Our quality promise",
+        "markdown": true
       }
     },
     {

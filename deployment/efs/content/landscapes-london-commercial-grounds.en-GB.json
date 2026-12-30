@@ -19,7 +19,8 @@
       "id": "s1-prose",
       "module": "content.prose",
       "props": {
-        "text": "**Before:** The shared courtyard behind a row of high-street units had gradually become nobody's responsibility. The planters were full of tired annuals, weeds were appearing between the paving joints, and the small lawn was being cut only when someone happened to remember.\n\n**After:** We introduced a simple, low-maintenance plan designed for a shared commercial space. The planters were replanted with a mix of permanent structure and seasonal colour, the paved areas were added to a monthly maintenance schedule, and the lawn was given regular attention so the whole courtyard stayed consistently presentable."
+        "text": "**Before:** The shared courtyard behind a row of high-street units had gradually become nobody's responsibility. The planters were full of tired annuals, weeds were appearing between the paving joints, and the small lawn was being cut only when someone happened to remember.\n\n**After:** We introduced a simple, low-maintenance plan designed for a shared commercial space. The planters were replanted with a mix of permanent structure and seasonal colour, the paved areas were added to a monthly maintenance schedule, and the lawn was given regular attention so the whole courtyard stayed consistently presentable.",
+        "markdown": true
       }
     },
     {
@@ -27,7 +28,8 @@
       "module": "content.prose",
       "props": {
         "text": "- Replanted the planters with permanent shrubs and perennials, supplemented by two seasonal colour changes each year.\n- Introduced a monthly maintenance visit covering weeding, mowing, edging and general tidying.\n- Scheduled more intensive visits in spring and autumn for seasonal maintenance and heavier work.\n- Produced a simple one-page maintenance plan so every tenant could see what was included, when the work would be carried out and how the shared cost was allocated.",
-        "heading": "What we did"
+        "heading": "What we did",
+        "markdown": true
       }
     },
     {

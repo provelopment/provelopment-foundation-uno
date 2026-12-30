@@ -19,7 +19,8 @@
       "id": "s1-prose",
       "module": "content.prose",
       "props": {
-        "text": "**Before:** The property still had the structure of a well-established country garden, but several years of limited maintenance had allowed grass, woody weeds and self-seeded plants to spread through the beds. The lawn had become thin and patchy, planting areas had lost their definition, and mature trees and overgrown shrubs were reducing the light reaching much of the lower planting.\n\n**After:** We focused on restoring what was already worth keeping rather than clearing the garden and starting again. Overgrowth was removed, the existing lawn was renovated and overseeded, beds were re-edged and mulched, and selective pruning opened up more light beneath the mature trees. The result was a garden that felt established again without losing the character it had developed over time."
+        "text": "**Before:** The property still had the structure of a well-established country garden, but several years of limited maintenance had allowed grass, woody weeds and self-seeded plants to spread through the beds. The lawn had become thin and patchy, planting areas had lost their definition, and mature trees and overgrown shrubs were reducing the light reaching much of the lower planting.\n\n**After:** We focused on restoring what was already worth keeping rather than clearing the garden and starting again. Overgrowth was removed, the existing lawn was renovated and overseeded, beds were re-edged and mulched, and selective pruning opened up more light beneath the mature trees. The result was a garden that felt established again without losing the character it had developed over time.",
+        "markdown": true
       }
     },
     {
@@ -27,7 +28,8 @@
       "module": "content.prose",
       "props": {
         "text": "- Cleared woody weeds, invasive growth and unwanted self-seeded plants from the established beds.\n- Restored the lawn through dethatching where needed, feeding, overseeding and a more suitable mowing routine.\n- Reworked the main planting areas with species selected for the available light, soil conditions and competition from mature tree roots.\n- Pruned shrubs, hedges and lower tree growth to improve light and restore the structure of the garden.\n- Put the main pruning, lawn and seasonal maintenance work onto a straightforward ongoing plan, including spring clean-up and fall preparation.",
-        "heading": "What we did"
+        "heading": "What we did",
+        "markdown": true
       }
     },
     {

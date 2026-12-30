@@ -62,7 +62,8 @@
       "id": "s3-prose",
       "module": "content.prose",
       "props": {
-        "text": "**Good planting starts with the conditions already on your property.** Soil, sunlight, drainage, exposure and competition from established trees all affect what will grow well. In Toronto, plants also need to suit a climate with warm summers, cold winters and a relatively short main growing season. We plan around those realities rather than choosing plants for appearance alone."
+        "text": "**Good planting starts with the conditions already on your property.** Soil, sunlight, drainage, exposure and competition from established trees all affect what will grow well. In Toronto, plants also need to suit a climate with warm summers, cold winters and a relatively short main growing season. We plan around those realities rather than choosing plants for appearance alone.",
+        "markdown": true
       }
     },
     {
@@ -70,7 +71,8 @@
       "module": "content.prose",
       "props": {
         "text": "- **Planting plans** — a practical scheme showing suitable plants, quantities and positions, with the option for us to supply and install them for you.\n- **Trees and shrubs** — structural planting selected to provide shape, screening, shade or long-term interest where appropriate.\n- **Garden beds and borders** — new or refreshed planting designed around the character of the property and the conditions in each area.\n- **Containers and planters** — planting for entrances, patios, courtyards and other spaces where pots can add colour and structure.\n- **Seasonal care** — pruning, feeding, deadheading and other timely maintenance to help established planting remain healthy and perform well.",
-        "heading": "What we offer"
+        "heading": "What we offer",
+        "markdown": true
       }
     },
     {
@@ -78,7 +80,8 @@
       "module": "content.prose",
       "props": {
         "text": "Growing conditions can change considerably from one property to another. A sheltered downtown courtyard, a shaded garden beneath mature trees and an open suburban property may all require very different planting.\n\nWe consider practical factors such as **sun and shade, soil, drainage, winter exposure, cold hardiness and competition from established roots** before recommending plants. In areas close to roads or walkways, exposure to winter salt may also affect what is sensible to plant.\n\nWe also consider how much watering, pruning and seasonal maintenance you realistically want to do. The aim is not simply to create a garden that looks good when it is first planted, but one with a realistic chance of establishing well and continuing to make sense through Toronto's seasons.\n\n**Request a free quote →** — tell us about the area you'd like planted and we'll arrange the appropriate next step.",
-        "heading": "Choosing plants for Toronto conditions"
+        "heading": "Choosing plants for Toronto conditions",
+        "markdown": true
       }
     },
     {

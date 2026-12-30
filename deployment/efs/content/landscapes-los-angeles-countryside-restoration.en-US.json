@@ -19,7 +19,8 @@
       "id": "s1-prose",
       "module": "content.prose",
       "props": {
-        "text": "**Before:** The garden still had plenty of character, but several years of limited maintenance had allowed grass, brambles and self-seeded growth to take over much of the planting. The lawn had become thin and mossy, the borders had lost their shape, and mature trees and hedges were reducing the light reaching the original planting.\n\n**After:** We restored the garden without trying to make it look newly built. Brambles and invasive growth were cleared back, the lawn was improved through scarifying, feeding and over-seeding, the borders were re-edged and mulched, and selective pruning opened the garden up again. The aim was to recover the structure that was already there and make the whole space manageable for the long term."
+        "text": "**Before:** The garden still had plenty of character, but several years of limited maintenance had allowed grass, brambles and self-seeded growth to take over much of the planting. The lawn had become thin and mossy, the borders had lost their shape, and mature trees and hedges were reducing the light reaching the original planting.\n\n**After:** We restored the garden without trying to make it look newly built. Brambles and invasive growth were cleared back, the lawn was improved through scarifying, feeding and over-seeding, the borders were re-edged and mulched, and selective pruning opened the garden up again. The aim was to recover the structure that was already there and make the whole space manageable for the long term.",
+        "markdown": true
       }
     },
     {
@@ -27,7 +28,8 @@
       "module": "content.prose",
       "props": {
         "text": "- Cleared brambles, nettles and unwanted self-seeded sycamore from the established beds.\n- Restored the lawn through scarifying, feeding, over-seeding and a more suitable mowing routine.\n- Reworked the main border with planting selected for the conditions beneath the mature trees.\n- Pruned shrubs, trees and hedges to improve light and restore the garden's original structure.\n- Put the main seasonal pruning and maintenance onto a simple ongoing plan so the garden would remain open and manageable.",
-        "heading": "What we did"
+        "heading": "What we did",
+        "markdown": true
       }
     },
     {

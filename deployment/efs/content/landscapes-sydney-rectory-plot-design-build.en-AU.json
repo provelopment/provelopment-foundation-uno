@@ -19,7 +19,8 @@
       "id": "s1-prose",
       "module": "content.prose",
       "props": {
-        "text": "**Before:** The large, north-facing rear garden had plenty of space but very little structure — a broad open lawn, a few struggling boundary plants and no clear areas for eating, relaxing or play. The family wanted to make much better use of the garden without turning it into something overly formal or difficult to maintain.\n\n**After:** We developed a practical layout that gave the garden several distinct uses while keeping it open and family-friendly. Two paved entertaining areas created space for outdoor dining and everyday use, the lawn was reshaped to work better for children and pets, and generous planting around the boundaries added privacy, shade and seasonal interest without demanding constant attention."
+        "text": "**Before:** The large, north-facing rear garden had plenty of space but very little structure — a broad open lawn, a few struggling boundary plants and no clear areas for eating, relaxing or play. The family wanted to make much better use of the garden without turning it into something overly formal or difficult to maintain.\n\n**After:** We developed a practical layout that gave the garden several distinct uses while keeping it open and family-friendly. Two paved entertaining areas created space for outdoor dining and everyday use, the lawn was reshaped to work better for children and pets, and generous planting around the boundaries added privacy, shade and seasonal interest without demanding constant attention.",
+        "markdown": true
       }
     },
     {
@@ -27,7 +28,8 @@
       "module": "content.prose",
       "props": {
         "text": "- Produced a measured garden design with the family and organised the work into practical stages across two growing seasons.\n- Built two paved entertaining areas on properly prepared bases, with steps and level changes designed to connect them naturally to the lawn.\n- Re-graded and returfed or reseeded the lawn where appropriate, replacing awkward corners with simpler shapes that are easier to use and maintain.\n- Added structural planting around the boundaries, including screening shrubs, small trees and generous garden beds selected for the site's sun, shade and maintenance requirements.\n- Improved the existing boundary planting over time rather than replacing everything unnecessarily.\n- Planned the planting and lawn areas with Sydney's warmer summers, dry periods and seasonal rainfall in mind.",
-        "heading": "What we did"
+        "heading": "What we did",
+        "markdown": true
       }
     },
     {

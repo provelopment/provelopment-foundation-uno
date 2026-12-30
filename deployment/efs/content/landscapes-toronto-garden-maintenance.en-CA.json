@@ -62,7 +62,8 @@
       "id": "s3-prose",
       "module": "content.prose",
       "props": {
-        "text": "**Regular care makes the biggest difference.** Toronto gardens go through a pronounced seasonal cycle, so the work they need changes considerably through the year. Our maintenance visits are planned around your garden, the growing season and the level of care you want, helping keep the space tidy, healthy and manageable without doing unnecessary work."
+        "text": "**Regular care makes the biggest difference.** Toronto gardens go through a pronounced seasonal cycle, so the work they need changes considerably through the year. Our maintenance visits are planned around your garden, the growing season and the level of care you want, helping keep the space tidy, healthy and manageable without doing unnecessary work.",
+        "markdown": true
       }
     },
     {
@@ -70,7 +71,8 @@
       "module": "content.prose",
       "props": {
         "text": "- **Lawns** — mowing at an appropriate height for the season, edging and attention to worn or struggling areas where needed.\n- **Planting beds** — weeding, mulching, deadheading and general tidying as plants grow and change through the season.\n- **Hedges and shrubs** — regular trimming and appropriate pruning to maintain shape, encourage healthy growth and prevent plants from becoming overgrown.\n- **General garden care** — clearing paths and working areas, removing green waste and completing other agreed seasonal jobs during the visit.",
-        "heading": "What a maintenance visit covers"
+        "heading": "What a maintenance visit covers",
+        "markdown": true
       }
     },
     {
@@ -78,7 +80,8 @@
       "module": "content.prose",
       "props": {
         "text": "- **Spring** — clearing winter debris, tidying planting beds, assessing winter damage, preparing lawns and getting the garden ready for new growth.\n- **Summer** — regular mowing, weeding, deadheading and trimming as growth becomes more active.\n- **Fall** — leaf cleanup, final lawn care, cutting back where appropriate and preparing beds and shrubs for colder weather.\n- **Winter** — maintenance is more limited, with selective pruning and other suitable work carried out when conditions allow.",
-        "heading": "Care through the seasons"
+        "heading": "Care through the seasons",
+        "markdown": true
       }
     },
     {
@@ -86,7 +89,8 @@
       "module": "content.prose",
       "props": {
         "text": "If something we've agreed to complete during a visit is not up to standard, let us know within 48 hours and we'll return to put it right at no additional charge. That's the standard we apply to every regular maintenance plan.\n\n**Request a free quote →** — tell us your postal code, the approximate size of your garden and the level of maintenance you need, and we'll arrange the appropriate next step.",
-        "heading": "The Ashcombe Landscapes & Gardens standard"
+        "heading": "The Ashcombe Landscapes & Gardens standard",
+        "markdown": true
       }
     },
     {

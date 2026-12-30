@@ -70,7 +70,8 @@
       "module": "content.prose",
       "props": {
         "text": "1. **Initial visit** — we measure the space, look at the existing conditions and talk through how you want to use the garden.\n2. **Design and quotation** — we set out the proposed work clearly and provide an agreed price for the defined scope.\n3. **Ground preparation** — levels, drainage, bases and access are dealt with before the finished surfaces go in.\n4. **Construction and planting** — paving, walls, lawns, beds and other agreed features are completed in the right sequence.\n5. **Handover** — the site is left tidy and finished, with practical guidance on caring for new lawns, planting and other garden features.",
-        "heading": "How a landscaping project works"
+        "heading": "How a landscaping project works",
+        "markdown": true
       }
     },
     {
@@ -78,7 +79,8 @@
       "module": "content.prose",
       "props": {
         "text": "Not every garden needs a complete redesign. We also take on focused projects such as **single patios, front-garden improvements, new lawns, individual borders and problem areas that need a practical solution**.\n\nIf improving one part of the garden makes more sense than rebuilding everything, we'll say so. Larger projects can also be planned in stages where that is more practical for the garden or the budget.\n\n**Request a free quote →** — tell us what you have in mind and, if useful, include a photo so we can arrange the appropriate next step.",
-        "heading": "Small projects are welcome"
+        "heading": "Small projects are welcome",
+        "markdown": true
       }
     },
     {

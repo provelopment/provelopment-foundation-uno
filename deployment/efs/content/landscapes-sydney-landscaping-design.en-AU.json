@@ -70,7 +70,8 @@
       "module": "content.prose",
       "props": {
         "text": "1. **Initial visit** — we measure the space, look at the existing conditions and talk through how you want to use the garden.\n2. **Design and quotation** — we set out the proposed work clearly and provide an agreed price for the defined scope.\n3. **Ground preparation** — levels, drainage, bases and access are dealt with before the finished surfaces go in.\n4. **Construction and planting** — paving, retaining walls, lawns, garden beds and other agreed features are completed in the right sequence.\n5. **Handover** — the site is left tidy and finished, with practical guidance on caring for new turf, planting and other garden features.",
-        "heading": "How a landscaping project works"
+        "heading": "How a landscaping project works",
+        "markdown": true
       }
     },
     {
@@ -78,7 +79,8 @@
       "module": "content.prose",
       "props": {
         "text": "Sydney gardens often need to do several jobs at once — somewhere to eat outside, room for children or pets, useful planting, privacy and enough open space that the garden does not feel crowded. The design should also respond to practical conditions such as sun, shade, drainage and the amount of maintenance you realistically want to do.\n\nThat might mean keeping good existing features, improving one difficult part of the garden or redesigning the whole space. We recommend the level of work that makes sense for the property rather than assuming everything needs replacing.",
-        "heading": "Designed for the way you use the garden"
+        "heading": "Designed for the way you use the garden",
+        "markdown": true
       }
     },
     {
@@ -86,7 +88,8 @@
       "module": "content.prose",
       "props": {
         "text": "Not every garden needs a complete redesign. We also take on focused projects such as **single paved areas, front-garden improvements, new lawns, individual garden beds and problem areas that need a practical solution**.\n\nLarger projects can also be planned in stages where that makes more sense for the garden or the budget.\n\n**Request a free quote →** — tell us what you have in mind and, if useful, include a photo so we can arrange the appropriate next step.",
-        "heading": "Small projects are welcome"
+        "heading": "Small projects are welcome",
+        "markdown": true
       }
     },
     {

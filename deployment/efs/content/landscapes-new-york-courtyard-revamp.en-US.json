@@ -19,7 +19,8 @@
       "id": "s1-prose",
       "module": "content.prose",
       "props": {
-        "text": "**Before:** The small rear courtyard was almost entirely hardscape, drained poorly and offered little reason to spend time outside. A struggling vine provided the only significant planting, and the tall surrounding walls made the space feel enclosed without providing much privacy or greenery.\n\n**After:** We redesigned the courtyard as a true outdoor living space. The drainage and grading were corrected, a new patio was installed, and raised planting beds added height, softness and screening. The planting was selected for the courtyard's limited direct sunlight, with layered foliage, climbing plants and year-round structure helping the space feel greener without overwhelming it."
+        "text": "**Before:** The small rear courtyard was almost entirely hardscape, drained poorly and offered little reason to spend time outside. A struggling vine provided the only significant planting, and the tall surrounding walls made the space feel enclosed without providing much privacy or greenery.\n\n**After:** We redesigned the courtyard as a true outdoor living space. The drainage and grading were corrected, a new patio was installed, and raised planting beds added height, softness and screening. The planting was selected for the courtyard's limited direct sunlight, with layered foliage, climbing plants and year-round structure helping the space feel greener without overwhelming it.",
+        "markdown": true
       }
     },
     {
@@ -27,7 +28,8 @@
       "module": "content.prose",
       "props": {
         "text": "- Regraded the courtyard and corrected drainage before installing the new surfaces.\n- Built a new patio on a properly prepared base with the right slope to move water away from the house.\n- Added two raised planting beds to introduce greenery, height and additional privacy.\n- Developed a planting plan for the partly shaded conditions using ferns, ornamental grasses, climbing plants and a compact Japanese maple as a focal point.\n- Installed a simple outdoor faucet and hose connection while the paving was open, avoiding disruption later.\n- Created a more discreet area for trash and recycling containers so they remained accessible without dominating the courtyard.",
-        "heading": "What we did"
+        "heading": "What we did",
+        "markdown": true
       }
     },
     {

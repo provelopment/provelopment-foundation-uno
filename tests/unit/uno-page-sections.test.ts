@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { readUnoPageDocument, type UnoPageDocument } from "../../src/core/page-document";
 import { UnoPageSections } from "../../src/components/uno-page-sections";
+import { UnoSafeMarkdownPage, parseUnoSafeMarkdown } from "../../src/components/uno-safe-markdown-page";
 import { unoComposition } from "../../src/composition/uno-composition";
 
 /** Render one document exactly as the page component would (no JSX in a `.ts` test file). */
@@ -1895,6 +1896,182 @@ describe("UnoPageSections — declared Markdown is never printed as literal synt
     );
     expect(timeline).toContain('<strong class="uno-family-md-strong">source</strong>');
     expect(timeline).not.toContain("**source**");
+  });
+});
+
+/**
+ * `OWNER-LIVE-06` AC1 — a prose body that authors Markdown renders formatted, with or without the declared flag.
+ *
+ * WHY THESE CASES GO THROUGH THE REAL RENDERER. The defect was not in the reader — it parsed the donor's Markdown correctly — but in the
+ * binding, which only asked the reader when a flag was set. A unit test of the reader alone would have passed throughout the leak, so every
+ * case below renders an accepted document and asserts on the served markup: semantic elements where Markdown was authored, the exact
+ * committed plain paragraph where it was not, and inert text where the reader refuses.
+ */
+describe("OWNER-LIVE-06 — undeclared prose Markdown renders formatted", () => {
+  const page = (sections: readonly Record<string, unknown>[]) =>
+    accept({ version: 1, title: "Markdown fixture", description: "Fixture page.", sections });
+
+  it("renders **Berlin** and **Frankfurt** as strong text and leaks no asterisks", () => {
+    const html = render(
+      page([
+        {
+          id: "locations",
+          module: "content.prose",
+          props: {
+            heading: "Locations belong inside the website",
+            text: "**Berlin** and **Frankfurt** are locations within this website.",
+          },
+        },
+      ]),
+    );
+    expect(html).toContain('<strong class="uno-family-md-strong">Berlin</strong>');
+    expect(html).toContain('<strong class="uno-family-md-strong">Frankfurt</strong>');
+    expect(html).not.toContain("**");
+  });
+
+  it("renders a paragraph break and a list as native elements", () => {
+    const html = render(
+      page([
+        {
+          id: "services",
+          module: "content.prose",
+          props: { text: "Lead paragraph.\n\n- first service\n- second service" },
+        },
+      ]),
+    );
+    expect(html).toContain('<p class="uno-family-md-paragraph">Lead paragraph.</p>');
+    expect(html).toContain('<ul class="uno-family-md-list">');
+    expect(html).toContain("<li>first service</li>");
+    expect(html).toContain("<li>second service</li>");
+  });
+
+  it("renders an undeclared callout body inside the callout frame", () => {
+    const html = render(
+      page([{ id: "note", module: "content.prose", props: { variant: "callout", text: "**Important.** Read this first." } }]),
+    );
+    expect(html).toContain('class="uno-json-callout"');
+    expect(html).toContain('<strong class="uno-family-md-strong">Important.</strong>');
+    expect(html).not.toContain("**Important.**");
+  });
+
+  it("keeps an ordinary paragraph on the committed plain element", () => {
+    const html = render(
+      page([{ id: "plain", module: "content.prose", props: { text: "One sentence with no formatting at all." } }]),
+    );
+    expect(html).toContain('<p class="uno-json-prose" id="plain">One sentence with no formatting at all.</p>');
+    expect(html).not.toContain("uno-family-md");
+  });
+
+  it("keeps intentional escapes literal rather than drawing them", () => {
+    const html = render(page([{ id: "escaped", module: "content.prose", props: { text: "\\*\\*Berlin\\*\\* stays literal." } }]));
+    expect(html).toContain("**Berlin** stays literal.");
+    expect(html).not.toContain("<strong");
+  });
+
+  it("keeps a refused undeclared field inert instead of half-rendering it", () => {
+    const html = render(
+      page([
+        {
+          id: "odd",
+          module: "content.prose",
+          props: { text: "Lead **unclosed ![alt](https://example.invalid/i.png) tail" },
+        },
+      ]),
+    );
+    expect(html).toContain('<p class="uno-json-prose" id="odd">');
+    expect(html).not.toContain("<strong");
+    expect(html).not.toContain("<img");
+  });
+
+  it("escapes a bare angle bracket and an ampersand on the plain path", () => {
+    const html = render(page([{ id: "literal", module: "content.prose", props: { text: "A & B < not markup" } }]));
+    expect(html).toContain("A &amp; B &lt; not markup");
+    expect(html).not.toContain("<b>");
+    expect(html).not.toContain("uno-family-md");
+  });
+
+  it("refuses a tag-like opener in an undeclared field, before anything is rendered", () => {
+    const result = readUnoPageDocument({
+      version: 1,
+      title: "Hostile fixture",
+      description: "Fixture page.",
+      sections: [{ id: "hostile", module: "content.prose", props: { text: "hello <b>bold</b>" } }],
+    });
+    expect(result.accepted).toBe(false);
+  });
+
+  it("renders an image written in an undeclared field as inert escaped text", () => {
+    // The plain path is lax about Markdown syntax, not about markup: `![…](…)` is not a form the family reader accepts, so it stays literal
+    // text, which React escapes. No element and no source can come from it — the guarantee detection must not weaken.
+    const text = "![alt](https://example.invalid/a.png)";
+    const html = render(page([{ id: "inert", module: "content.prose", props: { text } }]));
+    expect(html).not.toContain("<img");
+    expect(html).toContain(text);
+  });
+
+  it("refuses an unsafe link destination in an undeclared field", () => {
+    const result = readUnoPageDocument({
+      version: 1,
+      title: "Unsafe fixture",
+      description: "Fixture page.",
+      sections: [{ id: "unsafe", module: "content.prose", props: { text: "[x](javascript:alert(1))" } }],
+    });
+    expect(result.accepted).toBe(false);
+  });
+});
+
+/**
+ * `OWNER-LIVE-06` AC1 — the `.md` Page renderer draws bounded inline runs and keeps every refusal.
+ *
+ * WHY THE REFUSALS ARE ASSERTED HERE TOO. Inline support is new surface on a component whose whole value is that it refuses rather than
+ * sanitises. The block parser still refuses raw HTML, images, links, tables, quotes, a second `h1` and an unclosed fence before any inline
+ * work happens; the inline reader then adds only emphasis and code, and returns `null` (inert text) rather than a partial run. An unmatched
+ * `*` in ordinary prose must therefore still render the sentence, not 404 the Page.
+ */
+describe("OWNER-LIVE-06 — .md Pages render bounded inline Markdown", () => {
+  const renderBody = (source: string): string => {
+    const parsed = parseUnoSafeMarkdown(source);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) throw new Error("expected acceptance");
+    return renderToStaticMarkup(createElement(UnoSafeMarkdownPage, { blocks: parsed.blocks }));
+  };
+
+  it("renders strong, emphasis and code inside a heading, a paragraph and a list item", () => {
+    const html = renderBody("## A **strong** heading\n\nText with *soft* and `code`.\n\n- item with **weight**");
+    expect(html).toContain("<h2>A <strong>strong</strong> heading</h2>");
+    expect(html).toContain("Text with <em>soft</em> and <code>code</code>.");
+    expect(html).toContain("<li>item with <strong>weight</strong></li>");
+  });
+
+  it("keeps a fenced block literal, including its own asterisks", () => {
+    const html = renderBody("```\n**Berlin**\n```");
+    expect(html).toContain("<pre><code>**Berlin**</code></pre>");
+    expect(html).not.toContain("<strong>");
+  });
+
+  it("keeps a backslash escape literal without drawing it", () => {
+    expect(renderBody("\\*\\*Berlin\\*\\* stays literal.")).toContain("<p>**Berlin** stays literal.</p>");
+  });
+
+  it("keeps an unmatched delimiter inert rather than refusing valid prose", () => {
+    expect(renderBody("Prices: 5 x 3 = 15 and 2 * 4.")).toContain("<p>Prices: 5 x 3 = 15 and 2 * 4.</p>");
+    expect(renderBody("A word with an_underscore inside.")).toContain("<p>A word with an_underscore inside.</p>");
+  });
+
+  it("preserves every fail-closed refusal the renderer already had", () => {
+    const refused = [
+      "a <b>",
+      "a > b",
+      "![alt](https://example.invalid/a.png)",
+      "[x](https://example.invalid/p)",
+      "| a | b |",
+      "> quoted",
+      "# Second title",
+      "```\nunclosed",
+    ];
+    for (const source of refused) {
+      expect(parseUnoSafeMarkdown(source).ok, source).toBe(false);
+    }
   });
 });
 
