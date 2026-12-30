@@ -26,6 +26,7 @@ import type {
 import { readUnoContactFormEnablement, readUnoContactPolicy } from "../adapters/mail/uno-contact-delivery-environment";
 import { bindUnoSelectedTransport, selectUnoMailTransport } from "../adapters/mail/uno-mail-transport-selection";
 import { planUnoServingPage, readUnoContactFormDeclaration } from "./uno-serving";
+import { unoPreferenceReturnPath } from "./uno-preference-href";
 
 /** The published-Page authority, as the submission path needs it. */
 const publicationPort: UnoEnquiryPublicationPort = {
@@ -44,7 +45,9 @@ const publicationPort: UnoEnquiryPublicationPort = {
         localeTag: page.identity.localeTag,
         // The Page's own **served** address. The form posts the path it was rendered at, so this is the value a
         // submission's page claim must equal: the same string the renderer holds, proved by the planner.
-        routePath: page.identity.pathname,
+        // `OWNER-LIVE-07`: both sides read the canonical URL's path, because a prefixed Site's `identity.pathname` is spelled
+        // inside its Site and would make every submission from `/demo-1/en-001/contact` claim a Page of another Site.
+        routePath: unoPreferenceReturnPath(page.delivery.canonicalUrl) ?? page.identity.pathname,
         canonicalUrl: page.delivery.canonicalUrl,
         public: page.delivery.public,
         ...readUnoContactFormDeclaration(sections),

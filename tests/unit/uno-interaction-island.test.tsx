@@ -6,6 +6,7 @@
  * current item. Event-driven behaviour itself is proven in a real browser, not here.
  */
 import { renderToStaticMarkup } from "react-dom/server";
+import type { ReactElement } from "react";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -13,6 +14,8 @@ import {
   UnoModalIsland,
   UnoTabsIsland,
 } from "../../src/components/uno-interaction-island";
+import { pageModuleBindings } from "../../src/components/uno-page-module-bindings";
+import { UNO_DICTIONARY_REFERENCE } from "../../src/core/i18n/uno-dictionary";
 
 describe("UnoTabsIsland", () => {
   const markup = renderToStaticMarkup(
@@ -151,3 +154,78 @@ describe("UnoCarouselIsland", () => {
     expect(markup).toBe("");
   });
 });
+
+/**
+ * `OWNER-LIVE-07`: one Contact Page per Site, and one client mount per Page.
+ *
+ * Every Site's Contact Page authors the same Section id, so the binding is rendered for the same id on several addresses at
+ * once. The React key is what tells the reconciler those are different forms; without it a client navigation between two
+ * Contact Pages kept the first Page's typed values and its delivery announcement. This proves the key is derived from the
+ * *served* address and the Site, and that a Page the policy does not authorise still renders the honest notice instead.
+ */
+describe("the interaction.contact binding", () => {
+  const props = {
+    heading: "Send an enquiry",
+    description: "Four fields and no account. Nothing is stored by this page.",
+    fields: ["name", "email", "subject", "message"],
+    submitLabel: "Send enquiry",
+  };
+
+  const contact = (overrides: Record<string, unknown> = {}) => ({
+    siteId: "site-one",
+    applicationLinks: new Map<string, string>(),
+    formRef: "contact-enquiry",
+    formFields: ["name", "email", "subject", "message"],
+    formEnabled: true,
+    formAuthorized: true,
+    placement: "authorized",
+    transport: "offline",
+    routePath: "/prefix-1/en-001/contact",
+    localeTag: "en-001",
+    ...overrides,
+  });
+
+  const render = (overrides: Record<string, unknown> = {}) =>
+    pageModuleBindings["interaction.contact"]?.({
+      props,
+      section: { id: "contact-enquiry", children: [] },
+      context: { copy: UNO_DICTIONARY_REFERENCE, contact: contact(overrides) },
+    }) as ReactElement;
+
+  /** The first keyed element in the binding's output: the form itself, not the Section around it. */
+  const keyedChild = (element: ReactElement): ReactElement | undefined => {
+    let found: ReactElement | undefined;
+    const walk = (node: unknown): void => {
+      if (found !== undefined) return;
+      if (Array.isArray(node)) {
+        for (const item of node) walk(item);
+        return;
+      }
+      if (typeof node !== "object" || node === null) return;
+      const candidate = node as ReactElement & { readonly props?: { readonly children?: unknown } };
+      if (candidate.key !== null && candidate.key !== undefined) {
+        found = candidate;
+        return;
+      }
+      walk(candidate.props?.children);
+    };
+    walk(element);
+    return found;
+  };
+
+  it("keys the form on the served Page and the Site, so two Contact Pages are two mounts", () => {
+    const first = render();
+    const second = render({ routePath: "/prefix-2/en-gb/contact", siteId: "site-two" });
+    expect(keyedChild(first)?.key).toBe("site-one:/prefix-1/en-001/contact:contact-enquiry");
+    expect(keyedChild(second)?.key).toBe("site-two:/prefix-2/en-gb/contact:contact-enquiry");
+    expect(keyedChild(second)?.key).not.toBe(keyedChild(first)?.key);
+    expect(renderToStaticMarkup(first)).toContain("uno-contact-form");
+  });
+
+  it("renders the honest notice, and no form, when the policy does not authorise this Page", () => {
+    const markup = renderToStaticMarkup(render({ formAuthorized: false, placement: "unauthorized" }));
+    expect(markup).toContain("uno-json-contact-status");
+    expect(markup).not.toContain("uno-contact-form");
+  });
+});
+

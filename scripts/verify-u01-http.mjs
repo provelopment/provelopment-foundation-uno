@@ -2082,6 +2082,129 @@ async function checkDirectoryProjection({ base, home, manifest, siteAddresses, p
   );
 }
 
+/**
+ * `OWNER-LIVE-07`: the contact posture of every declared Page, in the shipped (delivery-OFF) configuration.
+ *
+ * DERIVED FROM THE DECLARATIONS. Each Site's expected email and telephone are the ones its own Facet publishes to
+ * `publicContact`, or — when the Facet inherits them — the Entity's, and only if the Facet does not suppress that fact by id.
+ * A Page is a contact surface when its own document authors the governed contact links or an `interaction.contact` Section.
+ * Nothing here names a Site, a Page, an address or a number.
+ *
+ * WHY IT IS A GATE. Governed facts are additive, so a business Facet that publishes its own channels beside an inherited pair
+ * leaves two facts public to the same surface; the product then refuses to choose between them and the footer, the JSON-LD and
+ * every application link go quiet. That failure is invisible in a screenshot and invisible to a build, so it is checked here on
+ * the real responses: the business's own channels are active links in the body and the footer, the delivery-OFF notice is
+ * honest, and the Entity's channels never appear on a Site that publishes its own.
+ */
+function declaredSiteChannels(manifest) {
+  const entity = manifest?.entities?.[0] ?? {};
+  const publicFact = (list) =>
+    (list ?? []).find((fact) => fact?.exposure === "public" && (fact?.expose ?? []).includes("publicContact"));
+  const entityEmail = publicFact(entity.facts?.emails);
+  const entityPhone = publicFact(entity.facts?.phones);
+  const entityIdOf = (fact) => `entity:${entity.id}#${fact.ref}`;
+  const channels = new Map();
+  for (const facet of entity.facets ?? []) {
+    const suppressed = new Set(facet?.facts?.suppress ?? []);
+    const facetEmail = publicFact(facet?.facts?.emails);
+    const facetPhone = publicFact(facet?.facts?.phones);
+    const inherited = (fact) => fact !== undefined && !suppressed.has(entityIdOf(fact));
+    const email = facetEmail?.value ?? (inherited(entityEmail) ? entityEmail.value : undefined);
+    const phone = facetPhone?.value ?? (inherited(entityPhone) ? entityPhone.value : undefined);
+    for (const site of facet?.sites ?? []) {
+      channels.set(`${facet.id}/${site.id}`, {
+        email,
+        phone,
+        own: facetEmail !== undefined || facetPhone !== undefined,
+      });
+    }
+  }
+  return { channels, entity: { email: entityEmail?.value, phone: entityPhone?.value } };
+}
+
+/** Every Page whose own document authors a contact surface, keyed by `facet/site/route`. */
+function declaredContactSurfaces(manifest) {
+  const surfaces = new Map();
+  for (const entity of manifest?.entities ?? []) {
+    for (const facet of entity?.facets ?? []) {
+      for (const site of facet?.sites ?? []) {
+        const localeTag = site?.locales?.defaultLocale;
+        for (const page of site?.pages ?? []) {
+          const representation = (page?.representations ?? []).find((entry) => entry?.locale === localeTag);
+          const source = representation?.sources?.[0]?.path;
+          if (typeof source !== "string") continue;
+          let document;
+          try {
+            document = JSON.parse(readFileSync(source, "utf8"));
+          } catch {
+            continue;
+          }
+          const hasForm = (document?.sections ?? []).some((section) => section?.module === "interaction.contact");
+          const hasLinks = Object.keys(document?.links ?? {}).some(
+            (key) => key === "public-contact-email" || key === "public-contact-telephone",
+          );
+          if (!hasForm && !hasLinks) continue;
+          surfaces.set(`${facet.id}/${site.id}/${page.route.join("/")}`, { hasForm, hasLinks });
+        }
+      }
+    }
+  }
+  return surfaces;
+}
+
+/** The active-link form a published telephone is offered as. */
+function telHref(phone) {
+  return `tel:${phone.replace(/[^+0-9]/gu, "")}`;
+}
+
+/** Check the contact posture of every Page this run actually served. */
+function checkContactPosture({ manifest, presentation, servedPages }) {
+  const { channels, entity } = declaredSiteChannels(manifest);
+  const surfaces = declaredContactSurfaces(manifest);
+  const footersContact = new Set(
+    (presentation?.sites ?? [])
+      .filter((entry) => entry?.footer?.contact === true)
+      .map((entry) => `${entry?.site?.facetId}/${entry?.site?.siteId}`),
+  );
+  for (const page of servedPages) {
+    const key = `${page.facetId}/${page.siteId}`;
+    const site = channels.get(key);
+    if (site === undefined) continue;
+    const surface = surfaces.get(`${key}/${page.routeKey}`);
+    const footer = page.html.match(/<footer[^>]*class="uno-footer"[^>]*>[\s\S]*?<\/footer>/u)?.[0] ?? "";
+    const scope = `${key}: ${page.pathname}`;
+
+    for (const [label, value, href] of [
+      ["email", site.email, site.email === undefined ? null : `mailto:${site.email}`],
+      ["telephone", site.phone, site.phone === undefined ? null : telHref(site.phone)],
+    ]) {
+      if (value === undefined || href === null) continue;
+      // The footer shows these only on a Site that enables `footer.contact`; where it does, a governed fact is what fills it.
+      if (footersContact.has(key)) {
+        check(`${scope} offers the Site's ${label} in its footer`, footer.includes(href));
+      }
+      if (surface !== undefined) {
+        check(`${scope} offers the Site's ${label} in its own content`, page.html.includes(href));
+      }
+    }
+    if (surface?.hasForm === true) {
+      check(`${scope} states that delivery is off`, page.html.includes("uno-json-contact-status"));
+      check(`${scope} presents no live form while delivery is off`, !page.html.includes("uno-contact-form"));
+    }
+    // A Site that publishes its own channels must not also publish the Entity's: the inherited pair is what made the surface
+    // ambiguous in the first place, and it is a fact about a different business.
+    if (site.own) {
+      for (const inheritedValue of [entity.email, entity.phone]) {
+        if (inheritedValue === undefined || inheritedValue === site.email || inheritedValue === site.phone) continue;
+        check(
+          `${scope} keeps the inherited Entity channel out of the page`,
+          !page.html.includes(inheritedValue),
+        );
+      }
+    }
+  }
+}
+
 async function main() {
   process.stdout.write("verify-u01-http: real production HTTP assertions for GET /\n");
 
@@ -2208,6 +2331,8 @@ async function main() {
               facetId: facet.id,
               siteId: site.id,
               locale: String(site.locales.defaultLocale),
+              // The Page's own declared route, so a whole-corpus check can ask the manifest about this exact Page.
+              routeKey: page.route.join("/"),
               pathname,
               html: response.body,
             });
@@ -2334,6 +2459,11 @@ async function main() {
         emphasised.pathname,
       );
     }
+
+    // --- `OWNER-LIVE-07`: the contact posture of every Page served above ------------------------------------------------
+    // Governed contact facts are additive, so this is where an inherited pair that a business Facet did not suppress is
+    // caught: the footer links, the page-content links and the delivery-OFF notice are asserted on the real responses.
+    checkContactPosture({ manifest, presentation, servedPages });
 
     // --- Preference controls: real activation, same-Page return, deliberate POST, hostiles -------------------------------
     // The controls on a PREFIXED Site are the case that was broken: the form submitted a Site-local path and the route answered

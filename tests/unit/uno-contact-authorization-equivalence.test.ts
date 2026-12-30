@@ -161,3 +161,57 @@ describe("the shared eligibility grid", () => {
     expect(decision).toMatchObject({ kind: "refused", outcome: "unavailable", reason: "contact:transport-unavailable" });
   });
 });
+
+/**
+ * `OWNER-LIVE-07`: the served address of a prefixed Site.
+ *
+ * A Site mounted under a path prefix is served at `/prefix/en-001/contact`, and its Page is proved at that address. Both entry
+ * points compare a submission's claim with *that* value, so the Site-local spelling (`/en-001/contact`) is a mismatch. Before
+ * the correction the renderer handed the form the Site-local spelling, which is why every prefixed Contact Page refused its
+ * own submission — either as an unproven publication or, once the POST carried the prefix, as another Site's Page.
+ */
+describe("the served address of a prefixed Site", () => {
+  const prefixed = publication({
+    facetId: "facet-a",
+    siteId: "site-one",
+    routePath: "/prefix-1/en-001/contact",
+  });
+
+  it("allows render and submission at the address the Page is actually served from", () => {
+    const render = authorizeUnoContactRender({ publication: prefixed, declaration: declaration(), enablement: enablement() });
+    expect(render).toMatchObject({ kind: "allowed" });
+    const submit = authorizeUnoContactSubmission({
+      publication: prefixed,
+      declaration: declaration(),
+      enablement: enablement(),
+      submission: { formRef: "contact-form", page: prefixed.routePath, siteId: prefixed.siteId },
+    });
+    expect(submit).toMatchObject({ kind: "allowed" });
+    if (submit.kind !== "allowed") return;
+    // The identity an allowed enquiry is bound to carries the addressed route, so the message an operator receives says which
+    // Site's Page it came from.
+    expect(submit.identity.routePath).toBe("/prefix-1/en-001/contact");
+    expect(submit.identity.siteId).toBe("site-one");
+  });
+
+  it("refuses the Site-local spelling of the same Page", () => {
+    const submit = authorizeUnoContactSubmission({
+      publication: prefixed,
+      declaration: declaration(),
+      enablement: enablement(),
+      submission: { formRef: "contact-form", page: "/en-001/contact", siteId: prefixed.siteId },
+    });
+    expect(submit).toMatchObject({ kind: "refused", outcome: "unauthorized", reason: "contact:page-mismatch" });
+  });
+
+  it("refuses a claim that names another Site beside this Page's address", () => {
+    const submit = authorizeUnoContactSubmission({
+      publication: prefixed,
+      declaration: declaration(),
+      enablement: enablement(),
+      submission: { formRef: "contact-form", page: prefixed.routePath, siteId: "site-two" },
+    });
+    expect(submit).toMatchObject({ kind: "refused", outcome: "unauthorized", reason: "contact:publication-unproven" });
+  });
+});
+

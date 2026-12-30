@@ -27,6 +27,7 @@ import { buildUnoPageMetadataView } from "../../../core/seo/uno-metadata";
 import { readUnoServingSeoFacts } from "../../../config/uno-seo-facts";
 import { readUnoServingDictionary } from "../../../config/uno-dictionaries";
 import { readUnoServingContactFacts } from '../../../config/uno-serving';
+import { unoPreferenceReturnPath } from '../../../config/uno-preference-href';
 import { readSiteRequest, resolveSiteRequest } from './layout';
 import { readSiteDiscovery } from './site-discovery';
 
@@ -164,7 +165,11 @@ async function renderPage(
       host,
       canonicalUrl: page.delivery.canonicalUrl,
       publicPage: page.delivery.public,
-      routePath: page.identity.pathname,
+      // `OWNER-LIVE-07`: the Page's own **served** address, not its Site-local route. A prefixed Site's `identity.pathname`
+      // omits its prefix (`/en-001/contact`), so a form that posted it asked the planner for the entry Site's Page and was
+      // refused; the canonical URL carries the prefix the visitor is actually on — the same correction `RR5-04` made for the
+      // preference controls, applied to the one address a submission is compared against.
+      routePath: unoPreferenceReturnPath(page.delivery.canonicalUrl) ?? page.identity.pathname,
       pageId: page.identity.pageId,
       localeTag: page.identity.localeTag,
       sections: page.document.pageDocument.sections,

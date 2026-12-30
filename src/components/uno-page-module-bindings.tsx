@@ -1275,6 +1275,10 @@ const contactBinding: UnoModuleRenderer = ({ props, section, context }) => {
           copy={copy}
           fields={contact?.formFields ?? selected}
           formRef={liveFormRef}
+          // `OWNER-LIVE-07`: one Contact Page per Site shares this Section id, so a client navigation between two of them would
+          // otherwise keep the first Page's typed values and delivery announcement. The key is what makes each served Page its
+          // own mount, exactly as a change of route should.
+          key={`${liveSiteId}:${livePath}:${liveFormRef}`}
           page={livePath}
           siteId={liveSiteId}
           submitLabel={submitLabel ?? copy["contact.submit"]}

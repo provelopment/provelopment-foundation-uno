@@ -11,6 +11,11 @@ import {
   readUnoContactDeliveryPolicy,
   type UnoContactPolicyInput,
 } from "../../src/core/contact/uno-contact-delivery-policy";
+import {
+  evaluateUnoContactEnablement,
+  UNO_CONTACT_PLACEMENT_LIMIT,
+  type UnoContactOperatorDeclaration,
+} from "../../src/core/contact/uno-contact-enablement";
 import { authorizeUnoContactRender, authorizeUnoContactSubmission } from "../../src/core/contact/uno-contact-authorization";
 
 const policy = (overrides: Partial<UnoContactPolicyInput> = {}): UnoContactPolicyInput => ({
@@ -105,3 +110,131 @@ describe("explicit form enablement and placement", () => {
     expect(authorizeUnoContactSubmission({ publication, declaration, enablement: enabled, submission }).kind).toBe("allowed");
   });
 });
+
+/**
+ * `OWNER-LIVE-07`: the bounded multi-Site form declaration.
+ *
+ * An operator demonstrating several Sites writes one declaration, and every entry in it is either trustworthy or the whole
+ * declaration is refused. These cases prove the single-Site form still means exactly what it meant, that an explicit
+ * `facetId/siteId:pageId` places a form per Site, and that every malformed, padded, wildcarded, repeated or over-long list
+ * closes rather than enabling a Site nobody wrote.
+ */
+describe("the bounded multi-Site form declaration", () => {
+  const evaluate = (
+    operator: UnoContactOperatorDeclaration,
+    overrides: { readonly facetId?: string; readonly siteId?: string; readonly pageId?: string } = {},
+  ) =>
+    evaluateUnoContactEnablement({
+      declaration: { declared: true, formRef: "contact-form" },
+      operator,
+      facetId: overrides.facetId ?? "facet-a",
+      siteId: overrides.siteId ?? "site-one",
+      pageId: overrides.pageId ?? "contact",
+      transport: "offline",
+      delivery: "configured",
+      contract: "compatible",
+    });
+
+  const operator = (site: string | null, page: string | null = "contact"): UnoContactOperatorDeclaration => ({
+    declared: true,
+    site,
+    page,
+  });
+
+  it("keeps the original single-Site declaration meaning exactly what it did", () => {
+    const enabled = evaluate(operator("facet-a/site-one"));
+    expect(enabled).toMatchObject({ site: "enabled", form: "enabled", placement: "authorized" });
+
+    const other = evaluate(operator("facet-a/site-two"));
+    expect(other).toMatchObject({ site: "undeclared", placement: "undeclared" });
+
+    const wrongPage = evaluate(operator("facet-a/site-one", "about"));
+    expect(wrongPage).toMatchObject({ site: "enabled", placement: "unauthorized" });
+
+    // A Site that is declared but binds no Page at all keeps the answer it always gave: enabled, and not placed here.
+    expect(evaluate(operator("facet-a/site-one", null))).toMatchObject({ site: "enabled", placement: "unauthorized" });
+  });
+
+  it("enables several Sites at once, and places each one it names", () => {
+    const declaration = operator("facet-a/site-one:contact,facet-b/site-two:contact", null);
+    expect(evaluate(declaration)).toMatchObject({ site: "enabled", placement: "authorized" });
+    expect(evaluate(declaration, { facetId: "facet-b", siteId: "site-two" })).toMatchObject({
+      site: "enabled",
+      placement: "authorized",
+    });
+    // A Site the declaration does not name stays disabled, whatever shape the list has.
+    expect(evaluate(declaration, { facetId: "facet-a", siteId: "site-two" })).toMatchObject({ site: "undeclared" });
+  });
+
+  it("mixes a shared Page with per-Site placements, and keeps an unnamed Page unplaced", () => {
+    const declaration = operator("facet-a/site-one,facet-b/site-two:about", "contact");
+    expect(evaluate(declaration)).toMatchObject({ site: "enabled", placement: "authorized" });
+    // `facet-b/site-two` bound `about` explicitly, so its `contact` Page is not a placement even though the shared Page is.
+    expect(evaluate(declaration, { facetId: "facet-b", siteId: "site-two", pageId: "contact" })).toMatchObject({
+      site: "enabled",
+      placement: "unauthorized",
+    });
+    expect(evaluate(declaration, { facetId: "facet-b", siteId: "site-two", pageId: "about" })).toMatchObject({
+      placement: "authorized",
+    });
+  });
+
+  it("refuses to place a form on another Site's Page of the same id", () => {
+    const declaration = operator("facet-a/site-one,facet-b/site-two", "contact");
+    expect(evaluate(declaration, { facetId: "facet-a", siteId: "site-one", pageId: "about" })).toMatchObject({
+      site: "enabled",
+      placement: "unauthorized",
+    });
+  });
+
+  it("closes the whole declaration when any entry is not one it can read", () => {
+    const malformed: readonly (string | null)[] = [
+      "",
+      "   ",
+      "facet-a/site-one,",
+      ",facet-a/site-one",
+      "facet-a/site-one,,facet-b/site-two",
+      "*",
+      "facet-a/*",
+      "*/*",
+      "facet-a/site-one,facet-a/site-one",
+      "facet-a",
+      "facet-a/site-one/extra",
+      "facet-a/site-one:",
+      "facet-a/site-one:contact:extra",
+      "facet-a / site-one",
+      "Facet-A/site-one",
+      "facet-a/site_one",
+    ];
+    for (const site of malformed) {
+      expect(evaluate(operator(site)), JSON.stringify(site)).toMatchObject({
+        site: "undeclared",
+        placement: "undeclared",
+      });
+    }
+    // An inadmissible shared Page id closes the declaration too: a list cannot rescue a Page no Site may be placed on.
+    expect(evaluate(operator("facet-a/site-one", "Contact"))).toMatchObject({
+      site: "undeclared",
+      placement: "undeclared",
+    });
+  });
+
+  it("refuses a declaration longer than its bound, and accepts one at the bound", () => {
+    const entry = (index: number) => `facet-a/site-${index + 1}`;
+    const atBound = Array.from({ length: UNO_CONTACT_PLACEMENT_LIMIT }, (_value, index) => entry(index)).join(",");
+    const overBound = `${atBound},${entry(UNO_CONTACT_PLACEMENT_LIMIT)}`;
+    expect(UNO_CONTACT_PLACEMENT_LIMIT).toBe(64);
+    expect(evaluate(operator(atBound), { siteId: "site-1" }).site).toBe("enabled");
+    expect(evaluate(operator(overBound))).toMatchObject({ site: "undeclared", placement: "undeclared" });
+  });
+
+  it("enables nothing at all when the operator declared no form", () => {
+    expect(evaluate({ declared: false, site: "facet-a/site-one", page: "contact" })).toMatchObject({
+      site: "undeclared",
+      placement: "undeclared",
+      form: "enabled",
+    });
+    expect(evaluate({ declared: true, site: null, page: "contact" })).toMatchObject({ site: "undeclared" });
+  });
+});
+

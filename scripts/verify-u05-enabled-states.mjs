@@ -298,6 +298,56 @@ async function startServer(env) {
   }
 }
 
+/**
+ * Whether a loopback port still accepts a connection.
+ *
+ * Used after a server has exited: the process is gone, but the listener may take a moment to disappear, and a run that binds it
+ * too early is a run whose evidence belongs to nobody.
+ */
+function portOpen(port) {
+  return new Promise((done) => {
+    const socket = connect({ host: HOST, port });
+    socket.setTimeout(1000);
+    socket.once("connect", () => {
+      socket.destroy();
+      done(true);
+    });
+    socket.once("timeout", () => {
+      socket.destroy();
+      done(false);
+    });
+    socket.once("error", () => {
+      done(false);
+    });
+  });
+}
+
+/**
+ * Stop one server, wait for the process to exit, and wait for its port to be released.
+ *
+ * WHY THIS IS AWAITED. Every run here reuses one loopback port. A `kill()` that is not waited for leaves the previous process
+ * answering for a moment — and a Next.js process in shutdown answers `503`, which reads exactly like an unavailable transport.
+ * Waiting for `exit` *and* for the listener to go is what makes each run's evidence belong to the run that produced it.
+ */
+async function stopServer(server) {
+  await new Promise((done) => {
+    if (server.child.exitCode !== null || server.child.signalCode !== null) {
+      done();
+      return;
+    }
+    const settled = setTimeout(done, 15000);
+    server.child.once("exit", () => {
+      clearTimeout(settled);
+      done();
+    });
+    server.stop();
+  });
+  for (let attempt = 0; attempt < 120; attempt += 1) {
+    if (!(await portOpen(server.port))) return;
+    await delay(50);
+  }
+}
+
 /** The SHA-256 of one file, so restoration can be asserted rather than assumed. */
 function digest(path) {
   return createHash("sha256").update(readFileSync(path)).digest("hex");
@@ -610,11 +660,11 @@ async function checkEnabledValidation(page, report) {
 }
 
 /** The enabled run, part three: a field that is present but malformed never reaches the network. */
-async function checkLocalMailboxRefusal(page, record, report) {
-  await page.fill(`#uno-contact-form-${FORM_REF}-name`, "Ada");
-  await page.fill(`#uno-contact-form-${FORM_REF}-email`, "ada");
-  await page.fill(`#uno-contact-form-${FORM_REF}-subject`, "Question");
-  await page.fill(`#uno-contact-form-${FORM_REF}-message`, "x");
+async function checkLocalMailboxRefusal(page, record, report, formRef = FORM_REF) {
+  await page.fill(`#uno-contact-form-${formRef}-name`, "Ada");
+  await page.fill(`#uno-contact-form-${formRef}-email`, "ada");
+  await page.fill(`#uno-contact-form-${formRef}-subject`, "Question");
+  await page.fill(`#uno-contact-form-${formRef}-message`, "x");
   await page.click(".uno-contact-submit");
   await delay(400);
   const summary = await page.$eval(".uno-contact-summary", (element) => (element.textContent ?? "").trim());
@@ -631,20 +681,21 @@ async function checkLocalMailboxRefusal(page, record, report) {
 }
 
 /** The enabled run, part four: one authorised enquiry, accepted by the demonstration and not sent. */
-async function checkEnabledSubmission(page, report) {
-  await page.fill(`#uno-contact-form-${FORM_REF}-name`, "Ada Lovelace");
-  await page.fill(`#uno-contact-form-${FORM_REF}-email`, "ada@example.com");
-  await page.fill(`#uno-contact-form-${FORM_REF}-subject`, "An enquiry from the production build");
-  await page.fill(`#uno-contact-form-${FORM_REF}-message`, "A synthetic message sent by the enabled-state proof.");
+async function checkEnabledSubmission(page, report, formRef = FORM_REF, label = null) {
+  const scope = label === null ? "" : `${label}: `;
+  await page.fill(`#uno-contact-form-${formRef}-name`, "Ada Lovelace");
+  await page.fill(`#uno-contact-form-${formRef}-email`, "ada@example.com");
+  await page.fill(`#uno-contact-form-${formRef}-subject`, "An enquiry from the production build");
+  await page.fill(`#uno-contact-form-${formRef}-message`, "A synthetic message sent by the enabled-state proof.");
   await page.click(".uno-contact-submit");
   const status = await waitForOutcome(page, "accepted-not-sent");
   report.check(
-    "U05_ON an authorised enquiry is reported as accepted by the demonstration",
+    `${scope}U05_ON an authorised enquiry is reported as accepted by the demonstration`,
     status.outcome === "accepted-not-sent",
     JSON.stringify(status),
   );
   report.check(
-    "U05_ON the acceptance states that nothing was sent",
+    `${scope}U05_ON the acceptance states that nothing was sent`,
     status.text.includes("did not send a message"),
     status.text,
   );
@@ -1462,6 +1513,341 @@ async function checkRestored(browser, report, digests) {
 }
 
 /**
+ * `OWNER-LIVE-07`: every Contact Page this installation declares, derived from its own committed declarations.
+ *
+ * NOTHING HERE NAMES A SITE. The manifest declares the Pages and their representations, `uno.config.json` declares each Site's
+ * path prefix, and a Page is a Contact Page exactly when its own document authors an `interaction.contact` Section. Add,
+ * rename or remove a Site and the expected set moves with it — which is what makes this a proof of the installation rather
+ * than of one demonstration.
+ */
+function declaredContactPages() {
+  const manifest = JSON.parse(readFileSync(resolve(ROOT, "deployment/efs/manifest.json"), "utf8"));
+  const selection = JSON.parse(readFileSync(SELECTION, "utf8"));
+  const prefixes = new Map();
+  for (const binding of Array.isArray(selection?.sites) ? selection.sites : []) {
+    if (typeof binding?.facetId !== "string" || typeof binding?.siteId !== "string") continue;
+    prefixes.set(`${binding.facetId}/${binding.siteId}`, String(binding.pathPrefix ?? "").replace(/\/$/u, ""));
+  }
+  const pages = [];
+  for (const entity of manifest?.entities ?? []) {
+    for (const facet of entity?.facets ?? []) {
+      for (const site of facet?.sites ?? []) {
+        const key = `${facet.id}/${site.id}`;
+        const prefix = prefixes.get(key);
+        if (prefix === undefined) continue;
+        const localeTag = site?.locales?.defaultLocale;
+        if (typeof localeTag !== "string" || localeTag.length === 0) continue;
+        for (const page of site?.pages ?? []) {
+          if (page?.publication !== "published") continue;
+          const representation = (page.representations ?? []).find((entry) => entry?.locale === localeTag);
+          const source = representation?.sources?.[0]?.path;
+          if (typeof source !== "string") continue;
+          let document;
+          try {
+            document = JSON.parse(readFileSync(resolve(ROOT, source), "utf8"));
+          } catch {
+            continue;
+          }
+          const form = (document?.sections ?? []).find((section) => section?.module === "interaction.contact");
+          // A Section that selects no field is an acknowledged contact surface, not a form: it renders the notice and could
+          // never present a live form, so it is not part of the enabled matrix.
+          if (form === undefined || typeof form.id !== "string") continue;
+          if (!Array.isArray(form.props?.fields) || form.props.fields.length === 0) continue;
+          const route = Array.isArray(page.route) ? page.route : [];
+          const routePath = route.length === 1 && route[0] === "home" ? "" : route.join("/");
+          const path = `${prefix}/${localeTag.toLowerCase()}${routePath === "" ? "" : `/${routePath}`}`;
+          pages.push({
+            label: `${key}:${page.id}`,
+            facetId: facet.id,
+            siteId: site.id,
+            pageId: page.id,
+            formRef: form.id,
+            prefix,
+            path,
+            localPath: path.slice(prefix.length),
+          });
+        }
+      }
+    }
+  }
+  return pages;
+}
+
+/** The first-party preference cookies the shell reads, so one toggle is spelled once. */
+const PREFERENCE_COOKIES = Object.freeze({
+  navigation: "uno-nav",
+  rail: "uno-rail",
+  layout: "uno-layout",
+  theme: "uno-theme",
+  language: "uno-language",
+});
+
+/**
+ * `OWNER-LIVE-07`: one Contact Page, proven in a real browser on its own server process.
+ *
+ * WHY A PROCESS PER PAGE. The endpoint's limiter is per caller and per process, and this gate's edge rebuilds the forwarded
+ * address from the socket, so every browser request shares one bucket. A fresh process per Page is what lets each Page's
+ * acceptance be proven as an acceptance rather than as a rate-limit refusal; the operator declaration is identical in each run.
+ */
+async function checkContactPage(browser, report, env, entry, { cookies = [], submit = true, label = entry.label } = {}) {
+  const server = await startServer(env);
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  try {
+    if (cookies.length > 0) {
+      await context.addCookies(cookies.map((preference) => ({ ...preference, url: EDGE_ORIGIN })));
+    }
+    const page = await context.newPage();
+    const record = watch(page, EDGE_ORIGIN);
+    await page.goto(`${EDGE_ORIGIN}${entry.path}`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector(".uno-contact-form", { timeout: 15000 });
+    report.check(
+      `LIVE07_CONTACT ${label} renders exactly one live form at its served address`,
+      (await page.$$(".uno-contact-form")).length === 1,
+    );
+    report.check(
+      `LIVE07_CONTACT ${label} offers four labelled fields in the approved order`,
+      JSON.stringify(
+        await page.$$eval(".uno-contact-field > label", (elements) =>
+          elements.map((element) => (element.textContent ?? "").trim()),
+        ),
+      ) === JSON.stringify(["Name", "Email", "Subject", "Message"]),
+    );
+    await checkEnabledValidation(page, report);
+    await checkLocalMailboxRefusal(page, record, report, entry.formRef);
+    if (submit) await checkEnabledSubmission(page, report, entry.formRef, label);
+    report.check(
+      `LIVE07_CONTACT ${label} contacts no foreign host and raises no script error`,
+      record.foreign.length === 0 && record.pageErrors.length === 0,
+      `${record.foreign.join(", ")} ${record.pageErrors.join("; ")}`,
+    );
+    const html = await page.content();
+    report.check(
+      `LIVE07_CONTACT ${label} leaks no recipient or sender into client output`,
+      !html.includes(RECIPIENT) && !html.includes(SENDER),
+    );
+  } finally {
+    await context.close();
+    await stopServer(server);
+  }
+}
+
+/**
+ * `OWNER-LIVE-07`: the seven preference selectors, and none of them may change what the contact surface does.
+ *
+ * A visitor who has chosen a navigation composition, a rail state, a width, a scheme or a language arrives with a cookie; the
+ * claim is that the Contact Page still renders its live form and accepts the same enquiry. Each state is set as the product's
+ * own preference cookie would be, on the declared authority, and proven through a real Chromium page.
+ */
+async function checkContactIndependence(browser, report, env, entry) {
+  const cookie = (name, value) => Object.freeze({ name, value });
+  const states = [
+    ["direct arrival with no preference", []],
+    ["navigation sidebar, rail expanded", [cookie(PREFERENCE_COOKIES.navigation, "sidebar"), cookie(PREFERENCE_COOKIES.rail, "expanded")]],
+    ["navigation sidebar, rail collapsed", [cookie(PREFERENCE_COOKIES.navigation, "sidebar"), cookie(PREFERENCE_COOKIES.rail, "collapsed")]],
+    ["navigation bar top", [cookie(PREFERENCE_COOKIES.navigation, "bar-top")]],
+    ["navigation bar bottom", [cookie(PREFERENCE_COOKIES.navigation, "bar-bottom")]],
+    ["layout narrow", [cookie(PREFERENCE_COOKIES.layout, "narrow")]],
+    ["layout wide", [cookie(PREFERENCE_COOKIES.layout, "wide")]],
+    ["colour scheme light", [cookie(PREFERENCE_COOKIES.theme, "light")]],
+    ["colour scheme dark", [cookie(PREFERENCE_COOKIES.theme, "dark")]],
+    ["colour scheme auto", [cookie(PREFERENCE_COOKIES.theme, "auto")]],
+    [
+      "every preference at once",
+      [
+        cookie(PREFERENCE_COOKIES.navigation, "bar-bottom"),
+        cookie(PREFERENCE_COOKIES.rail, "collapsed"),
+        cookie(PREFERENCE_COOKIES.layout, "wide"),
+        cookie(PREFERENCE_COOKIES.theme, "dark"),
+        cookie(PREFERENCE_COOKIES.language, "en-001"),
+      ],
+    ],
+  ];
+  for (const [label, cookies] of states) {
+    await checkContactPage(browser, report, env, entry, { cookies, label: `${entry.label} under ${label}` });
+  }
+}
+
+/**
+ * `OWNER-LIVE-07`: the multi-Site demonstration matrix.
+ *
+ * One declaration enables every declared Contact Page at once — the capability this correction restores — and every Page is
+ * then proven end to end: the served address is the address its form claims, the Site-local spelling of a prefixed Page is
+ * refused, another Site's identity is refused, the four fields validate locally, and one enquiry is accepted without sending.
+ * The preference and responsive checks are the accessibility half of the same claim.
+ */
+async function runDeclaredContactMatrix(browser, report) {
+  const pages = declaredContactPages();
+  report.check(
+    "LIVE07_CONTACT the installation declares at least one operable Contact Page",
+    pages.length >= 1,
+    String(pages.length),
+  );
+  // ONE ENTRY PER SITE. The declaration binds one Page id to each Site, so a Site that publishes a second form Page is proven
+  // separately rather than making the list ambiguous — a repeated `facetId/siteId` is refused by design.
+  const bySite = new Map();
+  const extraPages = [];
+  for (const entry of pages) {
+    const key = `${entry.facetId}/${entry.siteId}`;
+    if (bySite.has(key)) extraPages.push(entry);
+    else bySite.set(key, entry);
+  }
+  const primary = [...bySite.values()];
+  const declaration = primary.map((entry) => `${entry.facetId}/${entry.siteId}:${entry.pageId}`).join(",");
+  report.check(
+    "LIVE07_CONTACT every declared Site is enabled by one declaration",
+    new Set(primary.map((entry) => `${entry.facetId}/${entry.siteId}`)).size === primary.length,
+    declaration,
+  );
+  const matrixEnv = enabledEnv({ UNO_CONTACT_FORM_SITE: declaration, UNO_CONTACT_FORM_PAGE: "" });
+  // ONE PROCESS PER PAGE, ONE DECLARATION FOR EVERY RUN. The endpoint's limiter is per caller and per process and the gate's
+  // edge rebuilds the forwarded address, so every browser request shares one bucket; a fresh process per Page is what lets each
+  // Page's acceptance be proven as an acceptance rather than as a rate-limit refusal. The declaration an operator would write is
+  // byte-identical in every one of those runs, so the multi-Site claim is still the thing being proven.
+  for (const entry of primary) {
+    await checkContactPage(browser, report, matrixEnv, entry);
+  }
+  const server = await startServer(matrixEnv);
+  try {
+    // The endpoint half: the served claim is the addressed path, and nothing narrower is accepted.
+    for (const entry of primary) {
+      const served = await post(server.base, {
+        name: "Ada",
+        email: "ada@example.com",
+        subject: "Matrix",
+        message: "x",
+        page: entry.path,
+        formRef: entry.formRef,
+        siteId: entry.siteId,
+      });
+      report.check(
+        `LIVE07_CONTACT ${entry.label} accepts an enquiry claimed at its served address`,
+        served.status === 202 && served.body.status === "accepted-not-sent",
+        `${served.status} ${JSON.stringify(served.body)}`,
+      );
+      if (entry.prefix === "") continue;
+      const local = await post(server.base, {
+        name: "Ada",
+        email: "ada@example.com",
+        subject: "Matrix",
+        message: "x",
+        page: entry.localPath,
+        formRef: entry.formRef,
+        siteId: entry.siteId,
+      });
+      report.check(
+        `LIVE07_CONTACT ${entry.label} refuses the Site-local spelling of its own Page`,
+        local.status === 403,
+        `${local.status} ${JSON.stringify(local.body)}`,
+      );
+    }
+    const first = primary[0];
+    const other = primary.find((entry) => entry.siteId !== first?.siteId);
+    if (first !== undefined && other !== undefined) {
+      const foreign = await post(server.base, {
+        name: "Ada",
+        email: "ada@example.com",
+        subject: "Matrix",
+        message: "x",
+        page: first.path,
+        formRef: first.formRef,
+        siteId: other.siteId,
+      });
+      report.check(
+        "LIVE07_CONTACT a submission claiming another Site beside this Page is refused",
+        foreign.status === 403,
+        `${foreign.status} ${JSON.stringify(foreign.body)}`,
+      );
+    }
+
+    // A Site that publishes a second form Page is proven on its own single-Site declaration: the list binds one Page per Site,
+    // so this keeps the original single-Site form's exact meaning while leaving nothing the installation declares unproven.
+    for (const entry of extraPages) {
+      const single = await startServer(
+        enabledEnv({ UNO_CONTACT_FORM_SITE: `${entry.facetId}/${entry.siteId}`, UNO_CONTACT_FORM_PAGE: entry.pageId }),
+      );
+      try {
+        const served = await post(single.base, {
+          name: "Ada",
+          email: "ada@example.com",
+          subject: "Secondary",
+          message: "x",
+          page: entry.path,
+          formRef: entry.formRef,
+          siteId: entry.siteId,
+        });
+        report.check(
+          `LIVE07_CONTACT ${entry.label} accepts an enquiry on its own single-Site declaration`,
+          served.status === 202 && served.body.status === "accepted-not-sent",
+          `${served.status} ${JSON.stringify(served.body)}`,
+        );
+        const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+        try {
+          const page = await context.newPage();
+          await page.goto(`${EDGE_ORIGIN}${entry.path}`, { waitUntil: "domcontentloaded" });
+          await page.waitForSelector(".uno-contact-form", { timeout: 15000 });
+          report.check(
+            `LIVE07_CONTACT ${entry.label} renders its live form`,
+            (await page.$$(".uno-contact-form")).length === 1,
+          );
+        } finally {
+          await context.close();
+        }
+      } finally {
+        await stopServer(single);
+      }
+    }
+
+    // The preference half: seven selectors, one Contact Page, the same result.
+    const target = primary.find((entry) => entry.prefix !== "") ?? primary[0];
+    if (target === undefined) return;
+    await checkContactIndependence(browser, report, matrixEnv, target);
+    // Responsive reach: four widths, two schemes, no horizontal overflow, a reachable form and submit.
+    const responsive = await browser.newContext({ viewport: { width: 320, height: 800 } });
+    try {
+      const page = await responsive.newPage();
+      for (const colorScheme of ["light", "dark"]) {
+        await page.emulateMedia({ colorScheme });
+        for (const width of [320, 390, 768, 1280]) {
+          await page.setViewportSize({ width, height: width >= 1280 ? 900 : 800 });
+          await page.goto(`${EDGE_ORIGIN}${target.path}`, { waitUntil: "domcontentloaded" });
+          await page.waitForSelector(".uno-contact-form", { timeout: 15000 });
+          // Reachability is "a person can scroll to it and it is not covered", not "it happens to be above the fold": the form
+          // sits below the Page's own content at every width, which is the authored reading order.
+          await page.locator(".uno-contact-submit").scrollIntoViewIfNeeded();
+          const geometry = await page.evaluate(() => {
+            const form = document.querySelector(".uno-contact-form");
+            const submit = document.querySelector(".uno-contact-submit");
+            const box = submit === null ? undefined : submit.getBoundingClientRect();
+            const middle = box === undefined ? null : document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+            return {
+              overflow:
+                document.scrollingElement === null ? 0 : document.scrollingElement.scrollWidth - window.innerWidth,
+              formVisible: form !== null && form.getBoundingClientRect().height > 0,
+              submitReachable:
+                box !== undefined &&
+                box.height > 0 &&
+                box.width > 0 &&
+                box.top >= 0 &&
+                box.bottom <= window.innerHeight + 1 &&
+                (middle === null || submit === null || middle === submit || submit.contains(middle)),
+            };
+          });
+          report.check(
+            `LIVE07_RESPONSIVE ${width}px ${colorScheme} keeps the contact form inside the page`,
+            geometry.overflow <= 1 && geometry.formVisible && geometry.submitReachable,
+            JSON.stringify({ width, colorScheme, ...geometry }),
+          );
+        }
+      }
+    } finally {
+      await responsive.close();
+    }
+  } finally {
+    server.stop();
+  }
+}
+
+/**
  * Drive every state, then restore.
  *
  * Each enabled run starts its own production server with its own environment, because the operator's configuration is read
@@ -1495,6 +1881,8 @@ async function main() {
     });
     await runOffState(browser, report);
     await runEnabledState(browser, report, enabledEnv());
+    // `OWNER-LIVE-07`: one declaration, every declared Contact Page, proven end to end.
+    await runDeclaredContactMatrix(browser, report);
     await runUnavailablePolicy(browser, report, enabledEnv({ UNO_CONTACT_RECIPIENT: "", UNO_CONTACT_SENDER: "" }));
     await runForeignPlacement(browser, report, enabledEnv({ UNO_CONTACT_FORM_PAGE: "components" }));
     await runForeignSite(browser, report, enabledEnv({ UNO_CONTACT_FORM_SITE: "foundation/other" }));

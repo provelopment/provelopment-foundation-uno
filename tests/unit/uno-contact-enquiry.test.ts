@@ -570,3 +570,53 @@ describe("the attempt identifier is minted, never derived", () => {
   });
 });
 
+
+/**
+ * `OWNER-LIVE-07`: one declaration, several Sites.
+ *
+ * The demonstration publishes a Contact Page on every Site and an operator enables them in one declaration. These cases prove
+ * the use case enables a Site from that list, stamps the enquiry with that Site's own addressed route, and still refuses a
+ * Site nobody named — and that the Site-local spelling of a prefixed Page is not the address a submission may claim.
+ */
+describe("a Site enabled by a multi-Site declaration", () => {
+  const PREFIXED: UnoEnquiryServedPage = Object.freeze({
+    ...PAGE,
+    facetId: "facet-a",
+    siteId: "site-one",
+    routePath: "/prefix-1/en-001/contact",
+    canonicalUrl: `https://${HOST}/prefix-1/en-001/contact`,
+  });
+
+  it("accepts the enquiry and stamps the Site's own addressed route", async () => {
+    const harness = await run({
+      page: PREFIXED,
+      form: { declared: true, site: "facet-a/site-one:contact,facet-b/site-two:about", page: null },
+      payload: { ...FIELDS, page: PREFIXED.routePath, siteId: PREFIXED.siteId },
+    });
+    expect(harness.result).toEqual({ kind: "accepted" });
+    expect(harness.sent).toHaveLength(1);
+    expect(harness.sent[0]?.text).toContain(`Page: ${PREFIXED.routePath}`);
+    expect(harness.sent[0]?.subject).toContain(PREFIXED.routePath);
+  });
+
+  it("refuses a Site the declaration does not name", async () => {
+    const harness = await run({
+      page: PREFIXED,
+      form: { declared: true, site: "facet-b/site-two:about", page: null },
+      payload: { ...FIELDS, page: PREFIXED.routePath, siteId: PREFIXED.siteId },
+    });
+    expect(harness.result).toEqual({ kind: "off", reason: "contact:site-disabled" });
+    expect(harness.sent).toHaveLength(0);
+  });
+
+  it("refuses the Site-local spelling of the same Page", async () => {
+    const harness = await run({
+      page: PREFIXED,
+      form: { declared: true, site: "facet-a/site-one,facet-b/site-two", page: "contact" },
+      payload: { ...FIELDS, page: "/en-001/contact", siteId: PREFIXED.siteId },
+    });
+    expect(harness.result).toEqual({ kind: "unauthorized", reason: "contact:page-mismatch" });
+    expect(harness.sent).toHaveLength(0);
+  });
+});
+

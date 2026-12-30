@@ -421,9 +421,9 @@ function convertSection(section, index, context) {
       return [{ ...base("media"), module: "media.image", props }];
     }
     case "list": {
-      const items = (section.items ?? []).map((item) =>
-        typeof item === "string" ? { label: item } : { label: String(item.label ?? "") },
-      );
+      // `OWNER-LIVE-07`: the destination each item declares is part of the item, not decoration — dropping it published
+      // contact pages whose "Email" and "Phone / text" were plain words.
+      const items = (section.items ?? []).map(listItem);
       const nodes = [];
       if (typeof section.heading === "string" && section.heading.length > 0) {
         nodes.push(headingNode(index, section.heading));
@@ -838,13 +838,136 @@ function foundationSite() {
   };
 }
 
+/**
+ * The governed contact links a business Page may declare.
+ *
+ * `OWNER-LIVE-07`: a Contact or Connect Page is where a visitor is offered the business's own email and telephone, and those
+ * are *governed facts* — the Facet publishes them — so the Page references them by application key instead of repeating a
+ * literal address. The generator writes these declarations itself, because a re-run must not be able to publish the page
+ * without them.
+ */
+const GOVERNED_CONTACT_LINKS = Object.freeze({
+  "public-contact-email": Object.freeze({ reference: "applicationLink", key: "public-contact-email" }),
+  "public-contact-telephone": Object.freeze({ reference: "applicationLink", key: "public-contact-telephone" }),
+});
+
+/** The business's two published channels, as list entries a visitor can read and use. */
+function contactDetailsItems(facts) {
+  return [
+    { label: facts.email, linkId: "public-contact-email" },
+    { label: facts.phone, linkId: "public-contact-telephone" },
+  ];
+}
+
+/**
+ * The governed destination a channel label names, or `null`.
+ *
+ * The donor contact and connect Pages list their channels as words — "Email", "Email us", "Contact email", "Phone / text",
+ * "Call us", "Get a free quote" — and the conversion used to keep only the word, which is how a migrated Contact Page came to
+ * instruct a visitor to use a form it did not have and to offer an "Email" that was not a link. Binding the label to the
+ * Facet's own published fact is what makes the same declaration produce a usable page on every run.
+ */
+function channelOfLabel(label) {
+  const text = String(label);
+  if (/\be-?mail\b/iu.test(text)) return "public-contact-email";
+  if (/\b(?:phone|telephone|tel|call|text|mobile)\b/iu.test(text)) return "public-contact-telephone";
+  if (/\b(?:quote|quotation|enquir|contact)\b/iu.test(text)) return "contact-route";
+  return null;
+}
+
+/** One donor list item, with the channel it names bound to the governed link that channel publishes. */
+function boundChannelItem(item) {
+  const channel = channelOfLabel(item.label);
+  if (channel === null) return null;
+  return channel === "contact-route" ? { ...item, routeTarget: "contact" } : { ...item, linkId: channel };
+}
+
+/**
+ * One donor list item as a published list item, keeping the destination its author declared.
+ *
+ * WHY NOT JUST THE LABEL. A donor contact list is the business's own channels, written beside the address each one names; the
+ * conversion used to keep only the word, so a migrated page offered "Email" and "Phone / text" as text that did nothing. A
+ * declared `mailto:`/`tel:` destination therefore becomes the **governed** application link for that channel — the value the
+ * Facet already publishes, not a second copy of it — while an authored route or any other outbound address is kept as written.
+ */
+function listItem(entry) {
+  if (typeof entry === "string") return { label: entry };
+  const item = { label: String(entry?.label ?? "") };
+  if (typeof entry.detail === "string" && entry.detail.length > 0) item.detail = entry.detail;
+  const href = typeof entry.href === "string" ? entry.href.trim() : "";
+  if (/^mailto:/iu.test(href)) item.linkId = "public-contact-email";
+  else if (/^tel:/iu.test(href)) item.linkId = "public-contact-telephone";
+  else if (typeof entry.routeTarget === "string" && entry.routeTarget.length > 0) item.routeTarget = entry.routeTarget;
+  else if (typeof entry.linkId === "string" && entry.linkId.length > 0) item.linkId = entry.linkId;
+  else if (isOutboundDestination(href)) item.href = href;
+  return item;
+}
+
+/**
+ * Ensure a business Contact or Connect Page carries the contact affordances its own words describe.
+ *
+ * WHY HERE. These Pages are the demonstration's contact surface, and the migration is what publishes them. Leaving the form,
+ * the link declarations or the channel bindings to a hand edit would mean the next `--stage m5` run silently removed them
+ * again — which is exactly the regression `OWNER-LIVE-07` corrects. The transformation is deterministic and confined to the
+ * two route names, so every other Page's bytes are untouched.
+ */
+function applyGovernedContact(document, routePath, facts) {
+  if (routePath !== "contact" && routePath !== "connect") return document;
+  if (facts === undefined) throw new Error(`a ${routePath} Page has no published contact facts`);
+  const sections = Array.isArray(document.sections) ? document.sections : [];
+  for (const section of sections) {
+    const items = section?.props?.items;
+    if (!Array.isArray(items)) continue;
+    section.props.items = items.map((item) => {
+      if (item === null || typeof item !== "object") return item;
+      if ("href" in item || "linkId" in item || "routeTarget" in item) return item;
+      return boundChannelItem(item) ?? item;
+    });
+  }
+  const showsDetails = sections.some((section) =>
+    (section?.props?.items ?? []).some((item) => item?.linkId === "public-contact-email"),
+  );
+  if (!showsDetails) {
+    sections.push({
+      id: "contact-details",
+      module: "content.prose",
+      props: { variant: "list", items: contactDetailsItems(facts) },
+    });
+  }
+  // A Contact Page invites an enquiry; the demonstration form is authored with it so the page cannot tell a visitor to use a
+  // form the migration forgot to publish.
+  if (routePath === "contact" && !sections.some((section) => section?.module === "interaction.contact")) {
+    sections.push({
+      id: "contact-enquiry",
+      module: "interaction.contact",
+      props: {
+        heading: "Send an enquiry",
+        description: "Four fields and no account. Nothing is stored by this page.",
+        fields: ["name", "email", "subject", "message"],
+        submitLabel: "Send enquiry",
+      },
+    });
+  }
+  document.sections = sections;
+  document.links = { ...(document.links ?? {}), ...GOVERNED_CONTACT_LINKS };
+  return document;
+}
+
 /** One governed contact fact bag for a business Facet: the donor's own fictional channels, granted to public contact. */
 function businessFacts(key) {
   const facts = BUSINESS_FACTS[key];
   const expose = ["publicContact", "structuredData"];
+  // `OWNER-LIVE-07`: the Entity's own channels are suppressed by the business Facet that publishes its own. Governed facts are
+  // additive, so without this a business Site resolves two emails and two telephones public to the same surface; the product
+  // refuses to choose between them, and the footer, the JSON-LD and the application links all go quiet.
+  const suppress = [`entity:${ENTITY_ID}#hello`, `entity:${ENTITY_ID}#reception`];
   return {
+    // A fact's id is `<branch>#<ref>`, so one owner's `ref` may name one fact — not one per kind. The mailbox and the number
+    // therefore carry their own refs; sharing `enquiries` between them resolved to one id and the branch was refused as a
+    // duplicate, which is why these Pages published no contact details at all.
     emails: [{ ref: "enquiries", value: facts.email, exposure: "public", expose }],
-    phones: [{ ref: "enquiries", value: facts.phone, exposure: "public", expose }],
+    phones: [{ ref: "enquiries-phone", value: facts.phone, exposure: "public", expose }],
+    suppress,
   };
 }
 
@@ -1175,6 +1298,9 @@ function main() {
         row.kind === "json"
           ? convertJsonPage(JSON.parse(row.body.toString("utf8")), { business, site })
           : markdownPageDocument(row.body.toString("utf8"), site);
+      // `OWNER-LIVE-07`: a Contact or Connect Page is published with the channels, governed links and enquiry form its own
+      // words describe, so re-running the migration cannot drop them again.
+      applyGovernedContact(document, row.routePath, BUSINESS_FACTS[business.key]);
       for (const assetPath of assetsOf(document)) {
         const base = assetPath.split("/").pop();
         assets.set(`deployment/content/assets/${assetPath}`, donorAssetPath(business, base));
