@@ -2205,6 +2205,266 @@ function checkContactPosture({ manifest, presentation, servedPages }) {
   }
 }
 
+/**
+ * `OWNER-LIVE-08` AC2 — the regional Small commercial grounds copy, verified over rendered HTML.
+ *
+ * WHAT THIS PROVES. The Page's authored title drives `<title>`, the `<h1>` and the header Page selector's own label, so one
+ * assertion on each of the three states whether a fictional village has been projected into the London or Los Angeles
+ * experience. The place phrases the order names are asserted absent by name, because the brand ("Ashcombe Landscapes &
+ * Gardens") legitimately appears on every Site and must not be forbidden wholesale.
+ *
+ * NEUTRAL PORTABILITY. A lineage that ships no demonstration content has nothing to assert: the check reports that fact and
+ * passes, rather than requiring the main-only authored files to exist in a portable starter.
+ */
+async function checkRegionalCommercialCopy({ base, manifest, siteAddresses }) {
+  const sites = new Map(
+    manifest.entities
+      .flatMap((entity) => entity.facets ?? [])
+      .flatMap((facet) => (facet.sites ?? []).map((site) => [`${facet.id}/${site.id}`, site])),
+  );
+  const binding = (facetId, siteId) => (siteAddresses.sites ?? []).find((entry) => entry.facetId === facetId && entry.siteId === siteId);
+  const pagePath = (facetId, siteId, pageId) => {
+    const declared = binding(facetId, siteId);
+    const site = sites.get(`${facetId}/${siteId}`);
+    const locale = site?.locales?.defaultLocale;
+    const page = (site?.pages ?? []).find((candidate) => candidate.id === pageId);
+    if (declared === undefined || typeof declared.pathPrefix !== "string" || locale === undefined || page === undefined) return null;
+    // The address's locale segment is the lowercased `localePathKey` (`en-gb`, not `en-GB`), which the router matches exactly.
+    return `${declared.pathPrefix}${locale.toLowerCase()}/${(page.route ?? [pageId]).join("/")}`;
+  };
+
+  const titleOf = (html) => (html.match(/<title[^>]*>([\s\S]*?)<\/title>/iu)?.[1] ?? "").trim();
+  const h1Of = (html) => (html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/iu)?.[1] ?? "").replace(/<[^>]+>/gu, "").trim();
+  const selectorLabels = (html) => {
+    const select = html.match(/<select\b[^>]*id="uno-context-page"[^>]*>([\s\S]*?)<\/select>/iu)?.[1] ?? "";
+    return [...select.matchAll(/<option[^>]*>([\s\S]*?)<\/option>/giu)].map((match) => match[1].replace(/<[^>]+>/gu, "").trim());
+  };
+  /** The Page's own content column: the chrome around it carries the Site's brand and the shared preference vocabulary. */
+  const mainOf = (html) => html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/iu)?.[1] ?? html;
+
+  const expectations = [
+    { label: "London", facetId: "landscapes", siteId: "london", pageId: "commercial-grounds", title: "Small commercial grounds — London high-street courtyard" },
+    { label: "Los Angeles", facetId: "landscapes", siteId: "los-angeles", pageId: "commercial-grounds", title: "Small commercial grounds — neighborhood retail courtyard" },
+  ];
+  // A portable starter declares neither the demonstration Facet nor its Sites, so this content simply does not exist there:
+  // the regional copy is a main-only authorial property, and its absence is the neutral lineage's correct state.
+  if (expectations.every((expectation) => pagePath(expectation.facetId, expectation.siteId, expectation.pageId) === null)) {
+    check(
+      "LIVE08_AC2 this lineage declares no demonstration Sites, so the regional copy is not applicable",
+      true,
+      `${siteAddresses.sites?.length ?? 0} declared address(es)`,
+    );
+    return;
+  }
+  for (const expectation of expectations) {
+    const path = pagePath(expectation.facetId, expectation.siteId, expectation.pageId);
+    if (path === null) {
+      check(`LIVE08_AC2 the ${expectation.label} commercial-grounds Page is declared`, false, "no declared route");
+      continue;
+    }
+    const served = await fetchText(base + path);
+    const html = served.body;
+    check(
+      `LIVE08_AC2 the ${expectation.label} commercial-grounds title reaches <title>, <h1> and the Page selector`,
+      served.status === 200 && titleOf(html).includes(expectation.title) && h1Of(html) === expectation.title && selectorLabels(html).includes(expectation.title),
+      `status ${served.status}; title "${titleOf(html)}"; h1 "${h1Of(html)}"`,
+    );
+    check(
+      `LIVE08_AC2 the ${expectation.label} commercial-grounds Page carries no inherited village title`,
+      !/Ashcombe high[-\s]street/iu.test(html),
+    );
+  }
+
+  // The portfolio summary repeats the same project, so it must repeat the same place.
+  const portfolios = [
+    { label: "London", facetId: "landscapes", siteId: "london", pageId: "portfolio", title: "Small commercial grounds — London high-street courtyard" },
+    { label: "Los Angeles", facetId: "landscapes", siteId: "los-angeles", pageId: "portfolio", title: "Small commercial grounds — neighborhood retail courtyard" },
+    { label: "New York", facetId: "landscapes", siteId: "new-york", pageId: "portfolio", title: "Small commercial grounds — neighborhood retail courtyard" },
+  ];
+  const fictionalPlace = /Ashcombe town|Ashcombe high[-\s]street|Ashcombe and the surrounding villages|Mellford Green|the old rectory plot|Lower Stoke|Barley End/iu;
+  for (const portfolio of portfolios) {
+    const path = pagePath(portfolio.facetId, portfolio.siteId, portfolio.pageId);
+    if (path === null) {
+      check(`LIVE08_AC2 the ${portfolio.label} portfolio Page is declared`, false, "no declared route");
+      continue;
+    }
+    const served = await fetchText(base + path);
+    check(
+      `LIVE08_AC2 the ${portfolio.label} portfolio names the same regional project as its detail Page`,
+      served.status === 200 && served.body.includes(portfolio.title),
+      `status ${served.status}`,
+    );
+    check(
+      `LIVE08_AC2 the ${portfolio.label} portfolio summary carries no inherited fictional place`,
+      !fictionalPlace.test(served.body),
+      (served.body.match(fictionalPlace) ?? [])[0] ?? "",
+    );
+  }
+
+  // An `en-US` Site must not carry British spelling into its Small commercial grounds copy.
+  const losAngeles = pagePath("landscapes", "los-angeles", "commercial-grounds");
+  if (losAngeles !== null) {
+    const served = await fetchText(base + losAngeles);
+    const british = mainOf(served.body).match(/neighbourhood|colour|organised|shop-and-office|high-street/giu) ?? [];
+    check("LIVE08_AC2 the Los Angeles copy is written in its own variety of English", british.length === 0, british.join(", "));
+  }
+
+  // The regional Sites the order preserves keep their own authored wording.
+  for (const preserved of [
+    { label: "worldwide", facetId: "landscapes", siteId: "ww", pageId: "portfolio", expect: "shared retail courtyard" },
+    { label: "Sydney", facetId: "landscapes", siteId: "sydney", pageId: "commercial-grounds", expect: "neighbourhood retail courtyard" },
+    { label: "Toronto", facetId: "landscapes", siteId: "toronto", pageId: "commercial-grounds", expect: "neighbourhood retail courtyard" },
+  ]) {
+    const path = pagePath(preserved.facetId, preserved.siteId, preserved.pageId);
+    if (path === null) {
+      check(`LIVE08_AC2 the ${preserved.label} Page is declared`, false, "no declared route");
+      continue;
+    }
+    const served = await fetchText(base + path);
+    check(
+      `LIVE08_AC2 the ${preserved.label} Site keeps its own authored wording`,
+      served.status === 200 && served.body.includes(preserved.expect),
+      `status ${served.status}`,
+    );
+  }
+}
+
+/**
+ * `OWNER-LIVE-08` AC3 — the document keeps the reader's scroll position when the browser re-announces a restored focus,
+ * while a deliberate move still reveals a control the persistent bands would hide.
+ *
+ * WHY THE RESTORATION IS RECONSTRUCTED. Chromium re-announces the previously focused element when a tab or window comes
+ * back, as `focusin` with no related target; headless Chromium does not perform that activation itself, so the proof
+ * delivers exactly that event after a real `window` blur — the same sequence the browser runs. Case two is the control that
+ * keeps the feature honest: a keyboard or programmatic move must still bring an off-screen control into the visible region.
+ */
+async function checkFocusReturnStability({ nextPort, controlPage }) {
+  const chromium = await loadChromium();
+  if (chromium === null) {
+    check("the pinned Playwright Chromium is available", false, "playwright/chromium could not be loaded");
+    return;
+  }
+
+  const { server: proxyServer, port: proxyPort } = await startAuthorityProxy(nextPort);
+  const browser = await chromium.launch();
+  try {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const page = await context.newPage();
+    await page.goto(`http://${HOST}:${proxyPort}${controlPage}`, { waitUntil: "load" });
+
+    // Settle the authored smooth scrolling, so a measurement is of the reader's resting position rather than an animation.
+    const park = async (top) => {
+      await page.evaluate((offset) => window.scrollTo({ top: offset, behavior: "instant" }), top);
+      let previous = null;
+      for (let attempt = 0; attempt < 40; attempt += 1) {
+        const now = await page.evaluate(() => Math.round(window.scrollY));
+        if (now === previous) return now;
+        previous = now;
+        await delay(60);
+      }
+      return previous ?? 0;
+    };
+    /** The region a reader can see: the viewport reduced by any band genuinely anchored over it right now. */
+    const region = () =>
+      page.evaluate(() => {
+        let top = 0;
+        let bottom = window.innerHeight;
+        for (const selector of ['.uno-header', '.uno-nav[data-variant="bar"]']) {
+          for (const band of document.querySelectorAll(selector)) {
+            if (!(band instanceof HTMLElement)) continue;
+            const position = getComputedStyle(band).position;
+            if (position !== "fixed" && position !== "sticky") continue;
+            const rect = band.getBoundingClientRect();
+            if (rect.height === 0 || rect.width === 0) continue;
+            if (rect.top <= 0 && rect.bottom > 0) top = Math.max(top, rect.bottom);
+            else if (rect.bottom >= window.innerHeight && rect.top < window.innerHeight) bottom = Math.min(bottom, rect.top);
+          }
+        }
+        return { top, bottom };
+      });
+
+    // Any focusable control the Page serves will do. A portable starter's content column may hold none, or may be shorter
+    // than the viewport; both are facts about that lineage rather than a defect in this behaviour.
+    const controls = page.locator('.uno-frame main a[href], .uno-frame main button, main a[href], main button, a[href], button');
+    const count = await controls.count();
+    const reach = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+    if (count < 2 || reach < 400) {
+      check(
+        "LIVE08_AC3 this served Page offers no off-screen control to restore focus to, so the behaviour is not applicable here",
+        true,
+        `controls ${count}, scrollable ${reach}`,
+      );
+      return;
+    }
+    check("LIVE08_AC3 the served Page offers a focusable control and enough document to scroll it away", true, `controls ${count}, scrollable ${reach}`);
+
+    // --- Case 1: the browser re-announces a restored focus on a control the reader has scrolled away from ------------
+    // The document's last focusable control sits at the bottom of a Page of this length, so resting at the top puts it out of
+    // the viewport with focus still on it — the exact situation the defect depends on.
+    const lastIndex = count - 1;
+    await controls.nth(lastIndex).focus();
+    const armedY = await park(0);
+    const offscreen = await page.evaluate(() => {
+      const active = document.activeElement;
+      if (active === null) return null;
+      const box = active.getBoundingClientRect();
+      return box.top >= window.innerHeight || box.bottom <= 0;
+    });
+    check("LIVE08_AC3 the control is outside the viewport with focus still on it", offscreen === true, JSON.stringify({ armedY, offscreen }));
+
+    const restoredY = await page.evaluate(async () => {
+      window.dispatchEvent(new Event("blur"));
+      document.dispatchEvent(new Event("visibilitychange"));
+      await new Promise((done) => setTimeout(done, 60));
+      const active = document.activeElement;
+      window.dispatchEvent(new Event("focus"));
+      document.dispatchEvent(new Event("visibilitychange"));
+      if (active instanceof Element) active.dispatchEvent(new FocusEvent("focusin", { bubbles: true, relatedTarget: null }));
+      await new Promise((done) => setTimeout(done, 240));
+      return Math.round(window.scrollY);
+    });
+    check(
+      "LIVE08_AC3 a restored focus leaves the reader's scroll position where they left it",
+      Math.abs(restoredY - armedY) <= 1,
+      `armed ${armedY}, after restoration ${restoredY}`,
+    );
+
+    // --- Case 2: the control — a deliberate move still reveals a control the bands would hide -----------------------
+    await page.evaluate(() => {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    });
+    await park(0);
+    await page.evaluate((index) => {
+      const list = [...document.querySelectorAll('.uno-frame main a[href], .uno-frame main button, main a[href], main button, a[href], button')];
+      const target = list[index];
+      if (target instanceof HTMLElement) target.focus();
+    }, lastIndex);
+    await delay(260);
+    const revealed = await page.evaluate(() => {
+      const active = document.activeElement;
+      if (active === null) return null;
+      const box = active.getBoundingClientRect();
+      return { top: Math.round(box.top), bottom: Math.round(box.bottom), y: Math.round(window.scrollY) };
+    });
+    const visible = await region();
+    check(
+      "LIVE08_AC3 a deliberate move still brings the control inside the region the bands leave visible",
+      revealed !== null && revealed.top >= visible.top - 1 && revealed.bottom <= visible.bottom + 1,
+      JSON.stringify({ revealed, visible }),
+    );
+
+    // The restored control from case one is still the one the reader left; nothing here has moved their document.
+    check(
+      "LIVE08_AC3 the page never scrolled on its own while a control held a restored focus",
+      Math.abs((await park(armedY)) - armedY) <= 1,
+      `re-armed ${armedY}`,
+    );
+  } finally {
+    await browser.close();
+    proxyServer.close();
+  }
+}
+
 async function main() {
   process.stdout.write("verify-u01-http: real production HTTP assertions for GET /\n");
 
@@ -2268,6 +2528,8 @@ async function main() {
     await checkDirectoryProjection({ base, home, ...declarations });
     // `OWNER-LIVE-05` AC4/AC5: the Page selector's retention, concise names and Content/Legal grouping, from the same declarations.
     await checkPageSelectorGrouping({ base, ...declarations });
+    // --- `OWNER-LIVE-08` AC2: the regional Small commercial grounds copy, over rendered HTML ------------------------
+    await checkRegionalCommercialCopy({ base, manifest, siteAddresses });
 
     // `OWNER-LIVE-03` §3–§4: the saved-preference matrix, one cookie at a time, for every declared Site that offers a control.
     await checkPreferenceMatrix({ base, manifest, siteAddresses, presentation });
@@ -2569,6 +2831,8 @@ async function main() {
     });
     // --- `OWNER-LIVE-04` AC1: the collapsed-navigation tooltip, on the same production build -------------------------
     await checkBrowserTooltips({ nextPort: port, controlPage: browserTarget.controlPage });
+    // --- `OWNER-LIVE-08` AC3: the scroll position survives a restored focus, and a deliberate move still reveals -----
+    await checkFocusReturnStability({ nextPort: port, controlPage: browserTarget.controlPage });
 
     // --- Brand assets over real HTTP --------------------------------------------------
     const logo = await fetchText(base + LOGO_SRC);

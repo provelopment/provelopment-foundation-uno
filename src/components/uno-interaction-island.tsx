@@ -598,6 +598,9 @@ export function UnoContactForm({ fields, submitLabel, page, formRef, siteId, cop
     }
 
     setOutcome({ kind: "sending" });
+    // A message the server took is a message the form no longer holds. Failure is the opposite: the reader keeps every
+    // word they typed so they can correct it or try again without retyping.
+    let dealtWith = false;
     try {
       const payload: Record<string, string> = { website: honeypot, page, formRef, siteId };
       for (const field of fields) payload[field] = valueOf(field);
@@ -611,9 +614,13 @@ export function UnoContactForm({ fields, submitLabel, page, formRef, siteId, cop
       });
       const body = (await response.json().catch(() => ({}))) as { readonly status?: unknown };
       const status = typeof body.status === "string" ? body.status : "unknown";
-      if (response.status === 202 && status === "accepted") setOutcome({ kind: "accepted" });
-      else if (response.status === 202 && status === "accepted-not-sent") setOutcome({ kind: "accepted-not-sent" });
-      else if (response.status === 400 || response.status === 413) {
+      if (response.status === 202 && status === "accepted") {
+        setOutcome({ kind: "accepted" });
+        dealtWith = true;
+      } else if (response.status === 202 && status === "accepted-not-sent") {
+        setOutcome({ kind: "accepted-not-sent" });
+        dealtWith = true;
+      } else if (response.status === 400 || response.status === 413) {
         setOutcome({ kind: "invalid", message: copy["contact.statusInvalid"] });
       } else if (response.status === 403) setOutcome({ kind: "unauthorized" });
       else if (response.status === 409) setOutcome({ kind: "off" });
@@ -623,6 +630,14 @@ export function UnoContactForm({ fields, submitLabel, page, formRef, siteId, cop
     } catch {
       // A transport failure is ambiguous — never a success and never a retry loop.
       setOutcome({ kind: "ambiguous" });
+    }
+    if (dealtWith) {
+      // The controls empty, the problems are gone, and the trap is armed again for a second message. The status region
+      // below is untouched: `accepted` and `accepted-not-sent` still say exactly what happened, and it keeps the focus
+      // this run moves to it. An immediate resubmit therefore meets ordinary required-field validation, not the network.
+      setValues({});
+      setHoneypot("");
+      setProblems({});
     }
     // The status region carries the answer; move focus to it so the outcome is read out rather than silently updated.
     requestAnimationFrame(() => statusRef.current?.focus());
@@ -676,9 +691,14 @@ export function UnoContactForm({ fields, submitLabel, page, formRef, siteId, cop
         />
       ))}
 
-      {/* The trap a person never fills in. It is hidden from assistive technology and taken out of the tab order. */}
-      <div aria-hidden="true" className="uno-contact-honeypot">
-        <label htmlFor={`${formId}-website`}>Website</label>
+      {/*
+        The trap a person never fills in. `inert` removes the whole subtree from pointer clicks, the tab order, find-in-page
+        and the accessibility tree, so no visitor can reach or trip it; `aria-hidden` states the same intent for assistive
+        technology that reads the attribute before the platform's own support. The stylesheet takes it out of flow entirely,
+        so it paints nothing and costs no flex gap. The field is still posted, which is the whole point of it.
+      */}
+      <div aria-hidden="true" className="uno-contact-honeypot" inert>
+        <label htmlFor={`${formId}-website`}>{copy["contact.honeypot"]}</label>
         <input
           autoComplete="off"
           id={`${formId}-website`}

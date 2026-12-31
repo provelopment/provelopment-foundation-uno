@@ -1,7 +1,7 @@
 {
   "version": 1,
   "title": "Our Work",
-  "description": "Four recent projects across Los Angeles: a Silver Lake courtyard, a Pasadena family garden, a hillside restoration and a neighbourhood retail courtyard.",
+  "description": "Four recent projects across Los Angeles: a Silver Lake courtyard, a Pasadena family garden, a hillside restoration and a neighborhood retail courtyard.",
   "visibility": "public",
   "sections": [
     {
@@ -40,9 +40,9 @@
             "alt": "A curving gravel path beside a flowering border and mown lawn, with a stone house and a village church spire visible across the fields"
           },
           {
-            "title": "Small commercial grounds — neighbourhood retail courtyard",
+            "title": "Small commercial grounds — neighborhood retail courtyard",
             "meta": "2026",
-            "body": "A practical monthly grounds-maintenance plan for a shared shop-and-office courtyard, combining low-maintenance planting with a clear seasonal schedule.",
+            "body": "A practical monthly grounds-maintenance plan for a shared retail-and-office courtyard, combining durable low-water planting with a clear seasonal schedule.",
             "asset": {
               "zone": "theme",
               "path": "landscapes/project-commercial-grounds.png"

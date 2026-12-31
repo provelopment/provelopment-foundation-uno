@@ -1,7 +1,7 @@
 {
   "version": 1,
   "title": "Testimonials",
-  "description": "Three accounts of working with us around London and Ashcombe: a garden brought back into shape, a restaurant courtyard kept presentable and a tired front border replanted.",
+  "description": "Three accounts of working with us around London: a garden brought back into shape, a restaurant courtyard kept presentable and a tired front border replanted.",
   "visibility": "public",
   "sections": [
     {
@@ -12,7 +12,7 @@
           {
             "quote": "We had almost given up on the garden, but the difference has been remarkable. The quote was clear, the work was tidy, and Dan even advised us not to spend money on something he didn't think we needed. We've continued with fortnightly maintenance visits and the garden has never been easier to enjoy.",
             "attribution": "Sarah M.",
-            "role": "Homeowner, Ashcombe"
+            "role": "Homeowner, Islington"
           }
         ]
       }
@@ -25,7 +25,7 @@
           {
             "quote": "They look after our courtyard and front planters, and the difference is noticeable as soon as customers arrive. The work is reliable, the site is always left tidy and communication is straightforward — exactly what we need from someone maintaining the grounds.",
             "attribution": "The Old Vine Restaurant",
-            "role": "Owner, The Old Vine, Ashcombe"
+            "role": "Owner, The Old Vine, Clerkenwell"
           }
         ]
       }
@@ -38,7 +38,7 @@
           {
             "quote": "Our front borders had looked tired for years. Dan redesigned and replanted them, then explained what needed watering, pruning and leaving alone while everything settled in. The garden looks completely different now, and people regularly stop to comment on the planting.",
             "attribution": "James & Priya",
-            "role": "Homeowners, Easton"
+            "role": "Homeowners, Highgate"
           }
         ]
       }

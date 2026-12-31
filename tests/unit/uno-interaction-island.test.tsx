@@ -11,9 +11,11 @@ import { describe, expect, it } from "vitest";
 
 import {
   UnoCarouselIsland,
+  UnoContactForm,
   UnoModalIsland,
   UnoTabsIsland,
 } from "../../src/components/uno-interaction-island";
+import type { UnoDictionary } from "../../src/core/i18n/uno-dictionary";
 import { pageModuleBindings } from "../../src/components/uno-page-module-bindings";
 import { UNO_DICTIONARY_REFERENCE } from "../../src/core/i18n/uno-dictionary";
 
@@ -226,6 +228,52 @@ describe("the interaction.contact binding", () => {
     const markup = renderToStaticMarkup(render({ formAuthorized: false, placement: "unauthorized" }));
     expect(markup).toContain("uno-json-contact-status");
     expect(markup).not.toContain("uno-contact-form");
+  });
+});
+
+
+/**
+ * `OWNER-LIVE-08` AC4 — the anti-spam trap is present in the posted form and absent from what a person perceives.
+ *
+ * WHY THIS IS A RENDERED CONTRACT. The defect was that the trap was *visible and clickable*: the markup alone therefore has
+ * to carry the platform-level removal (`inert`, `aria-hidden`, `tabIndex=-1`) and the stylesheet has to take the wrapper out
+ * of flow. Real geometry, pointer hit-testing and the Tab order are proved in Chromium by `verify-u05-enabled-states.mjs`;
+ * here the served payload must not be able to regress either half.
+ */
+describe("UnoContactForm — the trap a person never fills in", () => {
+  const render = (copy: UnoDictionary) =>
+    renderToStaticMarkup(
+      <UnoContactForm
+        copy={copy}
+        fields={["name", "email", "subject", "message"]}
+        formRef="enquiry"
+        page="/en-001"
+        siteId="main"
+        submitLabel="Send"
+      />,
+    );
+
+  const markup = render(UNO_DICTIONARY_REFERENCE as unknown as UnoDictionary);
+
+  it("keeps the trap in the payload so the posted body still carries it", () => {
+    expect(markup).toContain('class="uno-contact-honeypot"');
+    expect(markup).toContain('name="website"');
+    expect(markup).toContain('id="uno-contact-form-enquiry-website"');
+  });
+
+  it("removes the trap from the pointer, the tab order and the accessibility tree", () => {
+    expect(markup).toMatch(/<div[^>]*aria-hidden="true"[^>]*class="uno-contact-honeypot"[^>]*inert/u);
+    expect(markup).toContain('tabindex="-1"');
+    // React keeps the authored camel-case attribute name in the served markup.
+    expect(markup).toMatch(/autocomplete="off"|autoComplete="off"/u);
+  });
+
+  it("labels the trap with the served dictionary's own word rather than a literal", () => {
+    // A dictionary that names the trap differently must reach the markup: the label is copy, not a constant in the island.
+    const renamed = { ...UNO_DICTIONARY_REFERENCE, "contact.honeypot": "Leave this empty" } as unknown as UnoDictionary;
+    const renamedMarkup = render(renamed);
+    expect(renamedMarkup).toContain(">Leave this empty<");
+    expect(renamedMarkup).not.toContain(">Website<");
   });
 });
 

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "title": "Small commercial grounds — Ashcombe high street",
+  "title": "Small commercial grounds — London high-street courtyard",
   "description": "A practical monthly grounds-maintenance plan for a shared shop-and-office courtyard, combining low-maintenance planting with a clear seasonal schedule.",
   "visibility": "public",
   "sections": [
@@ -36,7 +36,7 @@
       "id": "s3-prose",
       "module": "content.prose",
       "props": {
-        "text": "The courtyard changed from an overlooked space behind the shops into an area that tenants and visitors were comfortable using. Just as importantly, the maintenance became predictable: everyone knew what was being done, when it would happen and what it would cost. The tenants now share the modest annual cost and renew the arrangement each year.",
+        "text": "The courtyard changed from an overlooked space behind the shops into an area that tenants and visitors were comfortable using. Just as importantly, the maintenance became predictable: everyone knew what was being done, when it would happen and what it would cost. That is what makes a shared plan work in a building with several occupiers — it stays affordable because each of them can see exactly what it covers and when the work happens.",
         "heading": "The result"
       }
     },
