@@ -1,0 +1,21 @@
+stream_id: S16
+assignment: OWNER-LIVE-08
+revision: 1
+milestone: NEXT
+risk_class: high-impact
+delegation: null
+predecessors:
+  - "Owner OWNER-LIVE-08 EP planning dispatch (2026-12-31) pinned at seaop/communication@7739ba5d9e3ffa5ebe2aaba45a1f4695b8a11d71 directing EP to plan bounded forward corrections AC1-AC4 and return directly to MCA for implementation authority with no redundant readiness cycle or unrelated work"
+  - "Integrated main baseline 9e57ed6703c570045d109bea3d71ae439ffecea6 (tree 337c7185e27aea391735b88b988bb55c2d22e2e9, 614 tracked; green post-push CI 52769386057; Railway production deployments 884a8fc7-f4e8-4cef-bfff-42bdd2769bcf and 258f528c-2415-44d4-a5ae-273f5c1d507f SUCCESS on service d205f9a5-7c97-4c47-838e-50f14a613804 with 20-name offline contact runtime; S15 rr4 at seaop/communication@7739ba5d9e3ffa5ebe2aaba45a1f4695b8a11d71) and integrated template/neutral baseline 18c683074aa1131d9c56e738e45a1a39d8c68697 (tree d707772b93a13ca8b6bca558c720d0ecf3c4ae62, 441 tracked; green candidate CI 52755878609; S15 rr4 at seaop/communication@7739ba5d9e3ffa5ebe2aaba45a1f4695b8a11d71); 367/367 shared and 60/60 Form A .docs parity verified at planning"
+  - "EP bounded execution order at .docs/assignments/OWNER-LIVE-08.md, execution-plan.md rev 39 and EP report at .docs/reports/OWNER-LIVE-08/ep-r1/execution-report.md (this publication, S16 rr1)"
+gate: readiness
+status: submitted-for-readiness
+candidate_ref: "proposed unoccupied refs wo/023-owner-live-08-main (above main@9e57ed6703c570045d109bea3d71ae439ffecea6) and wo/024-owner-live-08-neutral (above template/neutral@18c683074aa1131d9c56e738e45a1a39d8c68697); neither created or authorised"
+base_sha: 9e57ed6703c570045d109bea3d71ae439ffecea6
+candidate_sha: null
+target_ref: "main @ 9e57ed6703c570045d109bea3d71ae439ffecea6 (expected target, automatic Railway production deployment on service d205f9a5-7c97-4c47-838e-50f14a613804 preserving existing 20-name offline runtime) and template/neutral @ 18c683074aa1131d9c56e738e45a1a39d8c68697 (expected target)"
+workspace: UNO-PERSISTENT
+actor: MCA
+attempt: 1
+next_action: "MCA reviews .docs/assignments/OWNER-LIVE-08.md, .docs/execution-plan.md rev 39, .docs/state/streams/S16.yaml rr1 and .docs/reports/OWNER-LIVE-08/ep-r1/execution-report.md and, under the Owner's direct-return proportionate-route direction, issues written EX candidate-authoring authority pinning exact bases (main@9e57ed6703c570045d109bea3d71ae439ffecea6, template/neutral@18c683074aa1131d9c56e738e45a1a39d8c68697), unoccupied candidate refs (wo/023-owner-live-08-main, wo/024-owner-live-08-neutral), serial UNO-PERSISTENT, the Exact candidate path boundary, AC1-AC6, real-browser AC3 reproduction, focused local Windows/Linux/Chromium/distribution gates and sequential free two-host candidate CI (or routes to REV readiness first only if MCA identifies a blocking ambiguity). No integration, deployment, Railway variable/provider change, Vercel access, rollback, closure or release authority is granted here."
+record_revision: 1
