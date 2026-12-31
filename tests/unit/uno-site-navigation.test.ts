@@ -1009,6 +1009,37 @@ describe("OWNER-LIVE-04 — collapsed navigation tooltips", () => {
     expect(island).not.toContain("useState");
     expect(island).toContain("return null;");
   });
+
+  /**
+   * `OWNER-LIVE-08` AC3 — a focus the browser restores is not a traversal.
+   *
+   * WHY THIS IS A CONTRACT. The defect was that every `focusin` was corrected, including the one a browser re-dispatches on
+   * a control the reader had already scrolled away from when a tab or window came back. The order matters as much as the
+   * presence: the restoration and pointer guards must run *before* any scroll correction, or they cannot suppress it. The
+   * island must also never derive its state from `document.hasFocus()` on mount, because a headless or background tab begins
+   * unfocused without ever having been left, and would then silently lose the reveal for its whole lifetime.
+   */
+  it("suppresses the correction for a restored focus and for a pointer, without consulting focus on mount", () => {
+    expect(island).toContain("focusWasLost");
+    expect(island).toContain("pointerInitiated");
+    // Both facts the browser can give: the window losing focus, and the document becoming hidden.
+    expect(island).toContain("'blur'");
+    expect(island).toContain("'visibilitychange'");
+    expect(island).toContain("visibilityState === 'hidden'");
+    // The pointer arriving is the other half of the same rule.
+    expect(island).toContain("'pointerdown'");
+    expect(island).toContain("'pointerup'");
+    expect(island).not.toContain("hasFocus");
+    // The guards come first: a correction that runs before them could not be suppressed at all.
+    const guard = island.indexOf("if (focusWasLost)");
+    const pointer = island.indexOf("if (pointerInitiated)");
+    const reveal = island.indexOf("target.scrollIntoView");
+    expect(guard).toBeGreaterThan(-1);
+    expect(pointer).toBeGreaterThan(guard);
+    expect(reveal).toBeGreaterThan(pointer);
+    // The reader's own next move must still reveal, so the guard is consumed rather than latched.
+    expect(island).toContain("focusWasLost = false;");
+  });
 });
 
 /**

@@ -724,6 +724,145 @@ async function checkEnabledSubmission(page, report, formRef = FORM_REF, label = 
   );
 }
 
+/**
+ * `OWNER-LIVE-08` AC1 — the controls empty when the server has taken the message, and nothing else changes.
+ *
+ * WHAT THIS PROVES. After an acceptance the four declared controls hold no text, the trap is armed again, the honest
+ * status sentence is still on the page and still holds focus, and the very next submit is refused locally — so a second
+ * visitor at the same screen cannot resend the first visitor's words, and a resubmit cannot reach the network because the
+ * form is empty. Failure paths keep the words, and are proved separately by `checkEnabledValidation` and
+ * `checkLocalMailboxRefusal`, which both run before an acceptance and read those values back.
+ */
+async function checkContactResetOnSuccess(page, record, report, formRef = FORM_REF) {
+  const readValues = (ref) =>
+    page.evaluate((inner) => {
+      const read = (field) => document.getElementById(`uno-contact-form-${inner}-${field}`);
+      return ["name", "email", "subject", "message"].map((field) => read(field)?.value ?? null);
+    }, ref);
+
+  const values = await readValues(formRef);
+  report.check("LIVE08_AC1 every declared control is empty after an acceptance", values.every((value) => value === ""), JSON.stringify(values));
+
+  const trap = await page.evaluate((ref) => document.getElementById(`uno-contact-form-${ref}-website`)?.value ?? null, formRef);
+  report.check("LIVE08_AC1 the trap is armed again for the next message", trap === "", JSON.stringify(trap));
+
+  const status = await statusOf(page);
+  const statusFocused = await page.evaluate(() => (document.activeElement?.className ?? "").includes("uno-contact-status"));
+  report.check(
+    "LIVE08_AC1 the acceptance sentence survives the reset and keeps the focus",
+    status.outcome === "accepted-not-sent" && status.text.includes("did not send a message") && statusFocused,
+    JSON.stringify({ ...status, focused: statusFocused }),
+  );
+
+  // An immediate resubmit of the now-empty form is ordinary local validation: a summary, and no request.
+  const before = record.api.filter((entry) => entry === "/api/contact").length;
+  await page.click(".uno-contact-submit");
+  await page.waitForSelector('.uno-contact-summary[role="alert"]', { timeout: 5000 });
+  const after = record.api.filter((entry) => entry === "/api/contact").length;
+  const listed = await page.$$eval('.uno-contact-summary a[href^="#"]', (links) => links.length);
+  report.check(
+    "LIVE08_AC1 an immediate empty resubmit is validated locally and asks the endpoint for nothing",
+    after === before && listed === 4,
+    `requests ${before}->${after}, listed ${listed}`,
+  );
+
+  // And a fresh message still submits cleanly, which is what makes the reset safe rather than a one-way door.
+  await page.fill(`#uno-contact-form-${formRef}-name`, "Grace Hopper");
+  await page.fill(`#uno-contact-form-${formRef}-email`, "grace@example.com");
+  await page.fill(`#uno-contact-form-${formRef}-subject`, "A second enquiry");
+  await page.fill(`#uno-contact-form-${formRef}-message`, "A second synthetic message after the first was accepted.");
+  await page.click(".uno-contact-submit");
+  const second = await waitForOutcome(page, "accepted-not-sent");
+  report.check("LIVE08_AC1 a fresh message submits cleanly after the reset", second.outcome === "accepted-not-sent", JSON.stringify(second));
+  const clearedAgain = await readValues(formRef);
+  report.check("LIVE08_AC1 the second acceptance clears the controls again", clearedAgain.every((value) => value === ""), JSON.stringify(clearedAgain));
+}
+
+/**
+ * `OWNER-LIVE-08` AC4 — the trap is in the form and absent from everything a person perceives or operates.
+ *
+ * MEASURED, NOT INSPECTED. The properties a reader actually experiences are read back from the rendered box: no paint, no
+ * pointer target, a clipped 1×1 box, no row of its own in the form's flex layout, no contribution to the document's width,
+ * no Tab stop in either direction, and an `inert` subtree the platform keeps out of the accessibility tree. The control is
+ * still posted, so the anti-spam refusal in `checkServerRefusals` stays the only thing that decides what happens to it.
+ */
+async function checkHoneypotHidden(page, report) {
+  const box = await page.evaluate(() => {
+    const trap = document.querySelector(".uno-contact-honeypot");
+    const form = document.querySelector(".uno-contact-form");
+    const input = document.querySelector(".uno-contact-honeypot input");
+    if (!(trap instanceof HTMLElement) || !(form instanceof HTMLElement) || !(input instanceof HTMLElement)) return null;
+    const style = getComputedStyle(trap);
+    const rect = trap.getBoundingClientRect();
+    const fields = [...form.querySelectorAll(".uno-contact-field")];
+    const submit = form.querySelector(".uno-contact-submit");
+    const last = fields.at(-1)?.getBoundingClientRect() ?? null;
+    const submitBox = submit === null ? null : submit.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    return {
+      opacity: style.opacity,
+      pointerEvents: style.pointerEvents,
+      position: style.position,
+      width: Math.round(rect.width),
+      height: Math.round(rect.height),
+      inert: trap.hasAttribute("inert"),
+      inertSupported: "inert" in HTMLElement.prototype,
+      ariaHidden: trap.getAttribute("aria-hidden"),
+      inputTabIndex: input.tabIndex,
+      inputInert: input.closest("[inert]") !== null,
+      labelText: (trap.querySelector("label")?.textContent ?? "").trim(),
+      gap: last === null || submitBox === null ? null : Math.round(submitBox.top - last.bottom),
+      rowGapPx: Math.round(Number.parseFloat(style.rowGap) || Number.parseFloat(getComputedStyle(form).rowGap) || 0),
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+      hit: hit === null ? "none" : `${hit.tagName.toLowerCase()}.${hit.className}`,
+    };
+  });
+
+  report.check("LIVE08_AC4 the trap is present in the enabled form", box !== null);
+  if (box === null) return;
+
+  report.check("LIVE08_AC4 the trap paints nothing", box.opacity === "0", box.opacity);
+  report.check("LIVE08_AC4 the trap accepts no pointer", box.pointerEvents === "none", box.pointerEvents);
+  report.check("LIVE08_AC4 the trap is taken out of flow, not merely small", box.position === "absolute", box.position);
+  report.check("LIVE08_AC4 the trap is clipped to a single pixel", box.width <= 1 && box.height <= 1, `${box.width}x${box.height}`);
+  report.check(
+    "LIVE08_AC4 the trap is inert to the platform and hidden from assistive technology",
+    box.inert && box.ariaHidden === "true",
+    `inert=${box.inert} aria-hidden=${box.ariaHidden} supported=${box.inertSupported}`,
+  );
+  report.check(
+    "LIVE08_AC4 the trap's control leaves the tab order and sits inside the inert subtree",
+    box.inputTabIndex === -1 && box.inputInert,
+    `tabIndex=${box.inputTabIndex} inertSubtree=${box.inputInert}`,
+  );
+  report.check("LIVE08_AC4 the trap's caption is the served dictionary's own word", box.labelText.length > 0, box.labelText);
+  report.check(
+    "LIVE08_AC4 the trap occupies no flex row, so the declared gap is unchanged",
+    box.gap !== null && Math.abs(box.gap - box.rowGapPx) <= 3,
+    `gap=${box.gap} rowGap=${box.rowGapPx}`,
+  );
+  report.check("LIVE08_AC4 the trap adds no horizontal overflow", box.scrollWidth <= box.innerWidth + 1, `${box.scrollWidth} vs ${box.innerWidth}`);
+  report.check("LIVE08_AC4 no pointer position resolves to the trap", !/uno-contact-honeypot/u.test(box.hit), box.hit);
+
+  // Both directions of keyboard traversal step over it.
+  await page.focus(`#uno-contact-form-${FORM_REF}-message`);
+  await page.keyboard.press("Tab");
+  const forward = await page.evaluate(() => document.activeElement?.className ?? "");
+  await page.keyboard.press("Shift+Tab");
+  const backward = await page.evaluate(() => document.activeElement?.id ?? "");
+  report.check("LIVE08_AC4 forward Tab reaches the submit control, never the trap", forward.includes("uno-contact-submit"), forward);
+  report.check(
+    "LIVE08_AC4 reverse Shift+Tab returns to the last field, never the trap",
+    backward === `uno-contact-form-${FORM_REF}-message`,
+    backward,
+  );
+
+  // The accessibility tree is what assistive technology reads; both attributes must keep the control out of it.
+  const labelId = await page.evaluate((ref) => document.getElementById(`uno-contact-form-${ref}-website`) !== null, FORM_REF);
+  report.check("LIVE08_AC4 the trap's control is still rendered for the posted body", labelId);
+}
+
 /** The endpoint's own refusals, proven with the client bypassed entirely. */
 async function checkServerRefusals(base, report) {
   const valid = {
@@ -748,6 +887,8 @@ async function checkServerRefusals(base, report) {
     ["a missing subject", { subject: "" }, 400, "contact:empty"],
     ["a subject carrying a line break", { subject: "Invoice\nBcc: attacker@example.test" }, 400, "contact:control-character"],
     ["an unknown field", { admin: true }, 400, "contact:unknown-field"],
+    // `OWNER-LIVE-08` AC4: hiding the trap from people must not disarm it. A populated trap is still refused first.
+    ["a populated trap", { website: "https://spam.example/harvest" }, 400, "contact:honeypot-filled"],
     ["a foreign form claim", { formRef: "someone-else" }, 403, "contact:form-mismatch"],
     ["a supplied-but-malformed Site claim", { siteId: "MAIN;DROP" }, 403, "contact:claim-malformed"],
   ]) {
@@ -779,9 +920,11 @@ async function runEnabledState(browser, report, env) {
     await page.goto(`${EDGE_ORIGIN}${PAGE_PATH}`, { waitUntil: "domcontentloaded" });
 
     await checkEnabledStructure(page, report);
+    await checkHoneypotHidden(page, report);
     await checkEnabledValidation(page, report);
     await checkLocalMailboxRefusal(page, record, report);
     await checkEnabledSubmission(page, report);
+    await checkContactResetOnSuccess(page, record, report);
     await checkServerRefusals(server.base, report);
 
     report.check("U05_ON a Page view contacts no foreign host", record.foreign.length === 0, record.foreign.join(", "));

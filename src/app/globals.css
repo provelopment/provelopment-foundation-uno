@@ -3818,10 +3818,37 @@ main {
 /* The form exists only when a validated webhook is configured; these rules therefore never appear in a default
    installation. Every control keeps the declared 2.75rem touch target, the token focus ring and a wrapping layout. */
 .uno-contact-form {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 0.9rem;
   min-width: 0;
+}
+
+/*
+ * The trap a person never fills in (`OWNER-LIVE-08` AC4).
+ *
+ * It must exist in the posted form and be absent from everything a person perceives: taken out of flow so flex allocates no
+ * gap and no line, clipped to a single pixel so it paints nothing and cannot reach the document's scroll width, and inert to
+ * the pointer so no click or autofill gesture can land on it — the markup's `inert` already keeps it out of the tab order and
+ * the accessibility tree. Absolute positioning is anchored by `.uno-contact-form`'s own `position: relative`.
+ */
+.uno-contact-honeypot {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+  user-select: none;
 }
 
 .uno-contact-field {

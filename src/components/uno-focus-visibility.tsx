@@ -18,6 +18,14 @@
  *
  * IT IS AN ENHANCEMENT. Without scripting nothing here runs: document scrolling, scroll restoration, fragment navigation and the skip link keep their native
  * behaviour, and this island holds no state, reads no cookie and stores nothing.
+ *
+ * A RETURNED TAB IS NOT A TRAVERSAL. When a reader scrolls away from a focused control, switches to another tab or application and comes back, the browser
+ * re-announces the element that already had focus — `focusin` with no related target, on a control that may now be far outside the region. Correcting that
+ * would drag the document back to wherever the control happened to sit, which is the opposite of what returning to a page means: the reader left the scroll
+ * where they chose it. So the island remembers that the document actually lost focus and stays its hand for the one announcement that follows, then forgets
+ * it, so the very next deliberate `Tab` still reveals. A pointer is the other half of the same rule: a click puts the control where the reader aimed, so a
+ * pointer-initiated focus never moves the page under their finger. Neither rule asks the document whether it currently holds focus when the island mounts,
+ * because a headless or background tab begins unfocused without ever having been left.
  */
 'use client';
 
@@ -122,9 +130,21 @@ function tooltipLinkOf(target: EventTarget | null): HTMLElement | null {
 
 export function UnoFocusVisibility() {
   useEffect(() => {
+    // Two facts about how the reader arrived, and nothing else. Neither is derived from asking the document whether it
+    // currently holds focus: a tab that starts unfocused was never left, so it must not be treated as a return.
+    let focusWasLost = false;
+    let pointerInitiated = false;
+
     const onFocusIn = (event: FocusEvent) => {
       const target = event.target;
       if (!(target instanceof HTMLElement)) return;
+      // The browser re-announcing what already had focus is not a traversal: the reader's scroll position stands.
+      if (focusWasLost) {
+        focusWasLost = false;
+        return;
+      }
+      // A control the pointer just reached is exactly where the reader aimed it; moving the page would move their target.
+      if (pointerInitiated) return;
       if (!needsReveal(target.getBoundingClientRect(), visibleRegion(target))) return;
       // The insets this has to respect are already declared once, in the stylesheet: `scroll-padding` on the scrolling box and `scroll-margin` on the control.
       target.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
@@ -164,6 +184,32 @@ export function UnoFocusVisibility() {
       if (to instanceof Node && link.contains(to)) return;
       link.removeAttribute(NAV_TOOLTIP_DISMISSED);
     };
+    /**
+     * The document really left: the window lost focus, or the page became hidden. Both are tracked because browsers
+     * disagree on which event precedes which when a reader comes back — a Chromium tab fires `visibilitychange` and
+     * `window.blur`, while an OS-level switch may only fire `blur` — and either fact is enough to know a return follows.
+     */
+    const noteFocusLost = () => {
+      focusWasLost = true;
+    };
+    /**
+     * The reader is acting inside the page again: a key or a pointer press is a deliberate move, so a return that has
+     * already happened can no longer suppress the announcement of what they do next. Clearing here, rather than on
+     * `window.focus`, is what keeps a restored control silent while a `Tab` immediately after it still reveals.
+     */
+    const noteReaderActed = () => {
+      focusWasLost = false;
+    };
+    const notePointerDown = () => {
+      pointerInitiated = true;
+      focusWasLost = false;
+    };
+    const notePointerUp = () => {
+      pointerInitiated = false;
+    };
+    const noteVisibility = () => {
+      if (document.visibilityState === 'hidden') focusWasLost = true;
+    };
     document.addEventListener('focusin', onFocusIn, true);
     document.addEventListener('focusout', dismissOnLeave, true);
     document.addEventListener('focusout', forgetTooltipDismissal, true);
@@ -172,6 +218,12 @@ export function UnoFocusVisibility() {
     document.addEventListener('pointerover', trackTooltipPointer, true);
     document.addEventListener('pointerout', forgetHoverDismissal, true);
     document.addEventListener('pointerleave', forgetTooltipPointer, true);
+    document.addEventListener('keydown', noteReaderActed, true);
+    document.addEventListener('pointerdown', notePointerDown, true);
+    document.addEventListener('pointerup', notePointerUp, true);
+    document.addEventListener('pointercancel', notePointerUp, true);
+    document.addEventListener('visibilitychange', noteVisibility);
+    window.addEventListener('blur', noteFocusLost);
     return () => {
       document.removeEventListener('focusin', onFocusIn, true);
       document.removeEventListener('focusout', dismissOnLeave, true);
@@ -181,6 +233,12 @@ export function UnoFocusVisibility() {
       document.removeEventListener('pointerover', trackTooltipPointer, true);
       document.removeEventListener('pointerout', forgetHoverDismissal, true);
       document.removeEventListener('pointerleave', forgetTooltipPointer, true);
+      document.removeEventListener('keydown', noteReaderActed, true);
+      document.removeEventListener('pointerdown', notePointerDown, true);
+      document.removeEventListener('pointerup', notePointerUp, true);
+      document.removeEventListener('pointercancel', notePointerUp, true);
+      document.removeEventListener('visibilitychange', noteVisibility);
+      window.removeEventListener('blur', noteFocusLost);
     };
   }, []);
   return null;
