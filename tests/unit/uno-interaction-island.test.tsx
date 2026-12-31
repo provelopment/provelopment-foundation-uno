@@ -247,8 +247,8 @@ describe("UnoContactForm — the trap a person never fills in", () => {
         copy={copy}
         fields={["name", "email", "subject", "message"]}
         formRef="enquiry"
-        page="/en-001"
-        siteId="main"
+        page="/prefix-1/contact"
+        siteId="site-one"
         submitLabel="Send"
       />,
     );

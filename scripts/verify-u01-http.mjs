@@ -2206,127 +2206,166 @@ function checkContactPosture({ manifest, presentation, servedPages }) {
 }
 
 /**
- * `OWNER-LIVE-08` AC2 — the regional Small commercial grounds copy, verified over rendered HTML.
+ * `OWNER-LIVE-08` AC2 — the authored copy of every declared Page reaches the surfaces a visitor meets.
  *
- * WHAT THIS PROVES. The Page's authored title drives `<title>`, the `<h1>` and the header Page selector's own label, so one
- * assertion on each of the three states whether a fictional village has been projected into the London or Los Angeles
- * experience. The place phrases the order names are asserted absent by name, because the brand ("Ashcombe Landscapes &
- * Gardens") legitimately appears on every Site and must not be forbidden wholesale.
+ * WHY NOTHING IS NAMED HERE. `AC5` forbids a demonstration Facet/Site/Page identifier and a regional city name in a shared gate,
+ * so this check names none of them. It reads the same declarations the product serves from — the manifest's published Pages,
+ * `uno.config.json`'s address for each Site, `site.config.json`'s authored navigation labels, and the content source each Page
+ * declares for its Site's default locale — and asserts the property on whatever those declarations describe, on both lineages.
  *
- * NEUTRAL PORTABILITY. A lineage that ships no demonstration content has nothing to assert: the check reports that fact and
- * passes, rather than requiring the main-only authored files to exist in a portable starter.
+ * WHAT IT PROVES, per declared Site:
+ *   1. each Page's authored title *is* its `<h1>` and is contained in its `<title>`, so one authored string reaches the document
+ *      heading and the browser's own label;
+ *   2. the Page selector's option for that Page carries the Site's authored navigation label where the Site declares one, and the
+ *      authored title otherwise — the coupling the `AC2` correction turned on, where a project's title has to read the same in the
+ *      portfolio summary, on the Page itself and in the dropdown;
+ *   3. the copy inside the Page's content column is written in the Site's own declared variety of English: an `en-US` Site carries
+ *      no British spelling or British commercial-street term, and an `en-GB` Site carries no American one. The shell's shared
+ *      preference controls sit outside the content column and are not judged, because their wording belongs to the product
+ *      dictionary rather than to the Site.
+ *
+ * A Site declaring any other variety is not judged: its declaration is the only statement of which spelling that variety uses, and
+ * inventing a rule for it would refuse authored copy this gate has no authority over.
+ *
+ * NOT APPLICABLE. A lineage that declares no bound Site with a published Page has no such copy to assert, and says so rather than
+ * inventing an expectation: the demonstration content is a main-only authorial property, and its absence is a portable starter's
+ * correct state.
  */
-async function checkRegionalCommercialCopy({ base, manifest, siteAddresses }) {
-  const sites = new Map(
-    manifest.entities
-      .flatMap((entity) => entity.facets ?? [])
-      .flatMap((facet) => (facet.sites ?? []).map((site) => [`${facet.id}/${site.id}`, site])),
+async function checkDeclaredPageCopy({ base, manifest, siteAddresses, presentation }) {
+  const bindings = Array.isArray(siteAddresses?.sites) ? siteAddresses.sites : [];
+  const declaredSites = (manifest?.entities ?? []).flatMap((entity) =>
+    (entity?.facets ?? []).flatMap((facet) =>
+      (facet?.sites ?? []).map((site) => ({ facetId: facet.id, siteId: site.id, site })),
+    ),
   );
-  const binding = (facetId, siteId) => (siteAddresses.sites ?? []).find((entry) => entry.facetId === facetId && entry.siteId === siteId);
-  const pagePath = (facetId, siteId, pageId) => {
-    const declared = binding(facetId, siteId);
-    const site = sites.get(`${facetId}/${siteId}`);
-    const locale = site?.locales?.defaultLocale;
-    const page = (site?.pages ?? []).find((candidate) => candidate.id === pageId);
-    if (declared === undefined || typeof declared.pathPrefix !== "string" || locale === undefined || page === undefined) return null;
-    // The address's locale segment is the lowercased `localePathKey` (`en-gb`, not `en-GB`), which the router matches exactly.
-    return `${declared.pathPrefix}${locale.toLowerCase()}/${(page.route ?? [pageId]).join("/")}`;
-  };
+  /**
+   * The two varieties of English whose spelling this gate can name, and what the other one must not leave behind. `high street`
+   * is not a spelling but the British commercial-street institution: it is the phrase that put a British retail street into the
+   * copy of a North American Site, so it belongs to the same sweep. Nothing else is judged.
+   */
+  const VARIETY_LEXICON = Object.freeze({
+    "en-US": /\b(?:neighbourhood|colour|organis|centre|high[- ]street)/giu,
+    "en-GB": /\b(?:neighborhood|color|organiz|center)/giu,
+  });
 
-  const titleOf = (html) => (html.match(/<title[^>]*>([\s\S]*?)<\/title>/iu)?.[1] ?? "").trim();
-  const h1Of = (html) => (html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/iu)?.[1] ?? "").replace(/<[^>]+>/gu, "").trim();
+  const titleOf = (html) => textOf(html.match(/<title[^>]*>([\s\S]*?)<\/title>/iu)?.[1] ?? "");
+  const h1Of = (html) => textOf(html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/iu)?.[1] ?? "");
+  /** Every option label the Page selector offers, or `null` when the Site renders no selector for this Page at all. */
   const selectorLabels = (html) => {
-    const select = html.match(/<select\b[^>]*id="uno-context-page"[^>]*>([\s\S]*?)<\/select>/iu)?.[1] ?? "";
-    return [...select.matchAll(/<option[^>]*>([\s\S]*?)<\/option>/giu)].map((match) => match[1].replace(/<[^>]+>/gu, "").trim());
+    const select = html.match(/<select\b[^>]*id="uno-context-page"[^>]*>([\s\S]*?)<\/select>/iu)?.[1];
+    if (select === undefined) return null;
+    return [...select.matchAll(/<option\b[^>]*>([\s\S]*?)<\/option>/gu)].map((match) => textOf(match[1] ?? ""));
   };
-  /** The Page's own content column: the chrome around it carries the Site's brand and the shared preference vocabulary. */
-  const mainOf = (html) => html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/iu)?.[1] ?? html;
-
-  const expectations = [
-    { label: "London", facetId: "landscapes", siteId: "london", pageId: "commercial-grounds", title: "Small commercial grounds — London high-street courtyard" },
-    { label: "Los Angeles", facetId: "landscapes", siteId: "los-angeles", pageId: "commercial-grounds", title: "Small commercial grounds — neighborhood retail courtyard" },
-  ];
-  // A portable starter declares neither the demonstration Facet nor its Sites, so this content simply does not exist there:
-  // the regional copy is a main-only authorial property, and its absence is the neutral lineage's correct state.
-  if (expectations.every((expectation) => pagePath(expectation.facetId, expectation.siteId, expectation.pageId) === null)) {
-    check(
-      "LIVE08_AC2 this lineage declares no demonstration Sites, so the regional copy is not applicable",
-      true,
-      `${siteAddresses.sites?.length ?? 0} declared address(es)`,
-    );
-    return;
-  }
-  for (const expectation of expectations) {
-    const path = pagePath(expectation.facetId, expectation.siteId, expectation.pageId);
-    if (path === null) {
-      check(`LIVE08_AC2 the ${expectation.label} commercial-grounds Page is declared`, false, "no declared route");
-      continue;
+  /** What a visitor reads in the Page's own content column: no markup, no script payload, no stylesheet left to match against. */
+  const contentText = (html) =>
+    textOf((html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/iu)?.[1] ?? "").replace(/<style[\s\S]*?<\/style>/giu, " "));
+  /** The title a Page declares for a locale: a JSON Page's `title`, or a Markdown Page's own first heading. */
+  const authoredTitle = (source) => {
+    if (typeof source?.path !== "string") return null;
+    let text;
+    try {
+      text = readFileSync(source.path, "utf8");
+    } catch {
+      return null;
     }
-    const served = await fetchText(base + path);
-    const html = served.body;
-    check(
-      `LIVE08_AC2 the ${expectation.label} commercial-grounds title reaches <title>, <h1> and the Page selector`,
-      served.status === 200 && titleOf(html).includes(expectation.title) && h1Of(html) === expectation.title && selectorLabels(html).includes(expectation.title),
-      `status ${served.status}; title "${titleOf(html)}"; h1 "${h1Of(html)}"`,
-    );
-    check(
-      `LIVE08_AC2 the ${expectation.label} commercial-grounds Page carries no inherited village title`,
-      !/Ashcombe high[-\s]street/iu.test(html),
-    );
-  }
-
-  // The portfolio summary repeats the same project, so it must repeat the same place.
-  const portfolios = [
-    { label: "London", facetId: "landscapes", siteId: "london", pageId: "portfolio", title: "Small commercial grounds — London high-street courtyard" },
-    { label: "Los Angeles", facetId: "landscapes", siteId: "los-angeles", pageId: "portfolio", title: "Small commercial grounds — neighborhood retail courtyard" },
-    { label: "New York", facetId: "landscapes", siteId: "new-york", pageId: "portfolio", title: "Small commercial grounds — neighborhood retail courtyard" },
-  ];
-  const fictionalPlace = /Ashcombe town|Ashcombe high[-\s]street|Ashcombe and the surrounding villages|Mellford Green|the old rectory plot|Lower Stoke|Barley End/iu;
-  for (const portfolio of portfolios) {
-    const path = pagePath(portfolio.facetId, portfolio.siteId, portfolio.pageId);
-    if (path === null) {
-      check(`LIVE08_AC2 the ${portfolio.label} portfolio Page is declared`, false, "no declared route");
-      continue;
+    if (source.kind === "markdown") return text.match(/^#\s+(.+)$/mu)?.[1]?.trim() ?? null;
+    try {
+      const parsed = JSON.parse(text);
+      return typeof parsed?.title === "string" && parsed.title.length > 0 ? parsed.title : null;
+    } catch {
+      return null;
     }
-    const served = await fetchText(base + path);
-    check(
-      `LIVE08_AC2 the ${portfolio.label} portfolio names the same regional project as its detail Page`,
-      served.status === 200 && served.body.includes(portfolio.title),
-      `status ${served.status}`,
-    );
-    check(
-      `LIVE08_AC2 the ${portfolio.label} portfolio summary carries no inherited fictional place`,
-      !fictionalPlace.test(served.body),
-      (served.body.match(fictionalPlace) ?? [])[0] ?? "",
-    );
-  }
+  };
 
-  // An `en-US` Site must not carry British spelling into its Small commercial grounds copy.
-  const losAngeles = pagePath("landscapes", "los-angeles", "commercial-grounds");
-  if (losAngeles !== null) {
-    const served = await fetchText(base + losAngeles);
-    const british = mainOf(served.body).match(/neighbourhood|colour|organised|shop-and-office|high-street/giu) ?? [];
-    check("LIVE08_AC2 the Los Angeles copy is written in its own variety of English", british.length === 0, british.join(", "));
-  }
+  let pagesAsserted = 0;
+  let sitesAsserted = 0;
+  let declaredWithPages = 0;
+  for (const { facetId, siteId, site } of declaredSites) {
+    const binding = bindings.find((entry) => entry?.facetId === facetId && entry?.siteId === siteId);
+    const locale = site?.locales?.defaultLocale;
+    if (binding === undefined || typeof locale !== "string") continue;
+    const pages = (site?.pages ?? []).filter((page) => page?.publication === "published" && Array.isArray(page?.route));
+    if (pages.length === 0) continue;
+    declaredWithPages += 1;
+    const declaredEntry = (presentation?.sites ?? []).find(
+      (entry) => entry?.site?.facetId === facetId && entry?.site?.siteId === siteId,
+    );
+    const navigationLabels = new Map(
+      (declaredEntry?.navigation?.items ?? [])
+        .filter((item) => typeof item?.labels?.[locale] === "string" && item.labels[locale].length > 0)
+        .map((item) => [item.page, item.labels[locale]]),
+    );
+    const prefix = String(binding.pathPrefix ?? "").replace(/\/$/u, "");
+    const localeTag = locale.toLowerCase();
+    const lexicon = VARIETY_LEXICON[locale] ?? null;
 
-  // The regional Sites the order preserves keep their own authored wording.
-  for (const preserved of [
-    { label: "worldwide", facetId: "landscapes", siteId: "ww", pageId: "portfolio", expect: "shared retail courtyard" },
-    { label: "Sydney", facetId: "landscapes", siteId: "sydney", pageId: "commercial-grounds", expect: "neighbourhood retail courtyard" },
-    { label: "Toronto", facetId: "landscapes", siteId: "toronto", pageId: "commercial-grounds", expect: "neighbourhood retail courtyard" },
-  ]) {
-    const path = pagePath(preserved.facetId, preserved.siteId, preserved.pageId);
-    if (path === null) {
-      check(`LIVE08_AC2 the ${preserved.label} Page is declared`, false, "no declared route");
-      continue;
+    const headingFailures = [];
+    const labelFailures = [];
+    const varietyFailures = [];
+    let labelled = 0;
+    for (const page of pages) {
+      const representation = (page.representations ?? []).find((entry) => entry?.locale === locale);
+      const expectedTitle = authoredTitle(representation?.sources?.[0]);
+      // A Page that declares no readable title for this locale offers nothing to compare, so it is counted, never guessed at.
+      if (expectedTitle === null) continue;
+      const href =
+        page.route.length === 1 && page.route[0] === "home"
+          ? `${prefix}/${localeTag}`
+          : `${prefix}/${localeTag}/${page.route.join("/")}`;
+      const served = await fetchText(base + href);
+      if (served.status !== 200) {
+        headingFailures.push(`${href} answered ${served.status}`);
+        continue;
+      }
+      pagesAsserted += 1;
+      const heading = h1Of(served.body);
+      const title = titleOf(served.body);
+      if (heading !== textOf(expectedTitle)) {
+        headingFailures.push(`${href} renders "${heading}" as its heading, not the title it declares`);
+      } else if (!title.includes(textOf(expectedTitle))) {
+        headingFailures.push(`${href} carries a <title> that omits the title it declares`);
+      }
+      const labels = selectorLabels(served.body);
+      if (labels !== null) {
+        labelled += 1;
+        const expectedLabel = textOf(navigationLabels.get(page.id) ?? expectedTitle);
+        if (!labels.includes(expectedLabel)) labelFailures.push(`${href} offers no option named "${expectedLabel}"`);
+      }
+      if (lexicon !== null) {
+        for (const match of contentText(served.body).matchAll(lexicon)) {
+          varietyFailures.push(`${href} reads "${match[0]}"`);
+        }
+      }
     }
-    const served = await fetchText(base + path);
+    if (headingFailures.length === 0 && labelFailures.length === 0) sitesAsserted += 1;
+
     check(
-      `LIVE08_AC2 the ${preserved.label} Site keeps its own authored wording`,
-      served.status === 200 && served.body.includes(preserved.expect),
-      `status ${served.status}`,
+      `${facetId}/${siteId}: every declared Page renders its authored title as its <h1> and within its <title>`,
+      headingFailures.length === 0,
+      headingFailures.slice(0, 4).join("; "),
     );
+    if (labelled > 0) {
+      check(
+        `${facetId}/${siteId}: the Page selector names each Page with its authored label, or its authored title where none is declared`,
+        labelFailures.length === 0,
+        labelFailures.slice(0, 4).join("; "),
+      );
+    }
+    if (lexicon !== null) {
+      check(
+        `${facetId}/${siteId}: the copy is written in the variety of English the Site declares (${locale})`,
+        varietyFailures.length === 0,
+        [...new Set(varietyFailures)].slice(0, 6).join("; "),
+      );
+    }
   }
+  check(
+    pagesAsserted === 0
+      ? "LIVE08_AC2 this lineage declares no Site with a published Page, so the authored copy is not applicable"
+      : "LIVE08_AC2 every declared Site renders the copy it declares",
+    sitesAsserted === declaredWithPages,
+    `${pagesAsserted} Page(s) across ${sitesAsserted} of ${declaredWithPages} declaring Site(s)`,
+  );
 }
 
 /**
@@ -2528,8 +2567,8 @@ async function main() {
     await checkDirectoryProjection({ base, home, ...declarations });
     // `OWNER-LIVE-05` AC4/AC5: the Page selector's retention, concise names and Content/Legal grouping, from the same declarations.
     await checkPageSelectorGrouping({ base, ...declarations });
-    // --- `OWNER-LIVE-08` AC2: the regional Small commercial grounds copy, over rendered HTML ------------------------
-    await checkRegionalCommercialCopy({ base, manifest, siteAddresses });
+    // --- `OWNER-LIVE-08` AC2: every declared Page's authored title and copy, over rendered HTML --------------------------
+    await checkDeclaredPageCopy({ base, manifest, siteAddresses, presentation });
 
     // `OWNER-LIVE-03` §3–§4: the saved-preference matrix, one cookie at a time, for every declared Site that offers a control.
     await checkPreferenceMatrix({ base, manifest, siteAddresses, presentation });
